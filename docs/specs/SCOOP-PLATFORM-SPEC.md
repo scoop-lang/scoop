@@ -8,7 +8,7 @@ Unix 文件身份和 FIFO、FSEvents、eventfd、Windows 注册表与 UIKit 受�
 
 IO 端点、文件／进程观察权和 native buffer 使用 core Closeable.close，状态为 isClosed；继承的 dispose 默认转交 close，use 沿用语言规范 11.18。第 10 节的一般同步资源继续使用 Disposable。
 
-`scoop:scoop.platform:0.1.0` 是普通 library Cone，位于 `sysroot/src/scoop.platform/`，生产依赖为 core 与 std，测试依赖为 scoop.test。应用显式声明依赖与 import；不默认导入，不改变 single-file 的 core-only 规则。公共逻辑用 Scoop 实现，C11 shim 只承担实际 OS、native allocation 与 ABI 操作，通过既有 native sources 发布，不新增 compiler-known role 或平台后端注册框架。
+`scoop:scoop.platform:0.1.1` 是普通 library Cone，位于 `sysroot/src/scoop.platform/`，生产依赖为 core 与 std，测试依赖为 scoop.test。应用显式声明依赖与 import；不默认导入，不改变 single-file 的 core-only 规则。公共逻辑用 Scoop 实现，C11 shim 只承担实际 OS、native allocation 与 ABI 操作，通过既有 native sources 发布，不新增 compiler-known role 或平台后端注册框架。
 
 本期目标为 `aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`x86_64-unknown-linux-musl`。路径、参数与环境使用 POSIX 原始字节。阻塞操作走 NativeSafe FFI，只有符合语言规范 14 章的短操作才标记 GCLeaf。native 返回的错误在调用边界保存，不能晚些时候重新读取 errno。
 
@@ -289,6 +289,22 @@ Thread 实现 Disposable，提供 isFinished、join、dispose。isFinished 表�
 Thread hook 只做非阻塞 pthread_detach 并释放 native 观察权。控制记录由 worker 与观察者分别持有原生存活权，最后一方释放；不保存 managed 指针、不等待正文、不操作 callback ownership。丢弃 Thread 不承诺 worker 已完成或 runtime 正常退出；程序需显式 join/use。currentThreadId(): ThreadId 返回有 Equals/Hash 的不透明 pthread 标识，线程结束后允许复用，不等同于进程 id；yield() 请求让出当前 native 线程。
 
 Windows 使用所选 CRT 的 `_beginthreadex`，join 以 WaitForSingleObject 等待后 CloseHandle，hook 只 CloseHandle 并释放观察权。两份 native 存活权与 callback 规则保持；currentThreadId 使用系统 thread ID，yield 使用 SwitchToThread，没有可切换线程不算失败。创建和分配失败保留 CRT 的实际 errno；join、mutex 与 condition 的 Windows 失败属于 Win32，self-join 报 ERROR_POSSIBLE_DEADLOCK 且保留观察权。
+
+### 10.1 线程创建属性
+
+`Thread.start(attributes: ThreadAttributes, block: () -> Unit)` 在调用线程准备原生属性。单参数入口可直接传函数值，使用系统默认设置，不创建原生属性对象或等待初始化。不可变的 `ThreadAttributes` 和同步执行一次的 `threadAttributes { … }` 构造块供独立线程和池共用。配置只保存值和闭包，修改 builder 不影响已生成的配置。重复创建时每条线程独立初始化；共享的回调捕获仍须按语言规范 1.2 同步。
+
+| 属性 | 语义 |
+| --- | --- |
+| name | 调试名。空串沿用默认名；拒绝 NUL 和超过目标上限的名称，不截断 UTF-8。 |
+| stackSize | 非负 Long 字节数，0 保留 OS／宿主默认。正值请求原生栈大小，系统可按页对齐；Windows 按预留大小传给 CRT。超范围和 OS 拒绝均报错。 |
+| priority | ThreadPriority.Default 保留原生默认；Background、BelowNormal、Normal、AboveNormal、High 为调度意图。Apple 请求 QoS，Linux 和 HMOS 请求线程 nice 值，Windows 请求相对线程优先级。显式请求被拒绝时返回实际错误，不承诺调度顺序或实时性。 |
+| cpuAffinity | CpuSet.Default 保留系统选择；CpuSet.of(vararg) 取非空、非负、去重的逻辑 CPU 编号集合。Linux 检查实际生效集合，Windows 使用组号 × 64 加组内编号且同一集合只能属于一个组。无对应能力的目标明确报告不支持。 |
+| onStart | 可选普通闭包，在新线程挂接 runtime、恢复启动上下文、应用平台设置之后且正文之前执行一次。只对需要在线程内初始化的启动等待初始化结果；初始化不可依赖 start 返回。失败不执行正文，启动方回收该线程并抛出原异常。初始化成功后的正文失败由 join 观察。 |
+
+POSIX 目标的 `scoop.platform.native` 提供 `@Unsafe ThreadAttributes.withPthreadAttributes(configure: (Ptr<Unit>) -> Int): ThreadAttributes`，返回替换原生配置回调的新值。每次创建先初始化独立的 pthread_attr_t，应用栈大小和 Apple QoS 等创建前设置，再在创建者上同步借出其地址一次。回调可覆盖普通创建属性；返回 0 成功，非零是 POSIX 错误码，抛出时传播原异常。不得保存、复制、重新初始化、销毁属性对象或设置自有栈地址；创建前拒绝 detached。库在所有出口销毁已初始化的属性。启动前失败不转移 OneShot 所有权，创建成功后由 worker 消费。名称、运行线程上的优先级和 CPU 限制按上述独立合同执行。
+
+### 10.2 同步原语
 
 Mutex() 为 final Disposable class，使用非递归 ERRORCHECK mutex，提供 lock、tryLock、unlock、withLock<T>(block: () -> T)、isDisposed。tryLock 忙时返回 false；重入 lock 和非持有者 unlock 报 native 错误。withLock 在 finally 解锁，支持泛型结果和异常，只有普通同步回调，没有 suspend 重载。
 

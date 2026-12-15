@@ -1,0 +1,98 @@
+package scoop.platform.concurrent
+
+import scoop.platform.native.withPthreadAttributes
+import scoop.platform.system.*
+import scoop.test.*
+
+@Extern(name = "pthread_attr_getstacksize")
+private fun getStackSize(attributes: Ptr<Unit>, size: Ptr<ULong>): Int
+
+@Extern(name = "pthread_attr_setstacksize")
+private fun setStackSize(attributes: Ptr<Unit>, size: ULong): Int
+
+@Extern(name = "pthread_attr_setdetachstate")
+private fun setDetachState(attributes: Ptr<Unit>, state: Int): Int
+
+@Extern(name = "pthread_getname_np")
+private fun getName(thread: ULong, buffer: Ptr<Byte>, size: ULong): Int
+
+@Test
+private class PthreadAttributesTest {
+    @Test
+    fun `UTF8 debug names are visible to the initializer`() {
+        val settings = threadAttributes {
+            name = "sc-π"
+            onStart {
+                val bytes = MutableArray<Byte>(64L) { 0.toByte() }
+                @Unsafe {
+                    bytes
+                        .withDataPointer { data, _ ->
+                            @Unsafe {
+                                assertEquals(0, getName(currentThreadId().value, data, 64uL))
+                            }
+                        }
+                }
+                assertEquals("sc-π", String.fromUtf8(Array<Byte>(5L) { bytes[it] }))
+                assertEquals(0.toByte(), bytes[5L])
+            }
+        }
+        Thread.start(settings) {}.join()
+    }
+
+    @Test
+    fun `each start borrows a fresh initialized attribute on the creator`() {
+        val caller = currentThreadId()
+        val starts = AtomicInt(0)
+        val base = ThreadAttributes(stackSize = 2097152L)
+        @Unsafe {
+            val settings = base
+                .withPthreadAttributes { pointer ->
+                    assertEquals(caller, currentThreadId())
+                    starts.fetchAdd(1)
+                    gcCollect()
+                    @Unsafe {
+                        var bytes = 0uL
+                        assertEquals(0, getStackSize(pointer, addressOf(bytes)))
+                        assertEquals(2097152uL, bytes)
+                        return@withPthreadAttributes setStackSize(pointer, 4194304uL)
+                    }
+                }
+            Thread.start(base) {}.join()
+            Thread.start(settings) {}.join()
+            Thread.start(settings) {}.join()
+            assertEquals(2, starts.load())
+        }
+    }
+
+    @Test
+    fun `POSIX errors and exceptions cancel creation without consuming a worker`() {
+        val entered = AtomicBoolean(false)
+        val base = threadAttributes { onStart { entered.store(true) } }
+        val failure = Throwable()
+        @Unsafe {
+            val rejected = base.withPthreadAttributes { _ -> 22 }
+            val throwing = base.withPthreadAttributes { _ -> throw failure }
+            val detached = base
+                .withPthreadAttributes { pointer ->
+                    val state = if (operatingSystem == OperatingSystem.Darwin) 2 else 1
+                    @Unsafe {
+                        return@withPthreadAttributes setDetachState(pointer, state)
+                    }
+                }
+            val error = assertFailsWith<PlatformException> { Thread.start(rejected) {} }
+            assertEquals(22, error.nativeError!!.code)
+            assertSame(failure, assertFailsWith<Throwable> { Thread.start(throwing) {} })
+            assertFailsWith<PlatformException> { Thread.start(detached) {} }
+        }
+        assertFailsWith<PlatformException> { Thread.start(ThreadAttributes(stackSize = 1L)) {} }
+        assertFailsWith<PlatformException> {
+            Thread
+                .start(
+                    ThreadAttributes(
+                        name = "1234567890123456789012345678901234567890123456789012345678901234"
+                    )
+                ) {}
+        }
+        assertFalse(entered.load())
+    }
+}

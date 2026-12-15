@@ -2,6 +2,7 @@
 #define _GNU_SOURCE 1
 #endif
 #include "sync_result.h"
+#include "thread_attributes.h"
 #include <errno.h>
 #ifdef _WIN32
 #include "windows_api.h"
@@ -43,8 +44,18 @@ static void *run_thread(void *argument) {
     return 0;
 }
 
-struct ScoopPlatformThread *scoop_platform_thread_start(ScoopPlatformThreadBody body,
-                                                        void *context) {
+struct ScoopPlatformThread *scoop_platform_thread_start(ScoopPlatformThreadBody body, void *context,
+                                                        struct ScoopThreadAttributes *settings) {
+#ifndef _WIN32
+    if (settings) {
+        int state;
+        int error = pthread_attr_getdetachstate(&settings->posix, &state);
+        if (error || state != PTHREAD_CREATE_JOINABLE) {
+            errno = error ? error : EINVAL;
+            return NULL;
+        }
+    }
+#endif
     struct ScoopPlatformThread *thread = malloc(sizeof(*thread));
     if (thread == NULL)
         return NULL;
@@ -52,10 +63,14 @@ struct ScoopPlatformThread *scoop_platform_thread_start(ScoopPlatformThreadBody 
     thread->body = body;
     thread->context = context;
 #ifdef _WIN32
-    thread->thread = (HANDLE)_beginthreadex(NULL, 0, run_thread, thread, 0, &thread->id);
+    unsigned reserve = settings ? settings->reserve : 0;
+    thread->thread =
+        (HANDLE)_beginthreadex(NULL, reserve, run_thread, thread,
+                               reserve ? STACK_SIZE_PARAM_IS_A_RESERVATION : 0, &thread->id);
     int error = thread->thread == NULL ? errno : 0;
 #else
-    int error = pthread_create(&thread->thread, NULL, run_thread, thread);
+    int error =
+        pthread_create(&thread->thread, settings ? &settings->posix : NULL, run_thread, thread);
 #endif
     if (error != 0) {
         free(thread);

@@ -30,7 +30,7 @@
 - 编写 `hello.scoop`，用 `scoop run --release hello.scoop` 运行。
 - 单文件程序：
   - 不需要 `Cone.toml`；
-  - 用 `//! dep: scoop:scoop.platform:0.1.0` 声明依赖；
+  - 用 `//! dep: scoop:scoop.platform:0.1.1` 声明依赖；
   - 首行可以写 `#!` 解释器注释。
 - 项目：`scoop new --group examples.hello hello` 创建项目，再用 `scoop run .` / `scoop test .` 运行和测试。
 - 用 `scoop example --list` 浏览离线示例。

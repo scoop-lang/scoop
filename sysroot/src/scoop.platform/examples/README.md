@@ -5,7 +5,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | [files.scoop](files.scoop) | 创建临时目录、写入/追加文本、读取 metadata 和遍历目录 |
-| [threads.scoop](threads.scoop) | 启动线程、原子共享计数、join 与资源释放 |
+| [threads.scoop](threads.scoop) | 配置线程名与栈大小、原子共享计数、join 与资源释放 |
 
 ```sh
 scoop run --release files.scoop

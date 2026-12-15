@@ -46,8 +46,12 @@ public fun yield() {
 private class ThreadCompletion {
     val finished: AtomicBoolean = AtomicBoolean(false)
     var failure: Throwable? = None
-    fun run(block: () -> Unit): Int {
+    fun run(attributes: ThreadAttributes, startup: Ptr<Unit>?, block: () -> Unit): Int {
         try {
+            when (startup) {
+                case Some(val pointer) -> initializeThread(attributes, pointer)
+                case None -> {}
+            }
             block()
         } catch (error: Throwable) {
             failure = Some(error)
@@ -73,29 +77,54 @@ public class Thread private constructor(private val completion: ThreadCompletion
      * Starts managed work on a new native thread.
      */
     public companion object {
+        private val defaults = ThreadAttributes()
+
+        /** Starts a function with system defaults and no initialization wait. */
+        public fun start(block: () -> Unit): Thread = start(defaults, block)
+
         /**
          * Starts the function on a GC-attached native thread and returns an owned join handle.
          *
-         * @throws scoop.platform.system.PlatformException If the operating system operation fails.
+         * Waits for requested initialization, never for the user body. On initialization
+         * failure the child is joined and the original exception is rethrown here.
+         * @throws Throwable If configuring, creating or initializing the thread fails.
          */
-        public fun start(block: () -> Unit): Thread {
-            val completion = ThreadCompletion()
-            val thread = Thread(completion)
-            @Unsafe
-            {
-                val callback = foreignCallback<(Ptr<Unit>) -> Int>(
-                    { completion.run(block) },
-                    0,
-                    ForeignCallbackMode.OneShot
-                )
-                val(pointer, error) = nativeThreadStart(callback.function, callback.context)
-                if (pointer == None) {
-                    releaseForeignCallback(callback)
-                    failNative("thread start", error)
+        public fun start(
+            attributes: ThreadAttributes,
+            block: () -> Unit
+        ): Thread {
+            val settings = attributes.prepare()
+            try {
+                val completion = ThreadCompletion()
+                val thread = Thread(completion)
+                val startup = if (attributes.needsStartup) settings else None
+                @Unsafe {
+                    val callback = foreignCallback<(Ptr<Unit>) -> Int>(
+                        { completion.run(attributes, startup, block) }, 0, ForeignCallbackMode
+                            .OneShot
+                    )
+                    val(pointer, error) = nativeThreadStart(
+                        callback.function,
+                        callback.context,
+                        settings
+                    )
+                    if (pointer == None) {
+                        releaseForeignCallback(callback)
+                        failNative("thread start", error)
+                    }
+                    thread.native = pointer
+                    if (startup != None && nativeWaitInitialized(startup!!) < 0) thread.join()
                 }
-                thread.native = pointer
+                return thread
+            } finally {
+                when (settings) {
+                    case Some(val pointer) ->
+                        @Unsafe {
+                            nativeDestroySettings(pointer)
+                        }
+                    case None -> {}
+                }
             }
-            return thread
         }
     }
 
@@ -139,10 +168,11 @@ public class Thread private constructor(private val completion: ThreadCompletion
 }
 
 @Extern(name = "scoop_platform_thread_start", captureErrno = true)
-private fun nativeThreadStart(function: FunPtr<(Ptr<Unit>) -> Int>, context: Ptr<Unit>): (
-    Ptr<Unit>?,
-    Int
-)
+private fun nativeThreadStart(
+    function: FunPtr<(Ptr<Unit>) -> Int>,
+    context: Ptr<Unit>,
+    settings: Ptr<Unit>?
+): (Ptr<Unit>?, Int)
 
 @Extern(name = "scoop_platform_thread_join")
 private fun nativeThreadJoin(thread: Ptr<Unit>): NativeSyncResult
@@ -156,3 +186,6 @@ private fun nativeCurrentThreadId(): ULong
 
 @Extern(name = "scoop_platform_thread_yield", captureErrno = true)
 private fun nativeYield(): (Int, Int)
+
+@Extern(name = "scoop_platform_thread_wait_initialized")
+private fun nativeWaitInitialized(settings: Ptr<Unit>): Int

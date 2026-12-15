@@ -156,6 +156,12 @@ struct User(val name: String, val note: String? = None) {
 
 给参数类型的 companion 声明 `CliArguments<Options>` 并标注 `@GenerateWith("scoop.cli", ["CliArguments<Options>"])`。`CliParser(CliConfig("serve"), Options.Companion).parseCommandLine(argv)` 解析完整 argv。字段可标注 `@CliArgument`、`@CliOption`、`@CliFlag` 或 `@CliIgnore`，自定义字段可实现 `CliValueParser<T>`。生成的绑定使用模型主构造器的默认值，额外构造入口写在 companion 的具名工厂中。可运行示例见 `scoop example cli/options`。
 
+## 线程和工作线程池
+
+从 `scoop.platform.concurrent` 导入 `Thread`、`ThreadAttributes`、`threadAttributes`、`ThreadPriority` 与 `CpuSet`。默认用 `Thread.start { … }.join()`，需要配置时用 `Thread.start(ThreadAttributes(name = "worker", stackSize = 2097152L)) { … }.join()`。栈大小按字节计，0 沿用默认值。`threadAttributes { onStart { … } }` 的初始化在新线程执行，启动方等待其完成。初始化失败从 start 抛出，正文失败从 join 抛出。只有已知可用的逻辑 CPU 才适合设置 `cpuAffinity`，Apple 不支持精确绑核。POSIX 上可用 `scoop.platform.native.withPthreadAttributes` 在创建者上临时借用 `pthread_attr_t`，详见[平台库说明](../../../sysroot/src/scoop.platform/README.md#配置线程)。
+
+`scoop.concurrent` 的 `multiThreadExecutor` 和 `scoop.asyncio` 的 `asyncRuntime` 用 `threadAttributes = settings` 或 `threadAttributesByIndex { index -> ThreadAttributes(name = f"cpu-${index}") }` 配置协程 worker。阻塞线程在独立的 `blocking { … }` 中配置，编号分别从 0 开始。`eventLoop` 只配置自己的阻塞池。借用池在创建 `BlockingTaskPool` 时指定属性。
+
 ## 异步与网络
 
 `AsyncTcpListener.accept()` 返回的 stream 保存创建时的本地与对端地址快照；单个排队连接断开不关闭 listener。交付后发生的连接错误由该 stream 的实际 I/O 报告，调用方仍需按各资源的关闭合同完成收尾。

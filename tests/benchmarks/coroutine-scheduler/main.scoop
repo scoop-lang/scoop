@@ -1,5 +1,5 @@
-//! dep: scoop:scoop.concurrent:0.1.0
-//! dep: scoop:scoop.platform:0.1.0
+//! dep: scoop:scoop.concurrent:0.1.2
+//! dep: scoop:scoop.platform:0.1.1
 
 import scoop.concurrent.*
 import scoop.platform.concurrent.ConditionVariable
