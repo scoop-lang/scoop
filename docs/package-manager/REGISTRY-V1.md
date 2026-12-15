@@ -199,6 +199,7 @@ public/
   archives/org.example/draw/1.4.0.tar.zst
   archives/org.example/draw/1.4.0/aarch64-apple-ios.tar.zst
   archives/org.example/draw/1.4.0/aarch64-apple-ios-sim.tar.zst
+  packages.json
   index.html
 ```
 
@@ -217,7 +218,7 @@ add 在普通文件锁内更新对应包索引，保留全部旧版本，避免�
 1. 作者测试源码，在目标工具链上运行 `scoop pm package --check --target <triple>`。上层 Cone 所依赖的新版本先从对应来源发布。
 2. 维护者取得作者检查过的共享归档和相邻的目标归档目录，运行发布工具的 `add`。工具读取桶中的 `config.json` 和该包的当前索引，调用 `scoop-pm registry add` 验证全部新归档并生成候选索引。包坐标取自归档中的独立 Cone。
 3. 先上传共享源码和所有目标归档，每个对象使用 `If-None-Match: *`。全部成功后，对已有包使用刚读取的 ETag 条件替换索引，首次发布该包时只在索引不存在时创建。此时消费者即可按锁定的 URL 取得归档。
-4. 撤回和恢复使用 `yank`、`unyank`，同样从 R2 当前索引应用变更。生成浏览页时运行 `site`。源码仓库可以用已有 CI 执行上述命令。
+4. 撤回和恢复使用 `yank`、`unyank`，同样从 R2 当前索引应用变更。同步浏览页的包目录时运行 `site`。源码仓库可以用已有 CI 执行上述命令。
 
 本地静态目录的检查命令见 §4。正式站点的命令、环境变量和对象键示例见 [R2 发布指南](../../tooling/registry/README.md)。
 
@@ -252,7 +253,9 @@ add 在普通文件锁内更新对应包索引，保留全部旧版本，避免�
 
 ## 7. 浏览页面
 
-维护者运行 `site` 时，工具列举桶中 `packages/` 下的 JSON 索引，生成 `index.html`。页面列出每个包的版本、支持的目标、撤回状态和依赖声明，只需读取索引。PM 直接访问 §2 的对象。浏览页更新失败可独立重试。[生成命令](../../tooling/registry/README.md)
+`site` 列举桶中 `packages/<group>/<name>.json` 的对象键。若已有 `packages.json`，或首页声明了 `<meta name="scoop-registry-catalog" content="packages.json">`，工具只更新 `packages.json`，保留手动部署的首页。两者都没有时，工具从单包索引生成静态 `index.html`。
+
+浏览器目录使用 `{"schema": 1, "packages": [{"path": "packages/org.example/draw.json"}]}`。每次生成时，包的增删以当前对象键为准，同路径可保留 `description`、`category`、`icon` 和 `color`。页面按路径读取各包的版本、支持目标、撤回状态和依赖。PM 仍直接访问 §2 的对象。目录使用与单包索引相同的条件写入，冲突时重新列举并生成。[生成命令](../../tooling/registry/README.md)
 
 ## 8. 实施顺序与验收
 

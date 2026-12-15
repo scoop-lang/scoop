@@ -12,6 +12,7 @@ from unittest.mock import patch
 import boto3
 from moto import mock_aws
 from publish import publish, read_object
+from registry_catalog import CATALOG
 
 
 class PublicationTest(unittest.TestCase):
@@ -56,6 +57,56 @@ class PublicationTest(unittest.TestCase):
     def versions(self):
         data, _ = read_object(self.client, self.bucket, self.index)
         return json.loads(data)["versions"]
+
+    def test_marked_page_creates_catalog_once(self):
+        page = b'<!doctype html><meta name="scoop-registry-catalog" content="packages.json">'
+        self.client.put_object(Bucket=self.bucket, Key="index.html", Body=page)
+        self.run_operation("add", self.package("1.0.0", native=False))
+        self.run_operation("site")
+        body, _ = read_object(self.client, self.bucket, CATALOG)
+        self.assertEqual(json.loads(body), {"schema": 1, "packages": [{"path": self.index}]})
+        self.assertEqual(read_object(self.client, self.bucket, "index.html")[0], page)
+        self.run_operation("add", self.package("1.1.0", native=False))
+        with patch.object(self.client, "put_object") as writes:
+            self.run_operation("site")
+            writes.assert_not_called()
+
+    def test_runtime_catalog(self):
+        page = b"<!doctype html><title>Custom registry</title>"
+        put = self.client.put_object
+        put(Bucket=self.bucket, Key="index.html", Body=page)
+        initial = {
+            "schema": 1,
+            "packages": [
+                {"path": self.index, "description": "Drawing", "versions": ["obsolete"]},
+                {"path": "packages/test/deleted.json"},
+            ],
+        }
+        put(Bucket=self.bucket, Key=CATALOG, Body=json.dumps(initial).encode())
+        self.run_operation("add", self.package("1.2.0", native=False))
+        self.run_operation("site")
+        # Selection is based on current R2 keys. Only display fields survive.
+        catalog = json.loads(read_object(self.client, self.bucket, CATALOG)[0])
+        self.assertEqual(catalog["packages"], [{"path": self.index, "description": "Drawing"}])
+        key = "packages/another.group/new-package.json"
+        put(Bucket=self.bucket, Key=key, Body=b"{}")
+        put(Bucket=self.bucket, Key="packages/ignored/extra/file.json", Body=b"{}")
+        self.run_operation("site")
+        catalog = json.loads(read_object(self.client, self.bucket, CATALOG)[0])
+        self.assertEqual(catalog["packages"][0], {"path": key})
+        self.client.delete_object(Bucket=self.bucket, Key=self.index)
+        self.run_operation("site")
+        catalog = json.loads(read_object(self.client, self.bucket, CATALOG)[0])
+        self.assertEqual(catalog["packages"], [{"path": key}])
+        self.assertEqual(read_object(self.client, self.bucket, "index.html")[0], page)
+
+    def test_unknown_catalog_is_not_overwritten(self):
+        original = b'{"schema": 2, "packages": []}'
+        self.client.put_object(Bucket=self.bucket, Key=CATALOG, Body=original)
+        with self.assertRaisesRegex(ValueError, "packages.json"):
+            self.run_operation("site")
+        self.assertEqual(read_object(self.client, self.bucket, CATALOG)[0], original)
+        self.assertIsNone(read_object(self.client, self.bucket, "index.html")[0])
 
     def test_lifecycle(self):
         self.run_operation("init")
