@@ -1,5 +1,5 @@
 //! dep: scoop:scoop.http:0.1.0
-//! dep: scoop:scoop.platform:0.1.0
+//! dep: scoop:scoop.platform:0.1.1
 //! dep: scoop:scoop.std:0.1.0
 
 package dev.benchmark

@@ -1,11 +1,11 @@
 --- a/server.scoop
 +++ b/server.scoop
 @@ -1,12 +1,13 @@
- //! dep: scoop:scoop.asyncio:0.1.0
+ //! dep: scoop:scoop.asyncio:0.1.2
  //! dep: scoop:scoop.http:0.1.0
  //! dep: scoop:scoop.http.asyncio:0.1.0
 +//! dep: scoop:scoop.http.server:0.1.0
- //! dep: scoop:scoop.platform:0.1.0
+ //! dep: scoop:scoop.platform:0.1.1
  
  import scoop.asyncio.*
  import scoop.http.*

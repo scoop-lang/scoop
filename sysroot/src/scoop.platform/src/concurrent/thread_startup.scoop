@@ -1,0 +1,93 @@
+package scoop.platform.concurrent
+
+import scoop.platform.io.failNative
+import scoop.platform.system.failOperatingSystem
+
+/** Prepare each borrowed pthread object before registering the OneShot thread entry. */
+internal fun ThreadAttributes.prepare(): Ptr<Unit>? {
+    if (!needsStartup && stackSize == 0L) {
+        when (configurePthread) {
+            case None -> return None
+            case Some(_) -> {}
+        }
+    }
+    @Unsafe {
+        val(pointer, error) = nativeSettings(stackSize, priorityCode)
+        val settings = pointer ?: failNative("thread attributes", error)
+        try {
+            when (configurePthread) {
+                case Some(val configure) -> {
+                    val result = configure(settings)
+                    if (result != 0) failNative("configure pthread attributes", result)
+                }
+
+                case None -> {}
+            }
+            return Some(settings)
+        } catch (failure: Throwable) {
+            nativeDestroySettings(settings)
+            throw failure
+        }
+    }
+}
+
+internal fun initializeThread(attributes: ThreadAttributes, settings: Ptr<Unit>) {
+    try {
+        @Unsafe {
+            if (attributes.name.byteLength != 0L) {
+                val error = attributes
+                    .name
+                    .withUtf8Bytes { bytes, size ->
+                        @Unsafe {
+                            return@withUtf8Bytes nativeName(bytes, size)
+                        }
+                    }
+                if (error != 0) failOperatingSystem("thread name", error)
+            }
+            if (attributes.priority != ThreadPriority.Default) {
+                val error = nativePriority(attributes.priorityCode)
+                if (error != 0) failOperatingSystem("thread priority", error)
+            }
+            val cpus = attributes.cpuAffinity.processors
+            if (cpus.size != 0L) {
+                val error = cpus
+                    .withDataPointer { values, size ->
+                        @Unsafe {
+                            return@withDataPointer nativeAffinity(values, size)
+                        }
+                    }
+                if (error != 0) failOperatingSystem("thread CPU affinity", error)
+            }
+        }
+        when (attributes.onStart) {
+            case Some(val initialize) -> initialize()
+            case None -> {}
+        }
+    } catch (error: Throwable) {
+        @Unsafe {
+            nativeInitialized(settings, -1)
+        }
+        throw error
+    }
+    @Unsafe {
+        nativeInitialized(settings, 1)
+    }
+}
+
+@Extern(name = "scoop_platform_thread_settings", captureErrno = true)
+private fun nativeSettings(size: Long, priority: Int): (Ptr<Unit>?, Int)
+
+@Extern(name = "scoop_platform_thread_settings_destroy")
+internal fun nativeDestroySettings(settings: Ptr<Unit>)
+
+@Extern(name = "scoop_platform_thread_initialized")
+private fun nativeInitialized(settings: Ptr<Unit>, status: Int)
+
+@Extern(name = "scoop_platform_thread_name")
+private fun nativeName(bytes: Ptr<UInt8>, length: Long): Int
+
+@Extern(name = "scoop_platform_thread_priority")
+private fun nativePriority(priority: Int): Int
+
+@Extern(name = "scoop_platform_thread_affinity")
+private fun nativeAffinity(processors: Ptr<Int>, count: Long): Int

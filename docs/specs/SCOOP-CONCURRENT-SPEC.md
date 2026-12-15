@@ -1,6 +1,6 @@
 # Scoop 并发库规范
 
-本文规定普通 Cone `scoop:scoop.concurrent:0.1.0` 的合同。源码位于 `sysroot/libraries/base/src/scoop.concurrent/`，显式依赖 core、std、platform，测试依赖 scoop.test；公共声明属于 `scoop.concurrent`，不默认导入。实施与验证范围见[实施记录](../coroutine-executors/PROGRESS.md)，整体设计见[设计文档](../coroutine-executors/DESIGN.md)。
+本文规定普通 Cone `scoop:scoop.concurrent:0.1.2` 的合同。源码位于 `sysroot/libraries/base/src/scoop.concurrent/`，显式依赖 core、std、platform，测试依赖 scoop.test；公共声明属于 `scoop.concurrent`，不默认导入。实施与验证范围见[实施记录](../coroutine-executors/PROGRESS.md)，整体设计见[设计文档](../coroutine-executors/DESIGN.md)。
 
 ## 1. 分层与等待协议
 
@@ -95,7 +95,10 @@ public class MultiThreadExecutor : CoroutineExecutor, Closeable {
     public fun join()
     public override fun close()
 }
-public class BlockingTaskPool public constructor(threads: Int) : Closeable {
+public class BlockingTaskPool public constructor(
+    threads: Int, threadAttributes: (Int) -> ThreadAttributes
+) : Closeable {
+    public constructor(threads: Int, threadAttributes: ThreadAttributes = ThreadAttributes())
     public val isShutdown: Boolean
     public val isTerminated: Boolean
     public fun invokeOnTermination(handler: () -> Unit): Disposable
@@ -150,10 +153,15 @@ enter 在 worker 执行任务前调用一次；poll 在有限批任务之间及�
 poll 的直接恢复窗口由 worker 在调用前建立、在全部正常／异常出口关闭；执行 work 期间关闭嵌套直接恢复资格。driver 的 enter、park、wake 和 close 不开启该窗口。无 driver 时继续使用原有条件变量等待。自有 blocking pool 的停止推迟到全部 coroutine workers（含 driver 收尾）退出后；借用池仍由其 owner 管理。该接口只连接实际事件驱动与现有调度器，不提供后端注册表、第二套任务树或任务执行替代入口。
 
 ```scoop
-public class BlockingPoolBuilder public constructor() {
+public abstract class WorkerThreadBuilder public constructor() {
+    public var threadAttributes: ThreadAttributes
+    public fun threadAttributesByIndex(provider: (Int) -> ThreadAttributes)
+    public fun snapshotThreadAttributes(): (Int) -> ThreadAttributes
+}
+public class BlockingPoolBuilder public constructor() : WorkerThreadBuilder() {
     public var threads: Int
 }
-public class ExecutorBuilder public constructor() {
+public class ExecutorBuilder public constructor() : WorkerThreadBuilder() {
     public var workers: Int
     public fun blocking(configure: BlockingPoolBuilder.() -> Unit)
     public fun blocking(pool: BlockingTaskPool)
@@ -161,6 +169,8 @@ public class ExecutorBuilder public constructor() {
 }
 public fun multiThreadExecutor(configure: ExecutorBuilder.() -> Unit = {}): MultiThreadExecutor
 ```
+
+线程属性使用[平台库规范 §10.1](SCOOP-PLATFORM-SPEC.md#101-线程创建属性)的 ThreadAttributes。ExecutorBuilder 为协程 worker、BlockingPoolBuilder 为阻塞 worker 分别设置 `threadAttributes` 或 `threadAttributesByIndex((Int) -> ThreadAttributes)`，后一次选择替换前一次。BlockingTaskPool 可直接指定固定属性或索引函数。在创建者线程按各池独立的从零开始的序号，在每次启动前求值一次，不持有 worker 锁。初始化先于 driver.enter 和任务执行，失败阻止发布、停止并 join 此前已启动的 worker。借用池的配置和生命周期由所有者管理。属性只作用于 OS 线程，调度、窃取与协程恢复规则不变。
 
 workers 默认取平台逻辑 CPU 数的合法正 Int 表示，blocking 默认 4 threads。配置函数执行一次，结束后复制为不可变配置；再次修改捕获的 builder 不影响已建立对象。blocking 的两种配置分别选择自有池／借用池，最后一次配置生效，不能同时存在两组池。全部数量在创建任何线程前校验，非正值抛 IllegalArgumentException。工厂立即创建可用 executor；失败清理自身创建的池与 worker，不关闭借用池。BlockingPoolBuilder 是可跨 Cone 复用的普通配置类，后续 event loop／runtime 使用同一配置语义。
 

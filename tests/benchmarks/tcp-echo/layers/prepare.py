@@ -36,7 +36,7 @@ def main():
         + server[end:]
     )
     (output / "callback_server.scoop").write_text(callback)
-    (output / "raw_server.scoop").write_text("""//! dep: scoop:scoop.asyncio:0.1.0
+    (output / "raw_server.scoop").write_text("""//! dep: scoop:scoop.asyncio:0.1.2
 
 import scoop.asyncio.*
 import scoop.text.*

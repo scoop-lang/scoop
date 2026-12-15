@@ -1,0 +1,27 @@
+package scoop.platform.native
+
+import scoop.platform.concurrent.ThreadAttributes
+
+/**
+ * Returns new settings with a POSIX configurator, replacing any previous configurator.
+ * On each start the creator synchronously lends a fresh pthread_attr_t * after applying
+ * creation settings. Return zero or a POSIX error number. Exceptions cancel creation.
+ * Do not retain, copy, reinitialize or destroy the object, detach the thread or supply
+ * a stack address. The library owns the attributes and the joinable thread lifetime.
+ */
+@Unsafe
+public fun ThreadAttributes.withPthreadAttributes(
+    configure: (Ptr<Unit>) -> Int
+): ThreadAttributes = ThreadAttributes(
+    name, stackSize, priority, cpuAffinity, onStart,
+    Some(
+        borrow@{ settings: Ptr<Unit> ->
+            @Unsafe {
+                return@borrow configure(pthreadAttributes(settings))
+            }
+        }
+    )
+)
+
+@Extern(name = "scoop_platform_pthread_attributes")
+private fun pthreadAttributes(settings: Ptr<Unit>): Ptr<Unit>

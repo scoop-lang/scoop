@@ -1,6 +1,6 @@
 //! dep: scoop:scoop.core:0.1.0
-//! dep: scoop:scoop.asyncio:0.1.0
-//! dep: scoop:scoop.platform:0.1.0
+//! dep: scoop:scoop.asyncio:0.1.2
+//! dep: scoop:scoop.platform:0.1.1
 
 import scoop.asyncio.*
 import scoop.platform.concurrent.Thread

@@ -1,6 +1,6 @@
 # Scoop 异步 I/O 库规范
 
-本文规定普通 Cone `scoop.asyncio` 的异步 I/O、事件循环、缓冲区及终端流合同。
+本文规定普通 Cone `scoop:scoop.asyncio:0.1.2` 的异步 I/O、事件循环、缓冲区及终端流合同。
 
 第 1～10 节规定公共 I/O 语义，第 11 节规定平台后端与宿主接入合同。实施状态与验证范围见 [实施记录](../asyncio-backends/PROGRESS.md)。详细拆分、平台映射与验收见 [EventLoop 后端设计](../asyncio-backends/DESIGN.md)。
 
@@ -84,7 +84,7 @@ Darwin 的通知 pipe 最多保留一个未消费提示。完成／命令发布�
 ### 2.1 多线程根运行
 
 ```scoop
-public class AsyncRuntimeBuilder public constructor() {
+public class AsyncRuntimeBuilder public constructor() : WorkerThreadBuilder() {
     public var workers: Int
     public fun blocking(configure: BlockingPoolBuilder.() -> Unit)
 }
@@ -93,6 +93,8 @@ public class AsyncRuntime {
     public fun <T> run(block: suspend CoroutineScope.() -> T): T
 }
 ```
+
+AsyncRuntimeBuilder 和 ExecutorBuilder 使用相同的 threadAttributes 与 threadAttributesByIndex 配置协程 worker。asyncRuntime 和 eventLoop 的 blocking 块都保留 BlockingPoolBuilder 的线程属性，工厂快照后才在实际创建时求值；借用池沿用其原配置。eventLoop 不修改调用 run 或 attach 的宿主线程。失败收尾遵守[并发库规范 §6](SCOOP-CONCURRENT-SPEC.md#6-executor-配置)。
 
 AsyncRuntimeBuilder 的 workers 默认取逻辑处理器数的合法正 Int 表示，blocking 默认 4 个 managed threads；配置执行一次并保存快照，所有数量在创建线程前校验。工厂只保存配置，run 接受单次运行后才创建共享 BlockingTaskPool、每 worker 一个 native reactor，以及借用该池的 MultiThreadExecutor。根入口拒绝当前 Job／EventLoop binding，并发、重入和完成后重用均报 IllegalStateException，拒绝不影响已接受运行。全部 reactor 建立后才启动 coroutine workers；初始化失败回收已建立资源，部分线程启动失败先停止并 join 已启动线程，再收尾未启动的 reactor。
 

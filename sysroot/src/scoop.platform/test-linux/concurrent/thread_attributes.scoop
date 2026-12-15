@@ -1,0 +1,33 @@
+package scoop.platform.concurrent
+
+import scoop.test.*
+
+@Extern(name = "sched_getcpu")
+private fun currentCpu(): Int
+
+@Extern(name = "getpriority")
+private fun getPriority(which: Int, who: Int): Int
+
+@Test
+private class LinuxThreadAttributesTest {
+    @Test
+    fun `affinity uses an available processor and nice only changes the new thread`() {
+        @Unsafe {
+            val cpu = currentCpu()
+            val creatorPriority = getPriority(0, 0)
+            val attributes = ThreadAttributes(
+                priority = ThreadPriority.Background,
+                cpuAffinity = CpuSet.of(cpu)
+            )
+            Thread
+                .start(attributes) {
+                    @Unsafe {
+                        assertEquals(15, getPriority(0, 0))
+                        assertEquals(cpu, currentCpu())
+                    }
+                }
+                .join()
+            assertEquals(creatorPriority, getPriority(0, 0))
+        }
+    }
+}

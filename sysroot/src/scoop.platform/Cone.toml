@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.platform"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
 
 [[sources]]
@@ -53,6 +53,10 @@ when = {os = ["darwin", "linux"]}
 [[sources]]
 path = "platform/posix/resolve.scoop"
 when = {os = "ios"}
+
+[[sources]]
+path = "platform/posix/thread_attributes.scoop"
+when = {os = ["ios", "hmos"]}
 
 [[sources]]
 path = "platform/posix/files.scoop"
@@ -132,6 +136,14 @@ when = {os = ["ios", "hmos"]}
 [[test.sources]]
 path = "tests/io/support.scoop"
 when = {os = ["ios", "hmos"]}
+
+[[test.sources]]
+path = "test-darwin"
+when = {os = "darwin"}
+
+[[test.sources]]
+path = "test-linux"
+when = {os = "linux"}
 
 [[test.sources]]
 path = "test-windows"
@@ -252,6 +264,8 @@ when = {os = "ios"}
 [[native.sources]]
 path = "native/random.c"
 when = {os = ["darwin", "linux", "windows", "hmos"]}
+[[native.sources]]
+path = "native/thread_attributes.c"
 [[native.sources]]
 path = "native/threads.c"
 [[native.sources]]

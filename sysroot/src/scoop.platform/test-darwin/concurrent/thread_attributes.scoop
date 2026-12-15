@@ -1,0 +1,30 @@
+package scoop.platform.concurrent
+
+import scoop.test.*
+
+@Extern(name = "pthread_get_stacksize_np")
+private fun stackBytes(thread: ULong): ULong
+
+@Extern(name = "pthread_get_qos_class_np")
+private fun getQos(thread: ULong, level: Ptr<Int>, offset: Ptr<Int>): Int
+
+@Test
+private class DarwinThreadAttributesTest {
+    @Test
+    fun `the running thread observes the requested stack and background QoS`() {
+        val settings = ThreadAttributes(stackSize = 4194304L, priority = ThreadPriority.Background)
+        Thread
+            .start(settings) {
+                val thread = currentThreadId().value
+                @Unsafe {
+                    assertTrue(stackBytes(thread) >= 4194304uL)
+                    var level = 0
+                    var offset = 0
+                    assertEquals(0, getQos(thread, addressOf(level), addressOf(offset)))
+                    // QOS_CLASS_BACKGROUND
+                    assertEquals(9, level)
+                }
+            }
+            .join()
+    }
+}
