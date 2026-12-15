@@ -318,7 +318,12 @@ impl<'a> Catalog<'a> {
                 );
             }
         }
-        for candidate in solution.packages.values() {
+        for (key, candidate) in &solution.packages {
+            // A selected library is rebuilt from source against the current profile.
+            // Its old binary supplies dependency coordinates only.
+            if self.options.rebuild_cones.contains(key) {
+                continue;
+            }
             for requirement in &candidate.dependencies {
                 if let Some(expected) = &requirement.artifact
                     && let PackageInput::Prebuilt { summary, .. } =

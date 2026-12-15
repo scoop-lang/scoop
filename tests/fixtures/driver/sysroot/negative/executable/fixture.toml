@@ -1,6 +1,6 @@
 schema = 1
 name = "sysroot-reject-executable"
-inputs = ["cone", "platform"]
+inputs = ["cone", "producer"]
 tools = ["scoop", "scoopc"]
 when = { os = ["darwin", "linux"] }
 tags = ["sysroot", "negative", "driver"]
@@ -8,19 +8,14 @@ tags = ["sysroot", "negative", "driver"]
 [[steps]]
 name = "prepare"
 files = [
- {mkdir = {path = "${work}/sysroot/lib"}},
- {copy = {from = "${sysroot}/lib/${target}/scoop.core.slib", to = "${work}/sysroot/lib/${target}/scoop.core.slib"}},
- {symlink = {from = "${sysroot}/vendor", to = "${work}/sysroot/vendor"}},
- {symlink = {from = "${sysroot}/include", to = "${work}/sysroot/include"}},
- {symlink = {from = "${sysroot}/lib/${target}/runtime", to = "${work}/sysroot/lib/${target}/runtime"}},
- {symlink = {from = "${sysroot}/src/scoop.core", to = "${work}/sysroot/src/scoop.core"}},
+ {copy = {from = "${sysroot}/lib/${target}/scoop.core.slib", to = "${work}/lib/scoop.core.slib"}},
  {copy = {from = "${fixture}/cone", to = "${work}/cone"}},
- {copy = {from = "${fixture}/platform", to = "${work}/sysroot/src/scoop.test"}},
+ {copy = {from = "${fixture}/producer", to = "${work}/producer"}},
 ]
 
 [[steps]]
-name = "library"
-argv = ["${scoop}", "build", "--profile", "release", {each = "${compile_args}"}, "${work}/sysroot/src/scoop.test", "--sysroot", "${work}/sysroot", "-o", "${work}/sysroot/lib/${target}/scoop.test.slib", "--emit-slib", "--cache-dir", "${cache}", "--target-dir", "${work}/compiler-output", "--message-format", "json"]
+name = "build_executable"
+argv = ["${scoop}", "build", "--profile", "release", {each = "${compile_args}"}, "${work}/producer", "--sysroot", "${sysroot}", "-o", "${work}/lib/sample.cli.slib", "--emit-slib", "--cache-dir", "${cache}", "--target-dir", "${work}/compiler-output", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -29,7 +24,7 @@ diagnostics = []
 
 [[steps]]
 name = "reject"
-argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/cone", "--sysroot", "${work}/sysroot", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/cone", "--sysroot", "${sysroot}", "--system-library-root", "${work}/lib", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
 exit = 1
 stdout = ""
 stderr = ""

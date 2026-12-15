@@ -10,11 +10,19 @@ use crate::PmError;
 pub(super) type Domain = Ranges<Choice>;
 pub(super) type Pool = BTreeMap<Key, BTreeMap<Choice, Candidate>>;
 
+fn is_prebuilt(candidate: &Candidate) -> bool {
+    matches!(
+        candidate.source,
+        LockedSource::Sysroot { .. } | LockedSource::Artifact { .. }
+    )
+}
+
 struct Provider<'a, F> {
     pool: RefCell<Pool>,
     load: RefCell<F>,
     policy: &'a ResolvePolicy,
     root: Key,
+    shared_registry: BTreeSet<Key>,
     fallbacks: RefCell<BTreeMap<Key, Vec<Requirement>>>,
     loaded_fallbacks: RefCell<BTreeSet<(Key, String)>>,
 }
@@ -25,7 +33,8 @@ where
 {
     let key = root.key();
     let choice = root.choice();
-    let provider = Provider {
+    let mut provider = Provider {
+        shared_registry: BTreeSet::new(),
         root: key.clone(),
         policy,
         load: RefCell::new(load),
@@ -36,16 +45,34 @@ where
             BTreeMap::from([(choice.clone(), root)]),
         )])),
     };
-    let selected = match pubgrub::resolve(&provider, key.clone(), choice) {
-        Ok(selected) => selected,
-        Err(PubGrubError::NoSolution(tree)) => {
-            return Err(report::failure(&key, &provider.pool.borrow(), policy, tree));
+    let selected = loop {
+        match pubgrub::resolve(&provider, key.clone(), choice.clone()) {
+            Ok(selected) => break selected,
+            Err(PubGrubError::NoSolution(tree)) => {
+                // Another edge may have required a registry version after an earlier
+                // bare requirement found a local library. Reconsider only those keys.
+                let pool = provider.pool.borrow();
+                let mut changed = false;
+                for key in tree.packages() {
+                    if let Some(choices) = pool.get(key)
+                        && choices.values().any(is_prebuilt)
+                        && choices
+                            .values()
+                            .any(|c| matches!(c.source, LockedSource::Registry { .. }))
+                    {
+                        changed |= provider.shared_registry.insert(key.clone());
+                    }
+                }
+                if !changed {
+                    return Err(report::failure(&key, &pool, policy, tree));
+                }
+            }
+            Err(
+                PubGrubError::ErrorChoosingVersion { source, .. }
+                | PubGrubError::ErrorRetrievingDependencies { source, .. }
+                | PubGrubError::ErrorInShouldCancel(source),
+            ) => return Err(source),
         }
-        Err(
-            PubGrubError::ErrorChoosingVersion { source, .. }
-            | PubGrubError::ErrorRetrievingDependencies { source, .. }
-            | PubGrubError::ErrorInShouldCancel(source),
-        ) => return Err(source),
     };
     let pool = provider.pool.into_inner();
     let packages = selected
@@ -66,9 +93,17 @@ where
     F: FnMut(&Requirement) -> PmResult<Vec<Candidate>>,
 {
     fn candidates(&self, dependency: &Requirement) -> PmResult<Domain> {
-        let candidates = (self.load.borrow_mut())(dependency)?;
+        let mut candidates = (self.load.borrow_mut())(dependency)?;
         let mut pool = self.pool.borrow_mut();
         let available = pool.entry(dependency.key.clone()).or_default();
+        if let SourceRequest::Default(registry) = &dependency.source
+            && self.shared_registry.contains(&dependency.key)
+            && candidates.iter().any(is_prebuilt)
+        {
+            candidates.extend(available.values().filter(|candidate| {
+                matches!(&candidate.source, LockedSource::Registry { registry: url, .. } if url == registry)
+            }).cloned());
+        }
         let mut range = Domain::empty();
         for candidate in candidates {
             if candidate.key() != dependency.key {
@@ -91,13 +126,6 @@ where
                     .all(|version| version.matches(&choice.version))
             {
                 range = range.union(&Domain::singleton(choice.clone()));
-                // A bare requirement can share an explicit registry choice from another
-                // edge. Do not load that registry just to use an installed library.
-                if let SourceRequest::Default(registry) = &dependency.source
-                    && matches!(candidate.source, LockedSource::Sysroot { .. })
-                {
-                    range = range.union(&Domain::singleton(choice.at_registry(registry)));
-                }
             }
             available.entry(choice).or_insert(candidate);
         }

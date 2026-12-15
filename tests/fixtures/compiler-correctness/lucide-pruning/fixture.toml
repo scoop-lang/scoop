@@ -1,6 +1,6 @@
 schema = 1
 name = "lucide-pruning"
-inputs = ["zero", "one", "all", "expanded.Cone.toml", "inspect.py"]
+inputs = ["zero", "one", "all", "expanded.Cone.toml", "catalog.py", "inspect.py"]
 tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux", "windows"], env = ["gnu", "llvm-mingw-msvcrt", "llvm-mingw-ucrt", "msvc-ucrt", "none"] }
 tags = ["link", "artifacts", "compiler-correctness"]
@@ -11,10 +11,27 @@ options = ["--release", "--keep-symbols", "--sysroot", "${sysroot}", "--scoopc",
 [[steps]]
 name = "prepare"
 files = [
+    {copy = {from = "${repo}/sysroot/libraries/ui/src/scoop.icons.lucide", to = "${work}/library"}},
     {copy = {from = "${fixture}/zero", to = "${work}/zero"}},
     {copy = {from = "${fixture}/one", to = "${work}/one"}},
     {copy = {from = "${fixture}/all", to = "${work}/all"}},
 ]
+
+[[steps]]
+name = "library"
+argv = ["${scoop}", "build", "${work}/library", {each = "${link_args}"}, {each = "${options}"}, "--target-dir", "${work}/target", "--emit", "all", "--dump-scope", "sources", "--dump-dir", "${work}/baseline", "-o", "${work}/lucide.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "generate_all"
+argv = ["${python}", "${fixture}/catalog.py", "${work}"]
+exit = 0
+stdout = ""
+stderr = ""
 
 [[steps]]
 name = "zero"
@@ -47,7 +64,6 @@ diagnostics = []
 name = "extend"
 files = [
     {copy = {from = "${one.result.output}", to = "${work}/one-baseline.exe"}},
-    {copy = {from = "${repo}/sysroot/libraries/ui/src/scoop.icons.lucide", to = "${work}/library"}},
     {copy = {from = "${fixture}/one", to = "${work}/expanded"}},
     {copy = {from = "${fixture}/expanded.Cone.toml", to = "${work}/expanded/Cone.toml"}},
     {write = {path = "${work}/library/assets/added-probe.svg", data = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path id=\"immortal-pruning-unused-probe\" d=\"M1 2L20 21\"/></svg>\n"}},

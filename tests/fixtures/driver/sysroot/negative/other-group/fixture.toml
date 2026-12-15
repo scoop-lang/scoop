@@ -1,26 +1,17 @@
 schema = 1
 name = "sysroot-reject-other-group"
-inputs = ["cone", "platform"]
+inputs = ["cone"]
 tools = ["scoop", "scoopc"]
 when = { os = ["darwin", "linux"] }
 tags = ["sysroot", "negative", "driver"]
 
 [[steps]]
 name = "prepare"
-files = [
- {mkdir = {path = "${work}/sysroot/lib"}},
- {copy = {from = "${sysroot}/lib/${target}/scoop.core.slib", to = "${work}/sysroot/lib/${target}/scoop.core.slib"}},
- {symlink = {from = "${sysroot}/vendor", to = "${work}/sysroot/vendor"}},
- {symlink = {from = "${sysroot}/include", to = "${work}/sysroot/include"}},
- {symlink = {from = "${sysroot}/lib/${target}/runtime", to = "${work}/sysroot/lib/${target}/runtime"}},
- {symlink = {from = "${sysroot}/src/scoop.core", to = "${work}/sysroot/src/scoop.core"}},
- {copy = {from = "${fixture}/cone", to = "${work}/cone"}},
- {copy = {from = "${fixture}/platform", to = "${work}/sysroot/src/scoop.test"}},
-]
+files = [{copy = {from = "${fixture}/cone", to = "${work}/cone"}}]
 
 [[steps]]
 name = "reject"
-argv = ["${scoop}", "build", "--offline", "--package-cache", "${work}/packages", "--release", {"each" = "${link_args}"}, "${work}/cone", "--sysroot", "${work}/sysroot", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+argv = ["${scoop}", "build", "--offline", "--package-cache", "${work}/packages", "--release", {"each" = "${link_args}"}, "${work}/cone", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
 exit = 1
 stdout = ""
 stderr = ""

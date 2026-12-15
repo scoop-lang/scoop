@@ -79,7 +79,10 @@ fn bare_transitive_dependency_uses_installed_coordinate_or_its_parent_registry()
     index(
         &registry,
         "codec",
-        vec![publish(&registry, "codec", "1.0.0", "")],
+        vec![
+            publish(&registry, "codec", "1.0.0", ""),
+            publish(&registry, "codec", "1.1.0", ""),
+        ],
     );
     index(
         &registry,
@@ -88,7 +91,7 @@ fn bare_transitive_dependency_uses_installed_coordinate_or_its_parent_registry()
             &registry,
             "image",
             "1.0.0",
-            "'org.example:codec'='=1.0.0'",
+            "'org.example:codec'='1.0.0'",
         )],
     );
     let input = root.join("app");
@@ -113,11 +116,12 @@ fn bare_transitive_dependency_uses_installed_coordinate_or_its_parent_registry()
         }
         pm(root, &input, &args)
     };
-    for (sdk, group, version) in [
-        ("installed", "org.example", "1.0.0"),
-        ("other-group", "other", "1.0.0"),
-        ("other-version", "org.example", "2.0.0"),
-        ("minimal", "org.example", ""),
+    for (sdk, group, name, version) in [
+        ("installed", "org.example", "codec", "1.0.0"),
+        ("other-group", "other", "codec", "1.0.0"),
+        ("other-name", "org.example", "different", "1.0.0"),
+        ("other-version", "org.example", "codec", "2.0.0"),
+        ("minimal", "org.example", "codec", ""),
     ] {
         let lib = input.join(sdk).join("lib/aarch64-apple-darwin");
         let core = artifact(
@@ -129,7 +133,7 @@ fn bare_transitive_dependency_uses_installed_coordinate_or_its_parent_registry()
         if !version.is_empty() {
             artifact(
                 &lib.join("codec.slib"),
-                ConeCoordinate::new(group, "codec", version).unwrap(),
+                ConeCoordinate::new(group, name, version).unwrap(),
                 vec![core],
                 2,
             );
@@ -148,7 +152,7 @@ fn bare_transitive_dependency_uses_installed_coordinate_or_its_parent_registry()
     assert!(matches!(source(), LockedSource::Sysroot { .. }));
     success(resolve("installed", "--frozen"));
     failure(resolve("minimal", "--locked"), "E2111");
-    for sdk in ["minimal", "other-group", "other-version"] {
+    for sdk in ["minimal", "other-group", "other-name", "other-version"] {
         success(resolve(sdk, ""));
         assert!(
             matches!(source(), LockedSource::Registry { registry: url, .. } if url.as_str() == registry.url)
@@ -161,7 +165,7 @@ fn bare_transitive_dependency_uses_installed_coordinate_or_its_parent_registry()
     write(
         &input.join("Cone.toml"),
         &format!(
-            "{}\n[dependencies]\n'org.example:image'={{version='1.0.0',registry='{url}'}}\n'org.example:codec'={{version='1.0.0',registry='{url}'}}\n",
+            "{}\n[dependencies]\n'org.example:image'={{version='1.0.0',registry='{url}'}}\n'org.example:codec'={{version='=1.1.0',registry='{url}'}}\n",
             cone("app", "1.0.0"),
             url = registry.url
         ),

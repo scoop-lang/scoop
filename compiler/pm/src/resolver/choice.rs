@@ -56,13 +56,6 @@ impl Choice {
         }
     }
 
-    pub(super) fn at_registry(&self, registry: &RegistryUrl) -> Self {
-        Self {
-            version: self.version.clone(),
-            source: Source::Registry(registry.to_string()),
-        }
-    }
-
     pub fn preference(&self, other: &Self) -> std::cmp::Ordering {
         other
             .version

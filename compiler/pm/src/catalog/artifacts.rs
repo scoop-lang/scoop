@@ -109,6 +109,13 @@ impl Catalog<'_> {
         &mut self,
         requirement: &Requirement,
     ) -> PmResult<Vec<Candidate>> {
+        if self.policy.strict
+            && let SourceRequest::Default(registry) = &requirement.source
+            && let Some(locked) = self.policy.locked.get(&requirement.key)
+            && matches!(&locked.source, LockedSource::Registry {registry: url, ..} if url == registry)
+        {
+            return self.registry(requirement, registry);
+        }
         let exact = match &requirement.source {
             SourceRequest::ExactArtifact(coordinate) => Some(coordinate),
             _ => None,
@@ -194,13 +201,6 @@ impl Catalog<'_> {
             }
         }
         if result.is_empty() {
-            if self.policy.strict
-                && let SourceRequest::Default(registry) = &requirement.source
-                && let Some(locked) = self.policy.locked.get(&requirement.key)
-                && matches!(&locked.source, LockedSource::Registry {registry: url, ..} if url == registry)
-            {
-                return self.registry(requirement, registry);
-            }
             let library_root = self.options.system_library_root.clone().unwrap_or_else(|| {
                 scoop_toolchain::target_library_root(
                     &self.options.sysroot,

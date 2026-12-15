@@ -196,7 +196,7 @@ path、git/github、registry、artifact 互斥。registry 使用规范化的 HTT
 
 未显式指定 registry 的普通依赖依次使用声明所在 Cone 的 `[registry].default`、所属 workspace 根的该字段、调用者配置文件中的默认值。用户配置位置为平台配置目录的 `scoop/config.toml`，使用同一 `[registry] default` 字段。未配置时使用 `https://registry.scoop-lang.org/`。为保证远端清单可移植，Git Cone 的普通 registry 依赖使用自身或所属 workspace 的 URL，缺省使用同一官方地址；已发布包的裸依赖缺省使用该包所在的 registry。用户配置不改写已明确的来源。
 
-所有裸依赖先查显式 artifact search roots，再查 `<sysroot>/lib/<target>/<name>.slib`，按完整 group、name 和版本要求选择目标兼容的 library。同名但 group 或版本不匹配的工具链产物不遮蔽 registry 包。已找到的产物损坏或不兼容时报告实际错误。不同版本参与普通版本选择，同坐标的多个不同内容候选报歧义。显式来源失败不切换其他来源。普通 resolve 可更新来源，锁定模式要求与现有记录一致。
+所有裸依赖先查显式 artifact search roots，再查 `<sysroot>/lib/<target>/<name>.slib`，按完整 group、name 和版本要求选择目标兼容的 library。同名但 group 或版本不匹配的工具链产物不遮蔽 registry 包。已找到的产物损坏或不兼容时报告实际错误。按整个依赖图的版本约束选择来源。某条边能使用本地产物，但另一条边需要同一 registry 中的其他版本时，裸依赖可共同选用满足全部约束的 registry 版本。仅用本地产物就能满足的依赖无需查询 registry。同坐标的多个不同内容产物报歧义。显式来源失败不切换其他来源。普通 resolve 可更新来源，锁定模式要求与现有记录一致。
 
 隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用工具链产物。artifact-only 链接和已有 `.slib` 的产物依赖按精确 coordinate 搜索，不下载源码。
 

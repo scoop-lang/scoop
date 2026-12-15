@@ -1,6 +1,6 @@
 schema = 1
 [cone]
-group = "scoop"
-name = "scoop.test"
+group = "tests"
+name = "sample.cli"
 version = "0.1.0"
 kind = "executable"
