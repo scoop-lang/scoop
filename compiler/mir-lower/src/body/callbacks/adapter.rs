@@ -53,11 +53,13 @@ pub(super) fn build(
                 init: mir::Expr::new(throwable.clone(), mir::ExprKind::CaughtException { state }),
             }),
             statement(mir::StatementKind::Eh(mir::EhStatement::EndCatch)),
+            switch.leave(),
+            // The C output slot is unrooted. Keep the exception in a managed
+            // local until cleanup is complete, then return without a safepoint.
             statement(mir::StatementKind::Expr(store(
                 storage.exception.clone(),
                 mir::Expr::local(exception, throwable),
             ))),
-            switch.leave(),
         ],
         terminator: status(mir::ForeignCallbackStatus::Threw),
         unwind: Some(switch.catch_unwind),

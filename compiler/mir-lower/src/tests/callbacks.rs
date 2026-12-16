@@ -484,9 +484,17 @@ fn foreign_callback_adapter_uses_typed_status_and_argument_offsets() {
         .expect("the adapter catches managed exceptions");
     let catch = &function.body.blocks[catch];
     assert_callback_status(&catch.terminator, mir::ForeignCallbackStatus::Threw);
-    for block in [invoke, catch] {
+    let (output, cleanup) = catch.statements.split_last().unwrap();
+    assert!(matches!(
+        &output.kind,
+        mir::StatementKind::Expr(mir::Expr {
+            kind: mir::ExprKind::PtrStore { pointer, .. },
+            ..
+        }) if matches!(pointer.kind, mir::ExprKind::Local(id) if id == function.params[4].local)
+    ));
+    for statements in [invoke.statements.as_slice(), cleanup] {
         assert!(matches!(
-            block.statements.last().unwrap().kind,
+            statements.last().unwrap().kind,
             mir::StatementKind::Expr(mir::Expr {
                 kind: mir::ExprKind::Context(mir::ContextOperation::Leave { .. }),
                 ..

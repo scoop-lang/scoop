@@ -64,11 +64,11 @@ static void nested_target(Rendezvous *sync, const void *boundary) {
     scoop_rt_push_caller_roots(&roots[0], NULL, 0);
     scoop_rt_enter_native_borrowed_impl(&transitions[0], (uintptr_t)frames[2], 0x1010,
                                         (uintptr_t)frames[2], (uintptr_t)&frames[2][2]);
-    scoop_thread_enter_callback(&callbacks[0], frames[2]);
+    scoop_thread_enter_callback(&callbacks[0], NULL, frames[2]);
     scoop_rt_push_caller_roots(&roots[1], NULL, 0);
     scoop_rt_enter_native_safe_impl(&transitions[1], (uintptr_t)frames[1], 0x1010,
                                     (uintptr_t)frames[1], (uintptr_t)&frames[1][2]);
-    scoop_thread_enter_callback(&callbacks[1], frames[1]);
+    scoop_thread_enter_callback(&callbacks[1], callbacks[0].thread, frames[1]);
     assert(scoop_thread_current_required()->callback_depth == 2);
     target_ready(sync);
     poll_frame(frames[0]);

@@ -58,11 +58,14 @@ static void publish_native_mode(ScoopThreadState *state, ScoopThreadMode mode) {
     }
 }
 
-void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry,
+void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry, ScoopThreadState *state,
                                  const void *managed_stack_boundary) {
-    ScoopThreadState *state = scoop_thread_current_required();
+    if (state == NULL) {
+        /* A temporary attach can also rebind an existing pthread attachment. */
+        state = scoop_thread_current_required();
+    }
     ScoopThreadMode previous = atomic_load_explicit(&state->poll.mode, memory_order_acquire);
-    if (entry == NULL || entry->active ||
+    if (entry == NULL || entry->thread != NULL ||
         (previous != SCOOP_THREAD_NATIVE_SAFE && previous != SCOOP_THREAD_NATIVE_BORROWED)) {
         scoop_thread_fatal("invalid managed callback entry transition");
     }
@@ -86,8 +89,9 @@ void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry,
     scoop_thread_ensure_stack_range(state, boundary, boundary);
     entry->previous_mode = previous;
     entry->previous_managed_stack_boundary = state->managed_stack_boundary;
+    entry->previous_native_roots = state->native_roots;
     entry->previous_managed_depth = state->managed_depth;
-    entry->active = true;
+    entry->thread = state;
     state->callback_depth++;
     state->managed_depth++;
     state->managed_stack_boundary = managed_stack_boundary;
@@ -101,10 +105,15 @@ void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry,
 }
 
 void scoop_thread_leave_callback(ScoopCallbackThreadEntry *entry) {
-    ScoopThreadState *state = scoop_thread_require_managed();
-    if (entry == NULL || !entry->active || state->callback_depth == 0 ||
+    if (entry == NULL || entry->thread == NULL) {
+        scoop_thread_fatal("invalid managed callback exit transition");
+    }
+    /* A synchronous callback cannot detach or migrate its active segment. */
+    ScoopThreadState *state = entry->thread;
+    if (atomic_load_explicit(&state->poll.mode, memory_order_acquire) != SCOOP_THREAD_MANAGED ||
+        state->managed_depth == 0 || state->callback_depth == 0 ||
         state->managed_depth != entry->previous_managed_depth + 1 ||
-        state->managed_anchor != NULL) {
+        state->managed_anchor != NULL || state->native_roots != entry->previous_native_roots) {
         scoop_thread_fatal("invalid managed callback exit transition");
     }
 
@@ -115,7 +124,7 @@ void scoop_thread_leave_callback(ScoopCallbackThreadEntry *entry) {
     state->callback_depth--;
     state->managed_depth = entry->previous_managed_depth;
     state->managed_stack_boundary = entry->previous_managed_stack_boundary;
-    entry->active = false;
+    entry->thread = NULL;
     publish_native_mode(state, previous);
     if (previous == SCOOP_THREAD_NATIVE_BORROWED) {
         if (atomic_load_explicit(&scoop_thread_world_phase, memory_order_acquire) !=

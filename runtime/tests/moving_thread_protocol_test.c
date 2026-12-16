@@ -136,7 +136,7 @@ static bool validate_relocated_root(ThreadProbe *probe, TestLeaf *current, uintp
 
 static void run_callback_managed_probe(ThreadProbe *probe, uintptr_t managed_boundary) {
     ScoopCallbackThreadEntry callback_entry = {0};
-    scoop_thread_enter_callback(&callback_entry, (const void *)managed_boundary);
+    scoop_thread_enter_callback(&callback_entry, NULL, (const void *)managed_boundary);
 
     ScoopExceptionRecord exceptions[2];
     publish_exception_roots(probe, exceptions);

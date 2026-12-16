@@ -527,6 +527,7 @@ Scoop GC 适配层解释已登记的 image／stackmap、线程发布的 managed 
 - native transition 冻结的外层 managed 栈段，以及全部 caller/native root frames；
 - 已登记的 Recursive static storage、初始化与 root-entry failure roots；
 - 当前 TaskContext，包括 native-safe 线程保存的 context；
+- 活动注册槽持有的 callback closure 与可空 binding snapshot（4.3）；
 - 各线程活跃 exception record 保存的 managed Throwable 引用槽（5.1）；
 - live GC handles 与 pinned 对象。
 
@@ -857,11 +858,13 @@ callback 注册直接接收 ordinary、非 suspend closure，返回 GC-free opaq
 
 注册持有 closure、binding snapshot 与首个失败的 managed 保活引用，以及完整 adapter/signature、mode、owner/active 数量和状态。整数 ABI 的 mode 为 Reusable=0、OneShot=1；state 为 Registered=0、Active=1、Completed=2、Failed=3。未知值为 fatal ABI error，这些 wire codes 不直接等于语言 enum tag。
 
-每个注册槽的地址在表扩容时保持稳定。closure 与可空 snapshot 共同登记为一对精确根，在 roots lock 内加入和移除；minor、full 与增量回收沿用普通根的扫描与回写。注册和回收可在 callback registry lock 内取得 roots lock，收集器扫描根时不获取 callback registry lock。调用先取得活动 lease，完成 managed 入口握手后才能从这对槽中读取当前地址，随后仍按 native root frame 规则保活。不得在 native 状态缓存可能移动的对象地址。
+每个注册槽的地址在表扩容时保持稳定。closure 与可空 snapshot 共同登记为一对精确根，在 roots lock 内加入和移除；minor、full 与增量回收沿用普通根的扫描与回写。注册和回收可在 callback registry lock 内取得 roots lock，收集器扫描根时不获取 callback registry lock。
+
+调用先取得活动 lease，完成 managed 入口握手后才从这对槽中读取当前地址，直接传给 adapter。到达 adapter 前不得经过 safepoint。adapter 从入口 poll 起按普通 managed 实参的活跃性规则保活和重定位引用。C gateway 在调用后不再使用这两个实参的旧地址，不为它们重复建立 native root frame。回调进入和退出时外层 native root 链须保持平衡。
 
 静态 C trampoline 按 `(canonical C signature, context index)` 标识。context index 是 zero-based u32，必须指向真实签名中的 Ptr<Unit> 参数；其余参数与结果满足 C-FFI-safe。trampoline 去掉 cookie 参数，把剩余值传入有类型的 args/result storage，再进入 callback runtime。不能用未类型化 varargs 猜测 managed ABI。
 
-invocation 执行 attach-if-needed、enter managed、保活 closure/snapshot、调用 typed adapter、leave managed，完成 token 状态和保活引用的释放后再 detach-if-owned。临时 attachment 覆盖整个 runtime 收尾，不能在仍需释放 GC handles 时让 shutdown 观察到线程与 callback 均已清空。adapter 在入口 poll 后进入 9.4 的独立 Context，调用期间可分配和 GC；所有正常/异常出口先恢复 previous Context，再返回 C。
+invocation 执行 attach-if-needed、enter managed、保活 closure/snapshot、调用 typed adapter、leave managed，完成 token 状态和保活引用的释放后再 detach-if-owned。每层同步回调在同一线程进出。该层入口记录在活动期间保存当前 attachment，退出可直接使用它；临时挂接或恢复线程绑定时须先取得实际 attachment。临时 attachment 覆盖整个 runtime 收尾，不能在仍需释放 GC handles 时让 shutdown 观察到线程与 callback 均已清空。adapter 在入口 poll 后进入 9.4 的独立 Context，调用期间可分配和 GC；所有正常/异常出口先恢复 previous Context，再返回 C。
 
 普通 cookie 值复制不增加 owner。retain/release 显式管理 ownership；owner 与 active lease 均为零后释放保活引用并回收 slot。Reusable 每次只增减 active lease；OneShot 原子 claim 并消费一份 worker ownership。需要读取完成/失败状态的 observer 必须预先 retain，创建失败时释放未转移 ownership。
 
@@ -869,7 +872,7 @@ Reusable 的活动计数按线程分散在同一槽位的多个计数器中。�
 
 查询精确状态、释放最后一份 ownership 或停机时，在注册表锁内依次清除相关计数器的快速领取代际。已关闭的计数器只能在锁内改变，因此最后一个计数器关闭时可得到精确总数。查询后可重新开放仍持有 ownership 的 Reusable 槽。最后一份 ownership 释放后按剩余 lease 数决定回收，最后一次退出在锁内收尾。停机时保持所有已关闭槽的计数稳定，形成第 7 章的快照。注册、OneShot 领取、失败发布及回收均在注册表锁内协调；不持锁执行用户回调或等待线程进入 managed。
 
-adapter 在返回 C 前捕获全部 Scoop 异常、保存原 managed Throwable 并结束 native catch；token 以 first-wins 保存失败，trampoline 按真实 C 返回类型返回全零值。observer 可在 API 同步点之后重新抛出。invalid/stale cookie、签名不匹配、OneShot 重复调用和 shutdown 后调用均 fatal。
+adapter 在返回 C 前捕获全部 Scoop 异常，结束 native catch 并恢复 previous Context，最后把原 managed Throwable 写入 exception output 并返回 Threw。该输出槽未登记为根；从写出到 C gateway 在 managed 状态下用 NoGC 的 `scoop_rt_get_handle` 接管异常之间，不得有 safepoint、挂起或再入。gateway 取得 handle 后方可离开 managed。token 以 first-wins 保存失败，trampoline 按真实 C 返回类型返回全零值。observer 可在 API 同步点之后重新抛出。invalid/stale cookie、签名不匹配、OneShot 重复调用和 shutdown 后调用均 fatal。
 
 任意 closure 导出要求 native API 有显式 context/user-data 槽。没有该槽时只允许语言规范规定的静态 FunPtr。trampoline 会进入 managed、分配或触发 GC，因此其 code pointer 不满足 GCLeafFunPtr 合同。
 
@@ -1137,6 +1140,6 @@ root Context 在首个 managed poll 后创建；普通同步 native 往返保留
 
 首次 push 在求值绑定后、取得 mark 前按需建立本次 TaskContext，随后所有 push／restore 使用同一对象。创建协程仍为子任务分配带 execution 的独立实例，frame 保存实际任务引用。嵌套、并发和重复调用不共享可变实例，退出时无论是否分配均恢复 previous，含 previous 为空的情形。
 
-callback managed adapter 的私有参数顺序为 closure、nullable binding snapshot、result storage、argument storage、exception output，返回 callback status。C gateway 保活 closure、snapshot 和 exception；adapter 在入口 poll 后、用户 closure 前进入 Context，所有正常/异常出口恢复 previous Context 并结束 catch，再返回 C。
+callback managed adapter 的私有参数顺序为 closure、nullable binding snapshot、result storage、argument storage、exception output，返回 callback status。adapter 在入口 poll 后、用户 closure 前进入 Context，所有正常和异常出口都恢复 previous Context。实参保活与异常交接遵守 4.3。
 
 协程只有获胜的恢复路径进入 frame Context；完成或异常离开时恰好恢复一次。任务执行不隐式增加取消或跨任务绑定修改语义。

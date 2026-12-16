@@ -138,7 +138,7 @@ static void *run_target(void *data) {
     if (probe->callback) {
         ScoopCallbackThreadEntry callback = {0};
         _Alignas(16) uintptr_t inner[4] = {0, 0, boundary, 0};
-        scoop_thread_enter_callback(&callback, (void *)boundary);
+        scoop_thread_enter_callback(&callback, NULL, (void *)boundary);
         callback_entered = true;
         assert(probe->target->current_transition == &transition);
         assert(probe->target->callback_depth == 1 && probe->target->managed_depth == 1);

@@ -57,6 +57,7 @@ static uint64_t adapter(const void *closure, const void *snapshot, void *result,
                         const void *const *args, void **exception) {
     (void)result;
     (void)args;
+    assert(scoop_rt_gc_debug_native_root_count() == 0);
     assert(((const NurseryNode *)closure)->value == 42);
     if (worker != NULL && worker->old_closure != 0) {
         assert((uintptr_t)closure != worker->old_closure);
@@ -135,6 +136,53 @@ static void moving_capture(void) {
     assert(scoop_runtime_callback_debug_live_count() == 257);
     for (unsigned i = 0; i < 257; ++i)
         scoop_runtime_callback_release(other[i]);
+}
+
+static uint64_t moving_throw(const void *closure, const void *snapshot, void *result,
+                             const void *const *args, void **exception) {
+    (void)snapshot;
+    (void)result;
+    (void)args;
+    /* Only the outer borrowed frame is on the native chain. Model the
+     * adapter's live argument in the fixture's managed stack map instead. */
+    assert(scoop_rt_gc_debug_native_root_count() == 1);
+    uintptr_t before = (uintptr_t)closure;
+    _Alignas(16) uintptr_t frame[4] = {
+        before, 0, (uintptr_t)scoop_thread_current_required()->managed_stack_boundary, 0};
+    ScoopManagedAnchor anchor;
+    scoop_thread_push_managed_anchor(&anchor, 0x1010, (uintptr_t)frame, (uintptr_t)&frame[2]);
+    scoop_gc_collect_minor_internal();
+    scoop_thread_pop_managed_anchor(&anchor);
+    assert(frame[0] != before && ((NurseryNode *)frame[0])->value == 42);
+    *exception = (void *)frame[0];
+    return SCOOP_FOREIGN_CALLBACK_THREW;
+}
+
+static void borrowed_reentry(void) {
+    void *cookie = scoop_runtime_callback_register(nursery_node(42), moving_throw, &signature,
+                                                   SCOOP_FOREIGN_CALLBACK_REUSABLE);
+    void *outer = nursery_node(63);
+    uintptr_t before = (uintptr_t)outer;
+    _Alignas(16) uintptr_t frame[4] = {0};
+    frame[2] = (uintptr_t)scoop_thread_current_required()->managed_stack_boundary;
+    ScoopCallerRootFrame caller;
+    scoop_rt_push_caller_roots(&caller, NULL, 0);
+    ScoopThreadTransition transition = {0};
+    scoop_rt_enter_native_borrowed_impl(&transition, (uintptr_t)frame, 0x1010, (uintptr_t)frame,
+                                        (uintptr_t)&frame[2]);
+    ScoopNativeRootFrame roots;
+    void **slots[] = {&outer};
+    scoop_rt_push_native_roots(&roots, slots, 1);
+    assert(scoop_runtime_callback_invoke(cookie, &signature, NULL, NULL) ==
+           SCOOP_FOREIGN_CALLBACK_THREW);
+    assert((uintptr_t)outer != before && ((NurseryNode *)outer)->value == 63);
+    scoop_rt_pop_native_roots(&roots);
+    scoop_rt_leave_native_borrowed(&transition);
+    scoop_rt_pop_caller_roots(&caller);
+    nursery_collect(false);
+    const NurseryNode *failure = scoop_runtime_callback_failure(cookie);
+    assert(failure != NULL && failure->value == 42);
+    scoop_runtime_callback_release(cookie);
 }
 
 static void concurrent_failures(void) {
@@ -227,7 +275,7 @@ static void shutdown_with_active_calls(void) {
     scoop_runtime_callback_release(cookie);
 }
 
-enum Invalid { STALE, MISMATCH, REPEATED, CLOSED };
+enum Invalid { STALE, MISMATCH, REPEATED, CLOSED, UNBALANCED };
 
 static void rejected_invocation(enum Invalid error) {
     pid_t child = fork();
@@ -235,6 +283,15 @@ static void rejected_invocation(enum Invalid error) {
     if (child == 0) {
         struct rlimit limit = {0, 0};
         assert(setrlimit(RLIMIT_CORE, &limit) == 0);
+        if (error == UNBALANCED) {
+            scoop_thread_leave_managed();
+            ScoopCallbackThreadEntry entry = {0};
+            scoop_thread_enter_callback(&entry, NULL, __builtin_frame_address(0));
+            ScoopNativeRootFrame frame;
+            scoop_rt_push_native_roots(&frame, NULL, 0);
+            scoop_thread_leave_callback(&entry);
+            _exit(0);
+        }
         void *cookie = registration(error == REPEATED ? SCOOP_FOREIGN_CALLBACK_ONE_SHOT
                                                       : SCOOP_FOREIGN_CALLBACK_REUSABLE);
         if (error == STALE) {
@@ -271,7 +328,9 @@ int main(void) {
     rejected_invocation(MISMATCH);
     rejected_invocation(REPEATED);
     rejected_invocation(CLOSED);
+    rejected_invocation(UNBALANCED);
     moving_capture();
+    borrowed_reentry();
     concurrent_failures();
     concurrent_queries();
     assert(scoop_runtime_callback_debug_live_count() == 0);

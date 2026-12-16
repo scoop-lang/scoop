@@ -403,31 +403,29 @@ uint32_t scoop_runtime_callback_invoke(void *context, const void *signature_desc
     unsigned lane = current == NULL ? 0 : current->callback_lane % LEASE_LANES;
     CallbackLease lease = acquire_lease(context, signature_descriptor, lane);
     ScoopThreadState *owned_attachment = current == NULL ? scoop_thread_attach_foreign() : NULL;
-    ScoopCallbackThreadEntry entry = {0};
+    ScoopCallbackThreadEntry entry;
+    entry.thread = NULL;
     /* This C gateway frame is the exclusive upper bound of the callback's
      * managed segment; do not approximate it with a local-variable address. */
-    scoop_thread_enter_callback(&entry, __builtin_frame_address(0));
+    scoop_thread_enter_callback(&entry, current, __builtin_frame_address(0));
 
-    /* The lease keeps the slot alive. Only the managed handshake makes it
-     * safe to read the two references that a moving collector may rewrite. */
-    const void *closure = lease.token->roots.closure;
-    const void *snapshot = lease.token->roots.snapshot;
+    /* The lease keeps both roots registered. Read them after the handshake
+     * and pass them directly to the adapter, which relocates its live
+     * arguments from the entry poll on. C never reuses the old addresses. */
     void *exception = NULL;
-    void **root_slots[] = {(void **)&closure, (void **)&snapshot, &exception};
-    ScoopNativeRootFrame roots;
-    scoop_rt_push_native_roots(&roots, root_slots, 3);
-    uint64_t status =
-        lease.token->adapter(closure, snapshot, result_storage, argument_storage, &exception);
+    uint64_t status = lease.token->adapter(lease.token->roots.closure, lease.token->roots.snapshot,
+                                           result_storage, argument_storage, &exception);
     uint64_t failure_handle = 0;
     if (status == SCOOP_FOREIGN_CALLBACK_THREW) {
         if (exception == NULL) {
             callback_fatal("callback adapter reported an empty exception");
         }
+        /* No safepoint from the adapter's final store through this NoGC
+         * handoff. Leaving managed execution may allow immediate relocation. */
         failure_handle = scoop_rt_get_handle(exception);
     } else if (status != SCOOP_FOREIGN_CALLBACK_RETURNED) {
         callback_fatal("callback adapter returned an invalid status");
     }
-    scoop_rt_pop_native_roots(&roots);
     scoop_thread_leave_callback(&entry);
 
     release_lease(context, lease, failure_handle);

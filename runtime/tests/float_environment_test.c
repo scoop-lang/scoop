@@ -120,7 +120,7 @@ static uint32_t gateway(void) {
     scoop_rt_enter_native_safe_impl(&transitions[0], (uintptr_t)frames[1], 0x1010,
                                     (uintptr_t)frames[1], (uintptr_t)&frames[1][2]);
     host_environment(FE_UPWARD);
-    scoop_thread_enter_callback(&callback, frames[1]);
+    scoop_thread_enter_callback(&callback, NULL, frames[1]);
     expect_managed();
     scoop_rt_push_caller_roots(&roots[1], NULL, 0);
     scoop_rt_enter_native_borrowed_impl(&transitions[1], (uintptr_t)frames[0], 0x1010,

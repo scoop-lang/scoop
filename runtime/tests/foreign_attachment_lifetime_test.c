@@ -12,7 +12,7 @@ static pthread_key_t host_cleanup;
 
 static void allocate_in_callback(void) {
     ScoopCallbackThreadEntry entry = {0};
-    scoop_thread_enter_callback(&entry, __builtin_frame_address(0));
+    scoop_thread_enter_callback(&entry, NULL, __builtin_frame_address(0));
     nursery_node(17);
     scoop_thread_leave_callback(&entry);
 }
@@ -25,7 +25,7 @@ static void *idle_worker(void *argument) {
     /* Serialize each pair so no intervening collection invalidates the cursor. */
     assert(pthread_mutex_lock(&mutex) == 0);
     ScoopCallbackThreadEntry first = {0}, second = {0};
-    scoop_thread_enter_callback(&first, __builtin_frame_address(0));
+    scoop_thread_enter_callback(&first, state, __builtin_frame_address(0));
     nursery_node(1);
     void *cursor = state->mutator->allocation.cursor;
     size_t reserves = state->mutator->reserved_count;
@@ -33,7 +33,7 @@ static void *idle_worker(void *argument) {
     scoop_thread_leave_callback(&first);
     assert(atomic_load(&state->poll.mode) == SCOOP_THREAD_NATIVE_SAFE);
     assert(!scoop_rt_attach_foreign_thread());
-    scoop_thread_enter_callback(&second, __builtin_frame_address(0));
+    scoop_thread_enter_callback(&second, state, __builtin_frame_address(0));
     assert(state == scoop_thread_current_required());
     assert(state->mutator->allocation.cursor == cursor);
     assert(state->mutator->reserved_count == reserves);
@@ -45,7 +45,7 @@ static void *idle_worker(void *argument) {
         assert(pthread_cond_wait(&changed, &mutex) == 0);
 
     /* The main thread collected while all owners were idle. Refill on reentry. */
-    scoop_thread_enter_callback(&first, __builtin_frame_address(0));
+    scoop_thread_enter_callback(&first, state, __builtin_frame_address(0));
     assert(scoop_gc_mutator_is_retired(state->mutator));
     nursery_node(3);
     scoop_thread_leave_callback(&first);
@@ -93,7 +93,7 @@ static void *exit_with_live_tlab(void *argument) {
     (void)argument;
     assert(scoop_rt_attach_foreign_thread());
     ScoopCallbackThreadEntry entry = {0};
-    scoop_thread_enter_callback(&entry, __builtin_frame_address(0));
+    scoop_thread_enter_callback(&entry, NULL, __builtin_frame_address(0));
     NurseryNode *node = nursery_node(41);
     void **slot = (void **)&node;
     ScoopNativeRootFrame roots;

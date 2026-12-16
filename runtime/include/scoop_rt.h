@@ -190,8 +190,9 @@ const void *scoop_rt_resolve_handle(uint64_t handle);
 void scoop_rt_gc_adjust_pressure(int64_t delta);
 
 /* Managed foreign-callback gateway (runtime spec 4.3 and 9.4). The generated
- * adapter receives the closure and registration snapshot plus C storage,
- * catches Scoop exceptions, and reports them through exception_out. */
+ * adapter roots its live arguments at safepoints. The exception_out slot is
+ * not a root: write the Throwable after cleanup and return THREW without a
+ * safepoint. The gateway takes a handle before leaving managed execution. */
 typedef uint64_t (*ScoopForeignCallbackAdapter)(const void *closure, const void *snapshot,
                                                 void *result_storage,
                                                 const void *const *argument_storage,

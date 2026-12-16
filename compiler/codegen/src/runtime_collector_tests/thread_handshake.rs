@@ -21,6 +21,7 @@ fn callback_leases_keep_moving_captures_alive_through_release_and_shutdown() {
             "callback signature descriptor mismatch",
             "one-shot callback invoked more than once",
             "callback invocation after shutdown began",
+            "invalid managed callback exit transition",
         ] {
             assert!(errors.contains(diagnostic), "{optimization}: {errors}");
         }

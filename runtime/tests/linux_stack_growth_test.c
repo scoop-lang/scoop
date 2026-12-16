@@ -61,7 +61,7 @@ static void callback_entry(void) {
     ScoopThreadState *state = scoop_thread_current_required();
     uintptr_t previous_low = (uintptr_t)state->stack_low;
     ScoopCallbackThreadEntry callback = {0};
-    scoop_thread_enter_callback(&callback, &marker);
+    scoop_thread_enter_callback(&callback, state, &marker);
     check_refresh(previous_low, (uintptr_t)&marker);
     scoop_thread_leave_callback(&callback);
 }
