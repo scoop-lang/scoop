@@ -1,0 +1,114 @@
+package test.core.tests.executors
+
+import scoop.test.*
+
+private fun assertIndependentCallback() {
+    assertTrue(
+        when (contextOrNone<DriveMarker>()) {
+            case None -> true
+            case Some(_) -> false
+        }
+    )
+    assertTrue(
+        when (currentCoroutineExecutorOrNone()) {
+            case None -> true
+            case Some(_) -> false
+        }
+    )
+}
+
+private class CallbackProbe {
+    var token: ForeignCallback<(Ptr<Unit>, Int) -> Int>? = None
+
+    fun call(value: Int): Int {
+        val callback = token!!
+        @Unsafe {
+            return callback.function(callback.context, value)
+        }
+    }
+
+    fun body(value: Int): Int {
+        assertIndependentCallback()
+        val result = context(DriveMarker(value)) {
+            if (value == 2) assertEquals(1, call(1))
+            gcCollect()
+            assertEquals(value, markerNumber())
+            if (value < 0) throw IllegalStateException()
+            markerNumber()
+        }
+        assertIndependentCallback()
+        return result
+    }
+}
+
+@Test
+private class CallbackContextTest {
+    @Test
+    fun `empty callbacks isolate nested bindings and restore the executor on failure`() {
+        val executor = QueueExecutor()
+        val done = DriveCompletion<Int>()
+        val probe = CallbackProbe()
+        @Unsafe {
+            val callback = foreignCallback<(Ptr<Unit>, Int) -> Int>(
+                { value: Int -> probe.body(value) }, 0, ForeignCallbackMode.Reusable
+            )
+            probe.token = Some(callback)
+            try {
+                context(DriveMarker(9)) {
+                    startDispatchedCoroutine(
+                        executor,
+                        {
+                            assertEquals(2, probe.call(2))
+                            assertSame(executor, currentCoroutineExecutorOrNone()!!)
+                            assertEquals(9, markerNumber())
+                            assertEquals(0, probe.call(-1))
+                            gcCollect()
+                            assertSame(executor, currentCoroutineExecutorOrNone()!!)
+                            markerNumber()
+                        },
+                        done
+                    )
+                }
+                executor.runOne()
+                assertEquals(9, done.value!!)
+                assertTrue(foreignCallbackFailure(callback)!! is IllegalStateException)
+            } finally {
+                releaseForeignCallback(callback)
+            }
+        }
+    }
+
+    @Test
+    fun `coroutine started in an empty callback keeps its own task after callback exit`() {
+        val gate = DriveGate()
+        val done = DriveCompletion<Int>()
+        @Unsafe {
+            val callback = foreignCallback<(Ptr<Unit>) -> Unit>(
+                {
+                    assertIndependentCallback()
+                    startCoroutine(
+                        {
+                            context(DriveMarker(7)) {
+                                val value = gate.await()
+                                gcCollect()
+                                markerNumber() + value
+                            }
+                        },
+                        done
+                    )
+                    assertIndependentCallback()
+                },
+                0,
+                ForeignCallbackMode.OneShot
+            )
+            context(DriveMarker(9)) {
+                callback.function(callback.context)
+                assertEquals(9, markerNumber())
+                gcCollect()
+                gate.waiter!!.resume(35)
+                assertEquals(42, done.value!!)
+                assertEquals(9, markerNumber())
+            }
+        }
+    }
+}

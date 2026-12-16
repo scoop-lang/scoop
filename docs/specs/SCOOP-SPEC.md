@@ -1061,7 +1061,7 @@ context list 不参与 overload applicability、MSC、泛型推断、普通或 s
 - 普通调用、virtual/interface/closure 调用与同一协程的 direct suspend 调用共享当前 TaskContext。普通 closure 不因创建于 binding scope 而隐式捕获整个 Context。
 - `startCoroutine` 在普通实参求值后、执行 task body 前，从当前有效 binding 建立独立 child TaskContext；task 与最终 completion 通知均在 child 下执行。parent、child 以后的重绑定互不影响，已绑定对象的 identity 仍共享。两种 overload 的行为相同（11.9）。
 - 真正驱动 resume 时进入 frame 所属 TaskContext，在再次挂起、完成或失败后恢复 resumer 原 Context。只投递同步完成 payload 而未驱动 frame 的 resume 路径不切换 Context；完成权竞争仍遵守 8.2。
-- 同步 outbound FFI 保持逻辑任务。`foreignCallback` 注册时捕获有效 binding 的快照，每次 invocation 从快照建立独立 TaskContext；包括同步重入及 Reusable 并发调用（14.3）。callback 的缺失异常遵守原有 catch/status 边界。
+- 同步 outbound FFI 保持逻辑任务。`foreignCallback` 注册时捕获有效 binding 的快照，每次 invocation 从快照进入独立的逻辑 TaskContext；包括同步重入及 Reusable 并发调用（14.3）。callback 的缺失异常遵守原有 catch/status 边界。
 - 所有 eager initializer 与 main 共享根任务，但 binding 仍只能由实际执行的词法 scope 提供。无 binding 的 initializer 调用 contextual function 同样抛 `MissingContextException`。
 - Context 不提供取消、调度、线程同步或资源释放。永不恢复的 continuation 不隐式执行 scope cleanup；相关对象不可达后按普通 GC 回收。
 
@@ -3909,7 +3909,7 @@ Scoop ABI extern 使用普通 Scoop typed ABI。普通引用用单个 managed po
 - token 遵守显式 retain/release；callback 异常在反向边界内转换为状态和受管异常，不穿越 C frame。已释放 token 或 runtime 终止后调用属于 ABI 错误。native API 必须提供显式 context/user-data 参数。
 - `FunPtr` 的静态 callback 仍仅允许同步、同线程、NoGC 调用。允许 foreign thread 和 managed closure 的注册协议不开放 suspend callback 或 suspend FFI。
 
-注册成功前捕获当前有效 Context binding 的不可变快照；retain 共享快照。每次 invocation 从快照建立独立 TaskContext，返回或异常转换后恢复原 Context；Reusable 并发调用不共享可变绑定。全部 ownership 与活动调用结束后释放 closure、快照和 failure 引用。同步 native 往返保持外层 Context，反向 callback 使用注册时快照（8.3.5）。
+注册成功前捕获当前有效 Context binding 的不可变快照；retain 共享快照。每次 invocation 从快照进入独立的逻辑 TaskContext，遮蔽调用者的 binding 和 execution，返回或异常转换后恢复原 Context；Reusable 并发调用不共享可变绑定。全部 ownership 与活动调用结束后释放 closure、快照和 failure 引用。同步 native 往返保持外层 Context，反向 callback 使用注册时快照（8.3.5）。
 
 core 提供以下注册接口：
 

@@ -1,5 +1,10 @@
 @Extern(lib = "fixture_native", name = "m13_run_many")
-fun runMany(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
+fun runMany(
+    callback: FunPtr<(Int, Ptr<Unit>) -> Int>,
+    context: Ptr<Unit>,
+    base: Int,
+    count: Int
+): Int
 
 @Extern(lib = "fixture_native", name = "m13_callback_barrier")
 fun barrier()
@@ -9,48 +14,69 @@ fun attachedThreads(): Int
 
 class Request(val id: Int)
 
-context(request: Request)
-fun current(): Int = request.id
+fun current(): Int = when (contextOrNone<Request>()) {
+    case Some(val request) -> request.id
+    case None -> 0
+}
 
-fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }
+fun expect(value: Boolean) {
+    if (!value) {
+        throw IllegalStateException()
+    }
+}
 
 @Unsafe
-fun register(): ForeignCallback<(Int, Ptr<Unit>) -> Int> = context(Request(1)) {
-    foreignCallback<(Int, Ptr<Unit>) -> Int>(
-        { value: Int ->
-            expect(current() == 1)
-            val result = context(Request(value)) {
-                @Unsafe { barrier() }
-                gcCollect()
-                expect(current() == value)
-                @Unsafe { barrier() }
-                gcCollect()
-                expect(current() == value)
-                value
+fun register(expected: Int): ForeignCallback<(Int, Ptr<Unit>) -> Int> = foreignCallback<
+    (Int, Ptr<Unit>) -> Int
+>(
+    { value: Int ->
+        expect(current() == expected)
+        val result = context(Request(value)) {
+            @Unsafe {
+                barrier()
             }
-            expect(current() == 1)
-            result
-        }, 1, ForeignCallbackMode.Reusable
-    )
+            gcCollect()
+            expect(current() == value)
+            @Unsafe {
+                barrier()
+            }
+            gcCollect()
+            expect(current() == value)
+            value
+        }
+        expect(current() == expected)
+        result
+    }, 1, ForeignCallbackMode.Reusable
+)
+
+@Unsafe
+fun exercise(original: ForeignCallback<(Int, Ptr<Unit>) -> Int>) {
+    gcCollect()
+    context(Request(9)) {
+        val callback = retainForeignCallback(original)
+        releaseForeignCallback(original)
+        expect(runMany(callback.function, callback.context, 10, 4) == 46)
+        expect(runMany(callback.function, callback.context, 20, 4) == 86)
+        expect(current() == 9 && attachedThreads() == 1)
+        expect(foreignCallbackState(callback) == ForeignCallbackState.Registered)
+        expect(
+            when (foreignCallbackFailure(callback)) {
+                case Some(_) -> false
+                case None -> true
+            }
+        )
+        releaseForeignCallback(callback)
+    }
 }
 
 fun main() {
     @Unsafe {
-        val original = register()
-        gcCollect()
-        context(Request(9)) {
-            val callback = retainForeignCallback(original)
-            releaseForeignCallback(original)
-            expect(runMany(callback.function, callback.context, 10, 4) == 46)
-            expect(runMany(callback.function, callback.context, 20, 4) == 86)
-            expect(current() == 9 && attachedThreads() == 1)
-            expect(foreignCallbackState(callback) == ForeignCallbackState.Registered)
-            expect(when (foreignCallbackFailure(callback)) {
-                case Some(_) -> false
-                case None -> true
-            })
-            releaseForeignCallback(callback)
-        }
+        exercise(
+            context(Request(1)) {
+                register(1)
+            }
+        )
+        exercise(register(0))
     }
     println("callback-concurrent-ok")
 }

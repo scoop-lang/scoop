@@ -47,7 +47,48 @@ fn fork_restores_its_snapshot_and_execution_before_initializing_the_new_task() {
                 lower_test_input_with_optimization(&seal_strong_input(module), mode).unwrap();
             let module = output.module();
             let function = &module.functions[0];
-            let instructions = instructions_without_polls(&function.blocks[function.entry]);
+            let entry = &function.blocks[function.entry];
+            let allocation = if has_execution {
+                // A coroutine must retain a real task even for an empty snapshot.
+                entry
+            } else {
+                let instructions = instructions_without_polls(entry);
+                let [
+                    lir::Instruction::Store {
+                        local,
+                        value: lir::Value::NullPointer(lir::PointerKind::Managed),
+                    },
+                    lir::Instruction::BinOp {
+                        out,
+                        op: lir::BinOp::Ne,
+                        lhs: lir::Value::Param(0),
+                        rhs: lir::Value::NullPointer(lir::PointerKind::Managed),
+                    },
+                ] = instructions.as_slice()
+                else {
+                    panic!("an empty callback must skip task allocation");
+                };
+                let lir::Terminator::CondBr {
+                    cond,
+                    then_block,
+                    else_block,
+                    ..
+                } = entry.terminator
+                else {
+                    panic!("only a non-empty callback snapshot requires a task");
+                };
+                assert_eq!(cond, lir::Value::Temp(*out));
+                let done = &function.blocks[else_block];
+                assert!(instructions_without_polls(done).is_empty());
+                assert!(matches!(done.terminator,
+                    lir::Terminator::Return { value: Some(lir::Value::Local(result)) }
+                        if result == *local));
+                let allocation = &function.blocks[then_block];
+                assert!(matches!(allocation.terminator,
+                    lir::Terminator::Br(target) if target == else_block));
+                allocation
+            };
+            let instructions = instructions_without_polls(allocation);
             let lir::Instruction::Call {
                 site: lir::CallSite::Managed(site),
             } = instructions[0]
@@ -101,9 +142,17 @@ fn fork_restores_its_snapshot_and_execution_before_initializing_the_new_task() {
             assert!(matches!(instructions[2], lir::Instruction::HeapStore {
             object, offset: 24, value
         } if *object == allocated && *value == expected_execution));
-            assert_eq!(instructions.len(), 3);
-            assert!(matches!(function.blocks[function.entry].terminator,
-            lir::Terminator::Return { value: Some(value) } if value == allocated));
+            if has_execution {
+                assert_eq!(instructions.len(), 3);
+                assert!(matches!(entry.terminator,
+                    lir::Terminator::Return { value: Some(value) } if value == allocated));
+            } else {
+                let start = instructions_without_polls(entry);
+                assert!(matches!((start[0], instructions[3]), (
+                    lir::Instruction::Store { local: initial, .. },
+                    lir::Instruction::Store { local, value }
+                ) if initial == local && *value == allocated));
+            }
         }
     }
 }

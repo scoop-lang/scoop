@@ -2120,7 +2120,9 @@ Context scope 在完整 value 求值与成功 push 后才生效。真实离开 s
 
 协程 frame 保存完整 TaskContext 与跨挂起 mark。只有取得实际恢复权的入口切换到 frame context，所有 driver 出口恢复 previous context。普通 closure 只捕获实际词法值，callback 注册另按语言规定捕获 binding snapshot。
 
-MIR 中已选的 Context fork 在 LIR 根计划形成前降低为普通 managed 分配、root 与 execution 字段写入。分配、字段位置与 TD／scan 共用实际 generated TaskContext 的对象布局；当前目标上为 16 字节对象头加两个 8 字节可空 managed 引用，总大小 32 bytes。fork 的 typed 操作明确给出任务执行属性，coroutine fork 安装新 execution，callback fork 与初始 root 的 execution 为空；snapshot 始终只读取 binding root。所有 profile 使用同一布局，release 复用已有 TLAB 快路径。输入只求值一次，snapshot 与 execution 都作为分配后写入所需的活跃引用参与根计划；移动 GC 后使用重定位结果并执行普通写屏障。即使 snapshot 为空也建立独立 TaskContext，不合并任务身份。该降低只处理 typed Context 操作，不改变同名普通 extern 的协议；runtime 后备、初始 root 创建及实际 ABI 记录同步演进，不新增 TLS 根。
+MIR 中已选的 Context fork 在 LIR 根计划形成前降低，需要实例的路径使用普通 managed 分配、root 与 execution 字段写入。分配、字段位置与 TD／scan 共用实际 generated TaskContext 的对象布局；当前目标上为 16 字节对象头加两个 8 字节可空 managed 引用，总大小 32 bytes。fork 的 typed 操作明确给出任务执行属性，coroutine fork 安装新 execution，callback fork 与初始 root 的 execution 为空；snapshot 始终只读取 binding root。所有 profile 使用同一布局，release 复用已有 TLAB 快路径。输入只求值一次，snapshot 与 execution 都作为分配后写入所需的活跃引用参与根计划；移动 GC 后使用重定位结果并执行普通写屏障。该降低只处理 typed Context 操作，不改变同名普通 extern 的协议；runtime 后备、初始 root 创建及实际 ABI 记录同步演进，不新增 TLS 根。
+
+仅对没有 execution 操作数的 callback fork，snapshot 为 null 时跳过分配，以 null 进入本次 Context，保留 enter／leave 和全部异常清理。协程 fork 总是分配实际任务供 frame 保存。push 先求值 binding，仅当当前任务为空时调用已有的 ContextEnsureRoot，使用实际任务建立 mark。binding 在该慢路径上按通常的 managed 调用规则保活和重定位。TaskContext 布局、runtime 入口签名和 TLS 槽不变，生成 callback 和 push 的代码配套重建。
 
 MIR Context snapshot 与 execution 读取均在 LIR 根计划前降低为 typed current、判空和普通 HeapLoad，字段偏移复用 generated TaskContext 的同一布局。current／enter／leave 在全部 profile 使用 TaskContextLoad／TaskContextStore 访问运行时规范 9.2 的原根槽；它们不再表示为已退役的 C 后备调用，普通 extern 不受影响。它们的 managed 结果及 previous guard 继续参与后续根计划与 SSA 重定位，不增设独立的引用缓存。槽读取和写入保留实际内存效果，可能 GC 或切换绑定后从当前槽或实际 relocate 结果取得引用。
 

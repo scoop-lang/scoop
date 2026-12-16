@@ -859,7 +859,7 @@ callback 注册直接接收 ordinary、非 suspend closure，返回 GC-free opaq
 
 静态 C trampoline 按 `(canonical C signature, context index)` 标识。context index 是 zero-based u32，必须指向真实签名中的 Ptr<Unit> 参数；其余参数与结果满足 C-FFI-safe。trampoline 去掉 cookie 参数，把剩余值传入有类型的 args/result storage，再进入 callback runtime。不能用未类型化 varargs 猜测 managed ABI。
 
-invocation 执行 attach-if-needed、enter managed、保活 closure/snapshot、调用 typed adapter、leave managed，完成 token 状态和保活引用的释放后再 detach-if-owned。临时 attachment 覆盖整个 runtime 收尾，不能在仍需释放 GC handles 时让 shutdown 观察到线程与 callback 均已清空。adapter 在入口 poll 后建立独立 TaskContext，调用期间可分配和 GC；所有正常/异常出口先恢复 previous Context，再返回 C。
+invocation 执行 attach-if-needed、enter managed、保活 closure/snapshot、调用 typed adapter、leave managed，完成 token 状态和保活引用的释放后再 detach-if-owned。临时 attachment 覆盖整个 runtime 收尾，不能在仍需释放 GC handles 时让 shutdown 观察到线程与 callback 均已清空。adapter 在入口 poll 后进入 9.4 的独立 Context，调用期间可分配和 GC；所有正常/异常出口先恢复 previous Context，再返回 C。
 
 普通 cookie 值复制不增加 owner。retain/release 显式管理 ownership；owner 与 active lease 均为零后释放保活引用并回收 slot。Reusable 每次只增减 active lease；OneShot 原子 claim 并消费一份 worker ownership。需要读取完成/失败状态的 observer 必须预先 retain，创建失败时释放未转移 ownership。
 
@@ -1111,7 +1111,7 @@ Context、binding、mark 与 snapshot 使用实际 managed 类型和 scan。当�
 
 生成代码可通过私有 TLS 符号 `scoop_rt_context_slot` 取得当前线程原有 `current_task_context` 根槽的 native 地址。该符号在全部 profile 中都是 8-byte、8-byte 对齐的可变 TLS 指针；主线程与 foreign thread attach 时绑定，detach 时清空。它只指向原根槽，不保存第二份 managed 引用，也不增加 GC root。collector 继续扫描并更新原槽，C 后备与生成代码读取和写入同一槽。合法 managed invocation 期间线程不能 detach，因此可复用槽地址；不得把槽内 TaskContext 或其 root 字段值缓存跨可能改变绑定或发生 GC 的边界。协程在另一线程恢复时由新的 invocation 取得该线程的槽地址。
 
-current、enter、leave 在所有 profile 按上述槽生成普通 managed-pointer 读取／写入，仍为 NoGC；enter 返回原引用，leave 恢复传入引用，previous 的后续使用遵守通常的精确根和重定位规则。槽本身是 native 根位置，不是堆字段，不需要堆写屏障。snapshot 先取得 current，为空时返回空 root，否则读取实际 TaskContext 布局中的 root 字段；读取不改变绑定。上述操作不新增 safepoint，不缓存对象内部地址，不把内存效果改为 pure。绑定树遍历和 push 的动态路径继续使用共享实现；restore 的已知 TaskContext 根字段写入及屏障由生成代码完成。 fork 的源码操作已使用 typed 分配和字段写入，旧 managed fork anchor 退役；首次任务建立由 ensure-root 保留私有分配实现。snapshot 的 C helper 是 callback 注册与动态绑定查找的真实消费者，current 成为该 C 文件的私有 helper；只供生成代码调用的 enter／leave／restore C 包装退役。
+current、enter、leave 在所有 profile 按上述槽生成普通 managed-pointer 读取／写入，仍为 NoGC；enter 返回原引用，leave 恢复传入引用，previous 的后续使用遵守通常的精确根和重定位规则。槽本身是 native 根位置，不是堆字段，不需要堆写屏障。snapshot 先取得 current，为空时返回空 root，否则读取实际 TaskContext 布局中的 root 字段；读取不改变绑定。上述操作不新增 safepoint，不缓存对象内部地址，不把内存效果改为 pure。绑定树遍历和 push 的动态路径继续使用共享实现；restore 的已知 TaskContext 根字段写入及屏障由生成代码完成。 fork 的源码操作已使用 typed 分配和字段写入，旧 managed fork anchor 退役；初始任务和 9.4 中空回调首次绑定使用 ensure-root 的私有分配实现。snapshot 的 C helper 是 callback 注册与动态绑定查找的真实消费者，current 成为该 C 文件的私有 helper；只供生成代码调用的 enter／leave／restore C 包装退役。
 
 同一任务串行改变绑定。child task 继承创建时的 snapshot，后续重新绑定独立；binding 中原对象的身份仍可共享，不隐含深复制或并发同步。
 
@@ -1127,7 +1127,9 @@ cell 与 callable 一起选择，通过 callable record 的 Context key uses 登
 
 ### 9.4 任务与 callback 边界
 
-root Context 在首个 managed poll 后创建；普通同步 native 往返保留外层 Context。callback 注册捕获当时的不可变 binding snapshot，retain 共享快照；每次 invocation 从该快照建立独立 TaskContext。
+root Context 在首个 managed poll 后创建；普通同步 native 往返保留外层 Context。callback 注册捕获当时的不可变 binding snapshot，retain 共享快照。每次 invocation 独立保存 previous 并安装本次 Context，execution 为空。非空快照使用本次新建的 TaskContext。空快照可用空的当前根槽表示独立的空 Context，即使调用者已有绑定或 execution 也须覆盖原槽。此时查询及再捕获均得到空值，无需分配对象。
+
+首次 push 在求值绑定后、取得 mark 前按需建立本次 TaskContext，随后所有 push／restore 使用同一对象。创建协程仍为子任务分配带 execution 的独立实例，frame 保存实际任务引用。嵌套、并发和重复调用不共享可变实例，退出时无论是否分配均恢复 previous，含 previous 为空的情形。
 
 callback managed adapter 的私有参数顺序为 closure、nullable binding snapshot、result storage、argument storage、exception output，返回 callback status。C gateway 保活 closure、snapshot 和 exception；adapter 在入口 poll 后、用户 closure 前进入 Context，所有正常/异常出口恢复 previous Context 并结束 catch，再返回 C。
 
