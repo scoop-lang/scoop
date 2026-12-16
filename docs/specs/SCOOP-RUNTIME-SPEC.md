@@ -591,7 +591,9 @@ park 确认和有锁的 NativeSafe 状态发布只通知唯一 collector 的停�
 
 初始化等待者可能在 world 为 `RUNNING` 时已处于 `PARKED`，必须在新 GC 开始时被唤醒并确认新 epoch。上一轮的 parker 尚未恢复而下一轮 GC 已开始时，也必须确认新 epoch；不能把等待隐藏为只检查 `RUNNING` 的循环而漏掉重新确认。`parked_from` 及冻结栈段、根链在一次 park 区间开始时发布，来源状态保留 `MANAGED_PENDING` 的区别；确认新 epoch 或虚假唤醒不得重写这些可扫描记录。两个条件变量共用原 world lock，等待、谓词更新和通知遵循同一锁顺序，不增加线程状态或 generated-code ABI 字段。
 
-NativeBorrowed 仍可能访问 direct ref，必须在有效 safepoint park 并确认本轮 epoch 后才算停稳。gateway、callback 等低频 managed 入口可继续在 world lock 内完成 `RUNNING` 检查与状态转换；使用完整有锁入口时，不要求再叠加 RETURNING 握手。
+从 NativeSafe 进入 managed callback 复用上述 RETURNING 握手。通过握手后才可更新栈范围、安装本次 managed 边界并发布 `MANAGED`，保留入口 poll。回调期间保留外层 transition、冻结栈段和根链。退出时先清理本次根、恢复外层深度与边界，再以 seq_cst 发布 `NATIVE_SAFE`，无需获取 world lock 或通知 collector。
+
+NativeBorrowed 仍可能访问 direct ref，必须在有效 safepoint park 并确认本轮 epoch 后才算停稳。从 NativeBorrowed 进入和退出 callback 仍在 world lock 内协调停顿与状态转换。gateway 等完整有锁入口在锁内检查 `RUNNING`，无需叠加 RETURNING 握手。
 
 native transition 的边界、必要根和 LIFO 检查在所有构建中保留；遍历整个活动 transition 链的查重只用于 debug runtime。release runtime 不为每次调用重放已经成立的整链完整性检查。
 

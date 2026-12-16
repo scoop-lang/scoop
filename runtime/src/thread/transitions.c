@@ -46,6 +46,18 @@ void scoop_thread_leave_managed(void) {
     scoop_float_leave(&state->native_float_environment);
 }
 
+static void return_from_native_safe(ScoopThreadState *state);
+
+static void publish_native_mode(ScoopThreadState *state, ScoopThreadMode mode) {
+    atomic_store_explicit(&state->poll.observed_gc_epoch,
+                          atomic_load_explicit(&scoop_thread_gc_epoch, memory_order_acquire),
+                          memory_order_release);
+    atomic_store_explicit(&state->poll.mode, mode, memory_order_seq_cst);
+    if (mode == SCOOP_THREAD_NATIVE_SAFE) {
+        SCOOP_THREAD_TEST_POINT(SCOOP_TEST_NATIVE_SAFE_PUBLISHED);
+    }
+}
+
 void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry,
                                  const void *managed_stack_boundary) {
     ScoopThreadState *state = scoop_thread_current_required();
@@ -57,16 +69,19 @@ void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry,
     scoop_float_enter(&entry->native_float_environment);
     uintptr_t boundary = (uintptr_t)managed_stack_boundary;
 
-    scoop_thread_registry_lock();
     if (previous == SCOOP_THREAD_NATIVE_SAFE) {
-        scoop_thread_wait_for_running_world();
-    } else if (atomic_load_explicit(&scoop_thread_world_phase, memory_order_acquire) !=
-               SCOOP_WORLD_RUNNING) {
-        scoop_thread_park_current_locked(state);
-    }
-    if (atomic_load_explicit(&state->poll.mode, memory_order_acquire) != (uint32_t)previous) {
-        scoop_thread_registry_unlock();
-        scoop_thread_fatal("native mode changed during managed callback entry");
+        /* Claim a new managed segment without popping the outer transition. */
+        return_from_native_safe(state);
+    } else {
+        scoop_thread_registry_lock();
+        if (atomic_load_explicit(&scoop_thread_world_phase, memory_order_acquire) !=
+            SCOOP_WORLD_RUNNING) {
+            scoop_thread_park_current_locked(state);
+        }
+        if (atomic_load_explicit(&state->poll.mode, memory_order_acquire) != (uint32_t)previous) {
+            scoop_thread_registry_unlock();
+            scoop_thread_fatal("native mode changed during managed callback entry");
+        }
     }
     scoop_thread_ensure_stack_range(state, boundary, boundary);
     entry->previous_mode = previous;
@@ -80,7 +95,9 @@ void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry,
                           atomic_load_explicit(&scoop_thread_gc_epoch, memory_order_acquire),
                           memory_order_release);
     atomic_store_explicit(&state->poll.mode, SCOOP_THREAD_MANAGED, memory_order_release);
-    scoop_thread_registry_unlock();
+    if (previous == SCOOP_THREAD_NATIVE_BORROWED) {
+        scoop_thread_registry_unlock();
+    }
 }
 
 void scoop_thread_leave_callback(ScoopCallbackThreadEntry *entry) {
@@ -91,23 +108,24 @@ void scoop_thread_leave_callback(ScoopCallbackThreadEntry *entry) {
         scoop_thread_fatal("invalid managed callback exit transition");
     }
 
-    scoop_thread_registry_lock();
+    ScoopThreadMode previous = entry->previous_mode;
+    if (previous == SCOOP_THREAD_NATIVE_BORROWED) {
+        scoop_thread_registry_lock();
+    }
     state->callback_depth--;
     state->managed_depth = entry->previous_managed_depth;
     state->managed_stack_boundary = entry->previous_managed_stack_boundary;
-    atomic_store_explicit(&state->poll.observed_gc_epoch,
-                          atomic_load_explicit(&scoop_thread_gc_epoch, memory_order_acquire),
-                          memory_order_release);
-    atomic_store_explicit(&state->poll.mode, entry->previous_mode, memory_order_release);
     entry->active = false;
-    if (entry->previous_mode == SCOOP_THREAD_NATIVE_BORROWED &&
-        atomic_load_explicit(&scoop_thread_world_phase, memory_order_acquire) !=
+    publish_native_mode(state, previous);
+    if (previous == SCOOP_THREAD_NATIVE_BORROWED) {
+        if (atomic_load_explicit(&scoop_thread_world_phase, memory_order_acquire) !=
             SCOOP_WORLD_RUNNING) {
-        scoop_thread_park_current_locked(state);
-    } else {
-        scoop_thread_notify_quiescence();
+            scoop_thread_park_current_locked(state);
+        } else {
+            scoop_thread_notify_quiescence();
+        }
+        scoop_thread_registry_unlock();
     }
-    scoop_thread_registry_unlock();
     scoop_float_leave(&entry->native_float_environment);
 }
 
@@ -154,14 +172,7 @@ static void enter_native(ScoopThreadTransition *transition, uintptr_t managed_st
     state->current_transition = transition;
     state->managed_stack_boundary = NULL;
     state->managed_depth--;
-    atomic_store_explicit(&state->poll.observed_gc_epoch,
-                          atomic_load_explicit(&scoop_thread_gc_epoch, memory_order_acquire),
-                          memory_order_release);
-    atomic_store_explicit(&state->poll.mode, native_mode, memory_order_seq_cst);
-    if (native_mode == SCOOP_THREAD_NATIVE_SAFE) {
-        SCOOP_THREAD_TEST_POINT(SCOOP_TEST_NATIVE_SAFE_PUBLISHED);
-        return;
-    }
+    publish_native_mode(state, native_mode);
     if (native_mode == SCOOP_THREAD_NATIVE_BORROWED &&
         atomic_load_explicit(&scoop_thread_world_phase, memory_order_acquire) !=
             SCOOP_WORLD_RUNNING) {
