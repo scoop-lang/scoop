@@ -876,6 +876,60 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
 }
 
 #[test]
+fn static_callbacks_share_the_float_guard_for_the_target_abi() {
+    for target in [
+        scoop_target_data::DARWIN_AARCH64,
+        scoop_target_data::IOS_AARCH64,
+        scoop_target_data::IOS_SIMULATOR_AARCH64,
+        scoop_target_data::DARWIN_X86_64,
+        scoop_target_data::LINUX_X86_64_GNU,
+        scoop_target_data::LINUX_X86_64_MUSL,
+        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT,
+        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT,
+        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT,
+        scoop_target_data::LINUX_AARCH64_GNU,
+    ] {
+        let mut module = values_module();
+        module.meta = string_metadata_for(target);
+        for seed in [1, 2] {
+            let name = format!("integer_callback_{seed}");
+            let bridge = static_callback_bridge(&mut module, &name);
+            install_test_c_signature(&mut module, seed);
+            module.callback_bridges.alloc(scoop_lir::CallbackBridge {
+                source_name: name,
+                bridge: scoop_lir::StaticCallbackTarget::Local(bridge),
+                trampoline: static_callback_trampoline(seed),
+                params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_32)],
+                return_type: scoop_lir::CReturnType::Void,
+            });
+        }
+        let source = joined_c_bridge_sources(&module).unwrap();
+        let arm = target.procedure_abi() == scoop_lir::ProcedureAbi::DarwinAarch64;
+        let x86 = target.architecture() == scoop_lir::TargetArchitecture::X86_64;
+        assert_eq!(source.matches("mrs %0, fpsr").count(), usize::from(arm));
+        assert_eq!(source.matches("fnstcw %0").count(), usize::from(x86));
+        assert_eq!(source.contains("scoop_runtime_float_"), !arm);
+        if arm || x86 {
+            assert_eq!(
+                source
+                    .matches("scoop_float_enter(&saved_environment);")
+                    .count(),
+                2
+            );
+            assert_eq!(
+                source
+                    .matches("scoop_float_leave(&saved_environment);")
+                    .count(),
+                2
+            );
+        } else {
+            assert_eq!(source.matches("scoop_runtime_float_enter(&").count(), 2);
+            assert_eq!(source.matches("scoop_runtime_float_leave(&").count(), 2);
+        }
+    }
+}
+
+#[test]
 fn generated_c_source_set_is_empty_when_the_bridge_plan_is_empty() {
     let module = values_module();
     let sources = crate::c_bridge::render_c_bridge_source_set_for_module(&module)

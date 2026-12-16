@@ -196,6 +196,7 @@ fn initialization_coordinator_is_exactly_once_and_gc_cooperative() {
         std::process::id()
     ));
     let output = Command::new("cc")
+        .args(crate::tests::platform_support::native_runtime_c_flags())
         .args([
             "-std=c11",
             "-D_POSIX_C_SOURCE=200809L",

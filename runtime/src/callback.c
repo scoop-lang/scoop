@@ -1,11 +1,13 @@
 /* M13 managed foreign-callback token registry and invocation gateway. */
 #include "platform/primitives.h"
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #include "callback.h"
+#include "gc_binding.h"
 #include "scoop_rt.h"
 #include "thread.h"
 
@@ -13,38 +15,47 @@
  * canonical userspace address on the supported 64-bit POSIX targets. */
 #define CALLBACK_SLOT_BITS 24
 #define CALLBACK_SLOT_MASK ((UINT64_C(1) << CALLBACK_SLOT_BITS) - 1)
-#define CALLBACK_GENERATION_MAX ((UINT32_C(1) << (47 - CALLBACK_SLOT_BITS)) - 1)
+#define CALLBACK_GENERATION_BITS (47 - CALLBACK_SLOT_BITS)
+#define CALLBACK_GENERATION_MAX ((UINT32_C(1) << CALLBACK_GENERATION_BITS) - 1)
+#define ACTIVE_BITS (64 - CALLBACK_GENERATION_BITS)
+#define ACTIVE_MASK ((UINT64_C(1) << ACTIVE_BITS) - 1)
 
 _Static_assert(UINTPTR_MAX == UINT64_MAX, "M13 callback cookies require a 64-bit uintptr_t");
 
 typedef struct ScoopCallbackToken {
     const void *signature;
     ScoopForeignCallbackAdapter adapter;
-    uint64_t closure_handle;
-    uint64_t snapshot_handle;
+    ScoopCallbackRoots roots;
     uint64_t failure_handle;
     uint64_t owners;
-    uint64_t active;
-    int64_t next_free;
+    uint32_t next_free;
     uint32_t generation;
-    uint32_t mode;
-    uint32_t state;
+    bool one_shot;
     bool one_shot_claimed;
     bool live;
-    bool retired;
 } ScoopCallbackToken;
 
-typedef struct ReleasedHandles {
-    uint64_t closure;
-    uint64_t snapshot;
-    uint64_t failure;
-} ReleasedHandles;
+/* A row spans 128 bytes, separating writers on both ARM64 and x86-64.
+ * Pack adjacent slots into its columns to avoid padding every counter. */
+enum { LEASE_LANES = 8, GROUP_SIZE = 16 };
+typedef _Atomic(uint64_t) LeaseWord;
+typedef struct ScoopCallbackGroup {
+    _Alignas(128) LeaseWord leases[LEASE_LANES][GROUP_SIZE];
+    ScoopCallbackToken tokens[GROUP_SIZE];
+} ScoopCallbackGroup;
+
+typedef struct CallbackLease {
+    ScoopCallbackToken *token;
+    LeaseWord *counter;
+} CallbackLease;
 
 static ScoopPlatformMutex callback_lock = SCOOP_PLATFORM_MUTEX_INIT;
-static ScoopCallbackToken *callback_tokens;
-static size_t callback_tokens_len;
-static size_t callback_tokens_cap;
-static int64_t callback_free = -1;
+
+/* Block k holds one-based groups [2^k, 2^(k+1)). Registration grows the
+ * table without moving published slots or their embedded roots. */
+static _Atomic(ScoopCallbackGroup *) callback_blocks[CALLBACK_SLOT_BITS];
+static uint32_t callback_slots;
+static uint32_t callback_free;
 static uint64_t callback_live_count;
 static bool callback_initialized;
 static bool callback_shutting_down;
@@ -66,116 +77,157 @@ static void unlock_callbacks(void) {
     }
 }
 
-static uintptr_t encode_cookie(size_t index, uint32_t generation) {
-    uint64_t slot = (uint64_t)index + 1;
-    if (slot > CALLBACK_SLOT_MASK || generation == 0 || generation > CALLBACK_GENERATION_MAX) {
-        callback_fatal("callback cookie payload exhausted");
-    }
-    return (uintptr_t)(((uint64_t)generation << CALLBACK_SLOT_BITS) | slot);
+static uintptr_t encode_cookie(uint32_t slot, uint32_t generation) {
+    return ((uintptr_t)generation << CALLBACK_SLOT_BITS) | slot;
 }
 
-static ScoopCallbackToken *resolve_cookie_locked(void *context, size_t *index_out) {
+static uint32_t cookie_slot(void *context) {
     uintptr_t cookie = (uintptr_t)context;
-    uint64_t encoded_slot = cookie & CALLBACK_SLOT_MASK;
-    uint32_t generation = (uint32_t)(cookie >> CALLBACK_SLOT_BITS);
-    if (encoded_slot == 0 || generation == 0 || generation > CALLBACK_GENERATION_MAX) {
-        return NULL;
+    uint32_t slot = (uint32_t)(cookie & CALLBACK_SLOT_MASK);
+    uintptr_t generation = cookie >> CALLBACK_SLOT_BITS;
+    if (slot == 0 || generation == 0 || generation > CALLBACK_GENERATION_MAX) {
+        callback_fatal("invalid or stale callback cookie");
     }
-    size_t index = (size_t)encoded_slot - 1;
-    if (index >= callback_tokens_len) {
-        return NULL;
-    }
-    ScoopCallbackToken *token = &callback_tokens[index];
-    if (!token->live || token->generation != generation) {
-        return NULL;
-    }
-    if (index_out != NULL) {
-        *index_out = index;
-    }
-    return token;
+    return slot;
 }
 
-static ScoopCallbackToken *require_cookie_locked(void *context, size_t *index_out) {
-    ScoopCallbackToken *token = resolve_cookie_locked(context, index_out);
-    if (token == NULL) {
+static unsigned block_index(uint32_t group) {
+    return 31u - (unsigned)__builtin_clz(group);
+}
+
+static ScoopCallbackGroup *lookup_group(uint32_t slot) {
+    uint32_t group = (slot - 1) / GROUP_SIZE + 1;
+    unsigned block = block_index(group);
+    ScoopCallbackGroup *base = atomic_load_explicit(&callback_blocks[block], memory_order_acquire);
+    return base == NULL ? NULL : &base[group - (UINT32_C(1) << block)];
+}
+
+static ScoopCallbackToken *lookup_slot(uint32_t slot) {
+    return &lookup_group(slot)->tokens[(slot - 1) % GROUP_SIZE];
+}
+
+static ScoopCallbackToken *require_cookie_locked(void *context) {
+    uint32_t slot = cookie_slot(context);
+    if (slot > callback_slots) {
+        callback_fatal("invalid or stale callback cookie");
+    }
+    ScoopCallbackToken *token = lookup_slot(slot);
+    if (!token->live || token->generation != ((uintptr_t)context >> CALLBACK_SLOT_BITS)) {
         callback_fatal("invalid or stale callback cookie");
     }
     return token;
 }
 
-static ReleasedHandles finalize_locked(size_t index, ScoopCallbackToken *token) {
-    if (!token->live || token->owners != 0 || token->active != 0) {
-        callback_fatal("attempted to finalize an active callback token");
+static uint32_t allocate_slot_locked(void) {
+    if (callback_free != 0) {
+        uint32_t slot = callback_free;
+        ScoopCallbackToken *token = lookup_slot(slot);
+        callback_free = token->next_free;
+        token->generation++;
+        return slot;
     }
-    ReleasedHandles handles = {
-        .closure = token->closure_handle,
-        .snapshot = token->snapshot_handle,
-        .failure = token->failure_handle,
-    };
-    token->signature = NULL;
-    token->adapter = NULL;
-    token->closure_handle = 0;
-    token->snapshot_handle = 0;
-    token->failure_handle = 0;
-    token->one_shot_claimed = false;
-    token->live = false;
-    callback_live_count--;
-    if (token->generation == CALLBACK_GENERATION_MAX) {
-        token->retired = true;
-        token->next_free = -1;
-    } else {
-        token->next_free = callback_free;
-        callback_free = (int64_t)index;
+    if (callback_slots == CALLBACK_SLOT_MASK) {
+        callback_fatal("callback cookie slots exhausted");
     }
-    return handles;
+    uint32_t slot = ++callback_slots;
+    uint32_t group = (slot - 1) / GROUP_SIZE + 1;
+    if ((slot - 1) % GROUP_SIZE == 0 && (group & (group - 1)) == 0) {
+        ScoopCallbackGroup *block = scoop_runtime_platform_aligned_allocate(
+            _Alignof(ScoopCallbackGroup), (size_t)group * sizeof *block);
+        if (block == NULL) {
+            callback_fatal("out of memory growing callback registry");
+        }
+        /* A malformed cookie can probe any lease word in a published block. */
+        for (uint32_t i = 0; i < group; ++i) {
+            for (unsigned lane = 0; lane < LEASE_LANES; ++lane) {
+                for (unsigned offset = 0; offset < GROUP_SIZE; ++offset) {
+                    atomic_init(&block[i].leases[lane][offset], 0);
+                }
+            }
+        }
+        atomic_store_explicit(&callback_blocks[block_index(group)], block, memory_order_release);
+    }
+    lookup_slot(slot)->generation = 1;
+    return slot;
 }
 
-static void release_handles(ReleasedHandles handles) {
-    if (handles.closure != 0) {
-        (void)scoop_rt_release_handle(handles.closure);
+/* A nonzero generation admits fast claims. Clearing it serializes both
+ * claim and return with the registry lock. The total is exact when the
+ * last lane closes: earlier lanes cannot change until the lock is released. */
+static uint64_t close_locked(uint32_t slot) {
+    ScoopCallbackGroup *group = lookup_group(slot);
+    uint64_t total = 0;
+    for (unsigned lane = 0; lane < LEASE_LANES; ++lane) {
+        LeaseWord *word = &group->leases[lane][(slot - 1) % GROUP_SIZE];
+        total += atomic_fetch_and_explicit(word, ACTIVE_MASK, memory_order_acq_rel) & ACTIVE_MASK;
     }
-    if (handles.snapshot != 0) {
-        (void)scoop_rt_release_handle(handles.snapshot);
+    return total;
+}
+
+static void publish_locked(uint32_t slot, uint32_t generation) {
+    ScoopCallbackGroup *group = lookup_group(slot);
+    for (unsigned lane = 0; lane < LEASE_LANES; ++lane) {
+        LeaseWord *word = &group->leases[lane][(slot - 1) % GROUP_SIZE];
+        uint64_t count = atomic_load_explicit(word, memory_order_relaxed);
+        atomic_store_explicit(word, ((uint64_t)generation << ACTIVE_BITS) | count,
+                              memory_order_release);
     }
-    if (handles.failure != 0) {
-        (void)scoop_rt_release_handle(handles.failure);
+}
+
+static uint64_t active_count_locked(uint32_t slot, const ScoopCallbackToken *token) {
+    uint64_t count = close_locked(slot);
+    if (!token->one_shot && token->owners != 0 && !callback_shutting_down) {
+        publish_locked(slot, token->generation);
+    }
+    return count;
+}
+
+static void finalize_locked(uint32_t slot, ScoopCallbackToken *token) {
+    if (!token->live || token->owners != 0) {
+        callback_fatal("attempted to finalize an active callback token");
+    }
+    scoop_gc_remove_callback_roots(&token->roots);
+    if (token->failure_handle != 0) {
+        (void)scoop_rt_release_handle(token->failure_handle);
+    }
+    token->live = false;
+    callback_live_count--;
+    if (token->generation != CALLBACK_GENERATION_MAX) {
+        token->next_free = callback_free;
+        callback_free = slot;
     }
 }
 
 void scoop_callback_runtime_init(void) {
-    uintptr_t round_trip_probe = encode_cookie(CALLBACK_SLOT_MASK - 1, CALLBACK_GENERATION_MAX);
+    uintptr_t round_trip_probe = encode_cookie(CALLBACK_SLOT_MASK, CALLBACK_GENERATION_MAX);
     if ((uintptr_t)(void *)round_trip_probe != round_trip_probe) {
         callback_fatal("callback cookie does not round-trip through void pointer");
     }
-
     lock_callbacks();
-    if (callback_initialized || callback_tokens_len != 0 || callback_live_count != 0) {
-        unlock_callbacks();
+    if (callback_initialized || callback_slots != 0 || callback_live_count != 0) {
         callback_fatal("callback runtime initialized more than once");
     }
     callback_initialized = true;
-    callback_shutting_down = false;
     unlock_callbacks();
 }
 
 ScoopCallbackShutdownCounts scoop_callback_prepare_shutdown(void) {
     lock_callbacks();
     if (!callback_initialized || callback_shutting_down) {
-        unlock_callbacks();
         callback_fatal("callback shutdown entered from an invalid state");
     }
     callback_shutting_down = true;
     ScoopCallbackShutdownCounts counts = {0};
-    for (size_t index = 0; index < callback_tokens_len; index++) {
-        const ScoopCallbackToken *token = &callback_tokens[index];
+    for (uint32_t slot = 1; slot <= callback_slots; slot++) {
+        ScoopCallbackToken *token = lookup_slot(slot);
         if (!token->live) {
             continue;
         }
-        if (token->active > UINT64_MAX - counts.active) {
-            unlock_callbacks();
+        uint64_t active = close_locked(slot);
+        if (active > UINT64_MAX - counts.active) {
             callback_fatal("callback active count overflow");
         }
-        counts.active += token->active;
+        counts.active += active;
         counts.owned_tokens += token->owners != 0;
     }
     unlock_callbacks();
@@ -188,75 +240,34 @@ void *scoop_runtime_callback_register(const void *closure, ScoopForeignCallbackA
         (mode != SCOOP_FOREIGN_CALLBACK_REUSABLE && mode != SCOOP_FOREIGN_CALLBACK_ONE_SHOT)) {
         callback_fatal("invalid callback registration");
     }
-    ReleasedHandles captured = {
-        .closure = scoop_rt_get_handle(closure),
-        .snapshot = scoop_rt_get_handle(scoop_rt_context_snapshot()),
-    };
+    const void *snapshot = scoop_rt_context_snapshot();
     lock_callbacks();
     if (!callback_initialized || callback_shutting_down) {
-        unlock_callbacks();
-        release_handles(captured);
         callback_fatal("callback registration after shutdown began");
     }
-
-    size_t index;
-    ScoopCallbackToken *token;
-    if (callback_free >= 0) {
-        index = (size_t)callback_free;
-        token = &callback_tokens[index];
-        callback_free = token->next_free;
-        token->generation++;
-        if (token->generation == 0 || token->retired ||
-            token->generation > CALLBACK_GENERATION_MAX) {
-            unlock_callbacks();
-            release_handles(captured);
-            callback_fatal("callback cookie generation exhausted");
-        }
-    } else {
-        if (callback_tokens_len == CALLBACK_SLOT_MASK) {
-            unlock_callbacks();
-            release_handles(captured);
-            callback_fatal("callback cookie slots exhausted");
-        }
-        if (callback_tokens_len == callback_tokens_cap) {
-            size_t new_cap = callback_tokens_cap == 0 ? 16 : callback_tokens_cap * 2;
-            ScoopCallbackToken *grown = realloc(callback_tokens, new_cap * sizeof *grown);
-            if (grown == NULL) {
-                unlock_callbacks();
-                release_handles(captured);
-                callback_fatal("out of memory growing callback registry");
-            }
-            callback_tokens = grown;
-            callback_tokens_cap = new_cap;
-        }
-        index = callback_tokens_len++;
-        token = &callback_tokens[index];
-        *token = (ScoopCallbackToken){0};
-        token->generation = 1;
-    }
+    uint32_t slot = allocate_slot_locked();
+    ScoopCallbackToken *token = lookup_slot(slot);
     token->signature = signature_descriptor;
     token->adapter = adapter;
-    token->closure_handle = captured.closure;
-    token->snapshot_handle = captured.snapshot;
+    scoop_gc_add_callback_roots(&token->roots, closure, snapshot);
     token->failure_handle = 0;
     token->owners = 1;
-    token->active = 0;
-    token->next_free = -1;
-    token->mode = mode;
-    token->state = SCOOP_FOREIGN_CALLBACK_REGISTERED;
+    token->one_shot = mode == SCOOP_FOREIGN_CALLBACK_ONE_SHOT;
     token->one_shot_claimed = false;
     token->live = true;
     callback_live_count++;
-    uintptr_t cookie = encode_cookie(index, token->generation);
+    uintptr_t cookie = encode_cookie(slot, token->generation);
+    if (!token->one_shot) {
+        publish_locked(slot, token->generation);
+    }
     unlock_callbacks();
     return (void *)cookie;
 }
 
 void *scoop_runtime_callback_retain(void *context) {
     lock_callbacks();
-    ScoopCallbackToken *token = require_cookie_locked(context, NULL);
+    ScoopCallbackToken *token = require_cookie_locked(context);
     if (token->owners == UINT64_MAX) {
-        unlock_callbacks();
         callback_fatal("callback ownership count overflow");
     }
     token->owners++;
@@ -265,136 +276,159 @@ void *scoop_runtime_callback_retain(void *context) {
 }
 
 void scoop_runtime_callback_release(void *context) {
-    ReleasedHandles released = {0};
     lock_callbacks();
-    size_t index;
-    ScoopCallbackToken *token = require_cookie_locked(context, &index);
+    ScoopCallbackToken *token = require_cookie_locked(context);
     if (token->owners == 0) {
-        unlock_callbacks();
         callback_fatal("callback ownership underflow");
     }
-    token->owners--;
-    if (token->owners == 0 && token->active == 0) {
-        released = finalize_locked(index, token);
+    if (--token->owners == 0) {
+        uint32_t slot = cookie_slot(context);
+        if (close_locked(slot) == 0) {
+            finalize_locked(slot, token);
+        }
     }
     unlock_callbacks();
-    release_handles(released);
 }
 
 uint32_t scoop_runtime_callback_state(void *context) {
     lock_callbacks();
-    ScoopCallbackToken *token = require_cookie_locked(context, NULL);
-    uint32_t state = token->state;
+    ScoopCallbackToken *token = require_cookie_locked(context);
+    uint32_t state;
+    if (token->failure_handle != 0) {
+        state = SCOOP_FOREIGN_CALLBACK_FAILED;
+    } else if (active_count_locked(cookie_slot(context), token) != 0) {
+        state = SCOOP_FOREIGN_CALLBACK_ACTIVE;
+    } else if (token->one_shot_claimed) {
+        state = SCOOP_FOREIGN_CALLBACK_COMPLETED;
+    } else {
+        state = SCOOP_FOREIGN_CALLBACK_REGISTERED;
+    }
     unlock_callbacks();
     return state;
 }
 
 const void *scoop_runtime_callback_failure(void *context) {
     lock_callbacks();
-    ScoopCallbackToken *token = require_cookie_locked(context, NULL);
+    ScoopCallbackToken *token = require_cookie_locked(context);
     uint64_t failure = token->failure_handle;
     unlock_callbacks();
     return failure == 0 ? NULL : scoop_rt_resolve_handle(failure);
 }
 
-uint32_t scoop_runtime_callback_invoke(void *context, const void *signature_descriptor,
-                                       void *result_storage, const void *const *argument_storage) {
-    ScoopForeignCallbackAdapter adapter;
-    uint64_t closure_handle;
-    uint64_t snapshot_handle;
-    uint32_t mode;
+static CallbackLease acquire_lease(void *context, const void *signature, unsigned lane) {
+    uint32_t slot = cookie_slot(context);
+    ScoopCallbackGroup *group = lookup_group(slot);
+    if (group == NULL) {
+        callback_fatal("invalid or stale callback cookie");
+    }
+    unsigned offset = (slot - 1) % GROUP_SIZE;
+    LeaseWord *counter = &group->leases[lane][offset];
+    uintptr_t generation = (uintptr_t)context >> CALLBACK_SLOT_BITS;
+    uint64_t word = atomic_load_explicit(counter, memory_order_relaxed);
+    while ((word >> ACTIVE_BITS) == generation) {
+        if ((word & ACTIVE_MASK) == ACTIVE_MASK) {
+            callback_fatal("callback active count overflow");
+        }
+        if (atomic_compare_exchange_weak_explicit(counter, &word, word + 1, memory_order_acquire,
+                                                  memory_order_relaxed)) {
+            /* Publication protects the immutable registration fields. The
+             * captured objects still require the managed entry handshake. */
+            ScoopCallbackToken *token = &group->tokens[offset];
+            if (token->signature != signature) {
+                callback_fatal("callback signature descriptor mismatch");
+            }
+            return (CallbackLease){token, counter};
+        }
+    }
 
     lock_callbacks();
     if (!callback_initialized || callback_shutting_down) {
-        unlock_callbacks();
         callback_fatal("callback invocation after shutdown began");
     }
-    ScoopCallbackToken *token = require_cookie_locked(context, NULL);
-    if (token->signature != signature_descriptor) {
-        unlock_callbacks();
+    ScoopCallbackToken *token = require_cookie_locked(context);
+    if (token->signature != signature) {
         callback_fatal("callback signature descriptor mismatch");
     }
-    mode = token->mode;
-    if (mode == SCOOP_FOREIGN_CALLBACK_ONE_SHOT) {
+    if (token->one_shot) {
         if (token->one_shot_claimed || token->owners == 0) {
-            unlock_callbacks();
             callback_fatal("one-shot callback invoked more than once");
         }
         token->one_shot_claimed = true;
-        token->owners--; /* worker ownership becomes the active lease */
+        token->owners--;
     }
-    if (token->active == UINT64_MAX) {
-        unlock_callbacks();
+    /* An exact state query may have reopened this lane while we waited. */
+    uint64_t previous = atomic_fetch_add_explicit(counter, 1, memory_order_relaxed);
+    if ((previous & ACTIVE_MASK) == ACTIVE_MASK) {
         callback_fatal("callback active count overflow");
     }
-    token->active++;
-    if (token->state != SCOOP_FOREIGN_CALLBACK_FAILED) {
-        token->state = SCOOP_FOREIGN_CALLBACK_ACTIVE;
-    }
-    adapter = token->adapter;
-    closure_handle = token->closure_handle;
-    snapshot_handle = token->snapshot_handle;
     unlock_callbacks();
+    return (CallbackLease){token, counter};
+}
 
-    ScoopThreadState *owned_attachment = scoop_thread_attach_foreign();
-    ScoopCallbackThreadEntry entry = {0};
+static void release_lease(void *context, CallbackLease lease, uint64_t failure) {
+    if (failure == 0) {
+        uint64_t word = atomic_load_explicit(lease.counter, memory_order_relaxed);
+        while ((word >> ACTIVE_BITS) != 0) {
+            if (atomic_compare_exchange_weak_explicit(lease.counter, &word, word - 1,
+                                                      memory_order_release, memory_order_relaxed)) {
+                return;
+            }
+        }
+    }
+    lock_callbacks();
+    ScoopCallbackToken *token = lease.token;
+    if (failure != 0 && token->failure_handle == 0) {
+        token->failure_handle = failure;
+        failure = 0;
+    }
+    uint64_t previous = atomic_fetch_sub_explicit(lease.counter, 1, memory_order_acq_rel);
+    if ((previous & ACTIVE_MASK) == 0) {
+        callback_fatal("callback active count underflow");
+    }
+    if (token->owners == 0 && (previous & ACTIVE_MASK) == 1) {
+        uint32_t slot = cookie_slot(context);
+        if (close_locked(slot) == 0) {
+            finalize_locked(slot, token);
+        }
+    }
+    unlock_callbacks();
+    if (failure != 0) {
+        (void)scoop_rt_release_handle(failure);
+    }
+}
+
+uint32_t scoop_runtime_callback_invoke(void *context, const void *signature_descriptor,
+                                       void *result_storage, const void *const *argument_storage) {
+    ScoopThreadState *current = scoop_thread_current();
+    unsigned lane = current == NULL ? 0 : current->callback_lane % LEASE_LANES;
+    CallbackLease lease = acquire_lease(context, signature_descriptor, lane);
+    ScoopThreadState *owned_attachment = current == NULL ? scoop_thread_attach_foreign() : NULL;
+    ScoopCallbackThreadEntry entry;
+    entry.thread = NULL;
     /* This C gateway frame is the exclusive upper bound of the callback's
      * managed segment; do not approximate it with a local-variable address. */
-    scoop_thread_enter_callback(&entry, __builtin_frame_address(0));
+    scoop_thread_enter_callback(&entry, current, __builtin_frame_address(0));
 
-    const void *closure = scoop_rt_resolve_handle(closure_handle);
-    const void *snapshot = snapshot_handle == 0 ? NULL : scoop_rt_resolve_handle(snapshot_handle);
+    /* The lease keeps both roots registered. Read them after the handshake
+     * and pass them directly to the adapter, which relocates its live
+     * arguments from the entry poll on. C never reuses the old addresses. */
     void *exception = NULL;
-    void **root_slots[] = {(void **)&closure, (void **)&snapshot, &exception};
-    ScoopNativeRootFrame roots;
-    scoop_rt_push_native_roots(&roots, root_slots, 3);
-    uint64_t status = adapter(closure, snapshot, result_storage, argument_storage, &exception);
+    uint64_t status = lease.token->adapter(lease.token->roots.closure, lease.token->roots.snapshot,
+                                           result_storage, argument_storage, &exception);
     uint64_t failure_handle = 0;
     if (status == SCOOP_FOREIGN_CALLBACK_THREW) {
         if (exception == NULL) {
             callback_fatal("callback adapter reported an empty exception");
         }
+        /* No safepoint from the adapter's final store through this NoGC
+         * handoff. Leaving managed execution may allow immediate relocation. */
         failure_handle = scoop_rt_get_handle(exception);
     } else if (status != SCOOP_FOREIGN_CALLBACK_RETURNED) {
         callback_fatal("callback adapter returned an invalid status");
     }
-    scoop_rt_pop_native_roots(&roots);
     scoop_thread_leave_callback(&entry);
 
-    ReleasedHandles released = {0};
-    uint64_t discarded_failure = 0;
-    lock_callbacks();
-    size_t index;
-    token = require_cookie_locked(context, &index);
-    if (failure_handle != 0) {
-        if (token->failure_handle == 0) {
-            token->failure_handle = failure_handle;
-        } else {
-            discarded_failure = failure_handle;
-        }
-    }
-    if (token->active == 0) {
-        unlock_callbacks();
-        callback_fatal("callback active count underflow");
-    }
-    token->active--;
-    if (token->failure_handle != 0) {
-        token->state = SCOOP_FOREIGN_CALLBACK_FAILED;
-    } else if (mode == SCOOP_FOREIGN_CALLBACK_ONE_SHOT) {
-        token->state = SCOOP_FOREIGN_CALLBACK_COMPLETED;
-    } else if (token->active == 0) {
-        token->state = SCOOP_FOREIGN_CALLBACK_REGISTERED;
-    } else {
-        token->state = SCOOP_FOREIGN_CALLBACK_ACTIVE;
-    }
-    if (token->owners == 0 && token->active == 0) {
-        released = finalize_locked(index, token);
-    }
-    unlock_callbacks();
-    if (discarded_failure != 0) {
-        (void)scoop_rt_release_handle(discarded_failure);
-    }
-    release_handles(released);
+    release_lease(context, lease, failure_handle);
     if (owned_attachment != NULL) {
         scoop_thread_detach_foreign(owned_attachment);
     }
@@ -410,7 +444,7 @@ uint64_t scoop_runtime_callback_debug_live_count(void) {
 
 uint64_t scoop_runtime_callback_debug_owner_count(void *context) {
     lock_callbacks();
-    ScoopCallbackToken *token = require_cookie_locked(context, NULL);
+    ScoopCallbackToken *token = require_cookie_locked(context);
     uint64_t count = token->owners;
     unlock_callbacks();
     return count;
@@ -418,8 +452,8 @@ uint64_t scoop_runtime_callback_debug_owner_count(void *context) {
 
 uint64_t scoop_runtime_callback_debug_active_count(void *context) {
     lock_callbacks();
-    ScoopCallbackToken *token = require_cookie_locked(context, NULL);
-    uint64_t count = token->active;
+    ScoopCallbackToken *token = require_cookie_locked(context);
+    uint64_t count = active_count_locked(cookie_slot(context), token);
     unlock_callbacks();
     return count;
 }

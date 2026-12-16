@@ -74,8 +74,7 @@ void scoop_thread_ensure_stack_range(ScoopThreadState *state, uintptr_t low, uin
     if (low <= high && low >= (uintptr_t)state->stack_low && high <= (uintptr_t)state->stack_high) {
         return;
     }
-    /* Only the owner queries its stack. Callers either run in active managed
-     * mode, before acknowledging a stop, or hold the world lock after their
+    /* Only the owner queries its stack, while active or after winning the
      * native-to-managed handshake. Parked snapshots are never rewritten. */
     ScoopPlatformStackBounds bounds = scoop_platform_stack_bounds();
     if (low > high || low < (uintptr_t)bounds.low || high > (uintptr_t)bounds.high ||
@@ -110,6 +109,10 @@ static ScoopThreadState *new_thread_state(ScoopThreadAttachmentKind kind, ScoopT
 }
 
 static void registry_insert(ScoopThreadState *state) {
+    /* Spread long-lived attachments across lease counters using the existing
+     * registry lock. Lanes are shared, so wraparound is harmless. */
+    static uint32_t next_callback_lane;
+    state->callback_lane = next_callback_lane++;
     state->registry_prev = NULL;
     state->registry_next = scoop_thread_registry;
     if (scoop_thread_registry != NULL) {

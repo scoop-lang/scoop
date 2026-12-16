@@ -24,6 +24,7 @@ mod private_calls;
 mod profile_counts;
 mod receivers;
 mod result_readers;
+mod singleton_checks;
 pub use receivers::ReceiverFeedback;
 mod simplify;
 mod snapshots;
@@ -378,6 +379,7 @@ fn run_with_intrinsics(
         );
     }
     if options.optimize_cfg {
+        singleton_checks::run(module, selected);
         switches::run(module);
         if options.policy.thread_jumps {
             for (_, function) in module.functions.iter_mut() {

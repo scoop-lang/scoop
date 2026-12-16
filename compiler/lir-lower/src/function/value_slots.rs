@@ -4,6 +4,7 @@
 use super::*;
 use mir::cfg::{block_edges, cyclic_nodes, index};
 
+mod joins;
 mod last_uses;
 type CallSite = (mir::BlockId, usize);
 
@@ -175,6 +176,14 @@ impl Plan {
                 plan.aliases.insert(id, root);
             }
         }
+        joins::coalesce(
+            &mut plan,
+            &function.body,
+            &bindings,
+            needs_place,
+            &edges,
+            &cyclic,
+        );
         plan.consumed =
             last_uses::analyze(&plan, &function.body, &edges, &cyclic, &iteration_locals);
         let required_roots: HashSet<_> =
@@ -330,3 +339,6 @@ fn snapshot_read(expr: &mir::Expr) -> Option<mir::LocalId> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests;

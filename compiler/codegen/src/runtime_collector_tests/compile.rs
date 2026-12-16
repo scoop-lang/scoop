@@ -81,6 +81,7 @@ pub(super) fn compile_and_run_configuration(
         "runtime/src/stack_trace/throwable_report.c",
         "runtime/src/startup/gateway.c",
         "runtime/src/boxing.c",
+        "runtime/src/callback.c",
         "runtime/src/task_context.c",
         "runtime/src/value_shape.c",
         "runtime/src/gc/allocation.c",

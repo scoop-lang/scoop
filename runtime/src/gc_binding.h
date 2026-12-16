@@ -27,6 +27,19 @@ bool scoop_gc_is_immortal_object_locked(const void *object);
 bool scoop_gc_stw_is_stable_object(const void *object);
 void scoop_gc_visit_roots_locked(ScoopGcRootVisitor visitor);
 
+/* Embedded in a stable callback slot. Read only while managed and holding a
+ * lease. The collector rewrites these fields like any other precise root. */
+typedef struct ScoopCallbackRoots {
+    void *closure;
+    void *snapshot;
+    struct ScoopCallbackRoots *next;
+    struct ScoopCallbackRoots **previous_link;
+} ScoopCallbackRoots;
+
+void scoop_gc_add_callback_roots(ScoopCallbackRoots *roots, const void *closure,
+                                 const void *snapshot);
+void scoop_gc_remove_callback_roots(ScoopCallbackRoots *roots);
+
 /* Shared exact scans. Partial heap scans use a half-open card range. */
 void scoop_gc_scan_roots(ScoopGcRootVisitor visitor);
 void scoop_gc_scan_descriptor(void *base, const uint64_t *scan, ScoopGcSlotVisitor visitor,

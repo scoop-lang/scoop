@@ -13,6 +13,7 @@ static ScoopPlatformMutex roots_lock = SCOOP_PLATFORM_MUTEX_INIT;
 static void ***roots;
 static size_t roots_len;
 static size_t roots_cap;
+static ScoopCallbackRoots *callback_roots;
 
 _Noreturn void scoop_gc_roots_fatal(const char *message) {
     fprintf(stderr, "scoop gc: %s\n", message);
@@ -61,6 +62,32 @@ void scoop_rt_gc_add_root(void **slot) {
     scoop_gc_roots_unlock();
 }
 
+void scoop_gc_add_callback_roots(ScoopCallbackRoots *entry, const void *closure,
+                                 const void *snapshot) {
+    scoop_gc_roots_lock();
+    *entry = (ScoopCallbackRoots){
+        .closure = (void *)closure,
+        .snapshot = (void *)snapshot,
+        .next = callback_roots,
+        .previous_link = &callback_roots,
+    };
+    if (entry->next != NULL) {
+        entry->next->previous_link = &entry->next;
+    }
+    callback_roots = entry;
+    scoop_gc_roots_unlock();
+}
+
+void scoop_gc_remove_callback_roots(ScoopCallbackRoots *entry) {
+    scoop_gc_roots_lock();
+    *entry->previous_link = entry->next;
+    if (entry->next != NULL) {
+        entry->next->previous_link = entry->previous_link;
+    }
+    *entry = (ScoopCallbackRoots){0};
+    scoop_gc_roots_unlock();
+}
+
 void scoop_gc_visit_roots_locked(ScoopGcRootVisitor visitor) {
     if (visitor.visit_slot == NULL || visitor.visit_region == NULL) {
         scoop_gc_roots_fatal("collector supplied an incomplete root visitor");
@@ -72,6 +99,12 @@ void scoop_gc_visit_roots_locked(ScoopGcRootVisitor visitor) {
     }
     for (size_t index = 0; index < roots_len; index++) {
         visitor.visit_slot(roots[index], visitor.context);
+    }
+    for (ScoopCallbackRoots *entry = callback_roots; entry != NULL; entry = entry->next) {
+        visitor.visit_slot(&entry->closure, visitor.context);
+        if (entry->snapshot != NULL) {
+            visitor.visit_slot(&entry->snapshot, visitor.context);
+        }
     }
     scoop_gc_visit_handles_locked(visitor);
 }

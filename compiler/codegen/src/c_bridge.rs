@@ -96,7 +96,10 @@ fn render_source_set(
     }
     let surface = CBridgeTypeSurface::for_bridges(module)?;
     let renderer = CTypeRenderer::new(surface.function_types());
-    let preamble = render_c_layout_assertions(module, &surface)?;
+    let mut preamble = render_c_layout_assertions(module, &surface)?;
+    if !module.callback_bridges.is_empty() {
+        render_callback_float_preamble(module, &mut preamble);
+    }
     let mut units = Vec::with_capacity(plan.units().len());
     for unit_plan in plan.units() {
         units.push(GeneratedCBridgeSourceUnitV1 {
@@ -261,17 +264,39 @@ fn render_native_global(
     Ok(out)
 }
 
+fn callback_float_header(module: &Module) -> Option<&'static str> {
+    // Embed the same implementation as the runtime. The SDK needs no private headers.
+    use scoop_lir::ProcedureAbi;
+    match module.meta.target_profile.procedure_abi() {
+        ProcedureAbi::DarwinAarch64 => Some(include_str!(
+            "../../../runtime/src/platform/arch/darwin_aarch64_float.h"
+        )),
+        ProcedureAbi::SysvAmd64 | ProcedureAbi::Win64 => Some(include_str!(
+            "../../../runtime/src/platform/arch/x86_64_float.h"
+        )),
+        ProcedureAbi::Aapcs64 => None,
+    }
+}
+
+fn render_callback_float_preamble(module: &Module, out: &mut String) {
+    if let Some(header) = callback_float_header(module) {
+        out.push_str(header);
+    } else {
+        let enter = scoop_lir::RuntimeAbiSymbolV1::FloatEnter.logical_symbol();
+        let leave = scoop_lir::RuntimeAbiSymbolV1::FloatLeave.logical_symbol();
+        out.push_str(&format!(
+            "#include <fenv.h>\nextern uint64_t {enter}(fenv_t *saved);\nextern void {leave}(const fenv_t *saved, uint64_t control);\n"
+        ));
+    }
+}
+
 fn render_static_callback(
     module: &Module,
     renderer: &CTypeRenderer<'_>,
     callback: &scoop_lir::CallbackBridge,
 ) -> Result<String, CodegenError> {
     let mut out = String::new();
-    let float_enter = scoop_lir::RuntimeAbiSymbolV1::FloatEnter.logical_symbol();
-    let float_leave = scoop_lir::RuntimeAbiSymbolV1::FloatLeave.logical_symbol();
-    out.push_str(&format!(
-        "#include <fenv.h>\nextern uint64_t {float_enter}(fenv_t *saved);\nextern void {float_leave}(const fenv_t *saved, uint64_t control);\n"
-    ));
+    let inline_float = callback_float_header(module).is_some();
     let bridge_symbol = match callback.bridge {
         scoop_lir::StaticCallbackTarget::Local(bridge) => module.functions
             [bridge.declaration().into_u32() as usize]
@@ -320,9 +345,14 @@ fn render_static_callback(
     );
     out.push_str(&renderer.return_declaration(&callback.return_type, &declarator)?);
     out.push_str(" {\n");
-    out.push_str(&format!(
-        "  fenv_t saved_environment;\n  uint64_t saved_control = {float_enter}(&saved_environment);\n"
-    ));
+    if inline_float {
+        out.push_str("  ScoopFloatEnvironment saved_environment;\n  scoop_float_enter(&saved_environment);\n");
+    } else {
+        let enter = scoop_lir::RuntimeAbiSymbolV1::FloatEnter.logical_symbol();
+        out.push_str(&format!(
+            "  fenv_t saved_environment;\n  uint64_t saved_control = {enter}(&saved_environment);\n"
+        ));
+    }
     if has_result {
         let declaration = renderer.return_declaration(&callback.return_type, "result")?;
         out.push_str(&format!("  {declaration};\n"));
@@ -336,9 +366,12 @@ fn render_static_callback(
         "  {storage_bridge}({});\n",
         storage_arguments.join(", ")
     ));
-    out.push_str(&format!(
-        "  {float_leave}(&saved_environment, saved_control);\n"
-    ));
+    if inline_float {
+        out.push_str("  scoop_float_leave(&saved_environment);\n");
+    } else {
+        let leave = scoop_lir::RuntimeAbiSymbolV1::FloatLeave.logical_symbol();
+        out.push_str(&format!("  {leave}(&saved_environment, saved_control);\n"));
+    }
     if has_result {
         out.push_str("  return result;\n");
     }

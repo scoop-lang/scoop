@@ -32,6 +32,7 @@ typedef enum Scenario { RETURN_DURING_SCAN, RETURN_BEFORE_STOP, SILENT_PUBLICATI
 typedef enum Role { CONTROLLER, TARGET, COLLECTOR } Role;
 typedef struct Probe {
     Scenario scenario;
+    bool callback;
     Leaf *original;
     ScoopThreadState *target;
     _Atomic(unsigned) target_stage, target_gate, collector_stage, collector_gate;
@@ -43,6 +44,7 @@ typedef struct Probe {
 static Probe *active;
 static _Thread_local Role role;
 static _Thread_local bool held_wait;
+static _Thread_local bool callback_entered;
 
 static void await(_Atomic(unsigned) *value, unsigned expected) {
     while (atomic_load_explicit(value, memory_order_acquire) < expected) {
@@ -61,6 +63,10 @@ void scoop_thread_test_point(ScoopThreadTestPoint point) {
     }
     if (role == TARGET) {
         if (point == SCOOP_TEST_NATIVE_SAFE_PUBLISHED) {
+            /* Race callback entry from the outer transition or race its exit. */
+            if (probe->callback && callback_entered != (probe->scenario == SILENT_PUBLICATION)) {
+                return;
+            }
             unsigned stage = probe->scenario == SILENT_PUBLICATION ? 2 : 1;
             reach(&probe->target_stage, stage);
             await(&probe->target_gate, stage);
@@ -122,13 +128,30 @@ static void *run_target(void *data) {
     ScoopCallerRootEntry entry = {.base = &root, .scan = one_root_scan};
     ScoopCallerRootFrame roots;
     scoop_rt_push_caller_roots(&roots, &entry, 1);
-    if (probe->scenario == SILENT_PUBLICATION) {
+    if (!probe->callback && probe->scenario == SILENT_PUBLICATION) {
         reach(&probe->target_stage, 1);
         await(&probe->target_gate, 1);
     }
     ScoopThreadTransition transition;
     scoop_rt_enter_native_safe_impl(&transition, (uintptr_t)frame, 0x1010, (uintptr_t)frame,
                                     (uintptr_t)&frame[2]);
+    if (probe->callback) {
+        ScoopCallbackThreadEntry callback = {0};
+        _Alignas(16) uintptr_t inner[4] = {0, 0, boundary, 0};
+        scoop_thread_enter_callback(&callback, NULL, (void *)boundary);
+        callback_entered = true;
+        assert(probe->target->current_transition == &transition);
+        assert(probe->target->callback_depth == 1 && probe->target->managed_depth == 1);
+        scoop_rt_safepoint_impl(0x1010, (uintptr_t)inner, (uintptr_t)&inner[2]);
+        if (probe->scenario == SILENT_PUBLICATION) {
+            reach(&probe->target_stage, 1);
+            await(&probe->target_gate, 1);
+        }
+        scoop_thread_leave_callback(&callback);
+        assert(probe->target->current_transition == &transition);
+        assert(probe->target->callback_depth == 0 && probe->target->managed_depth == 0);
+        assert(probe->target->managed_stack_boundary == NULL);
+    }
     scoop_rt_leave_native_safe(&transition);
     scoop_rt_pop_caller_roots(&roots);
     /* The return-first case must publish another real safepoint before the
@@ -164,13 +187,13 @@ static void *run_collector(void *data) {
     return NULL;
 }
 
-static void run_scenario(Scenario scenario) {
+static void run_scenario(Scenario scenario, bool callback) {
     uintptr_t boundary = scoop_rt_thread_debug_stack_high();
     scoop_thread_enter_managed((void *)boundary);
     Leaf *root = scoop_gc_alloc_internal(&leaf_td, sizeof *root);
     root->value = 7331;
     scoop_thread_leave_managed();
-    Probe probe = {.scenario = scenario, .original = root};
+    Probe probe = {.scenario = scenario, .callback = callback, .original = root};
 #ifndef TEST_MINOR_GC
     // Force relocation only after constructing the C root and before starting workers.
     scoop_gc_heap_state.stress_move = true;
@@ -227,9 +250,12 @@ int main(void) {
     scoop_test_image_init(types, 1, NULL, 0, NULL, 0);
     scoop_thread_attach_main();
     for (unsigned repeat = 0; repeat < 20; repeat++) {
-        run_scenario(RETURN_DURING_SCAN);
-        run_scenario(RETURN_BEFORE_STOP);
-        run_scenario(SILENT_PUBLICATION);
+        run_scenario(RETURN_DURING_SCAN, false);
+        run_scenario(RETURN_BEFORE_STOP, false);
+        run_scenario(SILENT_PUBLICATION, false);
+        run_scenario(RETURN_DURING_SCAN, true);
+        run_scenario(RETURN_BEFORE_STOP, true);
+        run_scenario(SILENT_PUBLICATION, true);
     }
     scoop_thread_prepare_shutdown();
     scoop_thread_detach_main();

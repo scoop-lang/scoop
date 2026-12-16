@@ -358,7 +358,7 @@ NoGC 正文检查同时检查 callee effect 与实际 native 边界：NativeSafe
 
 默认值／泛型模板的原生指针调用使用表达式 tag 80，field 1–4 分别保存 callee、完整函数签名、实际实参和调用模式，对应 `cross-cone-interface/90`。旧产物沿正常版本边界重建；MIR／LIR metadata 和 runtime ABI 不变。
 
-原生边界浮点环境遵守运行时规范 6.1。静态 NoGC callback 的 generated-C trampoline 在调用 storage bridge 前保存环境并建立 Scoop 环境，调用后先恢复环境再返回结果；只增加闭合 runtime symbol 目录中的两个 C ABI leaf（FloatEnter／FloatLeave），不创建 managed frame 或 safepoint。`fenv_t` 由配套目标 CRT 定义，只用于该 C trampoline 的自动存储，不进入语言类型或 `.slib` 布局。runtime ABI contract 升至 31，metadata ABI 保持 9，既有更新规则使旧机器产物配套重建。
+原生边界浮点环境遵守运行时规范 6.1。静态 NoGC callback 的 generated-C trampoline 在调用 storage bridge 前保存环境并建立 Scoop 环境，调用后先恢复环境再返回结果，不创建 managed frame 或 safepoint。Darwin AArch64 和 x86-64 在生成的 C 翻译单元中内联与 runtime 共用的浮点操作。Win64 在 x87 状态字为零时内联控制字切换。x86-64 的完整 x87 环境切换与其他 AArch64 目标的浮点操作使用 runtime symbol 目录中的两个 C ABI leaf（FloatEnter／FloatLeave）。Win64 使用 x87 硬件环境保存区，其他目标使用 CRT 的 `fenv_t`。生成的 C 与 runtime 共用 x86-64 保存区定义和 leaf 声明。保存值只使用局部存储，不进入语言类型或 `.slib` 布局。内联不改变这两个 leaf 的 ABI 或 metadata。
 
 source parameter interface 同时保存已解析的可选 receiver 和源码值参数。无正文的 extension intrinsic 从该声明接口取得 receiver，不访问不存在的正文参数 local；导入 intrinsic 的完整参数序列只包含一次 receiver。`asFunPtr` 的绑定函数引用与未绑定 adapter 保留普通函数引用语义，执行时下降为相同的 pointer cast；unsafe 的 `asGCLeaf` 遵守语言既有的 managed 函数引用限制。
 
@@ -474,7 +474,7 @@ release 在状态机生成前识别整函数的尾挂起转交。所有挂起点
 
 class allocation 只分配最派生对象一次，使用实际 exact TD；base/this initializer 不分配、不修改 TD。receiver 在可能 GC 的操作间保活并重读，只有完整构造成功后发布 release-ready 与结果。构造失败没有可用结果。
 
-closure 具有完整捕获字段、类型、invoke 与扫描属性；绑定方法引用在调用时保留原动态分派。普通 local direct call 的捕获参数不改变原绑定身份。callback adapter 有精确 closure/native storage/status 签名，在返回 C 前处理全部异常。
+closure 具有完整捕获字段、类型、invoke 与扫描属性；绑定方法引用在调用时保留原动态分派。普通 local direct call 的捕获参数不改变原绑定身份。callback adapter 有精确 closure/native storage/status 签名，在返回 C 前处理全部异常。closure 与可空 snapshot 作为 managed 参数参与入口 poll 和后续 safepoint 的活跃引用与重定位。失败路径在结束 catch、恢复 Context 后才将 Throwable 写到 C 输出槽，随后直接返回 Threw，不得在其间插入 safepoint（运行时规范 4.3）。
 
 suspend callable 的执行 ABI 为 `(source args..., Continuation<R>) -> CoroutineStep<R>`，后者仅含 Completed(R) 与 Suspended。输出不保留源码级 suspend call；frame、continuation、恢复入口和 saved slots 均有独立身份和完整类型。跨挂起只保存已初始化的 exact payload，不保存 native block address 或 active EH record。
 
@@ -514,6 +514,8 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 
 克隆产生的局部值属于 caller 的新 SyntheticValue 身份，所有形参先取得独立局部副本；常量折叠只处理可证明无副作用的布尔与整数运算，整数保留对应 MIR 运算的精确位宽与符号规则。地址可见的 local 不参与常量替换。Managed callee 的循环保留 poll 标记，NoGC callee 的循环内联到 Managed caller 后也不得新增 poll。
 
+release 可以复用同一函数内已成功返回的 object／companion 初始化检查。按本 Cone 初始化单元的 ensure 函数或已选依赖的 singleton ensure 身份匹配，汇合处仅保留所有到达路径都成立的事实。首次检查不提前，异常边不能获得可能尚未成功的检查结果。该优化不缓存已发布根的地址或值，后续读取仍遵守移动 GC 的重定位规则。
+
 多个内联 return 先写入独立的汇合临时值，再在 continuation 初始化原调用结果；不得把原本稳定的结果 local 改为可重复赋值的身份，破坏其后 variant test／payload projection 的关系。优化删除引用后，已选外部 callable 声明目录可以保留未使用项及其稳定索引；声明的完整签名仍保留，实际链接成员由对象中的真实引用选择，不因目录项无调用而拒绝合法 MIR。
 
 带 release 的对象构造保留同块相邻的 allocation、最外层 initializer 调用与 release-ready 发布。内联可以整体复制包含该序列的普通正文，但对应的最外层 initializer 调用本身保留，不将发布拆入缺少构造前序的 continuation；异常路径仍不发布。
@@ -527,6 +529,8 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 Tagged enum 的 LIR 布局决定 tag、payload 字段偏移、大小、对齐和固定 GC 槽。物理调用的 carrier、byval 和 sret 由 ABI 计划决定，非引用区间的 LLVM 元素类型由后端选择。
 
 tagged enum 按具体字段的大小、对齐和递归 GC 扫描偏移计算每个变体的连续布局。含引用变体按声明顺序进入第一个在重叠范围内具有相同扫描偏移的槽；共用槽按最大大小和对齐预留，完整清零后才写活动变体。每个变体的字段和自然尺寸记录相对其自身的有效范围，同一物理引用位置只枚举一次。对照声明序和按自然对齐降序排列的两种方案，同对齐时优先含引用字段，其余并列保持声明序。只有能缩小整个 enum 时才采用字段重排。字段身份对应实际字节偏移，ZST 偏移为零，纯值区按纯值变体的最大大小与最大对齐保留。
+
+构造 tagged enum 后立即写入按值实参等栈槽时，可先取得所有字段快照，再直接在目标槽清零并写入 tag 和活动字段。按分支产生的间接返回值若只用于紧随其后的同类型汇合赋值，可直接使用汇合槽，前提是地址未暴露、输入不能别名该槽、异常路径观察不到被覆盖的旧值。根和重定位按最终使用的槽生成，调用约定及引用布局保持不变。
 
 从已有栈存储读取 tagged enum 字段时可直接使用该字段的地址。转发按值实参仍保有独立副本；两个规范栈槽之间可以沿用局部聚合值的拷贝。调用发布的根按该来源已有的扫描描述恢复：在正常返回和异常出口只重新读取及写回托管引用位置。NativeSafe 返回先完成握手，在弹出 caller roots 之前读取这些槽，弹出后再恢复；实际的函数结果仍按完整结果类型读取。
 
@@ -2120,7 +2124,9 @@ Context scope 在完整 value 求值与成功 push 后才生效。真实离开 s
 
 协程 frame 保存完整 TaskContext 与跨挂起 mark。只有取得实际恢复权的入口切换到 frame context，所有 driver 出口恢复 previous context。普通 closure 只捕获实际词法值，callback 注册另按语言规定捕获 binding snapshot。
 
-MIR 中已选的 Context fork 在 LIR 根计划形成前降低为普通 managed 分配、root 与 execution 字段写入。分配、字段位置与 TD／scan 共用实际 generated TaskContext 的对象布局；当前目标上为 16 字节对象头加两个 8 字节可空 managed 引用，总大小 32 bytes。fork 的 typed 操作明确给出任务执行属性，coroutine fork 安装新 execution，callback fork 与初始 root 的 execution 为空；snapshot 始终只读取 binding root。所有 profile 使用同一布局，release 复用已有 TLAB 快路径。输入只求值一次，snapshot 与 execution 都作为分配后写入所需的活跃引用参与根计划；移动 GC 后使用重定位结果并执行普通写屏障。即使 snapshot 为空也建立独立 TaskContext，不合并任务身份。该降低只处理 typed Context 操作，不改变同名普通 extern 的协议；runtime 后备、初始 root 创建及实际 ABI 记录同步演进，不新增 TLS 根。
+MIR 中已选的 Context fork 在 LIR 根计划形成前降低，需要实例的路径使用普通 managed 分配、root 与 execution 字段写入。分配、字段位置与 TD／scan 共用实际 generated TaskContext 的对象布局；当前目标上为 16 字节对象头加两个 8 字节可空 managed 引用，总大小 32 bytes。fork 的 typed 操作明确给出任务执行属性，coroutine fork 安装新 execution，callback fork 与初始 root 的 execution 为空；snapshot 始终只读取 binding root。所有 profile 使用同一布局，release 复用已有 TLAB 快路径。输入只求值一次，snapshot 与 execution 都作为分配后写入所需的活跃引用参与根计划；移动 GC 后使用重定位结果并执行普通写屏障。该降低只处理 typed Context 操作，不改变同名普通 extern 的协议；runtime 后备、初始 root 创建及实际 ABI 记录同步演进，不新增 TLS 根。
+
+仅对没有 execution 操作数的 callback fork，snapshot 为 null 时跳过分配，以 null 进入本次 Context，保留 enter／leave 和全部异常清理。协程 fork 总是分配实际任务供 frame 保存。push 先求值 binding，仅当当前任务为空时调用已有的 ContextEnsureRoot，使用实际任务建立 mark。binding 在该慢路径上按通常的 managed 调用规则保活和重定位。TaskContext 布局、runtime 入口签名和 TLS 槽不变，生成 callback 和 push 的代码配套重建。
 
 MIR Context snapshot 与 execution 读取均在 LIR 根计划前降低为 typed current、判空和普通 HeapLoad，字段偏移复用 generated TaskContext 的同一布局。current／enter／leave 在全部 profile 使用 TaskContextLoad／TaskContextStore 访问运行时规范 9.2 的原根槽；它们不再表示为已退役的 C 后备调用，普通 extern 不受影响。它们的 managed 结果及 previous guard 继续参与后续根计划与 SSA 重定位，不增设独立的引用缓存。槽读取和写入保留实际内存效果，可能 GC 或切换绑定后从当前槽或实际 relocate 结果取得引用。
 

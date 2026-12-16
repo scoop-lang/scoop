@@ -527,6 +527,7 @@ Scoop GC 适配层解释已登记的 image／stackmap、线程发布的 managed 
 - native transition 冻结的外层 managed 栈段，以及全部 caller/native root frames；
 - 已登记的 Recursive static storage、初始化与 root-entry failure roots；
 - 当前 TaskContext，包括 native-safe 线程保存的 context；
+- 活动注册槽持有的 callback closure 与可空 binding snapshot（4.3）；
 - 各线程活跃 exception record 保存的 managed Throwable 引用槽（5.1）；
 - live GC handles 与 pinned 对象。
 
@@ -591,7 +592,9 @@ park 确认和有锁的 NativeSafe 状态发布只通知唯一 collector 的停�
 
 初始化等待者可能在 world 为 `RUNNING` 时已处于 `PARKED`，必须在新 GC 开始时被唤醒并确认新 epoch。上一轮的 parker 尚未恢复而下一轮 GC 已开始时，也必须确认新 epoch；不能把等待隐藏为只检查 `RUNNING` 的循环而漏掉重新确认。`parked_from` 及冻结栈段、根链在一次 park 区间开始时发布，来源状态保留 `MANAGED_PENDING` 的区别；确认新 epoch 或虚假唤醒不得重写这些可扫描记录。两个条件变量共用原 world lock，等待、谓词更新和通知遵循同一锁顺序，不增加线程状态或 generated-code ABI 字段。
 
-NativeBorrowed 仍可能访问 direct ref，必须在有效 safepoint park 并确认本轮 epoch 后才算停稳。gateway、callback 等低频 managed 入口可继续在 world lock 内完成 `RUNNING` 检查与状态转换；使用完整有锁入口时，不要求再叠加 RETURNING 握手。
+从 NativeSafe 进入 managed callback 复用上述 RETURNING 握手。通过握手后才可更新栈范围、安装本次 managed 边界并发布 `MANAGED`，保留入口 poll。回调期间保留外层 transition、冻结栈段和根链。退出时先清理本次根、恢复外层深度与边界，再以 seq_cst 发布 `NATIVE_SAFE`，无需获取 world lock 或通知 collector。
+
+NativeBorrowed 仍可能访问 direct ref，必须在有效 safepoint park 并确认本轮 epoch 后才算停稳。从 NativeBorrowed 进入和退出 callback 仍在 world lock 内协调停顿与状态转换。gateway 等完整有锁入口在锁内检查 `RUNNING`，无需叠加 RETURNING 握手。
 
 native transition 的边界、必要根和 LIFO 检查在所有构建中保留；遍历整个活动 transition 链的查重只用于 debug runtime。release runtime 不为每次调用重放已经成立的整链完整性检查。
 
@@ -855,13 +858,21 @@ callback 注册直接接收 ordinary、非 suspend closure，返回 GC-free opaq
 
 注册持有 closure、binding snapshot 与首个失败的 managed 保活引用，以及完整 adapter/signature、mode、owner/active 数量和状态。整数 ABI 的 mode 为 Reusable=0、OneShot=1；state 为 Registered=0、Active=1、Completed=2、Failed=3。未知值为 fatal ABI error，这些 wire codes 不直接等于语言 enum tag。
 
+每个注册槽的地址在表扩容时保持稳定。closure 与可空 snapshot 共同登记为一对精确根，在 roots lock 内加入和移除；minor、full 与增量回收沿用普通根的扫描与回写。注册和回收可在 callback registry lock 内取得 roots lock，收集器扫描根时不获取 callback registry lock。
+
+调用先取得活动 lease，完成 managed 入口握手后才从这对槽中读取当前地址，直接传给 adapter。到达 adapter 前不得经过 safepoint。adapter 从入口 poll 起按普通 managed 实参的活跃性规则保活和重定位引用。C gateway 在调用后不再使用这两个实参的旧地址，不为它们重复建立 native root frame。回调进入和退出时外层 native root 链须保持平衡。
+
 静态 C trampoline 按 `(canonical C signature, context index)` 标识。context index 是 zero-based u32，必须指向真实签名中的 Ptr<Unit> 参数；其余参数与结果满足 C-FFI-safe。trampoline 去掉 cookie 参数，把剩余值传入有类型的 args/result storage，再进入 callback runtime。不能用未类型化 varargs 猜测 managed ABI。
 
-invocation 执行 attach-if-needed、enter managed、保活 closure/snapshot、调用 typed adapter、leave managed，完成 token 状态和保活引用的释放后再 detach-if-owned。临时 attachment 覆盖整个 runtime 收尾，不能在仍需释放 GC handles 时让 shutdown 观察到线程与 callback 均已清空。adapter 在入口 poll 后建立独立 TaskContext，调用期间可分配和 GC；所有正常/异常出口先恢复 previous Context，再返回 C。
+invocation 执行 attach-if-needed、enter managed、保活 closure/snapshot、调用 typed adapter、leave managed，完成 token 状态和保活引用的释放后再 detach-if-owned。每层同步回调在同一线程进出。该层入口记录在活动期间保存当前 attachment，退出可直接使用它；临时挂接或恢复线程绑定时须先取得实际 attachment。临时 attachment 覆盖整个 runtime 收尾，不能在仍需释放 GC handles 时让 shutdown 观察到线程与 callback 均已清空。adapter 在入口 poll 后进入 9.4 的独立 Context，调用期间可分配和 GC；所有正常/异常出口先恢复 previous Context，再返回 C。
 
 普通 cookie 值复制不增加 owner。retain/release 显式管理 ownership；owner 与 active lease 均为零后释放保活引用并回收 slot。Reusable 每次只增减 active lease；OneShot 原子 claim 并消费一份 worker ownership。需要读取完成/失败状态的 observer 必须预先 retain，创建失败时释放未转移 ownership。
 
-adapter 在返回 C 前捕获全部 Scoop 异常、保存原 managed Throwable 并结束 native catch；token 以 first-wins 保存失败，trampoline 按真实 C 返回类型返回全零值。observer 可在 API 同步点之后重新抛出。invalid/stale cookie、签名不匹配、OneShot 重复调用和 shutdown 后调用均 fatal。
+Reusable 的活动计数按线程分散在同一槽位的多个计数器中。线程可共用计数器，临时挂接前领取的 lease 在退出时仍使用领取时的计数器。常见进入将 cookie 代际校验和计数递增合为一次原子操作，成功后方可使用注册数据。正常退出递减同一计数。
+
+查询精确状态、释放最后一份 ownership 或停机时，在注册表锁内依次清除相关计数器的快速领取代际。已关闭的计数器只能在锁内改变，因此最后一个计数器关闭时可得到精确总数。查询后可重新开放仍持有 ownership 的 Reusable 槽。最后一份 ownership 释放后按剩余 lease 数决定回收，最后一次退出在锁内收尾。停机时保持所有已关闭槽的计数稳定，形成第 7 章的快照。注册、OneShot 领取、失败发布及回收均在注册表锁内协调；不持锁执行用户回调或等待线程进入 managed。
+
+adapter 在返回 C 前捕获全部 Scoop 异常，结束 native catch 并恢复 previous Context，最后把原 managed Throwable 写入 exception output 并返回 Threw。该输出槽未登记为根；从写出到 C gateway 在 managed 状态下用 NoGC 的 `scoop_rt_get_handle` 接管异常之间，不得有 safepoint、挂起或再入。gateway 取得 handle 后方可离开 managed。token 以 first-wins 保存失败，trampoline 按真实 C 返回类型返回全零值。observer 可在 API 同步点之后重新抛出。invalid/stale cookie、签名不匹配、OneShot 重复调用和 shutdown 后调用均 fatal。
 
 任意 closure 导出要求 native API 有显式 context/user-data 槽。没有该槽时只允许语言规范规定的静态 FunPtr。trampoline 会进入 managed、分配或触发 GC，因此其 code pointer 不满足 GCLeafFunPtr 合同。
 
@@ -1015,7 +1026,13 @@ C FFI 使用目标真实 float/double ABI。数值操作遵守语言规范 11.2.
 
 thread attach／detach 本身不改变调用线程的浮点环境。最外层 managed gateway 和每层 ForeignCallback 入口先保存 native 调用者的环境，再建立 Scoop 环境；正常返回与捕获异常后的返回使用同一出口，恢复该层保存的控制位与异常状态位。嵌套 callback 各自保存，按 LIFO 恢复；native callee 返回 managed 时只重建 Scoop 环境，无需为该返回另存一份不会再恢复的 native 状态。Scoop 不向源码暴露浮点异常状态位，也不承诺其跨 native 调用累积。
 
-`::name` 产生的静态 NoGC callback trampoline 同样保存、建立和恢复浮点环境，但不增加 thread attachment、managed transition 或 safepoint；其既有同步、同线程约束不变。编译器生成的 C trampoline 使用目标 CRT 的 `fenv_t` 栈存储及两个私有 C ABI leaf：`uint64_t scoop_runtime_float_enter(fenv_t *saved)` 保存环境、建立 Scoop 环境并返回原平台控制字；`void scoop_runtime_float_leave(const fenv_t *saved, uint64_t control)` 恢复环境。AArch64 额外保存完整 FPCR，x86-64 额外保存完整 MXCSR（包括状态位），避免 CRT 只处理标准舍入／异常掩码的子集。两者不分配、不访问 managed 引用、不握手；不能因其属于内部 leaf 而向普通 GCLeaf callee 开放改变浮点环境的权限。
+`::name` 产生的静态 NoGC callback trampoline 同样保存、建立和恢复浮点环境，但不增加 thread attachment、managed transition 或 safepoint；其既有同步、同线程约束不变。浮点 guard 不分配、不访问 managed 引用、不握手，不改变普通 GCLeaf callee 的义务。私有 C ABI leaf `scoop_runtime_float_enter` 接收保存区指针，保存环境、建立 Scoop 环境并返回原平台控制字（`uint64_t`）。`scoop_runtime_float_leave` 接收保存区指针与控制字，恢复环境。保存区类型为目标 CRT 的 `fenv_t`，Win64 使用 x87 硬件环境布局。
+
+Darwin AArch64（含 iOS）的完整浮点环境为 FPCR 和 FPSR。每层入口读取两个寄存器，仅将非零值清零。退出时无条件恢复该层的完整 FPSR（含累积饱和位），即使入口值为零也不能跳过。重新读取当前 FPCR，仅在与保存值不同时写回。普通 native 返回 managed 只执行按需清零。其他 AArch64 目标使用 CRT 的 `fenv_t` 和上述 leaf，额外保存完整 FPCR。
+
+x86-64 每层保存完整 MXCSR（含异常标志、DAZ 和 FTZ），并按需设为 `0x1f80`。退出时必须恢复原 MXCSR，不能假设回调未新增异常标志。x87 控制字和状态字独立检查，Scoop 要求目标默认控制字（System V 为 `0x037f`，[Win64](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention#fpcsr) 为 `0x027f`）与零状态字。
+
+System V 在 x87 非默认时通过目标 CRT 保存并重设环境。Win64 的 CRT 对 x87 的覆盖范围和精度默认值不一致，直接按寄存器状态切换。入口状态字为零时只需保存控制字，按需切换为 `0x027f`。状态字非零时保存 x87 硬件环境，清除状态并建立默认控制字。退出时还原该层保存的环境。只保存控制字的路径也须重新检查 x87，清除回调新增的状态并恢复原控制字。普通 native 返回 managed 只重建默认环境。runtime 和静态 trampoline 共用相同的浮点操作，不根据函数签名或线程历史跳过检查。
 
 文本转换不依赖进程 locale。解析按声明精度正确舍入；非法输入和溢出返回 None，合法下溢仍返回相应浮点值。格式化遵守语言规定的可往返文本、特殊值与 signed zero 形式。
 
@@ -1105,7 +1122,7 @@ Context、binding、mark 与 snapshot 使用实际 managed 类型和 scan。当�
 
 生成代码可通过私有 TLS 符号 `scoop_rt_context_slot` 取得当前线程原有 `current_task_context` 根槽的 native 地址。该符号在全部 profile 中都是 8-byte、8-byte 对齐的可变 TLS 指针；主线程与 foreign thread attach 时绑定，detach 时清空。它只指向原根槽，不保存第二份 managed 引用，也不增加 GC root。collector 继续扫描并更新原槽，C 后备与生成代码读取和写入同一槽。合法 managed invocation 期间线程不能 detach，因此可复用槽地址；不得把槽内 TaskContext 或其 root 字段值缓存跨可能改变绑定或发生 GC 的边界。协程在另一线程恢复时由新的 invocation 取得该线程的槽地址。
 
-current、enter、leave 在所有 profile 按上述槽生成普通 managed-pointer 读取／写入，仍为 NoGC；enter 返回原引用，leave 恢复传入引用，previous 的后续使用遵守通常的精确根和重定位规则。槽本身是 native 根位置，不是堆字段，不需要堆写屏障。snapshot 先取得 current，为空时返回空 root，否则读取实际 TaskContext 布局中的 root 字段；读取不改变绑定。上述操作不新增 safepoint，不缓存对象内部地址，不把内存效果改为 pure。绑定树遍历和 push 的动态路径继续使用共享实现；restore 的已知 TaskContext 根字段写入及屏障由生成代码完成。 fork 的源码操作已使用 typed 分配和字段写入，旧 managed fork anchor 退役；首次任务建立由 ensure-root 保留私有分配实现。snapshot 的 C helper 是 callback 注册与动态绑定查找的真实消费者，current 成为该 C 文件的私有 helper；只供生成代码调用的 enter／leave／restore C 包装退役。
+current、enter、leave 在所有 profile 按上述槽生成普通 managed-pointer 读取／写入，仍为 NoGC；enter 返回原引用，leave 恢复传入引用，previous 的后续使用遵守通常的精确根和重定位规则。槽本身是 native 根位置，不是堆字段，不需要堆写屏障。snapshot 先取得 current，为空时返回空 root，否则读取实际 TaskContext 布局中的 root 字段；读取不改变绑定。上述操作不新增 safepoint，不缓存对象内部地址，不把内存效果改为 pure。绑定树遍历和 push 的动态路径继续使用共享实现；restore 的已知 TaskContext 根字段写入及屏障由生成代码完成。 fork 的源码操作已使用 typed 分配和字段写入，旧 managed fork anchor 退役；初始任务和 9.4 中空回调首次绑定使用 ensure-root 的私有分配实现。snapshot 的 C helper 是 callback 注册与动态绑定查找的真实消费者，current 成为该 C 文件的私有 helper；只供生成代码调用的 enter／leave／restore C 包装退役。
 
 同一任务串行改变绑定。child task 继承创建时的 snapshot，后续重新绑定独立；binding 中原对象的身份仍可共享，不隐含深复制或并发同步。
 
@@ -1121,8 +1138,10 @@ cell 与 callable 一起选择，通过 callable record 的 Context key uses 登
 
 ### 9.4 任务与 callback 边界
 
-root Context 在首个 managed poll 后创建；普通同步 native 往返保留外层 Context。callback 注册捕获当时的不可变 binding snapshot，retain 共享快照；每次 invocation 从该快照建立独立 TaskContext。
+root Context 在首个 managed poll 后创建；普通同步 native 往返保留外层 Context。callback 注册捕获当时的不可变 binding snapshot，retain 共享快照。每次 invocation 独立保存 previous 并安装本次 Context，execution 为空。非空快照使用本次新建的 TaskContext。空快照可用空的当前根槽表示独立的空 Context，即使调用者已有绑定或 execution 也须覆盖原槽。此时查询及再捕获均得到空值，无需分配对象。
 
-callback managed adapter 的私有参数顺序为 closure、nullable binding snapshot、result storage、argument storage、exception output，返回 callback status。C gateway 保活 closure、snapshot 和 exception；adapter 在入口 poll 后、用户 closure 前进入 Context，所有正常/异常出口恢复 previous Context 并结束 catch，再返回 C。
+首次 push 在求值绑定后、取得 mark 前按需建立本次 TaskContext，随后所有 push／restore 使用同一对象。创建协程仍为子任务分配带 execution 的独立实例，frame 保存实际任务引用。嵌套、并发和重复调用不共享可变实例，退出时无论是否分配均恢复 previous，含 previous 为空的情形。
+
+callback managed adapter 的私有参数顺序为 closure、nullable binding snapshot、result storage、argument storage、exception output，返回 callback status。adapter 在入口 poll 后、用户 closure 前进入 Context，所有正常和异常出口都恢复 previous Context。实参保活与异常交接遵守 4.3。
 
 协程只有获胜的恢复路径进入 frame Context；完成或异常离开时恰好恢复一次。任务执行不隐式增加取消或跨任务绑定修改语义。

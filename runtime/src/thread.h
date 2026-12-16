@@ -56,6 +56,7 @@ typedef struct ScoopThreadState {
     const char *managed_stack_boundary;
     ScoopManagedAnchor *managed_anchor;
     ScoopThreadMode parked_from;
+    uint32_t callback_lane;
     uint64_t managed_depth;
     uint64_t callback_depth;
     ScoopThreadAttachmentKind attachment_kind;
@@ -82,8 +83,9 @@ typedef struct ScoopCallbackThreadEntry {
     ScoopFloatEnvironment native_float_environment;
     ScoopThreadMode previous_mode;
     const char *previous_managed_stack_boundary;
+    ScoopNativeRootFrame *previous_native_roots;
     uint64_t previous_managed_depth;
-    bool active;
+    ScoopThreadState *thread;
 } ScoopCallbackThreadEntry;
 
 void scoop_thread_runtime_init(void);
@@ -127,8 +129,9 @@ void scoop_thread_leave_managed(void);
 
 /* Foreign callback managed re-entry. Unlike the outer attach transition,
  * this may enter from native-safe or native-borrowed while preserving an
- * existing outer managed depth/transition chain. */
-void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry,
+ * existing outer managed depth/transition chain. Pass the current attachment
+ * or NULL to look it up after attach. An inactive entry has thread == NULL. */
+void scoop_thread_enter_callback(ScoopCallbackThreadEntry *entry, ScoopThreadState *state,
                                  const void *managed_stack_boundary);
 void scoop_thread_leave_callback(ScoopCallbackThreadEntry *entry);
 

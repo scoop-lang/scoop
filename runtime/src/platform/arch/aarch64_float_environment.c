@@ -4,6 +4,22 @@
 
 #include "../../floating.h"
 
+#if defined(SCOOP_DARWIN_AARCH64_FLOAT)
+
+uint64_t scoop_runtime_float_enter(fenv_t *saved) {
+    ScoopFloatEnvironment registers;
+    scoop_float_enter(&registers);
+    saved->__fpsr = registers.status;
+    saved->__fpcr = registers.control;
+    return registers.control;
+}
+
+void scoop_runtime_float_leave(const fenv_t *saved, uint64_t control) {
+    scoop_float_leave(&(ScoopFloatEnvironment){.status = saved->__fpsr, .control = control});
+}
+
+#else
+
 bool scoop_float_init_environment(void) {
     if (fesetenv(FE_DFL_ENV) != 0) return false;
     /* Clear rounding, traps, flush-to-zero and alternative FP behavior. */
@@ -22,3 +38,5 @@ void scoop_runtime_float_leave(const fenv_t *saved, uint64_t control) {
     if (fesetenv(saved) != 0) abort();
     __asm__ volatile("msr fpcr, %0" : : "r"(control));
 }
+
+#endif
