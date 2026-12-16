@@ -7,17 +7,12 @@
 runner 本身使用 Python 3.11+ 标准库；Python peer 和辅助进程统一使用 `${python}`（本次 runner 的解释器），避免 PATH 中另一个旧版本。开发依赖通过 `python3 -m pip install -r tests/requirements-dev.txt` 安装，其中固定 Ruff 及产物检查辅助脚本使用的 CBOR reader `cbor2`。
 需要解压 `.slib` 成员的产物检查声明 `tools = ["zstd", ...]`，通过 `${zstd}` 使用 PATH 中的 Zstandard 命令；只在所选用例需要时查找该工具。检查脚本按紧凑容器的 manifest 目录定位对象，并在存在 ObjectDictionary 成员时用同一个字典解压。
 默认最多并行运行四个用例，可用 `--jobs N` 调整，`--jobs 1` 顺序运行。
-大型 HTTP 客户端集成用例及 WebSocket 生命周期用例的编译步骤显式使用 900 秒时限，以覆盖较慢宿主上的完整编译；运行、诊断和缓存断言仍按各用例原有规则执行。
 正式 CLI 验证使用按 [准备脚本说明](../../scripts/README.md) 事先准备的开发 sysroot；
 `${sysroot}` 依次采用 `--sysroot`、`SCOOP_SYSROOT`、仓库 `sysroot`，直接读取已准备的资源，
 不复制完整 sysroot，也不自动调用准备、LLVM 构建或打包脚本。
 
 PM 先查目标工具链中的匹配产物，再用 registry 解析裸依赖。需要验证 registry 下载时，使用仅准备了发行库的目标目录。预编译库源码导航用例还需要显式准备所用开发库和对应源码。例如 `companion-json` 需要 `scoop:scoop.json:0.1.0`。默认使用官方 registry。在验证尚未发布的固定版本时，先按[本地库 registry 的准备步骤](../../tooling/registry/README.md#使用固定版本的库运行本地-fixture)准备测试站点，并把测试环境的 `[registry].default` 指向它。涉及第三方原生库的用例还需要目标开发 sysroot 的对应资源。
 
-Darwin／Linux 的 `http2-consumer` 用 nghttp2 作为独立互操作对端。完整验收前，维护者
-须用 `scripts/build_nghttp2.py` 为所选目标显式准备它，并把 `--prefix` 指向
-`${sysroot}/lib/${target}/nghttp2`；部署版本与所选 SDK 保持一致。普通 HTTP 库和发行组件
-已使用 Scoop，不携带这项测试依赖；fixture 不承担自动准备职责。
 `${cache}` 依次采用 `--cache-dir`、`SCOOP_CACHE_DIR`、仓库 `target/fixture-cache`，
 跨用例及不同 `--work-dir` 复用；清理本次 work 不清理该缓存。
 Linux amd64 与 ARM64 的默认应用目标均使用 glibc。用 `--target aarch64-unknown-linux-musl` 或 `--target x86_64-unknown-linux-musl` 选择对应机器的 musl。
@@ -143,11 +138,6 @@ PM 进程用例声明 `tools = ["scoop", "scoop-pm"]`，先构建 `cargo build -
 `${scoop-pm}` 可由 `--scoop-pm` 或 `SCOOP_TEST_PAIRED_SCOOP_PM` 指定；
 只做本地成员发现和清单编辑的用例无需 LLVM、编译器或预编译系统库。
 
-PTY fixture 声明 `tools = ["scoop", "scoopc", "terminal-host"]`，以普通 argv
-步骤调用 `${terminal-host}` 并传入 Scoop 产物。先按
-[host 说明](../terminal_host/README.md)构建测试工具；路径依次取 `--terminal-host`、
-`SCOOP_TEST_PAIRED_TERMINAL_HOST`、`target/debug/terminal-host`。
-runner 仅在选中用例需要时检查该可执行文件，不自动构建工具。
 `${step.result.output}` 等引用前一步实际 JSON；数组使用 `.0`，`.length` 取长度。
 路径的 `.canonical` 按宿主解析绝对路径（Windows 包含 verbatim 前缀），也可表示缺失输入的诊断路径；`.filename` 返回工具或文件的末级名称。`${file_not_found_error}` 与 `${directory_write_error}` 分别保存宿主的文件不存在、向目录写文件的错误文本，包含系统本地化和 OS error 编号。
 

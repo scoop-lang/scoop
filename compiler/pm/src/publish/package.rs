@@ -6,6 +6,22 @@ mod files;
 mod manifest;
 mod paths;
 
+/// Source assigned to versioned path dependencies in a standalone manifest.
+pub enum PathRegistry {
+    Inherit(scoop_manifest::package::RegistryUrl),
+    Local,
+}
+
+impl PathRegistry {
+    pub fn for_package(cache: &PackageCache) -> PmResult<Self> {
+        Ok(Self::Inherit(
+            crate::resolve::config::registry(cache)?
+                .registry
+                .unwrap_or_default(),
+        ))
+    }
+}
+
 pub struct PackagePlan {
     pub coordinate: ConeCoordinate,
     pub manifest: String,
@@ -14,6 +30,7 @@ pub struct PackagePlan {
     kind: RequestedConeKind,
     dependencies: Vec<RegistryDependency>,
     supported: Option<Vec<String>>,
+    metadata: scoop_manifest::package::PackageMetadata,
 }
 
 impl PackagePlan {
@@ -23,10 +40,9 @@ impl PackagePlan {
         lock: Option<&Lockfile>,
         output: &Path,
         offline: bool,
+        path_registry: &PathRegistry,
     ) -> PmResult<Self> {
-        let config = crate::resolve::config::registry(cache)?;
-        let mut table =
-            manifest::standalone(member, cache, lock, config.registry.as_ref(), offline)?;
+        let mut table = manifest::standalone(member, cache, lock, path_registry, offline)?;
         let files = files::Files::collect(member, output)?;
         paths::rewrite(&mut table, &files)?;
         let manifest = toml::to_string_pretty(&table).map_err(|e| error(e.to_string()))?;
@@ -52,9 +68,8 @@ impl PackagePlan {
                 shared.remove(file);
             }
         }
-        let supported = document
-            .cone
-            .and_then(|cone| cone.supported_targets.map(|f| f.value));
+        let cone = document.cone.expect("published Cone");
+        let supported = cone.supported_targets.map(|f| f.value);
         Ok(Self {
             coordinate,
             manifest,
@@ -63,6 +78,7 @@ impl PackagePlan {
             kind,
             dependencies,
             supported,
+            metadata: cone.metadata.values,
         })
     }
 
@@ -84,6 +100,40 @@ impl PackagePlan {
         write().map_err(|e| error(e.to_string()))
     }
 
+    fn stage(&self, stage: &Path) -> PmResult<RegistryVersion> {
+        let version = self.coordinate.version();
+        let common = stage.join(format!("{version}.tar.zst"));
+        write_archive(&common, &self.shared, Some(self.manifest.as_bytes()))?;
+        let mut hashes = BTreeMap::new();
+
+        for (target, files) in &self.native {
+            let name = Path::new(version).join(format!("{target}.tar.zst"));
+            let path = stage.join(&name);
+            write_archive(&path, files, None)?;
+            hashes.insert(target.clone(), digest(&path)?);
+        }
+        let record = version_record(
+            &self.coordinate,
+            self.kind,
+            self.dependencies.clone(),
+            self.supported.clone(),
+            digest(&common)?,
+            hashes,
+        );
+        Ok(record)
+    }
+
+    pub fn publish_local(&self, root: &Path) -> PmResult<()> {
+        let stage = tempfile::tempdir().map_err(|e| PmError::io(root, e))?;
+        let version = self.stage(stage.path())?;
+        super::registry::init(root)?;
+        let detail =
+            super::registry::catalog::detail(&self.coordinate, self.metadata.clone(), |p| {
+                self.shared.get(p).filter(|path| path.is_file()).cloned()
+            })?;
+        super::registry::add_package(root, &self.coordinate, version, detail, stage.path())
+    }
+
     pub fn write(
         &self,
         output: &Path,
@@ -98,24 +148,12 @@ impl PackagePlan {
         let version = self.coordinate.version();
         let source = format!("{version}.tar.zst");
         let common = stage.path().join(&source);
-        write_archive(&common, &self.shared, Some(self.manifest.as_bytes()))?;
-        let mut hashes = BTreeMap::new();
-        let mut paths = Vec::new();
-        for (target, files) in &self.native {
-            let name = Path::new(version).join(format!("{target}.tar.zst"));
-            let path = stage.path().join(&name);
-            write_archive(&path, files, None)?;
-            hashes.insert(target.clone(), digest(&path)?);
-            paths.push(name);
-        }
-        let record = version_record(
-            &self.coordinate,
-            self.kind,
-            self.dependencies.clone(),
-            self.supported.clone(),
-            digest(&common)?,
-            hashes,
-        );
+        let record = self.stage(stage.path())?;
+        let mut paths: Vec<_> = self
+            .native
+            .keys()
+            .map(|triple| Path::new(version).join(format!("{triple}.tar.zst")))
+            .collect();
         let preview = PathBuf::from(format!("{version}.json"));
         super::registry::write_json(&stage.path().join(&preview), &record)?;
         verify(&common)?;

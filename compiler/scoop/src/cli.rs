@@ -11,6 +11,7 @@ mod commands;
 mod doc;
 mod external;
 mod format;
+mod install;
 mod native;
 mod new;
 mod package_manager;
@@ -53,7 +54,10 @@ pub(super) fn main() -> ExitCode {
         }
     };
     let reporter = Reporter(cli.command.message_format());
-    let initialized = if matches!(cli.command, args::Command::Build(_)) {
+    let initialized = if matches!(
+        cli.command,
+        args::Command::Build(_) | args::Command::Install(_)
+    ) {
         scoop_process::initialize_build(matches!(reporter.0, MessageFormat::Human))
     } else {
         scoop_process::initialize()

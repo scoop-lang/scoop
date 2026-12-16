@@ -23,6 +23,21 @@ pub(super) fn execute(
         Command::Pm(args) => {
             super::package_manager::execute(args, package_manager).map(CommandOutcome::Child)
         }
+        Command::Install(args) => {
+            super::install::execute(
+                args,
+                sysroot,
+                package_manager,
+                enable_gc_stress,
+                enable_startup_stats,
+                reporter,
+            )?;
+            Ok(CommandOutcome::Complete(true))
+        }
+        Command::Uninstall { package } => {
+            super::install::uninstall(package)?;
+            Ok(CommandOutcome::Complete(true))
+        }
         Command::External(args) => {
             super::external::execute(&args, sysroot).map(CommandOutcome::Child)
         }
@@ -46,7 +61,7 @@ pub(super) fn execute(
             Ok(CommandOutcome::Complete(true))
         }
         Command::Build(args) => {
-            let mut requests = super::build::requests(
+            let mut requests = super::build::plan(
                 args.options,
                 sysroot,
                 package_manager,
@@ -60,7 +75,9 @@ pub(super) fn execute(
                 enable_gc_stress,
                 enable_startup_stats,
                 reporter.diagnostics_policy(),
-            )?;
+                None,
+            )?
+            .requests;
             for request in &mut requests {
                 request.emit_slib = args.emit_slib;
                 if let (Some(emit), Some(directory)) = (args.emit, args.dump_dir.as_ref()) {
@@ -84,7 +101,7 @@ pub(super) fn execute(
             Ok(CommandOutcome::Complete(true))
         }
         Command::Run(args) => {
-            let mut requests = super::build::requests(
+            let mut requests = super::build::plan(
                 args.options,
                 sysroot,
                 package_manager,
@@ -94,7 +111,9 @@ pub(super) fn execute(
                 enable_gc_stress,
                 enable_startup_stats,
                 reporter.diagnostics_policy(),
-            )?;
+                None,
+            )?
+            .requests;
             if requests.len() > 1 {
                 requests.retain(|request| {
                     request.graph.root_kind() == scoop_identity::RequestedConeKind::Executable
@@ -140,7 +159,7 @@ pub(super) fn execute(
             }
         }
         Command::Test(args) => {
-            let requests = super::build::requests(
+            let requests = super::build::plan(
                 args.options,
                 sysroot,
                 package_manager,
@@ -150,7 +169,9 @@ pub(super) fn execute(
                 enable_gc_stress,
                 enable_startup_stats,
                 reporter.diagnostics_policy(),
-            )?;
+                None,
+            )?
+            .requests;
             let cwd = std::env::current_dir().map_err(config)?;
             let isolate: Vec<_> = requests
                 .iter()

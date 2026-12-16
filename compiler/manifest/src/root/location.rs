@@ -137,7 +137,7 @@ impl LocatedConeManifest {
             manifest_path,
             source,
             parsed,
-            std::collections::BTreeMap::new(),
+            Default::default(),
         )
         .map(|manifest| manifest.with_input_root(input_root))
     }

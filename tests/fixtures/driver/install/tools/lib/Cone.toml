@@ -1,0 +1,9 @@
+schema = 1
+
+[cone]
+group = "test.tools"
+name = "common"
+version = "1.0.0"
+kind = "library"
+description = "Common reporting functions"
+keywords = ["reporting"]

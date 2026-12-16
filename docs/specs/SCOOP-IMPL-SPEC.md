@@ -1127,7 +1127,7 @@ MIR `identity-foundation/6` 与 LIR foundation 保存实际实现的实体目录
 
 构建需要实际执行最终链接时，在准备链接输入前向 stderr 写 `Linking <root-coordinate>`，结束后写 `Linked <root-coordinate> in <seconds>s` 或 `Failed linking <root-coordinate> in <seconds>s`。耗时格式同编译进度。最终产物缓存命中、库构建和 `--emit-slib` 均跳过链接进度。原始诊断和最终命令摘要照常输出。JSON 模式只输出既有结构化诊断与结果。进度和耗时不进入编译请求、产物或缓存键。
 
-**M63包管理，本轮消费与工具接入已完成。** manifest/workspace根选择、版本要求、Git/registry获取和`Cone.lock`由独立`scoop-pm`负责，完整合同见[包管理规范](SCOOP-PACKAGE-SPEC.md)，实施步骤见[包管理设计](../package-manager/DESIGN.md)。`scoop pm`转发到配套可执行程序；普通manifest构建通过一次prepare请求取得lock的精确图、本地源码/产物位置和已展开配置，再接入现有调度。默认 build/run 遇到缺失或旧格式 lock 时由 PM 解析，成功后写入当前格式，显式 locked/frozen 禁止改写。人类可读的 build/run/test/check/doc 在等待 prepare 时实时转发 PM 的下载进度，机器模式保持静默，详见[包管理规范 §7.1](SCOOP-PACKAGE-SPEC.md#71-便携-lock-与本地准备结果)。driver不链接PM实现，不处理网络或再次求解；registry源码缓存默认放在`~/.scoop/packages/`供多个项目共享。以下workspace/锁定输入规则已经实现，machine protocol版本在对应段落单独说明；源码打包/发布流程留至下一阶段。
+**M63包管理，本轮消费与工具接入已完成。** manifest/workspace根选择、版本要求、Git/registry获取和`Cone.lock`由独立`scoop-pm`负责，完整合同见[包管理规范](SCOOP-PACKAGE-SPEC.md)，实施步骤见[包管理设计](../package-manager/DESIGN.md)。`scoop pm`转发到配套可执行程序；普通manifest构建通过一次prepare请求取得lock的精确图、本地源码/产物位置和已展开配置，再接入现有调度。默认 build/run 遇到缺失或旧格式 lock 时由 PM 解析，成功后写入当前格式，显式 locked/frozen 禁止改写。人类可读的 build/run/test/check/doc 在等待 prepare 时实时转发 PM 的下载进度，机器模式保持静默，详见[包管理规范 §7.1](SCOOP-PACKAGE-SPEC.md#71-便携-lock-与本地准备结果)。driver不链接PM实现，不处理网络或再次求解；registry源码缓存默认放在`~/.scoop/packages/`供多个项目共享。以下workspace/锁定输入规则已经实现，machine protocol版本在对应段落单独说明；源码打包与本地发布见包管理规范 §9。
 
 `Cone.lock`只保存可移植的精确选择；PM返回的本地准备结果是该图与清单的投影，不是另一份锁文件或构建成功收据。按root/purpose/target分别构图，不将workspace多个程序合并为一个单版本图；跨根共享任务时必须比较实际配置、来源和依赖结果，不能仅按ConeIdentity合并。`scoop`消费该锁定图，向`scoopc`传递展开后的单Cone编译配置与具体direct/support产物。`scoopc`不读取原manifest或lock，不匹配版本要求；旧独立manifest入口退役，普通Cone统一由scoop编排，不能为保留低层入口另建一套清单绑定。
 
@@ -1166,6 +1166,10 @@ scoop new <path> --group group [--name name] [--kind executable|library] [--vers
 scoop build [root-input]
 scoop build [--workspace | -p group:name] [--lockfile path] [--locked] [--offline]
 scoop pm <command> [arg...]
+scoop install <group:name[:version]> [--registry <local|url>] [--offline]
+scoop install --path <dir|Cone.toml> [-p group:name] [--offline]
+scoop install --list
+scoop uninstall <group:name>
 scoop-pm <command> [arg...]
 scoop clean [root-input] [--target-dir path] [--message-format human|json]
 scoop run [root-input] [-- program-arg...]
@@ -1180,6 +1184,8 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 按[包管理规范 2.2](SCOOP-PACKAGE-SPEC.md#22-版本语义)的条件依赖规则，prepare 交付针对请求用途与目标筛选过的精确生产和测试边。driver 从该图调度并形成 direct/support 输入，编译器与链接器消费通常的目标产物。
 
 低层 `scoop-link` 使用相同的普通产物链接合同。manifest build/run省略root时按包管理规范3.1从cwd定位最近清单及所属workspace，成员内默认该成员，workspace根采用default-members；`run -- args`也采用该选择，必须得到唯一executable。低层scoopc输入必需。单文件与 artifact-only link 均不读取相邻 workspace。后者只消费产物，不启动 PM。
+
+`install` 与 `uninstall` 是主驱动内置命令，用户工具安装见[包管理规范 §10.1](SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。PM 提供唯一 executable 根、精确依赖和安装入口。驱动复用普通宿主 release 构建、链接和缓存，将成功的程序安装到 `SCOOP_HOME` 下，与工具链版本目录分开。独立的 `scoop-install` 继续管理工具链。
 
 `scoop` 优先解析内置子命令；其余子命令名称必须是单个文件名，优先执行所选 `<SYSROOT>/libexec/scoop/commands/scoop-<名称>`，不存在时查找 `SCOOP_HOME/commands` 下的同名共享自定义命令（未设置 SCOOP_HOME 时为用户 `~/.scoop/commands`），Windows 使用 `scoop-<名称>.exe`。目标为宿主可直接执行的程序（Unix 包括带解释器声明的脚本），不经过 shell 解释或 PATH 搜索。子命令名称之后的全部参数原样传递，包含选项、`--`、空字符串及宿主原始参数字节；Windows 保留原 UTF-16 参数。`scoop` 自身的选项必须放在外部子命令之前。`--sysroot` 采用本节既有的显式参数、`SCOOP_SYSROOT`、安装根优先顺序，对内置子命令仍可放在子命令前后。外部程序继承 cwd 和标准输入输出。驱动在继承的环境中设置 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`，分别指向当前驱动的可执行文件和本次选定的系统根目录。正常退出码与信号终止状态由 `scoop` 传回；程序缺失、不可执行或启动失败按实际路径报告，不触发编译、链接或工具探测。
 
@@ -1225,7 +1231,7 @@ manifest 字段、路径形式及 `when` 的合法性先于 target 筛选检查�
 
 更新判定只发现选中文件集合及其修改时间、大小和逻辑名，不先读源码内容。`sources` 的语义投影区分默认与显式模式，规范化路径、条目顺序和条件的等价写法；未选中文件的内容与原始 span 不使编译失效。需要编译时，parent传递本地位置和已展开的源码配置，scoopc读取本次所需源码；不创建、封存完整输入镜像，不检查读取前后inode、owner、权限或文件替换。两端复用同一已展开源码选择规则，向parser交付相同的完整集合；scoopc不通过读取原manifest补充配置，后续阶段不能再追加默认源码。`SourceIdentity`、file-private实体及SourceLocation使用从Cone根开始的完整路径，选择条目的顺序和分组不进入身份；改变源码集合只通过既有源码内容、依赖和指纹规则影响产物。
 
-SingleFile 的 coordinate 为保留值 `scoop:single-file:0.0.0`，kind 为 Executable；用户 manifest 不能声明该 coordinate。生效直接依赖为 `{core} ∪ 头部显式 dep`，共享单文件头部读取器按语言规范 12.2 处理精确坐标与原始 span。build/run/check 在只有 core 时直接使用目标 core。其他依赖复用 PM 的求解、下载、锁定与缓存，见包管理规范 §4.1。PM 协议 17 表达单文件的精确请求及独立可执行根，driver 编排普通库编译，不在相邻目录生成或发现 manifest。scoopc 只接收 core 槽位与显式 direct/support slib，检查 direct 集合及 support 闭包，不自行获取依赖。单文件 `.slib` 仍要求一个源码及 executable kind，分类为 LocalExecutableRoot，可缓存、运行与显式 link，不能成为其他 Cone 的依赖或可分发 Cone。
+SingleFile 的 coordinate 为保留值 `scoop:single-file:0.0.0`，kind 为 Executable；用户 manifest 不能声明该 coordinate。生效直接依赖为 `{core} ∪ 头部显式 dep`，共享单文件头部读取器按语言规范 12.2 处理精确坐标与原始 span。build/run/check 在只有 core 时直接使用目标 core。其他依赖复用 PM 的求解、下载、锁定与缓存，见包管理规范 §4.1。PM 协议 19 表达单文件的精确请求及独立可执行根，driver 编排普通库编译，不在相邻目录生成或发现 manifest。scoopc 只接收 core 槽位与显式 direct/support slib，检查 direct 集合及 support 闭包，不自行获取依赖。单文件 `.slib` 仍要求一个源码及 executable kind，分类为 LocalExecutableRoot，可缓存、运行与显式 link，不能成为其他 Cone 的依赖或可分发 Cone。
 
 单文件头部解析记录使用独立 `single-file-headers-v3` namespace，每个实际输入路径复用一份记录和锁，记录保存 mtime、大小及已解析依赖；更新判断先于源码读取。记录命中不打开源码或读取命中产物复核；输入变化才重读头部并发现依赖。头部语法或坐标错误使用本次读取的原文和指令 span。命令行显示出错行和标记，JSON 保留字节范围并给出行列。实际编译的 scoopc 在一次源文件读取中复用文本处理头部与语法，保留 shebang、注释和 package 的原文与位置。默认依赖只在共享读取器中定义，图、子请求、direct 集合校验和编译缓存均使用该集合；模式与依赖改变通过实际输入及现有结果指纹判断更新。
 
@@ -1343,7 +1349,7 @@ Compiler protocol 38 的 build field 16 保存可选反馈索引路径，success
 
 PGO 数据目录缺省为调用 cwd 下的 `target/pgo`，独立于 `--target-dir`。instrument 固定 Profiling、缺省 full，构建成功后保存映射，再运行原生进程；optimize 固定 Release/Use|required，不运行结果。同一目录使用普通文件锁协调；允许源码修改与重复训练，不混合根项目、target、导出策略或不同语义选项。已保存的 root 在后续省略输入时直接复用，工具和无探针资源位置、jobs、缓存、输出与诊断设置可覆盖。原始 argv 包括空字符串以原生编码保存，标准流与业务退出状态保持原样。`--no-run` 生成外部运行目录；后续 optimize 收集其实际计数。合并保留全零记录，输入更新先于读取和工具调用；新增或变化的输入经配套 LLVM merge 及同一 Scoop reader 成功后发布索引与摘要。损坏或缺失输入停止，不回退到旧合并结果。
 
-维护生产可用 `--system-library-root` 显式选择一套目标系统库目录，沿相同依赖通道传递，不改变 native sysroot。PM protocol 为 17，prepare request 的 `system_library_root` 传递上层已选路径；PM 沿正常依赖规则消费该路径，不决定采集或反馈模式。系统库在依赖解析之前选择：profiling 使用 `<sysroot>/lib/<target>/profiling/instrumented`，Release 反馈构建使用配套的 `profiling/release`，普通构建使用原 target 根。支持 profiling 的目标包 `target-<target>` 随附两套库，两个系统 Cone 均使用 full 导出。缺少所需变体时报出目标和安装命令。维护构建可通过显式低层依赖及 core bootstrap 生产这些变体。runtime 选择独立带采集能力的对象索引和目标对应的 compiler-rt profile archive。程序输出目录与 `SCOOP_PROFILE_DIR` 不作为源码编译输入。
+维护生产可用 `--system-library-root` 显式选择一套目标系统库目录，沿相同依赖通道传递，不改变 native sysroot。PM protocol 为 18，prepare request 的 `system_library_root` 传递上层已选路径；PM 沿正常依赖规则消费该路径，不决定采集或反馈模式。系统库在依赖解析之前选择：profiling 使用 `<sysroot>/lib/<target>/profiling/instrumented`，Release 反馈构建使用配套的 `profiling/release`，普通构建使用原 target 根。支持 profiling 的目标包 `target-<target>` 随附两套库，两个系统 Cone 均使用 full 导出。缺少所需变体时报出目标和安装命令。维护构建可通过显式低层依赖及 core bootstrap 生产这些变体。runtime 选择独立带采集能力的对象索引和目标对应的 compiler-rt profile archive。程序输出目录与 `SCOOP_PROFILE_DIR` 不作为源码编译输入。
 
 `scoop --enable-gc-stress` 是可放在子命令前后的全局构建选项，对 build/run/test/link 的最终 runtime 选择生效，独立于 debug/release；低层 scoop-link 提供同名选项。默认选择不含 stress 支持的 runtime，启用后选择含 stress 能力的版本，再由运行时环境变量控制开关（运行时规范第 3 章）。该选择不改变 Scoop 源码编译或普通库 `.slib` 的身份、profile 和缓存；只影响 runtime 对象及最终链接结果。显式 `--runtime-objects` 的能力必须与请求相符。
 
@@ -1441,6 +1447,8 @@ protocol 19 的 current 输入为 ExpandedCone（tag 3）或 SingleFile（tag 2�
 
 宿主工具链将 `scoop-codec-generator`、`scoop-cli-generator` 和 `scoop-db-generator` 与 `scoopc` 安装在同一目录，分别作为 `scoop.codec`、`scoop.cli` 和 `scoop.db` 的默认程序。使用数据库行映射的 Cone 通过普通依赖引入 `scoop:scoop.db`，由该库的 `scoop.db.row` 包提供 `RowWriter<T>`、`RowReader<T>` 和列注解。编译器在 `@GenerateWith("scoop.db", …)` 选中待生成方法时启动宿主程序。
 
+实际生成任务依次选用显式 `--generator NAME=PATH`、配套内置程序、`$SCOOP_HOME/generators/<NAME>`（缺省 `~/.scoop/generators/`，Windows 追加 .exe）。用户目录只查找符合安装入口名称规则的名字，不改变显式绑定支持的名称范围，不查 PATH。缓存判断和实际编译使用相同顺序。安装、更新、卸载只影响使用相应生成器的构建。
+
 同一输入键下的不同 generator 结果按生产摘要中已有的 artifact fingerprint 分目录保存 `artifact.slib` 与其 dumps，使新绑定产生的结果不覆盖仍被其他构建使用的路径。记录只指向最近完成的结果，旧版本路径不在发布时删除；这仍是普通编译缓存，不另建 generator 缓存。命中只读记录、比较实际输入并检查所需输出是否存在；输出数据在真正的编译／链接消费者需要时才读取。编译成功后的输出经 rename 发布，记录普通原子替换，不读回、同步落盘或比较并发产物。取得构建锁后重查输入与结果即可复用。库的用户输出在目标位置旁保存所对应结果的普通记录；未变化且文件存在时不读回或重新复制。相同位置改为可执行文件时废止此前库输出记录，不使下一次库构建误用其他构建结果。
 
 仅驻留内存的生成片段在 machine 诊断来源中携带对应原文、普通 Cone／逻辑路径与 byte span（origin tag 6），主位置和 notes 使用相同表示。parent 沿共同源码坐标规则显示实际行列，无需猜测磁盘路径；缓存中的生成 warning 也保留该来源。普通磁盘来源继续使用已有表示，片段原文不因此加入 `.slib`。
@@ -1465,7 +1473,7 @@ generator 的 stderr 沿 driver 日志目标输出。scoop 在取得合法的 ch
 
 所有 profile 可显式请求 symbols，未请求时不收集或渲染该映射。它不进入 `.slib`、语言身份、ABI、Code 或优化输入，不改变机器代码、GC roots 或程序行为；仅请求缺失的 symbols 时沿 observation-only 路径停在 LIR，已有机器产物和最终链接继续复用。缓存命中仅复制已有观察。文档模式只允许 AST／generated／HIR 的约定保持。
 
-包管理机器协议版本为 12，编译器机器协议版本为 39，generator 协议版本为 2。诊断具有明确 Error/Warning severity，primary 与 notes 保存实际 Cone、logical source 和 byte span。源码读取等文件级错误仅有实际 host path、没有字节区间时，使用独立的 HostPath origin（wire tag 5），不得丢失路径或伪造区间；已有 HostPathSpan 编码保持。产物错误保存 container/manifest/member/section 与 wire field path，I/O 错误不伪装成源码位置。human 与逐行 JSON（schema 2）使用同一结构化记录，写 stderr；stdout 留给被执行程序。缓存中的 warning 在本次显示时附加 locator，不丢失原位置。显示源码诊断时仅按需读取涉及的文件以计算行列和提取片段，同一轮显示共享读取结果；此读取不参与缓存更新判定。
+包管理机器协议版本为 19（成员元数据保留数组和作者对象，见包管理规范 §2.1），编译器机器协议版本为 39，generator 协议版本为 2。driver 生成编译器请求时清空独立的发布与搜索元数据，保留诊断所需的原始清单文本，文档输入由 driver 选择。诊断具有明确 Error/Warning severity，primary 与 notes 保存实际 Cone、logical source 和 byte span。源码读取等文件级错误仅有实际 host path、没有字节区间时，使用独立的 HostPath origin（wire tag 5），不得丢失路径或伪造区间；已有 HostPathSpan 编码保持。产物错误保存 container/manifest/member/section 与 wire field path，I/O 错误不伪装成源码位置。human 与逐行 JSON（schema 2）使用同一结构化记录，写 stderr；stdout 留给被执行程序。缓存中的 warning 在本次显示时附加 locator，不丢失原位置。显示源码诊断时仅按需读取涉及的文件以计算行列和提取片段，同一轮显示共享读取结果；此读取不参与缓存更新判定。
 
 human 诊断采用源码片段展示：先输出 severity、可用的错误代码和说明，再显示文件、行列、带行号的源码及标记实际 byte span 的下划线；related notes 显示各自的来源。UTF-8 字符、制表符、跨行范围及文件末尾的零宽位置应正确对齐；长片段可以折叠。终端可使用颜色，重定向输出不包含终端控制序列。源码不可读或无有效范围时仍保留原错误及可用的路径／字节位置，不猜测源码。导入建议的声明只有产物位置时，human 输出直接给出可用的 import，JSON 保留声明来源、字节范围和 importPath。普通编译在声明或导入失败处报告根错误，后续引用停止查找。编辑查询可在使用处用 E2505 表示所需语义不可用。JSON 继续输出结构化字段，不混入终端排版。
 

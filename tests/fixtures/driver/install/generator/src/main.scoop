@@ -1,0 +1,35 @@
+package test.tools
+
+import scoop.json.*
+import scoop.platform.io.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.text.*
+
+fun main() {
+    val length = standardInput.readLine()!!.substringAfter(": ").toLong()
+    while (standardInput.readLine()!! != "") {}
+    val request = NativeByteBuffer
+        .allocate(length)
+        .use { buffer ->
+            standardInput.readFully(buffer)
+            Json.parse(String.fromUtf8(buffer.readBytes(length)))
+        }
+    val method = request["params"]!!["tasks"]!![0L]["methods"]!![0L]["method"]!!
+    val body = jsonObject {
+        add("method", method)
+        add("source", JsonValue.fromString("{ return 42 }"))
+    }
+    val result = jsonObject {
+        add("bodies", jsonArray { add(body) })
+        add("diagnostics", jsonArray())
+    }
+    val response = Json
+        .stringify(
+            jsonObject {
+                add("jsonrpc", JsonValue.fromString("2.0"))
+                add("id", request["id"]!!)
+                add("result", result)
+            }
+        )
+    standardOutput.writeText(f"Content-Length: ${response.byteLength}\r\n\r\n${response}")
+}

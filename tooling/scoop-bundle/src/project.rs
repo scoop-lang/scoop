@@ -125,7 +125,7 @@ pub fn prepare(args: &Args) -> Result<Input> {
         source.clone(),
         Some(coordinate.name()),
         Some(coordinate.version()),
-        &member.metadata,
+        &member.metadata.text,
     )
     .with_context(|| source.display().to_string())?;
     let profile = args.profile.unwrap_or_default().as_str();

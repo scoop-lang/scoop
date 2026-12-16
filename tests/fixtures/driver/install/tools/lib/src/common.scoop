@@ -1,0 +1,3 @@
+package test.tools.common
+
+public fun report(): String = "first"

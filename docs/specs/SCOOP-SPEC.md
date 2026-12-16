@@ -3016,7 +3016,7 @@ public struct EmbeddedDir(val files: Array<EmbeddedFile>) {
 
 ### 12.2 Cone identity与`Cone.toml`
 
-workspace、版本范围、Git/registry来源及锁文件采用已实现的[包管理规范](SCOOP-PACKAGE-SPEC.md)本轮消费合同；源码打包/发布留至下一阶段。以下清单合同直接生效，不保留尚未发布的旧schema语义。编译后的实体身份和12.3的精确图约束保持。
+workspace、版本范围、Git/registry来源及锁文件采用已实现的[包管理规范](SCOOP-PACKAGE-SPEC.md)本轮消费合同；可选发布元数据见包管理规范 §2.1，包发现、源码打包、本地发布及可执行工具安装见 §8～10。以下清单合同直接生效，不保留尚未发布的旧schema语义。编译后的实体身份和12.3的精确图约束保持。
 
 每个 Cone 具有 canonical coordinate `group:name:version`。`group` 与 `name` 各由一个或多个 `.` 分隔的 lowercase ASCII segment 组成，每段精确匹配 `[a-z][a-z0-9-]*`；`version` 是 canonical SemVer 2.0.0 文本，禁止多余 `v` 与非法前导零，合法 pre-release/build metadata 原样参与 identity。不做 trim、大小写折叠、Unicode 归一化或路径别名解析，不满足语法的 coordinate 是错误。
 
@@ -3051,7 +3051,7 @@ kind = "library" # 或 "executable"、"native-app"
 
 schema 1 的 `[cone].supported-targets` 可将此版本限定到一组消费目标。数组须非空且每项唯一，使用[目标目录](../../compiler/target-data/targets.toml)中的 canonical triple。省略时该版本可用于任一目标。PM 按请求目标选择根和依赖版本，`when` 再筛选该目标上的源码、原生输入和依赖。
 
-Cone 可通过 `[tool.<名称>]` 表为外部工具保存配置。成员发现保留各工具的 TOML 内容和声明位置，普通编译只消费语言和构建字段。各工具负责解释自己的字段，例如 `scoop bundle` 使用 `[tool.bundle]` 选择打包配置或外置文件。详见[包管理规范 §2.3](SCOOP-PACKAGE-SPEC.md#23-外部工具配置)。
+Cone 可通过 `[tool.<名称>]` 表为外部工具保存配置。成员发现保留各工具的 TOML 内容和声明位置，普通编译只消费语言和构建字段。各工具负责解释自己的字段，例如 `scoop install` 使用 `[tool.install]` 声明命令、子命令和生成器入口，`scoop bundle` 使用 `[tool.bundle]` 选择打包配置或外置文件。详见[包管理规范 §2.3](SCOOP-PACKAGE-SPEC.md#23-外部工具配置)。
 
 executable Cone 可使用 `[windows]` 节：`subsystem = "console" | "gui"`（缺省 `"console"`）选择 Windows PE 的 console／GUI subsystem；可选 `rc = "resources/app.rc"` 指定相对于 Cone 根的 RC 文件。两项属于同一节，未知字段、非法取值及非 executable Cone 使用该节均为 manifest 错误。配置只作用于 Windows target；其他 target 不读取 RC 文件。两种 subsystem 保留相同的 Scoop `main`、Unicode argv、CRT 初始化／终止及退出码规则，不隐式启动窗口库或消息循环。测试 executable 始终使用 console，不继承生产 executable 的 GUI 配置。资源编译与 artifact-only 链接合同见实现规范及 [Windows 设计 3.4](../windows-targets/DESIGN.md#34-windows-executable-配置与资源)。
 

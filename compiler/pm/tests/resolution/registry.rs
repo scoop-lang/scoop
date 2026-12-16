@@ -14,7 +14,7 @@ pub(super) fn publish(
     publish_text(server, &text)
 }
 
-fn publish_text(server: &Server, text: &str) -> RegistryVersion {
+pub(super) fn publish_text(server: &Server, text: &str) -> RegistryVersion {
     let (coordinate, kind, dependencies, document) = published_manifest(text).unwrap();
     let name = coordinate.name();
     let version = coordinate.version();
@@ -288,7 +288,7 @@ fn real_registry_resolution_downloads_only_selected_versions_and_shares_across_p
         prepared_roots.push(config.root.to_path_buf().unwrap());
     }
     assert_eq!(prepared_roots[0], prepared_roots[1]);
-    assert!(prepared_roots[0].starts_with(root.join("cache/registry-v5")));
+    assert!(prepared_roots[0].starts_with(root.join("cache/registry-v6")));
     assert_eq!(server.total(), requests);
     let new = publish(
         &server,

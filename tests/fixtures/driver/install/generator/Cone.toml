@@ -1,0 +1,15 @@
+schema = 1
+
+[cone]
+group = "test.tools"
+name = "value-generator"
+version = "1.0.0"
+kind = "executable"
+
+[tool.install]
+generator = "test.tools.value"
+
+[dependencies]
+"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.json" = "0.1.0"

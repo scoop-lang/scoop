@@ -85,14 +85,14 @@ fn members_delivers_inherited_metadata_and_each_tools_toml() {
     fs::write(
         directory.path().join("Cone.toml"),
         "schema = 1\n[workspace]\nmembers = ['app', 'lib']\n[workspace.cone]\n\
-         group = 'dev.example'\nversion = '1.2.3'\nlicense = 'MIT'\n",
+         group = 'dev.example'\nversion = '1.2.3'\nlicense = 'MIT'\nauthors = [{name='A Team'}]\n",
     )
     .unwrap();
     fs::write(
         directory.path().join("app/Cone.toml"),
         "schema = 1\n[cone]\ngroup = { workspace = true }\nname = 'app'\n\
          version = { workspace = true }\nkind = 'executable'\n\
-         license = { workspace = true }\ndescription = 'A bundle consumer'\n\
+         license = { workspace = true }\nauthors={workspace=true}\nkeywords=['项目','bundle']\ndescription = 'A bundle consumer'\n\
          [tool.bundle]\nconfig = 'packaging/Bundle.toml'\n\
          [tool.ios]\nhost-features = ['notification-response']\n\
          [tool.example.nested]\non = 2026-01-01\nlimit = inf\n",
@@ -125,6 +125,12 @@ fn members_delivers_inherited_metadata_and_each_tools_toml() {
     assert_eq!(member["coordinate"], "dev.example:app:1.2.3");
     assert_eq!(member["metadata"]["license"], "MIT");
     assert_eq!(member["metadata"]["description"], "A bundle consumer");
+    assert_eq!(member["metadata"]["authors"][0]["name"], "A Team");
+    assert_eq!(
+        member["metadata"]["keywords"],
+        serde_json::json!(["项目", "bundle"])
+    );
+    assert!(result["members"][1]["metadata"].get("authors").is_none());
     let table = |name: &str| {
         member["tool"][name]["toml"]
             .as_str()

@@ -1,6 +1,6 @@
 use std::{fmt, str::FromStr};
 
-/// A portable registry identity, independent of redirects and local aliases.
+/// A normalized HTTP(S) base or the built-in local registry.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct RegistryUrl(String);
@@ -12,6 +12,14 @@ impl Default for RegistryUrl {
 }
 
 impl RegistryUrl {
+    pub fn local() -> Self {
+        Self("local".to_owned())
+    }
+
+    pub fn is_local(&self) -> bool {
+        self.0 == "local"
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -21,9 +29,12 @@ impl FromStr for RegistryUrl {
     type Err = String;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
+        if value == "local" {
+            return Ok(Self::local());
+        }
         let mut url = url::Url::parse(value).map_err(|error| error.to_string())?;
         if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
-            return Err("registry must be an HTTP(S) base URL".into());
+            return Err("registry must be an HTTP(S) base URL or local".into());
         }
         if !url.username().is_empty()
             || url.password().is_some()

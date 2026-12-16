@@ -5,12 +5,14 @@
 | 目录 | 职责 |
 | --- | --- |
 | `language/` | 语言规则、诊断、求值和跨 Cone 语义 |
-| `libraries/` | 测试命令入口、外部协议、native 和进程边界 |
+| `libraries/` | 工具链内置的 `scoop.core` 消费测试和 `scoop.test` 断言测试入口 |
 | `driver/` | CLI、输入、缓存、模板、脚本和文档 |
 | `lsp/` | 编辑器客户端与语言服务之间的请求、响应和通知 |
 | `compiler-correctness/` | IR、优化、产物、ODR、ABI 及默认 profile 合同 |
 | `gc-correctness/` | 根、屏障、搬迁、回收、safepoint 和 stress 构建开关 |
 | `regressions/` | 按具体故障保留的回归 |
+
+基础库和 UI 库的 API、网络协议、终端和平台进程行为由相应库仓库负责。本仓库的编译器、GC、链接与工具测试可以使用这些库作为输入，断言聚焦于工具链行为。
 
 运行 `python3 tests/run_fixtures.py --list` 可查看当前用例清单和数量。
 

@@ -39,7 +39,7 @@
 
 **源码和系统库。** 普通 Scoop 库与随源码编译的 C／C++／Objective-C 胶水直接发布其编译输入。`scoop.audio` 的 miniaudio 头和 `scoop.asyncio` 的 Linux liburing 源码归各自共享源码包。构建 Linux musl 的 liburing 还需要目标 Linux UAPI 开发头；使用发行环境配置的 musl C 编译器，见[安装说明](../../scripts/distribution/README.md)。Apple frameworks、Windows 系统库、鸿蒙 NDK 库沿用目标 SDK。Linux GNU 的 GTK4、libadwaita、libdbusmenu 等动态库与开发头由目标系统或交叉 SDK 提供，须列明开发包及运行要求，并让使用这些头的编译配方接收目标的 include 和链接目录。可复用现有目标 `pkg-config` 配方，交叉编译须指向目标 SDK。第三方静态库的 `files` 一旦声明，链接使用该精确文件。[GTK 开发输入](../../scripts/prepare_gtk.py) · [tray 开发输入](../../scripts/prepare_tray.py)
 
-nghttp2 用于维护者重新生成 HPACK Huffman 表，以及给 HTTP/2 互操作 fixture 提供独立 C 对端。`scoop.url` 用 Scoop 实现 URI 解析与相对引用合并，点段处理沿用了 uriparser 的部分规则。HTTP 和 URL 的共享源码归档分别携带采用的 MIT 和 BSD-3-Clause 许可。两者的逐目标归档清单均无需 `libnghttp2.a` 或 `liburiparser.a`。[HPACK 生成器](https://github.com/scoop-lang/scoop-base-cones/blob/main/scripts/generate_http_tables.py) · [互操作对端](../../tests/fixtures/libraries/http2-consumer/consumer/Cone.toml) · [URL 实现](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.url/src/resolve.scoop)
+维护者使用 nghttp2 重新生成 HPACK Huffman 表。`scoop.url` 用 Scoop 实现 URI 解析与相对引用合并，点段处理沿用了 uriparser 的部分规则。HTTP 和 URL 的共享源码归档分别携带采用的 MIT 和 BSD-3-Clause 许可。两者的逐目标归档清单均无需 `libnghttp2.a` 或 `liburiparser.a`。[HPACK 生成器](https://github.com/scoop-lang/scoop-base-cones/blob/main/scripts/generate_http_tables.py) · [URL 实现](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.url/src/resolve.scoop)
 
 ## 逐库生产依赖与批次
 

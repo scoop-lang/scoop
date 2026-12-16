@@ -5,8 +5,12 @@ mod server;
 mod artifact;
 #[path = "resolution/deps.rs"]
 mod deps;
+#[path = "resolution/discovery.rs"]
+mod discovery;
 #[path = "resolution/git.rs"]
 mod git;
+#[path = "resolution/install.rs"]
+mod install;
 #[path = "resolution/metadata.rs"]
 mod metadata;
 #[path = "resolution/overlays.rs"]

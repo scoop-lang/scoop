@@ -80,21 +80,29 @@ pub(super) fn download(
     client: &RegistryClient<'_>,
     coordinate: &ConeCoordinate,
     target: Option<&str>,
-    url: &str,
+    registry: &RegistryUrl,
+    archive: &str,
     path: &Path,
     expected: &str,
 ) -> PmResult<()> {
     use sha2::{Digest, Sha256};
     use std::io::Write;
 
-    let mut transfer = client
-        .progress
-        .map(|progress| progress.start(coordinate, target));
-    let mut response = super::http::get(&client.http, url)?;
-    if let Some(transfer) = &mut transfer {
-        transfer.set_total(response.body().content_length());
-    }
-    let mut input = response.body_mut().as_reader();
+    let mut transfer = None;
+    let mut response;
+    let mut input: Box<dyn Read + '_> = if registry.is_local() {
+        let source = client.cache.local_registry()?.join(archive);
+        Box::new(fs::File::open(&source).map_err(|e| PmError::io(&source, e))?)
+    } else {
+        transfer = client
+            .progress
+            .map(|progress| progress.start(coordinate, target));
+        response = super::http::get(&client.http, &archive_url(registry, archive)?)?;
+        if let Some(transfer) = &mut transfer {
+            transfer.set_total(response.body().content_length());
+        }
+        Box::new(response.body_mut().as_reader())
+    };
     let mut output = fs::File::create(path).map_err(|error| PmError::io(path, error))?;
     let mut digest = Sha256::new();
     let mut buffer = [0; 65536];
@@ -102,7 +110,7 @@ pub(super) fn download(
         let length = input.read(&mut buffer).map_err(|error| {
             PmError::new(
                 scoop_source::DiagnosticCode::E2117,
-                format!("GET {url}: {error}"),
+                format!("cannot read {archive} from {registry}: {error}"),
             )
         })?;
         scoop_process::check_interrupted().map_err(|error| {
@@ -122,7 +130,7 @@ pub(super) fn download(
     if scoop_wire::Digest256::from_array(digest.finalize().into()).to_string() != expected {
         return Err(PmError::new(
             scoop_source::DiagnosticCode::E2118,
-            format!("SHA-256 mismatch downloading {url}"),
+            format!("SHA-256 mismatch downloading {archive} from {registry}"),
         ));
     }
     output.flush().map_err(|error| PmError::io(path, error))?;

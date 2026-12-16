@@ -6,8 +6,31 @@ use super::*;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Config {
-    format: u32,
+pub(crate) struct Config {
+    pub(crate) format: u32,
+}
+
+pub(crate) fn configured(root: &Path) -> PmResult<()> {
+    let config: Config = read_required(&root.join("config.json"))?;
+    if config.format != FORMAT {
+        return Err(PmError::new(
+            scoop_source::DiagnosticCode::E2120,
+            format!("unsupported registry format {}", config.format),
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn index_path(root: &Path, key: &DependencyCoordinateKey) -> PathBuf {
+    root.join("packages")
+        .join(key.group())
+        .join(format!("{}.json", key.name()))
+}
+
+pub(crate) fn open_index(root: &Path, key: &DependencyCoordinateKey) -> PmResult<RegistryIndex> {
+    let index: RegistryIndex = read_required(&index_path(root, key))?;
+    index.validate(&RegistryUrl::local(), key)?;
+    Ok(index)
 }
 
 pub fn load_index(
@@ -18,6 +41,11 @@ pub fn load_index(
     refresh: bool,
 ) -> PmResult<RegistryIndex> {
     let cache = client.cache;
+    if registry.is_local() {
+        let root = cache.local_registry()?;
+        configured(root)?;
+        return open_index(root, key);
+    }
     let directory = cache.registry(registry);
     let path = directory
         .join("index")
@@ -203,6 +231,16 @@ impl RegistryVersion {
         }
         Ok(())
     }
+}
+
+fn read_required<T: serde::de::DeserializeOwned>(path: &Path) -> PmResult<T> {
+    let file = fs::File::open(path).map_err(|e| PmError::io(path, e))?;
+    serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| {
+        PmError::new(
+            scoop_source::DiagnosticCode::E2120,
+            format!("{}: {e}", path.display()),
+        )
+    })
 }
 
 fn download_json<T: serde::de::DeserializeOwned>(http: &ureq::Agent, url: &str) -> PmResult<T> {

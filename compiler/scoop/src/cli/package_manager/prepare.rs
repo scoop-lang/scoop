@@ -15,6 +15,7 @@ use crate::cli::commands::{absolute, config};
 pub(in crate::cli) use scoop::options::PackageOptions;
 
 pub(in crate::cli) struct PrepareInput<'a> {
+    pub install: Option<scoop_protocol::package::PackageMemberSelectionV1>,
     pub cwd: &'a Path,
     pub input: Option<PathBuf>,
     pub options: PackageOptions,
@@ -39,6 +40,13 @@ pub(in crate::cli) enum Inputs {
 }
 
 impl Inputs {
+    pub fn take_install(&mut self) -> Option<scoop_protocol::package::InstallEntriesV1> {
+        match self {
+            Self::SingleFile { .. } => None,
+            Self::Workspace(prepared) => prepared.install.take(),
+        }
+    }
+
     pub fn target_root(&self, cwd: &Path, explicit: Option<PathBuf>) -> BuildResult<PathBuf> {
         match explicit {
             Some(path) => absolute(cwd, path),
@@ -87,6 +95,11 @@ pub(in crate::cli) fn prepare(input: PrepareInput<'_>) -> BuildResult<Inputs> {
     let single_file = if let Some(source) = input.input.as_ref().filter(|path| {
         path.extension().is_some_and(|ext| ext == "scoop") && !input.cwd.join(path).is_dir()
     }) {
+        if input.install.is_some() {
+            return Err(config(
+                "install --path requires a Cone directory or Cone.toml",
+            ));
+        }
         if input.options.selects_members() {
             return Err(config(
                 "workspace member selection requires a manifest input",
@@ -107,7 +120,9 @@ pub(in crate::cli) fn prepare(input: PrepareInput<'_>) -> BuildResult<Inputs> {
             .input
             .map(|value| absolute(input.cwd, value).and_then(|value| path(&value)))
             .transpose()?,
-        members: input.options.members.selection(),
+        members: input
+            .install
+            .unwrap_or_else(|| input.options.members.selection()),
         subprojects: input.options.members.subprojects.selection(),
         purpose: input.purpose,
         require_native: input.require_native,

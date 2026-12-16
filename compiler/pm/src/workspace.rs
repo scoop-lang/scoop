@@ -11,6 +11,7 @@ use scoop_manifest::{DependencyCoordinateKey, NativeConfig, SourceSelection};
 use crate::{ManifestOrigin, PmError, PmResult};
 
 mod discover;
+pub(crate) use discover::project_registry;
 mod expand;
 mod load;
 mod overlays;
@@ -40,7 +41,7 @@ pub struct ExpandedCone {
     pub sources: SourceSelection,
     pub test_sources: SourceSelection,
     pub native: NativeConfig,
-    pub metadata: BTreeMap<String, String>,
+    pub metadata: scoop_manifest::package::PackageMetadata,
 }
 
 #[derive(Clone, Debug)]
@@ -75,6 +76,7 @@ pub enum MemberSelection {
     Default,
     All,
     Packages(Vec<DependencyCoordinateKey>),
+    Install(Option<DependencyCoordinateKey>),
 }
 
 impl Workspace {
@@ -163,6 +165,21 @@ impl Workspace {
 
     pub fn select(&self, selection: &MemberSelection) -> PmResult<Vec<&WorkspaceMember>> {
         let keys: BTreeSet<_> = match selection {
+            MemberSelection::Install(member) => {
+                let selection = member
+                    .as_ref()
+                    .map(|key| MemberSelection::Packages(vec![key.clone()]))
+                    .unwrap_or_default();
+                let mut members = self.select(&selection)?;
+                members.retain(|member| member.cone.kind == RequestedConeKind::Executable);
+                if members.len() != 1 {
+                    return Err(PmError::new(
+                        scoop_source::DiagnosticCode::E2018,
+                        "install requires exactly one executable Cone; use -p group:name to select a workspace member",
+                    ));
+                }
+                return Ok(members);
+            }
             MemberSelection::All => self
                 .members
                 .iter()

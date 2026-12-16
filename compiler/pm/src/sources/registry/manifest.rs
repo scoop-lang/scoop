@@ -59,11 +59,11 @@ pub fn published_manifest(
             "invalid reserved package coordinate or core kind",
         ));
     }
-    for field in [&cone.metadata.license, &cone.metadata.repository]
-        .into_iter()
-        .flatten()
-    {
-        literal(field)?;
+    if !cone.metadata.inherited.is_empty() {
+        return Err(PmError::new(
+            scoop_source::DiagnosticCode::E2121,
+            "published manifest must expand workspace inheritance",
+        ));
     }
     let mut dependencies = document
         .dependencies

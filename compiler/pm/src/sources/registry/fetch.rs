@@ -151,7 +151,7 @@ pub fn fetch(
     let download = if existing {
         None
     } else {
-        if offline {
+        if offline && !registry.is_local() {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2112,
                 format!("archive for {coordinate} is not cached"),
@@ -167,7 +167,8 @@ pub fn fetch(
             client,
             coordinate,
             None,
-            &archive_url(registry, &version.archive)?,
+            registry,
+            &version.archive,
             file.path(),
             &version.sha256,
         )?;

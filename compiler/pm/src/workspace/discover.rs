@@ -194,6 +194,22 @@ fn find_owner(
     Ok(selected.clone())
 }
 
+pub(crate) fn project_registry(cwd: &Path) -> PmResult<Option<RegistryUrl>> {
+    let mut manifests = Manifests::new(None, ManifestOverlays::default());
+    for directory in cwd.ancestors() {
+        let path = directory.join("Cone.toml");
+        if manifests.exists(&path)? {
+            let selected = manifests.load(&path)?;
+            if let Some(registry) = &selected.document.registry {
+                return Ok(Some(registry.clone()));
+            }
+            let owner = find_owner(&selected, &mut manifests, None, &mut Vec::new())?;
+            return Ok(owner.document.registry.clone());
+        }
+    }
+    Ok(None)
+}
+
 fn input_manifest(
     cwd: &Path,
     input: Option<&Path>,

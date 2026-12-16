@@ -17,6 +17,34 @@ impl PrepareRequestV1 {
                 return Err("invalid single-file preparation request".into());
             }
         }
+        if matches!(
+            self.members,
+            PackageMemberSelectionV1::InstallPath { .. } | PackageMemberSelectionV1::Install { .. }
+        ) {
+            if self.purpose != CompilationPurpose::Production
+                || self.subprojects.is_some()
+                || !self.require_native
+            {
+                return Err("installation requires a production executable".into());
+            }
+            match &self.members {
+                PackageMemberSelectionV1::InstallPath { .. } => {
+                    absolute(self.input.as_ref().ok_or("install path is missing")?)?
+                }
+                PackageMemberSelectionV1::Install { key, version, .. } => {
+                    if self.input.is_some() || self.lockfile.is_some() || self.locked {
+                        return Err(
+                            "registry installation cannot select a project or lockfile".into()
+                        );
+                    }
+                    if let Some(version) = version {
+                        ConeCoordinate::new(key.group(), key.name(), version)
+                            .map_err(|e| e.to_string())?;
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
         if let Some(root) = &self.system_library_root {
             absolute(root)?;
         }

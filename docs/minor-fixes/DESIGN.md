@@ -245,7 +245,7 @@ CLI 保留 `last = true` 的分隔符约定；单文件 run 在首个普通程�
 | --- | --- | --- |
 | 内置库 API 行为 | `sysroot/src/<cone>/tests/` | `scoop test --release`，正常 GC |
 | 库 API、错误路径与普通 consumer | 各内置 Cone 的 `tests/`；必要时独立测试 Cone | 必须使用 `scoop test --release`；消费生产库本身不是 fixture 理由 |
-| 必须从外部控制的库集成边界 | `tests/fixtures/libraries/` | release；仅保留测试进程内无法完成的实际断言 |
+| 工具链内置库测试入口 | `tests/fixtures/libraries/` | 以 release 运行 `scoop.core` 的测试 Cone 和 `scoop.test` 断言测试。外部库的行为测试由库仓库维护 |
 | 普通语言语义和诊断 | `tests/fixtures/language/` | release；负例断言真实诊断及位置 |
 | CLI、输入和构建行为 | `tests/fixtures/driver/` | release；保留默认 profile 等命令合同专测 |
 | 产物、链接、ABI、native 互操作 | `tests/fixtures/compiler-correctness/` 的相应功能组 | 缺省 release；跨 profile 等专测明确声明必要组合 |

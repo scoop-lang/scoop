@@ -204,6 +204,11 @@ impl Catalog<'_> {
                     {
                         SourceRequest::ImplicitCore
                     }
+                    registry::RegistrySource::Sysroot if registry.is_local() => {
+                        SourceRequest::Default(
+                            self.options.default_registry.clone().unwrap_or_default(),
+                        )
+                    }
                     registry::RegistrySource::Sysroot => SourceRequest::Default(registry.clone()),
                 };
                 let mut requirement = Requirement {

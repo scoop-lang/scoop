@@ -31,6 +31,10 @@ scoop --version
 
 Git 与 registry 下载共享在 `~/.scoop/packages/`。用 `SCOOP_PACKAGE_CACHE_DIR` 可选择其他缓存目录。registry 依赖按锁定的版本和当前目标下载源码及所需原生归档。`scoop pm resolve`、`fetch`、`update` 和自动准备依赖的命令都会把下载进度写到标准错误。终端动态刷新，CI 和重定向输出按行记录。命中缓存时不打印下载信息。
 
+要安装用户工具，在可执行 Cone 中运行 `scoop install --path .`，或用 `scoop install group:name[:version]` 从 registry 构建安装。要在本机试用发布包，可先运行 `scoop pm publish --registry local`，再运行 `scoop install group:name --registry local`。本机仓库位于 `$SCOOP_HOME/registry`，未设置 `SCOOP_HOME` 时使用 `~/.scoop` 作为根目录。
+
+普通程序安装到 `$SCOOP_HOME/bin`。项目的 `[tool.install]` 表可指定 `bin`、`subcommand` 和 `generator`，只创建声明的入口。生成器安装到 `$SCOOP_HOME/generators`。用 `scoop install --list` 查看已安装的坐标与入口，用 `scoop uninstall group:name` 删除该包的全部入口。
+
 宿主自带的外部子命令安装在 `libexec/scoop/commands/`，用户可将 `scoop-<name>` 放入 `$SCOOP_HOME/commands/` 并用 `scoop <name>` 调用。示例及其文件位于 `share/scoop/examples/`。
 
 ```sh

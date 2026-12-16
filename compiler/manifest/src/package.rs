@@ -9,7 +9,9 @@ use crate::{
 
 mod dependency;
 pub mod format;
+mod metadata;
 mod parse;
+pub use metadata::{Author, ConeMetadata, PackageMetadata};
 mod raw;
 mod registry;
 mod subprojects;
@@ -43,14 +45,6 @@ pub struct ConeDeclaration {
     pub kind_span: Range<usize>,
     pub supported_targets: Option<ManifestValue<Vec<String>>>,
     pub metadata: ConeMetadata,
-}
-
-#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct ConeMetadata {
-    pub license: Option<InheritableValue>,
-    pub repository: Option<InheritableValue>,
-    pub description: Option<ManifestValue<String>>,
-    pub readme: Option<ManifestValue<String>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -110,6 +104,7 @@ pub struct WorkspaceDefinition {
     pub members: Vec<ManifestValue<ConeRelativePath>>,
     pub default_members: Option<Vec<ManifestValue<ConeRelativePath>>>,
     pub cone: BTreeMap<String, ManifestValue<String>>,
+    pub metadata: PackageMetadata,
     pub dependencies: BTreeMap<DependencyCoordinateKey, DependencyRequest>,
 }
 

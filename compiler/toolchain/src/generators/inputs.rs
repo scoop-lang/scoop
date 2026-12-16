@@ -36,7 +36,7 @@ impl GeneratorPrograms {
     ) -> Result<bool, ToolchainError> {
         for input in inputs {
             let registration = input.registration();
-            let Some(program) = self.program_for_compiler(registration.name(), compiler) else {
+            let Some(program) = self.program_for_compiler(registration.name(), compiler)? else {
                 return Ok(false);
             };
             if program

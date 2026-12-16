@@ -85,3 +85,25 @@ fn external_arguments_and_sysroot_preserve_non_utf8_bytes() {
     };
     assert_eq!(args, [OsString::from("probe"), argument]);
 }
+
+#[test]
+fn user_tool_commands_require_one_unambiguous_source() {
+    for args in [
+        vec!["install"],
+        vec!["install", "--registry", "local"],
+        vec!["install", "--list", "--path", "."],
+        vec!["install", "--list", "--registry", "local"],
+        vec!["install", "--list", "-p", "org.example:tool"],
+        vec!["install", "-p", "org.example:tool"],
+        vec!["install", "--list", "org.example:tool"],
+        vec!["install", "org.example:tool", "--path", "."],
+        vec!["install", "--path", ".", "--registry", "local"],
+        vec!["install", "org.example:tool", "-p", "org.example:tool"],
+        vec!["uninstall", "org.example:tool:1.0.0"],
+    ] {
+        assert!(
+            Cli::try_parse_from(std::iter::once("scoop").chain(args.iter().copied())).is_err(),
+            "{args:?}"
+        );
+    }
+}

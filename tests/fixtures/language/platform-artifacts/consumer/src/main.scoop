@@ -1,7 +1,0 @@
-package dev.m45
-
-import scoop.platform.fs.Path
-
-fun main() {
-    println(Path.fromString("/alpha/../beta").normalizeLexically().decodeUtf8())
-}

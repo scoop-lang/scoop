@@ -49,7 +49,7 @@ Bookworm 上的 GNU 动态 PIE 和默认静态 musl 程序均通过配套 LLDB �
 | GNU | 4,310 | 51 | 7 | 13,420 | 7/7 通过 |
 | musl | 4,305 | 56 | 7 | 13,378 | 7/7 通过 |
 
-两种目标均复验了文档目标索引、局部值优化、native 初始化、缺少锁文件的目标诊断、SSA 根和命令版本。musl 还复验了 native C 的目标宏。GNU 的 Lucide 图标裁剪用例在 o6 的 Ubuntu 发行环境用干净安装的候选工具链通过，包括不引用图标、单个图标、全部图标及增加未引用资源后的产物检查。[局部值优化](https://github.com/scoop-lang/scoop/pull/261) · [锁文件诊断](https://github.com/scoop-lang/scoop/pull/262) · [SSA 根与异常边](https://github.com/scoop-lang/scoop/pull/263) · [Lucide 裁剪用例](../../tests/fixtures/compiler-correctness/lucide-pruning/fixture.toml)
+两种目标均复验了文档目标索引、局部值优化、native 初始化、缺少锁文件的目标诊断、SSA 根和命令版本。musl 还复验了 native C 的目标宏。GNU 的 Lucide 图标裁剪用例在 o6 的 Ubuntu 发行环境用干净安装的候选工具链通过，包括不引用图标、单个图标、全部图标及增加未引用资源后的产物检查。[局部值优化](https://github.com/scoop-lang/scoop/pull/261) · [锁文件诊断](https://github.com/scoop-lang/scoop/pull/262) · [SSA 根与异常边](https://github.com/scoop-lang/scoop/pull/263)
 
 全量首轮沿用了移植期间的优化版命令，其中 `scoopc` 与其他四个命令的构建提交不同。第一批定向复验使用的五个配套命令在 Bookworm 上均报告 `8c42202b2`，Ubuntu 候选包的五个命令均报告 `ce2c02c0f`。最终配套 LLD 的 GNU 与 musl 链接路径另以独立重链接、64 KiB 页执行和发行包运行复验。[命令版本用例](../../tests/fixtures/driver/tool-versions/fixture.toml)
 

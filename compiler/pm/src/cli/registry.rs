@@ -14,6 +14,11 @@ enum RegistryCommand {
         #[arg(long)]
         root: PathBuf,
     },
+    /// Rebuild packages.json and backfill missing version details from source archives.
+    Reindex {
+        #[arg(long)]
+        root: PathBuf,
+    },
     /// Import a source archive and its adjacent target archives.
     Add {
         #[arg(long)]
@@ -53,6 +58,7 @@ struct VersionArgs {
 pub(super) fn execute(args: RegistryArgs) -> PmResult<()> {
     match args.command {
         RegistryCommand::Init { root } => registry::init(&root),
+        RegistryCommand::Reindex { root } => registry::reindex(&root),
         RegistryCommand::Add { root, archive } => {
             let coordinate = registry::add(&root, &archive)?;
             print_line(format_args!("Added {coordinate}"))

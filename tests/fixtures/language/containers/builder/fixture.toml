@@ -1,12 +1,12 @@
 schema = 1
 name = "containers-builder"
-inputs = ["Cone.toml", "src", "../../../../../sysroot/libraries/base/src/scoop.json"]
+inputs = ["Cone.toml", "src"]
 tools = ["scoop", "scoopc"]
 tags = ["intrinsics", "values", "containers", "language"]
 variants = [{"name" = "release", "vars" = {"profile" = "release"}}]
 [[steps]]
 name = "build"
-argv = ["${scoop}", "build", {"each" = "${link_args}"}, "${fixture}", "--profile", "${profile}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--cone-path", "${work}/artifacts", "--message-format", "json"]
+argv = ["${scoop}", "build", {"each" = "${link_args}"}, "${fixture}", "--profile", "${profile}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""

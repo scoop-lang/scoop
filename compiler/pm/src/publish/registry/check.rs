@@ -1,6 +1,6 @@
 use super::*;
 
-fn indexes(root: &Path) -> PmResult<BTreeSet<DependencyCoordinateKey>> {
+pub(super) fn indexes(root: &Path) -> PmResult<BTreeSet<DependencyCoordinateKey>> {
     let directory = root.join("packages");
     let groups = match fs::read_dir(&directory) {
         Ok(groups) => groups,
@@ -104,7 +104,7 @@ pub fn check_target(
     Ok(())
 }
 
-fn relative_archive(root: &Path, location: &str) -> PmResult<Option<PathBuf>> {
+pub(super) fn relative_archive(root: &Path, location: &str) -> PmResult<Option<PathBuf>> {
     if url::Url::parse(location).is_ok() {
         return Ok(None);
     }

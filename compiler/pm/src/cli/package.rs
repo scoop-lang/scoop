@@ -1,15 +1,36 @@
 use super::*;
-use scoop_pm::{cache::PackageCache, lockfile::Lockfile, publish::package::PackagePlan};
+use scoop_pm::{
+    cache::PackageCache,
+    lockfile::Lockfile,
+    publish::package::{PackagePlan, PathRegistry},
+};
 use scoop_process::CommandExt;
 use std::{path::Path, process::Command};
 
 #[derive(Args)]
-pub(super) struct PackageArgs {
+struct PackageSelection {
+    /// Cone directory or Cone.toml. Defaults to the current directory.
     input: Option<PathBuf>,
+    /// Select a workspace member. May be repeated.
     #[arg(short = 'p', long = "package", value_name = "GROUP:NAME")]
     members: Vec<DependencyCoordinateKey>,
+    /// Select all members of the workspace.
     #[arg(long, conflicts_with = "members")]
     workspace: bool,
+    /// Override the shared cache for package inputs.
+    #[arg(long)]
+    package_cache_dir: Option<PathBuf>,
+    /// Do not access the network.
+    #[arg(long)]
+    offline: bool,
+}
+
+#[derive(Args)]
+pub(super) struct PackageArgs {
+    #[command(flatten)]
+    selection: PackageSelection,
+    #[arg(long)]
+    target_dir: Option<PathBuf>,
     #[arg(long, conflicts_with = "check")]
     list: bool,
     #[arg(long)]
@@ -17,26 +38,47 @@ pub(super) struct PackageArgs {
     #[arg(long, requires = "check")]
     target: Option<String>,
     #[arg(long)]
-    target_dir: Option<PathBuf>,
-    #[arg(long)]
     sysroot: Option<PathBuf>,
-    #[arg(long)]
-    package_cache_dir: Option<PathBuf>,
-    #[arg(long)]
-    offline: bool,
     /// Compiler passed to the paired build driver during --check.
     #[arg(long, requires = "check")]
     scoopc: Option<PathBuf>,
 }
 
+#[derive(Args)]
+pub(super) struct PublishArgs {
+    #[command(flatten)]
+    selection: PackageSelection,
+    /// Publish to the user's local registry.
+    #[arg(long, value_parser = ["local"])]
+    registry: String,
+}
+
+enum Action<'a> {
+    Package(&'a PackageArgs),
+    PublishLocal,
+}
+
+pub(super) fn publish(args: PublishArgs) -> PmResult<()> {
+    run(&args.selection, Action::PublishLocal)
+}
+
 pub(super) fn execute(args: PackageArgs) -> PmResult<()> {
+    run(&args.selection, Action::Package(&args))
+}
+
+fn run(args: &PackageSelection, action: Action<'_>) -> PmResult<()> {
     let cwd = std::env::current_dir().map_err(|e| PmError::io(Path::new("."), e))?;
     let workspace = Workspace::discover(&cwd, args.input.as_deref())?;
     let cache = PackageCache::resolve(&cwd, args.package_cache_dir.as_deref())?;
     let lock = Lockfile::read(&workspace.root.join("Cone.lock"))?;
-    let output = args
-        .target_dir
-        .as_ref()
+    let (target_dir, path_registry) = match action {
+        Action::Package(options) => (
+            options.target_dir.as_ref(),
+            PathRegistry::for_package(&cache)?,
+        ),
+        Action::PublishLocal => (None, PathRegistry::Local),
+    };
+    let output = target_dir
         .map(|p| cwd.join(p))
         .unwrap_or_else(|| workspace.root.join("target"))
         .join("package");
@@ -55,14 +97,31 @@ pub(super) fn execute(args: PackageArgs) -> PmResult<()> {
         ));
     }
     for member in selected {
-        let plan = PackagePlan::new(member, &cache, lock.as_ref(), &output, args.offline)?;
-        if args.list {
+        let plan = PackagePlan::new(
+            member,
+            &cache,
+            lock.as_ref(),
+            &output,
+            args.offline,
+            &path_registry,
+        )?;
+        let Action::Package(options) = action else {
+            let root = cache.local_registry()?;
+            plan.publish_local(root)?;
+            print_line(format_args!(
+                "Published {} to local ({})",
+                plan.coordinate,
+                root.display()
+            ))?;
+            continue;
+        };
+        if options.list {
             plan.list(std::io::stdout().lock())?;
             continue;
         }
         let archive = plan.write(&output, &cache, |source| {
-            if args.check {
-                check(&plan, source, &args, &cwd, &cache)
+            if options.check {
+                check(&plan, source, options, &cwd, &cache)
             } else {
                 Ok(())
             }
@@ -101,7 +160,7 @@ fn check(
         args.sysroot.as_deref(),
         args.scoopc.as_deref(),
         cache,
-        args.offline,
+        args.selection.offline,
     )
 }
 

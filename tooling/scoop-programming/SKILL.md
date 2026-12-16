@@ -66,9 +66,11 @@ scoop example start/cone --format json
 
 首次编写或移植 Scoop 代码前，阅读[语言差异](references/language.md)，尤其是 `Option`、f-string、值类型更新、显式可见性和闭包捕获。不要直接套用 Kotlin 的 `null`、`data class`、`copy`、协程库或 Java API。
 
-需要库能力时，按[库与 API 查找](references/libraries.md)确定所属 Cone、import、实际签名及资源生命周期。只读取相关声明和调用示例；示例未命中时直接定位库，不反复扩大教程关键词或通读全部源码。改写 Option/Result 分支前先查已有组合操作，注意返回形状和 fallback 的求值时机。
+需要库能力时先检查 core 与现有依赖。缺少能力时用 `scoop pm search 关键词 --json` 搜索 registry，必要时换关键词或加 `--category`、`--target`。用 `scoop pm info group:name --json` 比较用途、版本与平台，再用 `scoop pm add` 添加选定的直接依赖。包名、版本、import 和签名都要从查询结果确认。
 
-需要当前位置的类型、成员或调用签名时，检查所选工具链的 `scoop-lsp query --help`，按[语言服务查询](references/projects-and-tools.md#语言服务查询)使用 hover、completion、signature 等入口。它按当前 Cone 和依赖回答；按名字发现尚未使用的库 API 用 `scoop api search`，读取完整重载用 `scoop api show`；文档没有记录的行为继续核对源码和测试。
+按[库与 API 查找](references/libraries.md#查找顺序)在项目中生成含依赖的声明文档，运行 `scoop doc . --output-dir target/docs`，再用 `scoop api --docs target/docs search 名称` 和 `show` 确认真实声明及资源生命周期。安装根只含部分库，参考资料列举的库也只是示例。改写 Option/Result 分支前先查已有组合操作，注意返回形状和 fallback 的求值时机。
+
+需要当前位置的类型、成员或调用签名时，检查所选工具链的 `scoop-lsp query --help`，按[语言服务查询](references/projects-and-tools.md#语言服务查询)使用 hover、completion、signature 等入口。它按当前 Cone 和依赖回答。文档没有记录的行为继续核对同版源码和测试。
 
 新建多文件项目优先使用 `scoop new my-app --group example.app`，目标目录须尚不存在，默认带测试。iPhone 或 iPad 应用在 macOS 上用 `scoop ios new my-app --group example.app`，随后打开 `my-app/ios/App.xcodeproj`。小型独立程序可以使用单文件模式。[项目与命令](references/projects-and-tools.md)
 

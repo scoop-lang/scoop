@@ -10,8 +10,13 @@ use super::args::BuildOptions;
 use super::commands::{absolute, config, paths, target};
 use super::package_manager::{PrepareInput, prepare};
 
+pub(super) struct Plan {
+    pub requests: Vec<BuildRequest>,
+    pub install: Option<scoop_protocol::package::InstallEntriesV1>,
+}
+
 #[allow(clippy::too_many_arguments)]
-pub(super) fn requests(
+pub(super) fn plan(
     args: BuildOptions,
     sysroot: Option<PathBuf>,
     package_manager: Option<PathBuf>,
@@ -21,7 +26,8 @@ pub(super) fn requests(
     enable_gc_stress: bool,
     enable_startup_stats: bool,
     diagnostics: DiagnosticsPolicy,
-) -> BuildResult<Vec<BuildRequest>> {
+    install: Option<scoop_protocol::package::PackageMemberSelectionV1>,
+) -> BuildResult<Plan> {
     let cwd = std::env::current_dir().map_err(config)?;
     let args = args.normalized(&cwd)?;
     let mut saved_options = args.clone();
@@ -102,7 +108,8 @@ pub(super) fn requests(
             .map(|path| absolute(&cwd, path))
             .transpose()?,
     );
-    let inputs = prepare(PrepareInput {
+    let mut inputs = prepare(PrepareInput {
+        install,
         diagnostics,
         require_native: true,
         cwd: &cwd,
@@ -205,6 +212,7 @@ pub(super) fn requests(
         generators,
         swift,
     };
+    let install = inputs.take_install();
     let graphs = inputs.graphs(context)?;
     if output.is_some() && graphs.len() != 1 {
         return Err(config("-o requires exactly one selected root"));
@@ -221,7 +229,7 @@ pub(super) fn requests(
     saved_options.target = Some(selection.target().contract().canonical_triple().to_owned());
     saved_options.profile = Some(profile);
     saved_options.release = false;
-    graphs
+    let requests = graphs
         .into_iter()
         .map(|graph| {
             let mut options = saved_options.clone();
@@ -271,5 +279,6 @@ pub(super) fn requests(
                 profile_function_layout: args.profile_function_layout,
             })
         })
-        .collect::<BuildResult<_>>()
+        .collect::<BuildResult<_>>()?;
+    Ok(Plan { requests, install })
 }

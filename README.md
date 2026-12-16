@@ -51,6 +51,22 @@ scoop run --release .
 scoop test --release .
 ```
 
+用 `scoop pm search "http client"` 或 `scoop pm search 数据库 --json` [搜索第三方库](docs/specs/SCOOP-PACKAGE-SPEC.md#84-包发现)。用 `scoop pm info group:name` 查看说明、版本与支持平台。添加依赖后，用 `scoop doc . --output-dir target/docs` 生成依赖文档，再用 `scoop api --docs target/docs search 名称` 核实声明。
+
+要将当前项目装为自己的命令，可以直接运行 `scoop install --path .`。要让其他项目或工具按版本使用它，可先发布到本机仓库，再按坐标安装。
+
+```sh
+scoop pm publish --registry local
+scoop pm search hello --registry local
+scoop pm info examples.hello:hello --registry local
+scoop install examples.hello:hello --registry local
+scoop install --list
+hello
+scoop uninstall examples.hello:hello
+```
+
+默认入口是 `~/.scoop/bin/hello`，请将该目录加入 `PATH`。本地发布只写入 `~/.scoop/registry`，同一版本只能发布一次。可以通过 `SCOOP_HOME` 更改这两个目录的共同根。安装 `scoop` 子命令或 generator 时，在项目中声明 [`[tool.install]` 入口](docs/specs/SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。
+
 Windows 安装包的主命令为 `sco`，上述命令中的 `scoop` 替换为 `sco`；其他工具仍保留 `scoopc`、`scoop-link` 等名称。
 
 更新 Scoop 发行版后，在已有项目中执行一次 `scoop clean`，再重新构建。构建缓存根据源码、清单配置和依赖产物判断更新，不持续检查编译器文件、版本或 SDK 状态；使用 `--cache-dir` 放在项目 `target` 之外的缓存，需要同时清理该目录。

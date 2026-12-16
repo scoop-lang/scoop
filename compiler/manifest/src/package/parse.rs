@@ -146,16 +146,21 @@ fn cone(
             ));
         }
     };
-    if let Some(value) = &raw.readme {
-        if path(value.get_ref())
-            .map_err(|message| invalid(scoop_source::DiagnosticCode::E2012, message, value.span()))?
-            .is_absolute()
-        {
-            return Err(invalid(
-                scoop_source::DiagnosticCode::E2012,
-                "readme must be a relative path",
-                value.span(),
-            ));
+    let mut metadata = ConeMetadata::default();
+    for (key, field) in [
+        ("license", raw.license),
+        ("repository", raw.repository),
+        ("description", raw.description),
+        ("long-description", raw.long_description),
+        ("readme", raw.readme),
+        ("homepage", raw.homepage),
+        ("documentation", raw.documentation),
+        ("authors", raw.authors),
+        ("categories", raw.categories),
+        ("keywords", raw.keywords),
+    ] {
+        if let Some(field) = field {
+            metadata.insert(key, field, false)?;
         }
     }
     Ok(ConeDeclaration {
@@ -166,28 +171,30 @@ fn cone(
         kind,
         kind_span: raw.kind.span(),
         supported_targets: super::parse_supported_targets(raw.supported_targets, catalog)?,
-        metadata: ConeMetadata {
-            license: raw.license.map(inheritable).transpose()?,
-            repository: raw.repository.map(inheritable).transpose()?,
-            description: raw.description.map(field),
-            readme: raw.readme.map(field),
-        },
+        metadata,
     })
 }
 
 fn workspace(raw: RawWorkspace) -> Result<WorkspaceDefinition, ManifestParseError> {
     let mut cone = BTreeMap::new();
-    for (key, value) in raw.cone {
-        if !matches!(key.as_str(), "group" | "version" | "license" | "repository") {
-            return Err(invalid(
-                scoop_source::DiagnosticCode::E2008,
-                format!("workspace.cone cannot define {key:?}"),
-                value.span(),
-            ));
+    let mut metadata = ConeMetadata::default();
+    for (key, field) in raw.cone {
+        if matches!(key.as_str(), "group" | "version") {
+            let span = field.span();
+            let toml::Value::String(value) = field.into_inner() else {
+                return Err(invalid(
+                    scoop_source::DiagnosticCode::E2008,
+                    format!("workspace.cone.{key} requires a string"),
+                    span,
+                ));
+            };
+            cone.insert(key, ManifestValue { value, span });
+        } else {
+            metadata.insert(&key, field, true)?;
         }
-        cone.insert(key, field(value));
     }
     Ok(WorkspaceDefinition {
+        metadata: metadata.values,
         members: raw
             .members
             .into_iter()

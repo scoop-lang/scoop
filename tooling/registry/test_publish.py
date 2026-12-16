@@ -32,10 +32,13 @@ class PublicationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=self.work) as scratch:
             publish(self.client, self.bucket, self.pm, Path(scratch), operation, argument)
 
-    def package(self, version, native=True):
-        project = self.work / version
+    def package(self, version, native=True, name="draw", description=None):
+        project = self.work / name / version
         (project / "src").mkdir(parents=True)
-        config = f'schema = 1\n[cone]\ngroup = "test"\nname = "draw"\nversion = "{version}"\nkind = "library"\n'
+        config = f'schema = 1\n[cone]\ngroup = "test"\nname = "{name}"\nversion = "{version}"\nkind = "library"\n'
+        if description is not None:
+            config += f'description = "{description}"\nkeywords = ["绘图", "Vector"]\n'
+            (project / "README.md").write_text("# Drawing with Scoop")
         if native:
             config += f"supported-targets = {json.dumps(self.targets)}\n"
             config += (
@@ -52,7 +55,12 @@ class PublicationTest(unittest.TestCase):
         subprocess.run(
             [self.pm, "package", project, "--target-dir", output], check=True, capture_output=True
         )
-        return output / "package" / "test" / "draw" / f"{version}.tar.zst"
+        return output / "package" / "test" / name / f"{version}.tar.zst"
+
+    def entries(self):
+        document = json.loads(read_object(self.client, self.bucket, CATALOG)[0])
+        self.assertEqual((document["schema"], document["search"]), (1, 1))
+        return document["packages"]
 
     def versions(self):
         data, _ = read_object(self.client, self.bucket, self.index)
@@ -64,7 +72,8 @@ class PublicationTest(unittest.TestCase):
         self.run_operation("add", self.package("1.0.0", native=False))
         self.run_operation("site")
         body, _ = read_object(self.client, self.bucket, CATALOG)
-        self.assertEqual(json.loads(body), {"schema": 1, "packages": [{"path": self.index}]})
+        self.assertEqual(json.loads(body)["packages"][0]["path"], self.index)
+        self.assertEqual(self.entries()[0]["versions"][0]["version"], "1.0.0")
         self.assertEqual(read_object(self.client, self.bucket, "index.html")[0], page)
         self.run_operation("add", self.package("1.1.0", native=False))
         with patch.object(self.client, "put_object") as writes:
@@ -78,27 +87,109 @@ class PublicationTest(unittest.TestCase):
         initial = {
             "schema": 1,
             "packages": [
-                {"path": self.index, "description": "Drawing", "versions": ["obsolete"]},
+                {
+                    "path": self.index,
+                    "description": "Drawing",
+                    "category": "graphics",
+                    "icon": "brush",
+                    "color": "cyan",
+                    "versions": ["obsolete"],
+                },
                 {"path": "packages/test/deleted.json"},
             ],
         }
         put(Bucket=self.bucket, Key=CATALOG, Body=json.dumps(initial).encode())
         self.run_operation("add", self.package("1.2.0", native=False))
         self.run_operation("site")
-        # Selection is based on current R2 keys. Only display fields survive.
-        catalog = json.loads(read_object(self.client, self.bucket, CATALOG)[0])
-        self.assertEqual(catalog["packages"], [{"path": self.index, "description": "Drawing"}])
-        key = "packages/another.group/new-package.json"
-        put(Bucket=self.bucket, Key=key, Body=b"{}")
+        [entry] = self.entries()
+        self.assertEqual(entry["description"], "Drawing")
+        self.assertEqual(entry["categories"], ["graphics"])
+        self.assertEqual(entry["versions"][0]["version"], "1.2.0")
+        self.run_operation("add", self.package("1.3.0", description="New description"))
+        self.assertEqual(self.entries()[0]["description"], "New description")
+        self.run_operation("yank", "test:draw:1.3.0")
+        [entry] = self.entries()
+        self.assertEqual(entry["description"], "Drawing")
+        self.assertEqual((entry["icon"], entry["color"]), ("brush", "cyan"))
+        self.run_operation("add", self.package("1.0.0", name="another"))
         put(Bucket=self.bucket, Key="packages/ignored/extra/file.json", Body=b"{}")
         self.run_operation("site")
-        catalog = json.loads(read_object(self.client, self.bucket, CATALOG)[0])
-        self.assertEqual(catalog["packages"][0], {"path": key})
-        self.client.delete_object(Bucket=self.bucket, Key=self.index)
-        self.run_operation("site")
-        catalog = json.loads(read_object(self.client, self.bucket, CATALOG)[0])
-        self.assertEqual(catalog["packages"], [{"path": key}])
+        self.assertEqual([e["name"] for e in self.entries()], ["another", "draw"])
         self.assertEqual(read_object(self.client, self.bucket, "index.html")[0], page)
+
+    def test_metadata_rebuild_and_cache_headers(self):
+        self.run_operation("add", self.package("1.0.0", description="绘图工具"))
+        detail = "metadata/test/draw/1.0.0.json"
+        original = self.entries()
+        self.assertEqual(original[0]["keywords"], ["绘图", "Vector"])
+        self.assertNotIn("Drawing with Scoop", str(original))
+        # Seed an earlier registry in a second bucket with only its published inputs.
+        old = "scoop-legacy-registry"
+        self.client.create_bucket(Bucket=old)
+        for key in ["config.json", self.index, "archives/test/draw/1.0.0.tar.zst"]:
+            data, _ = read_object(self.client, self.bucket, key)
+            self.client.put_object(Bucket=old, Key=key, Body=data)
+        self.bucket = old
+        self.run_operation("reindex")
+        self.assertEqual(self.entries(), original)
+        self.assertEqual(
+            json.loads(read_object(self.client, old, detail)[0])["metadata"]["long-description"],
+            "# Drawing with Scoop",
+        )
+        self.assertEqual(
+            self.client.head_object(Bucket=old, Key=CATALOG)["CacheControl"],
+            "public, max-age=3600, stale-if-error=86400",
+        )
+        self.assertIn("immutable", self.client.head_object(Bucket=old, Key=detail)["CacheControl"])
+        reads = []
+        self.client.meta.events.register(
+            "before-parameter-build.s3.GetObject",
+            lambda params, **kwargs: reads.append(params["Key"]),
+        )
+        self.run_operation("add", self.package("1.1.0", native=False))
+        self.run_operation("yank", "test:draw:1.1.0")
+        self.assertFalse(any(k.startswith("metadata/") for k in reads), reads)
+        self.run_operation("reindex")
+        self.assertIn(detail, reads)
+        self.assertFalse(any(k.startswith("archives/") for k in reads), reads)
+
+    def test_catalog_conflicts_and_same_package_yank(self):
+        other = self.package("1.0.0", name="other")
+        put = self.client.put_object
+        pending = [
+            lambda: self.run_operation("add", other),
+            lambda: self.run_operation("yank", "test:draw:1.0.0"),
+        ]
+
+        def interleave(**request):
+            if request["Key"] == CATALOG and pending:
+                pending.pop(0)()
+            return put(**request)
+
+        with patch.object(self.client, "put_object", side_effect=interleave):
+            self.run_operation("add", self.package("1.0.0"))
+        self.assertFalse(pending)
+        self.assertEqual([e["name"] for e in self.entries()], ["draw", "other"])
+        self.assertTrue(self.entries()[0]["versions"][0]["yanked"])
+
+    def test_retry_after_sparse_commit_repairs_catalog(self):
+        archive = self.package("1.2.0")
+        put = self.client.put_object
+
+        def interrupt(**request):
+            if request["Key"] == CATALOG:
+                raise OSError("interrupted catalog write")
+            return put(**request)
+
+        with (
+            patch.object(self.client, "put_object", side_effect=interrupt),
+            self.assertRaises(OSError),
+        ):
+            self.run_operation("add", archive)
+        self.assertEqual(self.entries(), [])
+        self.assertEqual(self.versions()[0]["version"], "1.2.0")
+        self.run_operation("add", archive)
+        self.assertEqual(self.entries()[0]["versions"][0]["version"], "1.2.0")
 
     def test_unknown_catalog_is_not_overwritten(self):
         original = b'{"schema": 2, "packages": []}'
@@ -121,8 +212,9 @@ class PublicationTest(unittest.TestCase):
         self.assertFalse(pure.get("native-archives"))
         self.assertEqual(set(native["native-archives"]), set(self.targets))
         archives = [native, *native["native-archives"].values()]
-        self.assertEqual(writes[-1], self.index)
-        self.assertCountEqual(writes[:-1], [rec["archive"] for rec in archives])
+        self.assertEqual(writes[-3:], ["metadata/test/draw/1.1.0.json", self.index, CATALOG])
+        self.assertEqual(self.entries()[0]["versions"][0]["supported-targets"], list(self.targets))
+        self.assertCountEqual(writes[:-3], [rec["archive"] for rec in archives])
         for record in archives:
             data, _ = read_object(self.client, self.bucket, record["archive"])
             self.assertEqual(hashlib.sha256(data).hexdigest(), record["sha256"])
@@ -137,7 +229,8 @@ class PublicationTest(unittest.TestCase):
         self.assertIn(self.targets[1], page.decode())
         self.run_operation("unyank", "test:draw:1.1.0")
         self.assertEqual(self.versions(), [pure, native])
-        self.assertEqual(writes, [self.index, "index.html", self.index])
+        self.assertEqual(writes, [self.index, CATALOG, "index.html", self.index, CATALOG])
+        self.assertFalse(self.entries()[0]["versions"][0]["yanked"])
 
     def test_partial_release_can_resume_without_replacing_an_archive(self):
         self.run_operation("add", self.package("1.0.0", native=False))
