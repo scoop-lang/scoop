@@ -67,4 +67,27 @@ fn known_constructor_and_copies_allow_projection_after_dead_edge_removal() {
     let (module, _, _) = constructed_projection();
     let ir = ir_of(&module);
     assert!(ir.contains("variant_payload_field_ptr"));
+    assert!(ir.contains("zeroinitializer, ptr %first,"), "{ir}");
+    assert!(ir.contains("getelementptr i8, ptr %first, i64 8"), "{ir}");
+}
+
+#[test]
+fn sysv_wide_enum_packs_only_the_scalar_prefix_at_its_actual_alignment() {
+    let (mut module, _, _) = constructed_projection();
+    let target = scoop_target_data::LINUX_X86_64_GNU_ID;
+    module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+    let profile =
+        ValidatedBackendProfile::for_selection(scoop_target_data::selection(target).unwrap())
+            .unwrap()
+            .with_optimization(scoop_lir::OptimizationMode::Release);
+    let machine = profile.create_target_machine().unwrap();
+    let context = Context::create();
+    let llvm = emit_llvm_module(&context, &module, &machine, profile).unwrap();
+    llvm.verify().unwrap();
+    let ir = llvm.print_to_string().to_string();
+    assert!(ir.contains("zeroinitializer, ptr %first,"), "{ir}");
+    assert!(
+        ir.contains("store <2 x i64> <i64 1, i64 12>, ptr %first, align 8"),
+        "{ir}"
+    );
 }

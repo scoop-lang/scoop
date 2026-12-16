@@ -3,6 +3,63 @@ use super::*;
 mod integral;
 
 impl<'ctx> FnEmitter<'_, 'ctx> {
+    fn tagged_destination(&self, out: TempId) -> Result<Option<PointerValue<'ctx>>, CodegenError> {
+        let instructions = &self.function.blocks[self.current_block].instructions;
+        let next = self.current_instruction + 1;
+        if self.debug.is_none()
+            && next < instructions.len()
+            && let Instruction::Store {
+                local,
+                value: Value::Temp(temp),
+            } = instructions[next]
+            && temp == out
+            && self.function.locals[local].ty() == &self.function.temps[out].ty
+            && matches!(
+                self.function.locals[local].storage(),
+                scoop_lir::LocalStorage::NonZero(_)
+            )
+        {
+            return self.local_pointer(local).map(Some);
+        }
+        Ok(None)
+    }
+
+    // SysV copies wide byval arguments with a 16-byte load. Store that
+    // prefix together so it can forward from one store, including the zero
+    // padding above the little-endian tag. Never pack a managed reference.
+    fn store_enum_prefix(
+        &self,
+        slot: PointerValue<'ctx>,
+        variant: u32,
+        value: BasicValueEnum<'ctx>,
+    ) -> Result<(), CodegenError> {
+        let word = self.context.i64_type();
+        let error = |e| CodegenError::backend(format!("pack tagged prefix: {e}"), e);
+        let bits = self
+            .builder
+            .build_bit_cast(value, word, "payload.bits")
+            .map_err(error)?;
+        let prefix = inkwell::types::VectorType::const_vector(&[
+            word.const_int(variant.into(), false),
+            word.const_zero(),
+        ]);
+        let packed = self
+            .builder
+            .build_insert_element(
+                prefix,
+                bits,
+                self.context.i32_type().const_int(1, false),
+                "enum.prefix",
+            )
+            .map_err(error)?;
+        self.builder
+            .build_store(slot, packed)
+            .map_err(error)?
+            .set_alignment(8)
+            .map_err(|e| CodegenError::internal(format!("align tagged prefix: {e}")))?;
+        Ok(())
+    }
+
     fn tagged_operand_slot(
         &self,
         operand: Value,
@@ -84,7 +141,17 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             *align,
                             &def.scan,
                         )?;
-                        let slot = self.entry_alloca(ty.into(), "enum_wrap")?;
+                        // Consume all inputs before touching a destination that may
+                        // itself supply a payload. There is no safepoint before Store.
+                        let payload = fields
+                            .iter()
+                            .map(|value| self.value(*value))
+                            .collect::<Result<Vec<_>, _>>()?;
+                        let destination = self.tagged_destination(*out)?;
+                        let slot = match destination {
+                            Some(slot) => slot,
+                            None => self.entry_alloca(ty.into(), "enum_wrap")?,
+                        };
                         builder.build_store(slot, ty.const_zero()).map_err(|e| {
                             CodegenError::backend(
                                 format!(
@@ -94,36 +161,39 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                 e,
                             )
                         })?;
-                        let tag_ptr = self.tag_ptr(slot, ty)?;
-                        builder
-                            .build_store(
-                                tag_ptr,
-                                crate::llvm_types::integer_ty(context, *tag)
-                                    .const_int(variant_index as u64, false),
-                            )
-                            .map_err(|e| {
+                        let variant_repr = &variants[variant_index as usize];
+                        if destination.is_some()
+                            && self.profile.optimization() == scoop_lir::OptimizationMode::Release
+                            && self.profile.lir_target_profile().procedure_abi()
+                                == scoop_lir::ProcedureAbi::SysvAmd64
+                            && *size > 16
+                            && *align >= 8
+                            && variant_repr.gc_free
+                            && let [field] = variant_repr.fields.as_slice()
+                            && field.offset == 8
+                            && matches!(field.ty, LirType::I64 | LirType::F64)
+                        {
+                            self.store_enum_prefix(slot, variant_index, payload[0])?;
+                        } else {
+                            let tag_ptr = self.tag_ptr(slot, ty)?;
+                            let tag_value = crate::llvm_types::integer_ty(context, *tag)
+                                .const_int(variant_index as u64, false);
+                            builder.build_store(tag_ptr, tag_value).map_err(|e| {
                                 CodegenError::backend(
-                                    format!(
-                                        "enum_wrap tag @{symbol}: {e}",
-                                        symbol = function.symbol()
-                                    ),
+                                    format!("enum_wrap tag @{}: {e}", function.symbol()),
                                     e,
                                 )
                             })?;
-                        let variant_repr = &variants[variant_index as usize];
-                        for (value, field) in fields.iter().zip(&variant_repr.fields) {
-                            let field_ptr = self.enum_field_ptr(slot, field.offset, "field_ptr")?;
-                            builder
-                                .build_store(field_ptr, self.value(*value)?)
-                                .map_err(|e| {
+                            for (value, field) in payload.into_iter().zip(&variant_repr.fields) {
+                                let field_ptr =
+                                    self.enum_field_ptr(slot, field.offset, "field_ptr")?;
+                                builder.build_store(field_ptr, value).map_err(|e| {
                                     CodegenError::backend(
-                                        format!(
-                                            "enum_wrap field @{symbol}: {e}",
-                                            symbol = function.symbol()
-                                        ),
+                                        format!("enum_wrap field @{}: {e}", function.symbol()),
                                         e,
                                     )
                                 })?;
+                            }
                         }
                         builder.build_load(ty, slot, &name).map_err(|e| {
                             CodegenError::backend(
