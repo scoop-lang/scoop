@@ -54,21 +54,26 @@ pub(super) fn expand(
         )
         .at(loaded.origin(declaration.kind_span.clone())));
     }
-    let mut metadata = BTreeMap::new();
-    for (key, value) in [
-        ("license", &declaration.metadata.license),
-        ("repository", &declaration.metadata.repository),
-    ] {
-        if let Some(value) = value {
-            metadata.insert(key.to_owned(), inherit(key, value, loaded, workspace)?.0);
-        }
-    }
-    for (key, value) in [
-        ("description", &declaration.metadata.description),
-        ("readme", &declaration.metadata.readme),
-    ] {
-        if let Some(value) = value {
-            metadata.insert(key.to_owned(), value.value.clone());
+    let mut metadata = declaration.metadata.values.clone();
+    for (key, span) in &declaration.metadata.inherited {
+        let missing = || {
+            PmError::new(
+                scoop_source::DiagnosticCode::E2019,
+                format!("cannot inherit {key}: workspace does not define cone.{key}"),
+            )
+            .at(loaded.origin(span.clone()))
+        };
+        let shared = &workspace
+            .and_then(|owner| owner.document.workspace.as_ref())
+            .ok_or_else(missing)?
+            .metadata;
+        if key == "authors" {
+            metadata.authors = Some(shared.authors.clone().ok_or_else(missing)?);
+        } else {
+            metadata.text.insert(
+                key.clone(),
+                shared.text.get(key).ok_or_else(missing)?.clone(),
+            );
         }
     }
     Ok(ExpandedCone {

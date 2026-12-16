@@ -18,7 +18,7 @@ mod validate;
 pub use members::{PackageLockedPurposesV1, PackageMemberV1, PackageMembersV1};
 pub use overlays::{ManifestOverlayV1, ManifestOverlaysV1};
 
-pub const PACKAGE_PROTOCOL_VERSION: u32 = 17;
+pub const PACKAGE_PROTOCOL_VERSION: u32 = 19;
 
 /// Only the human-facing driver opts into framed stderr during prepare.
 pub const PREPARE_PROGRESS_ENV: &str = "SCOOP_INTERNAL_PM_PROGRESS";
@@ -70,6 +70,14 @@ pub struct SubprojectSelection {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "selection", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PackageMemberSelectionV1 {
+    InstallPath {
+        member: Option<DependencyCoordinateKey>,
+    },
+    Install {
+        key: DependencyCoordinateKey,
+        version: Option<String>,
+        registry: Option<scoop_manifest::package::RegistryUrl>,
+    },
     SingleFile {
         dependencies: Vec<scoop_manifest::SingleFileDependency>,
     },
@@ -82,7 +90,17 @@ pub enum PackageMemberSelectionV1 {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct InstallEntriesV1 {
+    pub bin: Option<String>,
+    pub subcommand: Option<String>,
+    pub generator: Option<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PreparedWorkspaceV1 {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install: Option<InstallEntriesV1>,
     pub version: u32,
     pub workspace: HostPathCarrier,
     pub lockfile: HostPathCarrier,
@@ -163,7 +181,7 @@ pub struct ExpandedConeInputV1 {
     /// Original configuration text is retained solely for diagnostics.
     pub manifest_text: String,
     pub manifest: ParsedConeManifest,
-    pub metadata: BTreeMap<String, String>,
+    pub metadata: scoop_manifest::package::PackageMetadata,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub static_libraries: BTreeMap<String, HostPathCarrier>,
 }
@@ -172,6 +190,7 @@ impl ExpandedConeInputV1 {
     pub fn into_compiler_projection(mut self) -> Self {
         self.manifest = self.manifest.into_compiler_projection();
         self.static_libraries.clear();
+        self.metadata = Default::default();
         self
     }
 

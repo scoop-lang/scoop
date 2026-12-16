@@ -82,7 +82,6 @@ BUILTINS = {
     "scoop-pm",
     "scoop-api",
     "scoop-pgo",
-    "terminal-host",
     "cc",
     "cc_family",
     "cc_args",

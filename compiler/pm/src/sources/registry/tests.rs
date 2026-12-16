@@ -85,6 +85,8 @@ fn two_projects_share_one_download_and_offline_reads_do_not_query_metadata() {
         fs::read_to_string(first.root.join("src/lib.scoop")).unwrap(),
         "package org.example\n"
     );
+    assert_eq!(server.count("/packages.json"), 0);
+    assert!(!server.last_headers().contains("if-none-match"));
     let requests = server.total();
     let second = fetch_locked(
         &client(&b),
@@ -307,4 +309,21 @@ fn malformed_index_records_fail_before_any_archive_download() {
     );
     assert_eq!(server.count("/packages/org.example/json.json"), 4);
     assert_eq!(server.count("/archives/json.tar.zst"), 0);
+}
+
+#[test]
+fn local_archive_names_are_relative_to_the_registry() {
+    let local = RegistryUrl::local();
+    let hash = "0".repeat(64);
+    validate_archive(&local, "archives/tools/lint/1.0.0.tar.zst", &hash).unwrap();
+    for name in [
+        "",
+        "/absolute",
+        r"C:\tmp\file",
+        "../outside",
+        "a/../b",
+        "https://example.org/a",
+    ] {
+        assert!(validate_archive(&local, name, &hash).is_err(), "{name}");
+    }
 }

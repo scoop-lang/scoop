@@ -20,8 +20,9 @@ use crate::{
     resolve::{LockMode, ResolveRequest, ResolvedRoot, ResolvedWorkspace},
 };
 
+mod install;
 mod record;
-mod single_file;
+mod standalone;
 
 pub fn prepare(
     request: PrepareRequestV1,
@@ -71,6 +72,29 @@ fn prepare_with_sources(
     let cwd = path(&request.cwd)?;
     let explicit_cache = request.package_cache.as_ref().map(path).transpose()?;
     let cache = crate::cache::PackageCache::resolve(&cwd, explicit_cache.as_deref())?;
+    let mut request = request;
+    // A new install must observe new and withdrawn versions before reusing a graph.
+    let registry_root = if let PackageMemberSelectionV1::Install {
+        key,
+        version,
+        registry,
+    } = &mut request.members
+    {
+        let selected = install::select(
+            key,
+            version.as_deref(),
+            registry.clone(),
+            &cache,
+            &request.target,
+            request.offline,
+            progress.as_ref(),
+        )?;
+        *version = Some(selected.version.version.clone());
+        *registry = Some(selected.registry.clone());
+        Some(standalone::Root::Registry(key.clone(), Box::new(selected)))
+    } else {
+        None
+    };
     let record = record::PreparedRecord::new(&cache, &request)?;
     let _guard = cache.lock("prepared", record.key())?;
     if let Some(prepared) = record.load()? {
@@ -93,16 +117,40 @@ fn prepare_with_sources(
             return Ok(prepared);
         }
     }
-    if let PackageMemberSelectionV1::SingleFile { dependencies } = &request.members {
-        let (prepared, inputs) = single_file::prepare(&request, dependencies, &cache, progress)?;
+    let standalone = match &request.members {
+        PackageMemberSelectionV1::SingleFile { dependencies } => {
+            let source = request
+                .input
+                .as_ref()
+                .expect("validated single-file request");
+            Some(standalone::Root::Script {
+                source,
+                dependencies,
+            })
+        }
+        _ => registry_root,
+    };
+    if let Some(root) = standalone {
+        let (prepared, inputs) = standalone::prepare(&request, root, &cache, progress)?;
         record.publish(&prepared, &inputs)?;
         return Ok(prepared);
     }
+    let installing = matches!(
+        request.members,
+        PackageMemberSelectionV1::InstallPath { .. }
+    );
     let mut request = resolve_request(request, &cache)?;
     request.progress = progress;
     let resolved = crate::resolve::resolve_with_sources(request, local_sources_only)?;
     let inputs = record::Inputs::capture(&resolved)?;
-    let prepared = project(resolved)?;
+    let entries = if installing {
+        let root = &resolved.roots[0];
+        Some(install::entries(&root.inputs[&root.solution.root])?)
+    } else {
+        None
+    };
+    let mut prepared = project(resolved)?;
+    prepared.install = entries;
     record.publish(&prepared, &inputs)?;
     Ok(prepared)
 }
@@ -116,7 +164,9 @@ fn resolve_request(
         input: request.input.as_ref().map(path).transpose()?,
         subprojects: request.subprojects,
         members: match request.members {
-            PackageMemberSelectionV1::SingleFile { .. } => {
+            PackageMemberSelectionV1::InstallPath { member } => MemberSelection::Install(member),
+            PackageMemberSelectionV1::SingleFile { .. }
+            | PackageMemberSelectionV1::Install { .. } => {
                 return Err(PmError::new(
                     scoop_source::DiagnosticCode::E2018,
                     "workspace metadata requires a manifest",
@@ -156,6 +206,7 @@ fn resolve_request(
 
 fn project(resolved: ResolvedWorkspace) -> PmResult<PreparedWorkspaceV1> {
     Ok(PreparedWorkspaceV1 {
+        install: None,
         version: PACKAGE_PROTOCOL_VERSION,
         workspace: host(&resolved.workspace.root)?,
         lockfile: host(&resolved.lockfile)?,

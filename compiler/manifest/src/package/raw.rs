@@ -54,8 +54,15 @@ pub(super) struct RawCone {
     pub supported_targets: Option<Spanned<Vec<String>>>,
     pub license: Option<Spanned<toml::Value>>,
     pub repository: Option<Spanned<toml::Value>>,
-    pub description: Option<Spanned<String>>,
-    pub readme: Option<Spanned<String>>,
+    pub description: Option<Spanned<toml::Value>>,
+    #[serde(rename = "long-description")]
+    pub long_description: Option<Spanned<toml::Value>>,
+    pub readme: Option<Spanned<toml::Value>>,
+    pub homepage: Option<Spanned<toml::Value>>,
+    pub documentation: Option<Spanned<toml::Value>>,
+    pub authors: Option<Spanned<toml::Value>>,
+    pub categories: Option<Spanned<toml::Value>>,
+    pub keywords: Option<Spanned<toml::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -66,7 +73,7 @@ pub(super) struct RawWorkspace {
     #[serde(rename = "default-members")]
     pub default_members: Option<Vec<Spanned<String>>>,
     #[serde(default)]
-    pub cone: BTreeMap<String, Spanned<String>>,
+    pub cone: BTreeMap<String, Spanned<toml::Value>>,
     #[serde(default)]
     pub dependencies: DependencyMap,
 }

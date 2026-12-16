@@ -26,14 +26,30 @@ pub fn versioned_cache_root(root: PathBuf) -> PathBuf {
         .join(scoop_wire::sha256(identity.as_bytes()).to_string())
 }
 
-pub fn shared_commands_root() -> Option<PathBuf> {
+pub fn scoop_home() -> Option<PathBuf> {
     std::env::var_os("SCOOP_HOME")
         .map(PathBuf::from)
         .or_else(|| {
             std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
                 .map(|home| PathBuf::from(home).join(".scoop"))
         })
-        .map(|root| root.join("commands"))
+        .filter(|root| !root.as_os_str().is_empty())
+        .and_then(|root| std::path::absolute(root).ok())
+}
+
+/// Names exposed in user bin, commands and generators must be single file names.
+pub fn valid_tool_name(name: &str) -> bool {
+    name.as_bytes()
+        .first()
+        .is_some_and(u8::is_ascii_alphanumeric)
+        && !name.ends_with('.')
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+}
+
+pub fn shared_commands_root() -> Option<PathBuf> {
+    scoop_home().map(|root| root.join("commands"))
 }
 
 pub(crate) fn default_cache() -> Option<PathBuf> {

@@ -15,7 +15,7 @@ pub(super) fn standalone(
     member: &WorkspaceMember,
     cache: &PackageCache,
     lock: Option<&Lockfile>,
-    default: Option<&RegistryUrl>,
+    path_registry: &PathRegistry,
     offline: bool,
 ) -> PmResult<Table> {
     let mut table: Table = toml::from_str(&member.manifest_text)
@@ -30,9 +30,7 @@ pub(super) fn standalone(
     let coordinate = &member.cone.coordinate;
     cone.insert("group".into(), Value::from(coordinate.group()));
     cone.insert("version".into(), Value::from(coordinate.version()));
-    for (field, value) in &member.cone.metadata {
-        cone.insert(field.clone(), Value::from(value.clone()));
-    }
+    cone.extend(Table::try_from(&member.cone.metadata).map_err(|e| error(e.to_string()))?);
     for (field, deps) in [
         ("dependencies", &member.cone.dependencies),
         ("test-dependencies", &member.cone.test_dependencies),
@@ -43,7 +41,7 @@ pub(super) fn standalone(
         }
         let mut entries = Table::new();
         for (key, dep) in deps {
-            let entry = dependency(key, dep, cache, lock, default, offline)
+            let entry = dependency(key, dep, cache, lock, path_registry, offline)
                 .map_err(|e| e.at(dep.origin.clone()))?;
             entries.insert(key.to_string(), Value::Table(entry));
         }
@@ -57,7 +55,7 @@ fn dependency(
     dep: &ExpandedDependency,
     cache: &PackageCache,
     lock: Option<&Lockfile>,
-    default: Option<&RegistryUrl>,
+    path_registry: &PathRegistry,
     offline: bool,
 ) -> PmResult<Table> {
     let mut entry = Table::new();
@@ -65,12 +63,10 @@ fn dependency(
     match &dep.request.source {
         PackageSource::Default => {}
         PackageSource::Path(_) => {
-            let registry = dep
-                .registry
-                .as_ref()
-                .or(default)
-                .cloned()
-                .unwrap_or_default();
+            let registry = match path_registry {
+                PathRegistry::Inherit(default) => dep.registry.as_ref().unwrap_or(default),
+                PathRegistry::Local => &RegistryUrl::local(),
+            };
             entry.insert("registry".into(), Value::from(registry.to_string()));
         }
         PackageSource::Registry(registry) => {

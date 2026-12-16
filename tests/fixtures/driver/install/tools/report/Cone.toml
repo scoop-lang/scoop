@@ -1,0 +1,14 @@
+schema = 1
+
+[cone]
+group = "test.tools"
+name = "report"
+version = "1.0.0"
+kind = "executable"
+
+[tool.install]
+bin = "my-report"
+subcommand = "report"
+
+[dependencies]
+"test.tools:common" = { version = "1.0.0", path = "../lib" }

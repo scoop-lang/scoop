@@ -11,8 +11,9 @@ serde_json.workspace = true
 toml.workspace = true
 toml_edit = { workspace = true, features = ["serde"] }
 fs4.workspace = true
+httpdate = "1.0.4"
 url.workspace = true
-semver.workspace = true
+semver = { workspace = true, features = ["serde"] }
 pubgrub = "0.4.0"
 pathdiff.workspace = true
 dunce.workspace = true

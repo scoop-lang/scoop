@@ -37,7 +37,7 @@ pub struct PackageMemberV1 {
     pub subprojects: Vec<scoop_manifest::package::Subproject>,
     pub sources: scoop_manifest::SourceSelection,
     pub test_sources: scoop_manifest::SourceSelection,
-    pub metadata: BTreeMap<String, String>,
+    pub metadata: scoop_manifest::package::PackageMetadata,
     pub tool: BTreeMap<String, scoop_manifest::package::ToolMetadata>,
 }
 

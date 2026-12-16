@@ -37,7 +37,7 @@
 
 前端已有成员实现索引，其中包含覆写来源、虚方法根以及接口分派选中的提供方。上行查询取**该声明自身的覆盖来源**。例如子类用继承来的 `Base.run` 满足自己的 `Runner.run` 时，这条分派关系属于子类，查询 `Base.run` 的上级需要读取 `Base.run` 的声明关系。若现有投影只保留虚方法根或合并后的实现边，在原覆盖计算处补充查询实际需要的直接声明来源。属性沿已有覆盖关系查询，方法沿实际 slot 和基类／接口关系查询。 [成员实现索引](../../compiler/hir/src/semantic_queries/editing/implementations.rs) · [源码成员关系](../../compiler/hir-lower/src/editing/implementations/members/source.rs) · [接口实现选择](../../compiler/hir-lower/src/editing/implementations/members/conformances.rs)
 
-`scoop-analysis` 将源码位置绑定到成员并返回可定位的上级来源。`scoop-lsp` 通过一个专用位置请求转换为 `Location[]`，沿用现有项目选择、位置编码和取消机制。VS Code 扩展注册「转到上级声明」命令，使用该文档所属的语言客户端。查询所需事实来自声明分析，方法体有错误而声明关系已完成时仍可导航。 [声明与实现查询](DESIGN.md#53-源码到语义的关联) · [VS Code 扩展](../../tooling/vscode-scoop/README.md)
+`scoop-analysis` 将源码位置绑定到成员并返回可定位的上级来源。`scoop-lsp` 通过一个专用位置请求转换为 `Location[]`，沿用现有项目选择、位置编码和取消机制。VS Code 扩展注册「转到上级声明」命令，使用该文档所属的语言客户端。查询所需事实来自声明分析，方法体有错误而声明关系已完成时仍可导航。 [声明与实现查询](DESIGN.md#53-源码到语义的关联) · [VS Code 扩展](https://github.com/scoop-lang/scoop-vscode-extension)
 
 ### 提取局部变量
 
@@ -118,6 +118,6 @@
 | 其他重构 | 内联保持类型及求值，引入别名保持类型应用，删除能报告已知用法及入口，移动保留可见性与来源，签名换序保留实参求值次序 |
 | 协议与回归 | 检查版本化编辑、过期 resolve、取消、UTF-16 与 CRLF、应用后重新查询。回归定义、类型定义、实现、引用、工作区符号、重命名、语法及导入 quickfix |
 
-Rust 测试覆盖选择和语义关系。协议行为通过 `tests/fixtures/lsp` 的真实 stdio 测试验证，编辑用例应用返回的编辑并检查结果。首批同时在 VS Code Extension Host 验证上级跳转命令和选区操作。用有可见副作用的小程序定向核对提取和签名换序的求值次序。 [VS Code 验证](../../tooling/vscode-scoop/README.md)
+Rust 测试覆盖选择和语义关系。协议行为通过 `tests/fixtures/lsp` 的真实 stdio 测试验证，编辑用例应用返回的编辑并检查结果。首批同时在 VS Code Extension Host 验证上级跳转命令和选区操作。用有可见副作用的小程序定向核对提取和签名换序的求值次序。 [VS Code 验证](https://github.com/scoop-lang/scoop-vscode-extension)
 
 完成代码变更后先做格式化和 lint，再执行 Rust 测试和 `python3 tests/run_fixtures.py --suite tests/fixtures/lsp`。普通 fixture 的 Scoop 编译使用 release profile，并使用已准备的开发 sysroot 和共享 Cone cache。配套命令按 runner 的工具配置选择。 [fixture 规则](../../tests/fixture_runner/README.md) · [配套工具及 sysroot](../../scripts/README.md)

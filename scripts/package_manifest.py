@@ -59,7 +59,7 @@ def validate(manifest):
     targets = manifest["targets"]
     if unknown := targets.keys() - TARGETS.keys():
         raise ValueError(f"Unknown targets: {sorted(unknown)}")
-    references = {manifest["tooling"]}
+    references = set()
     for host, entry in manifest["hosts"].items():
         if entry["toolchain"] != "toolchain-" + host:
             raise ValueError(f"Incorrect toolchain for {host}")
@@ -96,7 +96,6 @@ def merge(paths, *, local=False, release_hosts=None):
             producers[target] = data.get("producer")
         for host in data.get("hosts", {}):
             host_plans[host] = data.get("planned-targets")
-    combined["tooling"] = "tooling"
     hosts, targets = combined["hosts"], combined["targets"]
     if not local:
         expected_hosts = release_hosts or list(hosts)
@@ -135,7 +134,7 @@ def main():
     parser.add_argument(
         "--local",
         action="store_true",
-        help="Include locally available targets and optional components",
+        help="Include locally available targets",
     )
     parser.add_argument(
         "--check-archives",

@@ -44,7 +44,7 @@ pub enum MessageFormat {
     Json,
 }
 
-#[derive(Args, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Args, Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct BuildOptions {
     #[command(flatten)]
     #[serde(flatten)]
@@ -147,7 +147,7 @@ pub struct BuildOptions {
     pub message_format: MessageFormat,
 }
 
-#[derive(Args, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Args, Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct NativeOptions {
     #[command(flatten)]
     #[serde(flatten)]

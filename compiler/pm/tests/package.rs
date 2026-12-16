@@ -93,7 +93,7 @@ fn package_splits_targets_expands_declarations_and_maps_vendor_inputs() {
     let root = work.path();
     write(
         &root.join("Cone.toml"),
-        "schema=1\n[workspace]\nmembers=['draw','helper']\n[workspace.cone]\ngroup='org.example'\nversion='1.2.0'\nlicense='MIT'\n[registry]\ndefault='https://packages.example.org/'\n[workspace.dependencies]\n'org.example:helper'={path='helper',version='^1.0.0'}\n",
+        "schema=1\n[workspace]\nmembers=['draw','helper']\n[workspace.cone]\ngroup='org.example'\nversion='1.2.0'\nlicense='MIT'\nauthors=[{name='Team',url='https://team.example'},{name='Alex',email='alex@example.org'}]\nhomepage='https://example.org'\ndocumentation='https://example.org/docs'\n[registry]\ndefault='https://packages.example.org/'\n[workspace.dependencies]\n'org.example:helper'={path='helper',version='^1.0.0'}\n",
     );
     write(
         &root.join("helper/Cone.toml"),
@@ -106,6 +106,12 @@ group={workspace=true}
 name='draw'
 version={workspace=true}
 license={workspace=true}
+authors={workspace=true}
+homepage={workspace=true}
+documentation={workspace=true}
+keywords=['绘图','draw']
+categories=['graphics','ui']
+long-description='# Drawing'
 kind='library'
 supported-targets=['aarch64-apple-ios','aarch64-apple-ios-sim']
 [dependencies]
@@ -163,6 +169,23 @@ to='vendor/headers'
     let config: toml::Table =
         toml::from_str(std::str::from_utf8(&shared["Cone.toml"]).unwrap()).unwrap();
     assert_eq!(config["cone"]["license"].as_str(), Some("MIT"));
+    let cone_table = &config["cone"];
+    assert_eq!(
+        cone_table["authors"][1]["email"].as_str(),
+        Some("alex@example.org")
+    );
+    assert_eq!(
+        cone_table["authors"][0]["url"].as_str(),
+        Some("https://team.example")
+    );
+    assert_eq!(cone_table["keywords"][0].as_str(), Some("绘图"));
+    assert_eq!(cone_table["categories"][1].as_str(), Some("ui"));
+    assert_eq!(cone_table["homepage"].as_str(), Some("https://example.org"));
+    assert_eq!(
+        cone_table["documentation"].as_str(),
+        Some("https://example.org/docs")
+    );
+    assert_eq!(cone_table["long-description"].as_str(), Some("# Drawing"));
     assert_eq!(
         config["dependencies"]["org.example:helper"]["registry"].as_str(),
         Some("https://packages.example.org/")

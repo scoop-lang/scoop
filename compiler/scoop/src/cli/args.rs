@@ -14,12 +14,14 @@ mod tests_external;
 #[cfg(test)]
 mod tests_forwarding;
 
+pub(super) const DRIVER_NAME: &str = if cfg!(windows) { "sco" } else { "scoop" };
+
 #[derive(Parser)]
 #[command(
-    name = if cfg!(windows) { "sco" } else { "scoop" },
+    name = DRIVER_NAME,
     version = scoop_toolchain::VERSION,
     about = "Build, check, format, test, run, and link Scoop programs",
-    after_help = "Other commands run <SYSROOT>/libexec/scoop/commands/scoop-<command> with all following arguments unchanged. Put Scoop options before an external command."
+    after_help = "Other commands run <SYSROOT>/libexec/scoop/commands/scoop-<command> or the corresponding user command in SCOOP_HOME/commands. Put Scoop options before an external command."
 )]
 pub(super) struct Cli {
     /// Scoop installation root; defaults to SCOOP_SYSROOT or the installation directory.
@@ -42,6 +44,13 @@ pub(super) struct Cli {
 pub(super) enum Command {
     /// Run the separate Scoop package manager with all following arguments unchanged.
     Pm(super::package_manager::PmArgs),
+    /// Install or list user executables, Scoop subcommands and generators.
+    Install(super::install::InstallArgs),
+    /// Remove all user tool entries installed by one Cone.
+    Uninstall {
+        #[arg(value_name = "GROUP:NAME")]
+        package: scoop_manifest::DependencyCoordinateKey,
+    },
     /// Create a new Cone with a fixed executable or library template.
     New(super::new::NewArgs),
     /// Build a library, executable, or native-app from a Cone or one source file.
@@ -153,7 +162,11 @@ pub(super) struct LinkArgs {
 impl Command {
     pub fn message_format(&self) -> MessageFormat {
         match self {
-            Self::New(_) | Self::External(_) | Self::Pm(_) => MessageFormat::Human,
+            Self::New(_)
+            | Self::External(_)
+            | Self::Pm(_)
+            | Self::Install(_)
+            | Self::Uninstall { .. } => MessageFormat::Human,
             Self::Build(args) => args.options.message_format,
             Self::Run(args) => args.options.message_format,
             Self::Test(args) => args.options.message_format,

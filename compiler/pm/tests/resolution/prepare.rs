@@ -238,7 +238,7 @@ fn prepare_binds_each_root_and_keeps_inherited_diagnostic_locations() {
                 "2.4.0"
             }
         );
-        assert_eq!(config.metadata["license"], "MIT");
+        assert_eq!(config.metadata.text["license"], "MIT");
         assert_eq!(config.manifest.tests().dependency_iter().len(), 0);
         if resolution.root == "first" {
             let span = config

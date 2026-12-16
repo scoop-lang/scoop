@@ -143,10 +143,11 @@ impl Catalog<'_> {
                 .join("index")
                 .join(requirement.key.group())
                 .join(format!("{}.json", requirement.key.name()));
-            let was_cached = cache_path
-                .try_exists()
-                .map_err(|error| PmError::io(&cache_path, error))?;
-            if self.options.local_sources_only && !was_cached {
+            let was_cached = !registry.is_local()
+                && cache_path
+                    .try_exists()
+                    .map_err(|error| PmError::io(&cache_path, error))?;
+            if self.options.local_sources_only && !registry.is_local() && !was_cached {
                 return Err(PmError::new(
                     scoop_source::DiagnosticCode::E2112,
                     format!(
@@ -177,40 +178,57 @@ impl Catalog<'_> {
         }
         let mut result = Vec::new();
         for version in &self.indexes[&key].versions {
-            let coordinate = ConeCoordinate::new(
-                requirement.key.group(),
-                requirement.key.name(),
-                &version.version,
-            )
-            .map_err(|error| {
-                PmError::new(scoop_source::DiagnosticCode::E2010, error.to_string())
-            })?;
-            let target_mismatch = self.target_mismatch(version.supported_targets.as_deref());
-            let dependencies = if target_mismatch.is_none() {
-                self.index_requirements(&coordinate, &version.dependencies, registry)?
-            } else {
-                Vec::new()
-            };
-            let candidate = Candidate {
-                coordinate,
-                kind: version.kind,
-                source: LockedSource::Registry {
-                    registry: registry.clone(),
-                    archive: version.archive.clone(),
-                    sha256: version.sha256.clone(),
-                    native: version
-                        .native_archives
-                        .get(self.options.target.target().contract().canonical_triple())
-                        .cloned(),
-                },
-                dependencies,
-                yanked: version.yanked,
-                target_mismatch,
-            };
+            let candidate = self.registry_candidate(&requirement.key, registry, version)?;
             self.versions
                 .insert((candidate.key(), candidate.choice()), version.clone());
             result.push(candidate);
         }
         Ok(result)
+    }
+
+    pub(crate) fn registry_root(
+        &mut self,
+        key: &Key,
+        registry: &RegistryUrl,
+        version: RegistryVersion,
+    ) -> PmResult<Candidate> {
+        let candidate = self.registry_candidate(key, registry, &version)?;
+        self.versions
+            .insert((key.clone(), candidate.choice()), version);
+        Ok(candidate)
+    }
+
+    fn registry_candidate(
+        &self,
+        key: &Key,
+        registry: &RegistryUrl,
+        version: &RegistryVersion,
+    ) -> PmResult<Candidate> {
+        let coordinate =
+            ConeCoordinate::new(key.group(), key.name(), &version.version).map_err(|error| {
+                PmError::new(scoop_source::DiagnosticCode::E2010, error.to_string())
+            })?;
+        let target_mismatch = self.target_mismatch(version.supported_targets.as_deref());
+        let dependencies = if target_mismatch.is_none() {
+            self.index_requirements(&coordinate, &version.dependencies, registry)?
+        } else {
+            Vec::new()
+        };
+        Ok(Candidate {
+            coordinate,
+            kind: version.kind,
+            source: LockedSource::Registry {
+                registry: registry.clone(),
+                archive: version.archive.clone(),
+                sha256: version.sha256.clone(),
+                native: version
+                    .native_archives
+                    .get(self.options.target.target().contract().canonical_triple())
+                    .cloned(),
+            },
+            dependencies,
+            yanked: version.yanked,
+            target_mismatch,
+        })
     }
 }

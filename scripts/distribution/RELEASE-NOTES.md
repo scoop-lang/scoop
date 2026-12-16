@@ -1,6 +1,6 @@
 # 安装包布局与编辑器扩展
 
-本轮发行使用 schema 3。每个宿主一个工具链，每个目标一个完整目标包，编程 skill 与 VSIX 作为可选 tooling 下载。目标包自带 `scoop.core`、`scoop.test`、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。`scoop.std` 和 `scoop.platform` 由 scoop-base-cones 发布。单文件只隐式依赖 core，其他直接依赖通过 `//! dep: group:name:version` 声明精确版本。裸依赖按坐标和版本查找工具链产物，找不到时由 PM 从 registry 获取。缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
+从 0.1.0-alpha.7 开始，schema 3 发行清单只包含宿主工具链和目标包。请使用 scoop-install 0.6.0 或更新版本。VS Code 扩展由[独立仓库](https://github.com/scoop-lang/scoop-vscode-extension)发布，编程 skill 单独维护。目标包自带 `scoop.core`、`scoop.test`、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。`scoop.std` 和 `scoop.platform` 由 scoop-base-cones 发布。单文件只隐式依赖 core，其他直接依赖通过 `//! dep: group:name:version` 声明精确版本。裸依赖按坐标和版本查找工具链产物，找不到时由 PM 从 registry 获取。缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
 
 `scoop pm resolve`、`fetch`、`update` 和自动准备依赖的构建命令会显示 registry 下载进度，原生归档标明目标 triple。缓存命中时没有下载日志。可写模式下，PM 会在求解和下载成功后自动重建格式 1 的 `Cone.lock`。`--locked` 和 `--frozen` 仍禁止改写锁文件。
 
@@ -24,13 +24,9 @@ Windows 工具包的主驱动安装为 `sco.exe`，例如 `sco build`、`sco run
 
 Windows 包包含 Microsoft UCRT、LLVM-MinGW MSVCRT 和 LLVM-MinGW UCRT 三套独立目标资源。`Cone.toml` 的 `[windows]` 支持 `subsystem = "console" | "gui"`（默认 console）和可选的 `rc` 资源脚本。Windows 调试使用相邻 PDB；随包 LLDB 在 PE 同时包含 CRT DWARF 时优先使用匹配 PDB。当前 runtime ABI 为 30，编译器、runtime 与预编译系统库须配套更新。数学库保留所选系统库的行为，平台差异见库文档。
 
-完整构建入口为 `scripts/package_toolchain.py`。各组件归档以安装根内容为归档顶层，可直接解压到 `~/.scoop`，不再包含额外版本目录。安装根新增 `VERSION`，记录发行版本、源码 revision 与宿主平台；`tooling/` 包含同次构建的 VS Code 扩展 VSIX。Darwin 包交付 Darwin/AArch64 资源，Linux 包交付 GNU／musl 两套资源；系统库默认从 `lib/<target-triple>/*.slib` 读取，空缓存及 debug 应用不会触发系统库重编。
+完整构建入口为 `scripts/package_toolchain.py`。各组件归档以安装根内容为归档顶层，可直接解压到 `~/.scoop`，不再包含额外版本目录。安装根新增 `VERSION`，记录发行版本、源码 revision 与宿主平台。Darwin 包交付 Darwin/AArch64 资源，Linux 包交付 GNU／musl 两套资源；系统库默认从 `lib/<target-triple>/*.slib` 读取，空缓存及 debug 应用不会触发系统库重编。
 
 VS Code 扩展接入 `scoop-lsp`，提供诊断、补全、签名、导航、符号、引用、重命名与快速修复。默认启动 `~/.scoop/bin/scoop-lsp`；Tree-sitter 继续提供高亮、折叠和缩进。
-
-### Scoop 编程 skill
-
-工具包新增 `tooling/scoop-programming/`，面向 AI 提供 `scoop example` 检索、完整示例文件还原、语言差异、库 API 查找、Cone 依赖和 CLI 验证工作流。`share/scoop/toolchain.toml` 的 `programming_skill` 字段标明目录位置。skill 复用当前安装中的示例、文档和源码，随 dist 分发，不自动安装到 AI 工具或修改用户配置。
 
 ### PCRE2 正则表达式库
 

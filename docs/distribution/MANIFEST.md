@@ -1,13 +1,12 @@
 # 发行索引 schema 3
 
-每次发行发布固定的 `manifest.toml`。安装器默认选择一个宿主工具链及其默认目标。用 `target add <triple>` 增加目标，用 `component add tooling` 单独安装编程 skill 与 VSIX。以下示例沿用 `0.1.0-alpha.1` 的 Windows 宿主目标范围。
+每次发行发布固定的 `manifest.toml`。安装器默认选择一个宿主工具链及其默认目标。用 `target add <triple>` 增加目标。以下示例沿用 `0.1.0-alpha.1` 的 Windows 宿主目标范围。
 
 ```toml
 schema = 3
 release = "1.2.3"
 version = "1.2.3"
 revision = "<git revision>"
-tooling = "tooling"
 
 [hosts.x86_64-pc-windows-gnullvm]
 toolchain = "toolchain-x86_64-pc-windows-gnullvm"
@@ -17,11 +16,13 @@ targets = ["x86_64-pc-windows-msvc-ucrt", "x86_64-w64-windows-llvm-mingw-msvcrt"
 [targets.x86_64-w64-windows-llvm-mingw-ucrt]
 target = "target-x86_64-w64-windows-llvm-mingw-ucrt"
 
-[archives.tooling]
-path = "scoop-1.2.3-tooling.tar.xz"
+[archives.target-x86_64-w64-windows-llvm-mingw-ucrt]
+path = "scoop-1.2.3-target-x86_64-w64-windows-llvm-mingw-ucrt.tar.xz"
 size = 12345
 sha256 = "<64 lowercase hex digits>"
 ```
+
+从 `0.1.0-alpha.7` 起，归档表只列宿主工具链和目标包，省略顶层 `tooling` 字段。安装器须支持未提供该字段的 schema 3 清单。旧版本继续使用各自的清单。
 
 每个宿主和目标保留各自的 `requirements`。同一目标 ID 只引用一份归档，可跨宿主复用。每个目标归档按 triple 安装四种 runtime、两个系统库、目标文档及原生链接输入。MinGW 与鸿蒙目标自带相应 SDK 资源，支持 profiling 的目标同时带采集与反馈构建所需变体。MSVC 目标在宿主上使用 Windows SDK。具备完整 `ios` 组合的宿主可以同时安装真机和模拟器两个目标。其余 Cone 由 PM 从 registry 获取。
 
@@ -56,7 +57,7 @@ target = "target-x86_64-w64-windows-llvm-mingw-ucrt"
 
 组装正式清单时，每个作业把本次选定的全部宿主作为重复的 `--release-host` 参数传给打包和合并入口。宿主片段的 `planned-targets` 记录写入宿主包的目标顺序，目标片段的 `producer` 记录构建作业。合并器用它们核对计划、生产者和默认项，最终清单省略这两个字段。使用 `--local` 合并局部产物时，只列实际提供的目标。只有一个 iOS 目标时仍能单独安装它。
 
-R2 发布索引按组件分配路径。共享目标使用 `<版本>/targets/<文件名>`，宿主工具链使用 `<版本>/<平台>/<文件名>`，平台为 `macos`、`linux` 或 `windows`；tooling 使用 `<版本>/shared/<文件名>`。同一目标的下载路径和摘要只在顶层归档表中出现一次。
+R2 发布索引按组件分配路径。共享目标使用 `<版本>/targets/<文件名>`，宿主工具链使用 `<版本>/<平台>/<文件名>`，平台为 `macos`、`linux` 或 `windows`。同一目标的下载路径和摘要只在顶层归档表中出现一次。
 
 上述集合相等规则用于新清单的生产和验收。安装器仍按所选版本保存的清单读取目标列表，已发布版本可以保有各自不同的宿主范围。
 

@@ -9,9 +9,17 @@ use std::{
     thread::{self, JoinHandle},
 };
 
+#[derive(Clone)]
+struct Response {
+    status: String,
+    headers: String,
+    body: Vec<u8>,
+}
+
 pub(super) struct Server {
+    headers: Arc<Mutex<String>>,
     pub url: String,
-    routes: Arc<Mutex<BTreeMap<String, Vec<u8>>>>,
+    routes: Arc<Mutex<BTreeMap<String, Response>>>,
     requests: Arc<Mutex<Vec<String>>>,
     stopping: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -21,8 +29,10 @@ impl Server {
     pub fn new() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
-        let routes: Arc<Mutex<BTreeMap<String, Vec<u8>>>> = Arc::default();
+        let routes: Arc<Mutex<BTreeMap<String, Response>>> = Arc::default();
         let requests: Arc<Mutex<Vec<String>>> = Arc::default();
+        let headers = Arc::new(Mutex::new(String::new()));
+        let last = headers.clone();
         let stopping = Arc::new(AtomicBool::new(false));
         let (served, requested, stopped) = (routes.clone(), requests.clone(), stopping.clone());
         let thread = thread::spawn(move || {
@@ -38,23 +48,33 @@ impl Server {
                 let mut line = String::new();
                 reader.read_line(&mut line).unwrap();
                 let path = line.split_whitespace().nth(1).unwrap().to_owned();
+                let mut received = String::new();
                 loop {
                     line.clear();
                     if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
                         break;
                     }
+                    received.push_str(&line);
                 }
+                *last.lock().unwrap() = received;
                 requested.lock().unwrap().push(path.clone());
-                let body = served.lock().unwrap().get(&path).cloned();
-                let status = if body.is_some() {
-                    "200 OK"
-                } else {
-                    "404 Not Found"
-                };
-                let body = body.unwrap_or_default();
+                let Response {
+                    status,
+                    headers,
+                    body,
+                } = served
+                    .lock()
+                    .unwrap()
+                    .get(&path)
+                    .cloned()
+                    .unwrap_or_else(|| Response {
+                        status: "404 Not Found".into(),
+                        headers: String::new(),
+                        body: Vec::new(),
+                    });
                 write!(
                     stream,
-                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    "HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n",
                     body.len()
                 )
                 .unwrap();
@@ -64,6 +84,7 @@ impl Server {
         Self {
             url: format!("http://{address}/"),
             routes,
+            headers,
             requests,
             stopping,
             thread: Some(thread),
@@ -71,7 +92,20 @@ impl Server {
     }
 
     pub fn set(&self, path: &str, bytes: Vec<u8>) {
-        self.routes.lock().unwrap().insert(path.into(), bytes);
+        self.respond(path, "200 OK", "", bytes);
+    }
+    pub fn respond(&self, path: &str, status: &str, headers: &str, body: Vec<u8>) {
+        self.routes.lock().unwrap().insert(
+            path.into(),
+            Response {
+                status: status.into(),
+                headers: headers.into(),
+                body,
+            },
+        );
+    }
+    pub fn last_headers(&self) -> String {
+        self.headers.lock().unwrap().to_ascii_lowercase()
     }
     pub fn count(&self, path: &str) -> usize {
         self.requests

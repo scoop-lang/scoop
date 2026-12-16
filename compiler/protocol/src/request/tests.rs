@@ -19,9 +19,13 @@ fn expanded_input_retains_configuration_and_rejects_invalid_diagnostic_spans() {
         .manifest_text
         .push_str("[native]\ninclude = [{sysroot = 'backend/include'}, 'local/include']\n");
     config.manifest = scoop_manifest::parse_cone_manifest(&config.manifest_text, &[]).unwrap();
+    config.metadata.keywords = vec!["数据库".into(), "driver".into()];
     let encoded = serde_json::to_vec(&config).unwrap();
     let decoded: crate::package::ExpandedConeInputV1 = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(decoded, *config);
+    let compiler = decoded.into_compiler_projection();
+    assert_eq!(compiler.metadata, Default::default());
+    assert_eq!(compiler.manifest_text, config.manifest_text);
     config.manifest_text.clear();
     assert!(matches!(
         ScoopcBuildRequestV1::new(

@@ -106,10 +106,13 @@ fn metadata_uses_unsaved_workspace_and_path_manifests_without_persisting_them() 
     let output = success(inspect(root, "metadata", &overlays));
     let edited: PreparedWorkspaceV1 = serde_json::from_str(&output).unwrap();
     edited.validate().unwrap();
-    assert_eq!(source(&edited, "app").metadata["license"], "Apache-2.0");
+    assert_eq!(
+        source(&edited, "app").metadata.text["license"],
+        "Apache-2.0"
+    );
     assert_eq!(source(&edited, "app").manifest_text, edited_app);
     assert_eq!(
-        source(&edited, "lib").metadata["description"],
+        source(&edited, "lib").metadata.text["description"],
         "Unsaved dependency"
     );
     assert_eq!(

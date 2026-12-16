@@ -13,7 +13,7 @@ Scoop 是一门静态类型、编译到原生代码的编程语言。它以 Kotl
 - 单态化泛型、静态类型检查，以及使用 `f"...${...}..."` 的字符串插值。
 - LLVM 原生代码生成、精确移动 GC、异常处理、线程与 C FFI。
 - 以 Cone 为编译和包管理单位，通过 `Cone.toml` 描述项目，使用 `.slib` 保存编译产物。
-- 配套构建、测试、格式化、文档和包管理命令，以及 LSP、Tree-sitter 和 VS Code 扩展。
+- 配套构建、测试、格式化、文档和包管理命令，以及 LSP 和 Tree-sitter。
 
 Scoop 对 Kotlin 核心语法作了明确取舍；语言差异及完整规则见[语言规范](docs/specs/SCOOP-SPEC.md)。
 
@@ -50,6 +50,22 @@ cd hello
 scoop run --release .
 scoop test --release .
 ```
+
+用 `scoop pm search "http client"` 或 `scoop pm search 数据库 --json` [搜索第三方库](docs/specs/SCOOP-PACKAGE-SPEC.md#84-包发现)。用 `scoop pm info group:name` 查看说明、版本与支持平台。添加依赖后，用 `scoop doc . --output-dir target/docs` 生成依赖文档，再用 `scoop api --docs target/docs search 名称` 核实声明。
+
+要将当前项目装为自己的命令，可以直接运行 `scoop install --path .`。要让其他项目或工具按版本使用它，可先发布到本机仓库，再按坐标安装。
+
+```sh
+scoop pm publish --registry local
+scoop pm search hello --registry local
+scoop pm info examples.hello:hello --registry local
+scoop install examples.hello:hello --registry local
+scoop install --list
+hello
+scoop uninstall examples.hello:hello
+```
+
+默认入口是 `~/.scoop/bin/hello`，请将该目录加入 `PATH`。本地发布只写入 `~/.scoop/registry`，同一版本只能发布一次。可以通过 `SCOOP_HOME` 更改这两个目录的共同根。安装 `scoop` 子命令或 generator 时，在项目中声明 [`[tool.install]` 入口](docs/specs/SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。
 
 Windows 安装包的主命令为 `sco`，上述命令中的 `scoop` 替换为 `sco`；其他工具仍保留 `scoopc`、`scoop-link` 等名称。
 
@@ -123,7 +139,7 @@ python3 tests/run_fixtures.py --all
 | [sysroot/src/](sysroot/src/) | `scoop.core` 与 `scoop.test` 的源码 |
 | [sysroot/vendor/](sysroot/vendor/) | native 后端及其他第三方组件的固定输入和许可说明 |
 | [tests/](tests/) | Cone 测试、编译器 fixture 及公共 runner |
-| [tooling/](tooling/) | Tree-sitter、VS Code 扩展、示例阅读器及配套编程资料 |
+| [tooling/](tooling/) | Tree-sitter、示例阅读器及配套编程资料 |
 | [scripts/](scripts/) | 开发 sysroot 准备、native 构建和工具链打包 |
 | [docs/](docs/) | 规范、设计、路线图和验收概要 |
 | [benchmark/](benchmark/) | 性能基准与运行说明 |
@@ -137,7 +153,7 @@ python3 tests/run_fixtures.py --all
 - [编译器与产物规范](docs/specs/SCOOP-IMPL-SPEC.md)：编译阶段、实体身份、目标 ABI、构建、链接与 `.slib`。
 - [实现路线图](docs/ROADMAP.md)：当前交付范围、后续工作和历史里程碑入口。
 - [库 API 风格](docs/specs/SCOOP-API-STYLE.md)与[标准基础库规范](docs/specs/SCOOP-STDLIB-SPEC.md)。
-- [编辑器工具说明](tooling/README.md)与[VS Code 扩展说明](tooling/vscode-scoop/README.md)。
+- [编辑器工具说明](tooling/README.md)与[独立维护的 VS Code 扩展](https://github.com/scoop-lang/scoop-vscode-extension)。
 
 ## 许可证
 

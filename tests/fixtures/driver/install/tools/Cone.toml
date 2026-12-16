@@ -1,0 +1,4 @@
+schema = 1
+
+[workspace]
+members = ["lib", "report"]

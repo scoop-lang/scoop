@@ -88,27 +88,54 @@ impl GeneratorPrograms {
             .collect()
     }
 
-    pub fn program_for_compiler(&self, name: &str, compiler: &Path) -> Option<PathBuf> {
-        self.explicit.get(name).cloned().or_else(|| {
-            let tool = builtin_program(name)?;
+    pub fn program_for_compiler(
+        &self,
+        name: &str,
+        compiler: &Path,
+    ) -> Result<Option<PathBuf>, ToolchainError> {
+        self.resolve(name, |tool| {
             // scoopc selects its installed siblings from its resolved executable path.
-            let compiler = compiler.canonicalize().ok()?;
-            Some(compiler.with_file_name(crate::host_executable_name(tool)))
+            Ok(compiler
+                .canonicalize()
+                .ok()
+                .map(|path| path.with_file_name(crate::host_executable_name(tool))))
         })
     }
 
     /// Resolve only a generator selected by an actual compilation task.
     pub fn program(&self, name: &str) -> Result<Option<PathBuf>, ToolchainError> {
+        self.resolve(name, |tool| crate::installed_host_tool(tool).map(Some))
+    }
+
+    fn resolve(
+        &self,
+        name: &str,
+        builtin: impl FnOnce(&str) -> Result<Option<PathBuf>, ToolchainError>,
+    ) -> Result<Option<PathBuf>, ToolchainError> {
         if let Some(path) = self.explicit.get(name) {
             return Ok(Some(path.clone()));
         }
-        builtin_program(name)
-            .map(crate::installed_host_tool)
-            .transpose()
+        if let Some(tool) = builtin_generator(name) {
+            return builtin(tool);
+        }
+        let Some(home) = crate::scoop_home().filter(|_| crate::valid_tool_name(name)) else {
+            return Ok(None);
+        };
+        let path = home
+            .join("generators")
+            .join(crate::host_executable_name(name));
+        path.try_exists()
+            .map(|found| found.then_some(path.clone()))
+            .map_err(|e| {
+                error(
+                    scoop_source::DiagnosticCode::E2201,
+                    format!("{}: {e}", path.display()),
+                )
+            })
     }
 }
 
-fn builtin_program(name: &str) -> Option<&'static str> {
+pub fn builtin_generator(name: &str) -> Option<&'static str> {
     match name {
         "scoop.codec" => Some("scoop-codec-generator"),
         "scoop.cli" => Some("scoop-cli-generator"),

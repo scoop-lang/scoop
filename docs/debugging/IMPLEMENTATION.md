@@ -46,7 +46,7 @@ Throwable 是可继承的 intrinsic FixedObject，保留公共零参数构造；
 
 固定 LLVM 22.1.8 的 Python-enabled LLDB 构建保留源码显示名及精确身份，支持按两种名称命中同一断点；同源文件的独立编译单元全局量加入所选栈帧，TLS 使用该线程上下文。Linux 静态主程序的 TLS 从 PT_TLS 和当前线程指针定位。amd64 的模板在线程指针以下，AArch64 的模板位于线程指针以上的两字 TCB 之后。
 
-VS Code 扩展 0.3.0 注册 Scoop debug type 和源码断点。构建／launch 从 JSON executable 记录取得真实路径；支持 attach、参数、cwd、环境、终端、sourceMap，以及 `scoop test --no-run` 与测试过滤。只读 formatter 显示 UTF-8／内嵌 NUL String、分页数组、tagged／niche enum、class／interface 和 raw 字段，不执行 getter／toString 或写入 managed 对象。使用方式见[扩展说明](../../tooling/vscode-scoop/README.md#原生调试)。
+VS Code 扩展 0.3.0 注册 Scoop debug type 和源码断点。构建／launch 从 JSON executable 记录取得真实路径；支持 attach、参数、cwd、环境、终端、sourceMap，以及 `scoop test --no-run` 与测试过滤。只读 formatter 显示 UTF-8／内嵌 NUL String、分页数组、tagged／niche enum、class／interface 和 raw 字段，不执行 getter／toString 或写入 managed 对象。使用方式见[扩展说明](https://github.com/scoop-lang/scoop-vscode-extension#原生调试)。
 
 完整打包入口调用 LLVM／Clang SDK 与 LLDB 构建，并收集 lldb、lldb-dap、LLDB library、argdumper、debugserver／lldb-server、匹配 Python、标准库／原生模块、Clang resources、formatter 和实际非系统动态依赖。依赖改为安装根内相对加载；Darwin 最后签名并保留 debugserver entitlements。源码兼容修补随 llvm-sources 分发。维护与复用方法见[脚本说明](../../scripts/README.md#调试器发行资源)。
 
@@ -56,7 +56,7 @@ VS Code 扩展 0.3.0 注册 Scoop debug type 和源码断点。构建／launch �
 
 Windows 的 CodeView／PDB 可以表示源码位置、参数、全局、TLS 和可定位的聚合成员；部分纯计算值与聚合分片显示 unavailable，断点顺序随真实指令布局变化。调试观察使用程序已有存储和 GC 位置，不额外延长对象生命期。
 
-协议、静态值和进程内调试的维护入口见[调试验收说明](../../tooling/vscode-scoop/test/debugger/README.md)，栈诊断用例位于 `tests/fixtures/compiler-correctness/debugging/`。历史验收中的平台范围、macOS 主机 launch 限制、栈快照性能测量和逐轮回归已移到相邻归档 `../scoop-doc-archive/docs/debugging/IMPLEMENTATION.md`，也可从 [Git 历史](https://github.com/scoop-lang/scoop/blob/f93c4b46082def07aa51103567e2d6a2ea0978fc/docs/debugging/IMPLEMENTATION.md)查阅。
+协议、静态值和进程内调试的维护入口见[调试验收说明](https://github.com/scoop-lang/scoop-vscode-extension/blob/main/test/debugger/README.md)，栈诊断用例位于 `tests/fixtures/compiler-correctness/debugging/`。历史验收中的平台范围、macOS 主机 launch 限制、栈快照性能测量和逐轮回归已移到相邻归档 `../scoop-doc-archive/docs/debugging/IMPLEMENTATION.md`，也可从 [Git 历史](https://github.com/scoop-lang/scoop/blob/f93c4b46082def07aa51103567e2d6a2ea0978fc/docs/debugging/IMPLEMENTATION.md)查阅。
 
 ## 后续范围
 

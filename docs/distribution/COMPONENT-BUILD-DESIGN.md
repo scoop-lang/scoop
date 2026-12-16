@@ -3,7 +3,7 @@
 本文记录 schema 2 的历史构建过程。本轮 schema 3 的组件边界和当前命令见[发布设计](DESIGN.md)与[构建脚本说明](../../scripts/README.md#独立构建与打包发行组件)。
 
 
-本文对应现行 schema 2 的构建流程。四库 target、宿主与 tooling 的新边界及 50 个 Cone 的发布批次见[发布组件设计](DESIGN.md#2026-12-发布组件与标准库迁移)和[迁移清单](REGISTRY-MIGRATION.md)。
+本文记录历史 schema 2 的构建流程，扩展已迁出，当前发行只含宿主与目标包。现行组件边界及 50 个 Cone 的发布批次见[发布组件设计](DESIGN.md#2026-12-发布组件与标准库迁移)和[迁移清单](REGISTRY-MIGRATION.md)。
 
 2026-12-02 · 构建与发行设计。脚本用法与 schema 2 分别见[维护脚本说明](../../scripts/README.md)与[发行索引](MANIFEST.md)。
 

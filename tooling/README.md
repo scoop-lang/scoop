@@ -10,7 +10,7 @@ Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 
 
 `scoop-programming/` 包含 `SKILL.md`、`agents/openai.yaml` 和按需阅读的 `references/`，用于编写、修改、调试和测试 Scoop 程序，不用于同名 Windows 包管理器。内容覆盖示例查询与文件还原、语言差异、库 API 查找、Cone 依赖、格式化、检查、构建、测试及运行；完整示例仍由配套 `scoop example` 提供，不在 skill 中另存副本。
 
-`scripts/package_toolchain.py` 将整个目录复制到 dist 工具包内的 `tooling/scoop-programming/`，组件清单以 `programming_skill` 记录相对路径。构建及安装包不自动安装或注册 skill，不修改 AI 工具的配置；使用者可向 AI 提供 `SKILL.md`，或按所用工具的方式自行添加整个目录，保留相对引用。
+skill 独立于发行版维护。可向 AI 提供 `SKILL.md`，或按所用工具的方式添加整个目录，保留相对引用。
 
 维护 skill 时同步核对当前 CLI 帮助、示例和库声明，在临时工作目录用配套工具实际编译、运行涉及的写法。修改 Python 后先按 [scripts 说明](../scripts/README.md) 执行格式化与 lint。
 
@@ -28,14 +28,7 @@ Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 
 
 终端和 AI Agent 可用 [`scoop-lsp query`](../docs/language-service/CLI.md) 查询当前项目的类型、补全、签名、定义、引用与诊断；`code-actions` 返回可审阅的语法/import 编辑。它们复用同一 LSP 服务器并支持 JSON；编辑应用前须确认查询正文未变。
 
-本目录提供独立的 Tree-sitter 语法包和 VS Code 扩展。语法以
-[语言规范](../docs/specs/SCOOP-SPEC.md)为准，并使用编译器已有源码和专门的编辑器
-fixture 检查两者的一致性。
-- `tree-sitter-scoop/`：grammar、生成的 C parser，以及 `highlights.scm`、
-  `folds.scm`、`indents.scm`。可以供其他 Tree-sitter 编辑器独立使用。
-- `vscode-scoop/`：使用 `web-tree-sitter` 和打包的 WASM，在本地扩展宿主中解析
-  `.scoop` 文档，提供高亮、折叠和缩进；通过 `vscode-languageclient` 启动
-  `scoop-lsp --stdio`，接入编译器语言服务。
+[Tree-sitter 语法包](tree-sitter-scoop/README.md) 提供 Scoop grammar、高亮、折叠与缩进查询，按[语言规范](../docs/specs/SCOOP-SPEC.md)维护。[VS Code 扩展](https://github.com/scoop-lang/scoop-vscode-extension) 在独立仓库开发、测试和发布。宿主工具链自带 `scoop-lsp`、`scoop-lldb-dap` 和 [LLDB 格式化器](lldb/scoop_lldb.py)。
 
 ## 功能约定
 
@@ -46,16 +39,9 @@ fixture 检查两者的一致性。
 
 高亮查询覆盖声明、类型、参数、成员访问、关键字、运算符、字面量、注解和注释。
 普通字符串中的 `$` 保持文本；只有 f-string 中的 `${...}` 解析成表达式。
-VS Code 将这些语法分类映射到标准 semantic token 类型及主题 scope，使用者可以
-沿用现有配色主题。
 
 折叠来自实际的块、列表、跨行字符串和块注释；相邻 import 与行注释可以折叠。
 缩进查询标出增加缩进的语法结构、闭合分隔符和需要保持原样的字符串／注释文本。
-VS Code 支持输入换行及闭合分隔符时调整缩进，也支持对文档或选区重新缩进。
-重新缩进只改行首空白，保留表达式排版及字符串、注释内部的内容。
-
-VS Code 的 offset 和 Tree-sitter Web binding 都使用 UTF-16 code unit。文档更新先
-对旧树应用编辑，再增量解析新文本；文档关闭及扩展停用时释放 tree、parser 和 query。
 
 ## 开发
 
@@ -63,11 +49,7 @@ VS Code 的 offset 和 Tree-sitter Web binding 都使用 UTF-16 code unit。文�
 使用 WASI SDK 和 Binaryen，首次构建会自动下载配套版本；也可以用
 `TREE_SITTER_WASI_SDK_PATH`、`TREE_SITTER_BINARYEN_PATH` 选择本机安装的工具链。
 Tree-sitter CLI、Web runtime 和其他 npm 工具由 lockfile 固定。
-安装脚本由本目录的 `.npmrc` 按具体版本允许，用于安装 Tree-sitter CLI、esbuild
-和 vsce 的原生工具。更新这些依赖时同步调整对应版本，并用
-`npm install-scripts ls` 核对。语言客户端和 vsce 仍依赖 minimatch 10.x，
-根 `package.json` 通过 `overrides` 统一使用修复已知漏洞的 11.0.10。
-生成的 C parser、节点描述、WASM 和 VSIX 均为构建产物，不纳入版本控制。
+`.npmrc` 允许安装固定版本的 Tree-sitter CLI。生成的 C parser、节点描述和 WASM 均为构建产物。
 
 ```sh
 cd tooling
@@ -76,15 +58,4 @@ npm run format
 npm run lint
 npm run build
 npm test
-npm run test:vscode
-npm run package
 ```
-
-最终 VSIX 位于 `vscode-scoop/`。扩展安装与调试说明见
-[扩展 README](vscode-scoop/README.md)。安装 VSIX 后使用扩展不需要 Node.js、
-WASI SDK 或外部 Tree-sitter 服务。语义功能需要 `scoop-lsp` 和已准备的 sysroot；
-默认发现 `~/.scoop/bin/scoop-lsp`，配置和测试准备见扩展 README。
-
-发行中的共享扩展由 `python3 scripts/build_tools.py` 按 npm lockfile 构建。运行
-`python3 scripts/package_component.py tooling` 将 VSIX 与编程 skill 装入同一份跨宿主归档。
-安装后的 VSIX 位于工具链根目录的 `tooling/`，宿主提供配套的 LSP 和调试器。

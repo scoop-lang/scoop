@@ -56,33 +56,6 @@ jobs:
           ]}))
           PY
 
-  shared:
-    needs: version
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.version.outputs.revision }}
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: tooling/package-lock.json
-      - name: Package the shared programming skill and VSIX
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-          REVISION: ${{ needs.version.outputs.revision }}
-        run: python3 scripts/package_toolchain.py --scope shared --version "$VERSION" --revision "$REVISION"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: scoop-release-tooling
-          path: |
-            tmp/dist/scoop-${{ needs.version.outputs.version }}/scoop-${{ needs.version.outputs.version }}-tooling.tar.xz
-            tmp/dist/scoop-${{ needs.version.outputs.version }}/manifest-tooling.toml
-          compression-level: 0
-          if-no-files-found: error
-
   package:
     needs: version
     strategy:
@@ -266,7 +239,7 @@ jobs:
           if-no-files-found: error
 
   smoke:
-    needs: [version, shared, package]
+    needs: [version, package]
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.version.outputs.matrix) }}
@@ -289,10 +262,6 @@ jobs:
       - name: Install the musl compiler driver and runtime for Linux probes
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - uses: actions/download-artifact@v8
-        with:
-          name: scoop-release-tooling
-          path: packages
       - uses: actions/download-artifact@v8
         with:
           name: scoop-release-${{ matrix.host }}

@@ -1,6 +1,6 @@
 # 使用配套库与 API
 
-先查询 `scoop example --search "关键词"`，读取相关主题，再扩展到当前版本的真实 API。不要仅因教程没有相应主题就认为某个库不存在。
+通过包目录发现依赖，通过所选版本的声明确认 API。用 `scoop example --search "关键词"` 补充示例和运行条件。
 
 读取 UTF-8 编码的单个字节可用 `text.getUtf8ByteAt(i)`，其中 `0L <= i < text.byteLength`。例如 `"雪".getUtf8ByteAt(1L).toUByte()` 返回 `155u` 的八位值。遍历 Unicode 标量使用 `for (ch in text)`。
 
@@ -12,17 +12,41 @@
 
 ## 查找顺序
 
-1. 工具链随附 core 和 test 的文档。查询 std、platform 等 registry 库时，先从依赖该库的项目运行 `scoop doc . --output-dir ./api-docs`，查询时传 `--docs ./api-docs`。用 `scoop api search "Option orElse"` 等命令按名称、库、receiver 与说明查找，再用 `scoop api show orElse --cone scoop.std` 读取全部重载。`--format json` 保留 signature、receiver、属性 getter/setter 可见性、documentation、source 和 imports；从 imports 的 coordinate 声明依赖，从 path 取得实际导入路径。关键字或含空格的名称使用反引号。
-2. 默认查询安装根的宿主默认目标；应用选择其他目标时传 `--target`。自己的文档用 `scoop doc . --output-dir ./api-docs` 显式生成，再传 `--docs ./api-docs` 查询。文档缺失时工具会报告读取错误；不要把它解释为 API 不存在，也不要通过查询隐式重建工具链。
-3. `<SYSROOT>/docs/index.html` 是离线页面入口，选择实际目标；库源码中的 `examples/README.md` 和库根 README 提供完整用法及运行条件。
-4. 对未记录的行为、默认值正文或尚不确定的组合，用 `rg` 在该库的源码和测试定位实际声明。例如 `rg -n 'fun decodeFromString|fun encodeToString' <base-checkout>/src/scoop.json`。查找 package、可见性、泛型条件、默认参数和 suspend 标记。文档的 `…` 表示省略默认表达式，不能当作实际值。
-5. API 文档不代表库已进入当前项目。核对 Cone 的准确坐标，声明直接使用的库并添加 import；源码依赖使用项目指定版本。文档里没有的说明保持未知，不依据名称猜测资源责任或异常。
+1. 检查 core、项目的直接依赖、`Cone.lock` 和已有源码。用 `scoop api search` 查随附的 core/test 声明，用项目生成的文档查其他已有依赖。示例主题可补充用法。
+2. 缺少库时用 `scoop pm search`。分别试用途、技术名称、中文和英文关键词，例如 `scoop pm search 数据库`、`scoop pm search sqlite`、`scoop pm search "http client"`。多个词须同时命中。用 `--category database` 和 `--target aarch64-apple-darwin` 缩小范围。结果少时去掉筛选或单独搜每个词，旧包可能没有关键词。
+3. 从返回的 `packages` 选取 `kind = library` 的候选，复制其 `coordinate` 给 `scoop pm info`。看 `metadata` 中的说明、文档与许可证，检查 `package.versions` 中每个版本的撤回状态和适用平台。跨目标项目逐一核对。平台信息只描述该版本自己的声明，实际依赖选择以 PM 求解和项目锁为准。
+4. 用 `scoop pm add` 将确认过的包、版本要求和来源加入目标 Cone。编写调用前运行 `scoop doc . --output-dir target/docs`，包含项目依赖，保留默认的依赖文档生成。工具链安装根不提供所有第三方库源码。用 `scoop api --docs target/docs search` 查名称，再用 `show` 读重载、类型与说明。跨目标时在 doc 生成阶段选择应用的 `--target`。
+5. 查询加 `--format json` 可读取 signature、receiver、可见性、documentation、source 和 imports。按 imports 的 coordinate 核实直接依赖，按 path 确定实际导入名称。关键字或含空格的名称要用反引号。文档里的 `…` 省略了默认表达式。文档未记录的行为可从同版源码、测试或最小实验确认。随后实现调用，构建并运行相关测试。
+
+下例在本机 registry 已发布 `scoop:scoop.json:0.1.0`，应用根中有可编译的 `Cone.toml` 和入口。使用其他 registry 时按查询结果替换来源、坐标和版本。
+
+```sh
+scoop pm search json --registry local --json
+scoop pm info scoop:scoop.json --registry local --json
+scoop pm add scoop:scoop.json --version '=0.1.0' --registry local
+scoop doc . --output-dir target/docs
+scoop api --docs target/docs search Json.parse
+scoop api --docs target/docs show scoop.json.Json.parse
+```
+
+该版本的声明为 `public fun parse(text: String): JsonValue`。按声明文档导入 `scoop.json.Json`，在当前应用的 package 声明后编写调用。
+
+```scoop
+import scoop.json.Json
+
+fun main() {
+    val value = Json.parse("{\"name\":\"Scoop\"}")
+    println(value["name"]!!.asString())
+}
+```
+
+执行 `scoop run . --release --frozen` 输出 `Scoop`。这个示例中输入固定，实际应用须处理缺少字段、类型不匹配及解析错误。若 doc 或 api 失败，先检查项目、目标、依赖解析和站点下的 `api/index.json`。文档缺失不能用来判断 API 是否存在。
 
 编辑器已有 Scoop LSP 时，利用诊断、补全、签名、跳转定义、引用和重命名核对项目语义。LSP 不代替正式 CLI 构建／测试，也不负责安装工具链。
 
 ## 按需求找库
 
-下面是配套库的查找入口，不是固定 API 清单；以当前安装根实际文件为准。
+下表提供部分配套库的使用线索。实际可用版本和更多第三方库通过 registry 查询，API 以匹配目标的真实声明为准。
 
 | 需求                                                   | Cone 与材料                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

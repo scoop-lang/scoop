@@ -7,6 +7,7 @@ use scoop_protocol::HostPathCarrier;
 use scoop_protocol::package::{PACKAGE_PROTOCOL_VERSION, PackageMemberV1, PackageMembersV1};
 
 mod deps;
+mod discovery;
 mod edit;
 mod metadata;
 mod package;
@@ -38,6 +39,10 @@ enum Command {
     },
     /// List local members and expanded source selections without resolving dependencies.
     Members(LocalMembersArgs),
+    /// Search a static registry locally, or list available packages without keywords.
+    Search(discovery::Search),
+    /// Show a registry package, available versions and the selected version's details.
+    Info(discovery::Info),
     /// Add or replace one dependency declaration without resolving or fetching.
     Add(edit::AddArgs),
     /// Remove one dependency declaration without updating Cone.lock.
@@ -60,6 +65,8 @@ enum Command {
     Registry(registry::RegistryArgs),
     /// Create source and per-target static archives for publication.
     Package(package::PackageArgs),
+    /// Package selected Cones and publish their versions to the local registry.
+    Publish(package::PublishArgs),
     /// Bind installed library sources to dependencies already resolved by the application.
     #[command(hide = true)]
     BindLibrary {
@@ -132,6 +139,8 @@ fn execute(cli: Cli, machine: bool) -> PmResult<()> {
         Command::New { workspace } => create_workspace(&workspace),
         Command::Members(args) => members(args),
         Command::Add(args) => edit::add(args),
+        Command::Search(args) => discovery::search(args),
+        Command::Info(args) => discovery::info(args),
         Command::Remove(args) => edit::remove(args),
         Command::Deps(args) => deps::execute(args),
         Command::LockedPurposes(args) => deps::locked_purposes(args),
@@ -142,6 +151,7 @@ fn execute(cli: Cli, machine: bool) -> PmResult<()> {
         Command::Prepare => prepare(),
         Command::Registry(args) => registry::execute(args),
         Command::Package(args) => package::execute(args),
+        Command::Publish(args) => package::publish(args),
         Command::BindLibrary {
             directory,
             coordinate,

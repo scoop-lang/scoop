@@ -67,9 +67,14 @@ impl PreparedRecord {
             .as_deref()
             .map(host)
             .transpose()?;
-        let key = serde_json::to_vec(&(scoop_toolchain::VERSION, request, configuration)).map_err(
-            |error| PmError::new(scoop_source::DiagnosticCode::ICE2201, error.to_string()),
-        )?;
+        let local_registry = cache.local_registry().ok().map(host).transpose()?;
+        let key = serde_json::to_vec(&(
+            scoop_toolchain::VERSION,
+            request,
+            configuration,
+            local_registry,
+        ))
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::ICE2201, error.to_string()))?;
         let stem = cache
             .root()
             .join("records/prepared-v2")

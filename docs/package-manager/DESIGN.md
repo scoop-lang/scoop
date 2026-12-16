@@ -1,6 +1,6 @@
 # Scoop 包管理设计与实施步骤
 
-普通版本依赖依次采用 Cone、workspace、用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。只有 `scoop:scoop.core`、`scoop:scoop.std`、`scoop:scoop.test`、`scoop:scoop.platform` 的裸版本使用所选目标的预编译系统库。发布器将其他依赖的 registry URL 展开到发布清单与索引。
+普通版本依赖依次采用 Cone、workspace、用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。裸版本依赖优先使用匹配的预编译产物。指定 `registry = "local"` 可直接消费用户目录中的格式 2 仓库。
 
 
 M63 完成了 workspace、版本求解和构建工具接入。2026-12-09 的扩展支持按消费 triple 发布、锁定和取得静态库。独立的 `scoop-pm` 处理依赖来源、求解、`Cone.lock`、源码打包和本地索引维护。`scoop` 按 PM 交付的精确图调度构建和链接，`scoopc` 编译单个 Cone。[包管理规范](../specs/SCOOP-PACKAGE-SPEC.md) · [实施记录](PROGRESS.md)
@@ -47,7 +47,7 @@ flowchart TD
 | 本地修改远端依赖 | 只允许根 overrides 一致替换来源，仍满足原版本要求 |
 | 测试 | 测试根自己的闭包；普通生产请求不解析测试 deps，不连带下载或失效 |
 | 尚未发布 | 一次性更新现有清单和协议，不维护旧字段和新语义的并行路径 |
-| 发布范围 | 本轮交付静态索引读取、源码下载与构建消费；源码打包、索引维护和 publish 流程留至下一阶段 |
+| 发布范围 | PM 提供静态索引读取、源码打包、索引维护和本地发布。主驱动安装用户工具。远端上传沿用独立维护工具 |
 
 最容易遗漏的两点是“多个解析闭包中的同一个 Cone”及“.slib 已固定的依赖”。前者可能需要以不同上游版本分别编译，不能跨根仅用 ConeIdentity 去重；后者即使版本范围兼容，也不能修改 lock 后继续冒用已绑定其他依赖的旧二进制。两者都复用现有实际依赖结果参与构建键的原则，不修改实体 ID。
 
@@ -132,7 +132,7 @@ PM 在通过索引缓存与离线判断后，按 registry 地址报告一次更�
 
 | 位置 | 预期变更 |
 | --- | --- |
-| `compiler/pm/`（新 crate，binary `scoop-pm`） | workspace、要求求解、来源获取、lock、prepare 与本地清单工具；源码打包和静态 registry 维护在下一阶段加入；内部按当前职责拆模块，不建立 source 插件层 |
+| `compiler/pm/`（新 crate，binary `scoop-pm`） | workspace、要求求解、来源获取、lock、prepare、本地清单编辑、源码打包和静态 registry 维护 |
 | `compiler/manifest/` | 解析原始 TOML、版本要求和 workspace 字段；提供展开后单 Cone 数据；保留原位置、生产/测试分离、native/源码清单规则 |
 | `compiler/protocol/` | PM 请求/响应和已展开单 Cone 输入的纯数据合同；复用 host path/诊断载体，不引入网络或 solver 依赖 |
 | `compiler/scoop/` | `pm` 转发、prepare 调用、精确图接入、多根调度与输出；移走普通 manifest 路径的来源/版本发现 |
@@ -146,7 +146,7 @@ PM 的 library 入口供自身命令与单元测试使用；构建 driver 通过
 
 ## 5. 实施步骤与完成条件
 
-每步都更新实际进度；设计完成不等于实现完成。M63 本轮完成第一至第六步中的消费与工具/发行工作，第五步的发布工具留至下一阶段。中间步骤只接入已实现的来源，不能将未支持分支以空实现发布为完成。
+M63 完成第一至第六步中的消费、工具和发行工作。后续扩展在第五步补齐发布工具。
 
 ### 第一步：数据边界与独立程序
 
@@ -180,11 +180,15 @@ PM 的 library 入口供自身命令与单元测试使用；构建 driver 通过
 
 ### 第五步：静态 registry 消费
 
+包发现使用独立的[静态目录与详情](REGISTRY-V1.md#7-浏览页面与包发现)。只有 search 和 info 消费发现目录，依赖求解仍按需获取单包索引。
+
 M63 首先确定了 config、每包 JSON 索引、源码归档与 URL 解析合同，完成候选读取、选中归档获取、首次下载校验、撤回状态和共享源码缓存。格式 2 在此基础上增加了版本目标范围与每个 triple 的归档记录。服务器只需普通 GET 文件读取；不要求数据库、查询 API 或服务端版本求解。协议借鉴 [Cargo index](https://doc.rust-lang.org/cargo/reference/registry-index.html) 将候选依赖与归档位置/校验和分开的方式，采用每包一个 JSON 文档，具体合同见包管理规范第 8 节。
 
 验收：普通静态 HTTP 服务提供有传递依赖的包，真实消费、锁定、离线构建和更新；索引求解不下载全部候选源码。两个项目先后及并发消费同版本共用一次成功下载/解包，不同 registry 同名版本保持分离；撤回不破坏旧 lock；坏归档/metadata 不发布结果，同版本不能覆盖。源码和工具保持存在。
 
 2026-12-09 已实现 package/list/check、发布清单转换、本地 registry 维护，以及 §2.1 的目标筛选、锁定和获取。实施顺序与每阶段的验收条件见 [registry 实施计划](REGISTRY-V1.md#8-实施顺序与验收)。
+
+`scoop pm publish --registry local` 从同一份打包计划写入本机归档与索引。`scoop install` 通过 PM 选择一个 executable，按普通宿主 release 构建，然后更新 `SCOOP_HOME` 中的入口。按坐标安装时，PM 将工具作为独立根，使用包缓存内的 lock。详见[本地发布与工具安装](../specs/SCOOP-PACKAGE-SPEC.md#92-发布到本机仓库)。
 
 ### 第六步：工具统一、发行与正式验收
 
@@ -203,7 +207,7 @@ M63 首先确定了 config、每包 JSON 索引、源码归档与 URL 解析合�
 | 构建边界 | prepare 请求/响应格式、配套工具失败 | 无 lock 的 build/run 自动 prepare → 生成 lock → 编译/链接/运行；PM 失败不启动编译，两个闭包的实际依赖绑定 |
 | 生产/测试 | 只启用根测试依赖、正确源码角色 | 普通构建不下载测试包，测试配置修改不失效生产结果 |
 | 产物与缓存 | 精确 prebuilt 约束、实际输入更新 | 旧 slib 不能重绑定；未变化不重复读取摘要/探测/复制 |
-| 发布与随包静态库（下一阶段） | 清单展开、目标范围、每目标的文件绑定和归档选择 | 在静态 HTTP 服务记录实际 GET，以传递依赖完成链接和运行，验证不同 triple 各自锁定和复用 |
+| 发布与随包静态库 | 清单展开、目标范围、每目标的文件绑定和归档选择 | 在静态 HTTP 服务记录实际 GET，以传递依赖完成链接和运行，验证不同 triple 各自锁定和复用 |
 | 工具与发行 | members/deps/metadata 输出与诊断 | LSP 缺 lock 时自动 resolve、已有 lock 时离线读取，doc 多根、分发含 PM，single-file/link 不依赖 PM |
 
 验证以真实调用次数、输出与结果为证据；不删除/移走源码、工具或原产物要求缓存仍可用。不新增 GC stress 或与包管理无关的语言组合测试。原始日志放仓库外，后续验收记录仅保存范围、结论和必要限制。

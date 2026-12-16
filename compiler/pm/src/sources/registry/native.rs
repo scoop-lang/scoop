@@ -33,7 +33,7 @@ pub(crate) fn fetch_native(
     {
         None
     } else {
-        if offline {
+        if offline && !registry.is_local() {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2112,
                 format!("native archive for {coordinate} / {target} is not cached"),
@@ -49,7 +49,8 @@ pub(crate) fn fetch_native(
             client,
             coordinate,
             Some(target),
-            &archive_url(registry, &archive.archive)?,
+            registry,
+            &archive.archive,
             file.path(),
             &archive.sha256,
         )?;

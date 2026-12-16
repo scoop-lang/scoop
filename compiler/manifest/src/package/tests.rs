@@ -328,3 +328,51 @@ fn static_files_cover_exactly_the_active_supported_targets() {
     assert!(error.to_string().contains("conflicting"), "{error}");
     assert!(error.span().is_some());
 }
+
+#[test]
+fn structured_display_metadata_and_invalid_declarations() {
+    let input = format!(
+        "{CONE}{}",
+        r##"
+description = "SQLite 数据库"
+categories = ["database", "storage"]
+keywords = ["SQLite", "本地存储", "Δοκιμή"]
+authors = [{ name = "Alice", email = "a@example.org" }, { name = "Team", url = "https://example.org" }]
+long-description = """# Header
+More **text**"""
+documentation = "https://example.org/docs"
+homepage = {workspace=true}
+"##
+    );
+    let metadata = parse(&input).unwrap().cone.unwrap().metadata;
+    assert_eq!(metadata.values.authors.unwrap()[1].name, "Team");
+    assert_eq!(metadata.values.categories, ["database", "storage"]);
+    assert_eq!(metadata.values.keywords[2], "Δοκιμή");
+    assert!(metadata.values.text["long-description"].contains("**text**"));
+    assert_eq!(
+        &input[metadata.inherited["homepage"].clone()],
+        "{workspace=true}"
+    );
+    for field in [
+        "description=' '",
+        "keywords='db'",
+        "keywords=[' ']",
+        "categories=[3]",
+        "authors=['Person']",
+        "authors=[{email='a@example.org'}]",
+        "authors=[{name=' '}]",
+        "authors=[{name='Team', url='file:///me'}]",
+        "authors=[{name='Alex',email='bad'}]",
+        "authors=[{name='Alex',extra=true}]",
+        "documentation='invalid'",
+        "homepage=3",
+        "long-description={workspace=true}",
+        "description=\"\"\"line\nbreak\"\"\"",
+        "categories={workspace=true}",
+        "repository='not a URL'",
+    ] {
+        let err = parse(&format!("{CONE}{field}")).unwrap_err();
+        assert!(err.span().is_some(), "{field}");
+    }
+    assert!(parse("schema=1\n[workspace.cone]\nkeywords=['bad']").is_err());
+}

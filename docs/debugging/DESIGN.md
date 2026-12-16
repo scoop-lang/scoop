@@ -41,7 +41,7 @@ Windows target、COFF、调用 ABI、runtime、GC / EH 与链接支持由 [Windo
 | generated-C | canonical flags 显式选择 NoDebugInformation，实际传入 -g0；另有禁用 unwind tables 的现有设置 | [flags.rs](../../compiler/lir/src/c_bridge_toolchain/flags.rs)、[command.rs](../../compiler/toolchain/src/c_bridge_invocation/command.rs) |
 | map 与 strip | debug 默认保留符号并生成 map；Darwin release 使用 -x -S，ELF 使用 --strip-all | [executable.rs](../../compiler/scoop/src/build/executable.rs)、[darwin.rs](../../compiler/linker/src/link/darwin.rs)、[elf.rs](../../compiler/linker/src/link/elf.rs) |
 | 结果管理 | map 已有缓存键、结果路径与发布通路，但 OutputLocation.publish 通过文件复制发布，不能直接发布 dSYM 目录包 | [key.rs](../../compiler/scoop/src/build/executable/key.rs)、[record.rs](../../compiler/scoop/src/build/executable/record.rs)、[materialize.rs](../../compiler/scoop/src/materialize.rs) |
-| 编辑器 | VS Code 扩展已有 LSP、语法和格式化贡献，没有 breakpoints / debuggers 贡献或调试启动配置 | [package.json](../../tooling/vscode-scoop/package.json) |
+| 编辑器 | VS Code 扩展已有 LSP、语法和格式化贡献，没有 breakpoints / debuggers 贡献或调试启动配置 | [package.json](https://github.com/scoop-lang/scoop-vscode-extension/blob/main/package.json) |
 | 性能消费方 | 原先依赖 map 地址映射；本轮已迁移到 executable、独立 DWARF 与精确 linkage name | [symbolize.py](../../tests/benchmarks/symbolize.py)、[dwarf_symbols.py](../../tests/benchmarks/dwarf_symbols.py)、[PROFILING.md](../../tests/benchmarks/PROFILING.md) |
 
 实施前的[实现规范 2.8](../specs/SCOOP-IMPL-SPEC.md) 规定 map 不生成 DWARF，且 Darwin 在 linker 内 strip、签名后不再改程序。本轮已先行修订对应合同，独立调试文件的现行规则见 2.22。
@@ -422,7 +422,7 @@ llvm-symbolizer 是显式性能分析工具的依赖，不成为普通程序运�
 
 请求与缓存涉及 compiler/protocol、compiler/driver、compiler/scoop；前端来源涉及 compiler/hir 与 hir-lower；变换数据涉及 mir / mir-lower、lir / lir-lower；标准元数据发射集中在 compiler/codegen 的独立调试模块；平台工具配置归 compiler/toolchain，生成与发布归 compiler/linker 和现有输出通路。
 
-编辑器代码位于 tooling/vscode-scoop，formatter 放入其明确的调试资源目录。scoop-lsp 保持语言服务职责，不成为 debugger 代理。
+编辑器代码由[独立扩展仓库](https://github.com/scoop-lang/scoop-vscode-extension)维护，命令行调试器使用 `tooling/lldb/scoop_lldb.py`。scoop-lsp 保持语言服务职责，不成为 debugger 代理。
 
 ## 13. 验收与成本观察
 

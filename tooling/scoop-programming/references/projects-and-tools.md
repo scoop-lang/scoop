@@ -25,6 +25,22 @@ scoop pm new --workspace my-workspace
 
 可执行入口是一个顶层、非泛型、非 suspend 的 `main`，参数为无参数或单个 `Array<String>`，返回 Unit 或 Int。**`args[0L]` 是程序启动路径，用户参数从 `args[1L]` 开始**，不同于 Kotlin／Java；无用户参数时仍有第 0 项。`cli/options` 的 `parseCommandLine(args)` 接受这份完整 argv。返回 Int 可指定退出码。
 
+## 搜索包和查看详情
+
+```sh
+scoop pm search
+scoop pm search "http client" --json
+scoop pm search --category database
+scoop pm search sqlite --target aarch64-apple-darwin
+scoop pm search 数据库 --offline
+scoop pm search sqlite --refresh
+```
+
+- 无需项目即可运行。显式 `--registry local` 或 `--registry <URL>` 优先，缺省依次取项目、用户配置和官方 registry。包缓存可用 `--package-cache-dir` 或 `SCOOP_PACKAGE_CACHE_DIR` 指定。
+- 对候选运行 `scoop pm info group:name`，也能用 `scoop pm info group:name:version --json` 查精确版本。搜索和无版本详情默认选择未撤回的最高稳定版，其次选预发布版。搜索指定平台后可能选到不同版本，查详情时带上实际选中的版本。两条命令都不会安装依赖或改项目文件。
+- JSON 中检查 `index.status` 和 `index.stale`，详情另有 `detail`。HTTP 响应决定缓存有效期，`--refresh` 主动检查，`--offline` 只用本机已有的文件。遇到 `fallback` 或过期快照时，说明结果可能滞后。离线详情需要曾经获取过对应版本的详情文件。发生读取错误时先排查 registry 配置和连通性，不能据此认定没有合适的包。
+- 选定版本后用 `scoop pm add group:name --version '=1.2.3'`，按需要显式指定同一 `--registry` 和成员 `-p group:name`。该命令编辑依赖声明。用包含依赖的 `scoop doc . --output-dir target/docs` 及 `scoop api --docs target/docs` [核对 API 和导入路径](libraries.md#查找顺序)。最后运行构建和相关测试。
+
 ## 声明依赖与 package
 
 单文件的额外依赖写在首个语言 token 之前：
@@ -68,6 +84,8 @@ workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录�
 
 格式 2 的 registry 每个版本共享一份源码，随包静态库按 triple 分开。运行 `scoop pm resolve --target <triple>` 可锁定目标原生归档；`scoop pm fetch --target <triple>` 按锁补齐该目标的文件，之后可用 `scoop build --target <triple> --frozen` 离线构建。仅运行 check、doc 或读取 metadata 时无需下载静态库。
 
+发布前在 `[cone]` 写单行 `description`、字符串数组 `categories` 和 `keywords`，可用多种语言。详细说明默认取包内 README.md，也可用 `readme` 指定文件或用 Markdown 的 `long-description` 覆盖详情介绍。`authors = [{ name = "Example Team", url = "https://example.org" }]` 可列出多个作者和组织，支持 email。authors、license、repository、homepage 和 documentation 可从 `[workspace.cone]` 显式继承。发布或撤回版本会自动维护静态搜索目录。
+
 发布库时，先用 `scoop pm package -p group:name --list` 查看共享源码和每个 triple 的归档成员，再用 `scoop pm package -p group:name --check --target <triple>` 构建包内的独立 Cone。将生成的 `target/package/<group>/<name>/<version>.tar.zst` 连同相邻的 `<version>/` 目录交给 `scoop pm registry add --root <静态目录> <源码归档>`。首次创建本地目录使用 `scoop pm registry init --root <静态目录>`。正式 registry 的公开 base 为 `https://registry.scoop-lang.org/`，维护者用 R2 发布命令导入同一份打包输出。
 
 
@@ -87,7 +105,7 @@ Git/GitHub 可指定 branch、tag 或 rev，最终完整 commit 写入 `Cone.loc
 
 首次下载时，`scoop pm resolve`、`fetch`、`update` 和 `scoop build/run/test/check/doc` 会在 stderr 显示 registry、Cone 版本及传输进度。原生归档行会标明 triple。管道和 CI 使用逐行输出，缓存命中时没有下载日志。自动化使用 PM 的 `--json` 或构建命令的 `--message-format json` 可关闭进度。
 
-缺少 lock 时，普通 build/run 自动调用配套 PM 解析并生成。旧格式 1 的 `Cone.lock` 由普通 resolve、update、fetch 或构建按本次请求重建为格式 2，失败时保留原文件；`--locked` 要求已有匹配 lock，`--frozen` 还禁止联网。提交项目的 `Cone.lock`；修改声明后运行 `scoop pm resolve`，显式升级用 `scoop pm update`，获取已有锁定来源用 `scoop pm fetch`。`deps --why group:name` 解释选择原因，`add/remove` 编辑声明后不自动更新 lock。语言服务缺少 lock 时可调用 PM 初始化，之后离线读取依赖 metadata；提示缺少输入时按实际诊断 resolve/fetch，不将整个语言服务流程描述为始终离线。源码打包和 publish 流程尚未提供。
+缺少 lock 时，普通 build/run 自动调用配套 PM 解析并生成。旧格式 1 的 `Cone.lock` 由普通 resolve、update、fetch 或构建按本次请求重建为格式 2，失败时保留原文件；`--locked` 要求已有匹配 lock，`--frozen` 还禁止联网。提交项目的 `Cone.lock`；修改声明后运行 `scoop pm resolve`，显式升级用 `scoop pm update`，获取已有锁定来源用 `scoop pm fetch`。`deps --why group:name` 解释选择原因，`add/remove` 编辑声明后不自动更新 lock。语言服务缺少 lock 时可调用 PM 初始化，之后离线读取依赖 metadata；提示缺少输入时按实际诊断 resolve/fetch，不将整个语言服务流程描述为始终离线。
 
 ### 登记示例和独立测试 Cone
 
@@ -103,6 +121,33 @@ path = "tests-cones/api"
 ```
 
 从父目录执行 `scoop run --example gallery` 运行示例，`scoop test --example gallery` 执行示例自己的测试。`scoop check --test-cone api` 检查独立测试项目的测试源码，`scoop test --test-cones` 运行所有适用于当前目标的登记测试项目。`scoop fmt --examples --check` 检查所选项目各平台的源码格式。已有 workspace 可用 `-p group:name` 指定父成员。各子项目在同一份 `Cone.lock` 中拥有独立记录；普通 `scoop test` 运行当前成员的单元测试。
+
+## 发布到本机仓库与安装工具
+
+在工具项目中执行 `scoop install --path .` 就能试用当前源码。工作区有多个 executable 时加 `-p group:name`。安装按宿主平台编译 release 版本，编译失败时保留上次安装。
+
+要测试按版本分发，可从工作区发布库和工具。以下示例假设工作区包含 `example.lib:greeter` 与 `example.app:report`。
+
+```sh
+scoop pm publish --workspace --registry local
+scoop pm add example.lib:greeter ../consumer --version 0.1.0 --registry local
+scoop install example.app:report --registry local
+scoop install --list
+scoop uninstall example.app:report
+```
+
+- 发布单个 Cone 用 `scoop pm publish --registry local`，指定成员加 `-p group:name`。仓库在 `$SCOOP_HOME/registry`，默认 `~/.scoop/registry`。发布会自动初始化仓库，同一版本不能重复发布。
+- 本地依赖写成 `"example.lib:greeter" = { version = "0.1.0", registry = "local" }`。带版本要求的 path 依赖在本地发布时转为 local，需发布对应版本。裸依赖继续查找工具链与默认 registry。
+- 按坐标安装省略 `--registry` 时使用用户默认 registry。指定 `example.app:report:0.1.0` 选取精确版本，包括显式指定的预发布版。省略版本选宿主可用且未撤回的最高稳定版。离线使用加 `--offline`。
+- 默认只安装名为 Cone name 的程序到 `$SCOOP_HOME/bin`。将该目录加入 `PATH` 后可直接运行。要让同一个可执行程序也可通过 `scoop report` 调用，在它的 `Cone.toml` 中声明两个入口。
+
+```toml
+[tool.install]
+bin = "report"
+subcommand = "report"
+```
+
+给 generator 单独设置 `[tool.install]` 下的 `generator = "example.app.codegen"` 后，使用方可写 `@GenerateWith("example.app.codegen", …)`。编译器依次查找显式 `--generator NAME=PATH`、内置 generator 和 `$SCOOP_HOME/generators`。用户子命令位于 `$SCOOP_HOME/commands`。只安装表中列出的入口，同包重装会移除不再声明的入口。工具链本身由 `scoop-install` 管理。
 
 ## 按目的选择命令
 

@@ -1,3 +1,0 @@
-文件字节
---scoop-body-fixturex
-tail

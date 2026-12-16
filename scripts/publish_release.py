@@ -15,7 +15,7 @@ IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
 def publish(manifest_path, bucket, endpoint_url, *, latest=False):
     manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
     version = manifest["version"]
-    locations = {manifest["tooling"]: "shared"}
+    locations = {}
     for host, entry in manifest["hosts"].items():
         locations[entry["toolchain"]] = host_definition(host)["os"]
     for entry in manifest["targets"].values():

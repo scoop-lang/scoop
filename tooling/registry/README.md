@@ -16,41 +16,59 @@ uv run tooling/registry/publish.py init
 curl --fail https://registry.scoop-lang.org/config.json
 ```
 
-首次初始化只创建格式 2 的 `config.json`。已有配置时检查其格式。公开域名用于读取，`R2_ENDPOINT_URL` 和 `R2_BUCKET` 只交给发布工具。项目可把 `[registry].default` 设为公开 base，或在具体依赖上写明 `registry`。
+首次初始化创建格式 2 的 `config.json` 和空搜索目录。已有配置时检查格式，旧站点按下文重建。公开域名用于读取，`R2_ENDPOINT_URL` 和 `R2_BUCKET` 只交给发布工具。项目可把 `[registry].default` 设为公开 base，或在具体依赖上写明 `registry`。
 
 ## 发布与撤回
 
-以下命令以 `org.example:draw:1.4.0` 为例。作者先用库自身的工作区和目标工具链检查发布内容，然后将同一份打包输出交给维护者。
+作者在 Cone 自己的清单中填写可选的元数据。例如下列字段可写在 `[cone]` 中。
+
+```toml
+description = "跨平台矢量绘图"
+categories = ["graphics"]
+keywords = ["绘图", "vector", "canvas"]
+authors = [{ name = "Example Team", url = "https://example.org" }]
+documentation = "https://example.org/draw"
+license = "MIT"
+```
+
+详情默认读包内 README.md。可用 `readme` 指定其他文件，或用 `long-description` 单独提供 Markdown。作者只需维护发布清单与库文档。作者、许可证和项目链接可从 workspace 继承。[清单字段](../../docs/specs/SCOOP-PACKAGE-SPEC.md#21-cone-声明)
+
+以下命令以 `org.example:draw:1.4.0` 为例。作者先在库的工作区检查发布内容，然后将同一批产物交给维护者。保留 `<group>/<name>/<version>.tar.zst` 和相邻的 `<version>/<triple>.tar.zst`。
 
 ```sh
 scoop pm package -p org.example:draw --list
 scoop pm package -p org.example:draw --check --target aarch64-apple-ios-sim
-```
-
-维护者在打包输出中保留 `<group>/<name>/<version>.tar.zst` 和相邻的 `<version>/<triple>.tar.zst`。将路径换成实际输出位置。
-
-```sh
 uv run tooling/registry/publish.py add target/package/org.example/draw/1.4.0.tar.zst
-uv run tooling/registry/publish.py site
 ```
 
-`add` 从桶中读取当前包索引，用 `scoop-pm registry add` 检查实际归档。先上传共享源码及所有目标归档，再更新 `packages/org.example/draw.json`。重复版本报错。某次上传或并发更新失败时，使用同一批本地归档重跑。若索引已经写入、响应途中断开，重试会报告版本已存在，可从公开索引核对归档摘要。工具复用字节相同的未引用对象，遇到不同字节会报告对象键。索引条件更新保留其他维护者已经发布的版本及撤回状态。[R2 对象条件写入](https://developers.cloudflare.com/r2/api/s3/api/#object-level-operations)
+`add` 使用 `scoop-pm registry add` 检查归档，按以下顺序写入。
+
+1. 共享源码归档和所有目标归档。
+2. 从归档内已展开的独立清单生成的 `metadata/org.example/draw/1.4.0.json`。
+3. 包的稀疏索引 `packages/org.example/draw.json`。
+4. 合并到 `packages.json` 的单个包条目，保留其他包和网站的图标、颜色、分类及旧简介回退。
 
 ```sh
 uv run tooling/registry/publish.py yank org.example:draw:1.4.0
 uv run tooling/registry/publish.py unyank org.example:draw:1.4.0
-uv run tooling/registry/publish.py site
 ```
 
-撤回和恢复只改指定包的索引。旧 lock 继续使用原归档。
+撤回和恢复同步更新稀疏索引与搜索目录。旧 lock 可继续使用原归档。日常操作都会自动更新共享目录，无需另跑 `site`。
 
-手动部署的首页可在 `<head>` 中声明 `<meta name="scoop-registry-catalog" content="packages.json">`。只要存在该标记或根目录已有 `packages.json`，`site` 就保留首页，按 `packages/<group>/<name>.json` 的实际对象键生成[包目录](../../docs/package-manager/REGISTRY-V1.md#7-浏览页面)。两者都没有时，`site` 生成静态 `index.html`。
+归档与版本详情使用仅创建写入。上传中断后使用同一批归档重跑，相同内容可复用，冲突内容必须查明原因。包索引按当前 ETag 写入，冲突时重新执行该操作。目录更新失败会返回错误，已提交的单包索引仍然有效。重跑相同 R2 命令可以补齐目录，已存在的相同发布不会覆盖当前撤回状态。不同包并发或同包在合并期间变化时，目录条件写入冲突会重新读取目录和当前包再合并，连续五次冲突后可重跑。[R2 对象条件写入](https://developers.cloudflare.com/r2/api/s3/api/#object-level-operations)
 
-初次部署时，先让所有发布任务使用新版脚本，再上传带标记的首页并运行 `site`。如已有带说明、分类与图标的 `packages.json`，可在上传首页前先放入桶的根目录。后续新增或移除包时再次运行 `site`。浏览器直接读取单包索引，已有包的版本变化无需重写目录。
+配置、单包索引、静态主页使用 `no-cache`，版本详情与归档使用 `public, max-age=31536000, immutable`。搜索目录使用 `public, max-age=3600, stale-if-error=86400`。自定义域名应透传这些 HTTP 头和 ETag，并允许条件 GET。PM 缓存过期后自动重验证，需要尽快看到新版本时用 `--refresh`。
 
-本地调试时，运行 `python3 tooling/registry/registry_catalog.py <registry-root>` 可从完整的 Registry 目录生成 `packages.json`。
+## 旧站点迁移与故障恢复
 
-自定义域名应让配置、索引和页面遵循对象的 `no-cache` 策略，并允许不可变归档长期缓存。验收正式站点时，对第一批实际发布的版本执行 `scoop pm resolve --target <triple>` 和 `scoop pm fetch --locked --target <triple>`，从新缓存核对选中的源码和目标归档。[消费与锁定规则](../../docs/package-manager/DESIGN.md#21-按目标求解和获取静态库)
+下面的生产步骤只在部署时执行。先在测试桶或完整的本地副本上演练。
+
+1. 备份当前 `packages.json`、页面和对象清单，确认现有 `config.json` 为格式 2。让发布任务统一使用本版 `scoop-pm` 和脚本，切换期间暂停仍会生成旧目录的任务。手工首页可在 head 内保留 `<meta name="scoop-registry-catalog" content="packages.json">`。
+2. 将维护端指向待迁移桶，执行 `uv run tooling/registry/publish.py reindex`。它从真实的 `packages/<group>/<name>.json` 键确定成员，复用现有详情，只为缺详情的历史版本下载共享源码。补齐详情后条件替换目录并设置新的缓存头。不会重发版本、修改稀疏索引和归档或更换首页。若历史归档用了外部 URL，需先从对应源码包在本地生成详情并按相同路径放入桶。中途失败可重跑。
+3. 核对目录的 `schema: 1`、`search: 1`、包数、版本数、原有展示字段和已撤回版本。检查公开域名是否仍缓存旧目录，必要时仅清理 `/packages.json` 的边缘缓存。用 GET 检查 Cache-Control、ETag 及带 If-None-Match 请求的 304。用全新 PM 缓存运行 `scoop pm search --registry <公开地址> --refresh --json`，抽查 `info` 的历史版本、带目标过滤的结果和网页展示，再用已有项目的 `resolve` 和 `fetch --locked` 验证稀疏索引。核对完成后恢复常规发布。
+4. 故障时可先暂停更新，按当前稀疏索引重新生成目录。若必须回退到旧网页目录，先核对本次切换后的并发写入，再用当前 ETag 条件恢复备份和旧缓存头。此时新客户端将明确报告目录需要重建。保留已发布的归档和详情。
+
+本地完整静态目录使用 `scoop pm registry reindex --root <registry-root>`。脚本 `python3 tooling/registry/registry_catalog.py <registry-root>` 调用同一命令。R2 的 `site` 命令附加维护工具生成的静态首页，保留已标记的自定义首页。网站按原来的 `path` 读取单包索引。[浏览页面与包发现](../../docs/package-manager/REGISTRY-V1.md#7-浏览页面与包发现)
 
 ## 本地验收
 

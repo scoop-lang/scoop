@@ -20,9 +20,10 @@ use crate::{
 pub const FORMAT: u32 = 2;
 
 pub(crate) mod archive;
+pub mod discovery;
 mod fetch;
 mod http;
-mod index;
+pub(crate) mod index;
 mod manifest;
 mod native;
 pub(crate) use native::fetch_native;
@@ -99,7 +100,19 @@ pub(crate) fn validate_archive(
     archive: &str,
     digest: &str,
 ) -> Result<(), String> {
-    archive_url(registry, archive).map_err(|error| error.message)?;
+    if registry.is_local() {
+        if archive.contains(['\\', ':', '\0'])
+            || archive
+                .split('/')
+                .any(|part| matches!(part, "" | "." | ".."))
+        {
+            return Err(
+                "local registry archive must be a relative path inside the registry".into(),
+            );
+        }
+    } else {
+        archive_url(registry, archive).map_err(|error| error.message)?;
+    }
     if digest.len() != 64
         || !digest
             .bytes()
@@ -157,7 +170,7 @@ pub(super) fn archive_url(registry: &RegistryUrl, archive: &str) -> PmResult<Str
     Ok(url.into())
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> PmResult<Option<T>> {
+pub(crate) fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> PmResult<Option<T>> {
     let file = match fs::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),

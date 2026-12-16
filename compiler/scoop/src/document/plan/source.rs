@@ -76,6 +76,7 @@ pub(super) fn collect(
                 root: manifest.real_root().to_owned(),
                 readme: manifest
                     .metadata()
+                    .text
                     .get("readme")
                     .map(|path| manifest.real_root().join(path)),
                 sources: selected.iter().cloned().collect(),

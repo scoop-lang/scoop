@@ -68,7 +68,7 @@ pub struct LoadedConeManifest {
     source: String,
     identity: ConeIdentity,
     parsed: ParsedConeManifest,
-    metadata: std::collections::BTreeMap<String, String>,
+    metadata: crate::package::PackageMetadata,
     shared_source: bool,
     static_libraries: std::collections::BTreeMap<String, PathBuf>,
 }
@@ -80,7 +80,7 @@ impl LoadedConeManifest {
         manifest_path: PathBuf,
         source: String,
         parsed: ParsedConeManifest,
-        metadata: std::collections::BTreeMap<String, String>,
+        metadata: crate::package::PackageMetadata,
     ) -> Result<Self, ManifestRootError> {
         let identity = parsed.semantic().coordinate().identity().map_err(|error| {
             ManifestRootError::new(
@@ -101,7 +101,7 @@ impl LoadedConeManifest {
         })
     }
 
-    pub fn metadata(&self) -> &std::collections::BTreeMap<String, String> {
+    pub fn metadata(&self) -> &crate::package::PackageMetadata {
         &self.metadata
     }
 

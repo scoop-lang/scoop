@@ -25,7 +25,7 @@ pub use debug::{DebugFileKind, NativeDebugTools};
 mod cxx;
 mod final_link;
 mod generators;
-pub use generators::{GeneratorPrograms, record_generator_input};
+pub use generators::{GeneratorPrograms, builtin_generator, record_generator_input};
 mod hmos;
 mod linux_c;
 mod linux_target;
@@ -69,8 +69,9 @@ pub use paths::{
     artifact_candidate_path, configured_cache_root, configured_sysroot_root,
     default_profiling_runtime_index, default_runtime_index, development_runtime_root,
     development_workspace_root, host_executable_name, installed_executable, installed_host_tool,
-    profile_map_path, profiling_runtime_archive, shared_commands_root, sysroot_cone_source_paths,
-    sysroot_library_path, target_library_root, versioned_cache_root,
+    profile_map_path, profiling_runtime_archive, scoop_home, shared_commands_root,
+    sysroot_cone_source_paths, sysroot_library_path, target_library_root, valid_tool_name,
+    versioned_cache_root,
 };
 pub use registry::{CToolchainOptions, ResolvedTargetProfile, select_target};
 pub use registry::{execution_error, host_target_triple};

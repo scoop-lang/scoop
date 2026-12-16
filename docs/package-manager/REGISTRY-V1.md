@@ -1,6 +1,6 @@
 # Registry 发布与管理设计
 
-更新于 2026-12-09。PM 和发布工具使用格式 2，增加包版本的目标范围和按 triple 获取的随包静态库。相关进度与用法见[包格式合同](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)、[M63 实施记录](PROGRESS.md)和[R2 发布命令](../../tooling/registry/README.md)。
+更新于 2026-12-17。PM 和发布工具使用格式 2，增加包版本的目标范围和按 triple 获取的随包静态库。相关进度与用法见[包格式合同](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)、[M63 实施记录](PROGRESS.md)和[R2 发布命令](../../tooling/registry/README.md)。
 
 ## 1. 正式 registry 的地址和职责
 
@@ -39,7 +39,7 @@ default = "https://registry.scoop-lang.org/"
 另外有两个现有约束必须反映在设计中：
 
 1. 客户端比较已发布 metadata 时，只有 `yanked` 可以不同；archive URL 也必须保持。新环境使用旧 lock 时仍可能读取旧版本的索引，因此必须同时保留索引记录和归档。
-2. 已有格式 1 拒绝未知字段。新版站点的 `config.json` 使用 `{"format":2}`，每包索引也使用格式 2。作者、维护者、简介等展示信息放在网页数据或维护说明中。
+2. 已有格式 1 拒绝未知字段。新版站点的 `config.json` 使用 `{"format":2}`，每包索引也使用格式 2。展示信息由独立目录与版本详情承载，见 §7。
 
 消费者下载进度见[包管理设计 §2.2](DESIGN.md#22-下载进度与锁文件更新)。服务端可用 Content-Length 提供归档总量，未给长度时 PM 按实际读取量显示速率，无需额外 HEAD 请求或索引字段。源码归档和按 triple 选择的原生归档分别计量。
 
@@ -168,16 +168,27 @@ aarch64-apple-ios-sim = "native/ios-sim/libscoop_skia.a"
 
 ## 4. 本地 registry 管理接口
 
-维护者在本地静态目录运行以下命令。
+开发时可直接发布到用户目录的格式 2 仓库。下例假设工作区包含库 `org.example:util` 与可执行工具 `org.example:lint`。
+
+```sh
+scoop pm publish --workspace --registry local
+scoop install org.example:lint --registry local
+scoop pm add org.example:util ../consumer --version 1.0.0 --registry local
+```
+
+`local` 固定指向 `$SCOOP_HOME/registry`，默认是 `~/.scoop/registry`。PM 直接读写配置、索引和相对路径归档，无需启动服务器。发布可用 `-p group:name` 选择成员，首次自动初始化仓库。带版本要求的 path 依赖会指向 local，用户需一并发布相应成员。每个版本只能发布一次。发布不改变默认来源，也不安装工具。详见[本地发布合同](../specs/SCOOP-PACKAGE-SPEC.md#92-发布到本机仓库)。
+
+维护者也可在指定的本地静态目录运行以下命令。
 
 | 命令 | 行为 |
 | --- | --- |
 | `registry init --root <dir>` | 创建格式 2 的静态目录，已有相同配置可直接报告已初始化 |
 | `registry add --root <dir> <archive>` | 读取共享源码归档的展开清单，按其中的文件映射从相邻的 `<version>/` 导入各目标归档。一次发布该版本的完整记录 |
 | `registry yank/unyank --root <dir> <coordinate>` | 只更新指定完整版本的撤回状态；相同状态直接成功，缺少版本报错 |
+| `registry reindex --root <dir>` | 按已发布的单包索引重建搜索目录并补齐缺失详情 |
 | `registry check --root <dir> --against <base-dir>` | 检查候选目录相对于已接纳目录的变化；只读取本次新增归档来完成归档／manifest 检查 |
 
-统一通过 `scoop pm registry …` 或 `scoop-pm registry …` 调用。这里不增加远端上传命令或 PM 内登录功能。最小日常浏览可先直接使用网页和索引文件，独立 list／info 命令不作为首版交付前置条件。
+统一通过 `scoop pm registry …` 或 `scoop-pm registry …` 调用。这里不增加远端上传命令或 PM 内登录功能。消费者用 `scoop pm search` 和 `scoop pm info` 发现包。
 
 例如：
 
@@ -199,6 +210,7 @@ public/
   archives/org.example/draw/1.4.0.tar.zst
   archives/org.example/draw/1.4.0/aarch64-apple-ios.tar.zst
   archives/org.example/draw/1.4.0/aarch64-apple-ios-sim.tar.zst
+  metadata/org.example/json/1.4.3.json
   packages.json
   index.html
 ```
@@ -217,8 +229,8 @@ add 在普通文件锁内更新对应包索引，保留全部旧版本，避免�
 
 1. 作者测试源码，在目标工具链上运行 `scoop pm package --check --target <triple>`。上层 Cone 所依赖的新版本先从对应来源发布。
 2. 维护者取得作者检查过的共享归档和相邻的目标归档目录，运行发布工具的 `add`。工具读取桶中的 `config.json` 和该包的当前索引，调用 `scoop-pm registry add` 验证全部新归档并生成候选索引。包坐标取自归档中的独立 Cone。
-3. 先上传共享源码和所有目标归档，每个对象使用 `If-None-Match: *`。全部成功后，对已有包使用刚读取的 ETag 条件替换索引，首次发布该包时只在索引不存在时创建。此时消费者即可按锁定的 URL 取得归档。
-4. 撤回和恢复使用 `yank`、`unyank`，同样从 R2 当前索引应用变更。同步浏览页的包目录时运行 `site`。源码仓库可以用已有 CI 执行上述命令。
+3. 先上传共享源码和所有目标归档，再上传版本详情，每个对象使用 `If-None-Match: *`。全部成功后，对已有包使用刚读取的 ETag 条件替换索引，首次发布该包时只在索引不存在时创建。此时消费者即可按锁定的 URL 取得归档。
+4. 撤回和恢复使用 `yank`、`unyank`，同样从 R2 当前索引应用变更。以上操作最后自动更新搜索目录。源码仓库可以用已有 CI 执行上述命令。
 
 本地静态目录的检查命令见 §4。正式站点的命令、环境变量和对象键示例见 [R2 发布指南](../../tooling/registry/README.md)。
 
@@ -228,7 +240,7 @@ add 在普通文件锁内更新对应包索引，保留全部旧版本，避免�
 
 `config.json`、`packages/<group>/<name>.json` 和 `archives/…` 直接作为桶根下的对象键。格式 2 的源码和原生归档都以公开 base 为解析起点，例如模拟器归档位于 `https://registry.scoop-lang.org/archives/org.example/draw/1.4.0/aarch64-apple-ios-sim.tar.zst`。包名和版本仅作布局示例。
 
-配置、索引和浏览页使用 `Cache-Control: no-cache`，不可变归档使用可长期缓存的响应。公开域名按请求的对象键返回数据，缺件返回 404。R2 的条件请求只用于维护者写入。客户端的摘要取自实际 tar.zst 字节，ETag 用于更新时比较桶中索引的版本。[Cloudflare R2 条件写入](https://developers.cloudflare.com/r2/api/s3/api/#object-level-operations)
+配置、稀疏索引和浏览页使用 `Cache-Control: no-cache`，搜索目录使用 `public, max-age=3600, stale-if-error=86400`，不可变详情和归档可长期缓存。公开域名按请求的对象键返回数据，缺件返回 404。消费者也可按响应头条件刷新目录。客户端的摘要取自实际 tar.zst 字节，ETag 用于更新时比较桶中索引的版本。[Cloudflare R2 条件写入](https://developers.cloudflare.com/r2/api/s3/api/#object-level-operations)
 
 ### 6.2 生命周期
 
@@ -238,7 +250,7 @@ add 在普通文件锁内更新对应包索引，保留全部旧版本，避免�
 | 修复代码、依赖、遗漏文件，或调整支持的 triple／静态库 | 发布新版本，既有版本保留原目标集合及全部归档 URL 与摘要 |
 | yank | 只改变 yanked；新选择排除，旧 lock 继续可用，`--precise` 不绕过撤回 |
 | unyank | 恢复可被新解析选中；归档与其他 metadata 保持 |
-| 修改介绍或维护联系人 | 只更新网页／维护说明；不改归档内已经发布的内容 |
+| 修改介绍或维护联系人 | 清单变更发布新版本，网页装饰可单独更新 |
 | 更换代码托管位置 | 更新可变说明及后续版本，保留既有来源与归档地址 |
 | 废弃一个包 | 页面说明替代方案，可撤回相关版本；保留全部记录和归档 |
 | 更名或改变坐标 | 按新 key 发布，由作者提供迁移说明；不自动别名或换绑依赖 |
@@ -251,11 +263,17 @@ add 在普通文件锁内更新对应包索引，保留全部旧版本，避免�
 
 已发布版本有问题时，维护者撤回该版本并发布修复版。撤回后原索引记录和归档继续为已有 lock 服务。浏览页可以单独重新生成。
 
-## 7. 浏览页面
+## 7. 浏览页面与包发现
 
-`site` 列举桶中 `packages/<group>/<name>.json` 的对象键。若已有 `packages.json`，或首页声明了 `<meta name="scoop-registry-catalog" content="packages.json">`，工具只更新 `packages.json`，保留手动部署的首页。两者都没有时，工具从单包索引生成静态 `index.html`。
+保留浏览器读取的 schema 1 路径数组和展示配置，使用独立的 search 版本标记可检索目录。网站可继续按 path 打开稀疏索引。PM 的搜索在客户端完成，按包和版本延迟加载长介绍。目录、详情、排序和 JSON 示例字段见[包管理规范 §8.4](../specs/SCOOP-PACKAGE-SPEC.md#84-包发现)。
 
-浏览器目录使用 `{"schema": 1, "packages": [{"path": "packages/org.example/draw.json"}]}`。每次生成时，包的增删以当前对象键为准，同路径可保留 `description`、`category`、`icon` 和 `color`。页面按路径读取各包的版本、支持目标、撤回状态和依赖。PM 仍直接访问 §2 的对象。目录使用与单包索引相同的条件写入，冲突时重新列举并生成。[生成命令](../../tooling/registry/README.md)
+选用 [Cargo](https://doc.rust-lang.org/cargo/reference/manifest.html) 的简述、README、分类与关键词分工，沿用 Scoop 的显式 workspace 继承。[npm](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/) 与 [Python 项目元数据](https://packaging.python.org/en/latest/specifications/pyproject-toml/) 的结构化联系人和多作者写法适合个人与组织。长介绍允许显式覆盖，通常只需维护 README。逐版保留简短字段可以在目标过滤后准确介绍实际选中的版本。当前目录规模适合一次获取紧凑 JSON，无需额外服务。
+
+本地 PM 按包锁定发布，在短暂的目录锁内替换对应项。`scoop pm registry reindex --root <目录>` 以所有单包索引为准重建，复用已有详情。缺少详情时从对应共享源码归档提取独立清单与 README，不需要目标归档或重发版本。旧网页的手工简介只在作者没有提供时补充，分类和图标配置随路径保留。
+
+R2 工具以单包临时目录调用同一 PM。正常发布复用已有版本的短字段，无需逐版获取历史详情或归档。提交稀疏索引后重新读取全局目录和该包的最新稀疏索引，只合并对应 path。使用目录原 ETag 或首次创建条件，冲突时从最新数据重试，避免同包的旧发布覆盖后来的撤回。重建也在列举前读取目录 ETag，冲突后重新列举。稀疏索引提交后目录更新失败可重跑同一发布或执行 `reindex`，未提交的归档不参与重建。`site` 保留自定义首页，可另行生成静态页面，正常发布无需调用它。[操作与迁移](../../tooling/registry/README.md)
+
+客户端使用 [HTTP 缓存规则](https://www.rfc-editor.org/rfc/rfc9111.html) 和 [stale-if-error](https://www.rfc-editor.org/rfc/rfc5861.html) 处理时效和临时错误。显式离线时按用户要求查看磁盘上的历史副本，状态不刷新。
 
 ## 8. 实施顺序与验收
 

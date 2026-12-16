@@ -16,6 +16,7 @@ pub(crate) use inputs::FileStamp;
 #[derive(Clone, Debug)]
 pub struct PackageCache {
     root: PathBuf,
+    local_registry: Option<PathBuf>,
 }
 
 impl PackageCache {
@@ -29,6 +30,7 @@ impl PackageCache {
         };
         Ok(Self {
             root: dunce::simplified(&root).to_owned(),
+            local_registry: scoop_toolchain::scoop_home().map(|p| p.join("registry")),
         })
     }
 
@@ -36,9 +38,26 @@ impl PackageCache {
         &self.root
     }
 
+    pub fn local_registry(&self) -> PmResult<&Path> {
+        self.local_registry.as_deref().ok_or_else(|| {
+            PmError::new(
+                scoop_source::DiagnosticCode::E2201,
+                "cannot locate local registry, set SCOOP_HOME",
+            )
+        })
+    }
+
     pub fn registry(&self, registry: &RegistryUrl) -> PathBuf {
+        if registry.is_local()
+            && let Some(root) = &self.local_registry
+        {
+            return self.root.join("registry-v6").join(format!(
+                "local-{}",
+                scoop_wire::sha256(root.as_os_str().as_encoded_bytes())
+            ));
+        }
         self.root
-            .join("registry-v5")
+            .join("registry-v6")
             .join(scoop_wire::sha256(registry.as_str().as_bytes()).to_string())
     }
 

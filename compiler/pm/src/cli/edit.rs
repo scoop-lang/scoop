@@ -31,6 +31,7 @@ pub(super) struct AddArgs {
     git: Option<String>,
     #[arg(long, group = "source")]
     github: Option<String>,
+    /// Registry base URL or local for the user registry.
     #[arg(long, group = "source")]
     registry: Option<String>,
     #[arg(long, group = "git_reference")]

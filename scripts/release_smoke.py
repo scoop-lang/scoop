@@ -8,7 +8,6 @@ import re
 import subprocess
 import tarfile
 import tomllib
-import zipfile
 from pathlib import Path
 
 from build_support import ROOT
@@ -99,14 +98,12 @@ def main():
     installed = args.work_dir.resolve() / "install root"
     windows = os.name == "nt"
     installed.mkdir(parents=True, exist_ok=True)
-    for component in (manifest["hosts"][host]["toolchain"], manifest["tooling"]):
-        with tarfile.open(dist / manifest["archives"][component]["path"]) as package:
-            names = package.getnames()
-            if any(name.endswith(".slib") or name.startswith("./docs/") for name in names):
-                raise SystemExit(
-                    f"{component} must not contain slibs or generated API documentation"
-                )
-            package.extractall(installed, filter="data")
+    component = manifest["hosts"][host]["toolchain"]
+    with tarfile.open(dist / manifest["archives"][component]["path"]) as package:
+        names = package.getnames()
+        if any(name.endswith(".slib") or name.startswith("./docs/") for name in names):
+            raise SystemExit(f"{component} must not contain slibs or generated API documentation")
+        package.extractall(installed, filter="data")
     info = tomllib.loads((installed / "share/scoop/toolchain.toml").read_text(encoding="utf-8"))
     available = manifest["hosts"][host]["targets"]
     link, execute = smoke_targets(host, available)
@@ -172,11 +169,6 @@ def main():
         or not set(available).issubset(plan)
     ):
         raise ValueError(f"Host metadata does not cover {host}'s manifest targets")
-    with zipfile.ZipFile(installed / info["vscode_extension"]) as vsix:
-        if not any(name.endswith("tree-sitter-scoop.wasm") for name in vsix.namelist()):
-            raise ValueError("VSIX lacks the bundled Scoop grammar")
-    if not (installed / info["programming_skill"] / "SKILL.md").is_file():
-        raise ValueError("Missing shared programming skill")
     lsp = installed / "bin" / ("scoop-lsp.exe" if windows else "scoop-lsp")
     requests = [
         {"id": 1, "method": "initialize", "params": {"capabilities": {}}},
