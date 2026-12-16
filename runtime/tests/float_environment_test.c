@@ -83,6 +83,8 @@ static uint32_t gateway(void) {
     scoop_rt_leave_native_safe(&transitions[0]);
     expect_managed();
     scoop_rt_pop_caller_roots(&roots[0]);
+    /* The exit must check the live control word, even if the host's was zero. */
+    host_environment(FE_UPWARD);
     return gateway_status;
 }
 
@@ -108,6 +110,10 @@ int main(void) {
     scoop_thread_attach_main();
     expect_host(FE_DOWNWARD);
     for (gateway_status = 0; gateway_status != 2; ++gateway_status) {
+        assert(fesetenv(FE_DFL_ENV) == 0);
+        assert(scoop_startup_call_gateway(gateway) == gateway_status);
+        expect_managed();
+        host_environment(FE_DOWNWARD);
         assert(scoop_startup_call_gateway(gateway) == gateway_status);
         expect_host(FE_DOWNWARD);
         pthread_t thread;

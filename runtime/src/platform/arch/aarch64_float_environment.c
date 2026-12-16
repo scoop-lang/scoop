@@ -5,22 +5,16 @@
 #include "../../floating.h"
 
 #if defined(SCOOP_DARWIN_AARCH64_FLOAT)
-#include "darwin_aarch64_float.h"
-
-bool scoop_float_init_environment(void) {
-    (void)scoop_float_enter();
-    return true;
-}
 
 uint64_t scoop_runtime_float_enter(fenv_t *saved) {
-    ScoopFloatRegisters registers = scoop_float_enter();
+    ScoopFloatEnvironment registers = scoop_float_enter();
     saved->__fpsr = registers.status;
     saved->__fpcr = registers.control;
     return registers.control;
 }
 
 void scoop_runtime_float_leave(const fenv_t *saved, uint64_t control) {
-    scoop_float_leave((ScoopFloatRegisters){.status = saved->__fpsr, .control = control});
+    scoop_float_leave((ScoopFloatEnvironment){.status = saved->__fpsr, .control = control});
 }
 
 #else

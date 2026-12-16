@@ -50,6 +50,9 @@ void fp_expect_managed(void) {
     assert(fegetround() == FE_TONEAREST);
 #if defined(__aarch64__)
     assert(environment().control == 0);
+#if defined(__APPLE__)
+    assert((environment().status & (__fpsr_saturation | FE_INVALID)) == 0);
+#endif
 #else
     assert((_mm_getcsr() & UINT32_C(0xffc0)) == UINT32_C(0x1f80));
     assert((environment().control >> 32 & UINT64_C(0x3f)) == UINT64_C(0x3f));

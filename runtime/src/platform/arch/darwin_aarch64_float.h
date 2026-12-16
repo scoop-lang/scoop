@@ -5,13 +5,13 @@
 
 /* Darwin's default environment has both registers clear. Save the full status
  * (including QC), not just the exception bits visible through fetestexcept. */
-typedef struct ScoopFloatRegisters {
+typedef struct ScoopFloatEnvironment {
     uint64_t status;
     uint64_t control;
-} ScoopFloatRegisters;
+} ScoopFloatEnvironment;
 
-static inline __attribute__((always_inline)) ScoopFloatRegisters scoop_float_enter(void) {
-    ScoopFloatRegisters saved;
+static inline __attribute__((always_inline)) ScoopFloatEnvironment scoop_float_enter(void) {
+    ScoopFloatEnvironment saved;
     __asm__ volatile("mrs %0, fpcr" : "=r"(saved.control) : : "memory");
     __asm__ volatile("mrs %0, fpsr" : "=r"(saved.status) : : "memory");
     if (saved.status != 0)
@@ -21,7 +21,7 @@ static inline __attribute__((always_inline)) ScoopFloatRegisters scoop_float_ent
     return saved;
 }
 
-static inline __attribute__((always_inline)) void scoop_float_leave(ScoopFloatRegisters saved) {
+static inline __attribute__((always_inline)) void scoop_float_leave(ScoopFloatEnvironment saved) {
     /* Even an initially clean FPSR may now contain sticky arithmetic flags. */
     uint64_t current;
     __asm__ volatile("mrs %0, fpcr" : "=r"(current) : : "memory");
