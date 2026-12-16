@@ -1026,11 +1026,13 @@ C FFI 使用目标真实 float/double ABI。数值操作遵守语言规范 11.2.
 
 thread attach／detach 本身不改变调用线程的浮点环境。最外层 managed gateway 和每层 ForeignCallback 入口先保存 native 调用者的环境，再建立 Scoop 环境；正常返回与捕获异常后的返回使用同一出口，恢复该层保存的控制位与异常状态位。嵌套 callback 各自保存，按 LIFO 恢复；native callee 返回 managed 时只重建 Scoop 环境，无需为该返回另存一份不会再恢复的 native 状态。Scoop 不向源码暴露浮点异常状态位，也不承诺其跨 native 调用累积。
 
-`::name` 产生的静态 NoGC callback trampoline 同样保存、建立和恢复浮点环境，但不增加 thread attachment、managed transition 或 safepoint；其既有同步、同线程约束不变。浮点 guard 不分配、不访问 managed 引用、不握手，不改变普通 GCLeaf callee 的义务。私有 C ABI leaf `uint64_t scoop_runtime_float_enter(fenv_t *saved)` 保存环境、建立 Scoop 环境并返回原平台控制字，`void scoop_runtime_float_leave(const fenv_t *saved, uint64_t control)` 恢复环境。
+`::name` 产生的静态 NoGC callback trampoline 同样保存、建立和恢复浮点环境，但不增加 thread attachment、managed transition 或 safepoint；其既有同步、同线程约束不变。浮点 guard 不分配、不访问 managed 引用、不握手，不改变普通 GCLeaf callee 的义务。私有 C ABI leaf `scoop_runtime_float_enter` 接收保存区指针，保存环境、建立 Scoop 环境并返回原平台控制字（`uint64_t`）。`scoop_runtime_float_leave` 接收保存区指针与控制字，恢复环境。保存区类型为目标 CRT 的 `fenv_t`，Win64 使用 x87 硬件环境布局。
 
 Darwin AArch64（含 iOS）的完整浮点环境为 FPCR 和 FPSR。每层入口读取两个寄存器，仅将非零值清零。退出时无条件恢复该层的完整 FPSR（含累积饱和位），即使入口值为零也不能跳过。重新读取当前 FPCR，仅在与保存值不同时写回。普通 native 返回 managed 只执行按需清零。其他 AArch64 目标使用 CRT 的 `fenv_t` 和上述 leaf，额外保存完整 FPCR。
 
-x86-64 每层保存完整 MXCSR（含异常标志、DAZ 和 FTZ），并独立检查 x87。仅当 x87 控制字为目标默认值（System V 为 `0x037f`，[Win64](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention#fpcsr) 为 `0x027f`）且状态字为零时，才可直接将 MXCSR 按需设为 `0x1f80`。否则按目标 CRT 保存并重设 x87 环境。退出时还原该层的环境，即使入口 x87 为默认值也须检查回调后的 x87，若发生变化则恢复其默认环境。任何路径都必须恢复原 MXCSR，不能假设回调未新增异常标志。普通 native 返回 managed 只重建默认环境。runtime 和静态 trampoline 共用相同的浮点操作，不根据函数签名或线程历史跳过检查。
+x86-64 每层保存完整 MXCSR（含异常标志、DAZ 和 FTZ），并按需设为 `0x1f80`。退出时必须恢复原 MXCSR，不能假设回调未新增异常标志。x87 控制字和状态字独立检查，Scoop 要求目标默认控制字（System V 为 `0x037f`，[Win64](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention#fpcsr) 为 `0x027f`）与零状态字。
+
+System V 在 x87 非默认时通过目标 CRT 保存并重设环境。Win64 的 CRT 对 x87 的覆盖范围和精度默认值不一致，直接按寄存器状态切换。入口状态字为零时只需保存控制字，按需切换为 `0x027f`。状态字非零时保存 x87 硬件环境，清除状态并建立默认控制字。退出时还原该层保存的环境。只保存控制字的路径也须重新检查 x87，清除回调新增的状态并恢复原控制字。普通 native 返回 managed 只重建默认环境。runtime 和静态 trampoline 共用相同的浮点操作，不根据函数签名或线程历史跳过检查。
 
 文本转换不依赖进程 locale。解析按声明精度正确舍入；非法输入和溢出返回 None，合法下溢仍返回相应浮点值。格式化遵守语言规定的可往返文本、特殊值与 signed zero 形式。
 

@@ -1,13 +1,16 @@
 #ifndef SCOOP_RT_FLOATING_H
 #define SCOOP_RT_FLOATING_H
 
-#include <fenv.h>
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Private C ABI for the CRT paths of generated callbacks and runtime guards. */
+#if !defined(SCOOP_X86_64_FLOAT)
+#include <fenv.h>
+
+/* x86-64 declares the leaves alongside its target-specific save area. */
 uint64_t scoop_runtime_float_enter(fenv_t *saved);
 void scoop_runtime_float_leave(const fenv_t *saved, uint64_t control);
+#endif
 
 #if defined(SCOOP_DARWIN_AARCH64_FLOAT)
 #include "platform/arch/darwin_aarch64_float.h"
@@ -24,7 +27,8 @@ static inline bool scoop_float_reset(void) {
 bool scoop_float_init_environment(void);
 
 static inline bool scoop_float_reset(void) {
-    if (!scoop_x87_is_default())
+    uint16_t control;
+    if (!scoop_x87_enter(&control))
         return scoop_float_init_environment();
     (void)scoop_mxcsr_enter();
     return true;

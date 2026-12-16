@@ -37,6 +37,15 @@ static void host_environment(int32_t flavor) {
     uint64_t control = environment().control | (UINT64_C(3) << 24) | (UINT64_C(1) << 10);
     __asm__ volatile("msr fpcr, %0" : : "r"(control));
 #else
+#if defined(_WIN32)
+    /* UCRT can leave x87 untouched. Test a sticky flag with both custom and default control. */
+    uint16_t control = flavor == 0 ? 0x067f : 0x027f;
+    __asm__ volatile("fninit\n\tfldcw %0\n\tfldz\n\tfldz\n\tfdivp\n\tfstp %%st(0)"
+                     :
+                     : "m"(control)
+                     : "memory", "st", "st(1)");
+    assert(environment().status == 1);
+#endif
     _mm_setcsr((_mm_getcsr() | UINT32_C(0x8040)) & ~UINT32_C(0x400));
 #endif
 }
@@ -56,7 +65,12 @@ void fp_expect_managed(void) {
 #else
     assert((_mm_getcsr() & UINT32_C(0xffc0)) == UINT32_C(0x1f80));
     assert((_mm_getcsr() & UINT32_C(1)) == 0);
+#if defined(_WIN32)
+    assert((environment().control >> 32) == 0x027f);
+    assert(environment().status == 0);
+#else
     assert((environment().control >> 32 & UINT64_C(0x3f)) == UINT64_C(0x3f));
+#endif
 #endif
 }
 
@@ -66,6 +80,11 @@ void (*fp_polluter(void))(void) { return fp_pollute; }
 void fp_static(double (*callback)(double, double)) {
     /* A half-ulp add raises inexact. It must not leak to a clean host. */
     assert(fesetenv(FE_DFL_ENV) == 0);
+#if defined(_WIN32) && defined(__x86_64__)
+    /* MinGW's CRT default can differ from the Win64 thread default. */
+    uint16_t standard = 0x027f;
+    __asm__ volatile("fninit\n\tfldcw %0" : : "m"(standard) : "memory");
+#endif
     Environment clean = environment();
     assert(callback(1.0, 0x1p-53) == 1.0);
     expect_environment(clean);

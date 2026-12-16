@@ -279,16 +279,14 @@ fn callback_float_header(module: &Module) -> Option<&'static str> {
 }
 
 fn render_callback_float_preamble(module: &Module, out: &mut String) {
-    // x86-64 also needs the CRT leaves when x87 is not in its default state.
-    if module.meta.target_profile.procedure_abi() != scoop_lir::ProcedureAbi::DarwinAarch64 {
+    if let Some(header) = callback_float_header(module) {
+        out.push_str(header);
+    } else {
         let enter = scoop_lir::RuntimeAbiSymbolV1::FloatEnter.logical_symbol();
         let leave = scoop_lir::RuntimeAbiSymbolV1::FloatLeave.logical_symbol();
         out.push_str(&format!(
             "#include <fenv.h>\nextern uint64_t {enter}(fenv_t *saved);\nextern void {leave}(const fenv_t *saved, uint64_t control);\n"
         ));
-    }
-    if let Some(header) = callback_float_header(module) {
-        out.push_str(header);
     }
 }
 
