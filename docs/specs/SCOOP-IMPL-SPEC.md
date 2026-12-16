@@ -358,7 +358,7 @@ NoGC 正文检查同时检查 callee effect 与实际 native 边界：NativeSafe
 
 默认值／泛型模板的原生指针调用使用表达式 tag 80，field 1–4 分别保存 callee、完整函数签名、实际实参和调用模式，对应 `cross-cone-interface/90`。旧产物沿正常版本边界重建；MIR／LIR metadata 和 runtime ABI 不变。
 
-原生边界浮点环境遵守运行时规范 6.1。静态 NoGC callback 的 generated-C trampoline 在调用 storage bridge 前保存环境并建立 Scoop 环境，调用后先恢复环境再返回结果；只增加闭合 runtime symbol 目录中的两个 C ABI leaf（FloatEnter／FloatLeave），不创建 managed frame 或 safepoint。`fenv_t` 由配套目标 CRT 定义，只用于该 C trampoline 的自动存储，不进入语言类型或 `.slib` 布局。runtime ABI contract 升至 31，metadata ABI 保持 9，既有更新规则使旧机器产物配套重建。
+原生边界浮点环境遵守运行时规范 6.1。静态 NoGC callback 的 generated-C trampoline 在调用 storage bridge 前保存环境并建立 Scoop 环境，调用后先恢复环境再返回结果，不创建 managed frame 或 safepoint。Darwin AArch64 在生成的 C 翻译单元中内联与 runtime 共用的 FPCR／FPSR 操作，其他目标通过 runtime symbol 目录中的两个 C ABI leaf（FloatEnter／FloatLeave）操作目标 CRT 的 `fenv_t`。保存值只使用局部存储，不进入语言类型或 `.slib` 布局。内联不改变这两个 leaf 的 ABI 或 metadata。
 
 source parameter interface 同时保存已解析的可选 receiver 和源码值参数。无正文的 extension intrinsic 从该声明接口取得 receiver，不访问不存在的正文参数 local；导入 intrinsic 的完整参数序列只包含一次 receiver。`asFunPtr` 的绑定函数引用与未绑定 adapter 保留普通函数引用语义，执行时下降为相同的 pointer cast；unsafe 的 `asGCLeaf` 遵守语言既有的 managed 函数引用限制。
 

@@ -24,6 +24,35 @@ static void expect_managed(void) {
     assert(fetestexcept(FE_ALL_EXCEPT) == 0);
 }
 
+#if defined(__APPLE__) && defined(__aarch64__)
+static void expect_registers(fenv_t expected) {
+    fenv_t actual;
+    assert(fegetenv(&actual) == 0);
+    assert(actual.__fpsr == expected.__fpsr && actual.__fpcr == expected.__fpcr);
+}
+
+static void test_float_leaves(void) {
+    const fenv_t states[] = {
+        {0, 0},
+        {FE_INEXACT, 0},
+        {0, FE_DOWNWARD},
+        {__fpsr_saturation | FE_FLUSHTOZERO, FE_UPWARD | __fpcr_flush_to_zero},
+    };
+    for (size_t i = 0; i < sizeof states / sizeof states[0]; ++i) {
+        assert(fesetenv(&states[i]) == 0);
+        fenv_t saved;
+        uint64_t control = scoop_runtime_float_enter(&saved);
+        assert(control == states[i].__fpcr && saved.__fpcr == control);
+        assert(saved.__fpsr == states[i].__fpsr);
+        expect_registers(*FE_DFL_ENV);
+        /* Simulate changes to both registers, even when the caller was clean. */
+        host_environment(FE_TOWARDZERO);
+        scoop_runtime_float_leave(&saved, control);
+        expect_registers(states[i]);
+    }
+}
+#endif
+
 static uint32_t gateway_status;
 
 static uint32_t gateway(void) {
@@ -70,6 +99,9 @@ static void *foreign_thread(void *unused) {
 }
 
 int main(void) {
+#if defined(__APPLE__) && defined(__aarch64__)
+    test_float_leaves();
+#endif
     host_environment(FE_DOWNWARD);
     scoop_thread_runtime_init();
     scoop_test_image_init(NULL, 0, NULL, 0, NULL, 0);

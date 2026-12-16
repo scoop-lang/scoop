@@ -60,6 +60,19 @@ void fp_pollute(void) { host_environment(0); }
 void (*fp_polluter(void))(void) { return fp_pollute; }
 
 void fp_static(double (*callback)(double, double)) {
+    /* A half-ulp add raises inexact. It must not leak to a clean host. */
+    assert(fesetenv(FE_DFL_ENV) == 0);
+    Environment clean = environment();
+    assert(callback(1.0, 0x1p-53) == 1.0);
+    expect_environment(clean);
+#if defined(__APPLE__) && defined(__aarch64__)
+    /* Status can be dirty even with the default control register. */
+    fenv_t sticky = {__fpsr_saturation | FE_INVALID, 0};
+    assert(fesetenv(&sticky) == 0);
+    Environment dirty = environment();
+    assert(callback(1.0, 0x1p-53) == 1.0);
+    expect_environment(dirty);
+#endif
     host_environment(0);
     Environment saved = environment();
     assert(callback(1.0, 0x1p-53) == 1.0);

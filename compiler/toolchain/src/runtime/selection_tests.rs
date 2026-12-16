@@ -93,6 +93,31 @@ fn assert_components(target: LirTargetProfile, expected: ExpectedComponents) {
 }
 
 #[test]
+fn direct_float_environment_is_scoped_to_darwin_aarch64() {
+    use scoop_target_data::*;
+    for (target, direct) in [
+        (DARWIN_AARCH64, true),
+        (IOS_AARCH64, true),
+        (IOS_SIMULATOR_AARCH64, true),
+        (DARWIN_X86_64, false),
+        (LINUX_AARCH64_GNU, false),
+        (LINUX_AARCH64_MUSL, false),
+        (HMOS_AARCH64, false),
+    ] {
+        let profile = ValidatedRuntimeBuildProfile::for_target(target).unwrap();
+        assert_eq!(
+            profile
+                .runtime_c_flags()
+                .iter()
+                .any(|flag| flag == "-DSCOOP_DARWIN_AARCH64_FLOAT=1"),
+            direct,
+            "{}",
+            profile.canonical_triple()
+        );
+    }
+}
+
+#[test]
 fn current_targets_compose_runtime_from_independent_facts() {
     assert_components(
         scoop_target_data::DARWIN_AARCH64,

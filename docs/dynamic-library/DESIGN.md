@@ -223,7 +223,7 @@ generated gateway 负责入口 poll、root/Context、typed Scoop ABI 调用、ca
 - Scoop 自己创建并完全拥有的线程可在线程入口建立 Scoop 环境，不需要恢复不存在的 host 状态；
 - GCLeaf callee 不经过 guard，因此其 unsafe 契约增加“不得改变浮点控制环境，或必须在返回前完整恢复”。
 
-Darwin AArch64 保存/恢复 `fenv` 与 FPCR，x86-64 保存/恢复 `fenv` 与 MXCSR；所有错误出口使用同一 guard 清理，不能只覆盖正常返回。静态 `::name` NoGC callback 的 C trampoline 也建立浮点 guard，保持其原有无 GC transition 的同步调用合同。
+Darwin AArch64 直接保存和恢复完整 FPCR 与 FPSR，x86-64 保存和恢复 `fenv` 与 MXCSR。所有错误出口使用同一 guard 清理，不能只覆盖正常返回。静态 `::name` NoGC callback 的 C trampoline 也建立浮点 guard，Darwin AArch64 内联与 runtime 共用的寄存器操作，保持其原有无 GC transition 的同步调用合同。
 
 这一前置已实现于现有 executable gateway、ForeignCallback、静态 callback 和 NativeSafe／NativeBorrowed 返回路径。Darwin AArch64 与 Linux x86-64 GNU 的真实 debug／release C 往返覆盖非默认舍入、subnormal、trap 控制、异常标志、嵌套与外来线程 callback，以及异常返回；runtime 测试另覆盖 attachment 不改写环境、成功／失败 gateway 和两档 outbound 返回。native-app bootstrap 已接入同一边界机制；当前 runtime ABI contract 为 32，metadata ABI 为 10。Windows 原生产品验收仍随对应平台阶段完成。
 
