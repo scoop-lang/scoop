@@ -11,6 +11,7 @@ import package_llvm
 from build_support import ROOT
 from target_catalog import host_definition
 
+FORMATTER = ROOT / "tooling/lldb/scoop_lldb.py"
 LLVM_TOOLS = (
     "dsymutil",
     "llvm-objcopy",
@@ -72,6 +73,9 @@ def stage(
     version = paths["version"]
     license_file = python_license(paths, license_file)
     host_system = host_definition(host)["system"]
+    formatters = root / "share/scoop/debugger"
+    formatters.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(FORMATTER, formatters)
     if host_system == "Windows":
         return (
             package_debugger_windows.stage(
@@ -154,12 +158,6 @@ def stage(
     support = debugger / "share/lldb"
     if support.is_dir():
         shutil.copytree(support, root / "libexec/lldb/share/lldb")
-    formatters = root / "share/scoop/debugger"
-    shutil.copytree(
-        ROOT / "tooling/vscode-scoop/debugger",
-        formatters,
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
     for name in ("lldb", "lldb-dap"):
         output = root / "bin" / ("scoop-" + name)
         output.write_text(launcher(name, version, server))

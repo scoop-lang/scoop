@@ -7,7 +7,6 @@ scoop-install toolchain install latest
 scoop-install target list
 scoop-install target add x86_64-apple-darwin
 scoop-install target list --installed
-scoop-install component add tooling
 scoop --version
 ```
 
@@ -17,7 +16,7 @@ scoop --version
 
 宿主包包含驱动、编译器、链接器、PM、LSP、生成器、扩展命令、LLVM、LLDB、调试 Python、公共头、示例和许可证。Windows 驱动名为 `sco.exe`。每个目标包包含 core、std、test、platform、四种 runtime 及其链接资源。支持 profiling 的目标还包括训练和反馈变体。MinGW 和鸿蒙目标的 SDK 文件在各自包内。Windows MSVC 目标使用已安装的 Visual Studio C++ 工具和 Windows SDK。
 
-每次构建通过 `--target <triple>` 选择已装目标。Windows x64 的一个宿主工具链支持 MSVC UCRT、LLVM-MinGW MSVCRT 与 LLVM-MinGW UCRT。独立 `tooling` 组件将编程 skill 与 VSIX 安装到 `tooling/`。其他 Scoop 库在项目的 `Cone.toml` 中声明，由 PM 按目标从配置的 registry 获取，缺省为 `https://registry.scoop-lang.org/`。
+每次构建通过 `--target <triple>` 选择已装目标。Windows x64 的一个宿主工具链支持 MSVC UCRT、LLVM-MinGW MSVCRT 与 LLVM-MinGW UCRT。其他 Scoop 库在项目的 `Cone.toml` 中声明，由 PM 按目标从配置的 registry 获取，缺省为 `https://registry.scoop-lang.org/`。
 
 ## 工具与项目
 
@@ -45,7 +44,7 @@ scoop example http/get --format source --file client.scoop
 scoop example json/typed --format json
 ```
 
-安装 tooling 后，可在 VS Code 中选择“从 VSIX 安装”并打开对应版本工具链的 `tooling/scoop-language-support-*.vsix`。同目录的 `scoop-programming/SKILL.md` 提供编程指引。
+VS Code 用户可单独安装 [Scoop 扩展](https://github.com/scoop-lang/scoop-vscode-extension)。
 
 ```sh
 scoop run hello.scoop

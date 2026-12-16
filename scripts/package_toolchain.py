@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and package a release, or just its host or shared CI artifacts."""
+"""Build a local release or the artifacts produced by one CI host."""
 
 import concurrent.futures
 import copy
@@ -7,7 +7,6 @@ from pathlib import Path
 
 import build_host
 import build_target
-import build_tools
 import package_component
 import package_manifest
 import package_windows
@@ -20,9 +19,8 @@ def argument_parser(description=__doc__, *, include_version=True):
     build_host.arguments(parser)
     build_target.arguments(parser)
     package_windows.arguments(parser)
-    parser.add_argument("--vscode-extension", type=Path)
     parser.add_argument("--prepared-sysroot", type=Path)
-    parser.add_argument("--scope", choices=("all", "shared", "host"), default="all")
+    parser.add_argument("--scope", choices=("all", "host"), default="all")
     parser.add_argument(
         "--target",
         action="append",
@@ -45,13 +43,11 @@ def selected_targets(parser, args):
 
 
 def build_package(parser, args):
-    release = release_build.configure(args, host_required=args.scope != "shared")
+    release = release_build.configure(args, host_required=True)
     if args.release_host and args.scope != "host":
         parser.error("--release-host is for --scope host. Local packages use the selected targets.")
-    targets = []
-    if args.scope != "shared":
-        targets = selected_targets(parser, args)
-        args.release_targets = build_host.select_targets(args, targets)
+    targets = selected_targets(parser, args)
+    args.release_targets = build_host.select_targets(args, targets)
     output = args.output_dir / ("scoop-" + args.version)
     tasks = []
 
@@ -61,30 +57,25 @@ def build_package(parser, args):
         )
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        if args.scope in ("all", "shared"):
-            build_tools.build(args)
-            submit("tooling")
-        if args.scope != "shared":
-            build_host.build(args, release)
-            target_args = copy.copy(args)
-            target_args.llvm_prefix = None
-            submit("toolchain")
-            for target in targets:
-                docs = None
-                sysroot = args.prepared_sysroot
-                if sysroot is None:
-                    build_target.build(target_args, target, "target-native")
-                    sysroot = build_target.build(target_args, target, "system")
-                    if target in PROFILING_TARGETS:
-                        build_target.build(target_args, target, "profiling")
-                else:
-                    docs = release_build.target_work(args, target) / "docs"
-                    build_target.document(target_args, target, sysroot, docs)
-                submit("target", target, sysroot, docs)
+        build_host.build(args, release)
+        target_args = copy.copy(args)
+        target_args.llvm_prefix = None
+        submit("toolchain")
+        for target in targets:
+            docs = None
+            sysroot = args.prepared_sysroot
+            if sysroot is None:
+                build_target.build(target_args, target, "target-native")
+                sysroot = build_target.build(target_args, target, "system")
+                if target in PROFILING_TARGETS:
+                    build_target.build(target_args, target, "profiling")
+            else:
+                docs = release_build.target_work(args, target) / "docs"
+                build_target.document(target_args, target, sysroot, docs)
+            submit("target", target, sysroot, docs)
         fragments = [task.result() for task in tasks]
 
-    label = "shared" if args.scope == "shared" else args.host
-    listing = output / f"packages-{label}.list"
+    listing = output / f"packages-{args.host}.list"
     assets = []
     for fragment in fragments:
         component = fragment.stem.removeprefix("manifest-")

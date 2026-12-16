@@ -47,7 +47,7 @@ class SharedTargets(unittest.TestCase):
 
     def fragments(self, hosts=HOSTS):
         plan = release_plan(hosts)
-        result = [self.fragment("tooling")]
+        result = []
         for h in hosts:
             entry = package_manifest.host_entry(h, self.release)
             self.assertNotIn("targets", entry)
@@ -69,10 +69,10 @@ class SharedTargets(unittest.TestCase):
             result = package_manifest.merge(self.fragments(hosts), release_hosts=hosts)
             self.assertEqual(set(result["targets"]), set(release_plan(hosts)))
             self.assertEqual(set(result["hosts"]), set(hosts))
+            self.assertNotIn("tooling", result)
             self.assertEqual(
                 set(result["archives"]),
                 {
-                    result["tooling"],
                     *(entry["toolchain"] for entry in result["hosts"].values()),
                     *(entry["target"] for entry in result["targets"].values()),
                 },
@@ -96,7 +96,7 @@ class SharedTargets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate producers.*x86_64-apple-darwin"):
             release_plan([MAC, "x86_64-apple-darwin"])
         for file, key, value, error in [
-            ("tooling", "revision", "other", "revision"),
+            ("toolchain-" + MAC, "revision", "other", "revision"),
             ("toolchain-" + MAC, "planned-targets", [MAC], "different target list"),
             ("target-" + MINGW, "producer", LINUX, "Expected " + MINGW),
             (
@@ -118,7 +118,6 @@ class SharedTargets(unittest.TestCase):
         paths = self.fragments()
         subset = [
             paths[0],
-            paths[1],
             self.work / f"manifest-target-{MINGW}.toml",
             self.work / f"manifest-target-{IOS_TARGETS[0]}.toml",
         ]
@@ -138,6 +137,8 @@ class SharedTargets(unittest.TestCase):
             targets = (share / "install/targets.list").read_text().splitlines()
             info = tomllib.loads((share / "toolchain.toml").read_text(encoding="utf-8"))
             self.assertEqual(targets[0], "x86_64-pc-windows-msvc-ucrt")
+            self.assertNotIn("vscode_extension", info)
+            self.assertNotIn("programming_skill", info)
             self.assertEqual(info["default_target"], targets[0])
             self.assertEqual(list(info["targets"]), targets)
             self.assertEqual(set(targets), set(release_plan(jobs)))

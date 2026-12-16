@@ -42,14 +42,12 @@ class LocalDependenciesTests(unittest.TestCase):
             ]
         )
 
-    def test_preserves_cargo_and_npm_configuration(self):
+    def test_preserves_cargo_configuration(self):
         for environment in (
             {},
             {
                 "CARGO_HOME": str(self.dependencies / "custom-cargo"),
                 "CARGO_NET_OFFLINE": "false",
-                "npm_config_cache": str(self.dependencies / "custom-npm"),
-                "npm_config_offline": "false",
             },
         ):
             with self.subTest(environment=environment), patch.dict(os.environ, environment):
@@ -66,7 +64,6 @@ class LocalDependenciesTests(unittest.TestCase):
         self.assertIsNone(args.llvm_source)
         self.assertIsNone(args.llvm_prefix)
         self.assertIsNone(args.debugger_prefix)
-        self.assertIsNone(args.vscode_extension)
 
     def prepare_llvm(self, work, *, missing=()):
         prefix = work / "llvm/installed"
@@ -92,7 +89,6 @@ class LocalDependenciesTests(unittest.TestCase):
         self.assertEqual(args.work_dir, work)
         self.assertEqual(args.llvm_prefix, llvm)
         self.assertEqual(args.debugger_prefix, work / "host/aarch64-apple-darwin/lldb/installed")
-        self.assertIsNone(args.vscode_extension)
 
     def test_missing_distribution_tool_uses_normal_llvm_build(self):
         for host, missing in (

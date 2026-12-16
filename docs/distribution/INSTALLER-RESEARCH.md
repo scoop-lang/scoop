@@ -226,7 +226,7 @@ post-install 接收安装计划中的实际目标；只安装非默认目标时�
 | 独立的 `scoop-install` 仓库 | 新增安装、状态、版本选择、代理实现及安装程序自身的发行 |
 | 官网仓库 `tools/publish_release_index.sh`、`install.sh`、`install.ps1` | 发布结构化索引，改为轻量 bootstrap |
 | `compiler/scoop/src/cli/paths.rs` 等现有缓存入口 | 工具链缓存配置／命名空间，不引入工具文件巡检 |
-| `tooling/vscode-scoop/` | 工作区版本选择与服务生命周期 |
+| [Scoop VS Code 扩展](https://github.com/scoop-lang/scoop-vscode-extension) | 工作区版本选择与服务生命周期 |
 
 验收围绕真实安装和命令行为：选定目标只请求相应归档；默认组合安装 sources、不请求 vendor，并保留内置库的 LSP 源码导航和文档生成；自有胶水进入 sources，上游源码和构建补丁进入 vendor；MinGW 自动补 native；追加 GUI 保留已有目标；两个版本的代理选择和缓存互不误用；重复安装复用已有组件；下载／解包失败不切换到半成品；三宿主的空格路径、Windows 硬链接、退出码和配套工具可用。源码可选化时增加 native 消费和有／无源码导航的定向覆盖。
 

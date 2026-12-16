@@ -14,7 +14,7 @@ npm test
 ```
 
 `npm run generate` 生成 `src/parser.c`、节点描述和 C 头文件，`npm run build` 另外
-生成 `tree-sitter-scoop.wasm` 并构建 VS Code 扩展。这些生成产物不纳入版本控制。
+生成 `tree-sitter-scoop.wasm` 。这些生成产物不纳入版本控制。
 源 grammar 按声明、类型、表达式、模式和字面量分成小模块；`src/scanner.c` 只负责
 换行分界和字符串文本的词法处理。表达式等语法类别声明为 Tree-sitter supertype，
 查询可以直接使用这些类别。
@@ -36,4 +36,4 @@ corpus 固定少量代表语法树；Node 测试覆盖每项语法的独立／�
 
 WASM 构建依赖 WASI SDK 和 Binaryen；完整工具要求与版本锁定方式见
 [tooling README](../README.md)。VS Code 对查询的使用方式见
-[扩展 README](../vscode-scoop/README.md)。
+[扩展 README](https://github.com/scoop-lang/scoop-vscode-extension)。

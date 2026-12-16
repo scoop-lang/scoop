@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Archive a prepared host toolchain, shared tooling or target runtime and core libraries."""
+"""Archive a prepared host toolchain or target runtime and core libraries."""
 
 import hashlib
 import shutil
@@ -14,7 +14,7 @@ from build_support import RELEASE_CONFIG, ROOT, build_lock
 from package_libraries import library_files
 from target_catalog import HMOS_TARGET, PROFILING_TARGETS, TARGETS, linux_compiler_builtins
 
-COMPONENTS = ("toolchain", "tooling", "target")
+COMPONENTS = ("toolchain", "target")
 
 
 def archive(directory, destination):
@@ -96,8 +96,6 @@ def publish_locked(args, release, component, target, cid, output, state, sysroot
         directory = release_build.host_work(args) / "root"
         data["hosts"] = {args.host: package_manifest.host_entry(args.host, release)}
         data["planned-targets"] = args.release_targets
-    elif component == "tooling":
-        directory = args.work_dir / "tools/root"
     else:
         sysroot = sysroot or release_build.target_work(args, target) / "sysroot"
         files = library_files(sysroot, target)

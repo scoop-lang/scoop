@@ -36,12 +36,11 @@ class PublishReleaseTests(unittest.TestCase):
             "version": "1.2.3",
             "release": "1.2.3",
             "revision": "revision",
-            "tooling": "tooling",
             "hosts": {},
             "targets": {},
             "archives": {},
         }
-        self.platforms = {"tooling": "shared"}
+        self.platforms = {}
         targets = list(release_plan(HOST_PLATFORMS))
         for host, platform in HOST_PLATFORMS.items():
             component = "toolchain-" + host
@@ -93,7 +92,7 @@ class PublishReleaseTests(unittest.TestCase):
         index_key = f"versions/{version}.toml"
         index = tomllib.loads(self.remote[index_key].decode())
         self.assertEqual(index.keys(), self.manifest.keys())
-        for section in ("schema", "version", "release", "revision", "hosts", "targets", "tooling"):
+        for section in ("schema", "version", "release", "revision", "hosts", "targets"):
             self.assertEqual(index[section], self.manifest[section])
         for component, archive in self.manifest["archives"].items():
             key = f"{version}/{self.platforms[component]}/{archive['path']}"

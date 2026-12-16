@@ -21,7 +21,6 @@ import package_windows
 import release_build
 from build_scoop_example import example_sources, stage_examples
 from build_support import ROOT, apple_architecture, build_lock, source_metadata
-from build_tools import extension_name
 from library_sources import BASE, BUNDLED_CONES, UI, public_headers
 from target_catalog import (
     HOST_NAMES,
@@ -110,8 +109,6 @@ def write_target_metadata(root, args, release, python_version, libraries):
         f"source_revision = {json.dumps(args.revision)}",
         f"host = {json.dumps(args.host)}",
         f"default_target = {json.dumps(default_target)}",
-        f"vscode_extension = {json.dumps('tooling/' + extension_name())}",
-        'programming_skill = "tooling/scoop-programming"',
         f"llvm = {json.dumps(release['llvm'])}",
         f"lldb = {json.dumps(release['llvm'])}",
         f"debugger_python = {json.dumps(python_version)}",
@@ -189,8 +186,7 @@ def host_inputs(args, work, release, python, examples):
             ROOT / "tooling" / name
             for name in standalone_commands(host_definition(args.host)["system"])
         ),
-        ROOT / "tooling/vscode-scoop/debugger",
-        ROOT / "tooling/vscode-scoop/package.json",
+        package_debugger.FORMATTER,
         ROOT / "scripts/distribution",
         ROOT / "scripts/build_scoop_example.py",
         ROOT / "scripts/patches",
@@ -219,7 +215,6 @@ def host_inputs(args, work, release, python, examples):
         "package_debugger_windows",
         "package_licenses",
         "package_windows",
-        "build_tools",
         "release_build",
         "target_catalog",
     ):

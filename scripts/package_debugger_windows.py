@@ -70,11 +70,6 @@ def stage(root, llvm, debugger, paths, compiler, llvm_tools):
     support = debugger / "share/lldb"
     if support.is_dir():
         shutil.copytree(support, private / "share/lldb")
-    shutil.copytree(
-        ROOT / "tooling/vscode-scoop/debugger",
-        root / "share/scoop/debugger",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
     # LLDB finds its expression-parser headers relative to its own DLL.
     shutil.copytree(
         root / "libexec/llvm/lib/clang",
