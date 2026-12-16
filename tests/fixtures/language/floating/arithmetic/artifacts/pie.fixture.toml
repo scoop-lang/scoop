@@ -22,6 +22,13 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
+checks = [{actual = "${json.result.dependencies.1.coordinate.name}", equals = "scoop.std"}]
+
+[[steps]]
+name = "prepare_json_dependency"
+files = [
+  {copy = {from = "${json.result.dependencies.1.path}", to = "${work}/artifacts/scoop/scoop.std/0.1.0/cone.slib"}},
+]
 
 [[steps]]
 name = "provider"
