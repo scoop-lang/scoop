@@ -2,6 +2,9 @@
 #include <fenv.h>
 #include <pthread.h>
 #include <stdio.h>
+#if defined(__x86_64__)
+#include <xmmintrin.h>
+#endif
 
 #include "../src/managed_entries.h"
 #include "../src/startup/internal.h"
@@ -50,6 +53,54 @@ static void test_float_leaves(void) {
         scoop_runtime_float_leave(&saved, control);
         expect_registers(states[i]);
     }
+}
+#endif
+
+#if defined(__x86_64__)
+static uint16_t x87_control(void) {
+    uint16_t control;
+    __asm__ volatile("fnstcw %0" : "=m"(control));
+    return control;
+}
+
+static uint16_t x87_exceptions(void) {
+    uint16_t status;
+    __asm__ volatile("fnstsw %0" : "=a"(status));
+    return status & 0x3f;
+}
+
+static void test_x86_float_guard(void) {
+    assert(fesetenv(FE_DFL_ENV) == 0);
+    uint16_t standard = x87_control();
+    /* Only SSE is dirty. The nested entry has a different x87 control word. */
+    uint32_t mxcsr = UINT32_C(0xbfc1);
+    _mm_setcsr(mxcsr);
+    ScoopFloatEnvironment outer;
+    scoop_float_enter(&outer);
+    assert(_mm_getcsr() == 0x1f80 && x87_control() == standard);
+    uint16_t custom = (standard & ~0x0300) | 0x0600;
+    __asm__ volatile("fldcw %0" : : "m"(custom));
+    ScoopFloatEnvironment inner;
+    scoop_float_enter(&inner);
+    assert(x87_control() == standard && _mm_getcsr() == 0x1f80);
+    _mm_setcsr(0x1fa0);
+    scoop_float_leave(&inner);
+    assert(x87_control() == custom && _mm_getcsr() == 0x1f80);
+    scoop_float_leave(&outer);
+    assert(x87_control() == standard && _mm_getcsr() == mxcsr);
+    assert(scoop_float_reset());
+    assert(_mm_getcsr() == 0x1f80);
+
+    /* 0/0 on the x87 stack raises invalid without touching MXCSR. */
+    __asm__ volatile("fldz; fldz; fdivp; fstp %%st(0)" : : : "st", "st(1)");
+    assert(x87_exceptions() == 1 && _mm_getcsr() == 0x1f80);
+    ScoopFloatEnvironment sticky;
+    scoop_float_enter(&sticky);
+    assert(x87_exceptions() == 0 && _mm_getcsr() == 0x1f80);
+    scoop_float_leave(&sticky);
+    assert(x87_exceptions() == 1 && _mm_getcsr() == 0x1f80);
+    assert(scoop_float_reset());
+    assert(x87_exceptions() == 0 && x87_control() == standard);
 }
 #endif
 
@@ -103,6 +154,8 @@ static void *foreign_thread(void *unused) {
 int main(void) {
 #if defined(__APPLE__) && defined(__aarch64__)
     test_float_leaves();
+#elif defined(__x86_64__)
+    test_x86_float_guard();
 #endif
     host_environment(FE_DOWNWARD);
     scoop_thread_runtime_init();

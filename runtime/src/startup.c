@@ -263,7 +263,8 @@ int32_t scoop_rt_init_native_app(const ScoopImageDescriptorV1 *const *images,
             scoop_startup_fatal("invalid native-app initialization state");
         }
     }
-    ScoopFloatEnvironment saved_environment = scoop_float_enter();
+    ScoopFloatEnvironment saved_environment;
+    scoop_float_enter(&saved_environment);
     program_argc = 0;
     program_argv = NULL;
     StartupResult result =
@@ -279,7 +280,7 @@ int32_t scoop_rt_init_native_app(const ScoopImageDescriptorV1 *const *images,
         app_error = scoop_startup_copy_failure(failure, result.failed_unit);
     if (result.owned_attachment)
         scoop_thread_detach_foreign(result.owned_attachment);
-    scoop_float_leave(saved_environment);
+    scoop_float_leave(&saved_environment);
     atomic_store_explicit(&app_state, failure == NULL ? APP_READY : APP_FAILED,
                           memory_order_release);
     if (failure != NULL) {

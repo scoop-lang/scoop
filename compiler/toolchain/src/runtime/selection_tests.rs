@@ -93,24 +93,32 @@ fn assert_components(target: LirTargetProfile, expected: ExpectedComponents) {
 }
 
 #[test]
-fn direct_float_environment_is_scoped_to_darwin_aarch64() {
+fn runtime_selects_the_float_guard_for_the_target_abi() {
     use scoop_target_data::*;
-    for (target, direct) in [
-        (DARWIN_AARCH64, true),
-        (IOS_AARCH64, true),
-        (IOS_SIMULATOR_AARCH64, true),
-        (DARWIN_X86_64, false),
-        (LINUX_AARCH64_GNU, false),
-        (LINUX_AARCH64_MUSL, false),
-        (HMOS_AARCH64, false),
+    let arm = Some("-DSCOOP_DARWIN_AARCH64_FLOAT=1");
+    let x86 = Some("-DSCOOP_X86_64_FLOAT=1");
+    for (target, expected) in [
+        (DARWIN_AARCH64, arm),
+        (IOS_AARCH64, arm),
+        (IOS_SIMULATOR_AARCH64, arm),
+        (DARWIN_X86_64, x86),
+        (LINUX_X86_64_GNU, x86),
+        (LINUX_X86_64_MUSL, x86),
+        (WINDOWS_X86_64_MSVC_UCRT, x86),
+        (WINDOWS_X86_64_MINGW_MSVCRT, x86),
+        (WINDOWS_X86_64_MINGW_UCRT, x86),
+        (LINUX_AARCH64_GNU, None),
+        (LINUX_AARCH64_MUSL, None),
+        (HMOS_AARCH64, None),
     ] {
         let profile = ValidatedRuntimeBuildProfile::for_target(target).unwrap();
         assert_eq!(
             profile
                 .runtime_c_flags()
                 .iter()
-                .any(|flag| flag == "-DSCOOP_DARWIN_AARCH64_FLOAT=1"),
-            direct,
+                .map(String::as_str)
+                .find(|flag| flag.ends_with("_FLOAT=1")),
+            expected,
             "{}",
             profile.canonical_triple()
         );

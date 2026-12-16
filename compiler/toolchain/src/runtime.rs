@@ -236,10 +236,11 @@ impl ValidatedRuntimeBuildProfile {
             .chain(["-fno-omit-frame-pointer", "-fno-optimize-sibling-calls"])
             .chain(components.frame_flags.iter().copied())
             .chain(components.image_flags.iter().copied())
-            .chain(
-                (self.target.procedure_abi() == ProcedureAbi::DarwinAarch64)
-                    .then_some("-DSCOOP_DARWIN_AARCH64_FLOAT=1"),
-            )
+            .chain(match self.target.procedure_abi() {
+                ProcedureAbi::DarwinAarch64 => Some("-DSCOOP_DARWIN_AARCH64_FLOAT=1"),
+                ProcedureAbi::SysvAmd64 | ProcedureAbi::Win64 => Some("-DSCOOP_X86_64_FLOAT=1"),
+                ProcedureAbi::Aapcs64 => None,
+            })
             .chain([
                 components.metadata_image_ops_flag,
                 components.thread_vm_ops_flag,

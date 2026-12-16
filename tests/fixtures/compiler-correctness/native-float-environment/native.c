@@ -55,6 +55,7 @@ void fp_expect_managed(void) {
 #endif
 #else
     assert((_mm_getcsr() & UINT32_C(0xffc0)) == UINT32_C(0x1f80));
+    assert((_mm_getcsr() & UINT32_C(1)) == 0);
     assert((environment().control >> 32 & UINT64_C(0x3f)) == UINT64_C(0x3f));
 #endif
 }
@@ -75,6 +76,19 @@ void fp_static(double (*callback)(double, double)) {
     Environment dirty = environment();
     assert(callback(1.0, 0x1p-53) == 1.0);
     expect_environment(dirty);
+#elif defined(__x86_64__)
+    /* x87 stays at its default while SSE uses FTZ, DAZ, rounding and a sticky flag. */
+    _mm_setcsr(UINT32_C(0xbfc1));
+    Environment dirty = environment();
+    assert(callback(1.0, 0x1p-53) == 1.0);
+    expect_environment(dirty);
+    /* Toggle between double and extended precision on either x86-64 ABI. */
+    uint16_t control = (uint16_t)(clean.control >> 32) ^ 0x0100;
+    __asm__ volatile("fldcw %0" : : "m"(control));
+    _mm_setcsr(UINT32_C(0x1f80));
+    Environment precision = environment();
+    assert(callback(1.0, 0x1p-53) == 1.0);
+    expect_environment(precision);
 #endif
     host_environment(0);
     Environment saved = environment();

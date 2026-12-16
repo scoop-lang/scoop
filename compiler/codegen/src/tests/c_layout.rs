@@ -876,14 +876,18 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
 }
 
 #[test]
-fn static_callbacks_share_the_darwin_arm64_float_guard_only_on_that_abi() {
-    for (target, inline) in [
-        (scoop_target_data::DARWIN_AARCH64, true),
-        (scoop_target_data::IOS_AARCH64, true),
-        (scoop_target_data::IOS_SIMULATOR_AARCH64, true),
-        (scoop_target_data::DARWIN_X86_64, false),
-        (scoop_target_data::LINUX_AARCH64_GNU, false),
-        (scoop_target_data::WINDOWS_X86_64_MSVC_UCRT, false),
+fn static_callbacks_share_the_float_guard_for_the_target_abi() {
+    for target in [
+        scoop_target_data::DARWIN_AARCH64,
+        scoop_target_data::IOS_AARCH64,
+        scoop_target_data::IOS_SIMULATOR_AARCH64,
+        scoop_target_data::DARWIN_X86_64,
+        scoop_target_data::LINUX_X86_64_GNU,
+        scoop_target_data::LINUX_X86_64_MUSL,
+        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT,
+        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT,
+        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT,
+        scoop_target_data::LINUX_AARCH64_GNU,
     ] {
         let mut module = values_module();
         module.meta = string_metadata_for(target);
@@ -900,18 +904,25 @@ fn static_callbacks_share_the_darwin_arm64_float_guard_only_on_that_abi() {
             });
         }
         let source = joined_c_bridge_sources(&module).unwrap();
-        if inline {
-            assert_eq!(source.matches("mrs %0, fpsr").count(), 1);
-            assert_eq!(source.matches("= scoop_float_enter();").count(), 2);
+        let arm = target.procedure_abi() == scoop_lir::ProcedureAbi::DarwinAarch64;
+        let x86 = target.architecture() == scoop_lir::TargetArchitecture::X86_64;
+        assert_eq!(source.matches("mrs %0, fpsr").count(), usize::from(arm));
+        assert_eq!(source.matches("fnstcw %0").count(), usize::from(x86));
+        assert_eq!(source.contains("scoop_runtime_float_"), !arm);
+        if arm || x86 {
             assert_eq!(
                 source
-                    .matches("scoop_float_leave(saved_environment);")
+                    .matches("scoop_float_enter(&saved_environment);")
                     .count(),
                 2
             );
-            assert!(!source.contains("scoop_runtime_float_"));
+            assert_eq!(
+                source
+                    .matches("scoop_float_leave(&saved_environment);")
+                    .count(),
+                2
+            );
         } else {
-            assert!(!source.contains("mrs %0, fpsr"));
             assert_eq!(source.matches("scoop_runtime_float_enter(&").count(), 2);
             assert_eq!(source.matches("scoop_runtime_float_leave(&").count(), 2);
         }

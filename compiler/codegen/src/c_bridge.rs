@@ -264,22 +264,31 @@ fn render_native_global(
     Ok(out)
 }
 
-fn inline_callback_float_environment(module: &Module) -> bool {
-    module.meta.target_profile.procedure_abi() == scoop_lir::ProcedureAbi::DarwinAarch64
+fn callback_float_header(module: &Module) -> Option<&'static str> {
+    // Embed the same implementation as the runtime. The SDK needs no private headers.
+    use scoop_lir::ProcedureAbi;
+    match module.meta.target_profile.procedure_abi() {
+        ProcedureAbi::DarwinAarch64 => Some(include_str!(
+            "../../../runtime/src/platform/arch/darwin_aarch64_float.h"
+        )),
+        ProcedureAbi::SysvAmd64 | ProcedureAbi::Win64 => Some(include_str!(
+            "../../../runtime/src/platform/arch/x86_64_float.h"
+        )),
+        ProcedureAbi::Aapcs64 => None,
+    }
 }
 
 fn render_callback_float_preamble(module: &Module, out: &mut String) {
-    if inline_callback_float_environment(module) {
-        // Use the runtime's implementation without requiring its private headers in the SDK.
-        out.push_str(include_str!(
-            "../../../runtime/src/platform/arch/darwin_aarch64_float.h"
-        ));
-    } else {
+    // x86-64 also needs the CRT leaves when x87 is not in its default state.
+    if module.meta.target_profile.procedure_abi() != scoop_lir::ProcedureAbi::DarwinAarch64 {
         let enter = scoop_lir::RuntimeAbiSymbolV1::FloatEnter.logical_symbol();
         let leave = scoop_lir::RuntimeAbiSymbolV1::FloatLeave.logical_symbol();
         out.push_str(&format!(
             "#include <fenv.h>\nextern uint64_t {enter}(fenv_t *saved);\nextern void {leave}(const fenv_t *saved, uint64_t control);\n"
         ));
+    }
+    if let Some(header) = callback_float_header(module) {
+        out.push_str(header);
     }
 }
 
@@ -289,7 +298,7 @@ fn render_static_callback(
     callback: &scoop_lir::CallbackBridge,
 ) -> Result<String, CodegenError> {
     let mut out = String::new();
-    let inline_float = inline_callback_float_environment(module);
+    let inline_float = callback_float_header(module).is_some();
     let bridge_symbol = match callback.bridge {
         scoop_lir::StaticCallbackTarget::Local(bridge) => module.functions
             [bridge.declaration().into_u32() as usize]
@@ -339,7 +348,7 @@ fn render_static_callback(
     out.push_str(&renderer.return_declaration(&callback.return_type, &declarator)?);
     out.push_str(" {\n");
     if inline_float {
-        out.push_str("  ScoopFloatEnvironment saved_environment = scoop_float_enter();\n");
+        out.push_str("  ScoopFloatEnvironment saved_environment;\n  scoop_float_enter(&saved_environment);\n");
     } else {
         let enter = scoop_lir::RuntimeAbiSymbolV1::FloatEnter.logical_symbol();
         out.push_str(&format!(
@@ -360,7 +369,7 @@ fn render_static_callback(
         storage_arguments.join(", ")
     ));
     if inline_float {
-        out.push_str("  scoop_float_leave(saved_environment);\n");
+        out.push_str("  scoop_float_leave(&saved_environment);\n");
     } else {
         let leave = scoop_lir::RuntimeAbiSymbolV1::FloatLeave.logical_symbol();
         out.push_str(&format!("  {leave}(&saved_environment, saved_control);\n"));

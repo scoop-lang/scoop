@@ -5,15 +5,28 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Private C ABI for targets without an inline guard and external callers. */
+/* Private C ABI for the CRT paths of generated callbacks and runtime guards. */
 uint64_t scoop_runtime_float_enter(fenv_t *saved);
 void scoop_runtime_float_leave(const fenv_t *saved, uint64_t control);
 
 #if defined(SCOOP_DARWIN_AARCH64_FLOAT)
 #include "platform/arch/darwin_aarch64_float.h"
 
-static inline bool scoop_float_init_environment(void) {
-    (void)scoop_float_enter();
+static inline bool scoop_float_reset(void) {
+    ScoopFloatEnvironment discarded;
+    scoop_float_enter(&discarded);
+    return true;
+}
+
+#elif defined(SCOOP_X86_64_FLOAT)
+#include "platform/arch/x86_64_float.h"
+
+bool scoop_float_init_environment(void);
+
+static inline bool scoop_float_reset(void) {
+    if (!scoop_x87_is_default())
+        return scoop_float_init_environment();
+    (void)scoop_mxcsr_enter();
     return true;
 }
 
@@ -27,14 +40,14 @@ typedef struct ScoopFloatEnvironment {
 /* Establish Scoop's environment whenever native code returns to managed code. */
 bool scoop_float_init_environment(void);
 
-static inline ScoopFloatEnvironment scoop_float_enter(void) {
-    ScoopFloatEnvironment saved;
-    saved.control = scoop_runtime_float_enter(&saved.environment);
-    return saved;
+static inline bool scoop_float_reset(void) { return scoop_float_init_environment(); }
+
+static inline void scoop_float_enter(ScoopFloatEnvironment *saved) {
+    saved->control = scoop_runtime_float_enter(&saved->environment);
 }
 
-static inline void scoop_float_leave(ScoopFloatEnvironment saved) {
-    scoop_runtime_float_leave(&saved.environment, saved.control);
+static inline void scoop_float_leave(const ScoopFloatEnvironment *saved) {
+    scoop_runtime_float_leave(&saved->environment, saved->control);
 }
 
 #endif

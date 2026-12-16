@@ -7,14 +7,15 @@
 #if defined(SCOOP_DARWIN_AARCH64_FLOAT)
 
 uint64_t scoop_runtime_float_enter(fenv_t *saved) {
-    ScoopFloatEnvironment registers = scoop_float_enter();
+    ScoopFloatEnvironment registers;
+    scoop_float_enter(&registers);
     saved->__fpsr = registers.status;
     saved->__fpcr = registers.control;
     return registers.control;
 }
 
 void scoop_runtime_float_leave(const fenv_t *saved, uint64_t control) {
-    scoop_float_leave((ScoopFloatEnvironment){.status = saved->__fpsr, .control = control});
+    scoop_float_leave(&(ScoopFloatEnvironment){.status = saved->__fpsr, .control = control});
 }
 
 #else
