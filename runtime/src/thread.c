@@ -109,6 +109,10 @@ static ScoopThreadState *new_thread_state(ScoopThreadAttachmentKind kind, ScoopT
 }
 
 static void registry_insert(ScoopThreadState *state) {
+    /* Spread long-lived attachments across lease counters using the existing
+     * registry lock. Lanes are shared, so wraparound is harmless. */
+    static uint32_t next_callback_lane;
+    state->callback_lane = next_callback_lane++;
     state->registry_prev = NULL;
     state->registry_next = scoop_thread_registry;
     if (scoop_thread_registry != NULL) {

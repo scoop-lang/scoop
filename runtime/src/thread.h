@@ -56,6 +56,7 @@ typedef struct ScoopThreadState {
     const char *managed_stack_boundary;
     ScoopManagedAnchor *managed_anchor;
     ScoopThreadMode parked_from;
+    uint32_t callback_lane;
     uint64_t managed_depth;
     uint64_t callback_depth;
     ScoopThreadAttachmentKind attachment_kind;

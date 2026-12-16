@@ -857,11 +857,17 @@ callback 注册直接接收 ordinary、非 suspend closure，返回 GC-free opaq
 
 注册持有 closure、binding snapshot 与首个失败的 managed 保活引用，以及完整 adapter/signature、mode、owner/active 数量和状态。整数 ABI 的 mode 为 Reusable=0、OneShot=1；state 为 Registered=0、Active=1、Completed=2、Failed=3。未知值为 fatal ABI error，这些 wire codes 不直接等于语言 enum tag。
 
+每个注册槽的地址在表扩容时保持稳定。closure 与可空 snapshot 共同登记为一对精确根，在 roots lock 内加入和移除；minor、full 与增量回收沿用普通根的扫描与回写。注册和回收可在 callback registry lock 内取得 roots lock，收集器扫描根时不获取 callback registry lock。调用先取得活动 lease，完成 managed 入口握手后才能从这对槽中读取当前地址，随后仍按 native root frame 规则保活。不得在 native 状态缓存可能移动的对象地址。
+
 静态 C trampoline 按 `(canonical C signature, context index)` 标识。context index 是 zero-based u32，必须指向真实签名中的 Ptr<Unit> 参数；其余参数与结果满足 C-FFI-safe。trampoline 去掉 cookie 参数，把剩余值传入有类型的 args/result storage，再进入 callback runtime。不能用未类型化 varargs 猜测 managed ABI。
 
 invocation 执行 attach-if-needed、enter managed、保活 closure/snapshot、调用 typed adapter、leave managed，完成 token 状态和保活引用的释放后再 detach-if-owned。临时 attachment 覆盖整个 runtime 收尾，不能在仍需释放 GC handles 时让 shutdown 观察到线程与 callback 均已清空。adapter 在入口 poll 后进入 9.4 的独立 Context，调用期间可分配和 GC；所有正常/异常出口先恢复 previous Context，再返回 C。
 
 普通 cookie 值复制不增加 owner。retain/release 显式管理 ownership；owner 与 active lease 均为零后释放保活引用并回收 slot。Reusable 每次只增减 active lease；OneShot 原子 claim 并消费一份 worker ownership。需要读取完成/失败状态的 observer 必须预先 retain，创建失败时释放未转移 ownership。
+
+Reusable 的活动计数按线程分散在同一槽位的多个计数器中。线程可共用计数器，临时挂接前领取的 lease 在退出时仍使用领取时的计数器。常见进入将 cookie 代际校验和计数递增合为一次原子操作，成功后方可使用注册数据。正常退出递减同一计数。
+
+查询精确状态、释放最后一份 ownership 或停机时，在注册表锁内依次清除相关计数器的快速领取代际。已关闭的计数器只能在锁内改变，因此最后一个计数器关闭时可得到精确总数。查询后可重新开放仍持有 ownership 的 Reusable 槽。最后一份 ownership 释放后按剩余 lease 数决定回收，最后一次退出在锁内收尾。停机时保持所有已关闭槽的计数稳定，形成第 7 章的快照。注册、OneShot 领取、失败发布及回收均在注册表锁内协调；不持锁执行用户回调或等待线程进入 managed。
 
 adapter 在返回 C 前捕获全部 Scoop 异常、保存原 managed Throwable 并结束 native catch；token 以 first-wins 保存失败，trampoline 按真实 C 返回类型返回全零值。observer 可在 API 同步点之后重新抛出。invalid/stale cookie、签名不匹配、OneShot 重复调用和 shutdown 后调用均 fatal。
 

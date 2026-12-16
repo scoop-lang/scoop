@@ -1,6 +1,33 @@
 use super::{compile_and_run_configuration, compile_and_run_with_flags, workspace_root};
 
 #[test]
+fn callback_leases_keep_moving_captures_alive_through_release_and_shutdown() {
+    for optimization in ["-O0", "-O2"] {
+        let output = compile_and_run_with_flags(
+            &workspace_root(),
+            "callback_registry_test",
+            "runtime/tests/callback_registry_test.c",
+            true,
+            &["-DSCOOP_THREAD_TESTING", optimization],
+        );
+        assert!(
+            output.status.success(),
+            "{optimization}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let errors = String::from_utf8_lossy(&output.stderr);
+        for diagnostic in [
+            "invalid or stale callback cookie",
+            "callback signature descriptor mismatch",
+            "one-shot callback invoked more than once",
+            "callback invocation after shutdown began",
+        ] {
+            assert!(errors.contains(diagnostic), "{optimization}: {errors}");
+        }
+    }
+}
+
+#[test]
 fn persistent_foreign_attachments_survive_callbacks_gc_and_thread_exit() {
     let output = compile_and_run_configuration(
         &workspace_root(),
