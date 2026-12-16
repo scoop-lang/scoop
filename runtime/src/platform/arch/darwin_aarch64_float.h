@@ -22,13 +22,15 @@ static inline __attribute__((always_inline)) void scoop_float_enter(ScoopFloatEn
 }
 
 static inline __attribute__((always_inline)) void
-scoop_float_leave(const ScoopFloatEnvironment *saved) {
+scoop_float_leave(const ScoopFloatEnvironment *environment) {
+    /* Load the pair together before the register access barriers. */
+    const ScoopFloatEnvironment saved = *environment;
     /* Even an initially clean FPSR may now contain sticky arithmetic flags. */
     uint64_t current;
     __asm__ volatile("mrs %0, fpcr" : "=r"(current) : : "memory");
-    __asm__ volatile("msr fpsr, %0" : : "r"(saved->status) : "memory");
-    if (current != saved->control)
-        __asm__ volatile("msr fpcr, %0" : : "r"(saved->control) : "memory");
+    __asm__ volatile("msr fpsr, %0" : : "r"(saved.status) : "memory");
+    if (current != saved.control)
+        __asm__ volatile("msr fpcr, %0" : : "r"(saved.control) : "memory");
 }
 
 #endif /* SCOOP_DARWIN_AARCH64_FLOAT_H */
