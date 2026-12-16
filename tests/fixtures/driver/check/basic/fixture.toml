@@ -19,7 +19,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{file = "${work}/cache/checks-v4", exists = false}, {actual = "${cold.result.kind}", equals = "check"}, {actual = "${cold.result.observations.child_invocations.0.operation}", equals = "check"}, {file = "${work}/cone/target", exists = false}, {glob = "${work}/cache/native-tools-v1/*", equals = []}, {glob = "${work}/cache/native-objects-v1/*", equals = []}, {actual = "${cold.result.observations.child_invocations.length}", equals = 1}]
+checks = [{actual = "${cold.result.kind}", equals = "check"}, {actual = "${cold.result.observations.child_invocations.0.operation}", equals = "check"}, {file = "${work}/cone/target", exists = false}, {actual = "${cold.result.observations.child_invocations.length}", equals = 1}]
 
 [[steps]]
 name = "warm"

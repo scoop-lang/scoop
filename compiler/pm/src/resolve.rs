@@ -9,7 +9,7 @@ use crate::{
     MemberSelection, PmError, PmResult, Workspace,
     cache::PackageCache,
     catalog::{Catalog, CatalogOptions, PackageInput},
-    lockfile::{LockTransaction, LockedResolution, LockedSource, Purpose},
+    lockfile::{LockTransaction, LockedResolution, Purpose},
     resolver::{self, ResolvePolicy, Solution},
 };
 
@@ -185,23 +185,6 @@ pub(crate) fn resolve_with_overlays(
                 format!(
                     "no locked resolution for {} / {} / {target_name}",
                     member.cone.coordinate, request.purpose
-                ),
-            )
-            .with_help(scoop_source::DiagnosticCode::H2101, "run scoop pm resolve"));
-        }
-        if locked
-            && let Some(retired) = previous.and_then(|graph| {
-                graph.nodes.iter().find(|node| {
-                    matches!(node.source, LockedSource::Sysroot { .. })
-                        && !Key::from_coordinate(&node.coordinate).is_system_library()
-                })
-            })
-        {
-            return Err(PmError::new(
-                scoop_source::DiagnosticCode::E2111,
-                format!(
-                    "{} is no longer supplied by the target sysroot",
-                    retired.coordinate
                 ),
             )
             .with_help(scoop_source::DiagnosticCode::H2101, "run scoop pm resolve"));

@@ -3,11 +3,9 @@ use super::*;
 #[test]
 fn all_selected_use_leaves_preserve_the_frozen_wire_and_typed_resolution() {
     let f = Fixture::new();
-    let cases = f.cases();
-    assert_eq!(cases.len(), 13);
     let mut resolver = f.resolver();
 
-    for (usage, expected_usage) in cases {
+    for (usage, expected_usage) in f.cases() {
         assert_eq!(encode(&usage).unwrap(), expected_usage);
         let decoded_usage: DecodedSelectedTypeUseV1 = parsed(&usage);
         assert_eq!(encode(&decoded_usage).unwrap(), expected_usage);

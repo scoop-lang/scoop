@@ -1,0 +1,4 @@
+//! dep: example:values:1.2.3
+import example.values.*
+
+fun main(): Int = identity(answer())

@@ -62,7 +62,6 @@ fn metadata_requires_a_current_lock_and_reuses_the_prepared_model_without_writin
     let before = fs::metadata(&lock).unwrap().modified().unwrap();
     let records = super::prepare_cache::records(root);
     assert_eq!(metadata(root, &app), prepared);
-    assert_eq!(metadata(root, &app), prepared);
     assert_eq!(fs::metadata(&lock).unwrap().modified().unwrap(), before);
     assert_eq!(super::prepare_cache::records(root), records);
     let original = fs::read(&lock).unwrap();

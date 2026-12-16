@@ -6,7 +6,7 @@
 python3 scripts/checkout_libraries.py
 ```
 
-[版本清单](../sysroot/libraries/versions.toml)记录两个库的远端与完整提交号。Scoop 使用 SHA-1，两个库使用 SHA-256，脚本分别检出到上述目录。已有兄弟仓库时可用 `python3 scripts/checkout_libraries.py --local ..` 从本地取得固定版本。维护者在对应库提交并推送后，更新清单中的提交号，再执行相同命令。源码及 vendor 归属见[基础库](https://github.com/scoop-lang/scoop-base-cones)与[UI 库](https://github.com/scoop-lang/scoop-ui)。现有 `prepare_sysroot.py`、native 配方与组件打包命令直接从对应仓库读取输入，旧 schema 2 的安装包在归档内合并各库的 `src/`、`vendor/`。安装的公共头中，平台接口来自固定版本的 `sysroot/libraries/base/src/scoop.platform/native`。开发请先准备公共头，供跨库 C 源码使用 `#include <scoop/platform/...>`。
+[版本清单](../sysroot/libraries/versions.toml)记录随工具链构建的 Cone（按依赖顺序排列），以及两个外部库的远端与完整提交号。Scoop 使用 SHA-1，两个库使用 SHA-256，脚本分别检出到上述目录。已有兄弟仓库时可用 `python3 scripts/checkout_libraries.py --local ..` 从本地取得固定版本。维护者在对应库提交并推送后，更新清单中的提交号，再执行相同命令。源码及 vendor 归属见[基础库](https://github.com/scoop-lang/scoop-base-cones)与[UI 库](https://github.com/scoop-lang/scoop-ui)。现有 `prepare_sysroot.py`、native 配方与组件打包命令直接从对应仓库读取输入，旧 schema 2 的安装包在归档内合并各库的 `src/`、`vendor/`。安装的公共头中，平台接口来自固定版本的 `sysroot/libraries/base/src/scoop.platform/native`。开发请先准备公共头，供跨库 C 源码使用 `#include <scoop/platform/...>`。
 
 维护脚本与 fixture runner 共用 [`compiler/target-data/targets.toml`](../compiler/target-data/targets.toml) 的目标和宿主事实；目录读取不运行编译器。第三方配置名仍由各自 recipe 按机器／native 环境选择，实际使用的配置进入普通更新记录。
 
@@ -198,7 +198,7 @@ python3 scripts/package_manifest.py "$@" --output DIST/manifest.toml DIST/manife
 
 本机只组装部分目标时使用 `--local` 代替整组 `--release-host`。合并局部清单会保留所有实际提供的 triple。从源码安装若继承其他作业的目标，提供包含全部选中资源的 `--prepared-sysroot`。可以使用配套目标的构建目录，也可把各目标归档解压到同一目录，保留库、SDK 及 `share/licenses/`。缺少该目录时在构建前列出无法本地生产的目标，原安装保持不变。组件字段见[发行索引](../docs/distribution/MANIFEST.md)。
 
-`release_smoke.py` 解包当前宿主、tooling 和清单所列的目标，检查宿主元数据与离线 API。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。
+`release_smoke.py` 解包当前宿主、tooling 和清单所列的目标，检查宿主元数据与离线 API。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。数据库生成器用同一份 `sysroot/libraries/versions.toml` 指定的基础库源码离线测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
 
 ## 从源码更新本地工具链
 

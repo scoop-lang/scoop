@@ -162,34 +162,26 @@ impl RegistryVersion {
                     ),
                 ));
             }
-            match &dependency.source {
-                RegistrySource::Sysroot if !dependency.key.is_system_library() => {
+            if let RegistrySource::Git {
+                git,
+                commit,
+                subdir,
+            } = &dependency.source
+            {
+                if git.is_empty()
+                    || !matches!(commit.len(), 40 | 64)
+                    || !commit
+                        .bytes()
+                        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+                {
                     return Err(PmError::new(
-                        scoop_source::DiagnosticCode::E2011,
-                        "sysroot dependency must be scoop:scoop.core or scoop:scoop.test",
+                        scoop_source::DiagnosticCode::E2120,
+                        "registry Git dependency requires repository and full commit",
                     ));
                 }
-                RegistrySource::Git {
-                    git,
-                    commit,
-                    subdir,
-                } => {
-                    if git.is_empty()
-                        || !matches!(commit.len(), 40 | 64)
-                        || !commit
-                            .bytes()
-                            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-                    {
-                        return Err(PmError::new(
-                            scoop_source::DiagnosticCode::E2120,
-                            "registry Git dependency requires repository and full commit",
-                        ));
-                    }
-                    ConeRelativePath::new(subdir).map_err(|message| {
-                        PmError::new(scoop_source::DiagnosticCode::E2012, message)
-                    })?;
-                }
-                _ => {}
+                ConeRelativePath::new(subdir).map_err(|message| {
+                    PmError::new(scoop_source::DiagnosticCode::E2012, message)
+                })?;
             }
         }
         let core = ConeCoordinate::reserved_core();

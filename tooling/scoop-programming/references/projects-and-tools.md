@@ -1,6 +1,6 @@
 # 项目、依赖与 CLI
 
-发行工具链提供 `scoop.core` 和 `scoop.test`。在 `Cone.toml` 中给 `scoop.std`、`scoop.platform` 和其他普通库声明版本，PM 使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target list` 查看当前版本提供的目标，`target list --installed` 只列本机已装的目标。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。采用共享目标清单的版本在各宿主上提供相同的可安装集合。交叉构建时给 `scoop build` 指定 `--target <triple>`。MinGW 两种 CRT 各带自己的 SDK，MSVC、Apple 或 Linux 目标还可能需要外部 SDK 或工具。运行、测试和 PGO 采集需要能执行目标程序的环境。
+发行工具链提供 `scoop.core` 和 `scoop.test`。在 `Cone.toml` 中给 `scoop.std`、`scoop.platform` 和其他普通库声明版本，PM 查不到符合要求的产物时使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target list` 查看当前版本提供的目标，`target list --installed` 只列本机已装的目标。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。采用共享目标清单的版本在各宿主上提供相同的可安装集合。交叉构建时给 `scoop build` 指定 `--target <triple>`。MinGW 两种 CRT 各带自己的 SDK，MSVC、Apple 或 Linux 目标还可能需要外部 SDK 或工具。运行、测试和 PGO 采集需要能执行目标程序的环境。
 
 
 所有命令沿用主 skill 选中的 `scoop` 和 sysroot。选项细节以该版本的 `<command> --help` 为准。
@@ -35,7 +35,7 @@ scoop pm new --workspace my-workspace
 import scoop.json.*
 ```
 
-每行指定一个精确坐标，包名不限。单文件按用户配置的缺省 registry 获取普通依赖，未配置时使用官方 registry。使用 std 时写 `//! dep: scoop:scoop.std:0.1.0`，使用 platform 时写 `//! dep: scoop:scoop.platform:0.1.1`。锁文件默认保存在包缓存中，可用 `--lockfile` 指定。manifest 模式忽略此注释。把单文件移入 Cone 时要将依赖移到 `Cone.toml`。下面展示 manifest 的字段形状，名称与版本应取实际项目和所选库：
+每行指定一个精确坐标，包名不限。单文件先查 `--cone-path` 和目标工具链中的匹配产物，找不到时按用户配置的缺省 registry 获取依赖，未配置时使用官方 registry。使用 std 时写 `//! dep: scoop:scoop.std:0.1.0`，使用 platform 时写 `//! dep: scoop:scoop.platform:0.1.1`。锁文件默认保存在包缓存中，可用 `--lockfile` 指定。manifest 模式忽略此注释。把单文件移入 Cone 时要将依赖移到 `Cone.toml`。下面展示 manifest 的字段形状，名称与版本应取实际项目和所选库：
 
 ```toml
 schema = 1
@@ -73,7 +73,7 @@ workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录�
 
 每个成员可以在自己的 `Cone.toml` 中添加 `[tool.<名称>]`。例如在 `[tool.bundle]` 中写 `config = "packaging/Bundle.toml"` 即可引用打包配置。外部工具通过 `scoop pm members --json` 读取该成员的具名表，各自解释字段。
 
-非 `scoop` group 的裸版本依赖要求明确的 `[registry] default`；它不会按 `--cone-path` 猜测本地产物。来源写法例如：
+各 group 的裸版本依赖都先查 `--cone-path` 和目标工具链，再使用缺省 registry。显式指定来源可用下列写法。
 
 ```toml
 [dependencies]

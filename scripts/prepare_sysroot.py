@@ -13,7 +13,7 @@ import tomllib
 from pathlib import Path
 
 from build_support import build_lock
-from library_sources import CORE_CONES, cone_directories, public_headers
+from library_sources import BUNDLED_CONES, cone_directories, public_headers
 from target_catalog import TARGET_FACTS, TARGETS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -252,7 +252,7 @@ def development_workspace(work, sources, names, library_root):
     members = [f"{aliases[sources[name].parent]}/{name}" for name in names]
     lines = ["schema = 1", "[workspace]", "members = " + json.dumps(members), "[overrides]"]
     for name, source in sorted(sources.items()):
-        if name not in CORE_CONES:
+        if name not in BUNDLED_CONES:
             with (source / "Cone.toml").open("rb") as stream:
                 cone = tomllib.load(stream)["cone"]
             coordinate = json.dumps(f"{cone['group']}:{cone['name']}")
@@ -285,11 +285,13 @@ def build_cones(
     library_root = library_root or sysroot / "lib" / target
     library_root.mkdir(parents=True, exist_ok=True)
     source = source_sysroot or sysroot
-    core_only = all(name in CORE_CONES for name in names)
+    bundled_only = all(name in BUNDLED_CONES for name in names)
     sources = (
-        {name: source / "src" / name for name in names} if core_only else cone_directories(source)
+        {name: source / "src" / name for name in names}
+        if bundled_only
+        else cone_directories(source)
     )
-    workspace = None if core_only else development_workspace(work, sources, names, library_root)
+    workspace = None if bundled_only else development_workspace(work, sources, names, library_root)
     for name in names:
         print(f"Building {name} for {target}", flush=True)
         subprocess.run(
@@ -406,7 +408,7 @@ def main():
             args.scoopc or scoop.with_name("scoopc.exe" if os.name == "nt" else "scoopc")
         ).resolve()
         names = (
-            CORE_CONES
+            BUNDLED_CONES
             if args.part == "system"
             else cone_plan(args.source_sysroot, work, args.target)[args.part or "order"]
         )

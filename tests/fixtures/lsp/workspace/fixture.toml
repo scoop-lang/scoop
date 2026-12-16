@@ -10,7 +10,6 @@ name = "prepare"
 files = [
   {copy = {from = "${fixture}/project", to = "${work}/project"}},
   {copy = {from = "${fixture}/installed-project", to = "${work}/installed-project"}},
-  {replace = {path = "${work}/project/Cone.toml", old = "STD_ARTIFACT", new = "${sysroot}/lib/${target}/scoop.std.slib"}},
 ]
 
 [[steps]]

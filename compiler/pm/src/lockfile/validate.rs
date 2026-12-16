@@ -230,10 +230,8 @@ impl LockedSource {
                 }
             }
             Self::Sysroot { name } => {
-                // Read earlier resolutions so an unlocked resolve can migrate them.
-                // Only the two system coordinates can satisfy a current sysroot request.
-                if coordinate.group() != "scoop" || coordinate.name() != name {
-                    return Err(invalid("sysroot name must match a scoop group coordinate"));
+                if coordinate.name() != name {
+                    return Err(invalid("sysroot name must match the package coordinate"));
                 }
             }
         }

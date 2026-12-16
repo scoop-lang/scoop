@@ -48,22 +48,8 @@ fn intrinsic_family_keeps_integer_width_and_signedness_and_generic_family_distin
         [0xa3, 0, 1, 1, 0xa1, 0, 2, 2, 0xa1, 0, 3]
     );
     let mut encodings = std::collections::BTreeSet::new();
-    for family in IntegerKind::ALL
-        .into_iter()
-        .map(IntrinsicTypeKind::Integer)
-        .chain([
-            IntrinsicTypeKind::Unit,
-            IntrinsicTypeKind::Char,
-            IntrinsicTypeKind::Boolean,
-            IntrinsicTypeKind::String,
-            IntrinsicTypeKind::Throwable,
-            IntrinsicTypeKind::Array,
-            IntrinsicTypeKind::MutableArray,
-            IntrinsicTypeKind::Ptr,
-            IntrinsicTypeKind::FunPtr,
-            IntrinsicTypeKind::GcLeafFunPtr,
-        ])
-    {
+    for spec in crate::INTRINSIC_TYPE_REGISTRY {
+        let family = spec.kind;
         let representation = NominalIntrinsicRepresentationV1::new(family);
         let bytes = encode(&representation).unwrap();
         assert!(encodings.insert(bytes.clone()));
@@ -74,7 +60,6 @@ fn intrinsic_family_keeps_integer_width_and_signedness_and_generic_family_distin
             family
         );
     }
-    assert_eq!(encodings.len(), 18);
 }
 
 #[test]

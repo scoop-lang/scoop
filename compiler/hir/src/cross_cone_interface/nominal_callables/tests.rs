@@ -211,7 +211,13 @@ fn ordinary_scoop_function_with_core_closed_signature_is_executable() {
         .classify_callable(&callable)
         .unwrap()
         .expect("ordinary core-closed callable is executable");
-    assert_eq!(classified.implementation(), classified.implementation());
+    let CallableTemplateOrigin::Function(id) = callable.declaration() else {
+        panic!("expected a function declaration");
+    };
+    assert_eq!(
+        classified.implementation(),
+        scoop_identity::StrongCallableDefinitionOwner::Function(id)
+    );
     assert_eq!(classified.signature().effect(), Effect::Ordinary);
     assert_eq!(classified.signature().receiver().into_option(), None);
     assert!(classified.signature().parameters().is_empty());

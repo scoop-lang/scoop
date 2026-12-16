@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from library_sources import CORE_CONES
+from library_sources import BUNDLED_CONES
 from target_catalog import HMOS_TARGET, PROFILING_TARGETS, TARGETS, linux_compiler_builtins
 
 
@@ -16,7 +16,7 @@ def library_files(sysroot, target):
         "runtime-startup-stats",
         "runtime-stress-startup-stats",
     )
-    names = [f"{cone}.slib" for cone in CORE_CONES]
+    names = [f"{cone}.slib" for cone in BUNDLED_CONES]
     names.extend(f"{variant}/{name}" for variant in variants for name in (archive, "index.cbor"))
     if facts["os"] in ("windows", "linux"):
         names.append("unwind/lib/libunwind.a")
@@ -32,7 +32,7 @@ def library_files(sysroot, target):
             for variant in variants
             for name in (archive, "index.cbor", "profile.a")
         )
-        for cone in CORE_CONES:
+        for cone in BUNDLED_CONES:
             names.extend(
                 (
                     f"profiling/instrumented/{cone}.slib",

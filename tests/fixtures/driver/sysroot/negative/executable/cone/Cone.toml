@@ -5,4 +5,7 @@ name = "sysroot-reject"
 version = "0.1.0"
 kind = "executable"
 [dependencies]
-"scoop:scoop.test" = "0.1.0"
+"tests:sample.cli" = "0.1.0"
+
+[registry]
+default = "https://packages.example.invalid/"

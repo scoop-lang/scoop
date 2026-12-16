@@ -34,9 +34,7 @@ def main():
     source = root / "src/navigation.scoop"
     text = source.read_text()
     manifest = root / "Cone.toml"
-    installed = sysroot / "lib" / target / "scoop.std.slib"
-    original_manifest = manifest.read_text().replace("STD_ARTIFACT", str(installed))
-    manifest.write_text(original_manifest)
+    original_manifest = manifest.read_text()
     lock = root / "Cone.lock"
     assert not lock.exists()
     peer = Peer(server, package_manager, sysroot, target, root.parent / "pm-cache")
@@ -81,7 +79,10 @@ def main():
         assert query("definition", 4, "floorSeconds") == expected
 
     def change_dependency(path, version):
-        updated = original_manifest.replace(str(installed), str(path))
+        updated = original_manifest.replace(
+            '"scoop:scoop.std" = "=0.1.0"',
+            f'"scoop:scoop.std" = {{ version = "=0.1.0", artifact = "{path}" }}',
+        )
         manifest.write_text(updated)
         peer.resolve(root)
         if version == 1:

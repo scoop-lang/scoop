@@ -143,7 +143,7 @@ xcrun simctl launch --console --terminate-running-process "$SIMULATOR_UUID" dev.
 
 | 设备 | 方法名 | 观察结果 |
 | --- | --- | --- |
-| iPhone 竖屏 | `testGalleryCatalog`、`testGalleryNavigation` | 逐项打开、返回全部 69 个页面；搜索、Home 恢复、主题、RTL 和减少动态可操作。 |
+| iPhone 竖屏 | `testGalleryCatalog`、`testGalleryNavigation` | 逐项打开目录中发现的页面，核对标题并返回。验证搜索、Home 恢复、主题、RTL 和减少动态。 |
 | iPhone，iOS 27 及以上、Xcode 27 | `testGalleryVoiceOver` | 开启系统读屏，取得目录项的实际朗读，向前、向后移动焦点核对 Settings 与 Workspace 的次序，再双击进入 Settings。测试结束时恢复开始前的读屏开关。[Apple 读屏测试接口](https://developer.apple.com/documentation/xcuiautomation/xcuivoiceoverservice) |
 | iPhone，软件键盘选简体拼音 | `testGalleryChineseSettings` | 逐键输入 nihao 并点选系统候选“你好”，填写邮箱和六位验证码后，Settings 显示保存成功。 |
 | iPad 宽窗口 | `testGalleryWide`、`testGalleryForms`、`testGalleryPaymentUndo` | 双栏同时显示目录和详情。保存表单、切页保留 Workspace 草稿、横向滚动付款表并删除和撤销一行。 |

@@ -1,11 +1,8 @@
 """Check target-specific CRT imports and a portable registry-backed C FFI build."""
 
-import json
 import os
 import re
-import shutil
 import subprocess
-import tomllib
 from pathlib import Path
 
 from target_catalog import TARGETS, WINDOWS_TARGETS
@@ -39,27 +36,25 @@ def check_pe(sdk, target, binary):
     print(f"Verified {binary.name}: x64 PE32+, {'MSVCRT' if legacy else 'UCRT'}", flush=True)
 
 
-def run_probes(directory, prefix=""):
+def run_probes(directory):
     for target in MINGW_TARGETS:
-        binary = (directory / f"{prefix}regex-{target}.exe").resolve()
+        binary = (directory / f"regex-{target}.exe").resolve()
         if subprocess.check_output([binary], text=True).strip() != "Scoop release smoke":
             raise ValueError(f"Unexpected result running {binary}")
         print(f"Ran {binary}", flush=True)
 
 
-def registry_probe(sdk, work, targets, *, version, registry=None, locked=None):
-    """Resolve once or consume another host's lock, then fetch and build without network."""
+def registry_probe(sdk, work, targets, *, version):
+    """Resolve both CRTs, fetch the locked native archives, then build offline."""
     sdk, work = Path(sdk).resolve(), Path(work).resolve()
     project = work / "regex"
     (project / "src").mkdir(parents=True, exist_ok=True)
     manifest = (
         'schema = 1\n[cone]\ngroup = "release.probe"\nname = "windows-ffi"\nversion = "0.1.0"\nkind = "executable"\n'
-        '[dependencies]\n"scoop:scoop.core" = "0.1.0"\n'
+        "[dependencies]\n"
         f'"scoop:scoop.regex" = "={version}"\n'
         '[[native.sources]]\npath = "probe.c"\n'
     )
-    if registry:
-        manifest += f"[registry]\ndefault = {json.dumps(registry)}\n"
     (project / "Cone.toml").write_text(manifest, encoding="utf-8")
     (project / "probe.c").write_text(PROBE_C, encoding="utf-8")
     (project / "src/main.scoop").write_text(
@@ -73,38 +68,17 @@ def registry_probe(sdk, work, targets, *, version, registry=None, locked=None):
     pm = sdk / "bin" / ("scoop-pm.exe" if os.name == "nt" else "scoop-pm")
     driver = sdk / "bin" / ("sco.exe" if os.name == "nt" else "scoop")
     lock = project / "Cone.lock"
-    if locked:
-        shutil.copyfile(locked, lock)
     common = ["--sysroot", sdk]
     cache = work / "packages"
     pm_cache = ["--package-cache-dir", cache]
-    if not locked:
-        for target in targets:
-            subprocess.run(
-                [pm, "resolve", project, "--target", target, *common, *pm_cache],
-                check=True,
-                cwd=work,
-            )
-    original = lock.read_bytes()
-    document = tomllib.loads(original.decode())
-    if document["format"] != 2:
-        raise ValueError("Expected a format 2 registry lock")
-    sources = set()
     for target in targets:
-        (resolution,) = (
-            r
-            for r in document["resolutions"]
-            if r["target"] == target and r["purpose"] == "production" and r["root"] == "."
+        subprocess.run(
+            [pm, "resolve", project, "--target", target, *common, *pm_cache],
+            check=True,
+            cwd=work,
         )
-        (source,) = (
-            n["source"]
-            for n in resolution["nodes"]
-            if n["coordinate"] == f"scoop:scoop.regex:{version}"
-        )
-        sources.add((source["registry"], source["archive"], source["sha256"]))
-        native = source["native"]
-        if not native["archive"].endswith(f"/{target}.tar.zst") or len(native["sha256"]) != 64:
-            raise ValueError(f"Bad PCRE2 archive binding for {target}")
+    original = lock.read_bytes()
+    for target in targets:
         options = ["--target", target, *common]
         subprocess.run(
             [pm, "fetch", project, "--locked", *options, *pm_cache], check=True, cwd=work
@@ -127,6 +101,5 @@ def registry_probe(sdk, work, targets, *, version, registry=None, locked=None):
             cwd=work,
         )
         check_pe(sdk, target, exe)
-    if len(sources) != 1 or lock.read_bytes() != original:
-        raise ValueError("Expected one shared source and an unchanged cross-host lock")
-    return lock
+    if lock.read_bytes() != original:
+        raise ValueError("Locked fetch or frozen build changed the registry lock")

@@ -1,7 +1,7 @@
 [
   {
     "code": "E2110",
-    "message": "dependency resolution failed:\ndev.m33:sysroot-reject 0.1.0 [path .] depends on scoop:scoop.test ∅\n  dev.m33:sysroot-reject -> scoop:scoop.test: dev.m33:sysroot-reject:0.1.0 requires 0.1.0 from sysroot/artifact search roots\n    ${work}/cone/Cone.toml (bytes 134..141)\n    candidate 0.1.0 [sysroot scoop.test]: executable; dependencies must be libraries",
+    "message": "dependency resolution failed:\ndev.m33:sysroot-reject 0.1.0 [path .] depends on tests:sample.cli ∅\n  dev.m33:sysroot-reject -> tests:sample.cli: dev.m33:sysroot-reject:0.1.0 requires 0.1.0 from artifact search roots, sysroot or https://packages.example.invalid/\n    ${work}/cone/Cone.toml (bytes 134..141)\n    candidate 0.1.0 [sysroot sample.cli]: executable; dependencies must be libraries",
     "notes": [],
     "origin": {
       "end": 141,

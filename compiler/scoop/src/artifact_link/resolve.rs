@@ -115,13 +115,9 @@ fn locate(
         .collect::<Vec<_>>();
     paths.sort();
     paths.dedup();
-    let default = (scoop_manifest::DependencyCoordinateKey::from_coordinate(coordinate)
-        .is_system_library())
-    .then(|| {
-        scoop_toolchain::target_library_root(&request.sysroot, selection.target())
-            .join(format!("{}.slib", coordinate.name()))
-    });
-    for paths in [paths, default.iter().cloned().collect()] {
+    let default = scoop_toolchain::target_library_root(&request.sysroot, selection.target())
+        .join(format!("{}.slib", coordinate.name()));
+    for paths in [paths, vec![default]] {
         let mut candidates = BTreeMap::new();
         for path in paths {
             match std::fs::symlink_metadata(&path) {
@@ -153,23 +149,12 @@ fn locate(
             return Ok(artifact);
         }
     }
-    Err(match default {
-        Some(path) => failure(
-            scoop_source::DiagnosticCode::E2101,
-            crate::DependencyLocatorError::SysrootArtifactNotFound {
-                coordinate: coordinate.clone(),
-                target: selection.target().contract().canonical_triple(),
-                path: path.clone(),
-            },
-        )
-        .at_host(&path),
-        None => failure(
-            scoop_source::DiagnosticCode::E2101,
-            format!("artifact not found for {coordinate}"),
-        )
-        .with_help(
-            scoop_source::DiagnosticCode::H2001,
-            "provide --dependency-slib or --cone-path".to_string(),
-        ),
-    })
+    Err(failure(
+        scoop_source::DiagnosticCode::E2101,
+        format!("artifact not found for {coordinate}"),
+    )
+    .with_help(
+        scoop_source::DiagnosticCode::H2001,
+        "provide --dependency-slib or --cone-path".to_string(),
+    ))
 }

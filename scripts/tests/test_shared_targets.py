@@ -65,10 +65,18 @@ class SharedTargets(unittest.TestCase):
         return result
 
     def test_every_host_gets_the_same_release_and_its_own_default(self):
-        for hosts, count in [(HOSTS, 10), ([*HOSTS, ARM], 12)]:
+        for hosts in [HOSTS, [*HOSTS, ARM]]:
             result = package_manifest.merge(self.fragments(hosts), release_hosts=hosts)
-            self.assertEqual(len(result["targets"]), count)
-            self.assertEqual(len(result["archives"]), count + len(hosts) + 1)
+            self.assertEqual(set(result["targets"]), set(release_plan(hosts)))
+            self.assertEqual(set(result["hosts"]), set(hosts))
+            self.assertEqual(
+                set(result["archives"]),
+                {
+                    result["tooling"],
+                    *(entry["toolchain"] for entry in result["hosts"].values()),
+                    *(entry["target"] for entry in result["targets"].values()),
+                },
+            )
             for h, entry in result["hosts"].items():
                 default = host_definition(h)["default_target"]
                 expected = [default, *sorted(result["targets"].keys() - {default})]

@@ -9,10 +9,6 @@ tags = ["lsp", "diagnostics", "imports"]
 name = "prepare"
 files = [
   {copy = {from = "${fixture}/project", to = "${work}/project"}},
-  {replace = {path = "${work}/project/Cone.toml", old = "STD_ARTIFACT", new = "${sysroot}/lib/${target}/scoop.std.slib"}},
-  {replace = {path = "${work}/project/base/Cone.toml", old = "STD_ARTIFACT", new = "${sysroot}/lib/${target}/scoop.std.slib"}},
-  {replace = {path = "${work}/project/first/Cone.toml", old = "STD_ARTIFACT", new = "${sysroot}/lib/${target}/scoop.std.slib"}},
-  {replace = {path = "${work}/project/second/Cone.toml", old = "STD_ARTIFACT", new = "${sysroot}/lib/${target}/scoop.std.slib"}},
 ]
 
 [[steps]]

@@ -27,6 +27,8 @@ scoop --version
 
 包管理器位于 `bin/scoop-pm`，可通过 `scoop pm` 调用。普通 `build`、`run`、`test`、`check` 和 `doc` 会自动准备依赖。缺少 `Cone.lock` 或遇到旧格式 1 时，PM 在求解和必要下载成功后写入新锁文件。`--locked` 要求已有匹配选择并禁止改写，`--frozen` 还会禁止联网。workspace 成员可用 `-p group:name` 或 `--workspace` 选择。
 
+裸版本依赖先查 `--cone-path` 和目标工具链中的匹配产物，再按缺省 registry 解析。显式指定 path、artifact、Git 或 registry 时只使用所选来源。
+
 Git 与 registry 下载共享在 `~/.scoop/packages/`。用 `SCOOP_PACKAGE_CACHE_DIR` 可选择其他缓存目录。registry 依赖按锁定的版本和当前目标下载源码及所需原生归档。`scoop pm resolve`、`fetch`、`update` 和自动准备依赖的命令都会把下载进度写到标准错误。终端动态刷新，CI 和重定向输出按行记录。命中缓存时不打印下载信息。
 
 宿主自带的外部子命令安装在 `libexec/scoop/commands/`，用户可将 `scoop-<name>` 放入 `$SCOOP_HOME/commands/` 并用 `scoop <name>` 调用。示例及其文件位于 `share/scoop/examples/`。

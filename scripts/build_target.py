@@ -12,7 +12,7 @@ import package_windows
 import prepare_hmos
 import release_build
 from build_support import RELEASE_CONFIG, ROOT, build_lock
-from library_sources import CORE_CONES
+from library_sources import BUNDLED_CONES
 from prepare_sysroot import cone_plan
 from target_catalog import HMOS_TARGET, LINUX_GNU_TARGETS, PROFILING_TARGETS, TARGETS
 
@@ -231,7 +231,7 @@ def document(args, target, sysroot, destination):
     work = release_build.target_work(args, target)
     host = release_build.host_work(args) / "root/bin"
     driver = host / ("sco.exe" if os.name == "nt" else "scoop")
-    cones = [ROOT / "sysroot/src" / name for name in CORE_CONES]
+    cones = [ROOT / "sysroot/src" / name for name in BUNDLED_CONES]
     suffix = driver.suffix
     inputs = [
         Path(__file__),
@@ -240,7 +240,7 @@ def document(args, target, sysroot, destination):
         host / ("scoop-pm" + suffix),
         host.parent / "VERSION",
         *cones,
-        *(sysroot / "lib" / target / (name + ".slib") for name in CORE_CONES),
+        *(sysroot / "lib" / target / (name + ".slib") for name in BUNDLED_CONES),
     ]
     work.mkdir(parents=True, exist_ok=True)
     record = work / "documentation.json"

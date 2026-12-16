@@ -9,9 +9,9 @@ enum Source {
     First,
     Path(String),
     Git(String, String, String),
+    Sysroot(String),
     Registry(String),
     Artifact(String),
-    Sysroot(String),
     Last,
 }
 

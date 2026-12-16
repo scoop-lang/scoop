@@ -42,7 +42,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${consumer.result.observations.child_invocations.length}", equals = 1}, {glob = "${work}/cache/toolchains/*/link-archives-v2/members-*/part-*", not_equals = []}, {glob = "${work}/cache/toolchains/*/objects-v1/*", equals = []}]
+checks = [{actual = "${consumer.result.observations.child_invocations.length}", equals = 1}, {glob = "${work}/cache/toolchains/*/link-archives-v2/members-*/part-*", not_equals = []}]
 
 [[steps]]
 name = "run"

@@ -3,10 +3,9 @@
 
 import argparse
 import subprocess
-import tomllib
 from pathlib import Path
 
-from library_sources import LIBRARY_VERSIONS
+from library_sources import LIBRARY_REPOSITORIES, LIBRARY_VERSIONS
 
 
 def checkout(destination, repository, revision, local):
@@ -30,9 +29,13 @@ def checkout(destination, repository, revision, local):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--local", type=Path, help="Fetch from sibling clones in this directory")
+    parser.add_argument("--only", help="Check out only the named library workspace")
     args = parser.parse_args()
-    with LIBRARY_VERSIONS.open("rb") as handle:
-        libraries = tomllib.load(handle)
+    libraries = LIBRARY_REPOSITORIES
+    if args.only:
+        if args.only not in libraries:
+            parser.error(f"unknown workspace: {args.only}")
+        libraries = {args.only: libraries[args.only]}
     for name, library in libraries.items():
         checkout(
             LIBRARY_VERSIONS.parent / name,

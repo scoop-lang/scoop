@@ -68,53 +68,111 @@ fn index_group(server: &Server, group: &str, name: &str, versions: Vec<RegistryV
 }
 
 #[test]
-fn migrated_scoop_library_resolves_from_registry_with_a_legacy_sysroot_lock() {
+fn bare_transitive_dependency_uses_installed_coordinate_or_its_parent_registry() {
+    use super::artifact::artifact;
+    use scoop_identity::ConeCoordinate;
+    use scoop_pm::lockfile::LockedSource;
+
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    core(root);
     let registry = Server::new();
-    let source =
-        "schema=1\n[cone]\ngroup='scoop'\nname='scoop.json'\nversion='0.1.0'\nkind='library'\n";
-    index_group(
+    index(
         &registry,
-        "scoop",
-        "scoop.json",
-        vec![publish_text(&registry, source)],
+        "codec",
+        vec![
+            publish(&registry, "codec", "1.0.0", ""),
+            publish(&registry, "codec", "1.1.0", ""),
+        ],
     );
-    app(
-        root,
-        "app",
+    index(
+        &registry,
+        "image",
+        vec![publish(
+            &registry,
+            "image",
+            "1.0.0",
+            "'org.example:codec'='1.0.0'",
+        )],
+    );
+    let input = root.join("app");
+    write(
+        &input.join("Cone.toml"),
         &format!(
-            "'scoop:scoop.json'='0.1.0'\n[registry]\ndefault='{}'",
+            "{}\n[dependencies]\n'org.example:image'={{version='1.0.0',registry='{}'}}\n",
+            cone("app", "1.0.0"),
             registry.url
         ),
     );
-    let input = root.join("app");
-    success(pm(root, &input, &["resolve"]));
-    let mut old = lock(&input);
-    let node = old.resolutions[0]
-        .nodes
-        .iter_mut()
-        .find(|node| node.coordinate.name() == "scoop.json")
-        .unwrap();
-    node.source = scoop_pm::lockfile::LockedSource::Sysroot {
-        name: "scoop.json".into(),
+    let resolve = |sdk: &str, mode: &str| {
+        let mut args = vec![
+            "resolve",
+            "--target",
+            "aarch64-apple-darwin",
+            "--sysroot",
+            sdk,
+        ];
+        if !mode.is_empty() {
+            args.push(mode);
+        }
+        pm(root, &input, &args)
     };
-    write(&input.join("Cone.lock"), &toml::to_string(&old).unwrap());
-    failure(
-        pm(root, &input, &["resolve", "--locked"]),
-        "no longer supplied by the target sysroot",
+    for (sdk, group, name, version) in [
+        ("installed", "org.example", "codec", "1.0.0"),
+        ("other-group", "other", "codec", "1.0.0"),
+        ("other-name", "org.example", "different", "1.0.0"),
+        ("other-version", "org.example", "codec", "2.0.0"),
+        ("minimal", "org.example", "codec", ""),
+    ] {
+        let lib = input.join(sdk).join("lib/aarch64-apple-darwin");
+        let core = artifact(
+            &lib.join("scoop.core.slib"),
+            ConeCoordinate::reserved_core(),
+            vec![],
+            1,
+        );
+        if !version.is_empty() {
+            artifact(
+                &lib.join("codec.slib"),
+                ConeCoordinate::new(group, name, version).unwrap(),
+                vec![core],
+                2,
+            );
+        }
+    }
+    let source = || {
+        lock(&input).resolutions[0]
+            .nodes
+            .iter()
+            .find(|node| node.coordinate.name() == "codec")
+            .unwrap()
+            .source
+            .clone()
+    };
+    success(resolve("installed", ""));
+    assert!(matches!(source(), LockedSource::Sysroot { .. }));
+    success(resolve("installed", "--frozen"));
+    failure(resolve("minimal", "--locked"), "E2111");
+    for sdk in ["minimal", "other-group", "other-name", "other-version"] {
+        success(resolve(sdk, ""));
+        assert!(
+            matches!(source(), LockedSource::Registry { registry: url, .. } if url.as_str() == registry.url)
+        );
+        success(resolve(sdk, "--frozen"));
+    }
+    success(resolve("installed", "--offline"));
+    assert!(matches!(source(), LockedSource::Sysroot { .. }));
+
+    write(
+        &input.join("Cone.toml"),
+        &format!(
+            "{}\n[dependencies]\n'org.example:image'={{version='1.0.0',registry='{url}'}}\n'org.example:codec'={{version='=1.1.0',registry='{url}'}}\n",
+            cone("app", "1.0.0"),
+            url = registry.url
+        ),
     );
-    success(pm(root, &input, &["resolve"]));
-    let current = lock(&input);
-    let node = current.resolutions[0]
-        .nodes
-        .iter()
-        .find(|node| node.coordinate.name() == "scoop.json")
-        .unwrap();
-    assert!(
-        matches!(&node.source, scoop_pm::lockfile::LockedSource::Registry { registry: url, .. } if url.as_str() == registry.url)
-    );
+    success(resolve("installed", "--offline"));
+    assert!(matches!(source(), LockedSource::Registry { .. }));
+    success(resolve("installed", "--frozen"));
 }
 
 #[test]

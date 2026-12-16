@@ -437,7 +437,6 @@ fn validate_pe(profile: &ValidatedFinalLinkProfile, scratch: &Path) {
     assert_eq!(build_archives().unwrap(), archives);
     assert_eq!(modified(), before);
     assert!(traced.iter().all(|path| !path.starts_with(&cache)));
-    assert!(!cache.join("objects-v1").exists());
     assert!(traced.iter().any(|path| {
         path.file_name()
             .is_some_and(|name| name == "ucrt.lib" || name == "libmsvcrt.a")

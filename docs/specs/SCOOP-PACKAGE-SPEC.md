@@ -188,19 +188,19 @@ path = "tests-cones/input"
 | --- | --- |
 | Path | `{ path = "../lib", version = "1.2.0" }`；version 可省略，版本由所选本地 Cone 确定；有要求则必须满足 |
 | Git | `{ git = "https://host/repo.git", … }` 或 `{ github = "owner/repo", … }`；见 4.2 |
-| Registry | 字符串要求，或 `{ version = "1.2.0", registry = "https://host/index/" }`；version 必需 |
+| Registry | 显式指定 `{ version = "1.2.0", registry = "https://host/index/" }`；version 必需 |
 | Artifact | `{ artifact = "../lib.slib", version = "=1.2.0" }`；必须为精确要求，消费现有 `.slib` |
-| Sysroot | 无显式来源的 `scoop:scoop.core`、`scoop:scoop.test`；使用所选 target 的已发布系统库，版本必须满足声明 |
+| 默认来源 | 字符串要求或只指定版本的依赖。优先使用目标工具链中的匹配产物，未找到时使用默认 registry |
 
 path、git/github、registry、artifact 互斥。registry 使用规范化的 HTTP(S) base URL：统一 scheme/host 大小写、默认端口与结尾 `/`，不接受 query/fragment 或内嵌凭据，不按重定向猜测其他 registry 等价性。首版直接使用 URL，不需要全局 registry 别名服务。
 
-未显式指定 registry 的普通依赖依次使用声明所在 Cone 的 `[registry].default`、所属 workspace 根的该字段、调用者配置文件中的默认值。用户配置位置为平台配置目录的 `scoop/config.toml`，使用同一 `[registry] default` 字段。未配置时使用 `https://registry.scoop-lang.org/`。为保证远端清单可移植，Git Cone 的普通 registry 依赖使用自身或所属 workspace 的 URL，缺省使用同一官方地址；发布的 registry 包必须展开全部 URL，不采用消费者配置。用户配置不改写已明确的来源。
+未显式指定 registry 的普通依赖依次使用声明所在 Cone 的 `[registry].default`、所属 workspace 根的该字段、调用者配置文件中的默认值。用户配置位置为平台配置目录的 `scoop/config.toml`，使用同一 `[registry] default` 字段。未配置时使用 `https://registry.scoop-lang.org/`。为保证远端清单可移植，Git Cone 的普通 registry 依赖使用自身或所属 workspace 的 URL，缺省使用同一官方地址；已发布包的裸依赖缺省使用该包所在的 registry。用户配置不改写已明确的来源。
 
-两个系统 Cone 的裸依赖优先使用显式 artifact search roots，找不到满足要求的候选时使用 `<sysroot>/lib/<target>/<name>.slib`，不去默认 registry 搜索。候选必须满足版本要求，且是目标兼容的 library；不同版本参与普通版本选择，同坐标的多个不同内容候选报歧义。隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用 sysroot。显式来源失败不切换其他来源。旧 lock 若将迁出库记为 sysroot，重新 resolve 会把当前目标记录更新为 registry；锁定模式要求先更新该条记录。
+所有裸依赖先查显式 artifact search roots，再查 `<sysroot>/lib/<target>/<name>.slib`，按完整 group、name 和版本要求选择目标兼容的 library。同名但 group 或版本不匹配的工具链产物不遮蔽 registry 包。已找到的产物损坏或不兼容时报告实际错误。按整个依赖图的版本约束选择来源。某条边能使用本地产物，但另一条边需要同一 registry 中的其他版本时，裸依赖可共同选用满足全部约束的 registry 版本。仅用本地产物就能满足的依赖无需查询 registry。同坐标的多个不同内容产物报歧义。显式来源失败不切换其他来源。普通 resolve 可更新来源，锁定模式要求与现有记录一致。
 
-其余 group:name 的普通 manifest 裸依赖使用 registry；`--cone-path` 不再充当其多源回退。artifact-only 链接和已有 `.slib` 传递依赖仍按原有精确 coordinate 搜索规则工作。
+隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用工具链产物。artifact-only 链接和已有 `.slib` 的产物依赖按精确 coordinate 搜索，不下载源码。
 
-单文件 build、run、check 的唯一隐式依赖是 core。每条 `//! dep: group:name:version` 指定精确版本，不限制 group 或包名。显式 `--cone-path` 的精确产物优先，系统库由 sysroot 提供，其余直接依赖使用用户配置的缺省 registry，未配置时使用官方 registry。传递依赖按包中声明的来源与版本要求求解。单文件不读取邻近 workspace 或其锁。额外依赖复用包缓存、按目标锁定、离线与冻结选项，缺省锁在包缓存中按单文件路径区分，可用 `--lockfile` 指定。未声明其他依赖时无需访问 registry 或启动 PM。
+单文件 build、run、check 的唯一隐式依赖是 core。每条 `//! dep: group:name:version` 指定精确版本，不限制 group 或包名。显式 `--cone-path` 的精确产物优先，再查目标 sysroot，仍无匹配时使用用户配置的缺省 registry，未配置时使用官方 registry。传递依赖按包中声明的来源与版本要求求解。单文件不读取邻近 workspace 或其锁。额外依赖复用包缓存、按目标锁定、离线与冻结选项，缺省锁在包缓存中按单文件路径区分，可用 `--lockfile` 指定。未声明其他依赖时无需访问 registry 或启动 PM。
 
 ### 4.2 Git 与 GitHub
 
@@ -221,7 +221,7 @@ workspace 根（独立 Cone 即自身）的 `[overrides]` 允许按 key 指定�
 "org.example:json" = { path = "../json-fix", version = "1.4.0" }
 ```
 
-没有覆盖时，同 key 的不同来源是来源冲突；即使版本相同也不能静默选一个。来源不进入 ConeIdentity，但进入 lock 和构建更新输入。
+没有覆盖时，同 key 的不同显式来源是来源冲突，即使版本相同也不能静默选一个。裸依赖选中了工具链产物时，若图中另有依赖明确要求从该裸依赖的默认 registry 获取相同版本，可以共用这一份 registry 包。仅有匹配的工具链产物时无需查询 registry。锁定模式按已记录的来源加载。来源不进入 ConeIdentity，但进入 lock 和构建更新输入。
 
 `.slib` 内已绑定的 dependency coordinate、semantic fingerprint 和 ABI 要求保持精确；不能因新 manifest 范围允许而将其依赖换绑到另一个版本或语义不同的产物。PM 可用现有 reader 提取精确依赖以参与求解；实际产物加载/链接继续完成既有兼容性检查，复用已读结果。若新选择需要重建上游，必须存在明确的源码来源；不能假装仅更新 lock 就使旧 `.slib` 兼容。
 
@@ -440,7 +440,7 @@ archives/org.example/json/1.4.3.tar.zst
 }
 ```
 
-每个版本记录必需完整版本、kind、生产依赖、archive、sha256、yanked。可选的 `supported-targets` 从包清单导出。可选的 `native-archives` 按 canonical triple 存储对应静态库归档的 `archive` 和 `sha256`。PM 仅展开支持本目标的版本，版本选择、撤回与回溯仍遵守第 5 节。依赖条目必需key、version和source；source为`{kind="registry", registry=URL}`、`{kind="git", git=URL, commit=完整ID, subdir=目录}`或`{kind="sysroot"}`对应的JSON对象，不在索引内复制所依赖版本的归档位置。隐式core在索引中展开为普通精确边。只给消费者解析生产依赖，测试依赖保留在源包清单中但不参与传递求解。executable 和 native-app 版本可发布，但不能作为普通依赖候选。
+每个版本记录必需完整版本、kind、生产依赖、archive、sha256、yanked。可选的 `supported-targets` 从包清单导出。可选的 `native-archives` 按 canonical triple 存储对应静态库归档的 `archive` 和 `sha256`。PM 仅展开支持本目标的版本，版本选择、撤回与回溯仍遵守第 5 节。依赖条目必需key、version和source；source为`{kind="registry", registry=URL}`、`{kind="git", git=URL, commit=完整ID, subdir=目录}`或`{kind="sysroot"}`对应的JSON对象，不在索引内复制所依赖版本的归档位置。`sysroot` 表示裸依赖的默认查找规则，可用于任意包。它不保证消费者已安装该库。锁文件的 `sysroot` 则只记录实际选中的产物。隐式core在索引中展开为普通精确边。只给消费者解析生产依赖，测试依赖保留在源包清单中但不参与传递求解。executable 和 native-app 版本可发布，但不能作为普通依赖候选。
 
 格式 2 的生产依赖记录可携带与清单同义的 `when` JSON 对象。源包和索引保留声明的所有目标分支，PM 在枚举候选的传递依赖时按消费目标筛选。若显式 core 带条件，索引保留该声明，未匹配时按隐式 core 规则取得精确生产边。索引和已选源码包的首次清单比对包含条件。
 
@@ -466,7 +466,7 @@ registry 客户端匹配 `NO_PROXY` 或 `no_proxy` 时，按逗号分隔条目�
 
 共享源码归档为 zstd 压缩的 tar，根目录直接包含 `Cone.toml`、源码及随包资源，不额外包一层包名目录。归档包含普通文件和目录。清单使用 schema 1，定义一个 Cone；workspace 继承必须展开，不含 workspace、根 overrides 或 publish 配置。路径按包内普通相对路径表达，随包内容必须足够用于声明的源码/native 输入。
 
-生产与测试依赖都须是可独立消费的显式 registry、完整 commit 的 Git，或 scoop 系统库来源，不能依赖发布者本地 path/artifact/default registry 配置。索引只列生产依赖，隐式 core 展开为精确依赖；源码中的普通 import、可见性和编译规则保持不变。消费者使用自己的 Cone.lock，归档不提供 Cone 依赖版本选择；Swift 原生构建根的 Package.resolved 属于 6.3 规定的生产输入。PM 在首次取得归档时将展开清单与索引匹配，然后把同一个共享源码目录交给构建；不需要先安装或调用 publish 工具。
+生产与测试依赖可保留裸版本要求、显式 registry 或完整 commit 的 Git，不能依赖发布者本地 path/artifact/default registry 配置。索引只列生产依赖，隐式 core 展开为精确依赖；源码中的普通 import、可见性和编译规则保持不变。消费者使用自己的 Cone.lock，归档不提供 Cone 依赖版本选择；Swift 原生构建根的 Package.resolved 属于 6.3 规定的生产输入。PM 在首次取得归档时将展开清单与索引匹配，然后把同一个共享源码目录交给构建；不需要先安装或调用 publish 工具。
 
 ## 9. 源码打包与静态发布
 
