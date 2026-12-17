@@ -286,6 +286,13 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 Ok(object)
             }
             mir::ExprKind::Atomic(op) => self.atomic(op),
+            mir::ExprKind::AtomicFieldCompareExchange {
+                kind,
+                object,
+                index,
+                expected,
+                replacement,
+            } => self.compare_exchange_state(*kind, object, *index, expected, replacement),
             mir::ExprKind::AtomicFieldLoad {
                 object: receiver,
                 index,

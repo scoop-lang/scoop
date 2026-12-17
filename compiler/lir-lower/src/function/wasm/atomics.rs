@@ -108,32 +108,77 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
                         });
                     }
                 }
-                self.finish_protected_block()?;
-                let write = self.new_block("atomic.replace");
-                let done = self.new_block("atomic.done");
-                let cond = Value::Temp(success);
-                self.seal(lir::Terminator::CondBr {
-                    cond,
-                    then_block: write,
-                    else_block: done,
-                    loop_unroll: None,
-                    weights: None,
-                });
-                self.current = write;
-                self.current_sealed = false;
-                self.emit(Operation::StructSet {
-                    object,
-                    field,
-                    value,
-                });
-                self.seal(lir::Terminator::Br(done));
-                self.current = done;
-                self.current_sealed = false;
+                let cond = self.commit_exchange(success, object, field, value)?;
                 Ok(match result {
                     lir::AtomicCompareExchangeResult::ObservedValue => observed,
                     lir::AtomicCompareExchangeResult::Success => cond,
                 })
             }
         }
+    }
+
+    pub(super) fn compare_exchange_state(
+        &mut self,
+        kind: mir::MachineScalarKind,
+        object: &mir::Expr,
+        index: u32,
+        expected: &mir::Expr,
+        replacement: &mir::Expr,
+    ) -> StorageResult<Value> {
+        if !kind.is_atomic_state()
+            || expected.ty != mir::Type::MachineScalar(kind)
+            || replacement.ty != expected.ty
+        {
+            return Err(Invalid("coroutine state compare-exchange operands"));
+        }
+        let field = self.field(&object.ty, index)?;
+        let object = self.lower_expr(object)?;
+        let expected = self.lower_expr(expected)?;
+        let value = self.lower_expr(replacement)?;
+        let kind = machine_scalar_kind(kind);
+        let out = self.new_temp(lir::LirType::MachineScalar(kind));
+        self.emit(Operation::StructGet { out, object, field });
+        let observed = Value::Temp(out);
+        let success = self.new_temp(lir::LirType::I1);
+        self.push(I::BinOp {
+            out: success,
+            op: lir::BinOp::MachineEq(kind),
+            lhs: observed,
+            rhs: expected,
+        });
+        self.commit_exchange(success, object, field, value)?;
+        Ok(observed)
+    }
+
+    fn commit_exchange(
+        &mut self,
+        success: lir::TempId,
+        object: Value,
+        field: Field,
+        value: Value,
+    ) -> StorageResult<Value> {
+        self.finish_protected_block()?;
+        let write = self.new_block("atomic.replace");
+        let done = self.new_block("atomic.done");
+        let cond = Value::Temp(success);
+        self.seal(lir::Terminator::CondBr {
+            cond,
+            then_block: write,
+            else_block: done,
+            loop_unroll: None,
+            weights: None,
+        });
+        self.current = write;
+        self.current_sealed = false;
+        self.emit(Operation::StructSet {
+            object,
+            field,
+            value,
+        });
+        self.seal(lir::Terminator::Br(done));
+        self.current = done;
+        self.current_sealed = false;
+
+        Ok(cond)
     }
 }

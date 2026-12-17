@@ -3,7 +3,7 @@ use super::*;
 use scoop_target_data::WASM32_GC;
 
 #[test]
-fn core_lowers_to_mir_without_a_native_toolchain() {
+fn core_produces_wasm_members_without_a_native_toolchain() {
     let temp = tempfile::tempdir().unwrap();
     let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sysroot/src/scoop.core");
     let output = temp.path().join("scoop.core.slib");
@@ -14,13 +14,19 @@ fn core_lowers_to_mir_without_a_native_toolchain() {
         crate::request::target::SelectedTarget::WasmGc(WASM32_GC),
         SlibOutputDestination::new(&output).unwrap().into(),
         DiagnosticOutputPolicy::Human,
-        StageDumpPolicy::Stages(scoop_protocol::StageDumpSet::one(StageDumpKind::Mir)),
+        StageDumpPolicy::None,
     )
     .unwrap();
-    let result = request.compile(true).unwrap();
-    let dump = &result.emitted_dumps()[0];
-    assert_eq!(dump.kind(), StageDumpKind::Mir);
-    assert!(dump.text().contains("class ArrayList<"));
-    assert!(!dump.text().contains("sched_yield"));
-    assert!(!output.exists());
+    request
+        .build_and_publish()
+        .unwrap_or_else(|error| panic!("{error}"));
+    let file = scoop_slib::ArtifactFile::open(&output, WASM32_GC).unwrap();
+    let artifact = DecodedSlibEnvelope::from_artifact(&file)
+        .unwrap()
+        .wasm()
+        .unwrap();
+    let members = artifact.wasm_members().unwrap();
+    assert_eq!(members.cone, ConeIdentity::CORE);
+    assert!(!members.interface.definitions.is_empty());
+    assert!(members.interface.entry.is_none());
 }
