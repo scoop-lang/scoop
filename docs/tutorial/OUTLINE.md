@@ -6,7 +6,7 @@
 
 编写约定：
 
-- 每章至少配一个可直接运行的完整短程序，并给出预期输出；第 2～13 章优先复用 `sysroot/share/scoop/examples/programs` 中的已有示例。
+- 每章至少配一个可直接运行的完整短程序，并给出预期输出；第 2～13 章优先复用 [scoop-example 的完整程序](https://github.com/scoop-lang/scoop-example/tree/main/share/scoop/examples/programs)。
 - 第 7～9 章（值类型、模式匹配、Option）是与 Kotlin 差异最大的部分，篇幅应最多。
 - 每章末尾整理"常见误用"，可以参考示例 topics 中的同名小节。
 
@@ -33,7 +33,7 @@
   - 用 `//! dep: scoop:scoop.platform:0.1.1` 声明依赖；
   - 首行可以写 `#!` 解释器注释。
 - 项目：`scoop new --group examples.hello hello` 创建项目，再用 `scoop run .` / `scoop test .` 运行和测试。
-- 用 `scoop example --list` 浏览离线示例。
+- 用 `scoop install scoop:scoop-example` 安装阅读器，再用 `scoop example --list` 浏览离线示例。
 
 ## 第二部分 语言核心
 

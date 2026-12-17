@@ -19,9 +19,8 @@ import package_llvm
 import package_native
 import package_windows
 import release_build
-from build_scoop_example import example_sources, stage_examples
 from build_support import ROOT, apple_architecture, build_lock, source_metadata
-from library_sources import BASE, BUNDLED_CONES, UI, public_headers
+from library_sources import BASE, BUNDLED_CONES, public_headers
 from target_catalog import (
     HOST_NAMES,
     host_definition,
@@ -86,7 +85,6 @@ def assemble_bin(root, args, release, python_version, native):
         destination = share / "include" / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
-    stage_examples(root)
     package_licenses.collect_bin(root, ROOT, args.host)
     metadata = {"python_version": python_version, "libraries": sorted(path.name for path in native)}
     write_target_metadata(root, args, release, **metadata)
@@ -165,13 +163,13 @@ def llvm_source_work(work, llvm_prefix):
 
 
 def standalone_commands(system):
-    names = ["scoop-example", "scoop-bundle", "scoop-hmos"]
+    names = ["scoop-bundle", "scoop-hmos"]
     if system == "Darwin":
         names.append("scoop-ios")
     return names
 
 
-def host_inputs(args, work, release, python, examples):
+def host_inputs(args, work, release, python):
     llvm = args.llvm_prefix or work / "llvm/installed"
     debugger = args.debugger_prefix or work / "lldb/installed"
     source_work = llvm_source_work(work, args.llvm_prefix)
@@ -188,19 +186,15 @@ def host_inputs(args, work, release, python, examples):
         ),
         package_debugger.FORMATTER,
         ROOT / "scripts/distribution",
-        ROOT / "scripts/build_scoop_example.py",
         ROOT / "scripts/patches",
         ROOT / "scripts/release.toml",
         ROOT / "scripts/windows_debugger_launcher.c",
-        ROOT / "sysroot/share/scoop/examples",
-        *(ROOT / "sysroot" / name for name in examples),
         *(src for src, _ in public_headers(ROOT / "runtime", ROOT / "sysroot")),
         ROOT / "sysroot/vendor/ryu/README.scoop.md",
         ROOT / "sysroot/vendor/llvm-project" / build_llvm.VERSION / "patches",
         *(ROOT / "sysroot/src" / name / "Cone.toml" for name in BUNDLED_CONES),
         *package_licenses.license_files(ROOT),
         *package_licenses.license_files(BASE),
-        *package_licenses.license_files(UI),
     ]
     for name in (
         "build_host",
@@ -311,7 +305,7 @@ def build(args, release):
         if state.is_file():
             previous = json.loads(state.read_text(encoding="utf-8"))
             if previous.get("inputs") == host_inputs(
-                args, work, release, previous.get("python"), previous.get("examples", ())
+                args, work, release, previous.get("python")
             ) and all((work / path).exists() for path in previous["outputs"]):
                 if previous["targets"] != args.release_targets:
                     write_target_metadata(work / "root", args, release, **previous["metadata"])
@@ -321,14 +315,12 @@ def build(args, release):
                 return work / "root"
         python = package_debugger.python_paths(args.debugger_python)
         dest, metadata = build_locked(copy.copy(args), release, work, python)
-        examples = [path.relative_to(ROOT / "sysroot").as_posix() for path in example_sources()]
         outputs = [str(path.relative_to(work)) for path in dest.rglob("*") if path.is_file()]
         outputs.append("scoop-runtime-builder" + (".exe" if os.name == "nt" else ""))
         release_build.save_inputs(
             state,
             {
-                "inputs": host_inputs(args, work, release, python, examples),
-                "examples": examples,
+                "inputs": host_inputs(args, work, release, python),
                 "outputs": outputs,
                 "metadata": metadata,
                 "targets": args.release_targets,

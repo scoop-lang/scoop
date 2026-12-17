@@ -3,7 +3,6 @@
 /sysroot/include
 /sysroot/libraries/base/
 /sysroot/libraries/ui/
-/tooling/scoop-example/target
 /tooling/scoop-ios/target
 /tooling/scoop-hmos/target
 /tooling/scoop-bundle/target

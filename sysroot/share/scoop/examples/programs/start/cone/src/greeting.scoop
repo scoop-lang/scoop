@@ -1,3 +1,0 @@
-package examples.greeting
-
-fun greeting(name: String): String = f"Hello, ${name}!"

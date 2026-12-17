@@ -15,10 +15,11 @@ scoop test sysroot/src/scoop.core --test-cone consumer --release
 
 用 VS Code 打开父库即可编辑示例和独立测试项目。项目共用父库的 `Cone.lock` 和默认构建目录，各自使用自己的依赖。`scoop test <父库> --test-cones` 执行当前目标适用的独立测试项目，其中的图形测试会打开原生窗口。
 
-用 `scoop example` 列出当前工具链提供的主题，也可按关键词检索或按主题名阅读。
+[scoop-example](https://github.com/scoop-lang/scoop-example) 单独发布，安装后可离线浏览主题、按关键词检索或按主题名阅读。
 
 ```sh
-scoop example
+scoop install scoop:scoop-example
+scoop example --list
 scoop example --search "JSON 序列化"
 scoop example language/option
 scoop example language/compiler-inputs
@@ -26,7 +27,7 @@ scoop example language/imports
 scoop example http/get
 ```
 
-完整内容由[主题索引](share/scoop/examples/catalog.toml)组织，命令同时提供程序、运行方式、结果、说明和相关主题。`--format source` 输出原文，多文件时用 `--file` 选择；`--format json` 便于 AI 或其他工具读取。先把显示文件保存到可写目录，再按正文运行。开发仓库执行 `python3 scripts/build_scoop_example.py` 安装阅读器；它独立于编译器构建。
+完整内容由[主题索引](https://github.com/scoop-lang/scoop-example/blob/main/share/scoop/examples/catalog.toml)组织，命令同时提供程序、运行方式、结果、说明和相关主题。`--format source` 输出原文，多文件时用 `--file` 选择；`--format json` 便于 AI 或其他工具读取。先把显示文件保存到可写目录，再按正文运行。
 
 ## 运行准备
 

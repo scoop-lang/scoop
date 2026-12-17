@@ -148,12 +148,6 @@ def main():
     )
     driver = installed / "bin" / ("sco.exe" if windows else "scoop")
     build = [driver, "build", "--jobs", args.jobs]
-    example = subprocess.check_output(
-        [driver, "example", "json/typed", "--format", "source", "--file", "typed.scoop"],
-        text=True,
-    )
-    if "import scoop.json" not in example:
-        raise ValueError("The packaged example command could not read the JSON example")
     selection = [] if default == host_definition(host)["default_target"] else ["--target", default]
     api = json.loads(
         subprocess.check_output(

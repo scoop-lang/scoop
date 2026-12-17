@@ -179,7 +179,7 @@ D6 的代码工作不依赖 UI 实现完成，可与其他剩余源码迁移协�
 - 所属 Cone 的 tests、consumer-tests、tests-cones、examples，以及其他系统库的直接调用。测试中专门验证底层对象／算法的代码按其测试职责使用新设计中的底层接口，不为追求 DSL 外观改写被测算法。
 - UI 重点包括 `scoop.ui.component/examples/themes`、`examples/download`、`scoop.ui/examples/custom`，以及 style 的 themes／ui 测试 Cone 和 component 的 interaction／editing／virtual 等组合 Cone。
 - 三套主题 `scoop.ui.style.macos`、`scoop.ui.style.material`、`scoop.ui.style.fluent` 的源码和测试；surface／graphics／window 示例中的 Path 与创建配置。
-- `sysroot/share/scoop/examples/programs`、`topics` 和目录索引中的相关内容，库 README、正式 spec 和当前使用指南。历史实施记录只在其仍充当当前使用说明时更新代码或链接，不重写过去的验证事实。
+- [scoop-example](https://github.com/scoop-lang/scoop-example/tree/main/share/scoop/examples) 的 `programs/`、`topics/` 和目录索引中的相关内容，库 README、正式 spec 和当前使用指南。历史实施记录只在其仍充当当前使用说明时更新代码或链接，不重写过去的验证事实。
 - compiler／tooling 的内嵌 Scoop 样例和生成模板中对被替换 API 的引用。只修实际调用，不增加编译器专用 builder 机制。
 - 受影响的 `tests/fixtures` 先逐项评估：普通库行为迁到所属 Cone 或独立测试 Cone 的 scoop.test；混合用例先拆出普通行为。只有编译诊断、产物／链接／ABI、CLI 或必须由外部进程控制的行为确实无法由 scoop.test 验证时，才保留并更新必要的 fixture。不能仅为通过原有 fixture 直接改写其 API 调用。
 

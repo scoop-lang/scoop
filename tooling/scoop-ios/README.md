@@ -50,7 +50,7 @@ host-features = ["open-url", "notification-response"]
 
 ## 通过 Swift 调用系统 API
 
-在应用或依赖 Cone 中用 `[[native.swift]]` 声明 SwiftPM 静态库，设置 `when = { os = "ios" }`。Swift 函数可在内部使用 CryptoKit 等系统 API，通过 `@c` 导出 C ABI，再由 Scoop 的 `@Extern` 调用。该 Cone 用 `[[native.libraries]]` 声明用到的系统 framework。`scoop ios build` 和 Xcode 会按当前设备或模拟器选择 SDK。完整的 CoreText 示例可用 `scoop example language/swift-bridge` 查看。
+在应用或依赖 Cone 中用 `[[native.swift]]` 声明 SwiftPM 静态库，设置 `when = { os = "ios" }`。Swift 函数可在内部使用 CryptoKit 等系统 API，通过 `@c` 导出 C ABI，再由 Scoop 的 `@Extern` 调用。该 Cone 用 `[[native.libraries]]` 声明用到的系统 framework。`scoop ios build` 和 Xcode 会按当前设备或模拟器选择 SDK。安装[示例阅读器](https://github.com/scoop-lang/scoop-example)后，可用 `scoop example language/swift-bridge` 查看完整的 CoreText 示例。
 
 ## 维护工程
 

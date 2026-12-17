@@ -73,7 +73,12 @@ Windows 安装包的主命令为 `sco`，上述命令中的 `scoop` 替换为 `s
 
 在 ARM64 Linux 上，默认目标是 `aarch64-unknown-linux-gnu`。安装对应的 musl 基础库和 musl-gcc 后，`scoop build hello.scoop --target aarch64-unknown-linux-musl --release` 生成静态可执行文件。加上 `--link-mode dynamic` 可生成动态 PIE，部署时需要 `/lib/ld-musl-aarch64.so.1`。桌面应用使用 GNU 目标的 GUI 组件。
 
-更多完整程序见[示例目录](sysroot/share/scoop/examples)。安装包还提供 `scoop example --list` 和 `scoop example start/hello`，可离线查看示例、运行条件和预期结果。
+[scoop-example](https://github.com/scoop-lang/scoop-example) 提供完整程序、运行条件和预期结果。在未内置阅读器的工具链上，使用 `scoop install scoop:scoop-example` 安装，也可以在阅读器源码目录执行 `scoop install --path .`。安装后可离线浏览示例。
+
+```sh
+scoop example --list
+scoop example start/hello
+```
 
 ## 从源码构建
 
@@ -139,7 +144,7 @@ python3 tests/run_fixtures.py --all
 | [sysroot/src/](sysroot/src/) | `scoop.core` 与 `scoop.test` 的源码 |
 | [sysroot/vendor/](sysroot/vendor/) | native 后端及其他第三方组件的固定输入和许可说明 |
 | [tests/](tests/) | Cone 测试、编译器 fixture 及公共 runner |
-| [tooling/](tooling/) | Tree-sitter、示例阅读器和其他配套工具 |
+| [tooling/](tooling/) | Tree-sitter、应用打包和其他配套工具 |
 | [scripts/](scripts/) | 开发 sysroot 准备、native 构建和工具链打包 |
 | [docs/](docs/) | 规范、设计、路线图和验收概要 |
 | [benchmark/](benchmark/) | 性能基准与运行说明 |

@@ -31,7 +31,7 @@ Windows 快捷方式写入与 tool.bundle.identifier 一致的 AppUserModelID。
 
 实际宿主程序安装为 `<SYSROOT>/libexec/scoop/commands/scoop-bundle`，Windows 为 `scoop-bundle.exe`。用户入口为 macOS/Linux 的 `scoop bundle` 与 Windows 的 `sco bundle`，复用已有 argv、cwd、环境、标准流和退出状态转发。
 
-工具按 [scoop-example](../../tooling/scoop-example/Cargo.toml) 的方式放在独立的 `tooling/scoop-bundle/` Rust package 中，拥有自身 Cargo.lock 和维护构建入口，不依赖 LLVM 或编译 stage 实现。内部按配置、构建调用、文件部署、各平台后端划分普通模块；六种固定格式不需要动态插件接口。
+工具位于独立的 `tooling/scoop-bundle/` Rust package 中，拥有自身 Cargo.lock 和维护构建入口，不依赖 LLVM 或编译 stage 实现。内部按配置、构建调用、文件部署、各平台后端划分普通模块；六种固定格式不需要动态插件接口。
 
 | 现有能力 | 复用方式与必要补充 |
 | --- | --- |
