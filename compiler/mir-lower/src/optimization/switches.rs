@@ -104,8 +104,11 @@ pub(super) fn run(module: &mut mir::Module) {
         }
         // A dispatch cannot bypass a second entry or a required loop poll.
         incoming[index(body.entry)] += 1;
-        for header in &body.loop_header_polls {
+        for header in &body.loop_headers {
             incoming[index(header.header())] += 1;
+            if header.native_poll() != header.header() {
+                incoming[index(header.native_poll())] += 1;
+            }
         }
         let mut cyclic = None;
         let mut consumed = vec![false; tests.len()];

@@ -93,7 +93,7 @@ fn sample(kind: hir::IntegerKind, snapshot: bool) -> (mir::Module, mir::Function
         .find(|(_, local)| local.name == "i")
         .unwrap()
         .0;
-    let header = function.body.loop_header_polls[0].header();
+    let header = function.body.loop_headers[0].header();
     let mir::Terminator::Branch { cond, .. } = &mut function.body.blocks[header].terminator else {
         unreachable!()
     };
@@ -125,7 +125,7 @@ fn bounded_inner_keeps_original_poll_and_generates_owned_counter() {
         let before = module.functions[id].body.clone();
         chunk(&mut module);
         let body = &module.functions[id].body;
-        assert_eq!(body.loop_header_polls, before.loop_header_polls);
+        assert_eq!(body.loop_headers, before.loop_headers);
         assert_eq!(body.blocks.len(), before.blocks.len() + 3);
         assert_eq!(body.locals.len(), before.locals.len() + 2);
         let saved = body
@@ -153,7 +153,7 @@ fn bounded_inner_keeps_original_poll_and_generates_owned_counter() {
             .0;
         assert!(
             !body
-                .loop_header_polls
+                .loop_headers
                 .iter()
                 .any(|target| target.header() == inner)
         );
@@ -170,7 +170,7 @@ fn bounded_inner_keeps_original_poll_and_generates_owned_counter() {
 fn constant_bound_at_chunk_limit_keeps_one_entry_poll() {
     let (mut module, id) = sample(hir::IntegerKind::SIGNED_32, false);
     let body = &mut module.functions[id].body;
-    let header = body.loop_header_polls[0].header();
+    let header = body.loop_headers[0].header();
     let mir::Terminator::Branch { cond, .. } = &mut body.blocks[header].terminator else {
         unreachable!()
     };
@@ -182,8 +182,9 @@ fn constant_bound_at_chunk_limit_keeps_one_entry_poll() {
     let locals = body.locals.len();
     chunk(&mut module);
     let body = &module.functions[id].body;
-    assert_eq!(body.loop_header_polls.len(), 1);
-    let entry_poll = body.loop_header_polls[0].header();
+    assert_eq!(body.loop_headers.len(), 1);
+    assert_eq!(body.loop_headers[0].header(), header);
+    let entry_poll = body.loop_headers[0].native_poll();
     assert_ne!(entry_poll, header);
     assert!(
         matches!(body.blocks[entry_poll].terminator, mir::Terminator::Goto(test) if test == header)
@@ -207,7 +208,7 @@ fn nongc_zero_step_and_branching_latch_keep_original_shape() {
     for variant in 0..3 {
         let (mut module, id) = sample(hir::IntegerKind::SIGNED_32, false);
         let function = &mut module.functions[id];
-        let header = function.body.loop_header_polls[0].header();
+        let header = function.body.loop_headers[0].header();
         let mir::Terminator::Branch {
             then_block: inner, ..
         } = function.body.blocks[header].terminator
@@ -245,7 +246,7 @@ fn nongc_zero_step_and_branching_latch_keep_original_shape() {
 fn linear_inline_blocks_merge_without_sharing_assigned_temporaries() {
     let (mut module, id) = sample(hir::IntegerKind::SIGNED_64, false);
     let function = &mut module.functions[id];
-    let header = function.body.loop_header_polls[0].header();
+    let header = function.body.loop_headers[0].header();
     let mir::Terminator::Branch {
         then_block: inner, ..
     } = function.body.blocks[header].terminator
@@ -274,12 +275,12 @@ fn linear_inline_blocks_merge_without_sharing_assigned_temporaries() {
     }];
     let body_tail = function.body.blocks.alloc(tail);
     function.body.blocks[inner].terminator = mir::Terminator::Goto(body_tail);
-    let polls = function.body.loop_header_polls.clone();
+    let polls = function.body.loop_headers.clone();
     let blocks = function.body.blocks.len();
     chunk(&mut module);
     let body = &module.functions[id].body;
     assert_eq!(body.blocks.len(), blocks + 3);
-    assert_eq!(body.loop_header_polls, polls);
+    assert_eq!(body.loop_headers, polls);
     for tail in [head_tail, body_tail] {
         assert!(body.blocks[tail].statements.is_empty());
         assert!(matches!(
@@ -307,7 +308,7 @@ fn linear_inline_blocks_merge_without_sharing_assigned_temporaries() {
 fn normal_exit_reads_the_shared_last_iteration_temporary() {
     let (mut module, id) = sample(hir::IntegerKind::SIGNED_64, false);
     let function = &mut module.functions[id];
-    let header = function.body.loop_header_polls[0].header();
+    let header = function.body.loop_headers[0].header();
     let mir::Terminator::Branch { cond, .. } = &mut function.body.blocks[header].terminator else {
         unreachable!()
     };

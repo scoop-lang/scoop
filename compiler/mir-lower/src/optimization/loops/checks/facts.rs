@@ -9,7 +9,7 @@ use super::super::{
 };
 
 #[derive(Clone, Copy, Eq, PartialEq)]
-pub(in crate::optimization::poll_chunks) enum Value {
+pub(in crate::optimization::loops) enum Value {
     Unknown,
     Index,
     SteppedIndex(i128),
@@ -21,13 +21,13 @@ pub(in crate::optimization::poll_chunks) enum Value {
 }
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
-pub(in crate::optimization::poll_chunks) enum Guard {
+pub(in crate::optimization::loops) enum Guard {
     Nonnegative,
     Length(Length),
 }
 
 #[derive(Clone)]
-pub(in crate::optimization::poll_chunks) struct State<'a> {
+pub(in crate::optimization::loops) struct State<'a> {
     head: &'a Header,
     nonnegative: bool,
     values: BTreeMap<mir::LocalId, Value>,
@@ -277,7 +277,7 @@ impl<'a> State<'a> {
     }
 }
 
-pub(in crate::optimization::poll_chunks) fn propagate<'a>(
+pub(in crate::optimization::loops) fn propagate<'a>(
     states: &mut BTreeMap<mir::BlockId, State<'a>>,
     block: mir::BlockId,
     state: &State<'a>,

@@ -153,7 +153,10 @@ fn use_numbers_the_same_positions_without_changing_the_executable_cfg() {
     let used = lower_profile(&source, ProfilingInput::Use(&data), false);
     let ordinary = lower_profile(&source, ProfilingInput::Off, false);
     assert_eq!(generated.meta.profiling.plans, used.meta.profiling.plans);
-    assert_eq!(mir::dump(&used), mir::dump(&ordinary));
+    assert_eq!(
+        mir::dump(&used, scoop_identity::SourcePlatform::Native),
+        mir::dump(&ordinary, scoop_identity::SourcePlatform::Native)
+    );
     let (_, scope) = used
         .functions
         .iter()

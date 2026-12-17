@@ -168,7 +168,7 @@ fn rewrite_body(
         exception_states: function.body.exception_states.clone(),
         blocks: la_arena::Arena::with_capacity(function.body.blocks.len()),
         entry: function.body.entry,
-        loop_header_polls: function.body.loop_header_polls.clone(),
+        loop_headers: function.body.loop_headers.clone(),
     };
     // Preserve arena order so every edge and exception-state block id stays valid.
     // Reachable blocks are already rewritten; unreachable bodies need no copy.
@@ -191,9 +191,9 @@ fn rewrite_body(
         };
         body.blocks.alloc(block);
     }
-    let polls = body.loop_header_polls.len();
-    body.loop_header_polls
+    let polls = body.loop_headers.len();
+    body.loop_headers
         .retain(|target| reachable[index(target.header())]);
-    changed |= polls != body.loop_header_polls.len();
+    changed |= polls != body.loop_headers.len();
     (body, changed)
 }

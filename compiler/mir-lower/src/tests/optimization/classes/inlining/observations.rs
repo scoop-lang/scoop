@@ -16,7 +16,10 @@ fn report_observes_real_projection_cost_without_changing_mir() {
                 ..MirOptimizationOptions::RELEASE
             },
         );
-        assert_eq!(mir::dump(&observed), mir::dump(&plain));
+        assert_eq!(
+            mir::dump(&observed, scoop_identity::SourcePlatform::Native),
+            mir::dump(&plain, scoop_identity::SourcePlatform::Native)
+        );
         assert_mir_foundation_projection(&observed);
         let event = report
             .events
@@ -74,9 +77,12 @@ fn report_observes_real_projection_cost_without_changing_mir() {
 #[test]
 fn disabled_passes_have_no_decision_events() {
     let (mut module, _, _) = program();
-    let before = mir::dump(&module);
+    let before = mir::dump(&module, scoop_identity::SourcePlatform::Native);
     let report = crate::optimization::run_observed(&mut module, Default::default());
-    assert_eq!(mir::dump(&module), before);
+    assert_eq!(
+        mir::dump(&module, scoop_identity::SourcePlatform::Native),
+        before
+    );
     assert!(!report.inlining && !report.allocation_elision);
     assert_eq!(report.rounds, 0);
     assert!(report.converged && report.events.is_empty());

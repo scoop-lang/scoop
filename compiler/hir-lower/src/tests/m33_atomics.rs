@@ -121,7 +121,7 @@ fn atomic_class_applications_keep_reference_arguments_and_initial_values() {
             .copied()
             .collect()
     );
-    let dump = mir::dump(&module);
+    let dump = mir::dump(&module, scoop_identity::SourcePlatform::Native);
     for ty in [
         "AtomicInt",
         "AtomicLong",

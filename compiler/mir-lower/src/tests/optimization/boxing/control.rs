@@ -43,11 +43,10 @@ fn loop_local_boxes_and_dominating_preheader_boxes_can_be_removed() {
             then_block: header,
             else_block: exit,
         };
-        body.loop_header_polls
-            .push(mir::LoopHeaderPollTarget::new(header));
+        body.loop_headers.push(mir::LoopHeader::new(header));
         elide(&mut module);
         assert_eq!(counts(&module.functions[id]), (0, 0, 0));
-        assert_eq!(module.functions[id].body.loop_header_polls.len(), 1);
+        assert_eq!(module.functions[id].body.loop_headers.len(), 1);
     }
 }
 

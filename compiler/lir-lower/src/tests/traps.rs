@@ -125,7 +125,7 @@ fn trap_terminators_branch_to_a_shared_trap_block() {
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
     let _ = f;

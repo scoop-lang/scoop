@@ -51,7 +51,7 @@ fn ordinary_module(callable: crate::ExternalCallableUse) -> Module {
             locals: Arena::new(),
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     });
     Module {

@@ -87,7 +87,7 @@ impl FunctionLowerer<'_> {
         entry: lir::BlockId,
     ) -> StorageResult<lir::BlockId> {
         let body = &function.body;
-        if body.loop_header_polls.is_empty() {
+        if body.loop_headers.is_empty() {
             return Ok(entry);
         }
         let cyclic = mir::cfg::cyclic_nodes(&mir::cfg::block_edges(body));

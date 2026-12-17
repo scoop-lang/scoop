@@ -151,11 +151,11 @@ impl Plan {
         body.entry = fast(body.entry);
         body.locals[self.object].mutable = true;
         let polls: Vec<_> = body
-            .loop_header_polls
+            .loop_headers
             .iter()
-            .filter_map(|p| scalar[index(p.header())].map(mir::LoopHeaderPollTarget::new))
+            .filter_map(|p| scalar[index(p.header())].map(mir::LoopHeader::new))
             .collect();
-        body.loop_header_polls.extend(polls);
+        body.loop_headers.extend(polls);
         for (id, end) in &self.blocks {
             let clone = fast(*id);
             match *end {

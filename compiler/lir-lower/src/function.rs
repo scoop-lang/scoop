@@ -289,9 +289,9 @@ pub(super) fn lower_function<'a>(
     let debug_signature = debug_signature(module, function);
     let loop_header_polls = function
         .body
-        .loop_header_polls
+        .loop_headers
         .iter()
-        .map(|target| MappedLoopHeaderPollTarget::new(block_map[&target.header()]))
+        .map(|target| MappedLoopHeaderPollTarget::new(block_map[&target.native_poll()]))
         .collect();
     let mut pending_safepoints = safepoints::PendingSafepointSites::default();
     let mut lowerer = FunctionLowerer {

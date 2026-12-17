@@ -109,7 +109,12 @@ pub(super) fn assemble(
     dump.extend(capture_stage_dump(
         request.emit(),
         StageDumpKind::Mir,
-        || scoop_mir::dump(mir.strong.module()),
+        || {
+            scoop_mir::dump(
+                mir.strong.module(),
+                request.target_selection().source_platform(),
+            )
+        },
     ));
     if stop_after == Some(StageDumpKind::Mir) {
         return Ok(ControlFlow::Break(()));

@@ -220,7 +220,7 @@ fn inline_loops_preserve_the_callee_gc_effect() {
                 .all(|statement| !matches!(statement.kind, mir::StatementKind::Call(_)))
         }));
         assert_eq!(
-            body.loop_header_polls.len(),
+            body.loop_headers.len(),
             usize::from(effect == hir::GcEffect::Managed)
         );
     }

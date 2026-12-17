@@ -52,7 +52,7 @@ fn identity(ty: mir::Type, copies: usize) -> lir::Module {
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
     lower(builder.finish(function))
@@ -163,7 +163,7 @@ fn coalescing_requires_bounded_scalar_initialization_and_an_unconditional_header
                 locals,
                 blocks,
                 entry,
-                loop_header_polls: vec![mir::LoopHeaderPollTarget::new(header)],
+                loop_headers: vec![mir::LoopHeader::new(header)],
             },
         );
         let module = lower(builder.finish(function));

@@ -37,7 +37,7 @@ pub(super) fn prepare(
                     continue;
                 };
                 let entry = &getter.body.blocks[getter.body.entry];
-                if !entry.statements.is_empty() || !getter.body.loop_header_polls.is_empty() {
+                if !entry.statements.is_empty() || !getter.body.loop_headers.is_empty() {
                     continue;
                 }
                 let mir::Terminator::Return { value } = &entry.terminator else {

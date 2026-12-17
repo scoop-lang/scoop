@@ -38,10 +38,7 @@ pub(super) fn iteration(
             || id == head.exit
             || !head.invariants.dominates(header, id)
             || block.unwind.is_some()
-            || body
-                .loop_header_polls
-                .iter()
-                .any(|poll| poll.header() == id)
+            || body.loop_headers.iter().any(|poll| poll.header() == id)
         {
             return None;
         }

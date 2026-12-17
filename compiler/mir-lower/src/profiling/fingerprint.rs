@@ -59,7 +59,7 @@ pub(super) fn function(
         writer.number(
             function
                 .body
-                .loop_header_polls
+                .loop_headers
                 .iter()
                 .any(|poll| poll.header() == id) as u64,
         );

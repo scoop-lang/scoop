@@ -544,14 +544,14 @@ fn synthetic_break_and_continue_keep_distinct_typed_targets_through_suspending_f
     assert!(
         driver
             .body
-            .loop_header_polls
+            .loop_headers
             .iter()
             .any(|poll| poll.header() == continue_target.block())
     );
     assert!(
         driver
             .body
-            .loop_header_polls
+            .loop_headers
             .iter()
             .all(|poll| poll.header() != break_target.block())
     );

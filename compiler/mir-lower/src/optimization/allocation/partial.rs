@@ -121,7 +121,7 @@ impl Branches {
             incoming[target] += 1;
         }
         let mut polls = vec![false; edges.len()];
-        for header in &body.loop_header_polls {
+        for header in &body.loop_headers {
             polls[index(header.header())] = true;
         }
         Self {

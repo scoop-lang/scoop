@@ -1,7 +1,11 @@
 use super::super::*;
 use super::{block_number, dump_statements, dump_terminator, function_ref, type_name};
 
-pub(super) fn dump_functions(module: &Module, out: &mut String) {
+pub(super) fn dump_functions(
+    module: &Module,
+    platform: scoop_identity::SourcePlatform,
+    out: &mut String,
+) {
     for &id in &module.top_level {
         let function = &module.functions[id];
         let params: Vec<String> = function
@@ -21,7 +25,7 @@ pub(super) fn dump_functions(module: &Module, out: &mut String) {
                 ""
             }
         ));
-        dump_body(module, &function.body, out);
+        dump_body(module, &function.body, platform, out);
     }
     for (id, hook) in module.release_hooks.iter() {
         out.push_str(&format!(
@@ -29,18 +33,30 @@ pub(super) fn dump_functions(module: &Module, out: &mut String) {
             id.into_raw(),
             module.classes[hook.owner].name
         ));
-        dump_body(module, &hook.code.body, out);
+        dump_body(module, &hook.code.body, platform, out);
     }
 }
 
-fn dump_body(module: &Module, body: &Body, out: &mut String) {
+fn dump_body(
+    module: &Module,
+    body: &Body,
+    platform: scoop_identity::SourcePlatform,
+    out: &mut String,
+) {
     for (block_id, block) in body.blocks.iter() {
-        let loop_header_poll = if body
-            .loop_header_polls
+        let loop_header_poll = if platform == scoop_identity::SourcePlatform::Native
+            && body
+                .loop_headers
+                .iter()
+                .any(|target| target.native_poll() == block_id)
+        {
+            " <loop-header-poll>"
+        } else if body
+            .loop_headers
             .iter()
             .any(|target| target.header() == block_id)
         {
-            " <loop-header-poll>"
+            " <loop-header>"
         } else {
             ""
         };

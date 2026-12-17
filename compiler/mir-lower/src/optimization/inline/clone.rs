@@ -337,10 +337,12 @@ pub(super) fn apply(
         caller.body.blocks[target(old)] = block;
     }
     if callee.gc_effect == mir::GcEffect::Managed {
-        caller.body.loop_header_polls.extend(
-            callee.body.loop_header_polls.iter().filter_map(|poll| {
-                blocks[index(poll.header())].map(mir::LoopHeaderPollTarget::new)
-            }),
+        caller.body.loop_headers.extend(
+            callee
+                .body
+                .loop_headers
+                .iter()
+                .filter_map(|poll| blocks[index(poll.header())].map(mir::LoopHeader::new)),
         );
     }
     Expansion {

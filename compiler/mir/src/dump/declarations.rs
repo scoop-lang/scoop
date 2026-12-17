@@ -1,7 +1,7 @@
 use super::super::*;
 use super::{array_ref, block_number, function_ref, string_ref, type_name};
 
-pub fn dump(module: &Module) -> String {
+pub fn dump(module: &Module, platform: scoop_identity::SourcePlatform) -> String {
     let mut out = String::from("Module\n");
     for (id, global) in module.globals.iter() {
         let storage = match &global.storage {
@@ -333,7 +333,7 @@ pub fn dump(module: &Module) -> String {
             adapter.target().into_raw().into_u32()
         ));
     }
-    super::functions::dump_functions(module, &mut out);
+    super::functions::dump_functions(module, platform, &mut out);
     for (id, step) in module.meta.coroutine_steps.iter() {
         out.push_str(&format!(
             "  coroutine_step cs{} {} result={}\n",

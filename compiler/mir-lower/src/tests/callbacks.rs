@@ -517,7 +517,7 @@ fn foreign_callback_adapter_uses_typed_status_and_argument_offsets() {
     assert_eq!(foundation.callback_applications, 1);
     assert_eq!(foundation.callback_application_records, 1);
 
-    let dump = mir::dump(&module);
+    let dump = mir::dump(&module, scoop_identity::SourcePlatform::Native);
     assert!(dump.contains("-> machine<foreign-callback-status>"));
     assert!(dump.contains("MachineScalarLiteral ForeignCallbackStatus(Returned)"));
     assert!(dump.contains("MachineScalarLiteral ForeignCallbackStatus(Threw)"));

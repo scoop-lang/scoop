@@ -3,7 +3,7 @@ use super::*;
 fn diamond(variant: usize) -> (mir::Module, mir::FunctionId) {
     let (mut module, id) = sample(hir::IntegerKind::SIGNED_64, false);
     let function = &mut module.functions[id];
-    let header = function.body.loop_header_polls[0].header();
+    let header = function.body.loop_headers[0].header();
     let mir::Terminator::Branch {
         then_block: inner,
         else_block: exit,
@@ -84,10 +84,10 @@ fn diamond(variant: usize) -> (mir::Module, mir::FunctionId) {
 #[test]
 fn branch_snapshots_meet_before_the_common_unit_step() {
     let (mut module, id) = diamond(0);
-    let polls = module.functions[id].body.loop_header_polls.clone();
+    let polls = module.functions[id].body.loop_headers.clone();
     chunk(&mut module);
     let body = &module.functions[id].body;
-    assert_eq!(body.loop_header_polls, polls);
+    assert_eq!(body.loop_headers, polls);
     let full = body
         .blocks
         .iter()
@@ -141,7 +141,7 @@ fn divergent_snapshots_bypassed_updates_and_inner_cycles_keep_polls() {
 fn early_exit_keeps_its_original_code_and_skips_the_latch() {
     let (mut module, id) = diamond(4);
     let function = &module.functions[id];
-    let header = function.body.loop_header_polls[0].header();
+    let header = function.body.loop_headers[0].header();
     let mir::Terminator::Branch {
         then_block: inner, ..
     } = function.body.blocks[header].terminator
@@ -166,5 +166,5 @@ fn early_exit_keeps_its_original_code_and_skips_the_latch() {
         full.is_some(),
         "the copied branch must reach the shared exit"
     );
-    assert_eq!(body.loop_header_polls.len(), 1);
+    assert_eq!(body.loop_headers.len(), 1);
 }

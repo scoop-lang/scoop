@@ -193,7 +193,7 @@ fn singleton_identity_chain_survives_concretization_and_mir_lowering() {
         "__scoopThrowInitializationCycle"
     );
 
-    let dump = mir::dump(&module);
+    let dump = mir::dump(&module, scoop_identity::SourcePlatform::Native);
     assert!(dump.contains("$init.state: machine<initialization-outcome>"));
     assert!(dump.contains("Binary MachineEq(InitializationOutcome)"));
     assert!(dump.contains("MachineScalarLiteral InitializationOutcome(RunInitializer)"));

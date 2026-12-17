@@ -18,7 +18,7 @@ impl<'a> CallRanges<'a> {
         let incoming = linear::predecessors(&caller.body);
         let loops = caller
             .body
-            .loop_header_polls
+            .loop_headers
             .iter()
             .filter_map(|poll| {
                 let head = header::analyze(module, caller, poll.header(), &incoming, false)?;

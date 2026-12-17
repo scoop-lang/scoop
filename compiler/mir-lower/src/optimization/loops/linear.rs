@@ -39,7 +39,7 @@ pub(super) fn chain(
         }
         if next == body.entry
             || incoming[index(next)] != [current]
-            || body.loop_header_polls.iter().any(|p| p.header() == next)
+            || body.loop_headers.iter().any(|p| p.header() == next)
         {
             return None;
         }

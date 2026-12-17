@@ -75,7 +75,7 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
         }
         address::run(id, function, owner, registry);
         let crosses_call_or_poll = function.gc_effect == mir::GcEffect::Managed
-            && (!function.body.loop_header_polls.is_empty()
+            && (!function.body.loop_headers.is_empty()
                 || function.body.blocks.iter().any(|(_, block)| {
                     block
                         .statements

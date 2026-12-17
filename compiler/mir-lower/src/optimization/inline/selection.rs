@@ -9,7 +9,7 @@ use super::{
     summary,
 };
 use crate::optimization::allocation::InlineReceivers;
-use crate::optimization::poll_chunks::CallRanges;
+use crate::optimization::loops::CallRanges;
 use mir::optimization_report::{
     InlineCost, InlineEstimate, InlineHeat, InlineOutcome, InlineProjection, OptimizationDecision,
     OptimizationSite,

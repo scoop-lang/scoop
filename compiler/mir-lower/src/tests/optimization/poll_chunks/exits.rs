@@ -4,7 +4,7 @@ use super::*;
 fn exit_reads_the_current_iteration_snapshot_from_either_body() {
     let (mut module, id) = sample(hir::IntegerKind::SIGNED_64, false);
     let function = &mut module.functions[id];
-    let header = function.body.loop_header_polls[0].header();
+    let header = function.body.loop_headers[0].header();
     let mir::Terminator::Branch {
         then_block: inner, ..
     } = function.body.blocks[header].terminator
@@ -67,5 +67,5 @@ fn exit_reads_the_current_iteration_snapshot_from_either_body() {
             .count(),
         1
     );
-    assert_eq!(body.loop_header_polls.len(), 1);
+    assert_eq!(body.loop_headers.len(), 1);
 }
