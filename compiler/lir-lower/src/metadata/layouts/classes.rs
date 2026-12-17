@@ -2,6 +2,7 @@
 
 use super::*;
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 pub(crate) struct DeclaredClassLayout {
@@ -19,6 +20,8 @@ pub(crate) struct ClassLayouts<'a> {
     module: &'a mir::Module,
     enums: &'a lir::EnumDefs,
     declared: RefCell<HashMap<mir::ClassId, Rc<DeclaredClassLayout>>>,
+    stable_frames: HashSet<mir::ClassId>,
+    places: HashMap<mir::FunctionId, HashMap<mir::LocalId, mir::CoroutineSavedValueId>>,
 }
 
 impl<'a> ClassLayouts<'a> {
@@ -27,12 +30,66 @@ impl<'a> ClassLayouts<'a> {
         module: &'a mir::Module,
         enums: &'a lir::EnumDefs,
     ) -> Self {
+        let mut stable_frames = HashSet::new();
+        let mut places = HashMap::<_, HashMap<_, _>>::new();
+        for (_, frame) in module.meta.coroutine_frames.iter() {
+            for &id in frame.saved_values() {
+                let saved = &module.meta.coroutine_saved_values[id];
+                if let mir::CoroutineStorage::Place(local) = saved.storage() {
+                    let mir::CoroutineLowering::StateMachine { driver, .. } =
+                        module.meta.coroutine_functions[frame.owner()].lowering
+                    else {
+                        unreachable!("only a state machine owns a coroutine frame")
+                    };
+                    stable_frames.insert(frame.class());
+                    places.entry(driver).or_default().insert(local, id);
+                }
+            }
+        }
         Self {
             context,
             module,
             enums,
             declared: RefCell::new(HashMap::new()),
+            stable_frames,
+            places,
         }
+    }
+
+    pub(crate) fn needs_stable_address(&self, class: mir::ClassId) -> bool {
+        self.stable_frames.contains(&class)
+    }
+
+    pub(crate) fn frame_places(
+        &self,
+        driver: mir::FunctionId,
+    ) -> Option<&HashMap<mir::LocalId, mir::CoroutineSavedValueId>> {
+        self.places.get(&driver)
+    }
+
+    pub(crate) fn place_offset(&self, id: mir::CoroutineSavedValueId) -> StorageResult<u64> {
+        let saved = &self.module.meta.coroutine_saved_values[id];
+        let field = saved.field();
+        let slot = &self.module.meta.coroutine_slots[saved.slot()];
+        let base = self.field_offset(
+            field.class(),
+            field.field_index(),
+            &mir::Type::Enum(slot.enum_id(), Vec::new()),
+        )?;
+        let payload = slot.value_payload();
+        let offset = match &self.enums[enum_def_id(slot.enum_id())].repr {
+            lir::EnumRepr::Niche { .. } => 0,
+            lir::EnumRepr::Tagged { variants, .. } => {
+                // For a ZST the dedicated tag's address supplies identity.
+                variants[payload.variant().variant_index() as usize].fields
+                    [payload.field_index() as usize]
+                    .offset
+            }
+            lir::EnumRepr::Integral { .. } => {
+                unreachable!("a coroutine slot has a payload variant")
+            }
+        };
+        Ok(base + offset)
     }
 
     pub(crate) fn get(&self, class: mir::ClassId) -> StorageResult<Rc<DeclaredClassLayout>> {

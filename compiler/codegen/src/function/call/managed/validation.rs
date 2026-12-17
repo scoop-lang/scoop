@@ -298,6 +298,9 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         | scoop_lir::NoGcRuntimeFunction::GetHandle => {
                             (vec![scoop_lir::MANAGED_PTR], LirType::I64)
                         }
+                        scoop_lir::NoGcRuntimeFunction::StabilizeFrame => {
+                            (vec![scoop_lir::MANAGED_PTR], LirType::Void)
+                        }
                         scoop_lir::NoGcRuntimeFunction::Unpin
                         | scoop_lir::NoGcRuntimeFunction::ReleaseHandle => {
                             (vec![LirType::I64], scoop_lir::MANAGED_PTR)

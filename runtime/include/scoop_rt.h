@@ -178,6 +178,10 @@ void scoop_rt_pop_native_region_roots(ScoopNativeRegionRootFrame *frame);
 const void *scoop_rt_pin(const void *obj);
 const void *scoop_rt_unpin(const void *obj);
 
+/* Internal coroutine frames with address-observed locals must not move.
+ * This operation does not establish a root or a counted pin. */
+void scoop_rt_stabilize_frame(const void *frame);
+
 /* Each nonzero handle owns one strong root until release (runtime spec 3.4).
  * The collector updates its slot when the object moves. Resolve and release
  * return the current address; a caller keeping it across GC must root it.

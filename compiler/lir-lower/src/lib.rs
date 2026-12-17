@@ -68,7 +68,6 @@ mod callbacks;
 mod externs;
 mod globals;
 mod initialization;
-mod locals;
 mod metadata;
 mod native_abi;
 mod production;

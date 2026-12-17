@@ -12,7 +12,7 @@ use scoop_wire::{Encoder, HashError, WireEncode, domain_separated_cbor_hash};
 mod testing;
 pub use testing::TestCompileConfiguration;
 
-const CACHE_KEY_DOMAIN: &str = "scoop-cone-compile-cache-v16";
+const CACHE_KEY_DOMAIN: &str = "scoop-cone-compile-cache-v17";
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ConeCompileCacheKeyV1([u8; 32]);
@@ -342,7 +342,7 @@ impl WireEncode for ConeCompileCacheInputV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         let release = self.optimization == scoop_lir::OptimizationMode::Release;
         let feedback = release && self.receiver_profile != scoop_manifest::ReceiverProfile::Off;
-        encoder.map(14 + u64::from(release) + u64::from(feedback))?;
+        encoder.map(15 + u64::from(release) + u64::from(feedback))?;
         encoder.field(1)?;
         encoder.unsigned(1)?;
         encoder.field(2)?;
@@ -393,7 +393,8 @@ impl WireEncode for ConeCompileCacheInputV1 {
             encoder.field(16)?;
             self.optimizer.encode(encoder)?;
         }
-        Ok(())
+        encoder.field(17)?;
+        scoop_lir::RuntimeAbiContract.encode(encoder)
     }
 }
 

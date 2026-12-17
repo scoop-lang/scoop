@@ -83,7 +83,14 @@ pub(super) fn transform(lowerer: &mut Lowerer, module: &hir::Module) {
         if sites.is_empty() {
             continue;
         }
-        if lowerer.coroutine_elision && tail::rewrite(lowerer, coroutine, &sites) {
+        // A suspended callee can still use the address even when the caller
+        // never reads the local directly again. Decide this before eliding
+        // the frame or projecting a value into independent fields.
+        let addresses = lowerer.functions[function].body.local_addresses();
+        if lowerer.coroutine_elision
+            && addresses.observable.is_empty()
+            && tail::rewrite(lowerer, coroutine, &sites, &addresses.required)
+        {
             continue;
         }
         let mut fields = fields::EntryFields::default();
@@ -96,7 +103,14 @@ pub(super) fn transform(lowerer: &mut Lowerer, module: &hir::Module) {
             fields = entry;
             sites = analyze_sites(lowerer, &lowerer.functions[function].body, &calls);
         }
-        transform_function(lowerer, module, coroutine, sites, fields);
+        transform_function(
+            lowerer,
+            module,
+            coroutine,
+            sites,
+            fields,
+            addresses.observable,
+        );
     }
     lowerer.coroutines.pre_coroutine_call_sites.clear();
 }
@@ -107,6 +121,7 @@ fn transform_function(
     coroutine: mir::CoroutineFunctionId,
     mut sites: Vec<SuspendSite>,
     entry_fields: fields::EntryFields,
+    places: HashSet<mir::LocalId>,
 ) {
     let coroutine_meta = &lowerer.coroutines.functions[coroutine];
     let function_id = coroutine_meta.function;
@@ -137,7 +152,13 @@ fn transform_function(
     for &local in &initial_locals {
         live_states.entry(local).or_default().insert(0);
     }
-    for (index, site) in sites.iter().enumerate() {
+    for &local in &places {
+        live_states.entry(local).or_default();
+    }
+    for (index, site) in sites.iter_mut().enumerate() {
+        // A snapshot restored on resume could overwrite writes through an
+        // alias during suspension. The place already contains the value.
+        site.resume.live_after.retain(|id| !places.contains(id));
         for local in site
             .resume
             .live_after
@@ -167,6 +188,7 @@ fn transform_function(
         &completion_ty,
         &mut saved,
         &live_states,
+        &places,
     );
     for local in &entry_fields.clear_after_load {
         frame_slots

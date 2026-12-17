@@ -42,6 +42,7 @@ pub(super) fn clear_consumed_context_marks(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn construct(
     lowerer: &mut Lowerer,
     module: &hir::Module,
@@ -50,6 +51,7 @@ pub(super) fn construct(
     completion_ty: &mir::Type,
     saved: &mut [mir::LocalId],
     live_states: &HashMap<mir::LocalId, HashSet<usize>>,
+    places: &HashSet<mir::LocalId>,
 ) -> ConstructedFrame {
     let metadata = &lowerer.coroutines.functions[coroutine];
     let function_id = metadata.function;
@@ -107,10 +109,12 @@ pub(super) fn construct(
         let (slot_id, slot_ty) = lowerer.coroutine_slot_for(&value_ty);
         let states = &live_states[local];
         let candidates = occupied.entry(slot_id).or_default();
-        // Context restore clears its mark independently of the resume protocol.
-        let reuse = candidates.iter_mut().find(|(_, used)| {
-            !matches!(value_ty, mir::Type::Context(_)) && used.is_disjoint(states)
-        });
+        // A place can be used indirectly in any state. Never offer its
+        // storage for reuse, even when it has no direct reads after resume.
+        let reusable = !places.contains(local) && !matches!(value_ty, mir::Type::Context(_));
+        let reuse = candidates
+            .iter_mut()
+            .find(|(_, used)| reusable && used.is_disjoint(states));
         let field = if let Some((field, used)) = reuse {
             used.extend(states);
             if !lowerer.enums.defs[lowerer.coroutines.slots[slot_id].enum_id()].gc_free {
@@ -123,7 +127,9 @@ pub(super) fn construct(
                 name: format!("local${}", locals[*local].name),
                 ty: slot_ty.clone(),
             });
-            candidates.push((field, states.clone()));
+            if reusable {
+                candidates.push((field, states.clone()));
+            }
             field
         };
         frame_slots.insert(
@@ -189,6 +195,11 @@ pub(super) fn construct(
             &lowerer.coroutines.slots,
             field,
             slot.slot,
+            if places.contains(local) {
+                mir::CoroutineStorage::Place(*local)
+            } else {
+                mir::CoroutineStorage::Snapshot
+            },
         )
         .expect("each generated coroutine saved slot has its exact value type");
         let value = lowerer.coroutines.saved_values.alloc(metadata);

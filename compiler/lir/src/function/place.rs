@@ -24,33 +24,11 @@ impl LogicalZstValue {
     }
 }
 
-/// Address identity is live for the complete function activation. Keeping the
-/// conservative lifetime explicit permits later liveness-based token reuse.
+/// The owner of a local's address, including zero-sized address tokens.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LocalPlaceLifetime {
     FunctionActivation,
-}
-
-/// An address-observed semantic place. Its enclosing `LocalId` identifies the
-/// place; copying this value into another local creates another token.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct AddressableZstPlace {
-    value: LogicalZstValue,
-    lifetime: LocalPlaceLifetime,
-}
-
-impl AddressableZstPlace {
-    pub const fn new(value: LogicalZstValue, lifetime: LocalPlaceLifetime) -> Self {
-        Self { value, lifetime }
-    }
-
-    pub const fn value(&self) -> &LogicalZstValue {
-        &self.value
-    }
-
-    pub const fn lifetime(&self) -> LocalPlaceLifetime {
-        self.lifetime
-    }
+    CoroutineFrame { parameter: u32, offset: u64 },
 }
 
 /// LIR owns the decision to allocate a value slot, an identity token, or no
@@ -58,7 +36,7 @@ impl AddressableZstPlace {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LocalStorage {
     LogicalZst(LogicalZstValue),
-    AddressableZst(AddressableZstPlace),
+    AddressableZst(LogicalZstValue),
     NonZero(AbiValue),
     /// A typed binding to the caller-provided sret address. It owns no frame storage.
     IncomingResult(AbiValue),
@@ -67,8 +45,9 @@ pub enum LocalStorage {
 impl LocalStorage {
     pub const fn ty(&self) -> &LirType {
         match self {
-            Self::LogicalZst(value) => value.representation().storage_type(),
-            Self::AddressableZst(place) => place.value().representation().storage_type(),
+            Self::LogicalZst(value) | Self::AddressableZst(value) => {
+                value.representation().storage_type()
+            }
             Self::NonZero(value) | Self::IncomingResult(value) => value.storage_type(),
         }
     }
@@ -90,6 +69,7 @@ impl LocalStorage {
 pub struct Local {
     pub name: String,
     storage: LocalStorage,
+    lifetime: LocalPlaceLifetime,
 }
 
 impl Local {
@@ -97,7 +77,21 @@ impl Local {
         Self {
             name: name.into(),
             storage,
+            lifetime: LocalPlaceLifetime::FunctionActivation,
         }
+    }
+
+    pub fn in_coroutine_frame(mut self, parameter: u32, offset: u64) -> Self {
+        debug_assert!(
+            matches!(&self.storage, LocalStorage::AddressableZst(_))
+                || matches!(&self.storage, LocalStorage::NonZero(value) if !value.scan().contains_reference())
+        );
+        self.lifetime = LocalPlaceLifetime::CoroutineFrame { parameter, offset };
+        self
+    }
+
+    pub const fn lifetime(&self) -> LocalPlaceLifetime {
+        self.lifetime
     }
 
     pub const fn ty(&self) -> &LirType {

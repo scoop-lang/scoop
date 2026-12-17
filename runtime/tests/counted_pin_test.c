@@ -50,6 +50,22 @@ static void test_counts(const ScoopTypeDescriptor *td, size_t count) {
     assert(scoop_rt_gc_stats() == 0);
 }
 
+static void test_frame_lifetime(const ScoopTypeDescriptor *td) {
+    void *frame = nursery_allocate(td, td->instance_shape.minimum_size);
+    void *original = frame;
+    void **slots[] = {&frame};
+    ScoopNativeRootFrame roots;
+    scoop_rt_push_native_roots(&roots, slots, 1);
+    scoop_rt_stabilize_frame(frame);
+    nursery_collect(true);
+    assert(frame == original);
+    nursery_collect(false);
+    assert(frame == original);
+    scoop_rt_pop_native_roots(&roots);
+    nursery_collect(false);
+    assert(scoop_rt_gc_stats() == 0);
+}
+
 static void *pin_worker(void *unused) {
     (void)unused;
     assert(scoop_rt_attach_foreign_thread());
@@ -85,6 +101,8 @@ int main(void) {
     scoop_thread_enter_managed((void *)boundary);
     test_counts(&nursery_node_td, 128);
     test_counts(&large_td, 4);
+    test_frame_lifetime(&nursery_node_td);
+    test_frame_lifetime(&large_td);
     shared = nursery_node(7331);
     assert(scoop_rt_pin(shared) == shared);
     pthread_t workers[THREADS];

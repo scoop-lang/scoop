@@ -48,12 +48,24 @@ pub(super) fn annotate_root_plans(
         successors[index] = block.terminator.successors().collect();
     }
 
+    // A raw address carries no managed root. The driver owns its stable
+    // frame until it exits, even if only an indirect read remains.
+    let owners: HashSet<_> = function
+        .locals
+        .iter()
+        .filter_map(|(_, local)| match local.lifetime() {
+            lir::LocalPlaceLifetime::CoroutineFrame { parameter, .. } => {
+                Some(LiveValue::Param(parameter))
+            }
+            lir::LocalPlaceLifetime::FunctionActivation => None,
+        })
+        .collect();
     let mut live_in = vec![HashSet::new(); block_count];
     let mut live_out = vec![HashSet::new(); block_count];
     loop {
         let mut changed = false;
         for index in (0..block_count).rev() {
-            let mut next_out = HashSet::new();
+            let mut next_out = owners.clone();
             for successor in &successors[index] {
                 next_out.extend(live_in[arena_index(*successor)].iter().copied());
             }

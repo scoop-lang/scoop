@@ -35,6 +35,7 @@ pub(crate) fn runtime_signature(
             Leaf::IsInstance => (vec![P, M], T::I1),
             Leaf::ITableLookup | Leaf::ITableFind => (vec![M, M], M),
             Leaf::Pin | Leaf::GetHandle => (vec![P], T::I64),
+            Leaf::StabilizeFrame => (vec![P], T::Void),
             Leaf::Unpin | Leaf::ReleaseHandle => (vec![T::I64], P),
             Leaf::GcStats => (vec![], T::I64),
             Leaf::StringCompare => (vec![P, P], T::I64),

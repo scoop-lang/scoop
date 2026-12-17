@@ -77,10 +77,10 @@ fn zst_local_parameter_and_value_this_have_explicit_independent_place_plans() {
         let lir::LocalStorage::AddressableZst(token) = place.storage() else {
             panic!("{} requires a distinct address token", place.name);
         };
-        assert_eq!(token.value().exact(), first_exact);
-        assert_eq!(token.value().representation().layout().alignment().get(), 1);
+        assert_eq!(token.exact(), first_exact);
+        assert_eq!(token.representation().layout().alignment().get(), 1);
         assert_eq!(
-            token.lifetime(),
+            place.lifetime(),
             lir::LocalPlaceLifetime::FunctionActivation
         );
     }

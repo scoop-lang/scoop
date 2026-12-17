@@ -51,6 +51,27 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         // the body's use/def order so equivalent bodies get the same slots.
         for id in local_allocation_order(self.function) {
             let local = &self.function.locals[id];
+            if let scoop_lir::LocalPlaceLifetime::CoroutineFrame { parameter, offset } =
+                local.lifetime()
+            {
+                // This frame was made non-moving at construction. The raw
+                // address can survive a statepoint and a driver return.
+                let owner = self.value(Value::Param(parameter))?.into_pointer_value();
+                let field = self.byte_gep(owner, offset, "frame.place")?;
+                let raw = self
+                    .builder
+                    .build_address_space_cast(field, ptr_ty(self.context), "frame.address")
+                    .map_err(|e| CodegenError::backend(format!("coroutine place: {e}"), e))?;
+                self.allocas.insert(
+                    id,
+                    if local.storage().is_zst() {
+                        LocalAllocation::ZstToken(raw)
+                    } else {
+                        LocalAllocation::NonZero(raw)
+                    },
+                );
+                continue;
+            }
             let (ty, alignment, token) = match local.storage() {
                 scoop_lir::LocalStorage::IncomingResult(value) => {
                     let slot = self.return_slot.filter(|_| {
@@ -64,14 +85,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     self.allocas.insert(id, LocalAllocation::LogicalZst);
                     continue;
                 }
-                scoop_lir::LocalStorage::AddressableZst(place) => {
-                    let scoop_lir::LocalPlaceLifetime::FunctionActivation = place.lifetime();
-                    (
-                        self.context.i8_type().into(),
-                        place.value().representation().layout().alignment().get(),
-                        true,
-                    )
-                }
+                scoop_lir::LocalStorage::AddressableZst(place) => (
+                    self.context.i8_type().into(),
+                    place.representation().layout().alignment().get(),
+                    true,
+                ),
                 scoop_lir::LocalStorage::NonZero(value) => (
                     basic_ty(
                         self.context,

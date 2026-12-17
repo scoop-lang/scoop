@@ -370,8 +370,14 @@ pub fn dump(module: &Module) -> String {
         ));
     }
     for (id, value) in module.meta.coroutine_saved_values.iter() {
+        let place = match value.storage() {
+            CoroutineStorage::Snapshot => String::new(),
+            CoroutineStorage::Place(local) => {
+                format!(" place=local{}", local.into_raw().into_u32())
+            }
+        };
         out.push_str(&format!(
-            "  coroutine_saved cv{} class={} field={} slot=cl{} value={}\n",
+            "  coroutine_saved cv{} class={} field={} slot=cl{} value={}{place}\n",
             id.into_raw().into_u32(),
             type_name(module, &Type::Class(value.field().class())),
             value.field().field_index(),
