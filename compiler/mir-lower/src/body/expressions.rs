@@ -606,10 +606,20 @@ impl BodyLowerer<'_> {
                         *index
                     }
                 };
-                smir::ExprKind::FieldAccess {
-                    receiver: Box::new(self.lower_expr(receiver)),
-                    index,
-                }
+                let receiver = self.lower_expr(receiver);
+                // A local class may see a narrower type than its capture slot.
+                let slot_ty = match &receiver.ty {
+                    mir::Type::Tuple(fields) => fields[index as usize].clone(),
+                    _ => ty.clone(),
+                };
+                let source = smir::Expr::new(
+                    slot_ty,
+                    smir::ExprKind::FieldAccess {
+                        receiver: Box::new(receiver),
+                        index,
+                    },
+                );
+                return self.lower_known_read(source, ty, expr.span);
             }
             hir::ExprKind::MethodCall {
                 receiver,
