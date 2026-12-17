@@ -5,6 +5,7 @@ use StorageLoweringError::InvalidRepresentation as Invalid;
 use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
 
 mod atomics;
+mod context;
 mod exceptions;
 mod references;
 mod values;
@@ -217,6 +218,7 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 self.emit(Operation::Constant { out, id });
                 Ok(lir::Value::Temp(out))
             }
+            mir::ExprKind::Context(op) => self.context(op, &expr.ty),
             mir::ExprKind::CaughtException { state } => {
                 Ok(lir::Value::Local(self.target.exceptions.states[state]))
             }

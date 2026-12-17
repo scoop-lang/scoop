@@ -368,6 +368,15 @@ impl WireEncode for Fragment {
                 id.encode(e)?;
                 e.unsigned((*i).into())
             }
+            Self::TaskLoad(id) | Self::TaskStore(id) | Self::ContextKey(id) => {
+                e.array(2)?;
+                e.unsigned(match self {
+                    Self::TaskLoad(_) => 21,
+                    Self::TaskStore(_) => 22,
+                    _ => 23,
+                })?;
+                id.encode(e)
+            }
             Self::Throw(id) | Self::Catch(id) => {
                 e.array(2)?;
                 e.unsigned(if matches!(self, Self::Throw(_)) {
@@ -411,6 +420,9 @@ impl WireDecode for Fragment {
             (3, 19) => Self::LiteralCopy(TypeRef::decode(d)?, d.owned_bytes()?),
             (2, 18) => Self::Constant(ConstantRef::decode(d)?),
             (2, 1) => Self::Bytes(d.owned_bytes()?),
+            (2, 21) => Self::TaskLoad(TypeRef::decode(d)?),
+            (2, 22) => Self::TaskStore(TypeRef::decode(d)?),
+            (2, 23) => Self::ContextKey(TypeRef::decode(d)?),
             (2, 16) => Self::Throw(TypeRef::decode(d)?),
             (2, 17) => Self::Catch(TypeRef::decode(d)?),
             (2, 2) => Self::StructNew(TypeRef::decode(d)?),

@@ -52,6 +52,7 @@ impl<'a> Writer<'a> {
                     self.memory(bytes, *offset, false)?;
                 }
             },
+            Value::ContextKeyCell(key) => self.code.push(Fragment::ContextKey(key.0.into())),
             Value::BoolConst(b) => self.op(Op::I32Const(b.into())),
             Value::NullPointer(Raw | Code) => self.op(Op::I32Const(0)),
             Value::IntegerConst(v) if v.kind().width() == lir::IntegerWidth::W64 => {

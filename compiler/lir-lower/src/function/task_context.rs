@@ -66,9 +66,7 @@ impl FunctionLowerer<'_> {
             }
             Op::Enter { task } => {
                 let task = self.lower_expr(task)?;
-                let previous = self.context_current();
-                self.push(lir::Instruction::TaskContextStore { value: task });
-                Ok(self.make_aggregate(ty, vec![previous]))
+                Ok(self.install_context(task, ty))
             }
             Op::Leave { guard } => {
                 let guard = self.lower_expr(guard)?;
@@ -115,12 +113,6 @@ impl FunctionLowerer<'_> {
         self.store_at_offset(task, fields[0].offset, root, lir::MANAGED_PTR);
         self.store_at_offset(task, fields[1].offset, execution, lir::MANAGED_PTR);
         Ok(task)
-    }
-
-    fn context_current(&mut self) -> lir::Value {
-        let out = self.new_temp(lir::MANAGED_PTR);
-        self.push(lir::Instruction::TaskContextLoad { out });
-        lir::Value::Temp(out)
     }
 
     fn context_current_field(&mut self, index: usize) -> StorageResult<lir::Value> {
@@ -182,7 +174,22 @@ impl FunctionLowerer<'_> {
         self.td_ref(&mir::Type::Context(self.context_storage(role)))
     }
 
-    fn context_storage(&self, role: mir::ContextStorageRole) -> mir::ContextStorageType {
+    fn context_field(&mut self, aggregate: lir::Value, index: u32) -> lir::Value {
+        let out = self.new_temp(lir::MANAGED_PTR);
+        self.push(lir::Instruction::ExtractValue {
+            out,
+            aggregate,
+            index,
+        });
+        lir::Value::Temp(out)
+    }
+}
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
+    pub(super) fn context_storage(&self, role: mir::ContextStorageRole) -> mir::ContextStorageType {
         self.module
             .meta
             .generated_exact_types
@@ -196,13 +203,18 @@ impl FunctionLowerer<'_> {
             .expect("the MIR input retains its core context support types")
     }
 
-    fn context_field(&mut self, aggregate: lir::Value, index: u32) -> lir::Value {
-        let out = self.new_temp(lir::MANAGED_PTR);
-        self.push(lir::Instruction::ExtractValue {
-            out,
-            aggregate,
-            index,
-        });
+    pub(super) fn context_current(&mut self) -> lir::Value {
+        let ty = self.value_type(&mir::Type::Context(
+            self.context_storage(mir::ContextStorageRole::Task),
+        ));
+        let out = self.new_temp(ty);
+        self.push(lir::Instruction::TaskContextLoad { out });
         lir::Value::Temp(out)
+    }
+
+    pub(super) fn install_context(&mut self, task: lir::Value, ty: &mir::Type) -> lir::Value {
+        let previous = self.context_current();
+        self.push(lir::Instruction::TaskContextStore { value: task });
+        self.make_aggregate(ty, vec![previous])
     }
 }

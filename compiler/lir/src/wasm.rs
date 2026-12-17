@@ -156,6 +156,31 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    ForkTask {
+        out: TempId,
+        root: Value,
+        task: HeapTypeId,
+    },
+    EnsureTask {
+        out: TempId,
+        current: Value,
+        task: HeapTypeId,
+    },
+    Lookup {
+        out: TempId,
+        head: Value,
+        node: HeapTypeId,
+        key: scoop_identity::ContextKey,
+    },
+    OptionalField {
+        out: TempId,
+        object: Value,
+        field: Field,
+    },
+    IsPresent {
+        out: TempId,
+        value: Value,
+    },
     PrintTrace {
         object: Value,
         owner: HeapTypeId,

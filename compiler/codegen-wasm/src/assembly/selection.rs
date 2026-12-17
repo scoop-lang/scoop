@@ -6,6 +6,8 @@ use dispatch::Dispatch;
 pub(super) struct Selected<'a> {
     pub dispatch: Dispatch,
     pub tag: Option<TypeRef>,
+    pub task: Option<TypeRef>,
+    pub keys: std::collections::BTreeSet<TypeRef>,
     pub host: std::collections::BTreeSet<host::Import>,
     pub constants: BTreeMap<ConstantRef, &'a Constant>,
     pub heap: BTreeMap<TypeRef, &'a HeapLayout>,
@@ -56,6 +58,8 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
     }
     let mut dispatch = Dispatch::default();
     let mut tag = None;
+    let mut task = None;
+    let mut keys = std::collections::BTreeSet::new();
     let mut host = std::collections::BTreeSet::new();
     let mut functions = BTreeMap::new();
     let mut types = Vec::new();
@@ -84,6 +88,15 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         for part in &member.code {
             match *part {
                 Fragment::Bytes(_) => {}
+                Fragment::ContextKey(key) => {
+                    keys.insert(key);
+                }
+                Fragment::TaskLoad(ty) | Fragment::TaskStore(ty) => {
+                    if task.replace(ty).is_some_and(|old| old != ty) {
+                        return Err(Error::ConflictingHeapType(ty));
+                    }
+                    types.push(ty);
+                }
                 Fragment::PrintTrace { owner, .. } => {
                     types.push(owner);
                     host.insert(host::Import::Write);
@@ -188,6 +201,8 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         heap,
         functions,
         dispatch,
+        task,
+        keys,
         tag,
         host,
         constants,

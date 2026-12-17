@@ -68,7 +68,7 @@ pub enum Instruction {
     },
     /// Native atomic counter update; no managed allocation or safepoint.
     ProfileCounter(scoop_profile::Observation),
-    /// Read the active task context from the current thread's native root slot.
+    /// Read the active task context from this execution's traced slot.
     TaskContextLoad {
         out: TempId,
     },

@@ -111,6 +111,7 @@ fn run_counter(builder: &mut Builder, class: mir::ClassId, mut call: mir::Call) 
 
 mod arrays;
 mod atomics;
+mod context;
 mod exceptions;
 mod imports;
 mod numeric;
@@ -118,7 +119,10 @@ mod strings;
 mod values;
 
 fn compile(builder: Builder, run: mir::FunctionId) -> Vec<u8> {
-    let input = seal_strong_input(builder.finish(run));
+    compile_module(builder.finish(run), run)
+}
+fn compile_module(module: mir::Module, run: mir::FunctionId) -> Vec<u8> {
+    let input = seal_strong_input(module);
     let prepared = crate::wasm::prepare(&input, scoop_target_data::WASM32_GC, &[]).unwrap();
     let plans = codegen::plan(prepared.abi_input()).unwrap();
     let module = prepared.complete(plans).unwrap();

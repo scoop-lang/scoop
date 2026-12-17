@@ -253,7 +253,10 @@ fn context_reads_check_current_before_reading_bindings_or_execution() {
     }
 }
 
-fn retain_context_metadata(module: &mut mir::Module, types: [mir::ContextStorageType; 3]) {
+pub(super) fn retain_context_metadata(
+    module: &mut mir::Module,
+    types: impl IntoIterator<Item = mir::ContextStorageType>,
+) {
     module.meta.source_exact_types = mir::SourceExactTypeIdentities::checked(
         module
             .meta

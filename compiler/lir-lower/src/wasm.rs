@@ -268,6 +268,7 @@ pub fn prepare<'a>(
         planning.signatures.insert(body, signature);
     }
     projection.dispatch(module, &roots, &mut info)?;
+    projection.context_fields(module, &mut info)?;
     projection.constants(input, &mut info)?;
     Ok(Prepared {
         module,

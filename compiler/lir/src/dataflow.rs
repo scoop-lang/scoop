@@ -39,6 +39,11 @@ pub fn visit_instruction_uses(
 ) {
     match instruction {
         Instruction::Wasm(operation) => match operation {
+            wasm::Operation::ForkTask { root: value, .. }
+            | wasm::Operation::EnsureTask { current: value, .. }
+            | wasm::Operation::OptionalField { object: value, .. }
+            | wasm::Operation::Lookup { head: value, .. }
+            | wasm::Operation::IsPresent { value, .. } => visit(*value),
             wasm::Operation::StringCopy { source, .. } => source.operands().for_each(visit),
             wasm::Operation::ByteCopy {
                 source,
@@ -355,7 +360,12 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
     let out = match instruction {
         Instruction::Wasm(operation) => match operation {
             wasm::Operation::PrintTrace { .. } | wasm::Operation::ByteCopy { .. } => None,
-            wasm::Operation::StringCopy { out, .. }
+            wasm::Operation::ForkTask { out, .. }
+            | wasm::Operation::EnsureTask { out, .. }
+            | wasm::Operation::OptionalField { out, .. }
+            | wasm::Operation::Lookup { out, .. }
+            | wasm::Operation::IsPresent { out, .. }
+            | wasm::Operation::StringCopy { out, .. }
             | wasm::Operation::Concat { out, .. }
             | wasm::Operation::Character { out, .. }
             | wasm::Operation::Compare { out, .. } => Some(*out),

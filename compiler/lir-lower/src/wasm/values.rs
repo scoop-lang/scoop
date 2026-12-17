@@ -40,7 +40,22 @@ impl Projection {
             M::MachineScalar(kind) => T::MachineScalar(machine_scalar_kind(*kind)),
             M::Ptr(_) => lir::RAW_PTR,
             M::FunPtr(_) | M::GcLeafFunPtr(_) => lir::CODE_PTR,
-            M::Class(_) | M::String | M::Any | M::Context(_) => reference(ty),
+            M::Class(_) | M::String | M::Any => reference(ty),
+            M::Context(storage) => {
+                use mir::ContextStorageRole as Role;
+                let role = |role| {
+                    nullable(reference(&M::Context(mir::ContextStorageType::new(
+                        storage.core,
+                        role,
+                    ))))
+                };
+                match storage.role {
+                    Role::Binding => nullable(reference(&M::Any)),
+                    Role::Task | Role::Node => nullable(reference(ty)),
+                    Role::Mark => T::Aggregate(vec![role(Role::Task), role(Role::Node)]),
+                    Role::SwitchGuard => T::Aggregate(vec![role(Role::Task)]),
+                }
+            }
             M::Function(_) => reference(&M::Any),
             M::Interface(_) => T::Aggregate(vec![reference(&M::Any), reference(ty)]),
             M::Tuple(fields) => T::Aggregate(fields.iter().map(child).collect()),
@@ -85,5 +100,39 @@ impl Projection {
                 }
             }
         }
+    }
+}
+
+impl Projection {
+    pub(super) fn context_fields(
+        &self,
+        module: &mir::Module,
+        info: &mut ModuleInfo,
+    ) -> StorageResult<()> {
+        use mir::{ContextStorageRole as R, GeneratedExactTypeLocation as G};
+        // The generated task and binding-node identities are scoped to the
+        // same core across cones. A node retains its parent and erased object.
+        for entry in module.meta.generated_exact_types.iter() {
+            let G::Context(storage) = entry.location() else {
+                continue;
+            };
+            if storage.role != R::Node {
+                continue;
+            }
+            let ty = |role| M::Context(mir::ContextStorageType::new(storage.core, role));
+            let component = |role| -> StorageResult<Component> {
+                let T::EngineRef(r) = self.ty(module, &ty(role)) else {
+                    return Err(Invalid("expected Context reference"));
+                };
+                Ok(Component::Ref(r))
+            };
+            let task = self.heap_id(module, &ty(R::Task));
+            let node = self.heap_id(module, &ty(R::Node));
+            let parent = component(R::Node)?;
+            let value = component(R::Binding)?;
+            info.heap[task].fields = vec![parent, value];
+            info.heap[node].fields = vec![parent, Component::I32, value];
+        }
+        Ok(())
     }
 }

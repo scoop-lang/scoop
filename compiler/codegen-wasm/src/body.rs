@@ -4,6 +4,7 @@ use lir::{Instruction as I, LirType as Ty, Value};
 use std::ops::Range;
 
 mod arrays;
+mod context;
 mod control;
 mod floating;
 mod integer;
@@ -133,6 +134,18 @@ impl<'a> Writer<'a> {
                 index,
                 value,
             } => self.write_byte(string, index, value)?,
+            I::TaskContextLoad { out } => {
+                let id = self.owner(Value::Temp(out))?;
+                self.code
+                    .push(Fragment::TaskLoad(self.info.heap[id].exact.into()));
+                self.save(out);
+            }
+            I::TaskContextStore { value } => {
+                let id = self.owner(value)?;
+                self.value(value)?;
+                self.code
+                    .push(Fragment::TaskStore(self.info.heap[id].exact.into()));
+            }
             I::Wasm(ref operation) => self.operation(operation)?,
             I::Store { local, value } => self.store(local, value)?,
             I::CopyValue { out, value } => {
@@ -234,6 +247,56 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
+            Operation::ForkTask { out, root, task } => {
+                self.value(root)?;
+                self.op(Op::RefIsNull);
+                self.op(Op::If(enc::BlockType::Empty));
+                self.operation(&Operation::Zero { out })?;
+                self.op(Op::Else);
+                self.operation(&Operation::StructNew { out, heap: task })?;
+                self.operation(&Operation::StructSet {
+                    object: Value::Temp(out),
+                    field: Field {
+                        owner: task,
+                        index: 0,
+                    },
+                    value: root,
+                })?;
+                self.op(Op::End);
+            }
+            Operation::EnsureTask { out, current, task } => {
+                self.value(current)?;
+                self.op(Op::RefIsNull);
+                self.op(Op::If(enc::BlockType::Empty));
+                self.code
+                    .push(Fragment::StructNew(self.info.heap[task].exact.into()));
+                self.save(out);
+                self.op(Op::Else);
+                self.value(current)?;
+                self.save(out);
+                self.op(Op::End);
+            }
+            Operation::OptionalField { out, object, field } => {
+                self.value(object)?;
+                self.op(Op::RefIsNull);
+                self.op(Op::If(enc::BlockType::Empty));
+                self.operation(&Operation::Zero { out })?;
+                self.op(Op::Else);
+                self.operation(&Operation::StructGet { out, object, field })?;
+                self.op(Op::End);
+            }
+            Operation::IsPresent { out, value } => {
+                self.value(value)?;
+                self.op(Op::RefIsNull);
+                self.op(Op::I32Eqz);
+                self.save(out);
+            }
+            Operation::Lookup {
+                out,
+                head,
+                node,
+                key,
+            } => self.lookup(out, head, node, key.0.into())?,
             Operation::PrintTrace { object, owner } => {
                 let owner = self.info.heap[owner].exact.into();
                 self.value(object)?;

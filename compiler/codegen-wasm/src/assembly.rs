@@ -18,6 +18,8 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         heap,
         functions,
         mut dispatch,
+        task,
+        keys,
         tag,
         host,
         constants,
@@ -28,6 +30,8 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
             "scoop_main must take no arguments and return i32",
         ));
     }
+    let task_global = index(constants.len() + 1)?;
+    let keys = numbered(keys.into_iter())?;
     let order = hierarchy::order(&heap)?;
     let mut functions_by_id = numbered(functions.keys().copied())?;
     let import_count = index(host.len())?;
@@ -97,6 +101,9 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
                         array_data_index: segment,
                     })
                 }
+                Fragment::ContextKey(key) => body.instruction(&Op::I32Const(keys[key] as i32)),
+                Fragment::TaskLoad(_) => body.instruction(&Op::GlobalGet(task_global)),
+                Fragment::TaskStore(_) => body.instruction(&Op::GlobalSet(task_global)),
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
                 Fragment::ArrayNew(id, count) => {
                     indices.array_new(&mut body, *id, *count, heap[id])?
@@ -183,6 +190,21 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     } else {
         None
     };
+    if let Some(task) = task {
+        let heap_type = enc::HeapType::Concrete(indices.heap(task)?);
+        let val_type = ValType::Ref(enc::RefType {
+            heap_type,
+            nullable: true,
+        });
+        globals.global(
+            enc::GlobalType {
+                val_type,
+                mutable: true,
+                shared: false,
+            },
+            &enc::ConstExpr::ref_null(heap_type),
+        );
+    }
     let mut exports = enc::ExportSection::new();
     exports.export("memory", enc::ExportKind::Memory, 0);
     exports.export(
