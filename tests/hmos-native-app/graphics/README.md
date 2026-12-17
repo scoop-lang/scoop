@@ -2,9 +2,10 @@
 
 使用正式 `scoop-hmos`、OHOS target 和预编译 graphics / text / svg / Lucide 资源，在普通 HAP 的应用环境验证 GPU 与系统字体。先按[准备说明](../../../scripts/README.md)构建目标资源和配套工具；验证脚本不隐式准备 sysroot。
 
+先按[HAP 设备验证](../README.md#hap-设备验证)安装鸿蒙工程工具。
+
 ```sh
 python3 tests/hmos-native-app/graphics/verify.py \
-  --tool "$PWD/target/release/scoop-hmos" \
   --scoop "$PWD/target/debug/scoop" --sysroot "$PWD/sysroot" \
   --tools-root /path/to/command-line-tools \
   --device 127.0.0.1:5555 \

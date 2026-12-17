@@ -2,7 +2,7 @@
 
 2026-11-29。状态：正式 target、必需基础库、跨宿主发行接入和 `scoop-hmos` 首模板已实现；macOS ARM64、Linux x86-64 GNU、Windows x86-64 均通过真实 HAP 构建与 ARM64 模拟器运行。工作分支 `codex/scoop-hmos` 持续合并 `origin/main`，本轮已接入主线的通用工具配置与 iOS 库扩展。正式 target 与 core / std / test 通过 [PR #278](https://github.com/scoop-lang/scoop/pull/278) 合入主线；通用链接发布、Windows 工具定位、响应文件、长路径与工作目录缺口已独立通过 [PR #277](https://github.com/scoop-lang/scoop/pull/277)、[#279](https://github.com/scoop-lang/scoop/pull/279)、[#280](https://github.com/scoop-lang/scoop/pull/280)、[#281](https://github.com/scoop-lang/scoop/pull/281) 修复。外部工具、模板及发行接入保留在工作分支。
 
-当前正式验证入口为 [原生产物验证](../../tests/hmos-native-app/README.md) 与 [scoop-hmos](../../tooling/scoop-hmos/README.md)。上述三个宿主均已验证 debug / release、按钮的 Scoop 返回值、前后台恢复、直接 Hvigor 构建时的应用源码 / manifest / 本地依赖更新、未变更时产物 mtime 不变、编译失败阻止旧 HAP 安装和初始化异常显示。当前 SDK 的 Hvigor 拒绝中文工程路径；生成器和 Scoop 参数支持 UTF-8，完整 HAP 验证使用含空格的 ASCII 工程路径。Windows 另行通过含中文与空格的深层 native 缓存、debug ELF / 调试文件发布及真实 UTF-8 argv 验证。
+工程工具已迁至 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos)。原生产物和整机验证见[宿主测试](../../tests/hmos-native-app/README.md)。以下设备记录来自迁移前的实现。上述三个宿主均已验证 debug / release、按钮的 Scoop 返回值、前后台恢复、直接 Hvigor 构建时的应用源码 / manifest / 本地依赖更新、未变更时产物 mtime 不变、编译失败阻止旧 HAP 安装和初始化异常显示。当前 SDK 的 Hvigor 拒绝中文工程路径；生成器和 Scoop 参数支持 UTF-8，完整 HAP 验证使用含空格的 ASCII 工程路径。Windows 另行通过含中文与空格的深层 native 缓存、debug ELF / 调试文件发布及真实 UTF-8 argv 验证。
 
 公共发行资源已接入：六类 host 的目标清单包含 HMOS，Apple Silicon macOS 单次生产 base / native，最终 manifest 为其他 host 引用同一组件。SDK 准备只复制目标数据，发行 CI 通过仓库变量 `SCOOP_HMOS_NATIVE_SDK` 选择生产节点的 Native SDK。macOS 已将真实归档解压并搬迁到含空格目录，省略 `--native-sysroot` 编译 C++ native-app 与 PIE；Linux / Windows 使用同一份 base / native 归档和各自 LLVM 22.1.8 编译，三个宿主的产物均在鸿蒙模拟器运行通过。现有 `scoop-install` 在隔离安装目录完成 target 添加、移除、重新添加及版本更新后保留 base / native；此安装器验证复用既有宿主归档，由当前 checkout 的配套命令编译已安装的 HMOS 资源，未把旧宿主包记为新版工具链验收。17 项发行脚本测试和 12 项 target catalog 测试通过，macOS / Linux / Windows 既有默认 target 回归通过。
 
@@ -18,14 +18,14 @@
 
 | 方面 | scoop-hmos 的方案 |
 | --- | --- |
-| 工具组织 | 新增独立 Rust workspace `tooling/scoop-hmos/`，模板随可执行文件交付，通过现有外部命令机制运行 `scoop hmos …`；不在编译器内增加工程生成逻辑。 |
-| 命令形态 | 提供 `new`、`generate`、`build`、`run`，以及供 Hvigor 使用的隐藏构建入口。成员发现调用 `scoop pm members --json`，复用 `scoop-protocol`，只选一个 `native-app` 成员。 |
+| 工具组织 | [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 是独立的 Scoop 可执行 Cone，模板与命令一同发布。驱动通过现有的外部命令机制运行 `scoop hmos`。 |
+| 命令形态 | 提供 `new`、`generate`、`build`、`run`，以及供 Hvigor 使用的隐藏构建入口。成员发现调用 `scoop pm members --json`，读取 PM 的 JSON 成员记录，只选一个 `native-app` 成员。 |
 | 构建职责 | Scoop 负责 Cone、依赖、runtime、动态库和增量构建；Hvigor / CMake 负责 ArkTS、NAPI 宿主、HAP 和平台签名；HDC 负责安装与启动。 |
 | IDE 集成 | DevEco Studio 直接 Build / Run 和 `scoop hmos build/run` 使用同一工程、同一个 Scoop 构建任务。每次应用构建都调用 Scoop，由 Scoop 判断输入是否更新。 |
 | 更新方式 | 明确作者文件与生成文件。`generate` 只更新工具拥有的集成文件；相同输入不改内容和 mtime，保留应用源码、资源、签名和用户配置。 |
-| 发布 | 复用新加入的 `scripts/build_external_command.py`，在全部宿主 bin 包中安装 `commands/scoop-hmos[.exe]`。目标库单独交付。 |
+| 发布 | 在开发主机上运行 `scoop install scoop:scoop-hmos`。命令安装到 `$SCOOP_HOME/commands/`，默认是 `~/.scoop/commands/`。目标资源用 `scoop-install target add aarch64-unknown-linux-ohos` 单独安装。 |
 
-实现参考：[iOS 设计](../scoop-ios/DESIGN.md)、[iOS 工具](../../tooling/scoop-ios/README.md)、[PM 成员选择](../../tooling/scoop-ios/src/project.rs)、[外部工具构建脚本](../../scripts/build_external_command.py)。不搬用 iOS 工具的 macOS 限制、Xcode / plist 处理、Unix 专属目录发布调用及 UIKit / Scoop UI 模板。
+工程集成可参考 [iOS 设计](../scoop-ios/DESIGN.md)、[iOS 工具](https://github.com/scoop-lang/scoop-ios)和[鸿蒙工具的 PM 成员选择](https://github.com/scoop-lang/scoop-hmos/blob/main/src/member.scoop)。
 
 ## 2. 首批 target 与资源边界
 
@@ -91,7 +91,7 @@ hello/
 
 `new` 一次性创建作者文件：Cone、Scoop 源码、ArkTS 页面 / Ability、NAPI 桥接、`AppApi.h`、CMake、Hvigor 接入语句、应用元数据、资源和平台构建配置。作者随后正常编辑这些文件。`generate` 维护 `scoop.generated.ts` 及实际必需的少量生成配置；不重写整份 `build-profile.json5`、作者的 `hvigorfile.ts` 或签名设置。生成文件使用固定相对路径和普通说明注释；遇到冲突文件给出路径，不增加来源认证机制。
 
-本机 Scoop 安装根、驱动、sysroot 和必要 SDK 覆盖保存在被忽略的本地配置或既有环境中。驱动支持 `SCOOP_EXECUTABLE`，目标资源支持 `SCOOP_SYSROOT`；未覆盖时从工具安装位置解析，并正确选择 Windows 的 `bin/sco.exe`。SDK 使用所选鸿蒙工程和工具环境的配置，解析规则在实现规范中明确。共享工程不写入当前机器的 `/Users/…` 路径。外层 `scoop --sysroot … hmos` 的外部命令查找语义保持既有合同。
+本机工具位置保存在 Git 忽略的 `hmos/scoop.local.json` 中。可以用 `SCOOP_EXECUTABLE`、`SCOOP_SYSROOT`、`SCOOP_HMOS_EXECUTABLE` 和 `SCOOP_HMOS_HOME` 指定驱动、目标资源、子命令及 Command Line Tools。驱动在分派时设置 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。Windows 上使用 `sco.exe` 和 `scoop-hmos.exe`。共享工程只记录相对路径。[工具设置](https://github.com/scoop-lang/scoop-hmos#工程和工具设置)
 
 ### 最小宿主与 C ABI
 
@@ -140,25 +140,28 @@ DevEco Build / Run             scoop hmos build / run
 
 | 部分 | 交付 / 定位方式 |
 | --- | --- |
-| Scoop 驱动、LLVM、`scoop-hmos` | 随每个 host 的 bin 包交付；外部工具用该 host 的可执行格式，Windows 为 `.exe`。 |
+| Scoop 驱动、LLVM | 随每个宿主的工具链交付。 |
+| `scoop-hmos` | 从 Registry 安装独立的可执行 Cone，Windows 使用 `sco install scoop:scoop-hmos`。 |
 | OHOS 目标资源 | 沿用 `native-<target>` 放置可随包交付的目标头、CRT、libc、compiler-rt、C++ / unwind 资源；所需外部 SDK 通过正式配置定位。保留所选 SDK 的原始清单并收集对应许可。 |
 | Scoop 基础库和 runtime | 沿用 `lib-base-<target>`，仅包含已支持的 base 集合；通过现有 target 安装关系关联 native 资源。首批不新增包含 GUI 的聚合组件。 |
 | Hvigor、OHPM、Node、JRE、ArkTS 编译工具、CMake / Ninja、HDC | 使用宿主可运行的 HarmonyOS 开发工具。它们不属于跨宿主共享的目标数据，不能将本机 macOS SDK 可执行文件复制进 Linux / Windows 包。 |
 
-目标资源由指定 job 生产一次，各 host 包和发行 manifest 引用同一份归档；所有 host 使用自身 LLVM。改造现有打包循环，防止每个 host 发布内容不同的同名 hmos 归档。`scoop-hmos` 本身在全部 host 包构建、收集许可并安装，复用外部命令通道，无需修改分派器增加 hmos 特例。
+目标资源由指定作业生产一次，各宿主引用同一份归档并使用自身 LLVM。工程工具的发布与目标包相互独立，安装目标不会安装 HAP 工具。
 
-跨平台实现使用 `PathBuf` / `OsString` 和进程参数数组。Hvigor / OHPM 优先由所选 Node 调用其标准 JavaScript 入口，本机工具已提供 `hvigor/bin/hvigorw.js` 与 OHPM 的 `bin/pm-cli.js`；配置 SDK 所需环境，避免依赖 Bash 或拼接 Windows shell 命令。Windows 的盘符、空格、中文目录、换行和文件发布行为均纳入测试，目录生成不依赖 Unix symlink 或 macOS 专用系统调用。
+跨平台实现使用 `Path` / `OsString` 和进程参数数组。Hvigor / OHPM 优先由所选 Node 调用其标准 JavaScript 入口，本机工具已提供 `hvigor/bin/hvigorw.js` 与 OHPM 的 `bin/pm-cli.js`；配置 SDK 所需环境，避免依赖 Bash 或拼接 Windows shell 命令。Windows 的盘符、空格、中文目录、换行和文件发布行为均纳入测试，目录生成不依赖 Unix symlink 或 macOS 专用系统调用。
 
 ### 实际验收矩阵
+
+下表记录早期实现的设备验收。当前独立命令的 CI 覆盖 macOS ARM64、Linux x86-64 GNU 与 Windows x86-64。Linux ARM64 主机受 `scoop.cli` 和 `scoop.json` 0.1.1 的已发布目标限制，仍可直接用驱动交叉编译鸿蒙目标。
 
 | 宿主 | hmos target / 公共资源 | HAP 工具 | 尚未验收 |
 | --- | --- | --- | --- |
 | macOS ARM64 | LLVM 22.1.8；完整原生产物分组、core 142 例、真实资源归档搬迁与安装器组件生命周期通过 | `new → build → run`、debug / release、直接 Hvigor 更新与失败路径通过 | 新版整包发行、DevEco GUI、真机签名 |
 | Linux x86-64 GNU | 本机 LLVM 22.1.8 消费同一 base / native 包；PIE、带 C++ 的 native-app 在设备运行通过；GNU 默认 target 回归通过 | 本机 Linux SDK / ArkTS 构建，完整 HAP 分组通过 | 新版整包安装 |
 | Windows x86-64 | LLVM `.exe` 消费同一资源包；PIE、C++ native-app、debug、中文深层缓存与 UTF-8 argv 通过；默认 MSVC-UCRT 程序及重复构建通过 | 本机 Windows SDK / ArkTS 构建，完整 HAP 分组通过 | 新版整包安装、DevEco GUI、真机签名 |
-| macOS x86-64 | 已接入 target 清单和公共资源 / 外部命令打包 | 未实测 | 实际宿主构建、安装、设备运行；区分 Rosetta 与 Intel；SDK 宿主架构 |
-| Linux ARM64 GNU | 已接入 target 清单和公共资源 / 外部命令打包 | 未实测 | 实际宿主构建、安装、设备运行；ArkTS / JRE / HDC 架构 |
-| Linux x86-64 musl | 已接入 target 清单和公共资源 / 外部命令打包 | 未实测 | 实际宿主构建、安装、设备运行；鸿蒙宿主工具的 libc 要求 |
+| macOS x86-64 | 已接入 target 清单和公共资源 | 未实测 | 实际宿主构建、安装、设备运行；区分 Rosetta 与 Intel；SDK 宿主架构 |
+| Linux ARM64 GNU | 已接入 target 清单和公共资源 | 未实测 | 实际宿主构建、安装、设备运行；ArkTS / JRE / HDC 架构 |
+| Linux x86-64 musl | 已接入 target 清单和公共资源 | 未实测 | 实际宿主构建、安装、设备运行；鸿蒙宿主工具的 libc 要求 |
 
 前三行均在各自宿主编译并使用 HarmonyOS 7 / API 26 ARM64 模拟器运行，Linux / Windows 通过 SSH 转发连接模拟器的 HDC，未把构建转交给 macOS。每次设备验证只保留一个宿主的 HDC 连接，避免相互断连。独立工具的 6 项 Rust / CLI 测试在三个宿主均通过。
 
@@ -173,8 +176,8 @@ DevEco Build / Run             scoop hmos build / run
 | E0：定稿规范和 SDK 基线 | T1；三份 spec、`compiler/target-data/targets.toml`；补充外部命令 / 工程构建合同。核对三平台 SDK、Hvigor、OHPM、Node、JRE、CMake / Ninja、HDC 的版本及可执行性。 | target、`when.os`、动态链接模式、SDK / 最低 API 和三平台依赖清楚；最小原生 NAPI 工程能在三平台构建，尽早闭合 Linux / Windows 工具问题。 |
 | E1：正式 target 和 LLVM / runtime | T2 / T3；`compiler/target-data`、`compiler/toolchain`、codegen / linker 相关枚举、runtime composition。接通 CRT、C++、unwind、TLS 和最终链接。 | 正常 CLI 以正式 target 产生 ARM64 PIE / native-app，在鸿蒙运行；不使用实验 wrapper 或 musl identity。 |
 | E2：第一批基础库 | T4 第一批；`prepare_sysroot.py`、`release.toml`、core / std / test 及必需原生后备。 | 从已准备 sysroot 消费 `.slib`；core、GC / EH / TLS / callback 等定向用例通过，后续模板只依赖已交付能力。 |
-| E3：scoop-hmos 和唯一默认模板 | 新增 `tooling/scoop-hmos/`、模板、CLI / 项目选择 / Hvigor / HDC 模块、独立 Cargo 测试及 `python3 scripts/build_external_command.py scoop-hmos`。先闭合一个真实工程，再完成三平台进程与路径差异。 | `new/generate/build/run` 可用；页面显示 Scoop 结果；IDE 与 CLI 都可在修改 Scoop 后重新构建；生成器保留作者文件，失败构建不安装旧产物。 |
-| E4：各 host 安装交付和三平台 HAP | T6 / T7；`package_toolchain.py`、`package_manifest.py`、`target_catalog.py`、`release.toml`、发行 workflow、安装器集成测试。复用 `build_external_command.py` 构建工具。 | 六类已登记 host 完成目标工具链验证；三平台首批环境从安装包完成 HAP 构建和运行；目标组件可添加、更新、卸载并在新路径使用。 |
+| E3：scoop-hmos 和默认模板 | [独立工具仓库](https://github.com/scoop-lang/scoop-hmos) 维护模板、CLI、项目选择、Hvigor 和 HDC 接入，使用 Cone 测试和命令行测试。 | `new/generate/build/run` 可用，IDE 与 CLI 均可重新构建，生成器保留作者文件，构建失败不安装旧产物。 |
+| E4：各 host 安装交付和三平台 HAP | T6 / T7；`package_toolchain.py`、`package_manifest.py`、`target_catalog.py`、`release.toml`、发行 workflow、安装器集成测试。按需安装独立工程工具。 | 六类已登记 host 完成目标工具链验证；三平台首批环境从安装包完成 HAP 构建和运行；目标组件可添加、更新、卸载并在新路径使用。 |
 | E5：补齐非 UI base 与材料 | T4 后续各组 / T5 / T8；原生依赖准备脚本、受影响 Cone、CLI 帮助、programming skill / 示例、使用及验收文档。首个可运行版本的文档随 E3 / E4 一起交付。 | 分组完成文本、系统、密码 / 压缩、异步 / 网络和终端能力；每项按真实 API 和测试登记，清楚区分最小 base 与完整 base。UI 另立后续阶段。 |
 
 实施顺序为 **E0 → E1 → E2 → E3 → E4**；SDK 可用性和跨平台基础调用在 E0 提前验证，不等最后打包才发现。E5 按基础库依赖推进，不要求先移植完整网络 / 终端栈才能交付最小 HAP 模板。
@@ -200,7 +203,7 @@ E5 的[非 UI 库调研](LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生
 
 ## 7. 验收与首批完成清单
 
-实现后先格式化和 lint，再运行与变更对应的测试。编译器 / target 变更使用相关 Rust 测试及必要的正式 CLI fixture；独立外部工具运行自身 Cargo 测试；Python 使用仓库固定 Ruff 版本。普通库行为放在 Cone 测试，GC stress 仅用于小型定向测试，不对完整 HAP 全局启用。
+实现后先格式化和 lint，再运行与变更对应的测试。编译器 / target 变更使用相关 Rust 测试及必要的正式 CLI fixture；独立外部工具按各自仓库说明运行测试。Python 使用仓库固定 Ruff 版本。普通库行为放在 Cone 测试，GC stress 仅用于小型定向测试，不对完整 HAP 全局启用。
 
 - [x] macOS ARM64、Linux x86-64 GNU、Windows x86-64 的源码配套工具，以正式 target 消费同一资源归档，构建 PIE / C++ native-app 并在鸿蒙运行。
 - [x] 新建项目、实际 PM 成员选择与多成员诊断、已有宿主生成、无 SDK 创建和已有目录拒绝覆盖通过工具测试。

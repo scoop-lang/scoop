@@ -4,7 +4,6 @@ import argparse
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 from build_support import ROOT
@@ -43,14 +42,10 @@ def install(binary, sysroot):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "name", choices=["scoop-api", "scoop-bundle", "scoop-hmos", "scoop-ios", "scoop-pgo"]
-    )
+    parser.add_argument("name", choices=["scoop-api", "scoop-bundle", "scoop-pgo"])
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
     parser.add_argument("--target-dir", type=Path)
     args = parser.parse_args()
-    if args.name == "scoop-ios" and sys.platform != "darwin":
-        parser.error("scoop-ios requires macOS")
     default_target = (
         ROOT / "target"
         if args.name in ("scoop-api", "scoop-pgo")

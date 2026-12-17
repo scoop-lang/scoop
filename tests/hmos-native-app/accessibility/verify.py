@@ -345,7 +345,7 @@ import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("tool", "scoop", "sysroot", "tools-root", "work-dir"):
+    for name in ("scoop", "sysroot", "tools-root", "work-dir"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--device", required=True)
     args = parser.parse_args()

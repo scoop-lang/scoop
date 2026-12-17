@@ -60,7 +60,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 | `toolchain install` | 先选择能在本机运行的 host。首次省略 `--target` 时只装该 host 的默认目标，给出 `--target` 时按显式选择安装。Windows 的 gnullvm 宿主仍默认选择 MSVC UCRT。 |
 | `target list`、`target list --installed` | 前者读取所选版本的可安装目标并标记已安装项，后者仅列实际安装项。列表查询无需 SDK、编译器探测或联网。 |
 | `target add/remove <triple>` | 按当前版本清单增删该目标的独占文件，重复添加复用已安装组件。未知或本版缺少的 triple 在下载前报告版本和目标。操作完成后同步离线文档入口。 |
-| `component add ios` | 同时选择真机和模拟器。单独移除其中一个时保留另一个。`scoop ios` 和 Xcode 工程操作由 macOS 宿主提供。 |
+| `component add ios` | 同时选择真机和模拟器。单独移除其中一个时保留另一个。在 macOS 上另行执行 `scoop install scoop:scoop-ios` 安装 Xcode 工程工具。 |
 | `scoop-toolchain.toml` | 项目声明的 `[toolchain].targets` 在选择该版本时检查。缺少已发布的目标时提示带 `--toolchain <version>` 的安装命令。 |
 | `update` | 将已选目标和 tooling 带到新版本。新清单缺少用户已选目标时列出缺项，保留原默认版本和选择。成功安装后才切换默认版本。 |
 

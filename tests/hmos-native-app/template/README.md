@@ -2,9 +2,10 @@
 
 通过正式 `new --template ui` 创建工程，并调用 `run --profile release --no-sign` 构建、安装和启动。测试只向 ArkTS 增加外部命令触发器，用于调用真实窗口 / 配置 API 和切换 XComponent；Scoop 组件、C++ 桥接及生命周期直接使用交付模板。
 
+先按[HAP 设备验证](../README.md#hap-设备验证)安装鸿蒙工程工具。
+
 ```sh
 python3 tests/hmos-native-app/template/verify.py \
-  --tool "$PWD/target/release/scoop-hmos" \
   --scoop "$PWD/target/release/scoop" --sysroot /path/to/installed-sysroot \
   --tools-root /path/to/command-line-tools --device 127.0.0.1:5555 \
   --work-dir ../scoop-validation/hmos-template

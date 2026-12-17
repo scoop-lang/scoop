@@ -1,5 +1,7 @@
 # scoop-ios 本机验收
 
+以下记录保留原版工具在各次验证时的结果。当前工程工具由 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 仓库维护，按该仓库的说明安装和复验。
+
 ## Swift UIKit 宿主
 
 在 Xcode 27.2 和 iOS 27.2 上，新建计数器和 Gallery 的 Swift 宿主均通过 arm64 模拟器与设备 SDK 的 Release 构建，最低系统版本为 iOS 17。模拟器中的计数器在浅色和深色下分别从 0 点到 1、从 1 点到 2。Gallery 可打开 Settings，退到后台再恢复，返回目录后打开 Toast 并切换样式。[计数器交互](../../tests/ios-native-app/interaction/InteractionTests.swift) · [Gallery 导航](../../tests/ios-native-app/interaction/GalleryTests.swift)
@@ -8,7 +10,7 @@
 
 在同一台真机上，Gallery 从后台恢复后仍在原进程的 `Profile settings` 页。返回目录，打开 `Button` 并点击 `Continue`，操作计数从 0 变为 1。设备上免费开发签名的三个应用名额已满，真机 XCUITest 运行器在安装阶段被系统拒绝。
 
-四种宿主功能组合生成的 Swift 文件均通过两个 SDK 的 Swift 6 类型检查。启用两项功能的应用在模拟器上接收了冷启动和运行中的 URL，每个 URL 在同一进程和场景的主线程交付一次。终止应用后点击本地通知，新进程先收到连接事件 1，再收到带原通知标识的事件 5。[宿主功能](../../tooling/scoop-ios/README.md#选择宿主接收的系统事件)
+四种宿主功能组合生成的 Swift 文件均通过两个 SDK 的 Swift 6 类型检查。启用两项功能的应用在模拟器上接收了冷启动和运行中的 URL，每个 URL 在同一进程和场景的主线程交付一次。终止应用后点击本地通知，新进程先收到连接事件 1，再收到带原通知标识的事件 5。[宿主功能](https://github.com/scoop-lang/scoop-ios#工程文件)
 
 此前 XCUITest 找不到 `counter-value` 时，SpringBoard 上仍显示打开 URL 的确认框，UIKit 报告应用场景为 `foregroundInactive`。在同一模拟器关闭确认框后，原 Objective-C 应用即通过了读取 0 和点击后读取 1 的断言。同一二进制在新模拟器上也通过了这组断言。计数器测试现在会在找不到标签时报告遮挡它的系统提示。[计数器测试](../../tests/ios-native-app/interaction/InteractionTests.swift)
 
@@ -30,7 +32,7 @@
 | 真机签名与交互 | `scoop ios run --device <UDID>` 用 Xcode 开发签名构建并在已配对的 iPhone 13 Pro Max 上安装、启动 `dev.scoop.ios-tool.counter`。手机上点一次 Increment，计数从 0 变为 1。 |
 | 现有 Gallery | 用 `--project-dir .` 生成并构建 Release 工程。`scoop ios run --simulator` 从已关机的 iPhone 17 模拟器完成引导、安装和启动。XCUITest 打开 Settings，退到后台再恢复，搜索 Toast 页面，并切换文字方向与减少动态设置。同一工程通过 `--sdk device --no-sign` 构建设备应用。 |
 
-首次安装时，iPhone 报 `MismatchedBundleIDSigningIdentifier`。Xcode 的 Embed & Sign 保留了链接器临时签名中的标识。修复后，在同一 DerivedData 中重新构建，内嵌 framework 的签名标识和 `CFBundleIdentifier` 均为 `dev.scoop.ios-tool.counter.scoop`，真机安装成功。同一工具重新引导 iPhone 17 模拟器并运行计数器，XCUITest 再次验证了 0 → 1。回归测试使用带临时签名的 Mach-O 和 Xcode 的保留元数据参数重签，核对最终标识。[framework 组装与回归测试](../../tooling/scoop-ios/src/framework.rs)
+首次安装时，iPhone 报 `MismatchedBundleIDSigningIdentifier`。Xcode 的 Embed & Sign 保留了链接器临时签名中的标识。修复后，在同一 DerivedData 中重新构建，内嵌 framework 的签名标识和 `CFBundleIdentifier` 均为 `dev.scoop.ios-tool.counter.scoop`，真机安装成功。同一工具重新引导 iPhone 17 模拟器并运行计数器，XCUITest 再次验证了 0 → 1。回归测试使用带临时签名的 Mach-O 和 Xcode 的保留元数据参数重签，核对最终标识。[framework 组装](https://github.com/scoop-lang/scoop-ios/blob/main/src/framework.scoop)和[回归测试](https://github.com/scoop-lang/scoop-ios/blob/main/tests/xcode.scoop)
 
 要复验骨架交互，用 `scoop ios new counter --group dev.scoop.ios-tool` 创建测试目标，进入该项目执行 `scoop ios run --simulator "$SIMULATOR_UDID"`。随后从 Scoop 仓库根目录运行以下命令。若修改了步长，在命令前设置 `TEST_RUNNER_SCOOP_IOS_COUNTER_STEP` 为预期值。
 
@@ -57,7 +59,7 @@ Gallery 使用同一测试工程，启动 Gallery 后将测试选择改为 `-onl
 - iPhone 18 Pro 的冷启动和运行中打开 URL 各向 Scoop 交付了一次准确的 URL。两次回调处于同一进程、同一场景和主线程，窗口已连接。关闭功能并重新安装后，用同一 scheme 打开应用只收到场景连接。
 - XCUITest 实际点击了两条本地通知。冷启动先连接场景，再收到事件 5 和正确的 `UNNotificationResponse`。该次点击也进入了测试 Cone 的通知中心代理。应用在后台时点击另一条通知，原进程的通知中心代理收到响应。
 - 默认计数器在 iPhone 17 和 iPhone 18 Pro 上通过浅深色和按钮交互测试。Gallery 在 iPhone 17 上使用自定义 Scoop 函数表通过导航、后台恢复测试。
-- 命令行验证了两个 workspace 成员各自生成选定功能，非法配置保留已有输出，重复或颠倒功能顺序保留修改时间。独立工具通过 Clippy 和全部 7 项 Rust 测试。[配置和接入步骤](../../tooling/scoop-ios/README.md#选择宿主接收的系统事件)
+- 命令行验证了两个 workspace 成员各自生成选定功能，非法配置保留已有输出，重复或颠倒功能顺序保留修改时间。独立工具通过 Clippy 和全部 7 项 Rust 测试。[配置和接入步骤](https://github.com/scoop-lang/scoop-ios#工程文件)
 
 ### iPhone 18 Pro 的深色截图超时
 

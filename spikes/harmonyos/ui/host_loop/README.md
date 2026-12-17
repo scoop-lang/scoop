@@ -12,13 +12,13 @@
 export SCOOP_HMOS_HOME="$HOME/repos/command-line-tools"
 export SCOOP_SYSROOT="$PWD/sysroot"
 export SCOOP_EXECUTABLE="$PWD/target/debug/scoop"
-export SCOOP_HMOS_EXECUTABLE="$PWD/target/release/scoop-hmos"
+"$SCOOP_EXECUTABLE" install scoop:scoop-hmos
 SCOOP_UI_RESEARCH="$HOME/scoop-validation/hmos-ui-research"
 mkdir -p "$SCOOP_UI_RESEARCH"
 
 python3 spikes/harmonyos/ui/host_loop/prepare.py \
-  "$SCOOP_UI_RESEARCH/HostLoop" --scoop-hmos "$SCOOP_HMOS_EXECUTABLE"
-"$SCOOP_HMOS_EXECUTABLE" build "$SCOOP_UI_RESEARCH/HostLoop" --no-sign
+  "$SCOOP_UI_RESEARCH/HostLoop" --scoop "$SCOOP_EXECUTABLE"
+"$SCOOP_EXECUTABLE" hmos build "$SCOOP_UI_RESEARCH/HostLoop" --no-sign
 
 SCOOP_UI_HDC="$SCOOP_HMOS_HOME/sdk/default/openharmony/toolchains/hdc"
 "$SCOOP_UI_HDC" tconn 127.0.0.1:5555

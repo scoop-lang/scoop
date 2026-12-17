@@ -34,7 +34,7 @@ Git 与 registry 下载共享在 `~/.scoop/packages/`。用 `SCOOP_PACKAGE_CACHE
 
 普通程序安装到 `$SCOOP_HOME/bin`。项目的 `[tool.install]` 表可指定 `bin`、`subcommand` 和 `generator`，只创建声明的入口。生成器安装到 `$SCOOP_HOME/generators`。用 `scoop install --list` 查看已安装的坐标与入口，用 `scoop uninstall group:name` 删除该包的全部入口。
 
-宿主自带的外部子命令安装在 `libexec/scoop/commands/`，`scoop install` 安装的子命令位于 `$SCOOP_HOME/commands/`。例如，[离线示例阅读器](https://github.com/scoop-lang/scoop-example) 自带程序源码和说明，安装后可用 `scoop example` 浏览。
+宿主自带的外部子命令 `api`、`bundle`、`pgo` 安装在 `libexec/scoop/commands/`，`scoop install` 安装的子命令位于 `$SCOOP_HOME/commands/`。例如，[离线示例阅读器](https://github.com/scoop-lang/scoop-example) 自带程序源码和说明，安装后可用 `scoop example` 浏览。
 
 ```sh
 scoop install scoop:scoop-example
@@ -44,6 +44,15 @@ scoop example language/option
 scoop example http/get --format source --file client.scoop
 scoop example json/typed --format json
 ```
+
+移动应用的工程工具和目标资源分开安装。只创建或更新工程时，安装对应的子命令即可。以下命令适用于不再随附同名命令的工具链，旧工具链可直接运行随附命令。
+
+| 平台 | 工程工具 | 编译目标与宿主环境 |
+| --- | --- | --- |
+| [iOS](https://github.com/scoop-lang/scoop-ios) | `scoop install scoop:scoop-ios` | 在 Apple Silicon Mac 安装 Xcode，运行 `scoop-install component add ios` 准备设备和模拟器资源。 |
+| [HarmonyOS](https://github.com/scoop-lang/scoop-hmos) | `scoop install scoop:scoop-hmos` | 运行 `scoop-install target add aarch64-unknown-linux-ohos`，构建 HAP 还需 HarmonyOS Command Line Tools。 |
+
+Windows 用 `sco install scoop:scoop-hmos` 安装。移动端 UI 等库由 PM 根据应用的 `Cone.toml` 解析。已经生成的工程如果记录了原工具链下的子命令路径，更新本机配置后再用 IDE 构建。
 
 VS Code 用户可单独安装 [Scoop 扩展](https://github.com/scoop-lang/scoop-vscode-extension)。
 

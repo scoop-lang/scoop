@@ -192,7 +192,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: runner.os == 'macOS'
         with:
-          name: scoop-release-hmos
+          name: scoop-release-hmos-target
           path: tmp/release-hmos/*
           compression-level: 0
           if-no-files-found: error
@@ -234,13 +234,13 @@ jobs:
           path: packages
       - uses: actions/download-artifact@v8
         with:
-          name: scoop-release-hmos
+          name: scoop-release-hmos-target
           path: packages
       - uses: actions/download-artifact@v8
         with:
           name: scoop-release-mingw
           path: packages
-      - name: Exercise local targets and cross-link the Windows probes
+      - name: Check bundled commands, exercise native targets and cross-link mobile and Windows probes
         run: |
           python scripts/package_manifest.py --local --output packages/manifest.toml packages/manifest-*.toml
           python scripts/release_smoke.py --dist packages --work-dir "tmp/release smoke" --regex-version 0.1.0

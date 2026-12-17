@@ -8,7 +8,7 @@ import re
 import subprocess
 import tarfile
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from build_support import ROOT
 from release_mingw import MINGW_TARGETS, PROBE_C, check_pe, registry_probe
@@ -28,6 +28,21 @@ def smoke_targets(host, available):
         and (definition["system"] != "Darwin" or t == definition["default_target"])
     }
     return link, execute
+
+
+def check_host_archive(names, component, windows):
+    if any(name.endswith(".slib") or name.startswith("./docs/") for name in names):
+        raise SystemExit(f"{component} must not contain slibs or generated API documentation")
+    directory = PurePosixPath("libexec/scoop/commands")
+    pattern = "scoop-*.exe" if windows else "scoop-*"
+    commands = {
+        path.name
+        for path in map(PurePosixPath, names)
+        if path.parent == directory and path.match(pattern)
+    }
+    suffix = ".exe" if windows else ""
+    if commands != {name + suffix for name in ("scoop-api", "scoop-bundle", "scoop-pgo")}:
+        raise SystemExit(f"Unexpected bundled subcommands in {component}: {sorted(commands)}")
 
 
 def check_macho(binary, target, release):
@@ -100,9 +115,7 @@ def main():
     installed.mkdir(parents=True, exist_ok=True)
     component = manifest["hosts"][host]["toolchain"]
     with tarfile.open(dist / manifest["archives"][component]["path"]) as package:
-        names = package.getnames()
-        if any(name.endswith(".slib") or name.startswith("./docs/") for name in names):
-            raise SystemExit(f"{component} must not contain slibs or generated API documentation")
+        check_host_archive(package.getnames(), component, windows)
         package.extractall(installed, filter="data")
     info = tomllib.loads((installed / "share/scoop/toolchain.toml").read_text(encoding="utf-8"))
     available = manifest["hosts"][host]["targets"]

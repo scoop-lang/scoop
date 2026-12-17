@@ -80,6 +80,18 @@ scoop example --list
 scoop example start/hello
 ```
 
+移动应用工程工具也可从 Registry 单独安装。macOS 上用 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 生成 Xcode 工程，macOS、Linux x86-64 和 Windows 上用 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 生成 HarmonyOS 工程。
+
+```sh
+scoop install scoop:scoop-ios
+scoop ios new counter --group dev.example
+
+scoop install scoop:scoop-hmos
+scoop hmos new hello --group dev.example --template ui
+```
+
+使用仍自带同名命令的工具链时，直接调用已有命令。新建工程无需目标 SDK，构建前按[安装说明](scripts/distribution/README.md)添加所需目标。
+
 ## 从源码构建
 
 从当前检出构建并更新本机安装的工具链，可运行 `python3 scripts/install_toolchain.py`。用 `--install-dir <目录>` 指定其他安装根。构建依赖和复用选项见[本地工具链安装说明](scripts/README.md#从源码更新本地工具链)。

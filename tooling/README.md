@@ -16,9 +16,12 @@ npx skills add scoop-lang/scoop-programming-skill
 
 编译器、内置库或配套工具变更后的同步步骤见[标准更新工作流](../docs/scoop-programming/UPDATE-WORKFLOW.md)；面向 AI 的设计指导、示例、API 查询、诊断及语言服务接入改进见[改进计划](../docs/scoop-programming/PLAN.md)。计划中的新增命令与主题在完成实现后才进入 skill 的正式用法。
 
-## iOS 应用
+## 移动应用
 
-在 macOS 上，`scoop ios new counter --group dev.example` 创建可从 Xcode 直接运行的应用。`scoop ios generate` 更新工程，`scoop ios build` 与 `scoop ios run` 使用同一个共享 scheme。[scoop-ios 使用说明](scoop-ios/README.md)
+工程工具由独立的 Scoop 仓库维护，模板随可执行文件交付。目标 SDK 和运行时仍由工具链管理。
+
+- [scoop-ios](https://github.com/scoop-lang/scoop-ios) 在 macOS 上通过 `scoop install scoop:scoop-ios` 安装。`scoop ios new counter --group dev.example` 创建可从 Xcode 直接运行的应用。`scoop ios generate` 更新工程，`scoop ios build` 与 `scoop ios run` 使用同一个共享 scheme。
+- [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 通过 `scoop install scoop:scoop-hmos` 安装。`scoop hmos new counter --group dev.example` 创建 ArkTS 计数器，追加 `--template ui` 可选用 Scoop UI。Windows 使用 `sco install` 和 `sco hmos`。
 
 ## API 查询
 

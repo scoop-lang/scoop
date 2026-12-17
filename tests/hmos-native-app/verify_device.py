@@ -21,7 +21,7 @@ class Validation:
         self.host = project / "hmos"
         self.environment = dict(
             os.environ,
-            SCOOP_EXECUTABLE=str(args.scoop.resolve()),
+            SCOOP_EXECUTABLE=str(args.scoop.absolute()),
             SCOOP_SYSROOT=str(args.sysroot.resolve()),
             SCOOP_HMOS_HOME=str(args.tools_root.resolve()),
         )
@@ -59,7 +59,7 @@ class Validation:
 
     def tool(self, name, *arguments, success=True):
         print(name, flush=True)
-        return self.command(name, [self.args.tool.resolve(), *arguments], success=success)
+        return self.command(name, [self.args.scoop.absolute(), "hmos", *arguments], success=success)
 
     def direct_build(self, name, profile="debug"):
         print(name, flush=True)
@@ -243,7 +243,6 @@ class Validation:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tool", type=Path, required=True)
     parser.add_argument("--scoop", type=Path, required=True)
     parser.add_argument("--sysroot", type=Path, required=True)
     parser.add_argument("--tools-root", type=Path, required=True)

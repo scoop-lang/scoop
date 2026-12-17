@@ -2,7 +2,7 @@
 
 日期：2026-11-12。适用对象：编译器、内置库、正式 CLI、语言服务、文档、示例和发行工具的维护者。配套[改进计划](PLAN.md)。
 
-编程 skill 在 [scoop-lang/scoop-programming-skill](https://github.com/scoop-lang/scoop-programming-skill) 中维护。离线示例与阅读器在 [scoop-lang/scoop-example](https://github.com/scoop-lang/scoop-example) 中维护。验证前选用配套的 `scoop api` 与 `scoop-lsp query` 等命令。流程遵守仓库 AGENTS.md 与权威规范，不新增审批、认证或通用检查框架。
+编程 skill 在 [scoop-lang/scoop-programming-skill](https://github.com/scoop-lang/scoop-programming-skill) 中维护。离线示例与阅读器在 [scoop-lang/scoop-example](https://github.com/scoop-lang/scoop-example) 中维护。移动应用工程模板与命令用法由 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 和 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 维护。验证前选用配套的 `scoop api` 与 `scoop-lsp query` 等命令。流程遵守仓库 AGENTS.md 与权威规范，不新增审批、认证或通用检查框架。
 
 ## 1. 何时执行，谁负责
 

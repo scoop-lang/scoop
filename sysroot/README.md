@@ -15,6 +15,8 @@ scoop test sysroot/src/scoop.core --test-cone consumer --release
 
 用 VS Code 打开父库即可编辑示例和独立测试项目。项目共用父库的 `Cone.lock` 和默认构建目录，各自使用自己的依赖。`scoop test <父库> --test-cones` 执行当前目标适用的独立测试项目，其中的图形测试会打开原生窗口。
 
+移动目标资源不包含工程模板。在需要创建或构建宿主工程的机器上，用 `scoop install scoop:scoop-ios` 安装 [iOS 工程工具](https://github.com/scoop-lang/scoop-ios)，或用 `scoop install scoop:scoop-hmos` 安装 [鸿蒙工程工具](https://github.com/scoop-lang/scoop-hmos)。命令安装到用户目录，开发 sysroot 继续提供编译目标和公共头文件。
+
 [scoop-example](https://github.com/scoop-lang/scoop-example) 单独发布，安装后可离线浏览主题、按关键词检索或按主题名阅读。
 
 ```sh

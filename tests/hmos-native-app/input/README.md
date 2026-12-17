@@ -4,9 +4,10 @@
 
 运行环境与[窗口 HAP](../window/README.md)相同，使用已经准备好的 OHOS GUI 系统库和配套 release 工具：
 
+先按[HAP 设备验证](../README.md#hap-设备验证)安装鸿蒙工程工具。
+
 ```sh
 python3 tests/hmos-native-app/input/verify.py \
-  --tool "$PWD/target/release/scoop-hmos" \
   --scoop "$PWD/target/release/scoop" --sysroot "$PWD/sysroot" \
   --tools-root /path/to/command-line-tools \
   --device 127.0.0.1:5555 \
