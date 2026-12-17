@@ -105,7 +105,7 @@ impl TupleStorageLayoutV1 {
         let storage = if whole.size() == 0 {
             ValueStorageLayoutV1::zero_sized(whole.alignment().get())
         } else {
-            ValueStorageLayoutV1::inline(whole.size(), whole.alignment().get(), scan)
+            ValueStorageLayoutV1::inline(target, whole.size(), whole.alignment().get(), scan)
         }
         .map_err(StorageReplayError::Shape)?;
         Ok(Self {

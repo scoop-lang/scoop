@@ -82,7 +82,13 @@ mod tests {
     fn inline_count_limit_accounts_for_tail_padding_and_target_limit() {
         let layout = ArrayLayoutV1::new(
             crate::target_fixtures::DARWIN_AARCH64,
-            ArrayElementStorageV1::inline(1, 1, RefScan::None).unwrap(),
+            ArrayElementStorageV1::inline(
+                crate::target_fixtures::DARWIN_AARCH64,
+                1,
+                1,
+                RefScan::None,
+            )
+            .unwrap(),
         )
         .unwrap();
         assert_eq!(layout.allocation_size(0), Some(24));
@@ -99,7 +105,13 @@ mod tests {
     fn inline_alignment_and_scan_are_bound_to_one_layout() {
         let layout = ArrayLayoutV1::new(
             crate::target_fixtures::DARWIN_AARCH64,
-            ArrayElementStorageV1::inline(16, 16, RefScan::References(vec![8])).unwrap(),
+            ArrayElementStorageV1::inline(
+                crate::target_fixtures::DARWIN_AARCH64,
+                16,
+                16,
+                RefScan::References(vec![8]),
+            )
+            .unwrap(),
         )
         .unwrap();
         assert_eq!(layout.instance().inline_offset(), 32);

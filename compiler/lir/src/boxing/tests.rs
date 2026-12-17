@@ -82,11 +82,23 @@ fn cases() -> Vec<(ValueStorageLayoutV1, LirType)> {
             LirType::Aggregate(Vec::new()),
         ),
         (
-            ValueStorageLayoutV1::inline(8, 8, RefScan::None).unwrap(),
+            ValueStorageLayoutV1::inline(
+                crate::target_fixtures::DARWIN_AARCH64,
+                8,
+                8,
+                RefScan::None,
+            )
+            .unwrap(),
             LirType::I64,
         ),
         (
-            ValueStorageLayoutV1::inline(16, 8, RefScan::References(vec![0])).unwrap(),
+            ValueStorageLayoutV1::inline(
+                crate::target_fixtures::DARWIN_AARCH64,
+                16,
+                8,
+                RefScan::References(vec![0]),
+            )
+            .unwrap(),
             LirType::Aggregate(vec![MANAGED_PTR, LirType::I64]),
         ),
     ]

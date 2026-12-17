@@ -412,6 +412,10 @@ impl LirTargetProfile {
     pub const fn integer_layout(self, kind: IntegerKind) -> ScalarLayout {
         self.scalar_layout(kind.width().backend_scalar_kind())
     }
+    pub const fn array_length_layout(self) -> ScalarLayout {
+        self.scalar_layout(BackendScalarKind::I64)
+    }
+
     pub const fn managed_pointer_layout(self) -> ScalarLayout {
         self.description.managed_pointer
     }

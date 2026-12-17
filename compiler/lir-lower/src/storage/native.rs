@@ -100,7 +100,7 @@ pub(super) fn scan_at(
         | lir::LirType::ExceptionRecord => lir::RefScan::None,
     };
     let checked = lir::CheckedRefScanV1::normalize(scan)?;
-    checked.validate_extent(size, alignment)?;
+    checked.validate_extent(context.target_profile(), size, alignment)?;
     require_inline(checked.as_ref_scan())?;
     Ok(checked.translated(base)?.into_ref_scan())
 }

@@ -37,7 +37,13 @@ fn byte_array_registration_uses_actual_array_type_and_aligned_extent() {
         element: crate::LirType::I8,
         layout: crate::ArrayLayoutV1::new(
             module.target.meta.target_profile,
-            crate::ArrayElementStorageV1::inline(1, 1, RefScan::None).unwrap(),
+            crate::ArrayElementStorageV1::inline(
+                module.target.meta.target_profile,
+                1,
+                1,
+                RefScan::None,
+            )
+            .unwrap(),
         )
         .unwrap(),
         type_descriptor: crate::TypeDescriptorRef::External(descriptor),

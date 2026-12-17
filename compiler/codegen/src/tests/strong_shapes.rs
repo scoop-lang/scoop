@@ -154,7 +154,13 @@ fn rejects_array_descriptor_without_its_exact_element_scan_definition() {
     );
     module.target.meta.arrays[array].layout = scoop_lir::ArrayLayoutV1::new(
         module.target.meta.target_profile,
-        scoop_lir::ArrayElementStorageV1::inline(8, 8, RefScan::None).unwrap(),
+        scoop_lir::ArrayElementStorageV1::inline(
+            module.target.meta.target_profile,
+            8,
+            8,
+            RefScan::None,
+        )
+        .unwrap(),
     )
     .unwrap();
 

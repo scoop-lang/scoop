@@ -29,17 +29,18 @@ impl Projection<'_> {
                     .clone()
             }
             ExactTypeKey::Function { .. } => pointer_storage(
+                target,
                 target.managed_pointer_layout(),
                 lir::RefScan::References(vec![0]),
             )?,
             ExactTypeKey::RawPointer(_) => {
-                pointer_storage(target.data_pointer().layout(), lir::RefScan::None)?
+                pointer_storage(target, target.data_pointer().layout(), lir::RefScan::None)?
             }
             ExactTypeKey::NativeFunctionPointer { .. } => {
-                pointer_storage(target.code_pointer().layout(), lir::RefScan::None)?
+                pointer_storage(target, target.code_pointer().layout(), lir::RefScan::None)?
             }
             ExactTypeKey::GcLeafNativeFunctionPointer { .. } => {
-                pointer_storage(target.code_pointer().layout(), lir::RefScan::None)?
+                pointer_storage(target, target.code_pointer().layout(), lir::RefScan::None)?
             }
         };
         let value = lir::ValueLayoutConstituentV1::new(
@@ -81,11 +82,15 @@ impl Projection<'_> {
 }
 
 fn pointer_storage(
+    target: lir::LirTargetProfile,
     layout: lir::ScalarLayout,
     scan: lir::RefScan,
 ) -> Result<lir::ValueStorageLayoutV1> {
-    Ok(
-        lir::ValueStorageLayoutV1::inline(layout.size_bytes(), layout.alignment_bytes(), scan)
-            .map_err(lir::ExactLayoutReplayError::from)?,
+    Ok(lir::ValueStorageLayoutV1::inline(
+        target,
+        layout.size_bytes(),
+        layout.alignment_bytes(),
+        scan,
     )
+    .map_err(lir::ExactLayoutReplayError::from)?)
 }

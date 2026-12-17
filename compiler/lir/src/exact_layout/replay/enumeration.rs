@@ -103,6 +103,7 @@ impl ExactValueLayoutV1 {
             });
         }
         let storage = ValueStorageLayoutV1::inline(
+            identity.target(),
             geometry.storage().size(),
             geometry.storage().alignment().get(),
             scan,

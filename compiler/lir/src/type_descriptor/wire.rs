@@ -49,13 +49,13 @@ impl DecodedTypeInstanceShapeV1 {
                 .map_err(link_error)?;
             super::require_managed_object_size(target, minimum_size).map_err(link_error)?;
             object_scan
-                .validate_extent(minimum_size, instance_alignment)
+                .validate_extent(target, minimum_size, instance_alignment)
                 .map_err(link_error)?;
         }
         if inline_storage_kind != Inline::None {
             crate::NonZeroPow2::new(inline_alignment).map_err(link_error)?;
             inline_scan
-                .validate_extent(inline_size, inline_alignment)
+                .validate_extent(target, inline_size, inline_alignment)
                 .map_err(link_error)?;
         }
         Ok(TypeInstanceShapeV1 {

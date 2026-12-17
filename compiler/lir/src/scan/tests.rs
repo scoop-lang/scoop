@@ -66,10 +66,13 @@ fn canonical_bytes_and_fingerprint_use_runtime_framing() {
 fn arrays_use_dynamic_count_and_translation_preserves_element_base() {
     let scan =
         CheckedRefScanV1::from_canonical(array(0, 8, 16, RefScan::References(vec![8]))).unwrap();
-    scan.validate_extent(8, 8).unwrap();
+    scan.validate_extent(crate::target_fixtures::DARWIN_AARCH64, 8, 8)
+        .unwrap();
     let moved = scan.translated(16).unwrap();
     assert_eq!(moved.scan, array(16, 24, 16, RefScan::References(vec![8])));
-    moved.validate_extent(24, 8).unwrap();
+    moved
+        .validate_extent(crate::target_fixtures::DARWIN_AARCH64, 24, 8)
+        .unwrap();
     assert_eq!(
         scan.translated(u64::MAX),
         Err(RefScanValidationError::OffsetOverflow)
@@ -114,7 +117,10 @@ fn range_validation_rejects_overflow_misalignment_and_overlapping_payloads() {
         ),
     ] {
         let scan = CheckedRefScanV1::from_canonical(RefScan::References(vec![offset])).unwrap();
-        assert_eq!(scan.validate_extent(extent, 8), Err(expected));
+        assert_eq!(
+            scan.validate_extent(crate::target_fixtures::DARWIN_AARCH64, extent, 8),
+            Err(expected)
+        );
     }
     let scan = CheckedRefScanV1::normalize(RefScan::Sequence(vec![
         array(0, 16, 8, RefScan::References(vec![0])),
@@ -122,19 +128,19 @@ fn range_validation_rejects_overflow_misalignment_and_overlapping_payloads() {
     ]))
     .unwrap();
     assert_eq!(
-        scan.validate_extent(32, 8),
+        scan.validate_extent(crate::target_fixtures::DARWIN_AARCH64, 32, 8),
         Err(RefScanValidationError::OverlappingRanges)
     );
     let prefix =
         CheckedRefScanV1::from_canonical(array(8, 8, 8, RefScan::References(vec![0]))).unwrap();
     assert_eq!(
-        prefix.validate_extent(16, 8),
+        prefix.validate_extent(crate::target_fixtures::DARWIN_AARCH64, 16, 8),
         Err(RefScanValidationError::ArrayPrefixOverlap)
     );
     let stride =
         CheckedRefScanV1::from_canonical(array(0, 8, 4, RefScan::References(vec![0]))).unwrap();
     assert_eq!(
-        stride.validate_extent(8, 8),
+        stride.validate_extent(crate::target_fixtures::DARWIN_AARCH64, 8, 8),
         Err(RefScanValidationError::MisalignedArrayStride { stride: 4 })
     );
 }
@@ -146,6 +152,41 @@ fn nested_scans_are_not_rejected_by_an_expansion_quota() {
         scan = array(0, 8, 16, scan);
     }
     let checked = CheckedRefScanV1::from_canonical(scan).unwrap();
-    checked.validate_extent(16, 8).unwrap();
+    checked
+        .validate_extent(crate::target_fixtures::DARWIN_AARCH64, 16, 8)
+        .unwrap();
     assert_eq!(checked.canonical_bytes().len(), 20 + 80 * 28);
+}
+
+#[test]
+fn array_count_and_slot_use_independent_layouts() {
+    use crate::ScalarLayout;
+    let four = ScalarLayout::new(4, 4);
+    let fields = ranges::Fields {
+        reference: four,
+        length: ScalarLayout::new(8, 4),
+    };
+    let refs = || RefScan::References(vec![0]);
+    fields.validate(&array(4, 12, 4, refs()), 12, 4).unwrap();
+    assert_eq!(
+        fields.validate(&array(4, 8, 4, refs()), 12, 4),
+        Err(RefScanValidationError::ArrayPrefixOverlap)
+    );
+    assert_eq!(
+        fields.validate(&array(0, 8, 4, RefScan::References(vec![4])), 8, 4),
+        Err(RefScanValidationError::OutOfBounds {
+            offset: 4,
+            size: 4,
+            extent: 4
+        })
+    );
+    let aligned = ranges::Fields {
+        reference: four,
+        length: ScalarLayout::new(8, 8),
+    };
+    aligned.validate(&array(0, 12, 4, refs()), 12, 8).unwrap();
+    assert_eq!(
+        aligned.validate(&array(0, 8, 4, refs()), 8, 4),
+        Err(RefScanValidationError::MisalignedStorage { alignment: 4 })
+    );
 }

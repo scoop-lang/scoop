@@ -52,7 +52,7 @@ pub(super) fn value(
     let storage = if size == 0 {
         ValueStorageLayoutV1::zero_sized(alignment)
     } else {
-        ValueStorageLayoutV1::inline(size, alignment, scan)
+        ValueStorageLayoutV1::inline(TARGET, size, alignment, scan)
     }
     .unwrap();
     ValueLayoutConstituentV1::new(

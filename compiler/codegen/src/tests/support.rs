@@ -999,7 +999,7 @@ pub(super) fn array_type(
         if element_size == 0 {
             ArrayElementStorageV1::zero_sized(element_align)
         } else {
-            ArrayElementStorageV1::inline(element_size, element_align, scan)
+            ArrayElementStorageV1::inline(meta.target_profile, element_size, element_align, scan)
         }
         .unwrap(),
     )

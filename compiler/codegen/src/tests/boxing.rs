@@ -82,7 +82,7 @@ fn roundtrip_module(ty: LirType, size: u64, offsets: &[u64]) -> Module {
     let storage = if size == 0 {
         scoop_lir::ValueStorageLayoutV1::zero_sized(1)
     } else {
-        scoop_lir::ValueStorageLayoutV1::inline(size, 8, scan)
+        scoop_lir::ValueStorageLayoutV1::inline(module.target.meta.target_profile, size, 8, scan)
     }
     .unwrap();
     let descriptor = descriptor(&mut module.target.meta, "BoxRoundtrip", ty.clone(), storage);

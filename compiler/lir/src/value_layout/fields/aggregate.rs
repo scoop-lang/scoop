@@ -119,7 +119,7 @@ pub(super) fn finish(
         ValueStorageLayoutV1::zero_sized(alignment)
     } else {
         let scan = field_scan(&placed.fields)?;
-        ValueStorageLayoutV1::inline(size, alignment, scan)
+        ValueStorageLayoutV1::inline(target, size, alignment, scan)
     }
     .map_err(StorageReplayError::Shape)?;
     storage

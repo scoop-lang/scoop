@@ -349,11 +349,12 @@ pub(super) fn heap_module_for(target: scoop_lir::LirTargetProfile) -> Module {
             Value::MachineScalar(MachineScalarValue::ByteSize(32)),
         ],
     );
+    let box_target = meta.target_profile;
     let boxed = super::boxing::descriptor(
         &mut meta,
         "BoxedPayload",
         LirType::Aggregate(vec![LirType::I64]),
-        scoop_lir::ValueStorageLayoutV1::inline(8, 8, RefScan::None).unwrap(),
+        scoop_lir::ValueStorageLayoutV1::inline(box_target, 8, 8, RefScan::None).unwrap(),
     );
     let scoop_lir::BoxedValueDescriptor::NonZero(boxed) = boxed else {
         unreachable!()

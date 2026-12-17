@@ -7,15 +7,20 @@ fn storage_constructors_close_alignment_size_and_scan_invariants() {
         assert!(ValueStorageLayoutV1::zero_sized(alignment).is_err());
     }
     assert_eq!(
-        ValueStorageLayoutV1::inline(0, 8, RefScan::None),
+        ValueStorageLayoutV1::inline(crate::target_fixtures::DARWIN_AARCH64, 0, 8, RefScan::None),
         Err(TypeInstanceShapeError::ZeroInlineSize)
     );
     assert_eq!(
-        ValueStorageLayoutV1::inline(9, 8, RefScan::None),
+        ValueStorageLayoutV1::inline(crate::target_fixtures::DARWIN_AARCH64, 9, 8, RefScan::None),
         Err(TypeInstanceShapeError::UnalignedInlineSize)
     );
     assert_eq!(
-        ValueStorageLayoutV1::inline(8, 8, RefScan::References(vec![8])),
+        ValueStorageLayoutV1::inline(
+            crate::target_fixtures::DARWIN_AARCH64,
+            8,
+            8,
+            RefScan::References(vec![8])
+        ),
         Err(TypeInstanceShapeError::Scan(
             RefScanValidationError::OutOfBounds {
                 offset: 8,
@@ -24,12 +29,26 @@ fn storage_constructors_close_alignment_size_and_scan_invariants() {
             }
         ))
     );
-    assert!(ValueStorageLayoutV1::inline(8, 1, RefScan::References(vec![0])).is_err());
+    assert!(
+        ValueStorageLayoutV1::inline(
+            crate::target_fixtures::DARWIN_AARCH64,
+            8,
+            1,
+            RefScan::References(vec![0])
+        )
+        .is_err()
+    );
 }
 
 #[test]
 fn array_stride_has_one_authority_and_zst_has_no_scan() {
-    let value = ValueStorageLayoutV1::inline(16, 16, RefScan::References(vec![8])).unwrap();
+    let value = ValueStorageLayoutV1::inline(
+        crate::target_fixtures::DARWIN_AARCH64,
+        16,
+        16,
+        RefScan::References(vec![8]),
+    )
+    .unwrap();
     let array = ArrayElementStorageV1::from_value(&value);
     let ArrayElementStorageKindV1::Inline {
         stride,
