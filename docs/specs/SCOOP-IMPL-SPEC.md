@@ -1614,7 +1614,7 @@ Darwin 对每批使用 `-force_load`，ELF 与 MinGW 使用限定在这组归档
 
 Windows linker trace 只补充其实际隐式使用的外部库与工具链对象。显式传入且已经由原始 `.slib`／native／runtime 输入覆盖的链接归档及本次临时文件不再写入最终结果的更新输入；在文件 metadata 查询前排除这些已知路径，并去重重复 trace 行。缓存产物不是新的源码输入，不因其数量增加最终结果的更新检查。
 
-Strong 由原 provider 提供。ODR 在普通依赖语义一致后按完整 group/member key 与 shared ABI 合并，物理选择见 2.13、2.19。全部 typed imports 和实际 relocation 必须闭合；metadata-only 查询可以没有机器引用。
+Strong 由原 provider 提供。ODR 在普通依赖语义一致后按完整 group/member key 与 shared ABI 合并，物理选择见 2.13、2.19。对同一可复用定义按持久 Cone 身份升序取首个提供方，独立于物理输入次序。可达性按已选保留单位展开直接引用及伴随边，每个单位只展开一次。原生成组接口存储、注册与外部符号，以及 Wasm 实际接收者与分派视图决定的调用边，各自从本目标成员取得。初始化仍按既有依赖次序。全部 typed imports 和实际 relocation 必须闭合；metadata-only 查询可以没有机器引用。
 
 SourceExtern 按实际 target/native symbol 合并完整 library、kind、TLS、mutability、ABI、calling convention、GC effect 与投影后的 native signature/storage。任一字段冲突均报错并指出来源；随后从实际 native 对象或 provider export 解析定义。`captureErrno`、包装后的 Scoop tuple 结果与 NativeSafe/GcLeaf 是声明的调用行为，不进入 native ABI 合并键；返回 `R` 与捕获后返回 `(R, Int)` 的声明可共用同一 native 定义，Scoop callable 和所需 bridge 仍按各自合同保留。core 与普通 Cone 使用同一规则。
 

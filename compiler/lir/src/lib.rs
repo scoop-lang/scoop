@@ -167,6 +167,7 @@ mod dump;
 pub use dump::{dump, dump_initialization_dependencies};
 
 mod link_data;
+pub mod link_selection;
 pub use link_data::{LinkDataError, LinkValueRepresentation};
 
 #[cfg(test)]

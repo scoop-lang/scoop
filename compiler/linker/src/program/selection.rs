@@ -21,12 +21,10 @@ impl SelectedMembers {
     ) -> Result<Self, LinkError> {
         let mut result = Self::default();
         let mut shared = BTreeSet::<OdrMemberId>::new();
-        let mut artifacts: Vec<_> = closure.artifacts().collect();
-        artifacts.sort_by(|(a, _), (b, _)| {
-            let a = a.manifest().cone().coordinate();
-            let b = b.manifest().cone().coordinate();
-            (a.group(), a.name(), a.version()).cmp(&(b.group(), b.name(), b.version()))
-        });
+        let artifacts =
+            scoop_lir::link_selection::provider_order(closure.artifacts(), |(artifact, _)| {
+                artifact.identity()
+            });
         for (artifact, symbols) in artifacts {
             let cone = artifact.identity();
             let selected = result.definitions.entry(cone).or_default();

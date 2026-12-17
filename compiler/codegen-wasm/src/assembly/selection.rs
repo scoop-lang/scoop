@@ -2,6 +2,7 @@
 //! definition. The traversal visits only bodies needed by the entry.
 use super::*;
 use dispatch::Dispatch;
+use lir::link_selection::{provider_order, reachable};
 use std::borrow::Cow;
 
 /// Boxes and shared specializations can contribute different interface
@@ -65,7 +66,7 @@ pub(super) struct Selected<'a> {
 pub(super) fn select<'a>(
     objects: &'a [Members],
     heap: &'a BTreeMap<TypeRef, Cow<'a, HeapLayout>>,
-    mut queue: Vec<BodyRef>,
+    roots: Vec<BodyRef>,
 ) -> Result<Selected<'a>, Error> {
     let mut providers = BTreeMap::new();
     let layouts = heap
@@ -77,9 +78,7 @@ pub(super) fn select<'a>(
     let mut pending = vec![];
     let mut all_constants = BTreeMap::new();
     let mut constants = BTreeMap::new();
-    let mut ordered = objects.iter().collect::<Vec<_>>();
-    ordered.sort_by_key(|object| object.cone);
-    for object in ordered {
+    for object in provider_order(objects, |object| object.cone) {
         if object.target != objects[0].target {
             return Err(Error::TargetMismatch);
         }
@@ -126,12 +125,8 @@ pub(super) fn select<'a>(
     let mut task = None;
     let mut keys = std::collections::BTreeSet::new();
     let mut host = std::collections::BTreeSet::new();
-    let mut functions = BTreeMap::new();
     let mut types = Vec::new();
-    while let Some(id) = queue.pop() {
-        if functions.contains_key(&id) {
-            continue;
-        }
+    let functions = reachable(roots, |id, queue| {
         let provider = providers.get(&id).ok_or(Error::MissingFunction(id))?;
         let definition = &provider.interface.definitions[&id];
         let member = provider
@@ -139,7 +134,6 @@ pub(super) fn select<'a>(
             .functions
             .get(&id)
             .ok_or(Error::MissingFunction(id))?;
-        functions.insert(id, (definition, member));
         let abi = &definition.callable.abi;
         references(
             &mut types,
@@ -202,7 +196,7 @@ pub(super) fn select<'a>(
                 }
                 Fragment::StructNew(owner) | Fragment::ArrayNew(owner, _) => {
                     types.push(owner);
-                    dispatch.allocate(owner, &layouts, &mut queue)?;
+                    dispatch.allocate(owner, &layouts, queue)?;
                 }
                 Fragment::InterfaceTable(owner) => {
                     types.push(owner);
@@ -222,7 +216,7 @@ pub(super) fn select<'a>(
                             .chain([&signature.result])
                             .flat_map(|v| &v.components),
                     );
-                    dispatch.request(view, slot, signature, &layouts, &mut queue)?;
+                    dispatch.request(view, slot, signature, &layouts, queue)?;
                 }
                 Fragment::LiteralCopy(owner, _)
                 | Fragment::ArrayRead(owner, _)
@@ -274,24 +268,20 @@ pub(super) fn select<'a>(
             let &constant = all_constants.get(&id).ok_or(Error::MissingConstant(id))?;
             constants.insert(id, constant);
             types.push(constant.owner);
-            dispatch.allocate(constant.owner, &layouts, &mut queue)?;
+            dispatch.allocate(constant.owner, &layouts, queue)?;
             if let ConstantData::Files(files) = &constant.data {
                 for &(path, bytes) in files {
                     pending.extend([path, bytes]);
                 }
             }
         }
-    }
-    let mut heap = BTreeMap::new();
-    while let Some(id) = types.pop() {
-        if heap.contains_key(&id) {
-            continue;
-        }
+        Ok((definition, member))
+    })?;
+    let heap = reachable(types, |id, types| {
         let fields = *layouts.get(&id).ok_or(Error::MissingHeapType(id))?;
-        heap.insert(id, fields);
         types.extend(fields.base);
         references(
-            &mut types,
+            types,
             fields
                 .fields
                 .iter()
@@ -300,7 +290,8 @@ pub(super) fn select<'a>(
                     _ => None,
                 })),
         );
-    }
+        Ok::<_, Error>(fields)
+    })?;
     dispatch.resolve_receivers(&functions)?;
     Ok(Selected {
         pointers,
