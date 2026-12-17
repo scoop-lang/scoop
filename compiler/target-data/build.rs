@@ -156,6 +156,11 @@ fn main() {
         env: environment,
     } = &catalog.wasm_gc;
     assert!(names.insert(canonical));
+    writeln!(
+        source_key,
+        "{canonical}\t{profile}\t{version}\t{os}\t{arch}\t{environment}"
+    )
+    .unwrap();
     writeln!(output, "pub const WASM32_GC: scoop_lir::wasm::GcTarget = &scoop_lir::wasm::GcTargetProfile {{ id: target_id({profile:?}, {version}), canonical: {canonical:?}, arch: {arch:?}, os: {os:?}, environment: {environment:?}, layout: &crate::layout::WASM32 }};").unwrap();
     for target in &catalog.targets {
         for name in std::iter::once(&target.canonical).chain(&target.aliases) {

@@ -159,9 +159,11 @@ pub fn development_runtime_root() -> PathBuf {
 }
 
 pub fn target_library_root(sysroot: &Path, target: scoop_lir::LirTargetProfile) -> PathBuf {
-    sysroot
-        .join("lib")
-        .join(target.contract().canonical_triple())
+    library_root(sysroot, target.contract().canonical_triple())
+}
+
+pub(crate) fn library_root(sysroot: &Path, triple: &str) -> PathBuf {
+    sysroot.join("lib").join(triple)
 }
 
 pub fn artifact_candidate_path(

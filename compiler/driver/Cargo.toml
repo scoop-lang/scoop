@@ -21,6 +21,7 @@ lsp-server.workspace = true
 clap.workspace = true
 scoop-ast.workspace = true
 scoop-codegen.workspace = true
+scoop-codegen-wasm.workspace = true
 scoop-hir-lower.workspace = true
 scoop-identity.workspace = true
 scoop-source.workspace = true

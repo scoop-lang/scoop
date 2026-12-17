@@ -20,7 +20,14 @@ const fn source_projection(target: scoop_target_data::TargetDefinition) -> Sourc
 
 pub const SOURCE_TARGETS: &[SourceTarget<'static>] = &{
     let catalog = scoop_target_data::TARGETS;
-    let mut targets = [source_projection(catalog[0]); scoop_target_data::TARGETS.len()];
+    let wasm = scoop_target_data::WASM32_GC;
+    let mut targets = [SourceTarget {
+        id: wasm.id,
+        triple: wasm.canonical,
+        os: wasm.os,
+        arch: wasm.arch,
+        env: wasm.environment,
+    }; scoop_target_data::TARGETS.len() + 1];
     let mut index = 0;
     while index < catalog.len() {
         targets[index] = source_projection(catalog[index]);
@@ -48,7 +55,7 @@ pub fn source_target(id: TargetProfileId) -> Result<SourceTarget<'static>, crate
             crate::ToolchainError::new(
                 scoop_source::DiagnosticCode::E2301,
                 format!(
-                    "unsupported native source target {}/{}",
+                    "unsupported source target {}/{}",
                     id.canonical_name(),
                     id.major_version()
                 ),

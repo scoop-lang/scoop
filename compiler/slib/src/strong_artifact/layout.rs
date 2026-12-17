@@ -7,6 +7,7 @@ use crate::{
     UncompressedObjectMember,
 };
 use scoop_lir::ConeLirFoundation;
+#[cfg(test)]
 use scoop_lir::ValidatedLirTargetSelection;
 
 mod error;
@@ -189,11 +190,8 @@ impl AssembledCrossConeLayoutArtifactV1 {
         self.summary.artifact_fingerprint()
     }
 
-    pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
-        let scoop_lir::CompilationTarget::Native(target) = self.summary.target_selection() else {
-            unreachable!()
-        };
-        target
+    pub const fn target_selection(&self) -> scoop_lir::CompilationTarget {
+        self.summary.target_selection()
     }
 
     pub const fn summary(&self) -> &crate::CrossConeArtifactSummary {

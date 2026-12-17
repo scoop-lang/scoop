@@ -56,7 +56,9 @@ pub fn normalize_protocol_build_request(
             SingleConeBuildRequestError::CheckRequiresNoMachineInputs,
         ));
     }
-    let target = if output.artifact().is_none() {
+    let target = if build.target().canonical_triple() == scoop_target_data::WASM32_GC.canonical {
+        target::SelectedTarget::WasmGc(scoop_target_data::WASM32_GC)
+    } else if output.artifact().is_none() {
         target::SelectedTarget::Frontend(
             scoop_toolchain::select_target(build.target().canonical_triple())
                 .map_err(BuildRequestNormalizationError::Target)?,

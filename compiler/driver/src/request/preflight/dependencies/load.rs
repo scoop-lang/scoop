@@ -1,4 +1,4 @@
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 
 use super::{
     ExplicitDependencyArtifactInput, ExplicitDependencyLoadError, ExplicitDependencyLoadOperation,
@@ -10,8 +10,9 @@ impl LoadedExplicitDependencyInputs {
     pub(crate) fn load(
         direct: &[HostArtifactLocator],
         support: &[HostArtifactLocator],
-        target: ValidatedLirTargetSelection,
+        target: impl Into<CompilationTarget>,
     ) -> Result<Self, ExplicitDependencyLoadError> {
+        let target = target.into();
         let mut artifacts = Vec::with_capacity(direct.len() + support.len());
         for (role, locators) in [
             (ExplicitDependencyRole::Direct, direct),
@@ -32,7 +33,7 @@ impl LoadedExplicitDependencyInputs {
     pub(in crate::request::preflight) fn append_direct(
         &mut self,
         locator: &HostArtifactLocator,
-        target: ValidatedLirTargetSelection,
+        target: impl Into<CompilationTarget>,
     ) -> Result<(), ExplicitDependencyLoadError> {
         let index = self
             .artifacts
@@ -44,7 +45,7 @@ impl LoadedExplicitDependencyInputs {
             index,
             path: locator.as_path().to_path_buf(),
         };
-        let artifact = LoadedExplicitDependencyArtifact::load(input, target)?;
+        let artifact = LoadedExplicitDependencyArtifact::load(input, target.into())?;
         self.artifacts.insert(index, artifact);
         Ok(())
     }
@@ -53,7 +54,7 @@ impl LoadedExplicitDependencyInputs {
 impl LoadedExplicitDependencyArtifact {
     fn load(
         input: ExplicitDependencyArtifactInput,
-        target: ValidatedLirTargetSelection,
+        target: CompilationTarget,
     ) -> Result<Self, ExplicitDependencyLoadError> {
         let artifact = scoop_slib::ArtifactFile::open(input.path(), target).map_err(|source| {
             ExplicitDependencyLoadError::Io {

@@ -20,14 +20,13 @@ pub(super) fn assemble(
     request: ValidatedSingleConeBuildRequest<'_>,
     cone: slib::ConeRecord,
     temporary_parent: &Path,
-    machine_dependencies: slib::ValidatedCrossConeArtifactClosure,
+    machine_dependencies: protocols::Dependencies,
     dump: &mut Vec<EmittedStageDump>,
     stop_after: Option<StageDumpKind>,
     work: &mut native::Work,
 ) -> Result<ControlFlow<(), protocols::MachineProduct>, CurrentConeProductionFailure> {
-    let closure = machine_dependencies.semantic();
-    let dependencies = closure.layout_dependencies().collect::<Vec<_>>();
-    let selected = closure
+    let imports = machine_dependencies.mir_imports();
+    let selected = imports
         .project_dependency_callables_to_mir(&hir.hir)
         .map_err(CurrentConeMirStageError::DependencyProjection)
         .map_err(CurrentConeProductionFailure::Mir)?;
@@ -39,13 +38,7 @@ pub(super) fn assemble(
         .map(|path| {
             crate::profiling::read_profile(
                 path,
-                Some(
-                    request
-                        .target_selection()
-                        .target()
-                        .contract()
-                        .canonical_triple(),
-                ),
+                Some(request.target_selection().canonical_triple()),
             )
         })
         .transpose()
@@ -141,14 +134,10 @@ pub(super) fn assemble(
     if stop_after == Some(StageDumpKind::Optimizations) {
         return Ok(ControlFlow::Break(()));
     }
-    let selected = closure
-        .project_dependency_callables_to_lir(mir.strong.selected_callables())
-        .map_err(CurrentConeLirStageError::DependencyProjection)
-        .map_err(CurrentConeProductionFailure::Lir)?;
     let (identities, coordinates) = protocols::type_identities(
         &hir,
         &mir,
-        closure,
+        &imports,
         request.dependencies().semantic(),
         cone.coordinate(),
     )
@@ -182,21 +171,18 @@ pub(super) fn assemble(
     let mir_exports = scoop_mir_lower::lower_type_bridge_exports(
         mir_input,
         scoop_mir_lower::MirTypeBridgeDependencyTablesV1 {
-            types: &dependencies
-                .iter()
-                .map(|d| d.mir_type_bridge().exports().types())
+            types: &imports
+                .providers()
+                .map(|d| d.bridge.exports().types())
                 .collect::<Vec<_>>(),
-            callables: &dependencies
-                .iter()
-                .map(|d| d.mir_type_bridge().exports().callables())
+            callables: &imports
+                .providers()
+                .map(|d| d.bridge.exports().callables())
                 .collect::<Vec<_>>(),
-            direct_callables: &dependencies
-                .iter()
-                .map(|d| d.mir_cross_cone_bridge())
-                .collect::<Vec<_>>(),
-            dispatch: &dependencies
-                .iter()
-                .map(|d| d.mir_type_bridge().exports().dispatch())
+            direct_callables: &imports.providers().map(|d| d.ordinary).collect::<Vec<_>>(),
+            dispatch: &imports
+                .providers()
+                .map(|d| d.bridge.exports().dispatch())
                 .collect::<Vec<_>>(),
         },
     )
@@ -215,17 +201,70 @@ pub(super) fn assemble(
         },
         mir_exports,
         units,
-        &dependencies
-            .iter()
-            .map(|d| {
-                d.mir_type_bridge()
-                    .dependency_view(d.initialization_units())
-            })
+        &imports
+            .providers()
+            .map(|d| d.bridge.dependency_view(d.units))
             .collect::<Vec<_>>(),
         &mir_uses,
         &identities,
     )
     .map_err(Error::MirSection)?;
+    let native_dependencies = match machine_dependencies {
+        protocols::Dependencies::Native(ref dependencies) => dependencies,
+        protocols::Dependencies::Wasm(target, ref dependencies) => {
+            let prepared =
+                scoop_lir_lower::wasm::prepare(&mir.strong, target, dependencies.libraries())
+                    .map_err(CurrentConeLirStageError::Lowering)
+                    .map_err(CurrentConeProductionFailure::Lir)?;
+            let plans = scoop_codegen_wasm::plan(prepared.abi_input()).map_err(Error::Wasm)?;
+            let output = prepared
+                .complete(plans)
+                .map_err(scoop_lir_lower::LirLoweringError::from)
+                .map_err(CurrentConeLirStageError::Lowering)
+                .map_err(CurrentConeProductionFailure::Lir)?;
+            dump.extend(capture_stage_dump(
+                request.emit(),
+                StageDumpKind::Lir,
+                || lir::wasm::dump(output.module()),
+            ));
+            if stop_after == Some(StageDumpKind::Lir) {
+                return Ok(ControlFlow::Break(()));
+            }
+            let members = scoop_codegen_wasm::emit(&output).map_err(Error::Wasm)?;
+            let producer = slib::ProducerRecord::new(concat!("scoopc/", env!("CARGO_PKG_VERSION")))
+                .map_err(CurrentConeProductionFailure::Producer)?;
+            let artifact = slib::write_wasm_artifact(slib::WasmArtifactInput {
+                producer,
+                cone,
+                dependencies: request.dependencies().direct_dependencies().to_vec(),
+                members: &members,
+                tests: hir.test_directory.as_ref(),
+                source: slib::SourceMetadataInput {
+                    hir_foundation: &foundation,
+                    hir_production: &hir.production_section,
+                    hir_cross_cone: hir.cross_cone_section,
+                    hir_type_semantics: &source,
+                    mir_foundation: mir.strong.foundation(),
+                    mir_production: mir.strong.production(),
+                    mir_cross_cone: &mir.public,
+                    mir_type_bridge: &mir_section,
+                },
+            })
+            .map_err(Error::WasmArtifact)?;
+            return Ok(ControlFlow::Continue(protocols::MachineProduct {
+                artifact,
+                profile_map: None,
+                profile_use: None,
+                compiler_inputs: vec![],
+            }));
+        }
+    };
+    let closure = native_dependencies.semantic();
+    let dependencies = closure.layout_dependencies().collect::<Vec<_>>();
+    let selected = closure
+        .project_dependency_callables_to_lir(mir.strong.selected_callables())
+        .map_err(CurrentConeLirStageError::DependencyProjection)
+        .map_err(CurrentConeProductionFailure::Lir)?;
     let selected_layout = select_lir_dependencies(
         &mir.strong,
         mir_section
@@ -398,6 +437,9 @@ pub(super) fn assemble(
     drop(mir_production);
     drop(mir.public);
     drop(lir_public);
+    let protocols::Dependencies::Native(machine_dependencies) = machine_dependencies else {
+        unreachable!("Wasm publication is complete")
+    };
     let publication_dependencies = machine_dependencies.into_publication_dependencies();
     let loaded = request.request;
     drop(request);

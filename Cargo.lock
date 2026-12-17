@@ -1552,6 +1552,7 @@ dependencies = [
  "object 0.37.3",
  "scoop-ast",
  "scoop-codegen",
+ "scoop-codegen-wasm",
  "scoop-doc",
  "scoop-generator-protocol",
  "scoop-hir",

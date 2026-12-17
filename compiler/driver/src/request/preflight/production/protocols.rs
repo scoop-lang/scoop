@@ -16,6 +16,19 @@ pub(super) struct MachineProduct {
     pub compiler_inputs: Vec<scoop_protocol::CompilerInputV1>,
 }
 
+pub(super) enum Dependencies {
+    Native(Box<scoop_slib::ValidatedCrossConeArtifactClosure>),
+    Wasm(scoop_lir::wasm::GcTarget, scoop_slib::WasmDependencies),
+}
+impl Dependencies {
+    pub(super) fn mir_imports(&self) -> scoop_slib::MirImports<'_> {
+        match self {
+            Self::Native(closure) => closure.semantic().mir_imports(),
+            Self::Wasm(_, closure) => closure.mir_imports(),
+        }
+    }
+}
+
 pub(super) fn lower_machine(
     hir: current_hir::CurrentConeHirArtifacts,
     request: ValidatedSingleConeBuildRequest<'_>,
@@ -25,10 +38,18 @@ pub(super) fn lower_machine(
     stop_after: Option<StageDumpKind>,
     work: &mut native::Work,
 ) -> Result<ControlFlow<(), MachineProduct>, CurrentConeProductionFailure> {
-    let dependencies = request
-        .dependencies()
-        .read_machine_dependencies(hir.machine_dependency_providers())
-        .map_err(CurrentConeProductionFailure::Dependencies)?;
+    let roots = hir.machine_dependency_providers();
+    let dependencies = match request.target_selection() {
+        scoop_lir::CompilationTarget::Native(_) => request
+            .dependencies()
+            .read_machine_dependencies(roots)
+            .map(|d| Dependencies::Native(Box::new(d))),
+        scoop_lir::CompilationTarget::WasmGc(target) => request
+            .dependencies()
+            .read_wasm_dependencies(roots)
+            .map(|d| Dependencies::Wasm(target, d)),
+    }
+    .map_err(CurrentConeProductionFailure::Dependencies)?;
     layout::assemble(
         hir,
         request,
@@ -44,7 +65,7 @@ pub(super) fn lower_machine(
 pub(super) fn type_identities(
     hir: &current_hir::CurrentConeHirArtifacts,
     mir: &machine::CurrentConeMirArtifacts,
-    dependencies: &scoop_slib::ValidatedCrossConeSemanticClosure,
+    dependencies: &scoop_slib::MirImports<'_>,
     declarations: &scoop_slib::CompileDependencyClosure<'_>,
     coordinate: &ConeCoordinate,
 ) -> Result<
@@ -60,16 +81,16 @@ pub(super) fn type_identities(
         coordinates.push(coordinate.clone());
     }
     let machine_providers = dependencies
-        .layout_dependencies()
-        .map(|provider| provider.identity())
+        .providers()
+        .map(|p| p.bridge.provider())
         .collect::<std::collections::BTreeSet<_>>();
     for input in declarations.hir_metadata() {
         if !machine_providers.contains(&input.provider) {
             pending.register_external_graph_authorities(input.identities)?;
         }
     }
-    for (_, identities) in dependencies.identity_inputs() {
-        pending.register_external_graph_authorities(identities)?;
+    for provider in dependencies.providers() {
+        pending.register_external_graph_authorities(provider.identities)?;
     }
     Ok((pending.finish()?, coordinates))
 }

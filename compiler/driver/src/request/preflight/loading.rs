@@ -68,13 +68,20 @@ impl SingleConeBuildRequest {
         {
             let slot =
                 crate::trusted_core::resolve_trusted_core_slot_at(&sysroot, target.selection())
-                    .map_err(|source| SingleConePreflightError::DefaultCoreSlot(Box::new(source)))?
-                    .with_library_root(scoop_toolchain::system_library_root(
+                    .map_err(|source| {
+                        SingleConePreflightError::DefaultCoreSlot(Box::new(source))
+                    })?;
+            let slot = match target.selection() {
+                scoop_lir::CompilationTarget::WasmGc(_) => slot,
+                scoop_lir::CompilationTarget::Native(native) => {
+                    slot.with_library_root(scoop_toolchain::system_library_root(
                         &sysroot,
-                        target.selection().target(),
+                        native.target(),
                         instrumentation,
                         profile_use.is_some(),
-                    ));
+                    ))
+                }
+            };
             let input = crate::HostArtifactLocator::new(slot.artifact())
                 .map_err(|source| SingleConePreflightError::Request(Box::new(source)))?;
             if let Some(output) = output.artifact() {

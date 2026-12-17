@@ -8,6 +8,13 @@ pub enum CompilationTarget {
 }
 
 impl CompilationTarget {
+    pub const fn native(self) -> Option<ValidatedLirTargetSelection> {
+        if let Self::Native(target) = self {
+            Some(target)
+        } else {
+            None
+        }
+    }
     pub const fn id(self) -> scoop_identity::TargetProfileId {
         match self {
             Self::Native(t) => t.target().id(),

@@ -29,7 +29,7 @@ enum 等形共享与删除 `@InteriorMutable` 已分别交付。四项按字段�
 
 ## 删除 `@InteriorMutable`
 
-现有系统库的生产源码没有使用这个注解。`AtomicInt`、`AtomicLong`、`AtomicBoolean`、`AtomicRef<T>` 和 `Atomic<T: value>` 都是 class，复制其引用仍指向同一个原子对象。[标量与引用原子类](../../sysroot/src/scoop.core/src/atomics.scoop) · [值类型原子类](../../sysroot/src/scoop.core/src/atomic_values.scoop)
+现有系统库的生产源码没有使用这个注解。`AtomicInt`、`AtomicLong`、`AtomicBoolean`、`AtomicRef<T>` 和 `Atomic<T: value>` 都是 class，复制其引用仍指向同一个原子对象。[标量与引用原子类](../../sysroot/src/scoop.core/src/atomics.scoop) · [值类型原子类](../../sysroot/src/scoop.core/platform/native/atomic_values.scoop)
 
 1. 先修订语言规范 §3、§11 的按值语义及 §13.7。分别对两个副本取址时，各自有独立、可写的存储。传给 FFI 后，从可能被写入的副本重新读取。struct 的 `val` 字段保存原子类引用时可以复用该引用，每次 `load(order)` 仍执行并遵守调用指定的内存序。
 2. 移除内置注解识别、只针对该标记的 unsafe 检查及诊断，清理 HIR、MIR、LIR、跨 Cone 模板、布局和 `.slib` 编解码中的专用字段。按现有格式机制更新受影响的版本和固定向量，重建系统库。同步诊断索引、bindgen 或编程材料中受影响的说明。[注解入口](../../compiler/hir-lower/src/annotations.rs) · [编程材料更新流程](../scoop-programming/UPDATE-WORKFLOW.md)

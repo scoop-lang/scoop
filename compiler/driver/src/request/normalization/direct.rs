@@ -108,7 +108,9 @@ fn normalize_direct(
     };
     let sysroot = scoop_toolchain::configured_sysroot_root(options.sysroot)
         .map_err(BuildRequestNormalizationError::Target)?;
-    let target = if matches!(output, SingleConeOutput::Check) {
+    let target = if triple == scoop_target_data::WASM32_GC.canonical {
+        target::SelectedTarget::WasmGc(scoop_target_data::WASM32_GC)
+    } else if matches!(output, SingleConeOutput::Check) {
         target::SelectedTarget::Frontend(
             scoop_toolchain::select_target(triple)
                 .map_err(BuildRequestNormalizationError::Target)?,

@@ -170,3 +170,25 @@ pub fn backend_id() -> scoop_identity::BackendProfileWireId {
         scoop_identity::BackendProfileId::new("wasm-gc", 1).expect("canonical backend profile");
     scoop_identity::BackendProfileWireId::new(id)
 }
+
+pub fn dump(module: &crate::Module<ModuleInfo>) -> String {
+    use std::fmt::Write;
+    let mut out = format!(
+        "module {} {}\n",
+        module.cone, module.target.target.canonical
+    );
+    for (id, ty) in module.target.heap.iter() {
+        writeln!(out, "heap {id:?} {} {:?}", ty.exact, ty.fields).unwrap();
+    }
+    for f in &module.functions {
+        writeln!(out, "function {} {:?}", f.debug_name, f.execution).unwrap();
+        for (id, block) in f.blocks.iter() {
+            writeln!(out, "  {id:?}:").unwrap();
+            for instruction in block.instructions.iter() {
+                writeln!(out, "    {instruction:?}").unwrap();
+            }
+            writeln!(out, "    {:?}", block.terminator).unwrap();
+        }
+    }
+    out
+}

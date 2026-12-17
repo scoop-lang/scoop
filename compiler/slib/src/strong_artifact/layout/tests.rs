@@ -17,7 +17,7 @@ fn layout_writer_is_reproducible_and_sections_round_trip() {
     let (second, _) = write_artifact();
     let second = second.unwrap();
     assert_eq!(first.as_bytes(), second.as_bytes());
-    assert_eq!(first.target_selection(), selection());
+    assert_eq!(first.target_selection(), selection().into());
 
     let graph = open_graph(first.as_bytes());
     assert!(graph.envelope.manifest().sections().is_empty());

@@ -5,11 +5,9 @@ impl SingleConeBuildRequest {
         let current =
             load_current_input(self.current).map_err(SingleConeProductionError::Preflight)?;
         let sources = match current {
-            LoadedCurrentConeInput::Manifest { manifest } => parse_manifest_current(
-                &manifest,
-                self.target.selection().target().id(),
-                self.purpose,
-            ),
+            LoadedCurrentConeInput::Manifest { manifest } => {
+                parse_manifest_current(&manifest, self.target.selection().id(), self.purpose)
+            }
             LoadedCurrentConeInput::SingleFile { input, .. } => {
                 parse_single_discovered_source(&input)
             }

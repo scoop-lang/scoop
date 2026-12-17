@@ -57,7 +57,7 @@ impl std::error::Error for WasmArtifactError {}
 
 pub fn write_wasm_artifact(
     input: WasmArtifactInput<'_, '_>,
-) -> Result<CanonicalSlibArchive, WasmArtifactError> {
+) -> Result<super::AssembledCrossConeLayoutArtifactV1, WasmArtifactError> {
     let WasmArtifactInput {
         producer,
         cone,
@@ -137,10 +137,10 @@ pub fn write_wasm_artifact(
         scoop_profile::Instrumentation::Off,
     )
     .map_err(WriteError::Manifest)?;
-    Ok(
-        CanonicalSlibArchive::write_bootstrap(&manifest, Vec::from(members))
-            .map_err(WriteError::Archive)?,
-    )
+    let summary = crate::CrossConeArtifactSummary::from_layout(&manifest, target, tests.cloned());
+    let archive = CanonicalSlibArchive::write_bootstrap(&manifest, Vec::from(members))
+        .map_err(WriteError::Archive)?;
+    Ok(super::AssembledCrossConeLayoutArtifactV1 { archive, summary })
 }
 
 impl DecodedSlibEnvelope<'_, GcTarget> {

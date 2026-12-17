@@ -56,14 +56,11 @@ impl ParsedSingleConeBuildRequest<'_> {
         };
         let cone = cone
             .and_then(|cone| {
-                let target = self.request.target_selection().target();
-                let target_os = scoop_target_data::definition(target.id())
-                    .filter(|definition| definition.selection.target() == target)
-                    .expect("validated compiler target")
-                    .os;
-                if cone.kind() != scoop_slib::ConeKind::Executable
-                    || target_os != scoop_target_data::TargetOs::Windows
-                {
+                let windows = scoop_target_data::definition(self.request.target_selection().id())
+                    .is_some_and(|definition| {
+                        definition.os == scoop_target_data::TargetOs::Windows
+                    });
+                if cone.kind() != scoop_slib::ConeKind::Executable || !windows {
                     return Ok(cone);
                 }
                 let subsystem = match (self.request.purpose(), self.request.current()) {

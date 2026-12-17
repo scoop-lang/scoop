@@ -11,10 +11,13 @@ pub(super) fn check(
 ) {
     let hir_bytes = encode(hir).unwrap();
     let open = || {
-        DecodedSlibEnvelope::open(artifact.as_bytes(), artifact.target_selection())
-            .unwrap()
-            .validate_graph()
-            .unwrap()
+        DecodedSlibEnvelope::open(
+            artifact.as_bytes(),
+            artifact.target_selection().native().unwrap(),
+        )
+        .unwrap()
+        .validate_graph()
+        .unwrap()
     };
     let compile = open().decode_cross_cone_layout_compile_sections().unwrap();
     let link = open().decode_cross_cone_layout_link_sections().unwrap();
@@ -50,7 +53,7 @@ pub(super) fn check(
     );
     let declarations = scoop_slib::DecodedCrossConeLayoutCompileClosure::with_current_artifact(
         ConeIdentity::CORE,
-        artifact.target_selection(),
+        artifact.target_selection().native().unwrap(),
         Vec::new(),
         Vec::new(),
         compile,

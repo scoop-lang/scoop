@@ -13,7 +13,7 @@ pub(super) fn check_provider(provider: &slib::AssembledCrossConeLayoutArtifactV1
         input.identity(),
         &[],
         &[],
-        provider.target_selection(),
+        provider.target_selection().native().unwrap(),
     )
     .unwrap();
     verify(&publication, provider);
@@ -48,7 +48,7 @@ pub(super) fn check(
         current,
         &direct,
         &dependencies,
-        artifact.target_selection(),
+        artifact.target_selection().native().unwrap(),
     )
     .unwrap();
     assert_eq!(&reread, published.summary());
@@ -70,10 +70,7 @@ fn verify(
     assert_eq!(publication.identity(), source.identity());
     assert_eq!(publication.kind(), source.kind());
     assert_eq!(publication.source_form(), source.source_form());
-    assert_eq!(
-        publication.target_selection(),
-        artifact.target_selection().into()
-    );
+    assert_eq!(publication.target_selection(), artifact.target_selection());
     assert_eq!(
         *publication.profile(),
         scoop_identity::ArtifactCapabilityProfileId::cross_cone_generic()
