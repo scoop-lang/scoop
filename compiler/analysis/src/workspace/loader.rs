@@ -81,7 +81,7 @@ impl WorkspaceLoader {
             // All members and configurations in this load need their own lock records.
             missing_lockfiles.insert(lockfile.clone());
         }
-        let target = scoop_toolchain::source_target(configuration.target.target().id())
+        let target = scoop_toolchain::source_target(configuration.target.id())
             .map_err(|error| LoadError::new(error.code(), root, error))?;
         let (mut selected, errors) = super::subprojects::open_members(
             members

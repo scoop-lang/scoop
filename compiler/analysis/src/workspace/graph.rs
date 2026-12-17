@@ -94,6 +94,7 @@ impl ProjectBuilder {
                         Err(error) => {
                             errors.push(error);
                             SourceConeInput {
+                                platform: builder.project.configuration.target.source_platform(),
                                 manifest,
                                 sources: Vec::new(),
                                 test_dependencies: Vec::new(),

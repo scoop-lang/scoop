@@ -150,7 +150,7 @@ impl Lowerer {
         let raw = self.adapt_to(raw, ulong);
         if let Some(value) = crate::globals::evaluate_hir_integer_constant(&raw, sink)
             && (value.raw_bits() == 0
-                || (self.platform == crate::Platform::WasmGc
+                || (self.platform == scoop_identity::SourcePlatform::WasmGc
                     && value.raw_bits() > u64::from(u32::MAX)))
         {
             self.error(

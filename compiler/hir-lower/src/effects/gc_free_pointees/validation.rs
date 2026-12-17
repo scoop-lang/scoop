@@ -22,7 +22,7 @@ impl Lowerer {
             self.default_pointee_application_occurrences(&mut default_occurrences);
         occurrences.extend(self.pointee_application_occurrences());
         let mut failed_queries = HashSet::new();
-        if self.platform == crate::Platform::WasmGc {
+        if self.platform == scoop_identity::SourcePlatform::WasmGc {
             self.require_linear_layout(&occurrences, &mut failed_queries);
         }
         let call_sites = self.pointee_requirement_call_sites();

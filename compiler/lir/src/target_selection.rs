@@ -8,6 +8,13 @@ pub enum CompilationTarget {
 }
 
 impl CompilationTarget {
+    pub const fn source_platform(self) -> scoop_identity::SourcePlatform {
+        match self {
+            Self::Native(_) => scoop_identity::SourcePlatform::Native,
+            Self::WasmGc(_) => scoop_identity::SourcePlatform::WasmGc,
+        }
+    }
+
     pub fn fingerprints(
         self,
     ) -> Result<

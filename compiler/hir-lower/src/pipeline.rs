@@ -234,7 +234,7 @@ impl Lowerer {
             editing_constructions: None,
             editing_type_definitions: Default::default(),
             editing_local_types: Default::default(),
-            platform: crate::current_input::Platform::Native,
+            platform: scoop_identity::SourcePlatform::Native,
             core: CoreLoweringAuthority::Defined,
             dependencies: None,
             imports: Shared::default(),

@@ -105,7 +105,7 @@ fn targets_purposes_and_unsaved_files_share_text_but_keep_project_membership() {
     let mut text = std::fs::read_to_string(&manifest).unwrap();
     text = text.replace(
         "schema = 1",
-        "schema = 1\nsources = [{path = 'src'}, {path = 'linux', when = {os = 'linux'}}]",
+        "schema = 1\nsources = [{path = 'src'}, {path = 'linux', when = {os = 'linux'}}, {path = 'engine', when = {env = 'wasmgc'}}]",
     );
     std::fs::write(manifest, text).unwrap();
     write(
@@ -118,10 +118,20 @@ fn targets_purposes_and_unsaved_files_share_text_but_keep_project_membership() {
         "app/tests/check.scoop",
         "package test.app\nfun check() = 2\n",
     );
+    let engine = write(
+        root,
+        "app/engine/host.scoop",
+        "package test.app\nfun host() = 4\n",
+    );
+    let mut wasm = production.clone();
+    wasm.name = "wasm".into();
+    wasm.target = scoop_toolchain::select_compilation_target("wasm32-unknown-wasmgc").unwrap();
+    resolve(&wasm);
     production.name = "darwin".into();
     let mut testing = production.clone();
     testing.name = "linux-tests".into();
-    testing.target = scoop_toolchain::select_target("x86_64-unknown-linux-gnu").unwrap();
+    testing.target =
+        scoop_toolchain::select_compilation_target("x86_64-unknown-linux-gnu").unwrap();
     testing.purpose = Some(CompilationPurpose::Test);
     resolve(&testing);
     let mut host = AnalysisHost::default();
@@ -133,7 +143,7 @@ fn targets_purposes_and_unsaved_files_share_text_but_keep_project_membership() {
     let mut loader = WorkspaceLoader::default();
     let inputs = loader.load(
         &mut host,
-        &[production, testing],
+        &[production, testing, wasm],
         &BTreeSet::from([extra]),
         Some("linux-tests".into()),
     );
@@ -142,6 +152,10 @@ fn targets_purposes_and_unsaved_files_share_text_but_keep_project_membership() {
     let second = inputs.projects[1].source_cone(id).unwrap().1;
     assert_eq!(first.sources.len(), 2);
     assert_eq!(second.sources.len(), 4);
+    let third = inputs.projects[2].source_cone(id).unwrap().1;
+    assert_eq!(third.platform, scoop_identity::SourcePlatform::WasmGc);
+    assert_eq!(third.sources.len(), 3);
+    assert!(third.sources.iter().any(|source| source.path == engine));
     assert!(
         second
             .sources
@@ -259,7 +273,7 @@ fn workspace_symbol_indexes_follow_selected_sources_updates_and_cancellation() {
     let first = setup(directory.path());
     let mut second = first.clone();
     second.name = "alternate".into();
-    second.target = scoop_toolchain::select_target("x86_64-unknown-linux-gnu").unwrap();
+    second.target = scoop_toolchain::select_compilation_target("x86_64-unknown-linux-gnu").unwrap();
     resolve(&second);
     let mut host = AnalysisHost::default();
     let mut loader = WorkspaceLoader::default();

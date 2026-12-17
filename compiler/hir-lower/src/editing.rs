@@ -87,7 +87,15 @@ pub fn analyze_declarations(
     test_dependencies: &[ConeIdentity],
     is_cancelled: impl Fn() -> bool,
 ) -> Result<DeclarationAnalysis, EditingAnalysisError> {
-    analyze_declarations_with_inputs(sources, core, world, test_dependencies, None, is_cancelled)
+    analyze_declarations_with_inputs(
+        sources,
+        core,
+        world,
+        test_dependencies,
+        scoop_identity::SourcePlatform::Native,
+        None,
+        is_cancelled,
+    )
 }
 
 /// Uses the same compiler input host as ordinary source compilation.
@@ -96,6 +104,7 @@ pub fn analyze_declarations_with_inputs(
     core: &CoreProtocolInput,
     world: &hir::ImportedSemanticWorld<'_>,
     test_dependencies: &[ConeIdentity],
+    platform: scoop_identity::SourcePlatform,
     inputs: Option<std::sync::Arc<dyn hir::CompileTimeInputHost>>,
     is_cancelled: impl Fn() -> bool,
 ) -> Result<DeclarationAnalysis, EditingAnalysisError> {
@@ -154,6 +163,7 @@ pub fn analyze_declarations_with_inputs(
         .collect();
     let mut lowerer = crate::current_lowering::prepare_current_lowerer(providers, world)
         .map_err(input_failure)?;
+    lowerer.platform = platform;
     lowerer.compile_time_inputs = inputs;
     if sources.iter().any(|source| source.documentation.is_some()) {
         lowerer.documentation = Some(

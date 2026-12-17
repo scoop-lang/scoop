@@ -9,7 +9,7 @@ mod backend;
 mod c_toolchain;
 pub use backend::{BackendProfileId, BackendProfileWireId};
 pub use c_toolchain::CBridgeToolchainProfileId;
-pub use target::{TargetProfileId, TargetProfileWireId};
+pub use target::{SourcePlatform, TargetProfileId, TargetProfileWireId};
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct CapabilityId {

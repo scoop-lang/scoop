@@ -13,7 +13,7 @@ impl CurrentConeHir {
     pub(in crate::request::preflight) fn lower_with_documentation(
         requested: scoop_identity::RequestedConeKind,
         parsed: &scoop_ast::CurrentConeParsedSources,
-        platform: scoop_hir_lower::Platform,
+        platform: scoop_identity::SourcePlatform,
         protocols: scoop_hir_lower::CoreProtocolInput,
         world: &scoop_hir::ImportedSemanticWorld<'_>,
         source_names: std::collections::BTreeMap<scoop_identity::ConeIdentity, String>,
@@ -64,7 +64,7 @@ impl CurrentConeHir {
     #[allow(clippy::too_many_arguments)]
     pub fn lower_tests(
         sources: &scoop_ast::CurrentConeParsedSources,
-        platform: scoop_hir_lower::Platform,
+        platform: scoop_identity::SourcePlatform,
         protocols: scoop_hir_lower::CoreProtocolInput,
         world: &scoop_hir::ImportedSemanticWorld<'_>,
         source_names: std::collections::BTreeMap<scoop_identity::ConeIdentity, String>,

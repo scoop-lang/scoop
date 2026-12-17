@@ -1,6 +1,14 @@
 use super::{CapabilityId, CapabilityIdError, CapabilityRefinementError, ProfileName};
 use scoop_wire::{Encoder, WireEncode};
 
+/// The platform-specific language and core contracts. Source selection
+/// has already evaluated arch, OS and environment before parsing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourcePlatform {
+    Native,
+    WasmGc,
+}
+
 const NAMESPACE: &str = "org.scoop-lang.target-profile";
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

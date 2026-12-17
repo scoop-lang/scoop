@@ -42,7 +42,7 @@ pub fn setup_without_lock(root: &Path) -> ProjectConfiguration {
     ProjectConfiguration {
         name: "app".into(),
         root: root.join("app"),
-        target: scoop_toolchain::select_target("aarch64-apple-darwin").unwrap(),
+        target: scoop_toolchain::select_compilation_target("aarch64-apple-darwin").unwrap(),
         purpose: Some(CompilationPurpose::Production),
         sysroot: root.join("sysroot"),
         artifact_search_roots: Vec::new(),
@@ -58,7 +58,7 @@ pub fn resolve(configuration: &ProjectConfiguration) {
         .arg(&configuration.root)
         .arg("--offline")
         .arg("--target")
-        .arg(configuration.target.target().contract().canonical_triple())
+        .arg(configuration.target.canonical_triple())
         .arg("--purpose")
         .arg(if configuration.purpose == Some(CompilationPurpose::Test) {
             "test"

@@ -267,7 +267,8 @@ fn project(
         Some(target) => target,
         None => scoop_toolchain::host_target_triple().map_err(|error| error.to_string())?,
     };
-    let target = scoop_toolchain::select_target(target).map_err(|error| error.to_string())?;
+    let target =
+        scoop_toolchain::select_compilation_target(target).map_err(|error| error.to_string())?;
     let sysroot = entry
         .and_then(|entry| entry.sysroot.clone())
         .or_else(|| options.sysroot.clone());

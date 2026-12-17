@@ -320,10 +320,7 @@ impl ParsedSingleConeBuildRequest<'_> {
                     )
                 }),
             ));
-        let platform = match self.request.target_selection() {
-            scoop_lir::CompilationTarget::Native(_) => scoop_hir_lower::Platform::Native,
-            scoop_lir::CompilationTarget::WasmGc(_) => scoop_hir_lower::Platform::WasmGc,
-        };
+        let platform = self.request.target_selection().source_platform();
         if self.request.purpose() == CompilationPurpose::Test {
             let ValidatedCurrentConeInput::Manifest { manifest } = self.request.current() else {
                 unreachable!("test request normalization requires a manifest")

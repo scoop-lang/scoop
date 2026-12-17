@@ -200,10 +200,10 @@ pub fn sysroot_cone_source_paths<'a>(
 
 pub fn sysroot_library_path(
     sysroot: &Path,
-    target: scoop_lir::LirTargetProfile,
+    target: scoop_lir::CompilationTarget,
     coordinate: &scoop_identity::ConeCoordinate,
 ) -> PathBuf {
-    target_library_root(sysroot, target).join(format!("{}.slib", coordinate.name()))
+    library_root(sysroot, target.canonical_triple()).join(format!("{}.slib", coordinate.name()))
 }
 
 pub fn default_runtime_index(

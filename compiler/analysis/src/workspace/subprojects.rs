@@ -37,7 +37,7 @@ impl OpenMember {
         if self.member.owner.is_none() {
             return locked.unwrap_or(&[Production]).to_vec();
         }
-        let target = configuration.target.target().id();
+        let target = configuration.target.id();
         let mut production = false;
         let mut tests = false;
         for path in &self.documents {

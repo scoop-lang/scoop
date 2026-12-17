@@ -42,7 +42,7 @@ impl Lowerer {
             self.ffi_ptr = self.require_core_struct("Ptr", files);
             self.ffi_fun_ptr = self.require_core_struct("FunPtr", files);
             self.ffi_gc_leaf_fun_ptr = self.require_core_struct("GCLeafFunPtr", files);
-            if self.platform == crate::Platform::Native {
+            if self.platform == scoop_identity::SourcePlatform::Native {
                 self.ffi_pinned_ptr = self.require_core_struct("PinnedPtr", files);
                 self.ffi_gc_handle = self.require_core_struct("GcHandle", files);
                 self.ffi_foreign_callback = self.require_core_struct("ForeignCallback", files);
@@ -251,7 +251,7 @@ impl Lowerer {
         if defines_core {
             self.validate_core_operator_intrinsics(files);
             self.validate_array_conversion_intrinsics(files);
-            if self.platform == crate::Platform::Native {
+            if self.platform == scoop_identity::SourcePlatform::Native {
                 self.validate_gc_control_intrinsics(files);
             }
             self.validate_string_intrinsics(files);
@@ -287,7 +287,8 @@ impl Lowerer {
             None
         };
         self.ffi_core = ffi_core;
-        let native_core = if defines_core && self.platform == crate::Platform::Native {
+        let native_core = if defines_core && self.platform == scoop_identity::SourcePlatform::Native
+        {
             self.validate_native_core(files)
         } else {
             None

@@ -6,7 +6,7 @@ use std::{
 };
 
 use scoop_identity::{ConeCoordinate, ConeIdentity, TargetProfileId};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 
 use super::{ArtifactConeInput, LoadError, files::FileStamp, normalize_path};
 
@@ -20,12 +20,12 @@ impl ArtifactInputs {
         &mut self,
         path: &Path,
         coordinate: &ConeCoordinate,
-        target: ValidatedLirTargetSelection,
+        target: CompilationTarget,
     ) -> Result<ArtifactConeInput, LoadError> {
         let path = normalize_path(path)
             .map_err(|error| LoadError::new(scoop_source::DiagnosticCode::E2201, path, error))?;
         let stamp = FileStamp::read(&path)?;
-        let key = (path.clone(), target.target().id());
+        let key = (path.clone(), target.id());
         let input = if let Some(previous) = self.files.get(&key)
             && previous.stamp == stamp
         {

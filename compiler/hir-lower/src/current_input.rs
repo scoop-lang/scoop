@@ -2,7 +2,7 @@
 
 use scoop_ast as ast;
 use scoop_hir as hir;
-use scoop_identity::ConeIdentity;
+use scoop_identity::{ConeIdentity, SourcePlatform};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Compiler protocols come from current declarations or one imported library.
@@ -17,17 +17,9 @@ impl From<hir::ImportedCoreInputs> for CoreProtocolInput {
     }
 }
 
-/// The platform-specific language and core contracts. Source selection
-/// has already evaluated arch, OS and environment before parsing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Platform {
-    Native,
-    WasmGc,
-}
-
 /// Parsed sources paired with their protocols and matching semantic world.
 pub struct CurrentConeSources<'input, 'world> {
-    pub(crate) platform: Platform,
+    pub(crate) platform: SourcePlatform,
     sources: &'input ast::CurrentConeParsedSources,
     core: CoreProtocolInput,
     world: &'world hir::ImportedSemanticWorld<'input>,
@@ -47,7 +39,7 @@ impl<'input, 'world> CurrentConeSources<'input, 'world> {
         let core = core.into();
         validate_protocol_context(sources.cone(), &core, world)?;
         Ok(Self {
-            platform: Platform::Native,
+            platform: SourcePlatform::Native,
             sources,
             core,
             world,
@@ -59,7 +51,7 @@ impl<'input, 'world> CurrentConeSources<'input, 'world> {
         })
     }
 
-    pub fn with_platform(mut self, platform: Platform) -> Self {
+    pub fn with_platform(mut self, platform: SourcePlatform) -> Self {
         self.platform = platform;
         self
     }
