@@ -42,6 +42,10 @@ ios = [
     "scoop.window", "scoop.window.asyncio",
 ]
 
+[targets.wasm32-unknown-wasmgc]
+memory = "memory32"
+features = ["gc", "typed-function-references", "multi-value", "exception-handling"]
+
 [targets.aarch64-apple-darwin]
 cpu = "generic"
 minimum_os = "15.0"

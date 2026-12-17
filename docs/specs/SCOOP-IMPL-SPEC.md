@@ -14,7 +14,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 [scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
+发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
 标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`。两步都成功后，稳定版本和预发布版本均更新根目录的 `latest.toml`。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
 

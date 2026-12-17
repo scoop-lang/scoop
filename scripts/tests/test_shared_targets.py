@@ -15,7 +15,7 @@ import package_manifest
 import package_toolchain
 from build_support import RELEASE_CONFIG
 from release_smoke import check_host_archive, smoke_targets
-from target_catalog import IOS_TARGETS, host_definition, ordered_targets, release_plan
+from target_catalog import IOS_TARGETS, WASM_GC, host_definition, ordered_targets, release_plan
 
 MAC = "aarch64-apple-darwin"
 LINUX = "x86_64-unknown-linux-gnu"
@@ -84,6 +84,15 @@ class SharedTargets(unittest.TestCase):
                 self.assertEqual(entry["targets"], expected)
                 self.assertEqual(entry["ios"], list(IOS_TARGETS))
                 self.assertIn(MINGW, entry["targets"])
+
+    def test_engine_uses_one_assembly_and_no_native_sdk(self):
+        self.assertEqual(release_plan(HOSTS)[WASM_GC], MAC)
+        destinations = [
+            str(dest.name) for _, dest in package_component.library_files(self.work, WASM_GC)
+        ]
+        self.assertEqual(sorted(destinations), ["host.mjs", "scoop.core.slib", "scoop.test.slib"])
+        licenses = [key for key, _ in package_component.target_licenses(self.work, WASM_GC)]
+        self.assertEqual(licenses, ["ryu"])
 
     def test_incomplete_or_conflicting_release_stops_before_publication(self):
         paths = self.fragments()

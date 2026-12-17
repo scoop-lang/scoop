@@ -12,7 +12,7 @@ from build_support import ROOT
 from download_support import download_directory
 from package_toolchain import argument_parser, build_package
 from release_build import workspace_version
-from target_catalog import current_host, produced_targets
+from target_catalog import WASM_GC, current_host, produced_targets
 
 
 def default_toolchain(install_dir):
@@ -85,7 +85,7 @@ def main(argv=None):
     inherited = local_targets(installer, install_dir, host)
     args.target = list(dict.fromkeys([*inherited, *(args.target or [])]))
     if not args.prepared_sysroot and (
-        extra := set(args.target) - set(produced_targets(host["rust_target"]))
+        extra := set(args.target) - set(produced_targets(host["rust_target"])) - {WASM_GC}
     ):
         parser.error(
             f"Cannot build {', '.join(sorted(extra))} on {host['rust_target']}. "

@@ -109,7 +109,7 @@ fn run(args: Args) -> Result<String, (u8, ApiError)> {
         }
     };
     if let Some(target) = &target
-        && scoop_target_data::named_target(target).is_none()
+        && scoop_target_data::compilation_target(target).is_none()
     {
         return Err((
             2,

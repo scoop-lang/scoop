@@ -6,9 +6,9 @@ import tomllib
 from pathlib import Path
 
 from target_catalog import (
+    COMPILATION_TARGETS,
     HOST_NAMES,
     IOS_TARGETS,
-    TARGETS,
     host_definition,
     ordered_targets,
     release_plan,
@@ -57,7 +57,7 @@ def validate(manifest):
     if manifest["schema"] != 3 or not manifest["hosts"] or not manifest["targets"]:
         raise ValueError("Expected a schema 3 release with host and target components")
     targets = manifest["targets"]
-    if unknown := targets.keys() - TARGETS.keys():
+    if unknown := targets.keys() - COMPILATION_TARGETS.keys():
         raise ValueError(f"Unknown targets: {sorted(unknown)}")
     references = set()
     for host, entry in manifest["hosts"].items():

@@ -2,12 +2,18 @@
 
 from pathlib import Path
 
+from build_support import ROOT
 from library_sources import BUNDLED_CONES
-from target_catalog import HMOS_TARGET, PROFILING_TARGETS, TARGETS, linux_compiler_builtins
+from target_catalog import HMOS_TARGET, PROFILING_TARGETS, TARGETS, WASM_GC, linux_compiler_builtins
 
 
 def library_files(sysroot, target):
     lib = Path("lib") / target
+    if target == WASM_GC:
+        return [
+            *((sysroot / lib / f"{cone}.slib", lib / f"{cone}.slib") for cone in BUNDLED_CONES),
+            (ROOT / "runtime/wasm/host.mjs", lib / "host.mjs"),
+        ]
     facts = TARGETS[target]
     archive = "runtime.lib" if facts["os"] == "windows" else "runtime.a"
     variants = (

@@ -47,12 +47,15 @@ HMOS_NATIVE_TARGETS = {HMOS_TARGET: (None, "clang")}
 
 
 def produced_targets(host):
-    """Only the Apple Silicon job produces the shared HMOS package."""
-    return [
+    """One release job builds each shared package for every host."""
+    targets = [
         target
         for target in host_definition(host)["distribution_targets"]
         if target != HMOS_TARGET or host == HMOS_PRODUCER
     ]
+    if host == "aarch64-apple-darwin":
+        targets.append(WASM_GC)
+    return targets
 
 
 def release_plan(hosts):
