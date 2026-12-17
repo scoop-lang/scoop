@@ -1,5 +1,11 @@
 # Scoop 发布设计
 
+## 工具链的预编译依赖
+
+[scoop-support](https://github.com/scoop-lang/scoop-support) 独立构建和发布 LLVM、Clang、LLD、LLDB、libunwind 和 compiler-rt。Scoop 通过 [release.toml](../../scripts/release.toml) 固定支持包标签，在[准备入口](../../scripts/prepare_support.py)按宿主选择 LLVM／LLDB SDK，按目标选择静态库、头文件及许可。CI 编译器测试只需宿主 LLVM 和实际链接目标的展开库。工具链打包还需 LLDB、配套 Python 和支持采集的目标的 profile.a。ARM64 musl 的 builtins 随目标展开库一起交付。
+
+支持包归档由维护脚本消费，工具链安装索引仍只列出 toolchain 与 target。Scoop 继续选择发行工具子集，组装 Python、formatter 与原生加载依赖，编译 runtime、系统 Cone 及生成文档。LLVM-MinGW 和 OHOS 的预编译资源沿用各自上游 SDK。详见[构建与离线复用](../../scripts/README.md#预编译原生依赖)。
+
 ## 跨宿主共享目标包
 
 常规 CI 在拉取请求和推送到 `main` 时运行。推送 `v*` 标签后，发布工作流从标签提交读取版本和构建矩阵，直接并行制作各宿主的发布包。发布流程独立验证安装、跨宿主链接、Windows 两种 CRT 的运行结果和完整归档清单，不启动或等待常规 CI。
@@ -12,7 +18,7 @@
 
 本轮把宿主工具、编辑器工具、目标运行环境和独立版本的 Cone 分开交付。应用只依赖两个系统 Cone 时，装好宿主和目标即可离线编译、运行和测试。应用首次使用其他库时，PM 按项目依赖与编译目标从 registry 获取该版本。设计日期为 2026-12-10。本轮构建生成 schema 3，registry 使用格式 2。[现行发行索引](MANIFEST.md) · [registry 格式 2](../package-manager/REGISTRY-V1.md) · [50 个 Cone 的迁移清单](REGISTRY-MIGRATION.md)
 
-源码按以下三个仓库维护。Scoop 的 `sysroot/src/` 保存两个系统 Cone，`sysroot/vendor/` 保存 LLVM、libbacktrace 与 Ryu。基础库仓库包含 38 个 Cone 及其 13 组 vendor，UI 仓库包含 20 个 Cone 及 Skia。Scoop 以[版本清单](../../sysroot/libraries/versions.toml)固定两个库的完整 Git 提交。开发时通过 `sysroot/libraries/base` 和 `sysroot/libraries/ui` 读取源码。宿主包构建只从基础库取得 `scoop.platform` 的公共头文件和许可证。registry 首发和安装器切换按后文阶段实施。[构建入口](../../scripts/README.md)
+Scoop 的 `sysroot/src/` 保存两个系统 Cone，`sysroot/vendor/` 保存直接编入 runtime 的 libbacktrace 与 Ryu。基础库仓库包含 38 个 Cone 及其 13 组 vendor，UI 仓库包含 20 个 Cone 及 Skia。Scoop 以[版本清单](../../sysroot/libraries/versions.toml)固定两个库的完整 Git 提交。开发时通过 `sysroot/libraries/base` 和 `sysroot/libraries/ui` 读取源码。宿主包构建只从基础库取得 `scoop.platform` 的公共头文件和许可证。registry 首发和安装器切换按后文阶段实施。[构建入口](../../scripts/README.md)
 
 ### 发布物和文件归属
 
@@ -141,7 +147,7 @@ profiling 组件单独下载、安装及移除，保存到 `lib/<target>/profili
 
 #### 4.1 文件选择
 
-`build_llvm.py` 继续生成构建 Scoop 和 LLDB 所需的开发 SDK，包括头文件、`llvm-config`、CMake exports、SDK 静态库和后端测试使用的 `llc`。发行组装不再递归复制整个 prefix，而使用有限的工具与资源清单。
+scoop-support 生成构建 Scoop 和 LLDB 所需的开发 SDK，包括头文件、`llvm-config`、CMake exports、SDK 静态库和后端测试使用的 `llc`。发行组装不再递归复制整个 prefix，而使用有限的工具与资源清单。
 
 LLVM 源码包保存构建输入；prefix 中的生成头、CMake exports 和机器库不必搬入源码包以维持一份预构建 SDK。需要开发 SDK 时由维护构建生成。
 

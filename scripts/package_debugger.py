@@ -28,11 +28,17 @@ def python_paths(executable):
 import json, sys, sysconfig
 from pathlib import Path
 executable = sys._base_executable
-if sys.platform == 'darwin' and sysconfig.get_config_var('PYTHONFRAMEWORK'):
-    executable = str(Path(sys.base_prefix) / 'Resources/Python.app/Contents/MacOS/Python')
+python_library = None
+if sys.platform == 'darwin':
+    if sysconfig.get_config_var('PYTHONFRAMEWORK'):
+        python_library = str(Path(sys.base_prefix) / 'Python')
+        executable = str(Path(sys.base_prefix) / 'Resources/Python.app/Contents/MacOS/Python')
+    elif (sysconfig.get_config_var('LDLIBRARY') or '').endswith('.dylib'):
+        python_library = str(Path(sysconfig.get_config_var('LIBDIR')) / sysconfig.get_config_var('LDLIBRARY'))
 print(json.dumps({
   'version': f'{sys.version_info.major}.{sys.version_info.minor}',
   'executable': executable,
+  'python_library': python_library,
   'stdlib': sysconfig.get_path('stdlib'),
   'prefix': sys.base_prefix,
   'libdir': sysconfig.get_config_var('LIBDIR') or str(Path(sys.base_prefix) / 'lib'),

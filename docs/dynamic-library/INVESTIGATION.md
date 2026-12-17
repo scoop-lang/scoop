@@ -165,7 +165,7 @@ Scoop、runtime、metadata 和内部 native helper 的定义应在该动态库�
 
 动态导出的入口和实际传出的函数表引用需要进入现有可达性选择。被保留的 callback 正文、TD、callable／safepoint registration、EH 与 stackmap 必须随实际定义一起保留；继续复用 [selected members](../../compiler/linker/src/program/selection/reachable.rs)，不用“导出所有 public 函数”或全库强制保留代替真正引用。
 
-Scoop、generated-C、runtime、native 对象与实际使用的 archive 都需要可用于共享库。现有 [libunwind 构建](../../scripts/build_llvm_unwind.py) 已使用 PIC 和隐藏符号，多个内置 native 库也已有 PIC 配置；仍须用实际 DSO 链接验证所选依赖，不能从 LLVM 对象的 PIC 推断所有第三方 archive 都相容。TLS 也必须支持加载时已经存在的 host 线程，不能依赖 executable 专用 TLS 假设。
+Scoop、generated-C、runtime、native 对象与实际使用的 archive 都需要可用于共享库。现有 [libunwind 构建](https://github.com/scoop-lang/scoop-support/blob/main/scripts/build_llvm_unwind.py) 已使用 PIC 和隐藏符号，多个内置 native 库也已有 PIC 配置；仍须用实际 DSO 链接验证所选依赖，不能从 LLVM 对象的 PIC 推断所有第三方 archive 都相容。TLS 也必须支持加载时已经存在的 host 线程，不能依赖 executable 专用 TLS 假设。
 
 GNU 和 musl 共享库分别用于匹配的 native 环境；musl 的现有默认静态 executable 配置不能直接套到 `.so`，不把完整静态 libc 塞入任意 host 来规避差异。Windows 继续使用已选 CRT，跨边界内存遵守分配方释放。Scoop 与 native C++ 的异常都在各自边界内处理，unwind provider 按现有目标合同协调。
 

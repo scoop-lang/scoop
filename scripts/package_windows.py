@@ -6,7 +6,7 @@ from pathlib import Path
 
 import package_licenses
 import release_build
-from build_llvm import VERSION
+from build_support import LLVM_VERSION as VERSION
 from target_catalog import llvm_mingw_resource_triple, native_configuration
 
 

@@ -600,7 +600,7 @@
 | <a id="d0550"></a>550 | final_link | 错误构造/上下文 | ` Linux C invocation is missing PATH ` | [toolchain/src/final_link/linux/probe.rs:11](../../compiler/toolchain/src/final_link/linux/probe.rs#L11) |
 | <a id="d0551"></a>551 | final_link | 错误构造/上下文 | ` linker trace does not identify the selected libc development input ` | [toolchain/src/final_link/linux/probe.rs:57](../../compiler/toolchain/src/final_link/linux/probe.rs#L57) |
 | <a id="d0552"></a>552 | final_link | 错误构造/上下文 | ` Linux native tool {command:?} failed ({}): {}{} ` | [toolchain/src/final_link/linux/probe.rs:67](../../compiler/toolchain/src/final_link/linux/probe.rs#L67) |
-| <a id="d0553"></a>553 | final_link | 错误构造/上下文 | ` missing LLVM unwind archive {}; run scripts/build_llvm_unwind.py for {} ` | [toolchain/src/final_link/linux/runtime.rs:31](../../compiler/toolchain/src/final_link/linux/runtime.rs#L31) |
+| <a id="d0553"></a>553 | final_link | 错误构造/上下文 | ` missing LLVM unwind archive {}; run python3 scripts/build_target.py --part target-native --sysroot sysroot --target {} ` | [toolchain/src/final_link/linux/runtime.rs:31](../../compiler/toolchain/src/final_link/linux/runtime.rs#L31) |
 | <a id="d0554"></a>554 | final_link | 错误构造/上下文 | ` install name requires a Darwin shared library output ` | [toolchain/src/final_link/output.rs:30](../../compiler/toolchain/src/final_link/output.rs#L30) |
 | <a id="d0555"></a>555 | final_link | 错误构造/上下文 | ` SONAME requires an ELF shared library output ` | [toolchain/src/final_link/output.rs:37](../../compiler/toolchain/src/final_link/output.rs#L37) |
 | <a id="d0556"></a>556 | final_link | 错误构造/上下文 | ` shared library loader name must be nonempty and contain no NUL ` | [toolchain/src/final_link/output.rs:45](../../compiler/toolchain/src/final_link/output.rs#L45) |
@@ -673,7 +673,7 @@
 | <a id="d0623"></a>623 | system_provider | 错误构造/上下文 | ` cannot write native link stub: {err} ` | [toolchain/src/system_provider/tbd/interface.rs:102](../../compiler/toolchain/src/system_provider/tbd/interface.rs#L102) |
 | <a id="d0624"></a>624 | unwind | 错误构造/上下文 | ` unknown runtime target ` | [toolchain/src/unwind.rs:24](../../compiler/toolchain/src/unwind.rs#L24) |
 | <a id="d0625"></a>625 | unwind | 错误构造/上下文 | ` Darwin runtime uses the SDK unwind headers ` | [toolchain/src/unwind.rs:30](../../compiler/toolchain/src/unwind.rs#L30) |
-| <a id="d0626"></a>626 | unwind | 错误构造/上下文 | ` missing LLVM unwind headers at {}; provide --unwind-prefix or run scripts/build_llvm_unwind.py for {} ` | [toolchain/src/unwind.rs:41](../../compiler/toolchain/src/unwind.rs#L41) |
+| <a id="d0626"></a>626 | unwind | 错误构造/上下文 | ` missing LLVM unwind headers at {}; provide --unwind-prefix or run python3 scripts/build_target.py --part target-native --sysroot sysroot --target {} ` | [toolchain/src/unwind.rs:41](../../compiler/toolchain/src/unwind.rs#L41) |
 | <a id="d0627"></a>627 | windows_c | 错误构造/上下文 | ` a registered Windows target is required ` | [toolchain/src/windows_c.rs:28](../../compiler/toolchain/src/windows_c.rs#L28)；[toolchain/src/windows_c.rs:37](../../compiler/toolchain/src/windows_c.rs#L37)；[toolchain/src/windows_machine.rs:19](../../compiler/toolchain/src/windows_machine.rs#L19) |
 | <a id="d0628"></a>628 | windows_c | 错误构造/上下文 | ` missing target SDK {}; install native-{} ` | [toolchain/src/windows_c.rs:77](../../compiler/toolchain/src/windows_c.rs#L77) |
 | <a id="d0629"></a>629 | windows_c | 错误构造/上下文 | ` Windows C toolchain: {value} ` | [toolchain/src/windows_c.rs:152](../../compiler/toolchain/src/windows_c.rs#L152) |

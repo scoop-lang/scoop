@@ -6,7 +6,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from build_llvm import VERSION
+from build_support import LLVM_VERSION as VERSION
 from target_catalog import TARGETS, current_host, linux_compiler_builtins, native_configuration
 
 ROOT = Path(__file__).resolve().parent.parent

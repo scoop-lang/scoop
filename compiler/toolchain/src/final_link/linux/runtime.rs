@@ -35,7 +35,7 @@ impl RuntimeLibraries {
             .with_help(
                 scoop_source::DiagnosticCode::H2301,
                 format!(
-                    "run scripts/build_llvm_unwind.py for {}",
+                    "run python3 scripts/build_target.py --part target-native --sysroot sysroot --target {}",
                     target.contract().canonical_triple()
                 ),
             ));

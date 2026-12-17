@@ -79,7 +79,6 @@ jobs:
     timeout-minutes: 360
     env:
       HOST_TRIPLE: ${{ matrix.host }}
-      LLVM_SYS_221_PREFIX: ${{ github.workspace }}/tmp/package/host/${{ matrix.host }}/llvm/installed
       SCOOP_SYSROOT: ${{ github.workspace }}/sysroot
     steps:
       - uses: actions/checkout@v7
@@ -95,35 +94,28 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang cmake musl-tools
+          sudo apt-get install -y build-essential clang musl-tools
       - name: Test packaging universal Mach-O libraries
         if: runner.os == 'macOS'
         run: python -m unittest discover -s scripts/tests -p test_package_native.py
-      - uses: ./.github/actions/llvm
-        with:
-          host: ${{ matrix.host }}
-      - name: Select the matching LLVM at runtime
-        run: echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib" >> "$GITHUB_ENV"
+      - name: Select the prebuilt Scoop LLVM SDK
+        run: |
+          prefix=$(python scripts/prepare_support.py)
+          echo "LLVM_SYS_221_PREFIX=$prefix" >> "$GITHUB_ENV"
+          echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,$prefix/lib" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
       - name: Build paired compiler tools
         run: |
           python scripts/checkout_libraries.py
           cargo clippy --workspace --all-targets --locked
           cargo build --workspace --bins --locked
-      - uses: actions/cache@v6
+      - name: Install GNU and musl unwind libraries
         if: runner.os == 'Linux'
-        id: unwind
-        with:
-          path: sysroot/lib/*/unwind
-          key: unwind-${{ matrix.host }}-${{ hashFiles('scripts/build_llvm_unwind.py', 'scripts/build_target.py', 'scripts/build_support.py', 'scripts/target_catalog.py', 'scripts/release.toml', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
-      - name: Prepare GNU and musl unwind libraries
-        if: runner.os == 'Linux' && steps.unwind.outputs.cache-hit != 'true'
         run: |
           for target in "$HOST_TRIPLE" "${HOST_TRIPLE%-gnu}-musl"; do
-            python scripts/build_target.py --target "$target" --part target-native \
-              --sysroot "$SCOOP_SYSROOT" --musl-include "/usr/include/$(uname -m)-linux-musl" \
-              --unwind-cc "$LLVM_SYS_221_PREFIX/bin/clang" --unwind-cxx "$LLVM_SYS_221_PREFIX/bin/clang++"
+            python scripts/build_target.py --target "$target" --part target-native --sysroot "$SCOOP_SYSROOT"
           done
+          python scripts/check_linux_unwind.py
       - name: Prepare the bundled libraries and runtime
         run: python scripts/prepare_sysroot.py --target "$HOST_TRIPLE" --part system --scoop target/debug/scoop
       - name: Test the Rust workspace

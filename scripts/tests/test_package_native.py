@@ -60,6 +60,34 @@ class WindowsPackagingTests(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "darwin", "macOS loader and signing tools")
 class DarwinPackagingTests(unittest.TestCase):
+    def test_relocate_debugger_from_a_framework_to_a_python_dylib(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        root = work / "install root"
+        (root / "bin").mkdir(parents=True)
+        library = work / "libpython3.13.dylib"
+        debugger = work / "debugger"
+        arch = apple_architecture(current_host()["arch"])
+        clang = ["xcrun", "clang", "-arch", arch, "-Wl,-headerpad_max_install_names"]
+        source = work / "probe.c"
+        source.write_text("int answer(void) { return 42; }\n")
+        producer = "/builder/Python.framework/Versions/3.13/Python"
+        subprocess.run(
+            [*clang, "-dynamiclib", "-install_name", producer, source, "-o", library], check=True
+        )
+        main = work / "main.c"
+        main.write_text("extern int answer(void); int main(void) { return answer() != 42; }\n")
+        subprocess.run([*clang, main, library, "-o", debugger], check=True)
+        staged = root / "bin" / debugger.name
+        shutil.copy2(debugger, staged)
+        copied = package_native.darwin(
+            root, root, [debugger], work, architecture=arch, python_library=library
+        )
+        self.assertEqual(copied, [library])
+        linked = subprocess.check_output(["otool", "-L", staged], text=True)
+        self.assertIn("@rpath/libpython3.13.dylib", linked)
+        self.assertNotIn(producer, linked)
+        subprocess.run([staged], check=True)
+
     def test_package_universal_dependency_for_host(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         root = work / "install root"

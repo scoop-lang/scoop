@@ -110,56 +110,30 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> tmp/package/host/${{ matrix.host }}/cargo
-      - name: Install macOS build dependencies
-        if: runner.os == 'macOS'
-        run: brew install cmake ninja swig pkg-config
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang cmake ninja-build swig pkg-config \
-            libedit-dev libffi-dev liblzma-dev libncurses-dev libxml2-dev libzstd-dev zlib1g-dev \
-            musl-tools linux-libc-dev patchelf xz-utils
+          sudo apt-get install -y build-essential clang musl-tools linux-libc-dev patchelf xz-utils
       - name: Select the Windows SDK and MSVC tools
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: amd64
-      - name: Install Windows build dependencies
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          choco install swig --yes --no-progress
       - name: Reuse upstream downloads
         uses: actions/cache@v6
         with:
           path: tmp/downloads
-          key: downloads-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/release.toml') }}
-          restore-keys: downloads-${{ runner.os }}-
+          key: downloads-${{ matrix.host }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/release.toml') }}
+          restore-keys: downloads-${{ matrix.host }}-
       - name: Prepare the fixed LLVM-MinGW toolchains
         if: runner.os == 'Windows'
         run: python scripts/package_inputs.py --download-dir tmp/downloads --work-dir tmp/llvm-mingw --mingw msvcrt ucrt
-      - uses: ./.github/actions/llvm
-        if: runner.os != 'Windows'
-        with:
-          host: ${{ matrix.host }}
-      - name: Reuse the Windows LLVM SDK
-        if: runner.os == 'Windows'
-        uses: actions/cache@v6
-        with:
-          path: tmp/package/host/${{ matrix.host }}/llvm/installed
-          key: llvm-${{ matrix.host }}-${{ hashFiles('scripts/release.toml', 'scripts/build_llvm.py', 'scripts/build_support.py', 'scripts/target_catalog.py', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
-      - name: Reuse the matching LLDB SDK
-        uses: actions/cache@v6
-        with:
-          path: tmp/package/host/${{ matrix.host }}/lldb/installed
-          key: lldb-${{ matrix.host }}-python-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/release.toml', 'scripts/build_llvm.py', 'scripts/build_lldb.py', 'scripts/build_support.py', 'scripts/target_catalog.py', 'scripts/patches/**', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
       - name: Build the host tools and their production targets
         run: |
           python - <<'PY'
           import os, platform, shlex, subprocess, sys, tomllib
           from pathlib import Path
-          host = os.environ['PACKAGE_HOST']
           work = Path('tmp/package').resolve()
           work.mkdir(parents=True, exist_ok=True)
           release = tomllib.loads(Path('scripts/release.toml').read_text())
@@ -178,14 +152,6 @@ jobs:
           ]
           for producer in os.environ['RELEASE_HOSTS'].split():
               arguments += ['--release-host', producer]
-          suffix = '.exe' if sys.platform == 'win32' else ''
-          for component, option, executable in (
-              ('llvm', '--llvm-prefix', 'llvm-config'),
-              ('lldb', '--debugger-prefix', 'lldb'),
-          ):
-              prefix = work / 'host' / host / component / 'installed'
-              if (prefix / 'bin' / (executable + suffix)).is_file():
-                  arguments += [option, str(prefix)]
           if sys.platform == 'linux':
               headers = work / 'linux-uapi'
               headers.mkdir(exist_ok=True)
@@ -198,7 +164,7 @@ jobs:
               compiler = work / 'musl-gcc'
               compiler.write_text('#!/bin/sh\nexec /usr/bin/musl-gcc -isystem ' + shlex.quote(str(headers)) + ' "$@"\n')
               compiler.chmod(0o755)
-              arguments += ['--musl-cc', str(compiler), '--musl-include', f'/usr/include/{platform.machine()}-linux-musl']
+              arguments += ['--musl-cc', str(compiler)]
           elif sys.platform == 'win32':
               for crt in ('msvcrt', 'ucrt'):
                   prefix = Path('tmp/llvm-mingw', f'llvm-mingw-{release["llvm_mingw"]}-{crt}-x86_64').resolve()

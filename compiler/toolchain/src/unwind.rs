@@ -60,7 +60,7 @@ pub fn runtime_unwind_include(
         .with_help(
             scoop_source::DiagnosticCode::H2301,
             format!(
-                "provide --unwind-prefix or run scripts/build_llvm_unwind.py for {}",
+                "provide --unwind-prefix or run python3 scripts/build_target.py --part target-native --sysroot sysroot --target {}",
                 target.contract().canonical_triple()
             ),
         ));

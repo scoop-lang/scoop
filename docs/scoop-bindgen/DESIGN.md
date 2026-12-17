@@ -932,7 +932,7 @@ stage implementation、初始化 inkwell 或把 CIndex declaration 写入编译�
 serde、临时目录、文件锁沿仓库已有库选择。实现时核对版本、Rust 最低版本与维护状态，
 通过 lock 固定；本设计不把 crate feature 名称当成 Clang 22.1 已验证的证据。
 
-`scripts/build_llvm.py` 的当前 distribution components 包含 `clang-cpp`，没有显式
+scoop-support 的 [LLVM 构建脚本](https://github.com/scoop-lang/scoop-support/blob/main/scripts/build_llvm.py)的当前 distribution components 包含 `clang-cpp`，没有显式
 包含 CIndex `libclang`；`scripts/package_llvm.py` 也不会因 runtime 动态加载自动发现
 它。因此 C 阶段就需要在维护 LLVM 准备中构建／安装 CIndex，不能等到 Objective-C 才处理。
 

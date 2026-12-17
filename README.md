@@ -87,13 +87,16 @@ scoop example start/hello
 编译器使用 Rust（edition 2024）和 inkwell 0.10。需要安装：
 
 - 支持 edition 2024 的 Rust 工具链和 Cargo。
-- 完整构建和验收使用 `scripts/build_llvm.py` 准备的 LLVM 22.1.8。设置 `LLVM_SYS_221_PREFIX` 指向该 SDK，并让编译器运行时加载同一套库。仓库补丁覆盖异常处理的调试代码、调试符号和 Windows statepoint 返回地址。[LLVM 准备说明](scripts/README.md)
+- 完整构建和验收使用 [scoop-support](https://github.com/scoop-lang/scoop-support) 提供的 LLVM 22.1.8。维护脚本按固定标签下载带补丁的 SDK。打包工具链时还需匹配 LLDB 的 Python，正式支持包使用 CPython 3.13。[SDK 准备说明](scripts/README.md#预编译原生依赖)
 - 所选目标的 C/C++ 工具链、系统 SDK 和链接器。
 - Python 3.11+，用于开发准备脚本和 fixture runner；OpenSSL 准备需要 Python 3.12+。各 native 后端所需的其他工具见[准备脚本说明](scripts/README.md)。
 
-以下为 macOS／Linux shell 示例，在仓库根目录执行：
+以下为 macOS／Linux shell 示例，在仓库根目录执行。
 
 ```sh
+LLVM_SYS_221_PREFIX=$(python3 scripts/prepare_support.py)
+export LLVM_SYS_221_PREFIX
+export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"
 cargo build --release -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-api -p scoop-generators --bins
 export PATH="$PWD/target/release:$PATH"
 ```

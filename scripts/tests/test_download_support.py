@@ -11,6 +11,7 @@ import threading
 import tomllib
 import unittest
 import zipfile
+from argparse import Namespace
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import download_support
 import package_inputs
-import package_llvm
+import prepare_support
 
 
 class DownloadTests(unittest.TestCase):
@@ -30,17 +31,19 @@ class DownloadTests(unittest.TestCase):
         self.requests = []
         self.body = b"fixed upstream input"
         self.interrupted = False
+        self.responses = {}
         owner = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 owner.requests.append(self.path)
+                body = owner.responses.get(self.path, owner.body)
                 self.send_response(200)
                 self.send_header(
-                    "Content-Length", str(len(owner.body) + (10 if owner.interrupted else 0))
+                    "Content-Length", str(len(body) + (10 if owner.interrupted else 0))
                 )
                 self.end_headers()
-                self.wfile.write(owner.body)
+                self.wfile.write(body)
 
             def log_message(self, *args):
                 pass
@@ -102,36 +105,37 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(self.obtain(local=local), cached)
         self.assertTrue(local.is_file())
 
-    def test_two_llvm_work_directories_share_the_original_archive(self):
-        data = io.BytesIO()
-        with tarfile.open(fileobj=data, mode="w:xz") as archive:
-            entry = tarfile.TarInfo(f"llvm-project-{package_llvm.VERSION}.src/llvm/source.cpp")
-            entry.size = len(self.body)
-            archive.addfile(entry, io.BytesIO(self.body))
-        self.body = data.getvalue()
-
-        def from_server(destination, url, **kwargs):
-            return download_support.obtain(destination, self.url, **kwargs)
-
-        with (
-            patch.object(package_llvm, "ROOT", self.root),
-            patch.object(package_llvm, "obtain", side_effect=from_server),
-        ):
-            first, archive = package_llvm.prepare(
-                self.root / "work one", None, None, self.root / "downloads"
-            )
-            second, other_archive = package_llvm.prepare(
-                self.root / "work two", None, None, self.root / "downloads"
-            )
-            again, _ = package_llvm.prepare(
-                self.root / "work one", None, None, self.root / "downloads"
-            )
-        self.assertEqual(len(self.requests), 1)
-        self.assertEqual(archive, other_archive)
-        self.assertEqual(first, again)
-        self.assertNotEqual(first, second)
+    def test_support_download_checks_sha256_once_and_reuses_the_versioned_archive(self):
+        target = "aarch64-apple-darwin"
+        args = Namespace(
+            support_dir=None,
+            host=target,
+            work_dir=self.root / "work",
+            download_dir=self.root / "downloads",
+        )
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:xz") as package:
+            for name in ("profile/profile.a", "profile/LICENSE.TXT"):
+                entry = tarfile.TarInfo(name)
+                entry.size = len(self.body)
+                package.addfile(entry, io.BytesIO(self.body))
+        filename = f"target-{target}.tar.xz"
+        archive = args.download_dir / "scoop-support" / prepare_support.TAG / filename
+        digest = hashlib.sha256(buffer.getvalue()).hexdigest()
+        self.responses["/input/SHA256SUMS"] = f"{digest}  {filename}\n".encode()
+        with patch.object(prepare_support, "RELEASE_URL", self.url):
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                prepare_support.prepare(args, "target", target)
+            self.assertFalse(archive.exists())
+            self.responses["/input/" + filename] = buffer.getvalue()
+            prefix = prepare_support.prepare(args, "target", target)
+            self.assertEqual((prefix / "profile/profile.a").read_bytes(), self.body)
+            with patch.object(tarfile, "open", side_effect=AssertionError("archive reopened")):
+                self.assertEqual(prepare_support.prepare(args, "target", target), prefix)
+            args.work_dir = self.root / "other"
+            self.assertNotEqual(prepare_support.prepare(args, "target", target), prefix)
         self.assertEqual(
-            (first / "llvm/source.cpp").read_bytes(), (second / "llvm/source.cpp").read_bytes()
+            self.requests, ["/input/SHA256SUMS", "/input/" + filename, "/input/" + filename]
         )
         self.assertTrue(archive.is_file())
 

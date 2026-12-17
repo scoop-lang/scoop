@@ -7,7 +7,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import build_skia_windows
-import build_windows_unwind
 from build_support import gn_cpu
 from target_catalog import (
     HOSTS,
@@ -37,14 +36,6 @@ class TargetRecipeTests(unittest.TestCase):
             build_skia_windows.compiler_arch_flag(target, "generic", False),
             "-mcpu=generic",
         )
-
-    def test_windows_unwind_recipe_uses_catalog_machine_facts(self):
-        for target_name in WINDOWS_TARGETS:
-            target, microsoft, processor = build_windows_unwind.target_recipe(target_name)
-            self.assertEqual(microsoft, target["native_environment"] == "MicrosoftUcrt")
-            if target["arch"] == "x86_64":
-                self.assertEqual(processor, "AMD64")
-            self.assertTrue(target["llvm_triple"])
 
     def test_each_host_selects_native_target_facts_without_parsing_its_triple(self):
         for host in HOSTS:

@@ -47,7 +47,7 @@ def cone_directories(sysroot=SYSROOT):
 
 
 def vendor_directory(sysroot, name):
-    if sysroot.resolve() != SYSROOT or name in ("llvm-project", "libbacktrace", "ryu"):
+    if sysroot.resolve() != SYSROOT or name in ("libbacktrace", "ryu"):
         return sysroot / "vendor" / name
     root = UI if name == "skia" else BASE
     return root / "vendor" / name

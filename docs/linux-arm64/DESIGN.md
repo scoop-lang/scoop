@@ -66,7 +66,7 @@ Linux AArch64 使用保留 FP 的固定大小帧，关闭 red zone 和影响遍�
 
 在 4 KiB 页的原生 ARM64 Linux 上构建配套的 `scoop`、`scoopc`、`scoop-link` 和负责解析依赖的 `scoop-pm`，使用同一套仓库 LLVM 22.1.8 SDK。用现有 `[system_cones]` 配置先选择 `scoop.core`、`scoop.std`，显式准备目标 runtime、unwind 和开发 sysroot。普通程序消费 `lib/aarch64-unknown-linux-gnu/` 中的预编译输入，默认链接动态 PIE。[sysroot 准备入口](../../scripts/prepare_sysroot.py) · [Linux 链接模式](../../compiler/toolchain/src/final_link/linux.rs)
 
-准备顺序是先在目标目录登记 GNU triple，并在 `release.toml` 的对应目标表中填写 `cpu = "generic"`，再构建目标 libunwind，然后准备 runtime 和两个系统 Cone。`build_llvm_unwind.py` 直接从该表取 CPU，缺少这项时，即使 LLVM 已能发射 AArch64 对象，开发 sysroot 也无法从头准备。[libunwind 构建脚本](../../scripts/build_llvm_unwind.py) · [目标构建配置](../../scripts/release.toml)
+[scoop-support](https://github.com/scoop-lang/scoop-support) 按目标构建 libunwind，使用 `cpu = "generic"`。先用 `scripts/build_target.py --part target-native --sysroot sysroot --target <triple>` 为 GNU 和 musl 分别准备目标库，再准备 runtime 和两个系统 Cone。musl 包还包含 compiler-rt builtins。[libunwind 构建脚本](https://github.com/scoop-lang/scoop-support/blob/main/scripts/build_llvm_unwind.py) · [目标构建配置](../../scripts/release.toml)
 
 - 扩展现有 Linux CLI fixture。一个库 Cone 提供有 C 边界的函数，应用跨 Cone 调用、分配对象、触发收集并捕获异常。先运行 `scoop build` 的结果，再由 `scoop-link` 从同一组应用与依赖 `.slib` 和 runtime index 重链接，两个程序给出相同的预期输出和退出码。[CLI 编译与重链接用例](../../tests/fixtures/driver/linux/cli-program/fixture.toml)
 - 定向 GC 专测在 debug 和 release 上运行深栈、移动后重读及 callback 重入。ABI 专测覆盖负窄整数、Boolean、HFA 溢出到栈、大结构体返回和浮点结果 shim。GNU 目标与 ARM64 宿主的登记随这些实际入口一起交付。[深栈用例](../../tests/fixtures/gc-correctness/linux/deep-frames/fixture.toml) · [native 互调用例](../../tests/fixtures/compiler-correctness/native-link/)
@@ -108,7 +108,7 @@ OpenSSL、压缩库等脚本的 `--target` 选项取自宿主目录中的 `distr
 
 **桌面与应用包。** 让 GTK 和托盘准备脚本接收实际 GNU 目标，从匹配的 pkg-config 目录取 headers 和库。Skia 的 Linux 配方已从目录选择 CPU，使用 `target_cpu="arm64"` 构建并验证。运行一个使用 GTK4／libadwaita、Skia 绘制的窗口，在 Wayland 和 X11 各完成首次绘制、事件派发和关闭。运行现有托盘 Cone 测试，验证图标注册与菜单回调。应用打包按所选 target 检查 ELF machine、系统 loader 与依赖，deb 使用 `arm64`，RPM 使用 `aarch64`，AppImage 选择配套 ARM64 runtime。[GTK 准备](../../scripts/prepare_gtk.py) · [托盘准备](../../scripts/prepare_tray.py) · [托盘测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.tray/test-linux/protocol.scoop) · [Skia 构建](../../scripts/build_skia.py) · [应用打包](../../tooling/scoop-bundle/src/linux/)
 
-**调试与最终验收。** 按实现规范 §2.21、§2.22 沿用 DWARF 5、build-id、独立 `.debug` 与 `.gnu_debuglink`。现有 LLDB 静态 TLS 补丁按 AMD64 的线程指针布局取址。为 ARM64 静态 musl 按该 ABI 的线程指针、`PT_TLS` 对齐与符号偏移实现取址。用两个线程同一个 TLS 变量的不同值验证，在 GNU 动态程序上验证源码断点、回溯及异常源码位置。[调试合同](../debugging/IMPLEMENTATION.md) · [LLDB 补丁](../../scripts/patches/lldb-scoop-source-names.patch)
+**调试与最终验收。** 按实现规范 §2.21、§2.22 沿用 DWARF 5、build-id、独立 `.debug` 与 `.gnu_debuglink`。现有 LLDB 静态 TLS 补丁按 AMD64 的线程指针布局取址。为 ARM64 静态 musl 按该 ABI 的线程指针、`PT_TLS` 对齐与符号偏移实现取址。用两个线程同一个 TLS 变量的不同值验证，在 GNU 动态程序上验证源码断点、回溯及异常源码位置。[调试合同](../debugging/IMPLEMENTATION.md) · [LLDB 补丁](https://github.com/scoop-lang/scoop-support/blob/main/patches/lldb-scoop-source-names.patch)
 
 发行候选从安装器默认安装起步，依次运行 GNU CLI、追加 musl 后运行静态 CLI、追加 GNU GUI 后启动窗口。用 `scoop bundle` 生成 deb、RPM 和 AppImage，核对包内架构并从部署布局启动程序。最后使用准备好的 sysroot 在 ARM64 Linux 运行以下公共验收，普通行为用 release，debug/release 组合及 GC stress 用于对应的正确性专测。Rust workspace 测试和正式 CLI fixture 各自保留。[fixture runner](../../tests/fixture_runner/README.md) · [构建准备说明](../../scripts/README.md)
 

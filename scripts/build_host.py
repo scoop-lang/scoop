@@ -11,15 +11,14 @@ import tomllib
 from pathlib import Path
 
 import build_external_command
-import build_lldb
-import build_llvm
 import package_debugger
 import package_licenses
 import package_llvm
 import package_native
 import package_windows
+import prepare_support
 import release_build
-from build_support import ROOT, apple_architecture, build_lock, source_metadata
+from build_support import ROOT, apple_architecture, build_lock
 from library_sources import BASE, BUNDLED_CONES, public_headers
 from target_catalog import (
     HOST_NAMES,
@@ -107,6 +106,7 @@ def write_target_metadata(root, args, release, python_version, libraries):
         f"source_revision = {json.dumps(args.revision)}",
         f"host = {json.dumps(args.host)}",
         f"default_target = {json.dumps(default_target)}",
+        f"support_tag = {json.dumps(release['support_tag'])}",
         f"llvm = {json.dumps(release['llvm'])}",
         f"lldb = {json.dumps(release['llvm'])}",
         f"debugger_python = {json.dumps(python_version)}",
@@ -149,17 +149,11 @@ def arguments(parser):
         choices=HOST_NAMES,
         help="One producer in the full release plan (repeat for every participating host)",
     )
-    parser.add_argument("--llvm-source", type=Path)
-    parser.add_argument("--llvm-archive", type=Path)
+    prepare_support.arguments(parser)
     parser.add_argument("--llvm-prefix", type=Path)
     parser.add_argument("--debugger-prefix", type=Path)
     parser.add_argument("--debugger-python", default=sys.executable)
     parser.add_argument("--python-license", type=Path)
-
-
-def llvm_source_work(work, llvm_prefix):
-    # Incremental CMake builds keep the source path from the original work directory.
-    return work if llvm_prefix is not None else (work / "llvm").resolve().parent
 
 
 def standalone_commands(system):
@@ -169,11 +163,7 @@ def standalone_commands(system):
     return names
 
 
-def host_inputs(args, work, release, python):
-    llvm = args.llvm_prefix or work / "llvm/installed"
-    debugger = args.debugger_prefix or work / "lldb/installed"
-    source_work = llvm_source_work(work, args.llvm_prefix)
-    upstream = args.llvm_source or source_work / "inputs" / f"llvm-project-{build_llvm.VERSION}.src"
+def host_inputs(args, release, python):
     paths = [
         ROOT / "Cargo.toml",
         ROOT / "Cargo.lock",
@@ -186,12 +176,10 @@ def host_inputs(args, work, release, python):
         ),
         package_debugger.FORMATTER,
         ROOT / "scripts/distribution",
-        ROOT / "scripts/patches",
         ROOT / "scripts/release.toml",
         ROOT / "scripts/windows_debugger_launcher.c",
         *(src for src, _ in public_headers(ROOT / "runtime", ROOT / "sysroot")),
         ROOT / "sysroot/vendor/ryu/README.scoop.md",
-        ROOT / "sysroot/vendor/llvm-project" / build_llvm.VERSION / "patches",
         *(ROOT / "sysroot/src" / name / "Cone.toml" for name in BUNDLED_CONES),
         *package_licenses.license_files(ROOT),
         *package_licenses.license_files(BASE),
@@ -199,8 +187,8 @@ def host_inputs(args, work, release, python):
     for name in (
         "build_host",
         "build_external_command",
-        "build_llvm",
-        "build_lldb",
+        "prepare_support",
+        "download_support",
         "build_support",
         "library_sources",
         "package_llvm",
@@ -217,35 +205,24 @@ def host_inputs(args, work, release, python):
         paths.extend(
             args.mingw_ucrt / name for name in ("bin", "include", "x86_64-w64-mingw32/lib")
         )
-    for path in [
-        llvm / "bin",
-        llvm / "lib",
-        debugger,
-        args.python_license,
-        args.llvm_archive,
-        Path(args.debugger_python),
-        ROOT / ".cargo",
-        upstream / "llvm/LICENSE.TXT",
-        upstream / "libunwind/include",
-        upstream / "libunwind/LICENSE.TXT",
-    ]:
+    for component, prefix in (("llvm", args.llvm_prefix), ("lldb", args.debugger_prefix)):
+        if prefix is None:
+            archive = prepare_support.archive_path(args, component)
+            if args.support_dir or archive.exists():
+                paths.append(archive)
+        else:
+            paths.append(prefix.resolve(strict=True))
+    for path in (args.python_license, Path(args.debugger_python), ROOT / ".cargo"):
         if path and path.exists():
             paths.append(path)
-    # Native builders patch the selected source tree during their first build.
-    upstream_inputs = []
-    if upstream.is_dir():
-        if not args.llvm_prefix:
-            upstream_inputs.extend(source_metadata(upstream, build_llvm.SOURCE_PARTS))
-        if not args.debugger_prefix:
-            upstream_inputs.extend(build_lldb.source_inputs(upstream))
-    archive = args.download_dir / f"llvm-project-{build_llvm.VERSION}.src.tar.xz"
-    if not args.llvm_source and not args.llvm_archive and archive.is_file():
-        paths.append(archive)
     python_files = []
     if python:
         prefix = Path(python["prefix"])
         python_files = [Path(python["executable"]), Path(python["stdlib"])]
-        python_files.extend(path for path in (prefix / "Python", prefix / "DLLs") if path.exists())
+        if python.get("python_library"):
+            python_files.append(Path(python["python_library"]))
+        if (prefix / "DLLs").is_dir():
+            python_files.append(prefix / "DLLs")
         python_files.extend(sorted(prefix.glob("python*.dll")))
         python_files.extend(sorted(Path(python["libdir"]).glob("libpython*.so*")))
     ignore = shutil.ignore_patterns("target", "tests", "__pycache__", "*.pyc", ".DS_Store")
@@ -273,9 +250,6 @@ def host_inputs(args, work, release, python):
                 "*.pyc",
             ),
         ),
-        "llvm": str(llvm),
-        "debugger": str(debugger),
-        "upstream": upstream_inputs,
         "files": release_build.file_inputs(paths, ignore),
         "environment": {
             key: os.environ.get(key)
@@ -304,9 +278,9 @@ def build(args, release):
     with build_lock(work / "build.lock"):
         if state.is_file():
             previous = json.loads(state.read_text(encoding="utf-8"))
-            if previous.get("inputs") == host_inputs(
-                args, work, release, previous.get("python")
-            ) and all((work / path).exists() for path in previous["outputs"]):
+            if previous.get("inputs") == host_inputs(args, release, previous.get("python")) and all(
+                (work / path).exists() for path in previous["outputs"]
+            ):
                 if previous["targets"] != args.release_targets:
                     write_target_metadata(work / "root", args, release, **previous["metadata"])
                     previous["targets"] = args.release_targets
@@ -320,7 +294,7 @@ def build(args, release):
         release_build.save_inputs(
             state,
             {
-                "inputs": host_inputs(args, work, release, python),
+                "inputs": host_inputs(args, release, python),
                 "outputs": outputs,
                 "metadata": metadata,
                 "targets": args.release_targets,
@@ -351,39 +325,18 @@ def build_locked(args, release, work, python):
         environment["MACOSX_DEPLOYMENT_TARGET"] = release["macos_host_minimum"]
     if windows:
         package_windows.host_environment(args, environment)
-    if args.llvm_source is None:
-        args.llvm_source, _ = package_llvm.prepare(
-            llvm_source_work(work, args.llvm_prefix), None, args.llvm_archive, args.download_dir
-        )
-    else:
-        args.llvm_source = args.llvm_source.resolve(strict=True)
     if args.llvm_prefix is None:
-        args.llvm_prefix = work / "llvm/installed"
-        release_build.script(
-            "build_llvm.py",
-            [
-                "--source",
-                args.llvm_source,
-                "--build-dir",
-                work / "llvm",
-                "--prefix",
-                args.llvm_prefix,
-                "--jobs",
-                args.jobs,
-                *(
-                    [
-                        "--cc",
-                        args.mingw_ucrt / "bin/clang.exe",
-                        "--cxx",
-                        args.mingw_ucrt / "bin/clang++.exe",
-                    ]
-                    if windows
-                    else []
-                ),
-            ],
-            environment,
+        args.llvm_prefix = prepare_support.prepare(args, "llvm")
+    if args.debugger_prefix is None:
+        args.debugger_prefix = prepare_support.prepare(args, "lldb")
+    args.llvm_prefix = args.llvm_prefix.resolve(strict=True)
+    args.debugger_prefix = args.debugger_prefix.resolve(strict=True)
+    expected_python = (args.debugger_prefix / "python-version.txt").read_text().strip()
+    if python["version"] != expected_python:
+        raise ValueError(
+            f"LLDB requires Python {expected_python}, found {python['version']}. "
+            f"Select a matching interpreter with --debugger-python."
         )
-    args.llvm_prefix = args.llvm_prefix.resolve()
     suffix = ".exe" if windows else ""
     if windows:
         environment["PATH"] = str(args.llvm_prefix / "bin") + os.pathsep + environment["PATH"]
@@ -394,37 +347,6 @@ def build_locked(args, release, work, python):
     ).strip()
     if actual_llvm != release["llvm"]:
         raise ValueError(f"release requires LLVM {release['llvm']}, found {actual_llvm}")
-    if args.debugger_prefix is None:
-        args.debugger_prefix = work / "lldb/installed"
-        release_build.script(
-            "build_lldb.py",
-            [
-                "--source",
-                args.llvm_source,
-                "--llvm-prefix",
-                args.llvm_prefix,
-                "--build-dir",
-                work / "lldb",
-                "--prefix",
-                args.debugger_prefix,
-                "--python",
-                args.debugger_python,
-                *(
-                    [
-                        "--cc",
-                        args.mingw_ucrt / "bin/clang.exe",
-                        "--cxx",
-                        args.mingw_ucrt / "bin/clang++.exe",
-                    ]
-                    if windows
-                    else []
-                ),
-                "--jobs",
-                args.jobs,
-            ],
-            environment,
-        )
-    args.debugger_prefix = args.debugger_prefix.resolve()
     environment["LLVM_SYS_221_PREFIX"] = str(args.llvm_prefix)
     flags = []
     if windows:
@@ -490,7 +412,7 @@ def build_locked(args, release, work, python):
         for command in commands:
             debugger_files[command.resolve()] = build_external_command.install(command, bin_root)
         if host_system != "Darwin":
-            package_llvm.stage_unwind_headers(bin_root, args.llvm_source)
+            package_llvm.stage_unwind_headers(bin_root, args.llvm_prefix)
         if host_system == "Windows":
             native = package_native.windows(
                 bin_root,
@@ -508,6 +430,7 @@ def build_locked(args, release, work, python):
                 args.llvm_prefix / "lib",
                 debugger_files,
                 architecture=apple_architecture(host["arch"]),
+                python_library=python["python_library"],
             )
         else:
             native = package_native.linux(
@@ -518,7 +441,9 @@ def build_locked(args, release, work, python):
                 debugger_files,
                 search_directories=debugger_search,
             )
-        package_licenses.collect_llvm(bin_root, args.llvm_source, args.host, native, python_license)
+        package_licenses.collect_llvm(
+            bin_root, args.llvm_prefix, args.debugger_prefix, args.host, native, python_license
+        )
         metadata = assemble_bin(bin_root, args, release, python_version, native)
         if windows:
             package_llvm.share_windows_aliases(bin_root, package_debugger.LLVM_TOOLS)

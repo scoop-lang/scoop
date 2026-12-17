@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -27,7 +28,7 @@ def obtain(destination, url, *, local=None, sha256=None):
             return destination
         staged = destination.with_name(filename + ".part")
         digest = hashlib.sha256() if sha256 is not None else None
-        print(f"Downloading {url}", flush=True)
+        print(f"Downloading {url}", file=sys.stderr, flush=True)
         try:
             with urllib.request.urlopen(url, timeout=60) as response, staged.open("wb") as output:
                 size = 0
