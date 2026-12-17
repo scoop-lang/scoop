@@ -1,6 +1,8 @@
 // Ryu owns shortest digit generation. Core owns the decimal/scientific spelling
 // and constructs exactly one String from an initialized, stable stack buffer.
 internal fun coreFloatToString(value: Float): String {
+    if (value.isNaN()) { return "NaN" }
+    if (value.isInfinite()) { return if (value < 0.0f) "-Infinity" else "Infinity" }
     var raw = (0uL, 0uL, 0uL, 0uL)
     var text = (0uL, 0uL, 0uL, 0uL)
     @Unsafe {
@@ -13,6 +15,8 @@ internal fun coreFloatToString(value: Float): String {
 }
 
 internal fun coreDoubleToString(value: Double): String {
+    if (value.isNaN()) { return "NaN" }
+    if (value.isInfinite()) { return if (value < 0.0) "-Infinity" else "Infinity" }
     var raw = (0uL, 0uL, 0uL, 0uL)
     var text = (0uL, 0uL, 0uL, 0uL)
     @Unsafe {
@@ -23,12 +27,6 @@ internal fun coreDoubleToString(value: Double): String {
         return coreStringCopyUtf8Unchecked(output, size)
     }
 }
-
-@GCLeaf @Extern(name = "f2s_buffered_n")
-private fun coreFloatShortest(value: Float, bytes: Ptr<Byte>): Int
-
-@GCLeaf @Extern(name = "d2s_buffered_n")
-private fun coreDoubleShortest(value: Double, bytes: Ptr<Byte>): Int
 
 // Input is Ryu's at-most-24-byte output. All loops have a fixed small bound;
 // output has 32 bytes, with no terminator required by String construction.

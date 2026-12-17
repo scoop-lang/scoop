@@ -1046,7 +1046,7 @@ System V 在 x87 非默认时通过目标 CRT 保存并重设环境。Win64 的 
 
 文本转换不依赖进程 locale。解析按声明精度正确舍入；非法输入和溢出返回 None，合法下溢仍返回相应浮点值。格式化遵守语言规定的可往返文本、特殊值与 signed zero 形式。
 
-Float／Double 的最短数字继续由 vendored Ryu 的 `f2s_buffered_n`／`d2s_buffered_n` 产生。普通 core 通过明确的 C ABI GCLeaf 声明调用，只传入 GC-free 标量与足够的栈缓冲；这些同步有界入口不分配、不握手、不回调、不保留指针。core 的普通有界格式 helper 处理小数／科学计数法阈值、至少一位小数、指数符号与零、NaN／Infinity 和负零，再用 typed StringCopy 一次分配并复制实际长度。String 不要求 NUL；旧 `scoop_rt_float_to_string`／`scoop_rt_double_to_string`、C 文本适配和分配包装退役。
+Wasm GC 的 Float／Double 最短数字由 core 以整数运算实现 Ryu，无需宿主数字转换。原生目标的最短数字继续由 vendored Ryu 的 `f2s_buffered_n`／`d2s_buffered_n` 产生。普通 core 通过明确的 C ABI GCLeaf 声明调用，只传入 GC-free 标量与足够的栈缓冲；这些同步有界入口不分配、不握手、不回调、不保留指针。core 的普通有界格式 helper 处理小数／科学计数法阈值、至少一位小数、指数符号与零、NaN／Infinity 和负零，再用 typed StringCopy 一次分配并复制实际长度。String 不要求 NUL；旧 `scoop_rt_float_to_string`／`scoop_rt_double_to_string`、C 文本适配和分配包装退役。
 
 JSON／CLI 保留各自完整 token 语法，随后复用 std 的普通 Scoop 十进制转换。有限十进制直接按 binary32／binary64 最近偶数舍入，合法 subnormal 和带符号零下溢成功，有限输入舍入为无穷则失败。解析不读取或修改 native locale，不调用 strtof_l／strtod_l 或 gdtoa，不需要 NUL 临时副本、平台锁或原生慢路径；普通 Scoop 的实际分配、异常和 GC 遵守既有规则。
 
