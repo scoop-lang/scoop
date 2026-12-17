@@ -3,7 +3,7 @@ use crate::{ArrayTypeId, TypeDescriptorRef, Value};
 /// A source range whose UTF-8 and byte bounds were established by core.
 /// Raw memory must remain stable across allocation; objects are relocated.
 #[derive(Debug, Clone, Copy)]
-pub enum StringCopySource {
+pub enum StringCopySource<A = ArrayTypeId> {
     Zeroed(Value),
     Utf8 {
         pointer: Value,
@@ -16,17 +16,17 @@ pub enum StringCopySource {
     },
     Bytes {
         array: Value,
-        array_type: ArrayTypeId,
+        array_type: A,
     },
     BytePrefix {
         array: Value,
-        array_type: ArrayTypeId,
+        array_type: A,
         length: Value,
     },
     String(Value),
 }
 
-impl StringCopySource {
+impl<A> StringCopySource<A> {
     pub fn operands(self) -> impl Iterator<Item = Value> {
         match self {
             Self::Zeroed(length) => [Some(length), None, None],
@@ -48,16 +48,16 @@ pub enum StringCopyTarget {
 
 /// Source bytes for a write into an existing managed byte array.
 #[derive(Debug, Clone, Copy)]
-pub enum ByteCopySource {
+pub enum ByteCopySource<A = ArrayTypeId> {
     String(Value),
     Prefix {
         array: Value,
-        array_type: ArrayTypeId,
+        array_type: A,
         length: Value,
     },
     Range {
         array: Value,
-        array_type: ArrayTypeId,
+        array_type: A,
         start: Value,
         length: Value,
         overlapping: bool,
@@ -68,7 +68,7 @@ pub enum ByteCopySource {
     },
 }
 
-impl ByteCopySource {
+impl<A> ByteCopySource<A> {
     pub fn operands(self) -> impl Iterator<Item = Value> {
         match self {
             Self::String(string) => [Some(string), None, None],

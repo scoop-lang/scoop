@@ -8,6 +8,7 @@ mod control;
 mod floating;
 mod integer;
 mod storage;
+mod strings;
 
 pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
     let module = cone.module();
@@ -125,6 +126,12 @@ impl<'a> Writer<'a> {
 
     fn instruction(&mut self, instruction: &I) -> Result<(), Error> {
         match *instruction {
+            I::StringByteLoad { out, string, index } => self.string_byte(out, string, index)?,
+            I::StringByteStore {
+                string,
+                index,
+                value,
+            } => self.write_byte(string, index, value)?,
             I::Wasm(ref operation) => self.operation(operation)?,
             I::Store { local, value } => self.store(local, value)?,
             I::CopyValue { out, value } => {
@@ -226,6 +233,20 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
+            Operation::Concat {
+                out,
+                owner,
+                ref parts,
+            } => self.concat(out, owner, parts)?,
+            Operation::Compare { out, a, b } => self.compare_strings(out, a, b)?,
+            Operation::Character { out, string, index } => self.character(out, string, index)?,
+            Operation::StringCopy { out, owner, source } => self.string_copy(out, owner, source)?,
+            Operation::ByteCopy {
+                source,
+                target,
+                start,
+                owner,
+            } => self.byte_copy(owner, target, start, source)?,
             Operation::Constant { out, id } => {
                 self.code.push(Fragment::Constant(id));
                 self.save(out);

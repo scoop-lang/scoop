@@ -77,6 +77,7 @@ pub enum Fragment {
     ArrayRead(TypeRef, u32),
     ArrayWrite(TypeRef, u32),
     ArrayCopy(TypeRef, u32),
+    LiteralCopy(TypeRef, Vec<u8>),
     StructGet(TypeRef, u32),
     StructSet(TypeRef, u32),
     Call(BodyRef),

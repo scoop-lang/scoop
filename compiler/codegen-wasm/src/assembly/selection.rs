@@ -129,7 +129,8 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
                     );
                     dispatch.request(view, slot, signature, &layouts, &mut queue)?;
                 }
-                Fragment::ArrayRead(owner, _)
+                Fragment::LiteralCopy(owner, _)
+                | Fragment::ArrayRead(owner, _)
                 | Fragment::ArrayWrite(owner, _)
                 | Fragment::ArrayCopy(owner, _)
                 | Fragment::Column(owner, _)

@@ -149,6 +149,30 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         });
         Ok(())
     }
+    fn emit_byte_copy(&mut self, write: strings::ByteWrite<Self::ArrayId>) {
+        self.emit(Operation::ByteCopy {
+            source: write.source,
+            target: write.target,
+            start: write.start,
+            owner: write.array_type,
+        });
+    }
+    fn emit_string_copy(
+        &mut self,
+        out: lir::TempId,
+        source: lir::StringCopySource<Self::ArrayId>,
+        result: &mir::Type,
+    ) {
+        let owner = self.target.projection.heap_id(self.module, result);
+        self.emit(Operation::StringCopy { out, source, owner });
+    }
+    fn emit_string_concat(&mut self, out: lir::TempId, parts: Vec<lir::StringConcatPart>) {
+        let owner = self
+            .target
+            .projection
+            .heap_id(self.module, &mir::Type::String);
+        self.emit(Operation::Concat { out, parts, owner });
+    }
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
         self.target.projection.ty(self.module, ty)
     }
@@ -299,7 +323,60 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         ty: &mir::Type,
         _destination: Option<mir::LocalId>,
     ) -> StorageResult<lir::Value> {
+        use mir::RuntimeFn as R;
         let target = match call.target {
+            mir::CallTarget::Direct(mir::Callee::Runtime(
+                op @ (R::StringConcat
+                | R::StringByteAt
+                | R::StringByteLength
+                | R::StringCharacterAtByte
+                | R::StringCompare),
+            )) => {
+                let args = call
+                    .args
+                    .iter()
+                    .map(|arg| self.lower_expr(arg))
+                    .collect::<StorageResult<Vec<_>>>()?;
+                let owner = self
+                    .target
+                    .projection
+                    .heap_id(self.module, &mir::Type::String);
+                let ty = self.value_type(ty);
+                let out = self.new_temp(ty);
+                match (op, args.as_slice()) {
+                    (R::StringConcat, [left, right]) => self.emit_string_concat(
+                        out,
+                        vec![
+                            lir::StringConcatPart::Value(*left),
+                            lir::StringConcatPart::Value(*right),
+                        ],
+                    ),
+                    (R::StringByteLength, [string]) => self.emit(Operation::StructGet {
+                        out,
+                        object: *string,
+                        field: Field { owner, index: 0 },
+                    }),
+                    (R::StringByteAt, [string, index]) => {
+                        self.push(lir::Instruction::StringByteLoad {
+                            out,
+                            string: *string,
+                            index: *index,
+                        })
+                    }
+                    (R::StringCharacterAtByte, [string, index]) => {
+                        self.emit(Operation::Character {
+                            out,
+                            string: *string,
+                            index: *index,
+                        })
+                    }
+                    (R::StringCompare, [a, b]) => {
+                        self.emit(Operation::Compare { out, a: *a, b: *b })
+                    }
+                    _ => return Err(Invalid("wrong String runtime signature")),
+                }
+                return Ok(lir::Value::Temp(out));
+            }
             mir::CallTarget::Direct(mir::Callee::Runtime(mir::RuntimeFn::PrepareThrowable {
                 ..
             })) => {

@@ -1,5 +1,6 @@
 //! Shared block walk. The representation owns the operands that need
 //! physical storage, ABI decisions or target-specific effects.
+use super::strings::ByteWrite;
 use super::*;
 
 pub(super) trait Operations<'a> {
@@ -10,6 +11,14 @@ pub(super) trait Operations<'a> {
         class: mir::ClassId,
         action: lir::ArrayAction<Self::ArrayId>,
     ) -> StorageResult<()>;
+    fn emit_byte_copy(&mut self, write: ByteWrite<Self::ArrayId>);
+    fn emit_string_copy(
+        &mut self,
+        out: lir::TempId,
+        source: lir::StringCopySource<Self::ArrayId>,
+        result: &mir::Type,
+    );
+    fn emit_string_concat(&mut self, out: lir::TempId, parts: Vec<lir::StringConcatPart>);
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType;
     fn pointer_storage(&mut self, ty: &mir::Type) -> StorageResult<lir::StorageLayout>;
     fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)>;
@@ -85,6 +94,61 @@ impl<'a> Operations<'a> for FunctionLowerer<'a> {
     ) -> StorageResult<()> {
         self.native_array(class, action);
         Ok(())
+    }
+    fn emit_byte_copy(&mut self, write: ByteWrite<Self::ArrayId>) {
+        let ByteWrite {
+            profile,
+            source,
+            target,
+            start,
+            array_type,
+        } = write;
+        self.emit_copy_count(&profile);
+        self.push(lir::Instruction::ByteCopy {
+            profile,
+            source,
+            target,
+            start,
+            array_type,
+        });
+    }
+    fn emit_string_copy(
+        &mut self,
+        out: lir::TempId,
+        source: lir::StringCopySource<Self::ArrayId>,
+        result: &mir::Type,
+    ) {
+        let target = match result {
+            mir::Type::String => {
+                lir::StringCopyTarget::String(self.target.type_descriptors.for_type(result))
+            }
+            mir::Type::Class(class) => lir::StringCopyTarget::Bytes(self.array_type_id(*class)),
+            _ => unreachable!("String byte copies produce a String or exact byte array"),
+        };
+
+        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
+        let overflow_message = self.trap_message("String copy size overflow");
+        self.push(lir::Instruction::StringCopy {
+            out,
+            source,
+            target,
+            overflow_message,
+            safepoint,
+            live: lir::StatepointLiveSet::default(),
+        });
+    }
+
+    fn emit_string_concat(&mut self, out: lir::TempId, parts: Vec<lir::StringConcatPart>) {
+        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
+        let overflow_message = self.trap_message("String size overflow");
+        self.push(lir::Instruction::StringConcat {
+            out,
+            parts,
+            overflow_message,
+            descriptor: self.target.type_descriptors.for_type(&mir::Type::String),
+            safepoint,
+            live: lir::StatepointLiveSet::default(),
+        });
     }
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
         self.value_type(ty)

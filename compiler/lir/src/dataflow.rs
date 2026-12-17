@@ -39,6 +39,30 @@ pub fn visit_instruction_uses(
 ) {
     match instruction {
         Instruction::Wasm(operation) => match operation {
+            wasm::Operation::StringCopy { source, .. } => source.operands().for_each(visit),
+            wasm::Operation::ByteCopy {
+                source,
+                target,
+                start,
+                ..
+            } => {
+                source.operands().for_each(&mut visit);
+                visit(*target);
+                visit(*start);
+            }
+            wasm::Operation::Concat { parts, .. } => parts
+                .iter()
+                .filter_map(StringConcatPart::value)
+                .for_each(visit),
+            wasm::Operation::Character {
+                string: a,
+                index: b,
+                ..
+            }
+            | wasm::Operation::Compare { a, b, .. } => {
+                visit(*a);
+                visit(*b);
+            }
             wasm::Operation::Array { action, .. } => {
                 use crate::ArrayAction as A;
                 match action {
@@ -329,6 +353,11 @@ pub fn call_uses(
 pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(ValueSlot)) {
     let out = match instruction {
         Instruction::Wasm(operation) => match operation {
+            wasm::Operation::ByteCopy { .. } => None,
+            wasm::Operation::StringCopy { out, .. }
+            | wasm::Operation::Concat { out, .. }
+            | wasm::Operation::Character { out, .. }
+            | wasm::Operation::Compare { out, .. } => Some(*out),
             wasm::Operation::Array { action, .. } => {
                 use crate::ArrayAction as A;
                 match action {

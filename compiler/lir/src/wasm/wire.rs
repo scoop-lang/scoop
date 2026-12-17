@@ -320,6 +320,12 @@ impl WireEncode for Fragment {
                 target.encode(e)?;
                 e.unsigned((*local).into())
             }
+            Self::LiteralCopy(ty, bytes) => {
+                e.array(3)?;
+                e.unsigned(19)?;
+                ty.encode(e)?;
+                e.bytes(bytes)
+            }
             Self::Constant(id) => {
                 e.array(2)?;
                 e.unsigned(18)?;
@@ -382,6 +388,7 @@ impl WireEncode for Fragment {
 impl WireDecode for Fragment {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
         Ok(match (d.array()?, d.unsigned()?) {
+            (3, 19) => Self::LiteralCopy(TypeRef::decode(d)?, d.owned_bytes()?),
             (2, 18) => Self::Constant(ConstantRef::decode(d)?),
             (2, 1) => Self::Bytes(d.owned_bytes()?),
             (2, 16) => Self::Throw(TypeRef::decode(d)?),

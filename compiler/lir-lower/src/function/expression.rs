@@ -182,6 +182,11 @@ where
                 target_type,
                 operand,
             } => self.lower_array_clone(ty, source_type, target_type, operand)?,
+            mir::ExprKind::StringConcat(parts) => self.lower_string_concat(parts)?,
+            mir::ExprKind::StringCopy(operation, site) => {
+                self.lower_string_copy(operation, ty, site.as_deref())?
+            }
+            mir::ExprKind::StringByte(operation) => self.lower_string_byte(operation)?,
             _ => self.target_expression(expr)?,
         })
     }
@@ -191,11 +196,6 @@ impl FunctionLowerer<'_> {
     pub(super) fn native_expression(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
         let ty = &expr.ty;
         Ok(match &expr.kind {
-            mir::ExprKind::StringConcat(parts) => self.lower_string_concat(parts)?,
-            mir::ExprKind::StringCopy(operation, site) => {
-                self.lower_string_copy(operation, ty, site.as_deref())?
-            }
-            mir::ExprKind::StringByte(operation) => self.lower_string_byte(operation)?,
             mir::ExprKind::MaybeUninit { wrapper, operation } => {
                 self.lower_maybe_uninit(*wrapper, operation, ty)?
             }

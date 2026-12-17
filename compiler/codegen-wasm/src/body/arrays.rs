@@ -10,7 +10,7 @@ impl Writer<'_> {
         Ok(local)
     }
 
-    fn owner(&self, value: Value) -> Result<HeapTypeId, Error> {
+    pub(super) fn owner(&self, value: Value) -> Result<HeapTypeId, Error> {
         let range = self
             .slots(value)
             .ok_or(Error::InvalidSignature("invalid array operand"))?;
@@ -34,7 +34,7 @@ impl Writer<'_> {
         )
     }
 
-    fn length(&mut self, id: HeapTypeId, array: Value) -> Result<(), Error> {
+    pub(super) fn length(&mut self, id: HeapTypeId, array: Value) -> Result<(), Error> {
         self.value(array)?;
         self.code
             .push(Fragment::StructGet(self.info.heap[id].exact.into(), 0));
@@ -48,7 +48,7 @@ impl Writer<'_> {
     }
 
     // Consume a Long count. All backing columns have the same element count.
-    fn new_array(&mut self, id: HeapTypeId, out: lir::TempId) -> Result<(), Error> {
+    pub(super) fn new_array(&mut self, id: HeapTypeId, out: lir::TempId) -> Result<(), Error> {
         let length = self.scratch(MemberType::I64)?;
         self.op(Op::LocalTee(length));
         self.op(Op::I64Const(if self.column_count(id)? == 0 {
@@ -64,7 +64,12 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn column(&mut self, id: HeapTypeId, array: Value, column: u32) -> Result<(), Error> {
+    pub(super) fn column(
+        &mut self,
+        id: HeapTypeId,
+        array: Value,
+        column: u32,
+    ) -> Result<(), Error> {
         self.value(array)?;
         self.code
             .push(Fragment::Column(self.info.heap[id].exact.into(), column));

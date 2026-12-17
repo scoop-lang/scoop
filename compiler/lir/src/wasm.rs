@@ -155,6 +155,32 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    StringCopy {
+        out: TempId,
+        source: crate::StringCopySource<HeapTypeId>,
+        owner: HeapTypeId,
+    },
+    ByteCopy {
+        source: crate::ByteCopySource<HeapTypeId>,
+        target: Value,
+        start: Value,
+        owner: HeapTypeId,
+    },
+    Concat {
+        out: TempId,
+        parts: Vec<crate::StringConcatPart>,
+        owner: HeapTypeId,
+    },
+    Character {
+        out: TempId,
+        string: Value,
+        index: Value,
+    },
+    Compare {
+        out: TempId,
+        a: Value,
+        b: Value,
+    },
     Constant {
         out: TempId,
         id: ConstantRef,

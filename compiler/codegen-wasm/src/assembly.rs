@@ -51,6 +51,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     }
     let mut declarations = enc::FunctionSection::new();
     let mut code = enc::CodeSection::new();
+    let mut data = enc::DataSection::new();
     for (&id, &(definition, member)) in &functions {
         let abi = &definition.callable.abi;
         let (params, results) = indices.signature(abi)?;
@@ -75,6 +76,17 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
                         enc::BlockType::Empty,
                         vec![enc::Catch::One { tag: 0, label: 0 }].into(),
                     ))
+                }
+                Fragment::LiteralCopy(ty, bytes) => {
+                    let segment = data.len();
+                    data.passive(bytes.iter().copied());
+                    let Some(&[(column, true)]) = indices.columns.get(ty).map(Vec::as_slice) else {
+                        return Err(Error::ConflictingHeapType(*ty));
+                    };
+                    body.instruction(&Op::ArrayInitData {
+                        array_type_index: column,
+                        array_data_index: segment,
+                    })
                 }
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
                 Fragment::ArrayNew(id, count) => {
@@ -152,7 +164,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         },
         &enc::ConstExpr::i32_const(1 << 16),
     );
-    let mut data = enc::DataSection::new();
+
     let start = if !constants.is_empty() {
         let function_index = declarations.len();
         let ty = function_base
