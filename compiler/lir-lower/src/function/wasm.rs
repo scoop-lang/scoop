@@ -118,6 +118,31 @@ impl FunctionLowerer<'_, Wasm<'_>> {
 }
 
 impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
+    type ArrayId = lir::wasm::HeapTypeId;
+    fn array_id(&self, id: mir::ClassId) -> Self::ArrayId {
+        self.target
+            .projection
+            .heap_id(self.module, &mir::Type::Class(id))
+    }
+    fn array(
+        &mut self,
+        class: mir::ClassId,
+        mut action: lir::ArrayAction<Self::ArrayId>,
+    ) -> StorageResult<()> {
+        if let lir::ArrayAction::Set {
+            field: Some(field), ..
+        } = &mut action
+        {
+            let (_, element) = mir::array_type(self.module, &mir::Type::Class(class))
+                .ok_or(Invalid("missing array element"))?;
+            *field = values::field_start(&self.value_type(element), *field as usize)?;
+        }
+        self.emit(Operation::Array {
+            owner: self.array_id(class),
+            action,
+        });
+        Ok(())
+    }
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
         self.target.projection.ty(self.module, ty)
     }

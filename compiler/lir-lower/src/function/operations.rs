@@ -3,6 +3,13 @@
 use super::*;
 
 pub(super) trait Operations<'a> {
+    type ArrayId;
+    fn array_id(&self, id: mir::ClassId) -> Self::ArrayId;
+    fn array(
+        &mut self,
+        class: mir::ClassId,
+        action: lir::ArrayAction<Self::ArrayId>,
+    ) -> StorageResult<()>;
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType;
     fn pointer_storage(&mut self, ty: &mir::Type) -> StorageResult<lir::StorageLayout>;
     fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)>;
@@ -67,6 +74,18 @@ where
 }
 
 impl<'a> Operations<'a> for FunctionLowerer<'a> {
+    type ArrayId = lir::ArrayTypeId;
+    fn array_id(&self, id: mir::ClassId) -> Self::ArrayId {
+        self.array_type_id(id)
+    }
+    fn array(
+        &mut self,
+        class: mir::ClassId,
+        action: lir::ArrayAction<Self::ArrayId>,
+    ) -> StorageResult<()> {
+        self.native_array(class, action);
+        Ok(())
+    }
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
         self.value_type(ty)
     }

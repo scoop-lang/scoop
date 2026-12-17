@@ -172,6 +172,35 @@ impl WireDecode for Callable {
     }
 }
 
+impl WireEncode for Column<TypeRef> {
+    fn encode(&self, e: &mut Encoder) -> Written {
+        match self {
+            Self::Byte => {
+                e.array(1)?;
+                e.unsigned(1)
+            }
+            Self::Short => {
+                e.array(1)?;
+                e.unsigned(2)
+            }
+            Self::Value(ty) => {
+                e.array(2)?;
+                e.unsigned(3)?;
+                ty.encode(e)
+            }
+        }
+    }
+}
+impl WireDecode for Column<TypeRef> {
+    fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
+        Ok(match (d.array()?, d.unsigned()?) {
+            (1, 1) => Self::Byte,
+            (1, 2) => Self::Short,
+            (2, 3) => Self::Value(MemberType::decode(d)?),
+            (_, tag) => return Err(unknown(d, tag)),
+        })
+    }
+}
 impl WireEncode for Interface {
     fn encode(&self, e: &mut Encoder) -> Written {
         e.array(4)?;
@@ -180,12 +209,16 @@ impl WireEncode for Interface {
             entry.encode(e)?;
         }
         table(e, &self.heap, |e, layout| {
-            e.array(3)?;
+            e.array(4)?;
             e.array(u64::from(layout.base.is_some()))?;
             if let Some(id) = layout.base {
                 id.encode(e)?;
             }
             sequence(e, &layout.fields)?;
+            e.array(u64::from(layout.columns.is_some()))?;
+            if let Some(columns) = &layout.columns {
+                sequence(e, columns)?;
+            }
             table(e, &layout.dispatch, |e, methods| sequence(e, methods))
         })?;
         table(e, &self.definitions, |e, def| {
@@ -211,17 +244,23 @@ impl WireDecode for Interface {
             tag => return Err(unknown(d, tag)),
         };
         let heap = read_table(d, |d| {
-            tuple(d, 3)?;
+            tuple(d, 4)?;
             let base = match d.array()? {
                 0 => None,
                 1 => Some(TypeRef::decode(d)?),
                 tag => return Err(unknown(d, tag)),
             };
             let fields = types(d)?;
+            let columns = match d.array()? {
+                0 => None,
+                1 => Some(d.decode_array(|d, _| Column::decode(d))?),
+                tag => return Err(unknown(d, tag)),
+            };
             let dispatch = read_table(d, |d| d.decode_array(|d, _| BodyRef::decode(d)))?;
             Ok(HeapLayout {
                 base,
                 fields,
+                columns,
                 dispatch,
             })
         })?;
@@ -286,6 +325,22 @@ impl WireEncode for Fragment {
                 e.unsigned(1)?;
                 e.bytes(bytes)
             }
+            Self::ArrayNew(id, i)
+            | Self::Column(id, i)
+            | Self::ArrayRead(id, i)
+            | Self::ArrayWrite(id, i)
+            | Self::ArrayCopy(id, i) => {
+                e.array(3)?;
+                e.unsigned(match self {
+                    Self::ArrayNew(..) => 11,
+                    Self::Column(..) => 12,
+                    Self::ArrayRead(..) => 13,
+                    Self::ArrayWrite(..) => 14,
+                    _ => 15,
+                })?;
+                id.encode(e)?;
+                e.unsigned((*i).into())
+            }
             Self::StructNew(id) => {
                 e.array(2)?;
                 e.unsigned(2)?;
@@ -315,6 +370,11 @@ impl WireDecode for Fragment {
         Ok(match (d.array()?, d.unsigned()?) {
             (2, 1) => Self::Bytes(d.owned_bytes()?),
             (2, 2) => Self::StructNew(TypeRef::decode(d)?),
+            (3, 11) => Self::ArrayNew(TypeRef::decode(d)?, d.u32()?),
+            (3, 12) => Self::Column(TypeRef::decode(d)?, d.u32()?),
+            (3, 13) => Self::ArrayRead(TypeRef::decode(d)?, d.u32()?),
+            (3, 14) => Self::ArrayWrite(TypeRef::decode(d)?, d.u32()?),
+            (3, 15) => Self::ArrayCopy(TypeRef::decode(d)?, d.u32()?),
             (3, 3) => Self::StructGet(TypeRef::decode(d)?, d.u32()?),
             (3, 4) => Self::StructSet(TypeRef::decode(d)?, d.u32()?),
             (2, 5) => Self::Call(BodyRef::decode(d)?),

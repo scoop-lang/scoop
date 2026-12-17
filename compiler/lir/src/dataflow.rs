@@ -39,6 +39,36 @@ pub fn visit_instruction_uses(
 ) {
     match instruction {
         Instruction::Wasm(operation) => match operation {
+            wasm::Operation::Array { action, .. } => {
+                use crate::ArrayAction as A;
+                match action {
+                    A::AllocDynamic { count, .. }
+                    | A::Clone { operand: count, .. }
+                    | A::Len { operand: count, .. } => visit(*count),
+                    A::Get { array, index, .. } => {
+                        visit(*array);
+                        visit(*index)
+                    }
+                    A::Set {
+                        array,
+                        index,
+                        value,
+                        ..
+                    } => {
+                        visit(*array);
+                        visit(*index);
+                        visit(*value)
+                    }
+                    A::Alloc { elements, .. } => elements.iter().copied().for_each(visit),
+                    A::Assembly { parts, .. } => {
+                        for part in parts {
+                            let (crate::ArrayAssemblyPart::CopyArray(v)
+                            | crate::ArrayAssemblyPart::Element(v)) = part;
+                            visit(*v)
+                        }
+                    }
+                }
+            }
             wasm::Operation::StructNew { .. } | wasm::Operation::Zero { .. } => {}
             wasm::Operation::Project { value, .. }
             | wasm::Operation::NicheTag { value, .. }
@@ -294,6 +324,18 @@ pub fn call_uses(
 pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(ValueSlot)) {
     let out = match instruction {
         Instruction::Wasm(operation) => match operation {
+            wasm::Operation::Array { action, .. } => {
+                use crate::ArrayAction as A;
+                match action {
+                    A::AllocDynamic { out, .. }
+                    | A::Clone { out, .. }
+                    | A::Len { out, .. }
+                    | A::Get { out, .. }
+                    | A::Alloc { out, .. }
+                    | A::Assembly { out, .. } => Some(*out),
+                    A::Set { .. } => None,
+                }
+            }
             wasm::Operation::Cast { out, .. }
             | wasm::Operation::IsInstance { out, .. }
             | wasm::Operation::InterfaceTable { out, .. }

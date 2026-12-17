@@ -51,6 +51,7 @@ pub fn prepare<'a>(
                 imported,
                 exact,
                 fields: vec![],
+                columns: None,
                 base: None,
                 dispatch: Default::default(),
             })
@@ -94,6 +95,12 @@ pub fn prepare<'a>(
                 fields.extend(components(&nullable(ty)).map_err(Invalid)?);
             }
             projection.fields.insert(id, indices);
+        } else if let Some((_, element)) = mir::array_type(module, &mir::Type::Class(id)) {
+            let owner = projection.heap_id(module, &mir::Type::Class(id));
+            let layout = &mut info.heap[owner];
+            layout.fields.push(Component::I64);
+            layout.columns =
+                Some(columns(&nullable(projection.ty(module, element))).map_err(Invalid)?);
         }
     }
     for (ty, layout) in info.heap.iter().filter(|(_, layout)| layout.imported) {
@@ -110,10 +117,11 @@ pub fn prepare<'a>(
             .get(&provider)
             .and_then(|view| view.heap.get(&exact.into()))
             .ok_or(LirLoweringError::MissingDependencyLayoutSelection { provider, exact })?;
-        if fields.fields.iter().copied().ne(info.heap[ty]
-            .fields
-            .iter()
-            .map(|&field| info.member_type(field)))
+        if fields.columns != info.member_columns(ty)
+            || fields.fields.iter().copied().ne(info.heap[ty]
+                .fields
+                .iter()
+                .map(|&field| info.member_type(field)))
         {
             return Err(Invalid("imported Wasm instance fields disagree with MIR").into());
         }

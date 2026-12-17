@@ -66,7 +66,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         for part in &member.code {
             match *part {
                 Fragment::Bytes(_) => {}
-                Fragment::StructNew(owner) => {
+                Fragment::StructNew(owner) | Fragment::ArrayNew(owner, _) => {
                     types.push(owner);
                     dispatch.allocate(owner, &layouts, &mut queue)?;
                 }
@@ -90,7 +90,11 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
                     );
                     dispatch.request(view, slot, signature, &layouts, &mut queue)?;
                 }
-                Fragment::Cast(owner)
+                Fragment::ArrayRead(owner, _)
+                | Fragment::ArrayWrite(owner, _)
+                | Fragment::ArrayCopy(owner, _)
+                | Fragment::Column(owner, _)
+                | Fragment::Cast(owner)
                 | Fragment::ClassIndex(owner)
                 | Fragment::Matches { target: owner, .. }
                 | Fragment::StructGet(owner, _)
@@ -122,7 +126,16 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         let fields = *layouts.get(&id).ok_or(Error::MissingHeapType(id))?;
         heap.insert(id, fields);
         types.extend(fields.base);
-        references(&mut types, fields.fields.iter());
+        references(
+            &mut types,
+            fields
+                .fields
+                .iter()
+                .chain(fields.columns.iter().flatten().filter_map(|col| match col {
+                    Column::Value(ty) => Some(ty),
+                    _ => None,
+                })),
+        );
     }
     dispatch.resolve_receivers(&functions)?;
     Ok(Selected {

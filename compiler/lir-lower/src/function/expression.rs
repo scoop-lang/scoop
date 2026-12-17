@@ -158,6 +158,30 @@ where
                 conversion,
                 operand,
             } => self.lower_integer_conversion(ty, conversion, operand)?,
+            mir::ExprKind::ArrayAllocate { array_type, count } => {
+                self.lower_array_allocate(ty, array_type, count)?
+            }
+            mir::ExprKind::ArrayLiteral {
+                array_type,
+                elements,
+            } => self.lower_array_literal(ty, array_type, elements)?,
+            mir::ExprKind::ArrayAssembly { array_type, parts } => {
+                self.lower_array_assembly(ty, array_type, parts)?
+            }
+            mir::ExprKind::ArrayGet {
+                array_type,
+                array,
+                index,
+            } => self.lower_array_get(ty, array_type, array, index)?,
+            mir::ExprKind::ArrayLen {
+                array_type,
+                operand,
+            } => self.lower_array_len(ty, array_type, operand)?,
+            mir::ExprKind::ArrayClone {
+                source_type,
+                target_type,
+                operand,
+            } => self.lower_array_clone(ty, source_type, target_type, operand)?,
             _ => self.target_expression(expr)?,
         })
     }
@@ -195,32 +219,6 @@ impl FunctionLowerer<'_> {
                 class,
                 index,
             } => self.lower_closure_capture(ty, closure, class, index)?,
-            // Every operation consumes the exact array application carried by
-            // MIR. The LIR value itself is just a managed pointer.
-            mir::ExprKind::ArrayAllocate { array_type, count } => {
-                self.lower_array_allocate(ty, array_type, count)?
-            }
-            mir::ExprKind::ArrayLiteral {
-                array_type,
-                elements,
-            } => self.lower_array_literal(ty, array_type, elements)?,
-            mir::ExprKind::ArrayAssembly { array_type, parts } => {
-                self.lower_array_assembly(ty, array_type, parts)?
-            }
-            mir::ExprKind::ArrayGet {
-                array_type,
-                array,
-                index,
-            } => self.lower_array_get(ty, array_type, array, index)?,
-            mir::ExprKind::ArrayLen {
-                array_type,
-                operand,
-            } => self.lower_array_len(ty, array_type, operand)?,
-            mir::ExprKind::ArrayClone {
-                source_type,
-                target_type,
-                operand,
-            } => self.lower_array_clone(ty, source_type, target_type, operand)?,
             mir::ExprKind::AtomicNew(initial) => self.lower_atomic_new(ty, initial)?,
             mir::ExprKind::Atomic(atomic) => self.lower_atomic_operation(atomic, ty)?,
             mir::ExprKind::GlobalRead(global) => self.lower_global_read(ty, *global),

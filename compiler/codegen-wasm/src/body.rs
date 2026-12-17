@@ -3,6 +3,7 @@ use enc::{Encode, Instruction as Op};
 use lir::{Instruction as I, LirType as Ty, Value};
 use std::ops::Range;
 
+mod arrays;
 mod control;
 mod floating;
 mod integer;
@@ -16,10 +17,11 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         imports: info.imports.clone(),
         ..Default::default()
     };
-    for (_, ty) in info.heap.iter().filter(|(_, ty)| !ty.imported) {
+    for (id, ty) in info.heap.iter().filter(|(_, ty)| !ty.imported) {
         let fields = ty.fields.iter().map(|&ty| info.member_type(ty)).collect();
         let layout = HeapLayout {
             fields,
+            columns: info.member_columns(id),
             base: ty.base.map(|id| info.heap[id].exact.into()),
             dispatch: ty.dispatch.clone(),
         };
@@ -221,6 +223,7 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
+            Operation::Array { owner, ref action } => self.array(owner, action)?,
             Operation::Cast {
                 out,
                 object,

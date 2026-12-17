@@ -63,15 +63,20 @@ impl Indices {
         let ty = self.heap(id)?;
         body.instruction(&Op::I32Const(ty as i32));
         for field in &layout.fields {
-            body.instruction(&match field {
-                MemberType::I32 => Op::I32Const(0),
-                MemberType::I64 => Op::I64Const(0),
-                MemberType::F32 => Op::F32Const(0.0f32.into()),
-                MemberType::F64 => Op::F64Const(0.0f64.into()),
-                MemberType::Ref(r) => Op::RefNull(enc::HeapType::Concrete(self.heap(r.heap)?)),
-            });
+            self.zero(body, *field)?;
         }
         Ok(body.instruction(&Op::StructNew(ty)))
+    }
+
+    pub(super) fn zero(&self, body: &mut enc::Function, field: MemberType) -> Result<(), Error> {
+        body.instruction(&match field {
+            MemberType::I32 => Op::I32Const(0),
+            MemberType::I64 => Op::I64Const(0),
+            MemberType::F32 => Op::F32Const(0.0f32.into()),
+            MemberType::F64 => Op::F64Const(0.0f64.into()),
+            MemberType::Ref(r) => Op::RefNull(enc::HeapType::Concrete(self.heap(r.heap)?)),
+        });
+        Ok(())
     }
 
     pub(super) fn matches<'b>(

@@ -41,6 +41,7 @@ pub struct HeapType {
     pub imported: bool,
     pub exact: PersistentExactTypeId,
     pub fields: Vec<Component>,
+    pub columns: Option<Vec<Column>>,
     pub base: Option<HeapTypeId>,
     pub dispatch: std::collections::BTreeMap<TypeRef, Vec<BodyRef>>,
 }
@@ -153,6 +154,10 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    Array {
+        owner: HeapTypeId,
+        action: crate::ArrayAction<HeapTypeId>,
+    },
     /// A cast narrows an already checked source reference. A test uses
     /// nominal identity, including views whose fields happen to coincide.
     Cast {
@@ -288,4 +293,41 @@ pub fn dump(module: &crate::Module<ModuleInfo>) -> String {
         }
     }
     out
+}
+
+/// Each column is a GC array of scalar values or traced references.
+/// A present, empty column list represents an array of zero-sized values.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum Column<H = HeapTypeId> {
+    Byte,
+    Short,
+    Value(Component<H>),
+}
+impl<H: Copy> Column<H> {
+    pub fn map<K>(self, f: impl FnOnce(H) -> K) -> Column<K> {
+        match self {
+            Self::Byte => Column::Byte,
+            Self::Short => Column::Short,
+            Self::Value(ty) => Column::Value(ty.map(f)),
+        }
+    }
+}
+pub fn columns(ty: &crate::LirType) -> Result<Vec<Column>, &'static str> {
+    use crate::LirType as T;
+    fn append(ty: &T, out: &mut Vec<Column>) -> Result<(), &'static str> {
+        match ty {
+            T::Aggregate(parts) => {
+                for part in parts {
+                    append(part, out)?
+                }
+            }
+            T::I1 | T::I8 => out.push(Column::Byte),
+            T::I16 => out.push(Column::Short),
+            _ => out.extend(components(ty)?.into_iter().map(Column::Value)),
+        }
+        Ok(())
+    }
+    let mut out = vec![];
+    append(ty, &mut out)?;
+    Ok(out)
 }

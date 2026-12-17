@@ -39,6 +39,7 @@ pub struct Definition {
 pub struct HeapLayout {
     pub base: Option<TypeRef>,
     pub fields: Vec<MemberType>,
+    pub columns: Option<Vec<Column<TypeRef>>>,
     /// The exact class or interface view followed by its resolved methods.
     pub dispatch: BTreeMap<TypeRef, Vec<BodyRef>>,
 }
@@ -55,6 +56,11 @@ pub struct Interface {
 pub enum Fragment {
     Bytes(Vec<u8>),
     StructNew(TypeRef),
+    ArrayNew(TypeRef, u32),
+    Column(TypeRef, u32),
+    ArrayRead(TypeRef, u32),
+    ArrayWrite(TypeRef, u32),
+    ArrayCopy(TypeRef, u32),
     StructGet(TypeRef, u32),
     StructSet(TypeRef, u32),
     Call(BodyRef),
@@ -105,6 +111,13 @@ impl<H: Copy> Component<H> {
 }
 
 impl ModuleInfo {
+    pub fn member_columns(&self, owner: HeapTypeId) -> Option<Vec<Column<TypeRef>>> {
+        self.heap[owner].columns.as_ref().map(|cols| {
+            cols.iter()
+                .map(|&c| c.map(|id| self.heap[id].exact.into()))
+                .collect()
+        })
+    }
     pub fn member_type(&self, ty: Component) -> MemberType {
         ty.map(|id| self.heap[id].exact.into())
     }

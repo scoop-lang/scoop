@@ -25,25 +25,6 @@ impl<'a> FunctionLowerer<'a> {
             mir::StatementKind::GlobalAssign { global, value } => {
                 self.lower_global_assign(*global, value)?;
             }
-            // The language-level bounds check has already run.
-            mir::StatementKind::ArraySet {
-                array_type,
-                array,
-                index,
-                field,
-                value,
-            } => {
-                let array = self.lower_expr(array)?;
-                let index = self.lower_expr(index)?;
-                let value = self.lower_expr(value)?;
-                self.push(lir::Instruction::ArraySet {
-                    array,
-                    index,
-                    field: *field,
-                    value,
-                    array_type: self.array_type_id(*array_type),
-                });
-            }
             // `obj.field = value`: MIR carries the flattened field
             // index; LIR fixes it to the class layout's byte offset.
             mir::StatementKind::FieldSet {
@@ -259,6 +240,27 @@ where
                     None => self.lower_expr(value)?,
                 };
                 self.store_value(*local, value);
+            }
+            // The language-level bounds check has already run.
+            mir::StatementKind::ArraySet {
+                array_type,
+                array,
+                index,
+                field,
+                value,
+            } => {
+                let array = self.lower_expr(array)?;
+                let index = self.lower_expr(index)?;
+                let value = self.lower_expr(value)?;
+                self.array(
+                    *array_type,
+                    lir::ArrayAction::Set {
+                        array,
+                        index,
+                        field: *field,
+                        value,
+                    },
+                )?;
             }
             _ => self.target_statement(statement)?,
         }

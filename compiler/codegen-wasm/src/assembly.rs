@@ -1,4 +1,5 @@
 use super::*;
+mod arrays;
 mod dispatch;
 mod hierarchy;
 mod selection;
@@ -23,7 +24,8 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         ));
     }
     let order = hierarchy::order(&heap)?;
-    let indices = Indices {
+    let mut indices = Indices {
+        columns: Default::default(),
         heap: numbered(order.iter().copied())?,
         functions: numbered(functions.keys().copied())?,
     };
@@ -33,6 +35,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         .iter()
         .map(|id| indices.subtype(heap[id]))
         .collect::<Result<Vec<_>, Error>>()?;
+    indices.arrays(&heap, &mut group)?;
     dispatch.types(&indices, &mut group)?;
     let function_base = index(group.len())?;
     if !group.is_empty() {
@@ -53,6 +56,15 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         for part in &member.code {
             match part {
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
+                Fragment::ArrayNew(id, count) => {
+                    indices.array_new(&mut body, *id, *count, heap[id])?
+                }
+                Fragment::Column(id, column) => {
+                    indices.column(&mut body, *id, *column, heap[id])?
+                }
+                Fragment::ArrayRead(id, n)
+                | Fragment::ArrayWrite(id, n)
+                | Fragment::ArrayCopy(id, n) => indices.access(&mut body, *id, *n, part)?,
                 Fragment::StructNew(id) => indices.construct(&mut body, *id, heap[id])?,
                 Fragment::ClassIndex(id) => body.instruction(&Op::StructGet {
                     struct_type_index: indices.heap(*id)?,
@@ -130,6 +142,7 @@ fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, E
 }
 
 struct Indices {
+    columns: BTreeMap<TypeRef, Vec<(u32, bool)>>,
     heap: BTreeMap<TypeRef, u32>,
     functions: BTreeMap<BodyRef, u32>,
 }

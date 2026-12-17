@@ -790,3 +790,41 @@ impl BasicBlock {
             .chain(self.terminator.safepoint())
     }
 }
+
+/// Array operands after source-order evaluation and bounds checks, before
+/// native allocation sites or engine storage projections are attached.
+#[derive(Debug)]
+pub enum ArrayAction<A> {
+    AllocDynamic {
+        out: TempId,
+        count: Value,
+    },
+    Alloc {
+        out: TempId,
+        elements: Vec<Value>,
+    },
+    Assembly {
+        out: TempId,
+        parts: Vec<ArrayAssemblyPart>,
+    },
+    Len {
+        out: TempId,
+        operand: Value,
+    },
+    Get {
+        out: TempId,
+        array: Value,
+        index: Value,
+    },
+    Set {
+        array: Value,
+        index: Value,
+        field: Option<u32>,
+        value: Value,
+    },
+    Clone {
+        out: TempId,
+        operand: Value,
+        source_type: A,
+    },
+}
