@@ -40,6 +40,7 @@ pub(super) fn layouts(
 
 pub(super) struct Selected<'a> {
     pub globals: BTreeMap<StaticRef, (&'a StaticLayout, &'a StaticImage)>,
+    pub pointers: Option<std::collections::BTreeSet<BodyRef>>,
     pub scratch: bool,
     pub dispatch: Dispatch,
     pub tag: Option<TypeRef>,
@@ -108,6 +109,7 @@ pub(super) fn select<'a>(
             }
         }
     }
+    let mut pointers = None;
     let mut scratch = false;
     let mut dispatch = Dispatch::default();
     let mut tag = None;
@@ -222,7 +224,22 @@ pub(super) fn select<'a>(
                 | Fragment::Matches { target: owner, .. }
                 | Fragment::StructGet(owner, _)
                 | Fragment::StructSet(owner, _) => types.push(owner),
-                Fragment::Call(callee) => {
+                Fragment::Indirect(ref abi) => {
+                    pointers.get_or_insert_with(std::collections::BTreeSet::new);
+                    references(
+                        &mut types,
+                        abi.parameters
+                            .iter()
+                            .chain([&abi.result])
+                            .flat_map(|v| &v.components),
+                    );
+                }
+                Fragment::FunctionAddress(callee) | Fragment::Call(callee) => {
+                    if matches!(part, Fragment::FunctionAddress(_)) {
+                        pointers
+                            .get_or_insert_with(std::collections::BTreeSet::new)
+                            .insert(callee);
+                    }
                     let expected = provider
                         .interface
                         .definitions
@@ -276,6 +293,7 @@ pub(super) fn select<'a>(
     }
     dispatch.resolve_receivers(&functions)?;
     Ok(Selected {
+        pointers,
         scratch,
         globals,
         heap,

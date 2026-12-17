@@ -215,6 +215,10 @@ impl Dispatch {
         .instruction(&Op::CallRef(method.ty))
     }
 
+    pub fn table_count(&self) -> Result<u32, Error> {
+        index(self.views.len())
+    }
+
     pub fn populate(
         &self,
         indices: &Indices,

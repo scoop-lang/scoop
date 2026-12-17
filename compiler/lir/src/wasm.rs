@@ -186,6 +186,10 @@ pub enum Operation {
         import: HostImport,
         arguments: Vec<Value>,
     },
+    FunctionAddress {
+        out: TempId,
+        target: PersistentCallableBodyId,
+    },
     StaticAddress {
         out: TempId,
         id: StaticRef,
@@ -329,6 +333,12 @@ pub enum Operation {
         object: Value,
         field: Field,
         value: Value,
+    },
+    Indirect {
+        out: Option<TempId>,
+        receiver: Value,
+        arguments: Vec<Value>,
+        signature: Box<CallAbi>,
     },
     Dispatch {
         out: Option<TempId>,

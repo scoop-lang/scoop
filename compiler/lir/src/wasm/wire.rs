@@ -359,6 +359,17 @@ impl WireEncode for Fragment {
                 })?;
                 id.encode(e)
             }
+            Self::FunctionAddress(id) => {
+                e.array(2)?;
+                e.unsigned(34)?;
+                id.encode(e)
+            }
+            Self::Indirect(signature) => {
+                e.array(3)?;
+                e.unsigned(35)?;
+                sequence(e, &signature.parameters)?;
+                signature.result.encode(e)
+            }
             Self::Dispatch {
                 view,
                 slot,
@@ -543,6 +554,11 @@ impl WireDecode for Fragment {
             (3, 15) => Self::ArrayCopy(TypeRef::decode(d)?, d.u32()?),
             (3, 3) => Self::StructGet(TypeRef::decode(d)?, d.u32()?),
             (3, 4) => Self::StructSet(TypeRef::decode(d)?, d.u32()?),
+            (2, 34) => Self::FunctionAddress(BodyRef::decode(d)?),
+            (3, 35) => Self::Indirect(Box::new(CallAbi {
+                parameters: d.decode_array(|d, _| ValuePlan::decode(d))?,
+                result: ValuePlan::decode(d)?,
+            })),
             (2, 5) => Self::Call(BodyRef::decode(d)?),
             (2, 6) => Self::Cast(TypeRef::decode(d)?),
             (2, 7) => Self::ClassIndex(TypeRef::decode(d)?),

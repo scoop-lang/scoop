@@ -21,6 +21,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     let mut selected = select(objects, &layouts, startup.roots())?;
     let gateway = startup.gateway(&mut selected)?;
     let Selected {
+        pointers,
         scratch,
         globals: storages,
         heap,
@@ -104,11 +105,32 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     )?;
 
     let scratch_global = globals.len();
+    let pointer_table = dispatch.table_count()?;
+    let addresses = pointers
+        .map(|set| {
+            set.into_iter()
+                .enumerate()
+                .map(|(n, id)| Ok((id, index(n + 1)?)))
+                .collect::<Result<BTreeMap<_, _>, Error>>()
+        })
+        .transpose()?;
+    let mut signatures = std::collections::HashMap::new();
+    let mut function_type = |abi: &CallAbi<TypeRef>| -> Result<u32, Error> {
+        use std::collections::hash_map::Entry;
+        Ok(match signatures.entry(indices.signature(abi)?) {
+            Entry::Occupied(t) => *t.get(),
+            Entry::Vacant(t) => {
+                let (params, results) = t.key();
+                types
+                    .ty()
+                    .function(params.iter().copied(), results.iter().copied());
+                *t.insert(host::reserve(&mut next_type)?)
+            }
+        })
+    };
     for &(definition, member) in functions.values() {
         let abi = &definition.callable.abi;
-        let (params, results) = indices.signature(abi)?;
-        types.ty().function(params, results);
-        declarations.function(host::reserve(&mut next_type)?);
+        declarations.function(function_type(abi)?);
         let mut body = enc::Function::new_with_locals_types(indices.types(&member.locals)?);
         for part in &member.code {
             match part {
@@ -182,6 +204,13 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
                     struct_type_index: indices.heap(*id)?,
                     field_index: field.checked_add(1).ok_or(Error::IndexOverflow)?,
                 }),
+                Fragment::FunctionAddress(id) => body.instruction(&Op::I32Const(
+                    addresses.as_ref().expect("selected address")[id] as i32,
+                )),
+                Fragment::Indirect(abi) => body.instruction(&Op::CallIndirect {
+                    type_index: function_type(abi)?,
+                    table_index: pointer_table,
+                }),
                 Fragment::Call(id) => body.instruction(&Op::Call(
                     *indices
                         .functions
@@ -193,8 +222,26 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
         code.function(&body);
     }
 
-    let (tables, elements) =
+    let (mut tables, mut elements) =
         dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
+    if let Some(addresses) = addresses {
+        let size = u64::from(index(addresses.len() + 1)?);
+        tables.table(enc::TableType {
+            element_type: enc::RefType::FUNCREF,
+            table64: false,
+            minimum: size,
+            maximum: Some(size),
+            shared: false,
+        });
+        let entries: Vec<_> = addresses.keys().map(|id| indices.functions[id]).collect();
+        if !entries.is_empty() {
+            elements.active(
+                Some(pointer_table),
+                &enc::ConstExpr::i32_const(1),
+                enc::Elements::Functions(entries.into()),
+            );
+        }
+    }
     let entry_index = if let Some(gateway) = gateway {
         let index = indices.function_index(declarations.len())?;
         types.ty().function([], [ValType::I32]);

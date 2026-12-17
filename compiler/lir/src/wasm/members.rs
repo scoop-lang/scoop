@@ -126,6 +126,8 @@ pub enum Fragment {
     LiteralCopy(TypeRef, Vec<u8>),
     StructGet(TypeRef, u32),
     StructSet(TypeRef, u32),
+    FunctionAddress(BodyRef),
+    Indirect(Box<CallAbi<TypeRef>>),
     Call(BodyRef),
     Cast(TypeRef),
     ClassIndex(TypeRef),

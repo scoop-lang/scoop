@@ -252,6 +252,19 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 self.emit(Operation::Constant { out, id });
                 Ok(lir::Value::Temp(out))
             }
+            mir::ExprKind::FunctionAddress { callback } => {
+                use mir::StaticCallbackTarget as Target;
+                let p = self.target.projection;
+                let target = match self.module.callback_bridges[*callback].target {
+                    Target::Local { source, .. } => p.bodies.get(&source),
+                    Target::External { source, .. } => p.external.get(&source),
+                }
+                .copied()
+                .ok_or(Invalid("missing static function definition"))?;
+                let out = self.new_temp(ty);
+                self.emit(Operation::FunctionAddress { out, target });
+                Ok(lir::Value::Temp(out))
+            }
             mir::ExprKind::GlobalAddress { global, .. } => self.static_address(*global),
             mir::ExprKind::GlobalRead(global)
                 if self.target.projection.linear_globals.contains(global) =>
@@ -525,7 +538,8 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
             mir::CallTarget::Direct(mir::Callee::External(id)) => {
                 self.target.projection.external[&id]
             }
-            mir::CallTarget::Virtual { .. }
+            mir::CallTarget::NativePointer { .. }
+            | mir::CallTarget::Virtual { .. }
             | mir::CallTarget::Interface { .. }
             | mir::CallTarget::Closure { .. }
             | mir::CallTarget::FunctionBridge { .. } => return self.dispatch_call(call, ty),

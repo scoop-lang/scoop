@@ -544,6 +544,31 @@ impl<'a> Writer<'a> {
                 }
                 self.save(out);
             }
+            Operation::FunctionAddress { out, target } => {
+                self.code.push(Fragment::FunctionAddress(target.into()));
+                self.save(out);
+            }
+            Operation::Indirect {
+                out,
+                receiver,
+                ref arguments,
+                ref signature,
+            } => {
+                if arguments.len() != signature.parameters.len() {
+                    return Err(Error::InvalidSignature("indirect call arity"));
+                }
+                for (&argument, plan) in arguments.iter().zip(&signature.parameters) {
+                    self.value(argument)?;
+                    self.convert(plan.conversion);
+                }
+                self.value(receiver)?;
+                self.code.push(Fragment::Indirect(Box::new(
+                    self.info.member_abi(signature),
+                )));
+                if let Some(out) = out {
+                    self.save(out);
+                }
+            }
             Operation::Dispatch {
                 out,
                 view,

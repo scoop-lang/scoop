@@ -104,7 +104,8 @@ pub fn visit_instruction_uses(
                 }
             }
             wasm::Operation::StaticSet { value, .. } => visit(*value),
-            wasm::Operation::StaticAddress { .. }
+            wasm::Operation::FunctionAddress { .. }
+            | wasm::Operation::StaticAddress { .. }
             | wasm::Operation::StaticGet { .. }
             | wasm::Operation::Enter { .. }
             | wasm::Operation::Cycle { .. }
@@ -127,7 +128,12 @@ pub fn visit_instruction_uses(
                 visit(*object);
                 visit(*value);
             }
-            wasm::Operation::Dispatch {
+            wasm::Operation::Indirect {
+                receiver,
+                arguments,
+                ..
+            }
+            | wasm::Operation::Dispatch {
                 receiver,
                 arguments,
                 ..
@@ -398,7 +404,8 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
                 }
             }
             wasm::Operation::StaticSet { .. } | wasm::Operation::Finish { .. } => None,
-            wasm::Operation::StaticAddress { out, .. }
+            wasm::Operation::FunctionAddress { out, .. }
+            | wasm::Operation::StaticAddress { out, .. }
             | wasm::Operation::StaticGet { out, .. }
             | wasm::Operation::Enter { out, .. }
             | wasm::Operation::Cycle { out, .. }
@@ -416,6 +423,7 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             wasm::Operation::AllocationOverflow => None,
             wasm::Operation::Host { out, .. }
             | wasm::Operation::Call { out, .. }
+            | wasm::Operation::Indirect { out, .. }
             | wasm::Operation::Dispatch { out, .. } => *out,
         },
         Instruction::UnboxValue { result, .. } => {
