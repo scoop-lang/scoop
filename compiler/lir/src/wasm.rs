@@ -57,15 +57,15 @@ pub enum Conversion {
 
 /// Physical component order and integer conversions of one logical value.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ValuePlan {
-    pub components: Vec<Component>,
+pub struct ValuePlan<H = HeapTypeId> {
+    pub components: Vec<Component<H>>,
     pub conversion: Conversion,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CallAbi {
-    pub parameters: Vec<ValuePlan>,
-    pub result: ValuePlan,
+pub struct CallAbi<H = HeapTypeId> {
+    pub parameters: Vec<ValuePlan<H>>,
+    pub result: ValuePlan<H>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -83,6 +83,8 @@ pub struct Execution {
 }
 
 pub struct ModuleInfo {
+    pub identity: std::collections::BTreeMap<PersistentCallableBodyId, BodyIdentity>,
+    pub imports: std::collections::BTreeMap<BodyRef, Callable>,
     pub target: GcTarget,
     pub heap: Arena<HeapType>,
 }
@@ -128,33 +130,9 @@ pub struct PlanningInput {
 
 pub type CallPlans = std::collections::BTreeMap<PersistentCallableBodyId, CallAbi>;
 
-/// Stable references replace per-Cone indices at emission. Most of a body
-/// consists of bytes that can be copied to the final module unchanged.
-pub type MemberType = Component<PersistentExactTypeId>;
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Fragment {
-    Bytes(Vec<u8>),
-    StructNew(PersistentExactTypeId),
-    StructGet(PersistentExactTypeId, u32),
-    StructSet(PersistentExactTypeId, u32),
-    Call(PersistentCallableBodyId),
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct FunctionMember {
-    pub parameters: Vec<MemberType>,
-    pub results: Vec<MemberType>,
-    pub locals: Vec<MemberType>,
-    pub code: Vec<Fragment>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Members {
-    pub target: TargetProfileId,
-    pub heap: std::collections::BTreeMap<PersistentExactTypeId, Vec<MemberType>>,
-    pub functions: std::collections::BTreeMap<PersistentCallableBodyId, FunctionMember>,
-}
+mod members;
+mod wire;
+pub use members::*;
 
 /// Flatten the already chosen representation. Heap references remain typed,
 /// even when the same representation occurs inside an aggregate.

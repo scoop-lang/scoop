@@ -1,0 +1,105 @@
+//! Stable cross-Cone type and callable references. A link member contains
+//! no MIR, local arena ids, native symbols or engine-specific module indices.
+use super::*;
+use scoop_identity::{
+    ConeIdentity, DecodedExactCallableSignature, DecodedPersistentId, OdrGroupId,
+};
+use std::collections::BTreeMap;
+
+pub type BodyRef = DecodedPersistentId<PersistentCallableBodyId>;
+pub type TypeRef = DecodedPersistentId<PersistentExactTypeId>;
+pub type MemberType = Component<TypeRef>;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Linkage {
+    Strong,
+    Odr(DecodedPersistentId<OdrGroupId>),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BodyIdentity {
+    pub linkage: Linkage,
+    pub source: DecodedExactCallableSignature,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Callable {
+    pub source: DecodedExactCallableSignature,
+    pub effect: crate::GcEffect,
+    pub abi: CallAbi<TypeRef>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Definition {
+    pub linkage: Linkage,
+    pub callable: Callable,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Interface {
+    pub heap: BTreeMap<TypeRef, Vec<MemberType>>,
+    pub definitions: BTreeMap<BodyRef, Definition>,
+    pub imports: BTreeMap<BodyRef, Callable>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Fragment {
+    Bytes(Vec<u8>),
+    StructNew(TypeRef),
+    StructGet(TypeRef, u32),
+    StructSet(TypeRef, u32),
+    Call(BodyRef),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FunctionMember {
+    pub locals: Vec<MemberType>,
+    pub code: Vec<Fragment>,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Code(pub BTreeMap<BodyRef, FunctionMember>);
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Members {
+    pub target: TargetProfileId,
+    pub cone: ConeIdentity,
+    pub interface: Interface,
+    pub code: Code,
+}
+
+impl<H: Copy> Component<H> {
+    pub fn map<K>(self, project: impl FnOnce(H) -> K) -> Component<K> {
+        match self {
+            Component::I32 => Component::I32,
+            Component::I64 => Component::I64,
+            Component::F32 => Component::F32,
+            Component::F64 => Component::F64,
+            Component::Ref(reference) => Component::Ref(HeapRef {
+                heap: project(reference.heap),
+                nullable: reference.nullable,
+            }),
+        }
+    }
+}
+
+impl ModuleInfo {
+    pub fn member_type(&self, ty: Component) -> MemberType {
+        ty.map(|id| self.heap[id].exact.into())
+    }
+
+    pub fn member_abi(&self, abi: &CallAbi) -> CallAbi<TypeRef> {
+        let project = |value: &ValuePlan| ValuePlan {
+            conversion: value.conversion,
+            components: value
+                .components
+                .iter()
+                .map(|&ty| self.member_type(ty))
+                .collect(),
+        };
+        CallAbi {
+            parameters: abi.parameters.iter().map(project).collect(),
+            result: project(&abi.result),
+        }
+    }
+}

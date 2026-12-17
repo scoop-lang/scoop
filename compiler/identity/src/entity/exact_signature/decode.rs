@@ -60,6 +60,20 @@ pub struct DecodedExactCallableSignature {
     result: DecodedPersistentId<PersistentExactTypeId>,
 }
 
+impl From<&ExactCallableSignature> for DecodedExactCallableSignature {
+    fn from(value: &ExactCallableSignature) -> Self {
+        Self {
+            effect: value.effect(),
+            receiver: match value.receiver() {
+                OptionalExactOwner::Absent => DecodedOptionalExactOwner::Absent,
+                OptionalExactOwner::Present(ty) => DecodedOptionalExactOwner::Present(ty.into()),
+            },
+            parameters: value.parameters().iter().copied().map(Into::into).collect(),
+            result: value.result().into(),
+        }
+    }
+}
+
 impl DecodedExactCallableSignature {
     pub fn parameter_count(&self) -> usize {
         self.parameters.len()

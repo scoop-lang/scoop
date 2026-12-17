@@ -1,4 +1,6 @@
 use super::*;
+mod selection;
+use selection::{Selected, select};
 
 use enc::{Instruction as Op, ValType};
 use std::collections::BTreeMap;
@@ -6,27 +8,10 @@ use std::collections::BTreeMap;
 /// Resolve selected definitions in persistent identity order. A relocation
 /// contributes its final LEB width to the newly encoded body and section.
 pub fn assemble(objects: &[Members], entry: BodyId) -> Result<Vec<u8>, Error> {
-    let mut heap = BTreeMap::new();
-    let mut functions = BTreeMap::new();
-    for object in objects {
-        if object.target != objects[0].target {
-            return Err(Error::TargetMismatch);
-        }
-        for (&exact, fields) in &object.heap {
-            if let Some(previous) = heap.insert(exact, fields)
-                && previous != fields
-            {
-                return Err(Error::ConflictingHeapType(exact));
-            }
-        }
-        for (&body, member) in &object.functions {
-            if functions.insert(body, member).is_some() {
-                return Err(Error::DuplicateFunction(body));
-            }
-        }
-    }
-    let main = functions.get(&entry).ok_or(Error::MissingFunction(entry))?;
-    if !main.parameters.is_empty() || main.results != [MemberType::I32] {
+    let entry = BodyRef::from(entry);
+    let Selected { heap, functions } = select(objects, entry)?;
+    let main = &functions[&entry].0.callable.abi;
+    if !main.parameters.is_empty() || main.result.components != [MemberType::I32] {
         return Err(Error::InvalidSignature(
             "scoop_main must take no arguments and return i32",
         ));
@@ -69,11 +54,17 @@ pub fn assemble(objects: &[Members], entry: BodyId) -> Result<Vec<u8>, Error> {
     let mut declarations = enc::FunctionSection::new();
     let mut code = enc::CodeSection::new();
     let function_base = index(heap.len())?;
-    for (&id, member) in &functions {
-        types.ty().function(
-            indices.types(&member.parameters)?,
-            indices.types(&member.results)?,
-        );
+    for (&id, &(definition, member)) in &functions {
+        let abi = &definition.callable.abi;
+        let parameters = abi
+            .parameters
+            .iter()
+            .flat_map(|value| value.components.iter())
+            .map(|&ty| indices.ty(ty))
+            .collect::<Result<Vec<_>, _>>()?;
+        types
+            .ty()
+            .function(parameters, indices.types(&abi.result.components)?);
         declarations.function(
             function_base
                 .checked_add(indices.functions[&id])
@@ -146,12 +137,12 @@ fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, E
 }
 
 struct Indices {
-    heap: BTreeMap<Exact, u32>,
-    functions: BTreeMap<BodyId, u32>,
+    heap: BTreeMap<TypeRef, u32>,
+    functions: BTreeMap<BodyRef, u32>,
 }
 
 impl Indices {
-    fn heap(&self, id: Exact) -> Result<u32, Error> {
+    fn heap(&self, id: TypeRef) -> Result<u32, Error> {
         self.heap
             .get(&id)
             .copied()

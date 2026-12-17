@@ -1,7 +1,7 @@
 //! WebAssembly GC signature planning, definition emission and final assembly.
 //! Only the assembler assigns module indices. This crate has no LLVM or MIR input.
 
-use scoop_identity::{PersistentCallableBodyId as BodyId, PersistentExactTypeId as Exact};
+use scoop_identity::PersistentCallableBodyId as BodyId;
 use scoop_lir::{self as lir, wasm::*};
 use wasm_encoder as enc;
 
@@ -15,10 +15,11 @@ pub use body::emit;
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum Error {
-    MissingHeapType(Exact),
-    MissingFunction(BodyId),
-    DuplicateFunction(BodyId),
-    ConflictingHeapType(Exact),
+    MissingHeapType(TypeRef),
+    MissingFunction(BodyRef),
+    DuplicateFunction(BodyRef),
+    ConflictingHeapType(TypeRef),
+    ConflictingSignature(BodyRef),
     TargetMismatch,
     IndexOverflow,
     InvalidSignature(&'static str),

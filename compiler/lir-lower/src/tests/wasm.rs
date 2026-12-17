@@ -118,7 +118,7 @@ fn typed_counter_uses_engine_fields_and_a_linear_alias() {
     );
     assert_eq!(entry.execution.frame_size, 16);
     let members = codegen::emit(&output).unwrap();
-    let root = &members.functions[&entry_id];
+    let root = &members.code.0[&entry_id.into()];
     assert!(
         root.code
             .iter()
@@ -135,9 +135,18 @@ fn typed_counter_uses_engine_fields_and_a_linear_alias() {
             }
         })
         .unwrap();
-    let get = &members.functions[&callee];
-    assert!(matches!(get.parameters.as_slice(),[MemberType::Ref(r)] if !r.nullable));
-    assert_eq!(get.results, [MemberType::I64]);
+    let get = &members.code.0[&callee];
+    assert!(
+        matches!(members.interface.definitions[&callee].callable.abi.parameters[0].components.as_slice(),[MemberType::Ref(r)] if !r.nullable)
+    );
+    assert_eq!(
+        members.interface.definitions[&callee]
+            .callable
+            .abi
+            .result
+            .components,
+        [MemberType::I64]
+    );
     assert!(
         get.code
             .iter()

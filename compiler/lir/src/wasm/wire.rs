@@ -1,0 +1,282 @@
+//! Canonical transport for the Wasm layout section and relocatable code.
+//! References keep their declared identity kind through decoding.
+use super::*;
+use crate::GcEffect;
+use scoop_identity::{DecodedExactCallableSignature, DecodedPersistentId};
+use scoop_wire::{
+    Decoder, Encoder, WireDecode, WireEncode, WireError, WireErrorKind, cbor::EncodeError,
+};
+use std::collections::BTreeMap;
+
+type Written = Result<(), EncodeError>;
+
+fn error(d: &Decoder<'_>, kind: WireErrorKind) -> WireError {
+    WireError::new(kind, d.path().clone(), Some(d.position()))
+}
+
+fn tuple(d: &mut Decoder<'_>, expected: u64) -> Result<(), WireError> {
+    let actual = d.array()?;
+    if actual != expected {
+        return Err(error(d, WireErrorKind::InvalidLength { expected, actual }));
+    }
+    Ok(())
+}
+
+fn unknown(d: &Decoder<'_>, tag: u64) -> WireError {
+    error(d, WireErrorKind::UnknownTag { tag })
+}
+
+fn sequence<T: WireEncode>(e: &mut Encoder, items: &[T]) -> Written {
+    e.array(items.len() as u64)?;
+    for value in items {
+        value.encode(e)?;
+    }
+    Ok(())
+}
+
+fn table<K: WireEncode, V>(
+    e: &mut Encoder,
+    entries: &BTreeMap<K, V>,
+    write: impl Fn(&mut Encoder, &V) -> Written,
+) -> Written {
+    e.array(entries.len() as u64)?;
+    for (key, value) in entries {
+        e.array(2)?;
+        key.encode(e)?;
+        write(e, value)?;
+    }
+    Ok(())
+}
+
+fn read_table<K: WireDecode + Ord, V>(
+    d: &mut Decoder<'_>,
+    read: impl Fn(&mut Decoder<'_>) -> Result<V, WireError>,
+) -> Result<BTreeMap<K, V>, WireError> {
+    let mut result = BTreeMap::new();
+    for index in 0..d.array()? {
+        d.index(index, |d| {
+            tuple(d, 2)?;
+            let key = K::decode(d)?;
+            if let Some((previous, _)) = result.last_key_value()
+                && previous >= &key
+            {
+                return Err(error(d, WireErrorKind::NonCanonicalCbor));
+            }
+            result.insert(key, read(d)?);
+            Ok(())
+        })?;
+    }
+    Ok(result)
+}
+
+impl WireEncode for MemberType {
+    fn encode(&self, e: &mut Encoder) -> Written {
+        let tag = match self {
+            Self::I32 => 1,
+            Self::I64 => 2,
+            Self::F32 => 3,
+            Self::F64 => 4,
+            Self::Ref(r) => {
+                e.array(2)?;
+                e.unsigned(if r.nullable { 6 } else { 5 })?;
+                return r.heap.encode(e);
+            }
+        };
+        e.array(1)?;
+        e.unsigned(tag)
+    }
+}
+
+impl WireDecode for MemberType {
+    fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
+        let length = d.array()?;
+        Ok(match (length, d.unsigned()?) {
+            (1, 1) => Self::I32,
+            (1, 2) => Self::I64,
+            (1, 3) => Self::F32,
+            (1, 4) => Self::F64,
+            (2, tag @ (5 | 6)) => Self::Ref(HeapRef {
+                heap: TypeRef::decode(d)?,
+                nullable: tag == 6,
+            }),
+            (_, tag) => return Err(unknown(d, tag)),
+        })
+    }
+}
+
+fn types(d: &mut Decoder<'_>) -> Result<Vec<MemberType>, WireError> {
+    d.decode_array(|d, _| MemberType::decode(d))
+}
+
+impl WireEncode for ValuePlan<TypeRef> {
+    fn encode(&self, e: &mut Encoder) -> Written {
+        e.array(2)?;
+        e.unsigned(match self.conversion {
+            Conversion::Identity => 0,
+            Conversion::SignExtend8 => 1,
+            Conversion::SignExtend16 => 2,
+            Conversion::ZeroExtend8 => 3,
+            Conversion::ZeroExtend16 => 4,
+        })?;
+        sequence(e, &self.components)
+    }
+}
+
+impl WireDecode for ValuePlan<TypeRef> {
+    fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
+        tuple(d, 2)?;
+        let conversion = match d.unsigned()? {
+            0 => Conversion::Identity,
+            1 => Conversion::SignExtend8,
+            2 => Conversion::SignExtend16,
+            3 => Conversion::ZeroExtend8,
+            4 => Conversion::ZeroExtend16,
+            tag => return Err(unknown(d, tag)),
+        };
+        Ok(Self {
+            components: types(d)?,
+            conversion,
+        })
+    }
+}
+
+impl WireEncode for Callable {
+    fn encode(&self, e: &mut Encoder) -> Written {
+        e.array(4)?;
+        self.source.encode(e)?;
+        e.unsigned(match self.effect {
+            GcEffect::Managed => 1,
+            GcEffect::NoGc => 2,
+        })?;
+        sequence(e, &self.abi.parameters)?;
+        self.abi.result.encode(e)
+    }
+}
+
+impl WireDecode for Callable {
+    fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
+        tuple(d, 4)?;
+        let source = DecodedExactCallableSignature::decode(d)?;
+        let effect = match d.unsigned()? {
+            1 => GcEffect::Managed,
+            2 => GcEffect::NoGc,
+            tag => return Err(unknown(d, tag)),
+        };
+        let parameters = d.decode_array(|d, _| ValuePlan::decode(d))?;
+        let result = ValuePlan::decode(d)?;
+        Ok(Self {
+            source,
+            effect,
+            abi: CallAbi { parameters, result },
+        })
+    }
+}
+
+impl WireEncode for Interface {
+    fn encode(&self, e: &mut Encoder) -> Written {
+        e.array(3)?;
+        table(e, &self.heap, |e, fields| sequence(e, fields))?;
+        table(e, &self.definitions, |e, def| {
+            match def.linkage {
+                Linkage::Strong => e.array(1)?,
+                Linkage::Odr(group) => {
+                    e.array(2)?;
+                    group.encode(e)?;
+                }
+            }
+            def.callable.encode(e)
+        })?;
+        table(e, &self.imports, |e, callable| callable.encode(e))
+    }
+}
+
+impl WireDecode for Interface {
+    fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
+        tuple(d, 3)?;
+        let heap = read_table(d, types)?;
+        let definitions = read_table(d, |d| {
+            let linkage = match d.array()? {
+                1 => Linkage::Strong,
+                2 => Linkage::Odr(DecodedPersistentId::decode(d)?),
+                tag => return Err(unknown(d, tag)),
+            };
+            Ok(Definition {
+                linkage,
+                callable: Callable::decode(d)?,
+            })
+        })?;
+        let imports = read_table(d, Callable::decode)?;
+        Ok(Self {
+            heap,
+            definitions,
+            imports,
+        })
+    }
+}
+
+impl WireEncode for Fragment {
+    fn encode(&self, e: &mut Encoder) -> Written {
+        match self {
+            Self::Bytes(bytes) => {
+                e.array(2)?;
+                e.unsigned(1)?;
+                e.bytes(bytes)
+            }
+            Self::StructNew(id) => {
+                e.array(2)?;
+                e.unsigned(2)?;
+                id.encode(e)
+            }
+            Self::StructGet(id, index) | Self::StructSet(id, index) => {
+                e.array(3)?;
+                e.unsigned(if matches!(self, Self::StructGet(..)) {
+                    3
+                } else {
+                    4
+                })?;
+                id.encode(e)?;
+                e.unsigned((*index).into())
+            }
+            Self::Call(id) => {
+                e.array(2)?;
+                e.unsigned(5)?;
+                id.encode(e)
+            }
+        }
+    }
+}
+
+impl WireDecode for Fragment {
+    fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
+        Ok(match (d.array()?, d.unsigned()?) {
+            (2, 1) => Self::Bytes(d.owned_bytes()?),
+            (2, 2) => Self::StructNew(TypeRef::decode(d)?),
+            (3, 3) => Self::StructGet(TypeRef::decode(d)?, d.u32()?),
+            (3, 4) => Self::StructSet(TypeRef::decode(d)?, d.u32()?),
+            (2, 5) => Self::Call(BodyRef::decode(d)?),
+            (_, tag) => return Err(unknown(d, tag)),
+        })
+    }
+}
+
+impl WireEncode for Code {
+    fn encode(&self, e: &mut Encoder) -> Written {
+        table(e, &self.0, |e, function| {
+            e.array(2)?;
+            sequence(e, &function.locals)?;
+            sequence(e, &function.code)
+        })
+    }
+}
+
+impl WireDecode for Code {
+    fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
+        read_table(d, |d| {
+            tuple(d, 2)?;
+            let locals = types(d)?;
+            let code = d.decode_array(|d, _| Fragment::decode(d))?;
+            Ok(FunctionMember { locals, code })
+        })
+        .map(Self)
+    }
+}

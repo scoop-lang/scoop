@@ -10,44 +10,53 @@ mod storage;
 pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
     let module = cone.module();
     let info = &module.target;
-    let mut output = Members {
-        target: info.target.id,
-        heap: Default::default(),
-        functions: Default::default(),
+    let mut interface = Interface {
+        imports: info.imports.clone(),
+        ..Default::default()
     };
     for (_, ty) in info.heap.iter() {
-        let fields = ty.fields.iter().map(|&ty| member_type(info, ty)).collect();
-        if output.heap.insert(ty.exact, fields).is_some() {
-            return Err(Error::ConflictingHeapType(ty.exact));
+        let fields = ty.fields.iter().map(|&ty| info.member_type(ty)).collect();
+        if interface.heap.insert(ty.exact.into(), fields).is_some() {
+            return Err(Error::ConflictingHeapType(ty.exact.into()));
         }
     }
     for function in &module.functions {
         let body = function.execution.body;
-        if output
-            .functions
-            .insert(body, Writer::emit(info, function)?)
+        let identity = &info.identity[&body];
+        let callable = Callable {
+            source: identity.source.clone(),
+            effect: function.gc_effect,
+            abi: info.member_abi(&function.execution.signature),
+        };
+        let definition = Definition {
+            linkage: identity.linkage,
+            callable,
+        };
+        if interface
+            .definitions
+            .insert(body.into(), definition)
             .is_some()
         {
-            return Err(Error::DuplicateFunction(body));
+            return Err(Error::DuplicateFunction(body.into()));
         }
     }
-    Ok(output)
-}
-
-fn member_type(info: &ModuleInfo, ty: Component) -> MemberType {
-    match ty {
-        Component::I32 => MemberType::I32,
-        Component::I64 => MemberType::I64,
-        Component::F32 => MemberType::F32,
-        Component::F64 => MemberType::F64,
-        Component::Ref(r) => MemberType::Ref(HeapRef {
-            heap: info.heap[r.heap].exact,
-            nullable: r.nullable,
-        }),
+    let mut code = Code::default();
+    for function in &module.functions {
+        code.0.insert(
+            function.execution.body.into(),
+            Writer::emit(info, function, &interface)?,
+        );
     }
+    Ok(Members {
+        target: info.target.id,
+        cone: module.cone,
+        interface,
+        code,
+    })
 }
 
 struct Writer<'a> {
+    interface: &'a Interface,
     info: &'a ModuleInfo,
     function: &'a lir::Function<Execution>,
     code: Vec<Fragment>,
@@ -62,8 +71,10 @@ impl<'a> Writer<'a> {
     fn emit(
         info: &'a ModuleInfo,
         f: &'a lir::Function<Execution>,
+        interface: &'a Interface,
     ) -> Result<FunctionMember, Error> {
         let mut writer = Self {
+            interface,
             info,
             function: f,
             code: vec![],
@@ -85,15 +96,6 @@ impl<'a> Writer<'a> {
             }
         }
         Ok(FunctionMember {
-            parameters: writer.types,
-            results: f
-                .execution
-                .signature
-                .result
-                .components
-                .iter()
-                .map(|&ty| member_type(info, ty))
-                .collect(),
             locals,
             code: writer.code,
         })
@@ -187,13 +189,13 @@ impl<'a> Writer<'a> {
         match *op {
             Operation::StructNew { out, heap } => {
                 self.code
-                    .push(Fragment::StructNew(self.info.heap[heap].exact));
+                    .push(Fragment::StructNew(self.info.heap[heap].exact.into()));
                 self.save(out);
             }
             Operation::StructGet { out, object, field } => {
                 self.value(object)?;
                 self.code.push(Fragment::StructGet(
-                    self.info.heap[field.owner].exact,
+                    self.info.heap[field.owner].exact.into(),
                     field.index,
                 ));
                 self.save(out);
@@ -206,7 +208,7 @@ impl<'a> Writer<'a> {
                 self.value(object)?;
                 self.value(value)?;
                 self.code.push(Fragment::StructSet(
-                    self.info.heap[field.owner].exact,
+                    self.info.heap[field.owner].exact.into(),
                     field.index,
                 ));
             }
@@ -215,10 +217,22 @@ impl<'a> Writer<'a> {
                 target,
                 ref arguments,
             } => {
-                for &argument in arguments {
-                    self.value(argument)?;
+                let key = BodyRef::from(target);
+                let callable = self
+                    .interface
+                    .definitions
+                    .get(&key)
+                    .map(|d| &d.callable)
+                    .or_else(|| self.interface.imports.get(&key))
+                    .ok_or(Error::MissingFunction(key))?;
+                if arguments.len() != callable.abi.parameters.len() {
+                    return Err(Error::InvalidSignature("logical call arity"));
                 }
-                self.code.push(Fragment::Call(target));
+                for (&value, plan) in arguments.iter().zip(&callable.abi.parameters) {
+                    self.value(value)?;
+                    self.convert(plan.conversion);
+                }
+                self.code.push(Fragment::Call(key));
                 if let Some(out) = out {
                     self.save(out);
                 }

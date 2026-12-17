@@ -21,6 +21,8 @@ pub fn prepare(input: &mir::ConeMirInput, target: GcTarget) -> StorageResult<Pre
     let module = input.module();
     let roots = IdentityRoots::new(input);
     let mut info = ModuleInfo {
+        identity: Default::default(),
+        imports: Default::default(),
         target,
         heap: Arena::new(),
     };
@@ -67,6 +69,25 @@ pub fn prepare(input: &mir::ConeMirInput, target: GcTarget) -> StorageResult<Pre
         let owner = lowering::definition_owner(root.subject());
         let body = BodyId::from_key(&owner.body_key()).expect("validated callable identity");
         projection.bodies.insert(id, body);
+        let linkage = match owner {
+            scoop_identity::CallableDefinitionOwner::Strong(_) => Linkage::Strong,
+            scoop_identity::CallableDefinitionOwner::Odr(member) => {
+                Linkage::Odr(member.group().into())
+            }
+        };
+        let source = module
+            .meta
+            .callable_signatures
+            .get(root.subject())
+            .ok_or(Invalid("missing source callable signature"))?
+            .signature();
+        info.identity.insert(
+            body,
+            BodyIdentity {
+                linkage,
+                source: source.into(),
+            },
+        );
         let function = &module.functions[id];
         let mut shape = |ty: &mir::Type| {
             let shape = value_shape(module, ty);

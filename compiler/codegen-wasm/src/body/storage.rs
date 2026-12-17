@@ -29,7 +29,7 @@ impl<'a> Writer<'a> {
     fn components(&mut self, parts: &[Component]) -> Result<Range<u32>, Error> {
         let start = index(self.types.len())?;
         self.types
-            .extend(parts.iter().map(|&ty| member_type(self.info, ty)));
+            .extend(parts.iter().map(|&ty| self.info.member_type(ty)));
         Ok(start..index(self.types.len())?)
     }
 
