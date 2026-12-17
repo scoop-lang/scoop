@@ -10,7 +10,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 [scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头及许可。示例阅读器及其离线材料由独立的可执行 Cone `scoop:scoop-example` 提供，通过 `scoop install` 安装。目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
+发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
 标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`。两步都成功后，稳定版本和预发布版本均更新根目录的 `latest.toml`。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
 
@@ -20,7 +20,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 原生依赖需要重新配置时，若同一 CMake 构建目录改用另一份源码，构建脚本应使用新源码和本次配置选项重新生成构建文件。
 
-鸿蒙的 target 归档由 macOS ARM64 作业生产一次，包含 runtime、core、test 和随附 native SDK，所有已登记宿主共用。宿主包提供对应的 `scoop-hmos` 和 LLVM。
+鸿蒙的 target 归档由 macOS ARM64 作业生产一次，包含 runtime、core、test 和随附 native SDK，所有已登记宿主共用。各宿主使用自己的 LLVM 交叉编译。安装目标资源与安装工程工具相互独立。
 
 HMOS 目标包内的 SDK 放在 `lib/<target>/native/`，只带 OHOS 公共 / ARM64 头、ARM64 系统链接库、CRT、compiler-rt builtins、OHOS libc++ 头与 C++ / ABI / unwind 目标库，并包含 SDK 与 LLVM 许可。它不包含 SDK Clang、CMake、Ninja、ArkTS、Node、JRE 或 HDC 等宿主程序；那些工具由应用开发环境提供。资源准备从维护者指定的 native SDK 复制这些 ARM64 资源及原始 SDK 清单，后续应用无需指定 `--native-sysroot` 即可使用安装布局。不同目录的安装必须能够消费同一份预编译 base 和目标资源。
 
@@ -1193,15 +1193,9 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 
 `scoop bundle` 是上述外部命令，实际安装于 `libexec/scoop/commands/scoop-bundle`，负责已链接应用的资源、动态运行依赖、平台包与签名；其[设计](../scoop-bundle/DESIGN.md)首期覆盖 app、deb、rpm、AppImage、NSIS、MSI，Flatpak/MSIX 后置。Windows 安装器的快捷方式使用显式配置的 bundle 图标，缺省时沿主程序的默认图标，不因此重写 PE 资源。项目模式分别按显式参数、驱动传入的环境变量、命令所在安装根选择驱动与 sysroot。项目模式通过配套 PM 的 `pm members --json` 协议选择成员，调用一次 `scoop build --result-json`。这个配套工具选项让 build 保持常规 human stderr，依赖下载、编译进度、诊断和构建摘要实时显示，同时将每个根的 JSON 成功记录单独写入 stdout。它与显式 `--message-format` 互斥。bundle 直接继承构建的 stderr，仅在构建成功退出并取得所选可执行程序的记录后打包。bundle 自身的 stdout 只写打包结果，已有程序模式无需调用 PM 或构建。build 的 JSON 成功记录增加实际 canonical `target`，与 `output`、root coordinate、profile 一起供外部工具消费，不要求打开 `.slib` 推导安装信息。成员 JSON 使用 `scoop-protocol` 中的 `PackageMembersV1` 和 `PACKAGE_PROTOCOL_VERSION`，包含工具 metadata。bundle 不改变编译请求和产物格式。
 
-macOS 外部命令 `scoop ios new` 创建带 Swift UIKit 宿主的 native-app Cone。应用的 AppDelegate 通过 ScoopApp C 模块调用启动入口，生成的 Swift 场景代理按应用提供的事件处理类型转发 UIKit 回调。`scoop ios generate` 通过 PM 选择成员，读取该成员的 `[tool.ios].host-features`，用同一模板生成或更新 Xcode 工程、共享 scheme 和场景代理。功能集默认为空。生成的代理只转发所选的可选事件，Kit 的原生 framework 由消费它的 Cone 按常规链接规则声明。文件归属、事件和参数见 [scoop-ios 设计](../scoop-ios/DESIGN.md)。终端的 `scoop ios build`、`scoop ios run` 先同步生成文件，再调用同一工程的 xcodebuild，模拟器与真机分别通过 simctl 与 devicectl 安装并启动。源码编译、求解和链接仍由已有 Scoop 工具完成。
+[scoop-ios](https://github.com/scoop-lang/scoop-ios) 和 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 按上述用户工具规则分别安装为 `scoop ios` 和 `scoop hmos`。工程模板、生成文件和设备操作由各自的 Cone 维护。两者通过 `scoop pm members --json` 选择 `native-app` 成员，通过 `scoop build` 消费对应的目标资源。安装工程工具不要求先安装移动端 SDK。
 
-macOS、Linux、Windows 外部命令 `scoop hmos` 提供 `new`、`generate`、`build` 和 `run`，Windows 由 `sco hmos` 调用。`new` 创建 native-app Cone 与 `hmos/` 中的标准 HarmonyOS 工程。`--template counter` 为默认模板，通过 ArkTS / NAPI 加载 Scoop 共享库和调用计数函数表，不依赖 Scoop UI；显式 `--template ui` 创建 XComponent / UiHost 工程，消费目标 GUI 组件与现有控件、shadcn 主题、窗口异步桥。UI 模板的宿主转发实际生命周期、布局 / density / 配置、按键和键盘遮挡；当前原生输入法可见时，页面先消费返回请求并隐藏键盘，其他返回交给 ArkUI 页面处理；应用内容仍为普通 Scoop 源码。两种模板共用构建、设备和资源定位流程，不在宿主平台分出另一套模板实现。`generate` 通过 PM 选择唯一 native-app，维护 `scoop.generated.ts`，不覆盖作者的源码、Hvigor 接入文件、资源或签名配置。创建工程不要求 SDK。目标目录必须不存在，bundleName 必须满足鸿蒙名称规则，不能静默改写。
-
-Hvigor 模块任务每次构建都调用隐藏的 `hvigor-library` 入口，在 native 构建和库收集之前通过正常 `scoop build` 更新 `aarch64-unknown-linux-ohos` 的 `libscoop_app.so`。debug / release 与 Hvigor 的模式一致，各模式分目录；该工具不另建源码更新缓存。失败终止宿主构建，不能继续安装旧 HAP。Scoop 动态库只导出 `scoop_app_init`，NAPI 桥接在首次正常调用时初始化一次并保留库到进程退出，错误按 `ScoopAppError.length` 读取；Ability 重建不重复初始化或卸载 runtime。
-
-`SCOOP_HMOS_HOME` 或被忽略的 `scoop.local.json` 指定 Command Line Tools 根。CLI 使用其中的 Node 执行 OHPM / Hvigor 的 JavaScript 入口，使用 `DEVECO_SDK_HOME`（缺省为工具根下 `sdk`）与配套 JRE。Hvigor 内的 Scoop 编译消费该工程实际选择的 native SDK。`SCOOP_EXECUTABLE`、`SCOOP_SYSROOT` 和 `LLVM_SYS_221_PREFIX` 可覆盖 Scoop 工具位置；本地配置记录需要传给 IDE 的覆盖，共享生成文件只保存相对路径。进程参数不经宿主 shell，Windows 正确使用 `sco.exe` 与外部命令 `.exe`。
-
-`build --no-sign` 使用 Hvigor 的禁用签名选项产出 unsigned HAP；普通 build 保持工程签名配置。`run` 构建成功后通过 HDC 安装和启动工程声明的 bundle / ability；多设备需指定 `--device`，安装结果同时核对 HDC 输出，不能只信宿主退出 0。UI 模板声明 `ohos.permission.VIBRATE`，供默认文字选择触觉使用；其他宿主未声明或未获得该权限时，窗口触觉入口仍按窗口规范返回 Unavailable。证书和开发者签名由鸿蒙工程管理，工具不修改设备安全策略。具体模板、SDK 基线和交付范围见 [HMOS 执行方案](../harmonyos/EXECUTION-PLAN.md)。
+Xcode 在 macOS 上通过 `scoop-ios xcode-framework` 请求当前平台的动态框架，使用成员的 `[tool.ios]` 元数据生成宿主。Hvigor 通过 `scoop-hmos hvigor-library` 传入所选 SDK 和构建配置，为 `aarch64-unknown-linux-ohos` 生成 `libscoop_app.so`。两个宿主均使用普通增量构建与 `scoop_app_init` ABI。原生产物与链接约定见 2.8.2 和 2.8.3。
 
 `scoop new` 创建普通 manifest Cone，group 必需，name 默认取目标目录名，kind 默认 executable，version 默认 0.1.0，package 默认 group；名称、版本与 package 使用现有 coordinate 和源码名称规则，显式 package 必须为 group 本身或其子包。生成 package 时按名称段转义连字符或关键字。固定模板包含 Cone.toml、executable 的 src/main.scoop 或 library 的 src/lib.scoop；默认还包含 tests/basic.scoop 及 scoop.test 测试依赖，`--no-tests` 同时省略两者。生产依赖沿用 manifest 的默认 core 规则，library 不生成 main。所有参数先验证，再创建目标目录；目标必须不存在，普通文件、空目录、非空目录均拒绝覆盖。父目录可按实际需要创建，I/O 失败按原路径报告；此命令不构建、不下载模板，也不读取 sysroot 或构建缓存。 `new` 的 CLI 参数校验可对内存中的 package 声明调用现有 parser，以复用转义标识符和关键字规则；它不读取或解析项目源码。构建编排库继续通过 scoopc 执行源码编译，不调用 HIR/MIR/LIR lowering 或 codegen 实现。
 

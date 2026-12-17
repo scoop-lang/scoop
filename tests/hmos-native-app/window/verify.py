@@ -11,8 +11,7 @@ from pathlib import Path
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tooling/scoop-hmos/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from verify_device import Validation  # noqa: E402
 
 
@@ -200,7 +199,7 @@ class WindowValidation(Validation):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("tool", "scoop", "sysroot", "tools-root", "work-dir"):
+    for name in ("scoop", "sysroot", "tools-root", "work-dir"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--device", required=True)
     args = parser.parse_args()

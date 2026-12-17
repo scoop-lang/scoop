@@ -156,13 +156,6 @@ def arguments(parser):
     parser.add_argument("--python-license", type=Path)
 
 
-def standalone_commands(system):
-    names = ["scoop-bundle", "scoop-hmos"]
-    if system == "Darwin":
-        names.append("scoop-ios")
-    return names
-
-
 def host_inputs(args, release, python):
     paths = [
         ROOT / "Cargo.toml",
@@ -170,10 +163,7 @@ def host_inputs(args, release, python):
         ROOT / "compiler",
         ROOT / "scripts/runtime_builder",
         ROOT / "tooling/scoop-pgo",
-        *(
-            ROOT / "tooling" / name
-            for name in standalone_commands(host_definition(args.host)["system"])
-        ),
+        ROOT / "tooling/scoop-bundle",
         package_debugger.FORMATTER,
         ROOT / "scripts/distribution",
         ROOT / "scripts/release.toml",
@@ -399,10 +389,11 @@ def build_locked(args, release, work, python):
     command_env = environment.copy()
     command_env.pop("CARGO_ENCODED_RUSTFLAGS", None)
     commands = [cargo_output / "release" / (name + suffix) for name in ("scoop-api", "scoop-pgo")]
-    for name in standalone_commands(host_system):
-        commands.append(
-            build_external_command.build(name, Path(environment["CARGO_TARGET_DIR"]), command_env)
+    commands.append(
+        build_external_command.build(
+            "scoop-bundle", Path(environment["CARGO_TARGET_DIR"]), command_env
         )
+    )
     destination = work / "root"
     with release_build.stage_directory(destination) as bin_root:
         stage_binaries(bin_root, binaries, host_system)

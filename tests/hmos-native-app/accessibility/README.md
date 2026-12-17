@@ -2,9 +2,10 @@
 
 使用正式 Input、Button、ScrollArea 和五套主题，在普通 HAP 中验证系统语义查询、编辑动作及实际配置变化。它复用[输入 HAP](../input/README.md)的宿主，在已准备的 API 26 OHOS GUI sysroot 上运行：
 
+先按[HAP 设备验证](../README.md#hap-设备验证)安装鸿蒙工程工具。
+
 ```sh
 python3 tests/hmos-native-app/accessibility/verify.py \
-  --tool "$PWD/target/release/scoop-hmos" \
   --scoop "$PWD/target/release/scoop" --sysroot "$PWD/sysroot" \
   --tools-root /path/to/command-line-tools \
   --device 127.0.0.1:5555 \

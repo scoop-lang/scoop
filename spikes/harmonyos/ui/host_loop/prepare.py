@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add a small native host probe to a fresh, official scoop-hmos project."""
+"""Add a small native host probe to a project created with scoop hmos."""
 
 import argparse
 import shutil
@@ -10,13 +10,14 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
-    parser.add_argument("--scoop-hmos", type=Path, required=True)
+    parser.add_argument("--scoop", type=Path, required=True)
     args = parser.parse_args()
     project = args.project.resolve()
     sources = Path(__file__).resolve().parent
     subprocess.run(
         [
-            args.scoop_hmos.resolve(),
+            args.scoop.absolute(),
+            "hmos",
             "new",
             project,
             "--group",

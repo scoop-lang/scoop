@@ -1,6 +1,6 @@
 # Harmony asyncio 宿主验证
 
-使用正式 `scoop-hmos new/run`、`scoop.window.asyncio` 与系统 NAPI libuv 主循环创建普通 HAP。
+使用正式 `scoop hmos new/run`、`scoop.window.asyncio` 与系统 NAPI libuv 主循环创建普通 HAP。
 ArkTS 只提供状态和操作按钮；Scoop 实际执行：
 
 - epoll / eventfd 可读通知、owner 线程回调、就绪和空闲 watch 的非内联注销与借用 fd 保留；非法通知 / fd 的安装失败。
@@ -12,9 +12,11 @@ ArkTS 只提供状态和操作按钮；Scoop 实际执行：
 
 先准备包含 `scoop.window` / `scoop.window.asyncio` 的 HMOS sysroot，设置配套工具链环境，再运行：
 
+先按[HAP 设备验证](../README.md#hap-设备验证)安装鸿蒙工程工具。
+
 ```sh
 python3 tests/hmos-native-app/asyncio/verify.py \
-  --tool target/release/scoop-hmos --scoop target/debug/scoop --sysroot sysroot \
+  --scoop target/debug/scoop --sysroot sysroot \
   --tools-root "$HOME/repos/command-line-tools" --device 127.0.0.1:5555 \
   --work-dir /tmp/scoop-hmos-asyncio
 ```

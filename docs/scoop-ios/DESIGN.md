@@ -1,6 +1,6 @@
 # scoop-ios · iOS 应用与 Xcode 工程设计
 
-`scoop-ios` 是面向 macOS 的 Scoop 外部命令。`new` 创建 iOS 应用骨架，`generate` 生成或更新 Xcode 工程。在 Xcode 选择 iPhone 模拟器并按 ⌘R，就能运行由 Scoop 驱动的应用。修改 Scoop 代码后，再按一次 ⌘R 即可看到变化。选择已配对的真机后，同一工程使用开发团队的签名运行。终端的 `build` 与 `run` 复用同一工程。[使用说明](../../tooling/scoop-ios/README.md)
+`scoop-ios` 是面向 macOS 的 Scoop 外部命令。`new` 创建 iOS 应用骨架，`generate` 生成或更新 Xcode 工程。在 Xcode 选择 iPhone 模拟器并按 ⌘R，就能运行由 Scoop 驱动的应用。修改 Scoop 代码后，再按一次 ⌘R 即可看到变化。选择已配对的真机后，同一工程使用开发团队的签名运行。终端的 `build` 与 `run` 复用同一工程。[使用说明](https://github.com/scoop-lang/scoop-ios)
 
 设计沿用 Gallery 已在模拟器和 iPhone 上验证的应用结构。UIKit 宿主管理应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。此前开发者需要从仓库手动制作 XCFramework。生成的工程把所选平台的 framework 接入每一次 Xcode Build，编译器和公开头文件取自用户安装的 Scoop 工具链。[Gallery 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [iOS 移植记录](../ui/IOS-PORT.md)
 
@@ -71,7 +71,7 @@ counter/
 
 两个目标都是 arm64。模板据此设置 `ARCHS`，平台选择以 `PLATFORM_NAME` 为准。每次构建只需所选平台的预编译库和 runtime。目标与配置不同的 framework 落入 Xcode 各自的产品目录。[iOS 目标与动态 framework 合同 §2.8.2](../specs/SCOOP-IMPL-SPEC.md) · [Apple 平台定义](../../compiler/target-data/src/apple.rs)
 
-1. **编译 Scoop。** `Build Scoop` 的 Run Script 从工具链的 `commands/` 调用内部入口 `scoop-ios xcode-framework <Cone.toml>`。清单路径相对于 `SRCROOT` 生成，SDK、配置及产品目录取自 Xcode 的构建环境。辅助入口以参数数组执行下方等价命令。Scoop 沿用 workspace 或独立 Cone 的 `Cone.lock` 与普通构建缓存，路径依赖也进入同一次构建。
+1. **编译 Scoop。** `Build Scoop` 的 Run Script 通过 `SCOOP_IOS_EXECUTABLE` 或用户命令目录调用内部入口 `scoop-ios xcode-framework <Cone.toml>`。清单路径相对于 `SRCROOT` 生成，SDK、配置及产品目录取自 Xcode 的构建环境。辅助入口以参数数组执行下方等价命令。Scoop 沿用 workspace 或独立 Cone 的 `Cone.lock` 与普通构建缓存，路径依赖也进入同一次构建。
 2. **组装当前平台的 framework。** Scoop 先输出到 `TARGET_TEMP_DIR` 下固定的位置，其发布锁和内部记录留在临时目录。成功后在 `$(BUILT_PRODUCTS_DIR)/ScoopApp.framework` 放入 Mach-O、`Headers/scoop_app.h`（来自配套工具链）、`Headers/AppApi.h`（来自项目 `Bridge/`）、`Modules/module.modulemap` 和 `Info.plist`。模块名固定为 `ScoopApp`，宿主可直接 `import ScoopApp`。framework 的 Bundle ID 取应用 ID 加 `.scoop`，plist 使用本次 SDK 平台和最低部署版本。[现有 framework 组装逻辑](../../scripts/package_ios_xcframework.py) · [Scoop 输出发布逻辑](../../compiler/scoop/src/materialize.rs)
 3. **编译、嵌入和签名。** Run Script 将 framework 及上述文件声明为输出。`App` 的 framework 搜索路径包含 `$(BUILT_PRODUCTS_DIR)`，运行搜索路径包含 `@executable_path/Frameworks`。组装时从 framework 中的 Mach-O 副本移除链接器生成的临时签名。Xcode 链接该 framework，通过 Embed & Sign 拷入 `App.app/Frameworks`，并以其 `CFBundleIdentifier` 作为签名标识。首次构建时，宿主模块扫描、链接与嵌入各自等到所需文件生成。显式分发模拟器和设备二进制时，现有打包入口仍可用 `xcodebuild -create-xcframework` 合并两个 framework。[Xcode target 依赖](https://developer.apple.com/documentation/xcode/configuring-a-new-target-in-your-project) · [Xcode 构建阶段](https://developer.apple.com/documentation/xcode/customizing-the-build-phases-of-a-target)
 
@@ -87,17 +87,17 @@ counter/
 
 ## 4. 安装与已有应用接入
 
-`tooling/scoop-ios/` 按现有外部命令组织为独立 Rust 工具，工程模板随工具交付。macOS 宿主包将可执行文件安装到 `commands/scoop-ios`。构建默认计数器需要完整 Xcode、工具链的公共头文件和包含 Liquid Glass 主题的 `ios` 组件。模拟器运行另需已安装的 arm64 Simulator runtime。首轮在 Gallery 已验证的 Apple Silicon 和 Xcode 27.2 环境验收。缺少 iOS 目标库时，诊断给出目标、sysroot 与 `scoop-install component add ios` 安装命令。真机签名或配对失败时直接展示 Xcode 的诊断。[工具链安装布局](../../scripts/README.md) · [外部命令分派](../../compiler/scoop/src/cli/external.rs)
+[scoop-ios](https://github.com/scoop-lang/scoop-ios) 是独立的 Scoop 可执行 Cone，工程模板内嵌在命令中。通过 `scoop install scoop:scoop-ios` 安装到 `$SCOOP_HOME/commands/scoop-ios`，未设置 `SCOOP_HOME` 时使用 `~/.scoop/commands/scoop-ios`。在 Apple Silicon Mac 上用 `scoop-install component add ios` 准备设备和模拟器目标。构建默认计数器需要完整 Xcode，主题和控件由 PM 按应用清单解析。运行模拟器还需安装 Simulator runtime。
 
-Xcode 从 Finder 启动也应能定位工具。共享配置默认令 `SCOOP_TOOLCHAIN_ROOT = $(HOME)/.scoop`，以其 `commands/scoop-ios`、`bin/scoop` 和 `include/scoop_app.h` 分别取得辅助入口、驱动和公共头。`SCOOP_EXECUTABLE` 默认指向该驱动，`SCOOP_SYSROOT` 默认取同一根，供目标库查询。若 `new` 由另一安装根执行，或显式选择了另一目标 sysroot，将本机路径写入新项目忽略提交的 `Local.xcconfig`。在已有检出或源码开发环境中也可用该文件指定工具根、驱动和目标库，开发 LLVM 沿用 `LLVM_SYS_221_PREFIX`。[安装根与目标资源规则](../../scripts/README.md)
+`new` 在忽略提交的 `ios/Local.xcconfig` 中记录 `SCOOP_IOS_EXECUTABLE`、`SCOOP_TOOLCHAIN_ROOT`、`SCOOP_EXECUTABLE` 及显式选择的 `SCOOP_SYSROOT`，使从 Finder 打开的 Xcode 也能定位用户命令、驱动和公共头。切换工具链或移动工程后按需更新该文件。开发 LLVM 沿用 `LLVM_SYS_221_PREFIX`。[安装根与目标资源规则](../../scripts/README.md)
 
-终端中的 `generate` 通过调用环境的 `SCOOP_EXECUTABLE` 或当前工具安装根的 `bin/scoop` 查询成员。外层 `scoop --sysroot <目录> ios …` 的 `--sysroot` 用于查找外部命令，单独指定构建的目标库时应使用 `SCOOP_SYSROOT`。
+终端中的 `generate` 优先使用 `SCOOP_EXECUTABLE`，其次使用驱动传入的 `SCOOP_DRIVER` 查询成员。`scoop --sysroot <目录> ios …` 把该目录传给用户命令作为 `SCOOP_SYSROOT`。直接运行独立工具时可以通过本机 `scoop-install show` 定位当前工具链。
 
-Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoop-install component add ios` 安装两个目标的完整预编译库。[Gallery 成员](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift) · [本地图形库准备](../../scripts/build_target.py)
+Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoop-install component add ios` 安装设备和模拟器目标资源。[Gallery 成员](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift) · [本地图形库准备](../../scripts/build_target.py)
 
 ## 5. 实施顺序和验收
 
-实现规范 §2.7 记录 macOS 外部命令，§2.8.2 定义从源码直接为 Xcode 当前平台生成 framework 的流程。验收覆盖计数器的 `new → Xcode Run`、工程更新、Gallery 接入与 macOS 打包。应用启动遵循已有语言和 runtime 合同。[本机验收记录](VALIDATION.md) · [编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)
+实现规范 §2.7 记录 macOS 外部命令，§2.8.2 定义从源码直接为 Xcode 当前平台生成 framework 的流程。验收覆盖计数器的 `new → Xcode Run`、工程更新、Gallery 接入与独立安装。应用启动遵循已有语言和 runtime 合同。[本机验收记录](VALIDATION.md) · [编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)
 
 | 验收场景 | 可观察结果 |
 | --- | --- |

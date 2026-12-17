@@ -14,7 +14,7 @@ import package_component
 import package_manifest
 import package_toolchain
 from build_support import RELEASE_CONFIG
-from release_smoke import smoke_targets
+from release_smoke import check_host_archive, smoke_targets
 from target_catalog import IOS_TARGETS, host_definition, ordered_targets, release_plan
 
 MAC = "aarch64-apple-darwin"
@@ -143,6 +143,19 @@ class SharedTargets(unittest.TestCase):
             self.assertEqual(info["default_target"], targets[0])
             self.assertEqual(list(info["targets"]), targets)
             self.assertEqual(set(targets), set(release_plan(jobs)))
+
+    def test_host_commands_leave_user_subcommands_available(self):
+        directory = "./libexec/scoop/commands"
+        for host in (MAC, LINUX, WINDOWS):
+            windows = host == WINDOWS
+            suffix = ".exe" if windows else ""
+            files = [f"{directory}/scoop-{name}{suffix}" for name in ("api", "bundle", "pgo")]
+            if windows:
+                files.append(f"{directory}/libunwind.dll")
+            check_host_archive(files, host, windows)
+            for name in ("ios", "hmos"):
+                with self.subTest(host=host, name=name), self.assertRaisesRegex(SystemExit, name):
+                    check_host_archive([*files, f"{directory}/scoop-{name}{suffix}"], host, windows)
 
     def test_installation_does_not_schedule_foreign_programs(self):
         all_targets = list(release_plan([*HOSTS, ARM]))

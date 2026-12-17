@@ -29,4 +29,15 @@ macOS 开发构建的 `scoopc` 需要可加载配套 LLVM；使用 [LLVM 准备�
 
 Linux x86-64 GNU 与 Windows x86-64 使用各自 LLVM 22.1.8 消费同一份 base / native 归档，分别构建 release PIE 与带 C++ 的 native-app；其产物在同一模拟器通过 UTF-8 argv、GC、异常 / finally、宿主回调和初始化成功 / 失败检查。Windows 另行通过 `paths` 分组及深层缓存中的 debug native-app，覆盖 `.exe` 工具选择、响应文件、长路径发布与链接工作目录。core 全量与 AAPCS64 的结果仅计入 macOS 的上述完整分组，没有在其他宿主重复计数。
 
-三平台的完整 HAP 另见 [scoop-hmos 验证](../../tooling/scoop-hmos/README.md)。其他系统版本、真机签名及另外三类已登记宿主仍未验收，完整状态见[执行方案](../../docs/harmonyos/EXECUTION-PLAN.md)。
+## HAP 设备验证
+
+以下测试通过传给 `--scoop` 的驱动调用独立的 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos)。先执行 `scoop install scoop:scoop-hmos`，Windows 使用 `sco install scoop:scoop-hmos`。在已允许安装未签名 HAP 的模拟器上运行以下命令，可检查计数器交互、Hvigor 增量构建和失败退出。
+
+```sh
+python3 tests/hmos-native-app/verify_device.py \
+  --scoop "$PWD/target/release/scoop" --sysroot "$PWD/sysroot" \
+  --tools-root /path/to/command-line-tools --device 127.0.0.1:5555 \
+  --work-dir ../scoop-validation/hmos-counter
+```
+
+[窗口](window/README.md)、[图形](graphics/README.md)、[异步](asyncio/README.md)和 [UI 模板](template/README.md)等用例共用这套设备调用。三平台的历史验收见[执行方案](../../docs/harmonyos/EXECUTION-PLAN.md)。

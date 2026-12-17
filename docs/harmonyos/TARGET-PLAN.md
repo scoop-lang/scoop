@@ -90,7 +90,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 - [x] 增加独立 `lib-base-<hmos-target>`，包含实际支持的 `.slib`、native 链接库、runtime archive / index 和许可证。
 - [x] 明确 OHOS SDK 目标数据的交付方式。优先沿现有 `native-<target>` 组件放置可随包交付的目标头、CRT、系统链接库与 C++ / compiler-rt 资源；固定版本并收集对应许可。若某部分仍需外部 SDK，则由正式配置定位并给出明确依赖。
 - [x] 所有宿主 bin 使用自身可执行的 Clang / LLD；hmos 目标资源不包含 macOS、Linux 或 Windows 的 SDK compiler executable，也不包含模拟器、IDE、ArkTS 或 GUI 依赖。
-- [x] 全部 host bin 的打包流程接入 `scoop-hmos[.exe]` 与 `build_external_command.py`；三个实测宿主分别配置本机 Hvigor / OHPM / Node / JRE / ArkTS / HDC，完整 HAP 验收通过。新版整包和扩展宿主的实际结果单列于 T7。
+- [x] 工程工具 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 通过 `scoop install scoop:scoop-hmos` 独立安装。三类实测宿主的 Hvigor、OHPM、Node、JRE、ArkTS 与 HDC 由本机开发环境提供。历史设备验收见 T7。
 - [x] hmos 目标资源由一个明确的构建任务生产，各 host 消费同一份结果。调整当前“每个 host 重新构建自己的所有 target”的流程，避免同名 hmos 归档内容不同而在 manifest 合并时冲突。
 - [x] 将 hmos 加入下节 6 类 host 的可安装目标列表，保持原有默认 target；Windows 的三个 CRT target 仍属于同一个 Windows host 包。
 - [x] 更新发行 manifest、`toolchain.toml` 与安装目标清单，复用现有安装协议和 API 文档流程；组件添加 / 更新 / 卸载、重定位与显式外部 SDK 通过验证。安装器实验复用旧宿主归档与当前源码配套工具，新版整包验收仍待执行。

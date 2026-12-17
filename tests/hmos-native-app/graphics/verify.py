@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tooling/scoop-hmos/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from verify_device import Validation  # noqa: E402
 
 
@@ -107,7 +107,6 @@ class GraphicsValidation(Validation):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tool", type=Path, required=True)
     parser.add_argument("--scoop", type=Path, required=True)
     parser.add_argument("--sysroot", type=Path, required=True)
     parser.add_argument("--tools-root", type=Path, required=True)

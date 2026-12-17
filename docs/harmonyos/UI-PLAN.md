@@ -133,7 +133,7 @@ XComponent 的 `OH_NativeXComponent_GetNativeAccessibilityProvider` 和 `OH_ArkU
 
 ## 5. scoop-hmos、资源包与各宿主
 
-`scoop-hmos new` 默认保留最小 native-app 计数器，可显式选择 `--template counter`；`--template ui` 已实现，生成 XComponent 宿主、C ABI 连接表、UI 生命周期桥和一个使用 shadcn、中文 Label 与 Button 的 UiHost 页面。两种模板共用跨宿主工具，应用直接编辑生成的 Scoop / ArkTS / C++ 文件。具体入口见[工具说明](../../tooling/scoop-hmos/README.md)。
+执行 `scoop install scoop:scoop-hmos` 后，`scoop hmos new` 默认保留最小 native-app 计数器，可显式选择 `--template counter`；`--template ui` 已实现，生成 XComponent 宿主、C ABI 连接表、UI 生命周期桥和一个使用 shadcn、中文 Label 与 Button 的 UiHost 页面。两种模板共用跨宿主工具，应用直接编辑生成的 Scoop / ArkTS / C++ 文件。具体入口见[工具说明](https://github.com/scoop-lang/scoop-hmos#两种模板)。
 
 最小模板使用 `OHOS_STL=none`。SDK 的 XComponent C++ 头引用 `<vector>`，正式 UI 宿主选择 SDK `c++_shared`；HAP 包含 Scoop 模块、NAPI 桥接与对应的 libc++ 动态库。NAPI 宿主与 Scoop 模块保持 C ABI 边界，Skia 与 Scoop 自身 C++ 继续使用正式 target 规定的运行库与 unwind；不跨 DSO 传 STL / Skia 对象或转移 C++ 分配的所有权。
 

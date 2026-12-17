@@ -1,5 +1,7 @@
 # 安装包布局与编辑器扩展
 
+iOS 和 HarmonyOS 工程工具及模板已移出宿主包。在 macOS 上运行 `scoop install scoop:scoop-ios` 安装 [scoop-ios](https://github.com/scoop-lang/scoop-ios)。用 `scoop install scoop:scoop-hmos` 安装 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos)，Windows 使用 `sco install scoop:scoop-hmos`。安装后仍用 `scoop ios`、`scoop hmos` 或 `sco hmos`。升级已有工程时，重新运行 `generate` 并检查 `ios/Local.xcconfig` 或 `hmos/scoop.local.json` 中的本机工具路径。移动端编译目标的安装方式不变。
+
 示例阅读器和示例材料已移出宿主包，改由 [scoop-example](https://github.com/scoop-lang/scoop-example) 单独发布。运行 `scoop install scoop:scoop-example` 后即可使用 `scoop example`。Windows 上对应 `sco install scoop:scoop-example` 和 `sco example`。
 
 从 0.1.0-alpha.7 开始，schema 3 发行清单只包含宿主工具链和目标包。请使用 scoop-install 0.6.0 或更新版本。VS Code 扩展由[独立仓库](https://github.com/scoop-lang/scoop-vscode-extension)发布，编程 skill 单独维护。目标包自带 `scoop.core`、`scoop.test`、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。`scoop.std` 和 `scoop.platform` 由 scoop-base-cones 发布。单文件只隐式依赖 core，其他直接依赖通过 `//! dep: group:name:version` 声明精确版本。裸依赖按坐标和版本查找工具链产物，找不到时由 PM 从 registry 获取。缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。

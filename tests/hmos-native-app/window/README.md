@@ -4,9 +4,10 @@
 
 先按[准备说明](../../../scripts/README.md)构建 OHOS runtime、graphics、window、surface 及其依赖，并选用同一套 Scoop 工具。脚本需要 Python 3 和 Pillow，工作目录放在仓库外。
 
+先按[HAP 设备验证](../README.md#hap-设备验证)安装鸿蒙工程工具。
+
 ```sh
 python3 tests/hmos-native-app/window/verify.py \
-  --tool "$PWD/target/release/scoop-hmos" \
   --scoop "$PWD/target/debug/scoop" --sysroot "$PWD/sysroot" \
   --tools-root /path/to/command-line-tools \
   --device 127.0.0.1:5555 \

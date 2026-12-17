@@ -60,14 +60,7 @@ def collect_bin(root, repository, host):
     collector.add("scoop-platform-headers", "MIT OR Apache-2.0", license_files(BASE))
     packages = {}
     dependencies = {}
-    workspaces = [
-        repository,
-        repository / "tooling/scoop-bundle",
-        repository / "tooling/scoop-hmos",
-    ]
-    if host_definition(host)["system"] == "Darwin":
-        workspaces.append(repository / "tooling/scoop-ios")
-    for workspace in workspaces:
+    for workspace in (repository, repository / "tooling/scoop-bundle"):
         metadata = json.loads(
             subprocess.check_output(
                 [
@@ -100,8 +93,6 @@ def collect_bin(root, repository, host):
             "scoop-pm",
             "scoop-pgo",
             "scoop-bundle",
-            "scoop-ios",
-            "scoop-hmos",
         }
     ]
     visited = set()

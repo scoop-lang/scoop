@@ -2,9 +2,10 @@
 
 构建并运行交付的 HMOS Gallery，不替换 Scoop 页面或宿主桥接。系统 `uitest dumpLayout` 定位真实语义节点，按其当前边界执行触摸。
 
+先按[HAP 设备验证](../README.md#hap-设备验证)安装鸿蒙工程工具。
+
 ```sh
 python3 tests/hmos-native-app/gallery/verify.py \
-  --tool "$PWD/target/release/scoop-hmos" \
   --scoop "$PWD/target/release/scoop" --sysroot /path/to/installed-sysroot \
   --tools-root /path/to/command-line-tools --device 127.0.0.1:5555 \
   --project "$PWD/sysroot/libraries/ui/src/scoop.ui.component/examples/shadcn/hmos" \

@@ -254,9 +254,15 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 `python3 scripts/build_external_command.py scoop-bundle` 独立构建 `tooling/scoop-bundle` 并安装到开发 sysroot 的 `libexec/scoop/commands/`，不构建 LLVM。`--sysroot` 与 `--target-dir` 分别选择安装位置和构建缓存。完整工具链打包自动包含该命令及其 Rust 依赖许可；应用本身的打包用 `scoop bundle`，配置与示例见 [工具说明](../tooling/scoop-bundle/README.md)。各格式的系统打包工具由维护环境显式准备。
 
-`python3 scripts/build_external_command.py scoop-hmos` 在 macOS、Linux、Windows 构建并安装 `libexec/scoop/commands/scoop-hmos[.exe]`。开发环境设置 `SCOOP_EXECUTABLE`、`SCOOP_SYSROOT`、配套的 `LLVM_SYS_221_PREFIX` 和 `SCOOP_HMOS_HOME` 后，用 `scoop hmos new hello --group dev.example` 创建最小 ArkTS / NAPI / Scoop 动态库工程；Windows 对应 `sco hmos`。构建、HDC 运行、IDE 配置和 SDK 路径限制见 [工具说明](../tooling/scoop-hmos/README.md)。生成项目无需 SDK，构建前须显式准备正式 hmos target 的基础库和 native SDK。 `new --template ui` 生成 Scoop 自绘控件宿主，还需同目标 GUI 组件；UI 库共 15 个，base 保持 27 个，原生资源不混用 Linux target。
+## 移动应用工程工具
 
-macOS 上运行 `python3 scripts/build_external_command.py scoop-ios` 可将 iOS 项目工具安装到开发 sysroot 的 `libexec/scoop/commands/`，也可用 `--sysroot` 选择安装位置、`--target-dir` 复用 Cargo 构建目录。开发布局中先设置 `SCOOP_EXECUTABLE="$PWD/target/release/scoop"`、`SCOOP_SYSROOT="$PWD/sysroot"` 和配套的 `LLVM_SYS_221_PREFIX`，再通过 `"$SCOOP_EXECUTABLE" ios new counter --group dev.example` 创建项目。标准安装由 macOS 宿主包提供配套命令。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
+[scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 和 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 由各自的可执行 Cone 发布和测试。用 `scoop install scoop:scoop-hmos` 或 `scoop install scoop:scoop-ios` 安装。调试相邻源码仓库时，分别使用 `scoop install --path ../scoop-hmos` 和 `scoop install --path ../scoop-ios`。用户命令位于 `$SCOOP_HOME/commands/`，缺省为 `~/.scoop/commands/`。仍随附同名命令的旧工具链会优先运行随附版本。
+
+鸿蒙应用用 `scoop hmos new hello --group dev.example` 创建，`--template ui` 选择 Scoop UI。Windows 的主命令是 `sco`。开发环境设置 `SCOOP_HMOS_HOME` 指向 HarmonyOS Command Line Tools。`scoop-install target add aarch64-unknown-linux-ohos` 提供原生目标资源。
+
+在 Apple Silicon Mac 上运行 `scoop-install component add ios` 安装设备和模拟器目标，再用 `scoop ios new counter --group dev.example` 创建 Xcode 工程。构建需要完整 Xcode。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
+
+使用源码构建的驱动和开发 sysroot 时，先按上文准备对应资源并设置 `LLVM_SYS_221_PREFIX`，再运行 `target/release/scoop --sysroot "$PWD/sysroot" ios new counter --group dev.example` 或对应的 `hmos` 命令。驱动向用户命令传入 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。
 
 ## 调试器发行资源
 
