@@ -128,10 +128,17 @@ impl Dispatch {
 
     pub fn resolve_receivers(&mut self, functions: &Functions<'_>) -> Result<(), Error> {
         let mut defaults = BTreeSet::new();
-        for plan in self.views.values() {
+        for (view, plan) in &self.views {
             for method in plan.methods.values() {
                 for id in method.implementations.values() {
                     let signature = &functions[id].0.callable.abi;
+                    // Generated zero-capture closures can point straight at
+                    // their static implementation, without an environment.
+                    if matches!(view, View::Closure(_))
+                        && bare_function(signature, &method.signature)
+                    {
+                        continue;
+                    }
                     let Some((receiver, args)) = signature.parameters.split_first() else {
                         return Err(Error::ConflictingSignature(*id));
                     };
@@ -287,25 +294,27 @@ impl Dispatch {
         signature: &CallAbi<TypeRef>,
     ) -> Result<enc::Function, Error> {
         let mut body = enc::Function::new([]);
-        let [MemberType::Ref(receiver)] = signature.parameters[0].components.as_slice() else {
-            return Err(Error::ConflictingSignature(id));
-        };
-        body.instruction(&Op::LocalGet(0));
-        let target = &implementation.parameters[0].components;
-        if let MemberType::Ref(object) = target[0]
-            && object.heap != receiver.heap
-        {
-            body.instruction(&Op::RefCastNonNull(enc::HeapType::Concrete(
-                indices.heap(object.heap)?,
-            )));
-        }
-        if let [_, MemberType::Ref(table)] = target.as_slice() {
-            body.instruction(&Op::LocalGet(0))
-                .instruction(&Op::StructGet {
-                    struct_type_index: indices.heap(receiver.heap)?,
-                    field_index: 0,
-                });
-            self.lookup(&mut body, table.heap);
+        if !bare_function(implementation, signature) {
+            let [MemberType::Ref(receiver)] = signature.parameters[0].components.as_slice() else {
+                return Err(Error::ConflictingSignature(id));
+            };
+            body.instruction(&Op::LocalGet(0));
+            let target = &implementation.parameters[0].components;
+            if let MemberType::Ref(object) = target[0]
+                && object.heap != receiver.heap
+            {
+                body.instruction(&Op::RefCastNonNull(enc::HeapType::Concrete(
+                    indices.heap(object.heap)?,
+                )));
+            }
+            if let [_, MemberType::Ref(table)] = target.as_slice() {
+                body.instruction(&Op::LocalGet(0))
+                    .instruction(&Op::StructGet {
+                        struct_type_index: indices.heap(receiver.heap)?,
+                        field_index: 0,
+                    });
+                self.lookup(&mut body, table.heap);
+            }
         }
         for i in 1..index(
             signature
@@ -340,4 +349,8 @@ pub(super) fn final_type(inner: enc::CompositeInnerType) -> enc::SubType {
             describes: None,
         },
     }
+}
+
+fn bare_function(body: &CallAbi<TypeRef>, slot: &CallAbi<TypeRef>) -> bool {
+    slot.parameters.get(1..) == Some(body.parameters.as_slice()) && slot.result == body.result
 }

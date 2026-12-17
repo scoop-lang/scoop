@@ -10,6 +10,18 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
     }
 
     pub(super) fn project(&mut self, ty: T, value: Value, start: u32) -> Value {
+        let value = if let Value::Local(id) = value
+            && let lir::LocalStorage::Wasm {
+                ty,
+                place: Place::Linear { .. } | Place::AddressToken { .. },
+            } = self.locals[id].storage()
+        {
+            let out = self.new_temp(ty.clone());
+            self.push(lir::Instruction::CopyValue { out, value });
+            Value::Temp(out)
+        } else {
+            value
+        };
         let out = self.new_temp(ty);
         self.emit(Operation::Project { out, value, start });
         Value::Temp(out)

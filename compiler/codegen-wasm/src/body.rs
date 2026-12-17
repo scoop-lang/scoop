@@ -80,7 +80,12 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
     for function in &module.functions {
         code.functions.insert(
             function.execution.body.into(),
-            Writer::emit(info, function, &interface)?,
+            Writer::emit(info, function, &interface).map_err(|e| match e {
+                Error::InvalidBody(reason) => {
+                    Error::InvalidBody(format!("{}: {reason}", function.debug_name))
+                }
+                e => e,
+            })?,
         );
     }
     Ok(Members {

@@ -20,9 +20,19 @@ pub(super) fn layouts(
             if previous.base != layout.base
                 || previous.fields != layout.fields
                 || previous.columns != layout.columns
-                || previous.diagnostic_name != layout.diagnostic_name
             {
                 return Err(Error::ConflictingHeapType(id));
+            }
+            // A generated specialization may have a qualified display name
+            // only in its defining Cone. Names are not part of the ABI.
+            if layout.diagnostic_name.is_some()
+                && (previous.diagnostic_name.is_none()
+                    || layout.diagnostic_name < previous.diagnostic_name)
+            {
+                previous
+                    .to_mut()
+                    .diagnostic_name
+                    .clone_from(&layout.diagnostic_name);
             }
             for (&view, methods) in &layout.dispatch {
                 if let Some(old) = previous.dispatch.get(&view) {

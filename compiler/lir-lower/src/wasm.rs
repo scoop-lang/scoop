@@ -99,11 +99,12 @@ pub fn prepare<'a>(
         }
     }
     for record in module.meta.generated_exact_types.iter() {
-        if matches!(
-            record.location(),
-            mir::GeneratedExactTypeLocation::Context(_)
-                | mir::GeneratedExactTypeLocation::Closure(_)
-        ) {
+        use mir::GeneratedExactTypeLocation as Location;
+        if match record.location() {
+            Location::Context(_) => true,
+            Location::Closure(id) => roots.emits_closure(id),
+            _ => false,
+        } {
             declare(record.exact_record().id(), false);
         }
     }
