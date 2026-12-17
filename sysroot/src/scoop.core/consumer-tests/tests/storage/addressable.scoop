@@ -1,0 +1,98 @@
+package test.core.tests.storage
+
+import scoop.test.*
+
+@CLayout(packed = 1)
+private struct Split(val a: Byte, val b: Long, val c: Short, val d: Int)
+
+@CLayout(aligned = 16, packed = 1)
+private struct Big(val prefix: Int, val body: Split, val trailer: Int)
+
+@Global
+private var shared: Split = Split(1, 1234605616436508552L, -2, 99)
+
+private fun keep(value: Big): Big = value
+
+@NoGC
+private fun add(x: Int): Int = x + 2
+
+@NoGC
+private fun sub(x: Int): Int = x - 3
+
+@Unsafe
+private fun apply(ptr: FunPtr<(Int) -> Int>, x: Int): Int = ptr.invoke(x)
+
+@Test
+private class AddressableValueTests {
+    @Test
+    fun packedFieldsAndObservablePaddingSurviveCopies() {
+        assertEquals(15uL, sizeOf<Split>())
+        assertEquals(16uL, alignOf<Big>())
+        assertEquals(32uL, sizeOf<Big>())
+        @Unsafe {
+            val holder = Big(1, shared, 88)
+            addressOf(holder).cast<Byte>().store(25L, 99.toByte())
+            val copy = keep(holder)
+            assertEquals(99.toByte(), addressOf(copy).cast<Byte>().load(25L))
+            assertEquals(1234605616436508552L, copy.body.b)
+            assertEquals((-2).toShort(), copy.body.c)
+            assertEquals(88, copy.trailer)
+        }
+    }
+
+    @Test
+    fun rawGlobalAliasAndDirectWritesShareOneLocation() {
+        @Unsafe {
+            val p = addressOf(shared)
+            val original = shared
+            try {
+                p.store(Split(7, 42L, 20, 19))
+                assertEquals(42L, shared.b)
+                shared = Split(9, 8L, 30, 29)
+                assertEquals(9.toByte(), p.load().a)
+            } finally {
+                shared = original
+            }
+        }
+    }
+
+    @Test
+    fun nestedPackedBorrowCommitsOnThrow() {
+        val items = MutableArray<Split>(3L) { _ -> shared }
+        assertFailsWith<IllegalStateException> {
+            @Unsafe {
+                items.withDataPointer<Split, Unit> { p, size ->
+                    assertEquals(3L, size)
+                    @Unsafe {
+                        p.store(1L, Split(3, -99L, 4, 100))
+                        assertEquals(100, items[1L].d)
+                        items.withDataPointer<Split, Unit> { q, _ ->
+                            assertEquals(p, q)
+                            items[0L] = items[1L]
+                            @Unsafe {
+                                assertEquals(-99L, q.load().b)
+                                q.cast<Byte>().store(15L, 9.toByte())
+                            }
+                        }
+                    }
+                    if (size == 3L) { throw IllegalStateException() }
+                }
+            }
+        }
+        assertEquals(9.toByte(), items[1L].a)
+        assertEquals(-99L, items[1L].b)
+        assertEquals(4.toShort(), items[1L].c)
+        assertEquals(1.toByte(), items[2L].a)
+    }
+
+    @Test
+    fun indirectCallsSelectTheRequestedStaticFunction() {
+        val a: FunPtr<(Int) -> Int> = ::add
+        val b: FunPtr<(Int) -> Int> = ::sub
+        @Unsafe {
+            assertEquals(42, apply(a, 40))
+            assertEquals(41, apply(b, 44))
+            assertEquals(44, a.asGCLeaf().invoke(42))
+        }
+    }
+}
