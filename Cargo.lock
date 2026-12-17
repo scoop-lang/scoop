@@ -1162,7 +1162,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-codegen-wasm"
-version = "0.1.0-alpha.7"
+version = "0.1.0-alpha.8"
 dependencies = [
  "la-arena",
  "petgraph",
