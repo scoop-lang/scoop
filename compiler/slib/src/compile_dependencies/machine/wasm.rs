@@ -11,6 +11,7 @@ pub struct WasmDependencies {
 }
 
 struct Provider {
+    foundation: mir::CanonicalMirFoundation,
     identities: ValidatedIdentityGraph,
     ordinary: mir::CrossConeMirBridgeSectionV1,
     bridge: mir::DependencyResolvedCrossConeMirTypeBridgeSectionV1,
@@ -20,6 +21,21 @@ struct Provider {
 impl WasmDependencies {
     pub fn libraries(&self) -> &[lir::wasm::Library] {
         &self.libraries
+    }
+
+    pub fn symbol_sources(
+        &self,
+    ) -> impl Iterator<
+        Item = (
+            &lir::wasm::Library,
+            &mir::CanonicalMirFoundation,
+            &ValidatedIdentityGraph,
+        ),
+    > {
+        self.libraries
+            .iter()
+            .zip(&self.providers)
+            .map(|(library, provider)| (library, &provider.foundation, &provider.identities))
     }
 
     pub fn mir_imports(&self) -> crate::MirImports<'_> {
@@ -109,6 +125,7 @@ impl CompileDependencyClosure<'_> {
                     &mut identities,
                 )?;
                 Ok(Provider {
+                    foundation,
                     identities,
                     ordinary,
                     bridge,

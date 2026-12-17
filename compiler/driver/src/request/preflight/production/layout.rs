@@ -241,6 +241,32 @@ pub(super) fn assemble(
                 return Ok(ControlFlow::Break(()));
             }
             let members = scoop_codegen_wasm::emit(&output).map_err(Error::Wasm)?;
+            dump.extend(capture_stage_dump(
+                request.emit(),
+                StageDumpKind::Symbols,
+                || {
+                    let foundations = std::iter::once(&foundation)
+                        .chain(
+                            request
+                                .dependencies()
+                                .semantic()
+                                .hir_metadata()
+                                .map(|metadata| metadata.foundation),
+                        )
+                        .collect::<Vec<_>>();
+                    symbol_report::wasm(
+                        &mir.strong.module().meta.profiling.sample_functions,
+                        mir.strong.foundation(),
+                        &members,
+                        &identities,
+                        &foundations,
+                        dependencies,
+                    )
+                },
+            ));
+            if stop_after == Some(StageDumpKind::Symbols) {
+                return Ok(ControlFlow::Break(()));
+            }
             let producer = slib::ProducerRecord::new(concat!("scoopc/", env!("CARGO_PKG_VERSION")))
                 .map_err(CurrentConeProductionFailure::Producer)?;
             let artifact = slib::write_wasm_artifact(slib::WasmArtifactInput {

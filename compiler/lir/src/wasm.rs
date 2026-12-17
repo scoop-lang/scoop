@@ -458,7 +458,17 @@ pub fn dump(module: &crate::Module<ModuleInfo>) -> String {
         writeln!(out, "heap {id:?} {} {:?}", ty.exact, ty.fields).unwrap();
     }
     for f in &module.functions {
-        writeln!(out, "function {} {:?}", f.debug_name, f.execution).unwrap();
+        let symbol = scoop_identity::MangledSymbol::from_key(
+            &scoop_identity::PersistentSymbolKey::CallableBody(f.execution.body),
+        );
+        writeln!(
+            out,
+            "function {} @{} {:?}",
+            f.debug_name,
+            symbol.as_str(),
+            f.execution
+        )
+        .unwrap();
         for (id, block) in f.blocks.iter() {
             writeln!(out, "  {id:?}:").unwrap();
             for instruction in block.instructions.iter() {

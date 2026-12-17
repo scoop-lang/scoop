@@ -54,6 +54,20 @@ diagnostics = []
 checks = [{file = "${work}/linked.wasm", same_as = "${cold.result.output}"}]
 
 [[steps]]
+name = "observations"
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, "--emit", "all", "--dump-dir", "${work}/dumps"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${work}/dumps/${cold.result.root.identity}/lir.txt", contains = "wasm32-unknown-wasmgc"},
+    {file = "${work}/dumps/${cold.result.root.identity}/symbols.json", contains = '"name": "main"'},
+    {file = "${work}/dumps/${cold.result.root.identity}/symbols.json", contains = '"name": "mapper"'},
+]
+
+[[steps]]
 name = "edit"
 files = [{replace = {path = "${work}/provider/src/main.scoop", old = "Sample(label, 42L)", new = "Sample(label, 52L)"}}]
 
