@@ -16,6 +16,8 @@ Swift 生产声明、两套锁文件的职责、driver 交接与失效规则分�
 
 ## 1. 职责与交付边界
 
+`wasm32-unknown-wasmgc` 按[语言规范 §12.2.2](SCOOP-SPEC.md) 的 `wasm32 / none / wasmgc` 条件选择源码、依赖与目标资源。仍使用常规的依赖解析和锁文件，按目标消费预编译 core 与 test。该目标不接收选中的原生源、静态库、Swift 产物或系统链接项。未命中的条件不要求准备原生依赖。运行 provider 由执行命令选择，不参与目标库解析或编译缓存键。
+
 | 组件 | 负责的输入与输出 |
 | --- | --- |
 | `scoop-pm` | 读取 manifest/workspace；选择根；解析版本；获取 Git/registry 源码；维护 `Cone.lock`；提供精确图与本地输入；源码打包、本地发布及静态 registry 维护 |

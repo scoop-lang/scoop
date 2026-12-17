@@ -6,6 +6,8 @@
 
 ## 1. 范围与目标兼容性
 
+目标的源码条件、数据布局、托管表示、过程 ABI、异常处理与发射方式由同一静态目录组合，按用途投影。下文所列机器栈、对象格式、原生链接、原生调试与 C 工具条款只约束原生路径。`wasm32-unknown-wasmgc` 的目标合同为 little-endian、memory32、table32、引擎 GC、typed function references、multi-value 和标准 EH。数据指针与静态函数表索引均为 4 字节、4 对齐，i64 与 f64 为 8 字节、8 对齐。引擎引用没有源码可见的字节宽度。原生环境与 Wasm 宿主接口分别依照[运行时规范](SCOOP-RUNTIME-SPEC.md)。实现进度以[路线图](../ROADMAP.md)为准。
+
 Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT 与 LLVM-MinGW＋UCRT，提供 Win64、SEH／statepoint 和 C++。构建与系统库入口见 [Windows 支持范围](../windows-targets/README.md)。项目仍处于未发布阶段；目标实现须满足本规范的编译／链接、运行时规范的 GC／异常合同及对应功能验收，不提供关闭异常或缺少精确根的临时 target。
 
 [scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
@@ -57,7 +59,7 @@ Swift 原生库第一阶段见 2.7.1～2.8.1 及 [Swift 设计](../swift-librari
 | `x86_64-w64-windows-llvm-mingw-msvcrt` | `org.scoop-lang.target-profile/windows-x86-64-llvm-mingw-msvcrt/1` | AMD64 COFF | Windows/amd64、LLVM-MinGW MSVCRT |
 | `x86_64-w64-windows-llvm-mingw-ucrt` | `org.scoop-lang.target-profile/windows-x86-64-llvm-mingw-ucrt/1` | AMD64 COFF | Windows/amd64、LLVM-MinGW UCRT |
 
-这些目标采用 little-endian、64-bit data/code pointer 与 16-byte 调用栈对齐。合法非 null pointer 可经内部 64-bit carrier 逐 bit 往返，null carrier 全零。data、code、managed 与 metadata pointer 的语义仍不同，不因此增加源码整数转换。
+上表原生目标采用 little-endian、64-bit data/code pointer 与 16-byte 调用栈对齐。合法非 null pointer 可经内部 64-bit carrier 逐 bit 往返，null carrier 全零。data、code、managed 与 metadata pointer 的语义仍不同，不因此增加源码整数转换。
 
 Apple 部署平台是目录的显式目标事实，选择对应的 SDK、带版本 LLVM triple、Mach-O 平台号和链接平台。机器架构和过程 ABI 独立选择。ARM64 macOS、iOS 设备与模拟器共用对象机器、Darwin AArch64 调用约定、固定帧、调优和 LLVM backend。各完整目标拥有自己的 target identity、预编译系统库、runtime 和缓存。源码条件使用语言规范 12.2.2 的目标 OS 和环境，宿主 macOS 的默认目标独立选择。
 
@@ -212,6 +214,8 @@ when 的 AST 明确区分无 subject、表达式 subject 与 val subject 声明�
 pattern parser 按声明位置与 `case` 位置的语法区分 binding 和裸 variant 名。`case` 中只有 `val name` 产生 binding，裸名称保存为独立的 variant pattern；字段 shorthand 按同一上下文展开，`val field` 等价于 `field: val field`。解析不查询 subject 类型或符号表。HIR 按该位置的 exact enum 解析裸 variant，未命中时报错，不能回退为 binding。实际同名 variant 的遮蔽 warning 在前端建立 binding 时复用名称查询与已知类型，在原绑定名范围报告；warning 随现有诊断通道传递，不影响成功 HIR、穷尽性、产物格式或 runtime ABI。
 
 ### 2.2 HIR
+
+按所选目标向检查、具体化和语言服务传入同一数据地址范围、布局查询限制和必需 core 接口。只对已选中的构造与查询应用[语言规范 §13.10](SCOOP-SPEC.md) 的条件。检查目标专属声明与选源，保留跨 Cone 模板条件及诊断位置。
 
 前端在完成源码正文的绑定和类型检查后，按语言规范 4.6 对可达的局部写入报告 `W0801`。声明取绑定名的位置，重新赋值取该次左侧名字的位置。分析使用当前绑定身份和结构化控制流，在泛型定义处处理源码。试探候选、默认实参展开及后续具体化不重复发布同一次写入的诊断。正常编译与编辑态完整正文共享这条规则。
 
@@ -402,6 +406,8 @@ return/throw 与 Elvis 复用正常值和终止路径的封闭表示；只有正
 
 ### 2.3 MIR
 
+MIR 决定地址可观察期、求值与异常次序、数组逻辑边界和借用作用域。在协程选择保存项和复用帧槽前处理仍可通过指针观察的位置，不能只按后续直接读取保存值。循环识别和已经证明安全的通用变换独立于原生轮询。只在需要协作轮询的目标生成相应的循环分块及计数器。
+
 按值传递与捕获按源顺序取得快照。已知直调可采用只读存储字段的私有入口。首次取址的路径将 binding 的快照物化到独立位置，后续读写与异常后继使用实际存储。闭包的创建、invoke 与扫描共享具体化正文确定的捕获投影。
 
 MIR 只接收 LocalConcreteHir 和实际选用的依赖 MIR metadata，不接受 ExportHir 模板或执行泛型推断。每个 expression 具有本层 exact type；GC-free、ZST、字段和 variant 身份完整保留，synthetic 类型在产生时也完整定义。foundation 从已生成的 Module 提取实际身份记录，不先完整重放类型、CFG、ABI、coroutine、callback、release、constant image 或 GC 语义检查；IR/meta crate 不保留独立的语言验证器及其测试专用入口。具体转换的查询与格式／引用边界继续在实际使用处处理。MIR 输入组装直接复用同次生产的 foundation、entry bridge 与 Module；初始化物化从实际 unit 及 callable 索引取得 initializer／ensure，不再重建 generated ID、ODR key、物理／逻辑签名或比较两份 callable surface。
@@ -529,6 +535,15 @@ release 可以复用同一函数内已成功返回的 object／companion 初始�
 输出为 Library、携带本模块非可选 executable entry 的 Executable，或携带非可选 native-app entry 的 NativeApp，不能由 `Option<Entry>` 与独立 kind 拼成矛盾状态。executable entry 保留 HIR 已确定的四种形态、本层 main target 和完整签名；生成的 root gateway 明确区分成功退出码与失败状态，有参数形态包含受检 argv 构造与 main 调用的完整正常／异常路径。native-app entry 保留独立身份、本层 appInit target 和两个 opaque pointer 的完整签名；其 gateway 返回初始化成功／失败状态，不生成 argv 或进程退出码。两种 gateway 与相关 helper 都是实际需要发射的 typed callable，不能留到 program-link 阶段生成 managed 语义。
 
 ### 2.4 LIR
+
+同一目标的一次 lowering 共用 MIR 遍历和 LIR 函数、基本块及操作。driver 按 `lir-lower` 根据已绑定的 MIR 与导出视图生成的依赖需求选择实际导入。准备、整签名分类、完成仍使用同一套 LIR 数据。
+
+1. 具体类型的 `ValueShape` 保留分量、整数符号与宽度、引用类型与可空性、接口、函数签名与模式，以及整值复制要求。`Place` 表示位置与生存期。`StorageLayout` 由值和位置用途决定，描述零大小值、可寻址字节或有类型的分量。普通局部、字段、数组、装箱与闭包读取存储投影，不能依赖传参分类或根活性分析。实际字节布局的尺寸、对齐和偏移来自各自的标量、地址与字段合同。原生扫描描述基于已排布的存储派生。
+2. `CallAbi` 由整组形参、结果、调用模式与所需布局共同决定。已擦除符号、引用类型或函数签名的物理种类不足以作为规划请求的去重键。分类后允许共享物理类型，仍按逻辑实参保留求值、快照、转换和恢复关系。byval、sret、调用副本仅由需要它们的调用产生。导出、定义、调用、分派适配与依赖消费复用同一计划。
+3. 字段与数组操作保留确定的投影，分派保留上游已绑定的实现与父视图。控制流整理、别名写入的影响和引用重映射独立于 GC 站点。完整函数和模块的原生载荷包含实际需要的扫描、根、握手、机器异常与注册数据。Wasm GC 载荷包含堆类型、槽、函数类型、表、tag 及宿主入口，不附带原生站点或虚构的字节偏移。
+4. Wasm 内部调用按有序分量展开并以相同次序多值返回。ZST 保留求值，省去物理分量。窄整数按符号扩展到 i32。可观察的整段字节按小端 i64 块和必要的 i32 或 i64 尾块传递，高位补零，写回只覆盖有效字节。嵌套值同样保留 padding。闭包与分派使用类型化函数引用，静态函数指针使用保留索引 0 的独立表。
+
+下述字节重排规则适用于有相应字节布局的存储。
 
 普通声明 struct 在单态化后先计算声明序的目标布局，再比较按字段自然对齐降序稳定排列的布局，仅在总尺寸缩小时采用重排。相同对齐保持声明序，零尺寸字段的规范偏移为零。LIR 按声明序保存字段及实际字节偏移，并保有声明序号到物理序号的映射。debug 与 release 使用同一规则。`@CLayout`、tuple、class 及各 intrinsic 使用自身的布局合同。
 
@@ -668,6 +683,10 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 整型枚举的 MIR/LIR 保留 exact enum 身份并直接使用底层整数标量布局；variant 构造产生其已检查常量，匹配按该表示区分 variant。参数、结果、字段、数组及 C ABI 使用同一整数的 size、alignment、signedness 与目标分类，不添加 tag、payload 区域或值域检查。boxed enum 的父 TD 指向 boxed integer，父整数解箱与函数值适配遵守运行时规范 2.3。Option 的现有 niche 范围不变，源码 enum 身份不能因机器签名相同而合并。
 
 ### 2.5 Codegen 与对象合同
+
+Wasm 发射器只消费完整 LIR，将普通和异常后继一起结构化，生成可重定位的类型、函数与数据成员。§2.6～2.8 的目标专用 `.slib` 共享身份、布局与签名导出、实际引用、初始化、Strong／ODR 和定义选择。Wasm 成员引用以持久身份记录，链接时按入选闭包统一分配模块编号、递归类型组、表、数据段和异常 tag。普通库正文只由定义 Cone 发射，链接不重新 lowering。无需原生对象、image、runtime archive 或 SDK。
+
+`scoop build` 对该目标输出单个 `.wasm`。`run` 和 `test` 在执行时使用配套宿主适配器，按运行时规范 §1.1 传递参数、退出码、流和测试事件。每个用例创建新实例，要求进程隔离的用例使用独立宿主进程。所需引擎仅在执行时选择。构建命中不探测引擎或原生工具。不支持的原生链接、调试、GC stress 与 PGO 请求在选项处理时诊断。
 
 定义、声明、call、invoke 与跨产物入口应用 §2.4 的同一参数计划。LLVM 的 byval、sret、align 与必要的 alignstack 来自该计划。调用者副本槽满足实际对齐，载入 carrier 时保留来源 offset、extent 和有效位。
 

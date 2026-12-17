@@ -6,6 +6,10 @@
 
 ## 1. 概述
 
+本文的字节位置、C ABI、对象地址和线程协议适用于对应的原生目标。`wasm32-unknown-wasmgc` 的托管引用由 WebAssembly 引擎持有。其值复制、求值、动态类型、异常、初始化与挂起语义遵守同一语言规则。与具体存储有关的差异见 §7.4、§10.1、§13.10～13.11 及[运行时规范 §1](SCOOP-RUNTIME-SPEC.md)。该目标的交付状态见[路线图](../ROADMAP.md)。
+
+在该目标上，core 保留单线程原子操作、任务与协程、Context、显式关闭和 finally。禁止声明 `release` 块、原生 extern 或 native-app 入口。按目标选源移除显式对象 pin、GC handle、原生 GC 控制、ForeignCallback 与依赖原生线程的 blocking 接口。普通 API 按名称解析诊断，专属声明在声明处诊断。§14 的原生 runtime functions 不构成该目标的宿主接口。测试断言与测试生命周期遵循 §16，进程隔离由测试宿主提供。
+
 Scoop 是一门静态类型、编译到原生代码的编程语言。其语法以 Kotlin 的**核心语法**为基础，目标是：
 
 - 尽量兼容 Kotlin 核心语法（类、接口、函数、泛型、控制流、协程等），不追求逐条全兼容；
@@ -834,7 +838,7 @@ enum Option<T> {
 
 对具有**天然空位（niche）**的类型 `T`，编译器必须保证 `Option<T>` 不增加额外存储：`None`编码为该空位，`Some(v)`与`v`的表示相同。空位按定义不是合法的裸`T`值；所有安全构造、compiler-generated值与声明为返回裸`T`的FFI边界都必须维持该不变量，unsafe代码破坏它后行为未定义。这是语言的固定特性，而非可选优化。适用类型：
 
-- **引用类型**：空位是全零的引用表示。普通单字引用为零指针；interface 的 None 为 `{null, null}`，Some 保留完整的 object／itab 双字值，判断空值只检查 object。空接口的合法 itab 可以为 null，不能用 itab 判断引用是否为空；
+- **引用类型**的空位是内部 null。原生目标用全零指针表示，Wasm GC 使用相应的可空引用。interface 的 None 为 `{null, null}`，Some 保留完整的 object 和表视图，判断空值只检查 object。空接口的合法表视图可以为 null。
 - **`Ptr<U>`、`FunPtr<F>` 与 `GCLeafFunPtr<F>`**：空位是内部raw pointer carrier的全0位模式；裸pointer值必须非零，null pointer只编码为对应`Option`的`None`。
 
 因此`Option<FunPtr<F>>`与`Option<GCLeafFunPtr<F>>`在`F`满足C ABI规则时可以直接表示可空函数指针；`Option<Ptr<T>>`只有在`T`本身有本章定义的portable C pointee representation，或`T == Unit`作为opaque `void *`例外时，才能直接出现在C ABI边界。`Option`的niche不绕过C-FFI-safe classifier，尤其`Option<Ptr<其他ZST>>`仍被拒绝。`Option`包裹的引用类型与裸引用布局相同，但引用类型本身仍不能进入C ABI。对其他类型`Option<T>`带tag，具体布局不保证。
@@ -842,6 +846,8 @@ enum Option<T> {
 niche表示的适用范围严格限于与上述`Option<T>`同构的enum：恰有两个variant，其中一个无字段，另一个恰有一个字段，且该字段的具体类型为引用类型、`Ptr<U>`、`FunPtr<F>`或`GCLeafFunPtr<F>`；variant名称、顺序以及字段采用位置或命名形式不影响判断。除此之外的代数enum一律使用tagged表示，不能从其他位模式、整数范围或用户不变量推导niche。
 
 `MaybeUninit<T>` 的全零表示是合法 wrapper，不能继承 T 的 niche；`Option<MaybeUninit<T>>` 使用普通 tagged 表示。`MaybeUninit<Option<T>>` 则与该 Option 的存储等大，已初始化的 None 是合法 payload；嵌套 Option 仍逐层保持不同状态。
+
+以下两段规定原生字节布局。在 Wasm GC 的托管存储中，tag 与各变体的有效分量共同表示一个值。引用使用有类型的槽，非活动引用清空，不能与数值重叠。构造、匹配与复制仍按同样的活动变体和字段顺序执行。可取址的纯值使用目标字节布局。
 
 tagged enum 由 tag、可选的纯值共享区和含引用变体使用的连续槽组成。非空且所有变体均无字段的普通代数 enum，tag 采用能容纳最大声明序号的最小无符号机器整数。含字段变体使用原有 64 位 tag。递归检查后完全不含 managed ref 的变体复用纯值区。含引用变体可以重排物理字段，若两个变体在共同占用的字节内具有相同的 managed ref 偏移，就可共用槽首。槽按所需最大大小与对齐预留，较短变体末尾之外的扫描位置在构造时清零。构造实参、模式解构、比较和变体身份遵循声明顺序。`Ptr`、两种原生函数指针、接口的 itab 和整数都只能出现在未扫描的字节内。
 
@@ -1880,14 +1886,14 @@ Array 与 MutableArray 是 core 声明的 invariant generic class，类型实参
 
 ### 10.1 值类型元素的内存保证
 
-当 `T` 是值类型（struct / enum / tuple / 基本类型）时，`Array<T>` 与 `MutableArray<T>` 保证：
+当 `T` 是值类型时，`Array<T>` 与 `MutableArray<T>` 按值存取，元素不逐个装箱。
 
-- 元素**不装箱**；
-- 元素在内存中**连续布局**（在满足 pack/align 约束的前提下）。
+- 原生目标按 pack 和 align 约束连续存储元素。
+- Wasm GC 可以按分量分别存储。读取与复制观察同一元素的完整快照。多分量写入之间不得回调。任何可观察的 `@CLayout` padding 均随值复制。只有 §13.11 允许借用时才要求提供连续字节。源长度与下标仍为 Long，物理后备的限制不缩小 ZST 的逻辑长度范围。
 
 当 `T` 是引用类型时，数组存储引用。
 
-当`T`是ZST时，`Array<T>`/`MutableArray<T>`使用专门的zero-sized element storage：对象仍保存普通ref identity与精确`size: Long`，元素区起点仍按`alignOf<T>()`对齐，但任意长度都不分配element payload bytes。所有literal/assembly/spread输入仍按源码顺序求值并计算逻辑元素数。`get`先按普通调用规则求值receiver与index，再检查`0 <= index < size`并返回该exact ZST值；`set`先按普通调用规则依次求值receiver、index与RHS，随后执行bounds check，成功时不写物理字节。因而即使index越界，RHS的副作用或异常也不能因ZST被跳过。不同index表示不同逻辑元素，但不承诺不同物理地址；现有`addressOf`不能用于array元素。
+当`T`是ZST时，`Array<T>`/`MutableArray<T>`使用专门的zero-sized element storage：对象仍保存普通ref identity与精确`size: Long`，实际提供元素地址时按`alignOf<T>()`对齐，但任意长度都不分配element payload bytes。所有literal/assembly/spread输入仍按源码顺序求值并计算逻辑元素数。`get`先按普通调用规则求值receiver与index，再检查`0 <= index < size`并返回该exact ZST值；`set`先按普通调用规则依次求值receiver、index与RHS，随后执行bounds check，成功时不写物理字节。因而即使index越界，RHS的副作用或异常也不能因ZST被跳过。不同index表示不同逻辑元素，但不承诺不同物理地址；现有`addressOf`不能用于array元素。
 
 ZST 数组仍按逻辑索引迭代。复制和互转产生具有相同 size 的新数组对象，独立引用身份不因 payload 为零而消失。逻辑 size 必须处于 `0..=INT64_MAX`，长度、assembly 求和及索引不得溢出。按长度构造仍须逐索引调用 initializer，保留其副作用与异常（10.6）。
 
@@ -3097,6 +3103,8 @@ Apple 目标（macOS 和 iOS）选中的 `.m` 使用同一目标的 Apple Clang�
 
 #### 12.2.2 Scoop 源码选择与平台条件
 
+`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。
+
 平台条件的允许 os/arch/env 值来自 driver 提供给 manifest 解析器的实际支持目标目录，不由公共身份类型或 LLVM 枚举推导；条件始终按构建 target 选择，与宿主平台无关。HarmonyOS ARM64 的正式目标为 `aarch64-unknown-linux-ohos`，条件为 `os = "hmos"`、`arch = "aarch64"`、`env = "ohos"`；不匹配 Linux GNU 或 musl 条件。对应 native 宏为 `SCOOP_TARGET_OS_HMOS`、`SCOOP_TARGET_ARCH_AARCH64` 和 `SCOOP_TARGET_ENV_OHOS`。该目标支持 native C / C++，以 OHOS libc 和 libc++ 为原生环境，复用第 13 章的 C ABI 及 12.4.4 的 native-app 入口。
 
 manifest 顶层可使用 `[[sources]]` 表数组，每项具有必需的 `path` 和可选的 `when`。例如：
@@ -3117,7 +3125,7 @@ when = { os = "darwin" }
 - **默认模式**：未出现顶层 `sources` 字段时，递归收集 `src/` 下扩展名精确为 `.scoop` 的 regular files。`native.sources` 不改变这一默认规则。
 - **显式模式**：出现 `sources` 字段后，它就是完整的 Scoop 源码选择清单，公共目录或公共文件也必须列出；不再隐式扫描或追加 `src/`。显式空数组、所有条件都不匹配或选中目录没有源码时，不回退到默认模式；最终源码集合为空是构建错误。
 - **路径**：`path` 是 Cone 相对的目录或单个 `.scoop` regular file，不限于 `src/`。使用 `/` 分隔，折叠重复分隔符和 `.`，并按词法消去不越出 Cone 根的 `..`；`.` 可选择 Cone 根。空路径、绝对路径、盘符前缀、反斜线、NUL 和 glob 元字符 `*?[]` 不合法，归一化结果也必须满足这些约束。目录递归收集 `.scoop` 文件。非 UTF-8、选中路径不存在或类型不符、实际 I/O 或目录遍历循环错误在 parse 前报告。symlink 按普通文件定位规则使用，不以目标是否位于 Cone 根下决定允许读取，也不审计 owner、权限或 inode。
-- **条件**：省略 `when` 表示无条件；`os ∈ {darwin, ios, linux, hmos, windows}`、`arch ∈ {aarch64, x86_64}`、`env ∈ {gnu, musl, ohos, none, simulator, msvc-ucrt, llvm-mingw-msvcrt, llvm-mingw-ucrt}`，均按构建 target 求值。`darwin` 选择 macOS 源码，`ios` 选择 iOS 源码，`env = "simulator"` 选择模拟器。多个键取“与”，同一键的字符串数组取“或”；未知字段、键、值或错误的数据类型是 manifest 错误。`native.sources`、`native.libraries` 及 12.2 的依赖条件共用该谓词。
+- **条件**：省略 `when` 表示无条件；`os ∈ {darwin, ios, linux, hmos, windows, none}`、`arch ∈ {aarch64, x86_64, wasm32}`、`env ∈ {gnu, musl, ohos, none, simulator, msvc-ucrt, llvm-mingw-msvcrt, llvm-mingw-ucrt, wasmgc}`，均按构建 target 求值。`darwin` 选择 macOS 源码，`ios` 选择 iOS 源码，`env = "simulator"` 选择模拟器。多个键取“与”，同一键的字符串数组取“或”；未知字段、键、值或错误的数据类型是 manifest 错误。`native.sources`、`native.libraries` 及 12.2 的依赖条件共用该谓词。
 - **选择顺序**：先校验全部条目的字段、路径形式和 `when`，再按 target 筛选；只对选中的路径检查文件系统存在性、枚举源码并进行解析和语义检查。没有被任何匹配条目选中的文件不参与编译，不能由默认扫描补入。
 - **重叠与重复**：同一 target 下选中的目录不能相同或互相包含，选中的单文件不能同时被选中目录覆盖。重复的规范化路径、或经 symlink 解析到同一源文件的重复选择，均报构建错误并指出相关条目；不静默去重，不定义先后覆盖。互斥条件在不同 target 选中同一路径不构成重复。
 - **确定性**：最终文件按完整的 normalized Cone-relative `/` path 的 UTF-8 byte order 排序。相同文件的 source identity 不因显式/默认选择、清单顺序或源码根分组改变。源码选择与缓存规则见实现规范 2.1、2.7。
@@ -3652,7 +3660,7 @@ needValue("hello")    // 编译错误：String 不是值类型
 
 `Ptr`、`FunPtr` 与 `GCLeafFunPtr` 定义于 `scoop.core`，是 FFI 的基础辅助类型，均为值类型。
 
-受支持目标的 data pointer 与 code pointer 均为 64 位，null 的内部 carrier 为全零，合法非 null 地址可逐 bit 往返。`Ptr<T>(raw: ULong)` 是显式 unsafe 构造；两种原生函数指针都没有整数构造或转换。这不产生隐式 pointer/integer 转换，也不把固定宽度 ULong 定义为 platform-native integer。不满足该表示契约的目标必须拒绝。
+数据地址和函数指针各自遵守目标表示。现有原生目标均为 64 位。wasm32 GC 的 `Ptr<T>` 是 32 位线性内存偏移，`FunPtr<F>` 和 `GCLeafFunPtr<F>` 是模块内静态函数表索引，三者均为 4 字节、对齐 4。各自保留零值表示空位。托管引用不属于这两个地址域。两种函数指针均没有整数构造或整数转换。`ULong` 始终为 64 位。
 
 #### `Ptr<T>`
 
@@ -3706,12 +3714,12 @@ public fun <T : value> addressOf(v: T): Ptr<T>
 ```
 
 - `core_ptr`登记为一个以exact GC-free value pointee type参数化、以data pointer表示的compiler-represented value family；它没有源码可见field或普通primary constructor，不能被字段访问、解构或copy update。源码`T : value`只表达kind，不能证明GC-free：每个concrete `Ptr<T>` application还必须递归证明`T`为GC-free；generic template中出现`Ptr<T>`时保存并向实例化者传播该typed deferred条件，所有type argument具体化后失败即为编译错误。`equals`是普通core body；其余上述方法均为compiler intrinsic且都是unsafe function（见13.3）。按13.1的规则`@Intrinsic`通常不得与其他注解共存；此处是单独说明的例外：这些intrinsic允许与`@NoGC`/`@Unsafe`组合。
-- registry只为显式`Ptr<T>(raw: ULong)`提供一个call-shaped、`@NoGC @Unsafe`的特殊construction entry；它不是普通struct constructor，也不能由representation field合成。该entry是从integer显式制造data pointer的唯一形态，要求unsafe context及`raw != 0uL`前置条件。编译期常量零直接诊断；运行期值违反该unsafe前置条件时行为未定义。它不建立隐式conversion，未对齐、越界、悬垂地址、算术结果变为零及生命周期均由unsafe调用者负责。
+- registry只为显式`Ptr<T>(raw: ULong)`提供一个call-shaped、`@NoGC @Unsafe`的特殊construction entry；它不是普通struct constructor，也不能由representation field合成。该entry是从integer显式制造data pointer的唯一形态，要求unsafe context及原始值处于目标非零数据地址范围内。wasm32 GC 要求 `1uL..=0xffff_ffffuL`，`toULong()` 进行零扩展。越界或为零的常量在实参处直接诊断。运行期值违反该unsafe前置条件时行为未定义。它不建立隐式conversion，未对齐、越界、悬垂地址、算术结果变为零及生命周期均由unsafe调用者负责。
 - 该 construction entry 由普通名称查找得到的实际 `core_ptr` 类型声明提供，声明来自当前 Cone 或依赖时规则相同；导入别名保留该绑定，普通同名声明按既有遮蔽与重载规则处理。`T` 可显式给出，也可由期望的 `Ptr<T>` 类型推断（包括 `_`）；指向完整 `Ptr<T>` application 的非泛型 typealias 固定其类型实参，并作为非参数化候选参与选择。唯一值参数是 `raw: ULong`，允许位置或命名传参，不接受 spread、默认值或隐式整数转换。泛型正文及默认值保留显式构造与 pointee 类型，按既有规则向实例化者传播 GC-free 条件。
-- unsafe context 与编译期常量非零检查对已选 construction entry 生效；不得因这些检查失败而跳过更具体的构造候选，转而调用同名的普通函数。未选候选不产生上述诊断或求值。
+- unsafe context 与编译期常量范围检查对已选 construction entry 生效；不得因这些检查失败而跳过更具体的构造候选，转而调用同名的普通函数。未选候选不产生上述诊断或求值。
 - 源码中的 `pointer + offset` / `pointer - offset` 分别按 `ptr_plus` / `ptr_minus` 的契约处理；`offset: Long` 以**元素个数**计，其数学byte displacement为`offset`与`sizeOf<T>()`数值的乘积，与非ZST C object pointer算术一致。带 `offset` 的 `load` / `store` 使用相同的元素偏移语义。对ZST pointee，任意offset的物理byte displacement恒为0且所得pointer bit值不变；`load`产生该exact ZST值，`store`不写payload byte，但receiver、offset、value仍求值，且unsafe调用者仍必须保证pointer非null、满足alignment/lifetime并指向相应逻辑place。算法不得用ZST pointer值变化表达迭代进度；`Ptr<Unit>`若需要逐byte移动必须先使用语义上正确的`Ptr<UInt8>`，不能把opaque `void *`自动当byte pointer；
 - `addressOf` 是 intrinsic，且带 **lvalue 约束**：实参必须是参数、局部变量、全局变量，或值类型成员方法的 `this`，取的是该 place 实际存储的地址；对临时值、字面量、计算结果等非 lvalue 表达式调用是编译错误。对 `this` 取址时指向 3.3 规定的方法局部副本，不是调用方的 value 或 box payload。
-- 在指针有效期内，合法的指针读写观察同一份完整、对齐的存储。对 `@CLayout`，这包括 13.5 规定的字段位置、嵌套布局和可按字节观察的 padding。经该指针写入后，再次从原变量取值须看到写入；先前已取得的值副本或箱子仍保留写入前的快照，即使两次读取之间没有 safepoint。
+- 在指针有效期内，合法的指针读写观察同一份完整、对齐的存储。对 `@CLayout`，这包括 13.5 规定的字段位置、嵌套布局和可按字节观察的 padding。经该指针写入后，再次从原变量取值须看到写入；先前已取得的值副本或箱子仍保留写入前的快照，即使两次读取之间没有 safepoint。取址后，位置在原作用域的可观察期内保持稳定，包括跨挂起只使用指针的情形。恢复后直接读取变量与通过指针访问同一位置。
 - 泛型正文中的 `addressOf` 保留原 place 与 exact pointee type；尚未具体化的值参数按 `Ptr<T>` 的既有规则传播 GC-free 条件，不要求在泛型定义处得到具体布局。经过普通名称查找和重载选择后才应用这一 intrinsic 规则；命名参数和导入别名不改变取址对象，不得取为普通按值调用准备的临时副本。
 - `Ptr<T>` 自身是值类型，因此满足 `value` 约束，可以出现在要求 `T : value` 的位置（包括 `Ptr<Ptr<T>>`）。
 - **null与可空指针**：裸`Ptr<T>`没有null值，内部data-pointer carrier的全零位模式保留给`Option<Ptr<T>>.None`及inactive/zeroed storage。FFI边界上的可空data pointer必须用`Option<Ptr<T>>`表示；声明返回裸`Ptr<T>`的native函数返回null属于契约违反。布局由niche保证（见7.4）。
@@ -3730,11 +3738,11 @@ public fun <T : value> alignOf(): ULong
 ```
 
 - 返回 `T` 的大小 / 对齐（字节数），编译期求值；ZST返回size 0和严格大于0的alignment。手工内存管理（配合 C 的 `malloc` / `free` 等）时不能把`malloc(0)`结果当成可取址ZST place，需按4.7自行提供至少1 byte且满足alignment的token。
-- `T : value` 是布局查询的类型约束；含引用字段的值类型也可查询布局，不增加 GC-free 条件。泛型正文及默认值保留被查询的类型，单态化后按具体类型的实际布局求值。声明来自当前 Cone 或普通依赖时遵守相同规则。
+- `T : value` 是共同约束。原生目标允许查询含引用字段的值。wasm32 GC 要求参与具体表示的所有字段与变体递归 GC-free，使用与取址相同的字节布局。未进入存储的类型参数不影响判定。仅限制查询，不限制这些值本身的构造与传递。泛型正文和默认值沿用 `Ptr<T>` 的条件传播规则。已知类型在查询处诊断，单态化时才可判定的条件在具体调用处报告，并指明原查询与首条含引用路径。跨 Cone 消费遵守相同规则。
 
 #### `FunPtr<F>` 与 `GCLeafFunPtr<F>`
 
-两种类型声明 FFI 可用的 C code pointer，`F` 是 8.1 定义的**无 receiver、非挂起且完全具体化**的普通函数类型；调用模式是类型身份的一部分：
+两种类型在原生目标声明 C code pointer，在 wasm32 GC 只允许模块内静态函数及已有合法值的调用，保留签名及调用模式检查，`F` 是 8.1 定义的**无 receiver、非挂起且完全具体化**的普通函数类型；调用模式是类型身份的一部分：
 
 ```
 @Intrinsic("core_fun_ptr")
@@ -3818,9 +3826,11 @@ core 提供以下普通、非 suspend 的 unsafe 扩展函数：
 
 `T` 必须满足 `Ptr<T>` 的 GC-free 值类型约束。receiver 与 block 按普通调用规则各求值一次，随后同步调用 block，传入连续元素区指针及元素数量；String 传入 UTF-8 字节区及字节数，不包含终止零字节，也不保证字节区后存在零字节。返回值是 block 的完整返回值，异常沿普通异常路径传播。
 
-对象在 block 执行期间保活且地址固定，包括 block 内部发生 GC 或进入 NativeSafe 的期间；正常返回或抛异常均结束借用。不同线程、嵌套调用可借用同一对象，各次借用独立结束。指针只在对应 block 内有效，保存并在借用结束后使用属于 unsafe 契约违规，不做额外的运行期逃逸检查。不可变 Array 与 String 的指针只能读取。借用不提供独占访问或数据同步，并发访问仍须遵守普通线程规则。零长度借用也返回非零、可比较但不可解引用的指针；零大小元素沿普通 `Ptr<T>` 规则操作。
+对象在 block 执行期间保活，借出的数据地址固定，包括 block 内部发生 GC 或进入 NativeSafe 的期间；正常返回或抛异常均结束借用。不同线程、嵌套调用可借用同一对象，各次借用独立结束。指针只在对应 block 内有效，保存并在借用结束后使用属于 unsafe 契约违规，不做额外的运行期逃逸检查。不可变 Array 与 String 的指针只能读取。借用不提供独占访问或数据同步，并发访问仍须遵守普通线程规则。零长度借用也返回非零、可比较但不可解引用的指针；零大小元素沿普通 `Ptr<T>` 规则操作。
 
-数据区位置由实际目标布局确定，不允许库代码从对象地址加硬编码偏移。实现使用运行时规范 3.4 的线程局部 pin 帧，包含 immortal String literal；它与 14.1 的显式计数 pin 各自配对。
+数据区位置由实际目标布局确定，不允许库代码从对象地址加硬编码偏移。原生实现使用运行时规范 3.4 的线程局部 pin 帧，包含 immortal String literal；它与 14.1 的显式计数 pin 各自配对。
+
+Wasm GC 在最外层借用时按可寻址布局将数据打包到对齐的线性内存。嵌套借用同一对象保持同一个地址。可变数组的指针与普通别名立即双向可见，包含部分更新、重叠复制与迭代。最外层正常或异常退出时先提交所有更改，再释放该区间。只读借用不回写。
 
 core 内部的三个 top-level borrow intrinsic 分别接收对应对象和上述 callback，必须标注 `@Unsafe`；由于 callback 可以分配和抛异常，不得标注 `@NoGC`。公开扩展函数通过普通 core 正文调用这些 intrinsic，不改变 13.1 的 annotation target 规则。
 
