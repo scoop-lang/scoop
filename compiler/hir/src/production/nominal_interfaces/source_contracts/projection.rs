@@ -202,16 +202,22 @@ fn instantiation_conditions(
                 .ok_or_else(|| {
                     invalid("nominal pointee condition must name its original parameter")
                 })
+                .map(|index| (index, requirement.reason))
         })
         .collect::<Result<Vec<_>, Error>>()?;
-    indices.sort_unstable();
+    indices.sort_unstable_by_key(|(index, _)| *index);
     let arguments = indices
         .into_iter()
-        .map(|index| scoop_identity::SignatureTypeKey::Binder { depth: 0, index })
+        .map(|(index, reason)| {
+            (
+                scoop_identity::SignatureTypeKey::Binder { depth: 0, index },
+                reason,
+            )
+        })
         .collect();
     Ok(crate::NominalInstantiationConditionsV1::new(
         no_gc,
-        crate::CanonicalBinderUseListV1::try_new(arguments).map_err(invalid)?,
+        crate::GcFreeConditions(arguments),
     ))
 }
 

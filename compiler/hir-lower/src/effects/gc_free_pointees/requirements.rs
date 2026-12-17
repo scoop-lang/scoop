@@ -157,12 +157,8 @@ impl Lowerer {
     fn set_function_gc_free_pointee_requirements(
         &mut self,
         function: hir::FunctionId,
-        parameters: Vec<hir::TypeParamId>,
+        requirements: Vec<hir::RequiresGcFreePointee>,
     ) {
-        let requirements = parameters
-            .into_iter()
-            .map(|type_param| hir::RequiresGcFreePointee { type_param })
-            .collect();
         match self.functions[function].genericity.clone() {
             hir::FunctionGenericity::Plain => {}
             hir::FunctionGenericity::Generic { definition, .. } => {
@@ -189,19 +185,13 @@ impl Lowerer {
         function: hir::FunctionId,
         additions: Vec<hir::TypeParamId>,
     ) -> bool {
-        let mut parameters = self
+        let mut requirements = self
             .function_gc_free_pointee_requirements(function)
-            .iter()
-            .map(|requirement| requirement.type_param)
-            .collect::<Vec<_>>();
-        let original = parameters.len();
-        parameters.extend(additions);
-        parameters.sort_by_key(|parameter| parameter.into_raw());
-        parameters.dedup();
-        if parameters.len() == original {
+            .to_vec();
+        if !merge_requirements(&mut requirements, additions) {
             return false;
         }
-        self.set_function_gc_free_pointee_requirements(function, parameters);
+        self.set_function_gc_free_pointee_requirements(function, requirements);
         true
     }
 
@@ -224,38 +214,39 @@ impl Lowerer {
         }
     }
 
-    pub(super) fn add_function_gc_free_pointee_requirement(
+    pub(super) fn add_gc_free_condition(
         &mut self,
-        function: hir::FunctionId,
-        parameter: hir::TypeParamId,
-    ) {
-        let mut parameters = self
-            .function_gc_free_pointee_requirements(function)
-            .iter()
-            .map(|requirement| requirement.type_param)
-            .collect::<Vec<_>>();
-        if !parameters.contains(&parameter) {
-            parameters.push(parameter);
-            parameters.sort_by_key(|parameter| parameter.into_raw());
-            self.set_function_gc_free_pointee_requirements(function, parameters);
+        context: RequirementContext,
+        type_param: hir::TypeParamId,
+        reason: hir::GcFreeUse,
+    ) -> bool {
+        let requirement = hir::RequiresGcFreePointee { type_param, reason };
+        match context {
+            RequirementContext::Function(id) if self.functions[id].type_param_count() != 0 => {
+                let mut requirements = self.function_gc_free_pointee_requirements(id).to_vec();
+                if !include(&mut requirements, requirement) {
+                    return false;
+                }
+                self.set_function_gc_free_pointee_requirements(id, requirements);
+                true
+            }
+            RequirementContext::Nominal(owner)
+                if self.nominal_owns_type_parameter(owner, type_param) =>
+            {
+                let conditions = match owner {
+                    crate::Owner::Struct(id) => &mut self.structs[id].gc_free_pointee_requirements,
+                    crate::Owner::Enum(id) => &mut self.enums[id].gc_free_pointee_requirements,
+                    crate::Owner::Class(id) => &mut self.classes[id].gc_free_pointee_requirements,
+                    crate::Owner::Interface(id) => {
+                        &mut self.interfaces[id].gc_free_pointee_requirements
+                    }
+                    crate::Owner::Object(_) => return false,
+                };
+                include(conditions, requirement)
+            }
+            _ => false,
         }
     }
-
-    pub(super) fn add_nominal_gc_free_pointee_requirement(
-        &mut self,
-        owner: crate::Owner,
-        parameter: hir::TypeParamId,
-    ) {
-        let requirements = match owner {
-            crate::Owner::Struct(id) => &mut self.structs[id].gc_free_pointee_requirements,
-            crate::Owner::Enum(id) => &mut self.enums[id].gc_free_pointee_requirements,
-            crate::Owner::Class(id) => &mut self.classes[id].gc_free_pointee_requirements,
-            crate::Owner::Interface(id) => &mut self.interfaces[id].gc_free_pointee_requirements,
-            crate::Owner::Object(_) => return,
-        };
-        merge_requirements(requirements, vec![parameter]);
-    }
-
     pub(super) fn nominal_owns_type_parameter(
         &self,
         owner: crate::Owner,
@@ -360,9 +351,24 @@ pub(super) fn merge_requirements(
             .iter()
             .any(|requirement| requirement.type_param == type_param)
         {
-            target.push(hir::RequiresGcFreePointee { type_param });
+            target.push(hir::RequiresGcFreePointee {
+                type_param,
+                reason: hir::GcFreeUse::Pointer,
+            });
         }
     }
     target.sort_by_key(|requirement| requirement.type_param.into_raw());
     target.len() != original
+}
+
+fn include(
+    items: &mut Vec<hir::RequiresGcFreePointee>,
+    condition: hir::RequiresGcFreePointee,
+) -> bool {
+    if items.iter().any(|r| r.type_param == condition.type_param) {
+        return false;
+    }
+    items.push(condition);
+    items.sort_by_key(|r| r.type_param.into_raw());
+    true
 }

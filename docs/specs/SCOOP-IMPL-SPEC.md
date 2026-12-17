@@ -684,6 +684,10 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 
 ### 2.5 Codegen 与对象合同
 
+生成的 TaskContext 会保存擦除为 Any 的绑定。即使本 Cone 只导出泛型模板、没有直接使用 Any，LocalConcrete HIR 和 MIR 也保留该 core 类型的精确身份与实际 provider。
+
+在 HIR 中，Wasm GC 的 `sizeOf` 和 `alignOf` 与 `Ptr` 复用递归 GC-free 的类型条件推导。默认值、泛型正文、构造器和跨 Cone 的传递调用使用同一组条件。已确定的含引用类型在表达式处报错，依赖参数的条件在实际应用处检查。模板和名义声明的条件按原 binder 顺序保存每个受限参数和触发这一条件的操作（指针、大小或对齐），以便导入后仍能指出查询种类。该条件独立于函数的 `@NoGC` 效果。
+
 core 的源声明、HIR 实例化和 `.slib` 使用同一目标投影。指针与静态函数指针、布局查询、数据借用及单线程协程是共同协议。原生目标另有一组完整的 pin、handle 和外部回调协议，要求提供主动 GC 控制和阻塞任务接口。Wasm GC 省去整组原生协议、声明与调用面。导入方只解析该目标发布的实体。普通库不能凭缺少某一声明来选择目标。
 
 Wasm 目标的内置库以 `@Extern(abi = "scoop")` 绑定[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)的封闭入口。`scoop_host_` 加导入名对应同名的模块导入，线性区间参数使用 `Ptr<UInt8>` 与 `UInt`，流、下标、退出码及参数数量使用 `Int`。`scoop_wasm_allocation_overflow` 与数组后备分配溢出共用不可恢复的 trap，不产生宿主导入。签名在声明处确定，目标不接受任意外部符号、原生库或 C 调用。

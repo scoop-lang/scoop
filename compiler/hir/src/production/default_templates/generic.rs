@@ -17,7 +17,7 @@ mod delegates;
 mod errors;
 pub(super) mod projection;
 pub use errors::GenericTemplateProductionError;
-pub(in crate::production::default_templates) use projection::binder_uses;
+pub(in crate::production::default_templates) use projection::{binder_uses, gc_free_conditions};
 
 use crate::production::nominal_interfaces::SharedSourceRoots;
 

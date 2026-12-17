@@ -50,11 +50,9 @@ impl Concretizer<'_> {
             self.drain_pending_callables();
         }
         let coroutine_protocols = self.build_coroutine_protocols();
-        if !self.initialization_requests.is_empty()
-            || matches!(core_protocols, concrete::ConcreteCoreProtocols::Defined(_))
-        {
-            self.intern_type(concrete::TypeKind::Any, false);
-        }
+        // Generated task-context bindings use the core Any identity even
+        // in a library containing only uninstantiated templates.
+        self.intern_type(concrete::TypeKind::Any, false);
         let extra = finish(&mut self);
         if !self.type_condition_errors.is_empty() {
             return Err(self.type_condition_errors);

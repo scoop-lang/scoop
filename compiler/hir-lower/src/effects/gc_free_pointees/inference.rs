@@ -195,51 +195,21 @@ impl Lowerer {
         &mut self,
         call_sites: &[PointeeRequirementCallSite],
     ) -> bool {
-        let mut function_additions = Vec::new();
-        let mut nominal_additions = Vec::new();
-        for call_site in call_sites {
-            let requirements = self
-                .callable_gc_free_pointee_requirements(call_site.callee)
-                .to_vec();
-            for requirement in requirements {
-                let argument = call_site.argument(requirement.type_param);
-                let Some(mapped) = self.gc_free_requirements(argument) else {
-                    continue;
-                };
-                for parameter in mapped {
-                    match call_site.context {
-                        RequirementContext::Function(function)
-                            if self.functions[function].type_param_count() != 0 =>
-                        {
-                            if !self
-                                .function_gc_free_pointee_requirements(function)
-                                .iter()
-                                .any(|requirement| requirement.type_param == parameter)
-                            {
-                                function_additions.push((function, parameter));
-                            }
-                        }
-                        RequirementContext::Nominal(owner) => {
-                            if self.nominal_owns_type_parameter(owner, parameter)
-                                && !self
-                                    .nominal_gc_free_pointee_requirements(owner)
-                                    .iter()
-                                    .any(|requirement| requirement.type_param == parameter)
-                            {
-                                nominal_additions.push((owner, parameter));
-                            }
-                        }
-                        RequirementContext::Function(_) | RequirementContext::Closed => {}
+        let mut changed = false;
+        for site in call_sites {
+            for requirement in self
+                .callable_gc_free_pointee_requirements(site.callee)
+                .to_vec()
+            {
+                if let Some(mapped) =
+                    self.gc_free_requirements(site.argument(requirement.type_param))
+                {
+                    for parameter in mapped {
+                        changed |=
+                            self.add_gc_free_condition(site.context, parameter, requirement.reason);
                     }
                 }
             }
-        }
-        let changed = !function_additions.is_empty() || !nominal_additions.is_empty();
-        for (function, parameter) in function_additions {
-            self.add_function_gc_free_pointee_requirement(function, parameter);
-        }
-        for (owner, parameter) in nominal_additions {
-            self.add_nominal_gc_free_pointee_requirement(owner, parameter);
         }
         changed
     }

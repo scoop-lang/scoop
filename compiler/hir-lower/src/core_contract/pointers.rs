@@ -115,8 +115,10 @@ impl Lowerer {
             );
         } else {
             let type_param = declaration.type_params[0].id;
-            self.structs[id].gc_free_pointee_requirements =
-                vec![hir::RequiresGcFreePointee { type_param }];
+            self.structs[id].gc_free_pointee_requirements = vec![hir::RequiresGcFreePointee {
+                type_param,
+                reason: hir::GcFreeUse::Pointer,
+            }];
         }
     }
 

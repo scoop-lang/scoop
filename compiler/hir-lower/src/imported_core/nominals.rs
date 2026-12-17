@@ -22,14 +22,15 @@ impl Lowerer {
             .declaration_details()
             .instantiation_conditions()
             .gc_free_pointees()
-            .arguments()
+            .0
             .iter()
-            .map(|argument| {
+            .map(|(argument, reason)| {
                 let SignatureTypeKey::Binder { depth: 0, index } = *argument else {
                     unreachable!("decoded nominal conditions name original binders")
                 };
                 hir::RequiresGcFreePointee {
                     type_param: parameters[index as usize].id,
+                    reason: *reason,
                 }
             })
             .collect()

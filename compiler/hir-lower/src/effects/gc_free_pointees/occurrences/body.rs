@@ -102,6 +102,7 @@ pub(in super::super) fn collect_statement_type_occurrences(
                     hir::AssignTarget::InitializingClassField { field, origin, .. } => {
                         let evaluation = origin.concrete().evaluation;
                         out.push(TypeOccurrence {
+                            query: None,
                             ty: field.owner,
                             file: evaluation.file as usize,
                             span: evaluation.span,
@@ -160,6 +161,7 @@ pub(in super::super) fn collect_statement_type_occurrences(
                 collect_statement_type_occurrences(lowerer, &try_.body, file, out);
                 for catch in &try_.catches {
                     out.push(TypeOccurrence {
+                        query: None,
                         ty: catch.ty,
                         file,
                         span: catch.span,
@@ -204,6 +206,7 @@ fn collect_pattern_type_occurrences(
             ..
         } => {
             out.push(TypeOccurrence {
+                query: None,
                 ty: lowerer.enum_applications[application.owner].canonical_type,
                 file,
                 span,
@@ -219,6 +222,7 @@ fn collect_pattern_type_occurrences(
         }
         hir::Pattern::Struct { owner, fields } => {
             out.push(TypeOccurrence {
+                query: None,
                 ty: *owner,
                 file,
                 span,
@@ -484,7 +488,18 @@ pub(in super::super) fn collect_expr_type_occurrences(
             collect_expr_type_occurrences(lowerer, offset, out);
         }
         ExprKind::SizeOf(ty) | ExprKind::AlignOf(ty) => {
-            push_type_at_expression(*ty, expression, out);
+            let site = expression.origin.concrete().evaluation;
+            let query = if matches!(expression.kind, ExprKind::SizeOf(_)) {
+                hir::GcFreeUse::SizeOf
+            } else {
+                hir::GcFreeUse::AlignOf
+            };
+            out.push(TypeOccurrence {
+                ty: *ty,
+                file: site.file as usize,
+                span: site.span,
+                query: Some(query),
+            });
         }
         ExprKind::ForeignCallbackRegister {
             registration,
@@ -615,6 +630,7 @@ fn push_type_at_origin(
 ) {
     let evaluation = origin.concrete().evaluation;
     out.push(TypeOccurrence {
+        query: None,
         ty,
         file: evaluation.file as usize,
         span: evaluation.span,
@@ -646,9 +662,10 @@ fn push_types_at(
 ) {
     let mut types = Vec::new();
     collect(&mut types);
-    out.extend(
-        types
-            .into_iter()
-            .map(|ty| TypeOccurrence { ty, file, span }),
-    );
+    out.extend(types.into_iter().map(|ty| TypeOccurrence {
+        query: None,
+        ty,
+        file,
+        span,
+    }));
 }

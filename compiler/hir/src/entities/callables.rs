@@ -10,13 +10,28 @@ impl FunctionCallee for Callable {
     }
 }
 
-/// A generic type parameter that must denote a recursively GC-free value
-/// whenever it is used as the pointee of the compiler-represented `Ptr`
-/// family. This condition is intentionally distinct from a callable's
-/// `@NoGC` effect requirement.
+/// One structural GC-free condition per parameter. Preserve the operation
+/// that introduced it when forwarding the condition through generic calls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GcFreeUse {
+    Pointer,
+    SizeOf,
+    AlignOf,
+}
+impl GcFreeUse {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Pointer => "Ptr",
+            Self::SizeOf => "sizeOf",
+            Self::AlignOf => "alignOf",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RequiresGcFreePointee {
     pub type_param: TypeParamId,
+    pub reason: GcFreeUse,
 }
 
 /// A generic HIR function definition. Generic identity is deliberately

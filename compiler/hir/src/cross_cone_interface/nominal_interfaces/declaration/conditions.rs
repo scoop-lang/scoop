@@ -1,19 +1,16 @@
 use super::*;
-use crate::{
-    BinderUseListValidationError, CanonicalBinderUseListV1, DecodedCanonicalBinderUseListV1,
-    SignatureTypeReferenceResolver,
-};
+use crate::{BinderUseListValidationError, SignatureTypeReferenceResolver};
 use scoop_identity::SignatureTypeKey;
 
 /// Declaration conditions retained independently of any particular use or body.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NominalInstantiationConditionsV1 {
     no_gc: bool,
-    gc_free_pointees: CanonicalBinderUseListV1,
+    gc_free_pointees: crate::GcFreeConditions,
 }
 
 impl NominalInstantiationConditionsV1 {
-    pub const fn new(no_gc: bool, gc_free_pointees: CanonicalBinderUseListV1) -> Self {
+    pub const fn new(no_gc: bool, gc_free_pointees: crate::GcFreeConditions) -> Self {
         Self {
             no_gc,
             gc_free_pointees,
@@ -21,17 +18,14 @@ impl NominalInstantiationConditionsV1 {
     }
 
     pub fn empty() -> Self {
-        Self::new(
-            false,
-            CanonicalBinderUseListV1::try_new(Vec::new()).expect("empty binder list"),
-        )
+        Self::new(false, crate::GcFreeConditions(vec![]))
     }
 
     pub const fn no_gc(&self) -> bool {
         self.no_gc
     }
 
-    pub const fn gc_free_pointees(&self) -> &CanonicalBinderUseListV1 {
+    pub const fn gc_free_pointees(&self) -> &crate::GcFreeConditions {
         &self.gc_free_pointees
     }
 
@@ -49,7 +43,7 @@ impl NominalInstantiationConditionsV1 {
             return Err(NominalInterfaceRecordBuildError::NoGcKind(kind));
         }
         let mut previous = None;
-        for (position, argument) in self.gc_free_pointees.arguments().iter().enumerate() {
+        for (position, (argument, _)) in self.gc_free_pointees.0.iter().enumerate() {
             let valid = match *argument {
                 SignatureTypeKey::Binder { depth: 0, index } => {
                     let valid = (index as usize) < parameter_count
@@ -80,7 +74,7 @@ impl WireEncode for NominalInstantiationConditionsV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DecodedNominalInstantiationConditionsV1 {
     no_gc: bool,
-    gc_free_pointees: DecodedCanonicalBinderUseListV1,
+    gc_free_pointees: crate::GcFreeConditions<scoop_identity::DecodedSignatureTypeKey>,
 }
 
 impl DecodedNominalInstantiationConditionsV1 {
@@ -117,7 +111,7 @@ impl WireDecode for DecodedNominalInstantiationConditionsV1 {
                 Some(decoder.position()),
             )),
         })?;
-        let gc_free_pointees = decoder.field(2, DecodedCanonicalBinderUseListV1::decode)?;
+        let gc_free_pointees = decoder.field(2, crate::GcFreeConditions::decode)?;
         Ok(Self {
             no_gc,
             gc_free_pointees,

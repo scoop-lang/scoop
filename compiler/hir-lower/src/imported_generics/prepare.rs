@@ -361,9 +361,14 @@ impl Lowerer {
             .collect::<Result<_, _>>()?;
         let pointees = predicates
             .gc_free_pointees()
-            .arguments()
+            .0
             .iter()
-            .map(|key| predicate(key).map(|type_param| hir::RequiresGcFreePointee { type_param }))
+            .map(|(key, reason)| {
+                predicate(key).map(|type_param| hir::RequiresGcFreePointee {
+                    type_param,
+                    reason: *reason,
+                })
+            })
             .collect::<Result<_, _>>()?;
         Ok((no_gc, pointees))
     }

@@ -69,8 +69,10 @@ fn binder_mapping_and_inferred_conditions_keep_both_binder_scopes() {
     let owner_binder = SignatureTypeKey::Binder { depth: 1, index: 0 };
     let method_binder = SignatureTypeKey::Binder { depth: 0, index: 0 };
     expected.type_parameters = binders(vec![owner_binder.clone(), method_binder.clone()]);
-    expected.predicates =
-        GenericTemplatePredicatesV1::new(binders(vec![owner_binder]), binders(vec![method_binder]));
+    expected.predicates = GenericTemplatePredicatesV1::new(
+        binders(vec![owner_binder]),
+        crate::GcFreeConditions(vec![(method_binder, crate::GcFreeUse::Pointer)]),
+    );
 
     let bytes = encode(&expected.index_locals().unwrap()).unwrap();
     let decoded: DecodedExportGenericCallableBodyV1 = decode_canonical(&bytes).unwrap();
@@ -245,7 +247,7 @@ fn body(
         fixture.value_type(),
         effects(CallableImplementationV1::Scoop),
         binders(vec![fixture.value_type()]),
-        GenericTemplatePredicatesV1::new(binders(Vec::new()), binders(Vec::new())),
+        GenericTemplatePredicatesV1::new(binders(Vec::new()), crate::GcFreeConditions(vec![])),
         fixture.origin(),
         Vec::new(),
         Vec::new(),

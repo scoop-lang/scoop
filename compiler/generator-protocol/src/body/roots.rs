@@ -81,7 +81,7 @@ impl Serialize for QueryJson<'_, hir::ExportDefaultTemplateKeyV1> {
 
 impl Serialize for BodyJson<'_, hir::GenericTemplatePredicatesV1> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        object!(serializer, {"noGc": self.child(self.node.no_gc().arguments()), "gcFreePointees": self.child(self.node.gc_free_pointees().arguments())})
+        object!(serializer, {"noGc": self.child(self.node.no_gc().arguments()), "gcFreePointees": self.child(self.node.gc_free_pointees().0.iter().map(|(key,_)|key.clone()).collect::<Vec<_>>().as_slice())})
     }
 }
 

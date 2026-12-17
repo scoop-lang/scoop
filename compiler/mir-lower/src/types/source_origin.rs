@@ -4,13 +4,14 @@ use scoop_hir::concrete as hir;
 use scoop_identity::{ConeIdentity, CoreBuiltinNominal, ExactTypeKey};
 use scoop_mir::{self as mir, SourceExactTypeOrigin};
 
-pub(crate) fn owned_builtin_types(module: &hir::Module) -> impl Iterator<Item = hir::TypeId> {
+pub(crate) fn required_builtin_types(module: &hir::Module) -> impl Iterator<Item = hir::TypeId> {
     module.types.iter().filter_map(|(id, ty)| {
-        (matches!(ty.kind, hir::TypeKind::Unit | hir::TypeKind::Any)
-            && matches!(
-                lower(module, id),
-                mir::SourceExactTypeOrigin::Nominal(provider) if provider == module.cone
-            ))
+        (matches!(ty.kind, hir::TypeKind::Any)
+            || matches!(ty.kind, hir::TypeKind::Unit)
+                && matches!(
+                    lower(module, id),
+                    mir::SourceExactTypeOrigin::Nominal(provider) if provider == module.cone
+                ))
         .then_some(id)
     })
 }

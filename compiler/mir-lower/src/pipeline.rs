@@ -287,12 +287,12 @@ impl Lowerer {
         // A logical callable signature is itself a HIR -> MIR type use. This
         // includes hidden class-initializer receivers and source result types
         // that a later physical ABI transform may erase or replace.
-        // Owned language builtins are required exports even without source uses.
+        // Include builtin exports and the erased task-context binding type.
         let source_callable_materializations =
             lower_source_callables(module, &self.source_callables)?;
         for source in required_signature_types(module, &source_callable_materializations)?
             .into_iter()
-            .chain(crate::types::owned_builtin_types(module))
+            .chain(crate::types::required_builtin_types(module))
             .chain([module.string, module.throwable_trace_bytes])
         {
             Types {
