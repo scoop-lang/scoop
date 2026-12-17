@@ -20,6 +20,7 @@ mod error;
 pub use error::*;
 
 mod closure_support;
+mod control_flow;
 mod identity_roots;
 use identity_roots::IdentityRoots;
 

@@ -1,6 +1,7 @@
 //! Select a poll-free protocol only for direct calls to bounded strong definitions.
 
 use super::*;
+use la_arena::Idx;
 use std::collections::VecDeque;
 
 pub(super) fn specialize(

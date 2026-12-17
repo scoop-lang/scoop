@@ -82,6 +82,7 @@ pub(super) fn annotate_root_plans(
         }
     }
 
+    let mut sources = RootSources::new(context, function, structs, enums);
     let mut exceptional_plans = vec![None; block_count];
     let mut plans: Vec<Vec<RootPlan>> = function
         .blocks
@@ -98,9 +99,7 @@ pub(super) fn annotate_root_plans(
             site: lir::InvokeSite::Managed(site),
         } = &block.terminator
         {
-            exceptional_plans[block_index] = Some(exceptional_root_set(
-                context, site, &live_in, function, structs, enums,
-            )?);
+            exceptional_plans[block_index] = Some(sources.exceptional_root_set(site, &live_in)?);
         }
         visit_terminator_uses(&block.terminator, &function.call_targets, |value| {
             if let Some(value) = LiveValue::from_value(value) {
@@ -112,12 +111,12 @@ pub(super) fn annotate_root_plans(
                 live.remove(&definition);
             });
             plans[block_index][instruction_index] = match instruction {
-                lir::Instruction::ManagedPoll { .. } => RootPlan::Statepoint(statepoint_live_set(
-                    context, &live, function, structs, enums,
-                )?),
-                lir::Instruction::ArrayAllocDynamic { .. } => RootPlan::Statepoint(
-                    statepoint_live_set(context, &live, function, structs, enums)?,
-                ),
+                lir::Instruction::ManagedPoll { .. } => {
+                    RootPlan::Statepoint(sources.statepoint_live_set(&live)?)
+                }
+                lir::Instruction::ArrayAllocDynamic { .. } => {
+                    RootPlan::Statepoint(sources.statepoint_live_set(&live)?)
+                }
                 lir::Instruction::ArrayAlloc { elements, .. } => {
                     // Array allocation is expanded in codegen: element values
                     // remain live after the collecting slow-path call until
@@ -125,146 +124,73 @@ pub(super) fn annotate_root_plans(
                     let mut allocation_live = live.clone();
                     for element in elements {
                         if let Some(value) = LiveValue::from_value(*element)
-                            && native_scan(
-                                context,
-                                live_value_ty(value, function)?,
-                                structs,
-                                enums,
-                                0,
-                            )?
-                            .contains_reference()
+                            && sources.scan(value)?.contains_reference()
                         {
                             allocation_live.insert(value);
                         }
                     }
-                    RootPlan::Statepoint(statepoint_live_set(
-                        context,
-                        &allocation_live,
-                        function,
-                        structs,
-                        enums,
-                    )?)
+                    RootPlan::Statepoint(sources.statepoint_live_set(&allocation_live)?)
                 }
                 lir::Instruction::ArrayAssembly { parts, .. } => {
                     let mut allocation_live = live.clone();
-                    include_managed_operands(
-                        context,
+                    sources.include_managed_operands(
                         &mut allocation_live,
                         parts.iter().map(|part| match part {
                             lir::ArrayAssemblyPart::Element(value)
                             | lir::ArrayAssemblyPart::CopyArray(value) => *value,
                         }),
-                        function,
-                        structs,
-                        enums,
                     )?;
-                    RootPlan::Statepoint(statepoint_live_set(
-                        context,
-                        &allocation_live,
-                        function,
-                        structs,
-                        enums,
-                    )?)
+                    RootPlan::Statepoint(sources.statepoint_live_set(&allocation_live)?)
                 }
                 lir::Instruction::BoxValue { payload, .. } => {
                     let mut roots = live.clone();
-                    include_managed_operands(
-                        context,
+                    sources.include_managed_operands(
                         &mut roots,
                         payload.source().map(lir::Value::Local),
-                        function,
-                        structs,
-                        enums,
                     )?;
-                    RootPlan::Statepoint(statepoint_live_set(
-                        context, &roots, function, structs, enums,
-                    )?)
+                    RootPlan::Statepoint(sources.statepoint_live_set(&roots)?)
                 }
                 lir::Instruction::StringConcat { parts, .. } => {
                     let mut roots = live.clone();
-                    include_managed_operands(
-                        context,
+                    sources.include_managed_operands(
                         &mut roots,
                         parts.iter().filter_map(lir::StringConcatPart::value),
-                        function,
-                        structs,
-                        enums,
                     )?;
-                    RootPlan::Statepoint(statepoint_live_set(
-                        context, &roots, function, structs, enums,
-                    )?)
+                    RootPlan::Statepoint(sources.statepoint_live_set(&roots)?)
                 }
                 lir::Instruction::ArrayClone { operand, .. } => {
                     let mut roots = live.clone();
-                    include_managed_operands(
-                        context,
-                        &mut roots,
-                        [*operand],
-                        function,
-                        structs,
-                        enums,
-                    )?;
-                    RootPlan::Statepoint(statepoint_live_set(
-                        context, &roots, function, structs, enums,
-                    )?)
+                    sources.include_managed_operands(&mut roots, [*operand])?;
+                    RootPlan::Statepoint(sources.statepoint_live_set(&roots)?)
                 }
                 lir::Instruction::StringCopy { source, .. } => {
                     // The copy consumes its relocated source after allocation,
                     // including inputs with no later source-level uses.
                     let mut roots = live.clone();
-                    include_managed_operands(
-                        context,
-                        &mut roots,
-                        source.operands(),
-                        function,
-                        structs,
-                        enums,
-                    )?;
-                    RootPlan::Statepoint(statepoint_live_set(
-                        context, &roots, function, structs, enums,
-                    )?)
+                    sources.include_managed_operands(&mut roots, source.operands())?;
+                    RootPlan::Statepoint(sources.statepoint_live_set(&roots)?)
                 }
                 lir::Instruction::Call { site } => match site {
-                    lir::CallSite::Managed(_) => RootPlan::Statepoint(managed_call_live_set(
-                        context,
-                        &live,
-                        site.args(),
-                        function,
-                        structs,
-                        enums,
-                    )?),
+                    lir::CallSite::Managed(_) => {
+                        RootPlan::Statepoint(sources.managed_call_live_set(&live, site.args())?)
+                    }
                     lir::CallSite::NoGc(_)
                     | lir::CallSite::ReleaseScoop(_)
                     | lir::CallSite::NativeGcLeaf(_)
                     | lir::CallSite::ReleaseNativeLeaf(_) => RootPlan::None,
-                    lir::CallSite::NativeSafe(_) => {
-                        RootPlan::NativeSafe(lir::NativeSafeRootSet::new(caller_roots(
-                            context, &live, function, structs, enums,
-                        )?))
-                    }
+                    lir::CallSite::NativeSafe(_) => RootPlan::NativeSafe(
+                        lir::NativeSafeRootSet::new(sources.caller_roots(&live)?),
+                    ),
                     lir::CallSite::NativeBorrowed(site) => {
                         let mut borrowed_live = live.clone();
                         for argument in site.call.args() {
                             if let Some(value) = LiveValue::from_value(argument.logical_value())
-                                && native_scan(
-                                    context,
-                                    live_value_ty(value, function)?,
-                                    structs,
-                                    enums,
-                                    0,
-                                )?
-                                .contains_reference()
+                                && sources.scan(value)?.contains_reference()
                             {
                                 borrowed_live.insert(value);
                             }
                         }
-                        RootPlan::NativeBorrowed(caller_roots(
-                            context,
-                            &borrowed_live,
-                            function,
-                            structs,
-                            enums,
-                        )?)
+                        RootPlan::NativeBorrowed(sources.caller_roots(&borrowed_live)?)
                     }
                 },
                 lir::Instruction::NativeGlobalLoad {
@@ -278,9 +204,9 @@ pub(super) fn annotate_root_plans(
                 | lir::Instruction::NativeGlobalAddress {
                     protocol: lir::NativeStorageProtocol::NativeSafe { .. },
                     ..
-                } => RootPlan::NativeSafe(lir::NativeSafeRootSet::new(caller_roots(
-                    context, &live, function, structs, enums,
-                )?)),
+                } => {
+                    RootPlan::NativeSafe(lir::NativeSafeRootSet::new(sources.caller_roots(&live)?))
+                }
                 _ => RootPlan::None,
             };
             visit_instruction_uses(instruction, &function.call_targets, |value| {

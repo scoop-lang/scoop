@@ -7,16 +7,15 @@
 
 use std::collections::HashSet;
 
-use la_arena::{Arena, Idx};
+use la_arena::Arena;
 use scoop_lir as lir;
 
 use super::function::{LoweredFunction, MappedLoopHeaderPollTarget};
 use super::storage::{lir_size_align, native_scan};
 use super::{LoweringContext, StorageLoweringError, StorageResult};
 
-mod cfg;
-mod constants;
 mod direct_calls;
+mod polls;
 
 mod identity;
 mod leaf;
@@ -29,18 +28,15 @@ pub(crate) use release::validate as validate_release_bodies;
 #[path = "tests/dataflow.rs"]
 mod dataflow_tests;
 
-use cfg::*;
-use constants::fold_constant_branches;
+use crate::control_flow::arena_index;
 use identity::*;
 use lir::dataflow::{
     ValueSlot as LiveValue, call_def, terminator_def, visit_instruction_defs,
     visit_instruction_uses, visit_terminator_uses,
 };
 use plans::*;
-use roots::{
-    caller_roots, exceptional_root_set, include_managed_operands, live_value_ty,
-    managed_call_live_set, statepoint_live_set,
-};
+use polls::insert_polls;
+use roots::RootSources;
 
 #[derive(Debug, Default)]
 pub(super) struct PendingSafepointSites {
@@ -72,8 +68,15 @@ pub(super) fn complete_function(
 }
 
 fn normalize(lowered: &mut LoweredFunction) {
-    fold_constant_branches(&mut lowered.function);
-    prune_unreachable_blocks(lowered);
+    crate::control_flow::normalize(&mut lowered.function, |blocks| {
+        lowered.loop_header_polls = lowered
+            .loop_header_polls
+            .iter()
+            .filter_map(|target| {
+                blocks[arena_index(target.block())].map(MappedLoopHeaderPollTarget::new)
+            })
+            .collect();
+    });
 }
 
 pub(super) fn complete_functions(
@@ -136,8 +139,4 @@ fn finish(
     annotate_root_plans(context, &mut lowered.function, structs, enums)?;
     assign_safepoint_identities(&mut lowered.function, &lowered.pending_safepoints);
     Ok(lowered.function)
-}
-
-fn arena_index<T>(id: Idx<T>) -> usize {
-    id.into_raw().into_u32() as usize
 }
