@@ -12,6 +12,7 @@ pub struct Prepared<'a> {
 }
 
 pub(crate) struct Projection {
+    structs: HashMap<mir::StructId, lir::LirType>,
     pub frames: HashMap<mir::FunctionId, (crate::frame_places::FramePlaces, Field)>,
     pub linear_globals: std::collections::HashSet<mir::GlobalId>,
     pub globals: HashMap<mir::GlobalId, StaticRef>,
@@ -43,6 +44,7 @@ pub fn prepare<'a>(
         heap: Arena::new(),
     };
     let mut projection = Projection {
+        structs: Default::default(),
         frames: Default::default(),
         linear_globals: Default::default(),
         globals: Default::default(),
@@ -110,6 +112,7 @@ pub fn prepare<'a>(
             declare(record.exact_record().id(), false);
         }
     }
+    projection.bind_records(module)?;
     for (id, definition) in module.classes.iter() {
         if matches!(
             definition.representation,

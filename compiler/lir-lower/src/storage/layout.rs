@@ -7,9 +7,9 @@ pub(crate) fn lir_size_align(
     enums: &lir::EnumDefs,
 ) -> StorageResult<(u64, u64)> {
     let (size, alignment) = match ty {
-        lir::LirType::EngineRef(_) => {
+        lir::LirType::EngineRef(_) | lir::LirType::WasmRecord(_) => {
             return Err(StorageLoweringError::InvalidRepresentation(
-                "an engine reference has no addressable byte extent",
+                "Wasm types have no native byte layout",
             ));
         }
         lir::LirType::Void => (0, 1),

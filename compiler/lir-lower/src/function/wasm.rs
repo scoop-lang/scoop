@@ -191,12 +191,41 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         mut action: lir::ArrayAction<Self::ArrayId>,
     ) -> StorageResult<()> {
         if let lir::ArrayAction::Set {
-            field: Some(field), ..
+            array,
+            index,
+            value,
+            field: Some(field),
         } = &mut action
         {
             let (_, element) = mir::array_type(self.module, &mir::Type::Class(class))
                 .ok_or(Invalid("missing array element"))?;
-            *field = values::field_start(&self.value_type(element), *field as usize)?;
+            let ty = self.value_type(element);
+            if matches!(ty, lir::LirType::WasmRecord(_)) {
+                let source = self.new_temp(ty.clone());
+                self.emit(Operation::Array {
+                    owner: self.array_id(class),
+                    action: lir::ArrayAction::Get {
+                        out: source,
+                        array: *array,
+                        index: *index,
+                    },
+                });
+                let out = self.new_temp(ty);
+                self.emit(Operation::ReplaceBytes {
+                    out,
+                    source: lir::Value::Temp(source),
+                    field: *field,
+                    value: *value,
+                });
+                action = lir::ArrayAction::Set {
+                    array: *array,
+                    index: *index,
+                    field: None,
+                    value: lir::Value::Temp(out),
+                };
+            } else {
+                *field = values::field_start(&ty, *field as usize)?;
+            }
         }
         self.emit(Operation::Array {
             owner: self.array_id(class),

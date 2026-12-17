@@ -99,7 +99,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         offsets: &mut Vec<u64>,
     ) -> Result<(), CodegenError> {
         match ty {
-            LirType::EngineRef(_) => {
+            LirType::EngineRef(_) | LirType::WasmRecord(_) => {
                 return Err(CodegenError::internal(
                     "engine-managed LIR reached native emission".into(),
                 ));

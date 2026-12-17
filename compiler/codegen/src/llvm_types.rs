@@ -17,7 +17,7 @@ pub(crate) fn basic_ty<'ctx>(
     ty: &LirType,
 ) -> Result<BasicTypeEnum<'ctx>, CodegenError> {
     Ok(match ty {
-        LirType::EngineRef(_) => {
+        LirType::EngineRef(_) | LirType::WasmRecord(_) => {
             return Err(CodegenError::internal(
                 "engine-managed LIR reached native emission".into(),
             ));

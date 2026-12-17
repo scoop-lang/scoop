@@ -61,23 +61,11 @@ impl Projection {
                     if layout.fields.len() != values.len() {
                         return Err(Invalid("linear static field mismatch"));
                     }
-                    let mut bytes = vec![0; layout.geometry.size() as usize];
-                    for (field, value) in layout.fields.iter().zip(&values) {
-                        let StaticValue::Bits(bits) = value else {
-                            return Err(Invalid("reference in linear static"));
-                        };
-                        let width = match field.kind {
-                            Column::Byte => 1,
-                            Column::Short => 2,
-                            Column::Value(Component::I32 | Component::F32) => 4,
-                            Column::Value(Component::I64 | Component::F64) => 8,
-                            Column::Value(Component::Ref(_)) => {
-                                return Err(Invalid("reference in linear static"));
-                            }
-                        };
-                        let offset = field.offset as usize;
-                        bytes[offset..offset + width].copy_from_slice(&bits.to_le_bytes()[..width]);
-                    }
+                    let bytes = pack_static(
+                        layout.geometry.size() as usize,
+                        layout.fields.iter(),
+                        &values,
+                    )?;
                     self.linear_globals.insert(global);
                     linear = Some((layout, bytes));
                 }
@@ -163,6 +151,30 @@ impl Projection {
             C::Boolean(b) => output.push(Bits((*b).into())),
             C::PointerNull(_) => output.push(Bits(0)),
             C::String(id) | C::Array(id) => output.push(Constant(self.constants[id])),
+            C::Struct { struct_id, fields }
+                if matches!(
+                    self.structs.get(struct_id),
+                    Some(lir::LirType::WasmRecord(_))
+                ) =>
+            {
+                let lir::LirType::WasmRecord(record) = &self.structs[struct_id] else {
+                    unreachable!()
+                };
+                let mut values = Vec::new();
+                for field in fields {
+                    self.image(module, field, &mut values)?;
+                }
+                let bytes = pack_static(
+                    record.size as usize,
+                    record.fields.iter().flatten(),
+                    &values,
+                )?;
+                for lane in bytes.chunks(8) {
+                    let mut word = [0; 8];
+                    word[..lane.len()].copy_from_slice(lane);
+                    output.push(Bits(u64::from_le_bytes(word)));
+                }
+            }
             C::Tuple(fields) | C::Struct { fields, .. } => {
                 for field in fields {
                     self.image(module, field, output)?;
@@ -200,4 +212,25 @@ impl Projection {
         }
         Ok(())
     }
+}
+
+fn pack_static<'a>(
+    size: usize,
+    fields: impl Iterator<Item = &'a LinearField>,
+    values: &[StaticValue],
+) -> StorageResult<Vec<u8>> {
+    let mut bytes = vec![0; size];
+    let mut values = values.iter();
+    for field in fields {
+        let Some(StaticValue::Bits(bits)) = values.next() else {
+            return Err(Invalid("missing numeric static initializer"));
+        };
+        let offset = field.offset as usize;
+        let width = usize::from(field.width);
+        bytes[offset..offset + width].copy_from_slice(&bits.to_le_bytes()[..width]);
+    }
+    if values.next().is_some() {
+        return Err(Invalid("excess static initializer"));
+    }
+    Ok(bytes)
 }

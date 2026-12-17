@@ -169,7 +169,7 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
-    fn column_type(&self, kind: Column) -> MemberType {
+    pub(super) fn column_type(&self, kind: Column) -> MemberType {
         match kind {
             Column::Byte | Column::Short => MemberType::I32,
             Column::Value(c) => self.info.member_type(c),
@@ -183,11 +183,19 @@ impl<'a> Writer<'a> {
         write: bool,
     ) -> Result<(), Error> {
         let offset = base.checked_add(field.offset).ok_or(Error::IndexOverflow)?;
+        if !field.width.is_power_of_two() {
+            return self.partial_word(offset, field.width, write);
+        }
         use Column::{Byte, Short, Value as V};
         use Component::{F32, F64, I32, I64, Ref};
+        let kind = match field.width {
+            1 => Byte,
+            2 => Short,
+            _ => field.kind,
+        };
         let arg = enc::MemArg {
             offset: offset.into(),
-            align: match field.kind {
+            align: match kind {
                 Byte => 0,
                 Short => 1,
                 V(I32 | F32) => 2,
@@ -197,7 +205,7 @@ impl<'a> Writer<'a> {
             target: enc::MemArgTarget::Memory(0),
             ordering: None,
         };
-        self.op(match (field.kind, write) {
+        self.op(match (kind, write) {
             (Byte, false) => Op::I32Load8U(arg),
             (Byte, true) => Op::I32Store8(arg),
             (Short, false) => Op::I32Load16U(arg),

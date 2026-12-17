@@ -113,7 +113,12 @@ pub fn visit_instruction_uses(
             | wasm::Operation::Constant { .. }
             | wasm::Operation::StructNew { .. }
             | wasm::Operation::Zero { .. } => {}
-            wasm::Operation::Project { value, .. }
+            wasm::Operation::ReplaceBytes { value, source, .. } => {
+                visit(*source);
+                visit(*value);
+            }
+            wasm::Operation::ExtractBytes { value, .. }
+            | wasm::Operation::Project { value, .. }
             | wasm::Operation::NicheTag { value, .. }
             | wasm::Operation::IntegralTag { value, .. } => visit(*value),
             wasm::Operation::Raise {
@@ -414,6 +419,8 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             | wasm::Operation::IsInstance { out, .. }
             | wasm::Operation::InterfaceTable { out, .. }
             | wasm::Operation::Zero { out }
+            | wasm::Operation::ExtractBytes { out, .. }
+            | wasm::Operation::ReplaceBytes { out, .. }
             | wasm::Operation::Project { out, .. }
             | wasm::Operation::NicheTag { out, .. }
             | wasm::Operation::IntegralTag { out, .. }

@@ -10,6 +10,7 @@ mod control;
 mod floating;
 mod frames;
 mod integer;
+mod records;
 mod storage;
 mod strings;
 
@@ -180,6 +181,11 @@ impl<'a> Writer<'a> {
                 self.save(out);
             }
             I::MakeZstValue { out, .. } => self.save(out),
+            I::MakeAggregate { out, ref elements }
+                if matches!(self.function.temps[out].ty, lir::LirType::WasmRecord(_)) =>
+            {
+                self.make_record(out, elements)?
+            }
             I::MakeAggregate { out, ref elements } => {
                 for &element in elements {
                     self.value(element)?;
@@ -486,6 +492,17 @@ impl<'a> Writer<'a> {
                 }
                 self.save(out);
             }
+            Operation::ExtractBytes {
+                out,
+                value,
+                ref fields,
+            } => self.extract_bytes(out, value, fields)?,
+            Operation::ReplaceBytes {
+                out,
+                source,
+                field,
+                value,
+            } => self.replace_bytes(out, source, field, value)?,
             Operation::Project { out, value, start } => {
                 if let Some(range) = self.slots(value) {
                     let count = index(self.temps[out].len())?;

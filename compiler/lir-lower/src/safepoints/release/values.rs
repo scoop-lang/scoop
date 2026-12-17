@@ -17,6 +17,7 @@ impl<'a> MachineValues<'a> {
         use lir::LirType as T;
         match ty {
             T::EngineRef(_)
+            | T::WasmRecord(_)
             | T::Ptr(lir::PointerKind::Managed)
             | T::Interface
             | T::ExceptionRecord => false,

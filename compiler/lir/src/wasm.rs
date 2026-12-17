@@ -320,6 +320,17 @@ pub enum Operation {
     },
     /// A contiguous slice of the flattened components. The result type
     /// supplies the count and restores non-null reference types.
+    ExtractBytes {
+        out: TempId,
+        value: Value,
+        fields: Vec<LinearField>,
+    },
+    ReplaceBytes {
+        out: TempId,
+        source: Value,
+        field: u32,
+        value: Value,
+    },
     Project {
         out: TempId,
         value: Value,
@@ -395,6 +406,16 @@ pub fn components(ty: &crate::LirType) -> Result<Vec<Component>, &'static str> {
             T::F32 => Component::F32,
             T::F64 => Component::F64,
             T::EngineRef(r) => Component::Ref(*r),
+            T::WasmRecord(record) => {
+                for lane in record.lanes() {
+                    out.push(if lane.width > 4 {
+                        Component::I64
+                    } else {
+                        Component::I32
+                    });
+                }
+                return Ok(());
+            }
             T::Aggregate(parts) => {
                 for part in parts {
                     append(part, out)?;

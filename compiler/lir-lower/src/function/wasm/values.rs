@@ -10,7 +10,14 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
     }
 
     pub(super) fn project(&mut self, ty: T, value: Value, start: u32) -> Value {
-        let value = if let Value::Local(id) = value
+        let value = self.snapshot(value);
+        let out = self.new_temp(ty);
+        self.emit(Operation::Project { out, value, start });
+        Value::Temp(out)
+    }
+
+    fn snapshot(&mut self, value: Value) -> Value {
+        if let Value::Local(id) = value
             && let lir::LocalStorage::Wasm {
                 ty,
                 place: Place::Linear { .. } | Place::AddressToken { .. },
@@ -21,10 +28,7 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             Value::Temp(out)
         } else {
             value
-        };
-        let out = self.new_temp(ty);
-        self.emit(Operation::Project { out, value, start });
-        Value::Temp(out)
+        }
     }
 
     pub(super) fn project_field(
@@ -34,6 +38,17 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
         aggregate: &T,
         field: usize,
     ) -> StorageResult<Value> {
+        if let T::WasmRecord(record) = aggregate {
+            let fields = record
+                .fields
+                .get(field)
+                .ok_or(Invalid("record field index"))?
+                .clone();
+            let value = self.snapshot(value);
+            let out = self.new_temp(ty);
+            self.emit(Operation::ExtractBytes { out, value, fields });
+            return Ok(Value::Temp(out));
+        }
         let start = field_start(aggregate, field)?;
         Ok(self.project(ty, value, start))
     }

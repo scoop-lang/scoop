@@ -33,7 +33,7 @@ pub(super) fn scan_at(
     visiting: &mut HashSet<lir::StructDefId>,
 ) -> StorageResult<lir::RefScan> {
     let scan = match ty {
-        lir::LirType::EngineRef(_) => {
+        lir::LirType::EngineRef(_) | lir::LirType::WasmRecord(_) => {
             return Err(StorageLoweringError::InvalidRepresentation(
                 "an engine reference has no native scan",
             ));

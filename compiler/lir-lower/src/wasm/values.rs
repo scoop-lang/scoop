@@ -24,7 +24,20 @@ impl Projection {
             .ok_or(StorageLoweringError::MissingClassField { class, index })
     }
 
-    pub fn ty(&self, module: &mir::Module, ty: &mir::Type) -> T {
+    pub(super) fn bind_records(&mut self, module: &mir::Module) -> StorageResult<()> {
+        for (id, def) in module.structs.iter() {
+            if matches!(def.representation, mir::StructRepresentation::Declared(_)) {
+                let ty = self.project(module, &M::Struct(id))?;
+                self.structs.insert(id, ty);
+            }
+        }
+        Ok(())
+    }
+    pub fn ty(&self, module: &mir::Module, ty: &M) -> T {
+        self.project(module, ty)
+            .expect("all declared record layouts are bound before value projection")
+    }
+    fn project(&self, module: &mir::Module, ty: &M) -> StorageResult<T> {
         let reference = |ty: &M| {
             let exact = exact_type_record(module, ty).id();
             T::EngineRef(HeapRef {
@@ -32,8 +45,8 @@ impl Projection {
                 nullable: false,
             })
         };
-        let child = |field: &M| self.ty(module, field);
-        match ty {
+        let child = |field: &M| self.project(module, field);
+        Ok(match ty {
             M::Unit => T::Aggregate(vec![]),
             M::Boolean => T::I1,
             M::Integer(kind) => integer_kind(*kind).scalar_type(),
@@ -58,27 +71,39 @@ impl Projection {
             }
             M::Function(_) => reference(&M::Any),
             M::Interface(_) => T::Aggregate(vec![reference(&M::Any), reference(ty)]),
-            M::Tuple(fields) => T::Aggregate(fields.iter().map(child).collect()),
+            M::Tuple(fields) => {
+                T::Aggregate(fields.iter().map(child).collect::<StorageResult<_>>()?)
+            }
             M::Struct(id) => match &module.structs[*id].representation {
-                mir::StructRepresentation::Declared(structure) => T::Aggregate(
-                    structure
+                mir::StructRepresentation::Declared(structure) => {
+                    if let Some(ty) = self.structs.get(id) {
+                        return Ok(ty.clone());
+                    }
+                    let fields = structure
                         .fields
                         .iter()
-                        .map(|field| child(&field.ty))
-                        .collect(),
-                ),
+                        .map(|f| child(&f.ty))
+                        .collect::<StorageResult<_>>()?;
+                    let policy = structure.c_layout.map_or(
+                        lir::StoragePlacementPolicyV1::Ordinary,
+                        |policy| {
+                            lir::StoragePlacementPolicyV1::CLayout(metadata::lower_c_layout(policy))
+                        },
+                    );
+                    ByteRecord::declared(self.data, fields, policy)?
+                }
                 mir::StructRepresentation::Intrinsic(intrinsic) => {
                     use mir::IntrinsicStructRepresentation::*;
                     match intrinsic {
                         Char => T::I32,
                         Float(kind) => T::floating(*kind),
-                        MaybeUninit { value } => nullable(child(value)),
+                        MaybeUninit { value } => nullable(child(value)?),
                         Unit
                         | Integer(_)
                         | Boolean
                         | Ptr { .. }
                         | FunPtr { .. }
-                        | GcLeafFunPtr { .. } => child(&module.structs[*id].physical_type(*id)),
+                        | GcLeafFunPtr { .. } => child(&module.structs[*id].physical_type(*id))?,
                     }
                 }
             },
@@ -87,19 +112,16 @@ impl Projection {
                 if let Some(kind) = definition.representation.integer_kind() {
                     integer_kind(kind).scalar_type()
                 } else if let Some((_, payload)) = metadata::niche_payload(definition) {
-                    nullable(child(payload))
+                    nullable(child(payload)?)
                 } else {
                     let mut parts = vec![T::MachineScalar(lir::MachineScalarKind::EnumTag)];
-                    parts.extend(
-                        definition
-                            .variants
-                            .iter()
-                            .flat_map(|v| v.fields.iter().map(|field| nullable(child(&field.ty)))),
-                    );
+                    for field in definition.variants.iter().flat_map(|v| &v.fields) {
+                        parts.push(nullable(child(&field.ty)?));
+                    }
                     T::Aggregate(parts)
                 }
             }
-        }
+        })
     }
 }
 

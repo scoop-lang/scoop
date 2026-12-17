@@ -32,7 +32,9 @@ pub fn scoop_abi_value_shape(
     ty: &LirType,
 ) -> Result<ScoopAbiValueShape, ScoopAbiClassificationError> {
     let shape = match ty {
-        LirType::EngineRef(_) => return Err(ScoopAbiClassificationError::EngineReference),
+        LirType::EngineRef(_) | LirType::WasmRecord(_) => {
+            return Err(ScoopAbiClassificationError::EngineReference);
+        }
         LirType::I1
         | LirType::I8
         | LirType::I16
