@@ -6,7 +6,7 @@
 use std::fmt;
 
 use scoop_identity::ArtifactCapabilityProfileId;
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 
 use crate::{
     ArtifactFingerprint, BootstrapManifest, ConeRecord, DependencyRecord, FingerprintAvailability,
@@ -17,7 +17,7 @@ use crate::{
 pub struct ArtifactManifestSummaryV1 {
     cone: ConeRecord,
     direct_dependencies: Vec<DependencyRecord>,
-    target_selection: ValidatedLirTargetSelection,
+    target_selection: CompilationTarget,
     profile: ArtifactCapabilityProfileId,
     semantic_fingerprints: SemanticFingerprintRecord,
     artifact_fingerprint: ArtifactFingerprint,
@@ -34,7 +34,7 @@ impl ArtifactManifestSummaryV1 {
     pub fn new(
         cone: ConeRecord,
         direct_dependencies: Vec<DependencyRecord>,
-        target_selection: ValidatedLirTargetSelection,
+        target_selection: impl Into<CompilationTarget>,
         profile: ArtifactCapabilityProfileId,
         semantic_fingerprints: SemanticFingerprintRecord,
         artifact_fingerprint: ArtifactFingerprint,
@@ -43,7 +43,7 @@ impl ArtifactManifestSummaryV1 {
         Self {
             cone,
             direct_dependencies,
-            target_selection,
+            target_selection: target_selection.into(),
             profile,
             semantic_fingerprints,
             artifact_fingerprint,
@@ -54,7 +54,7 @@ impl ArtifactManifestSummaryV1 {
 
     pub(crate) fn from_manifest(
         manifest: &BootstrapManifest,
-        target_selection: ValidatedLirTargetSelection,
+        target_selection: impl Into<CompilationTarget>,
     ) -> Result<Self, crate::TestDirectoryError> {
         Ok(Self::new(
             manifest.cone().clone(),
@@ -99,7 +99,7 @@ impl ArtifactManifestSummaryV1 {
         )
     }
 
-    pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub const fn target_selection(&self) -> CompilationTarget {
         self.target_selection
     }
 
@@ -130,8 +130,7 @@ impl ArtifactManifestSummaryV1 {
 
 pub fn read_artifact_manifest_summary(
     bytes: &[u8],
-
-    target_selection: ValidatedLirTargetSelection,
+    target_selection: impl Into<CompilationTarget>,
 ) -> Result<ArtifactManifestSummaryV1, ArtifactManifestSummaryError> {
     read_artifact_manifest_summary_from_reader(&mut std::io::Cursor::new(bytes), target_selection)
 }
@@ -196,7 +195,7 @@ mod tests {
             read_artifact_manifest_summary(&bytes, scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
                 .unwrap();
         for target in scoop_target_data::TARGETS {
-            summary.target_selection = target.selection;
+            summary.target_selection = target.selection.into();
             let encoded = scoop_wire::encode(&summary).unwrap();
             let decoded: ArtifactManifestSummaryV1 =
                 scoop_wire::decode_canonical(&encoded).unwrap();

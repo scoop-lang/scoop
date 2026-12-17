@@ -4,7 +4,7 @@ use std::fmt;
 
 use scoop_hir::CoreBootstrapInterfaceValidationError;
 use scoop_identity::{ConeCoordinate, ConeIdentity, IdentityValidationError};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 
 use crate::{ConeKind, DependencyRecord, StrongProfileFoundationError};
 
@@ -35,8 +35,8 @@ pub enum CrossConeClosureGraphError {
     },
     TargetMismatch {
         identity: ConeIdentity,
-        expected: ValidatedLirTargetSelection,
-        actual: ValidatedLirTargetSelection,
+        expected: CompilationTarget,
+        actual: CompilationTarget,
     },
     MultipleVersions {
         first: Box<ConeCoordinate>,

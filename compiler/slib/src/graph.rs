@@ -13,12 +13,12 @@ use crate::{
 /// This proof does not assert that dependency artifacts exist, form a closed
 /// acyclic graph, or satisfy any Compile or Link capability.
 #[derive(Clone, Debug)]
-pub struct ValidatedGraphArtifact<'input> {
-    pub(crate) envelope: DecodedSlibEnvelope<'input>,
+pub struct ValidatedGraphArtifact<'input, T = ValidatedLirTargetSelection> {
+    pub(crate) envelope: DecodedSlibEnvelope<'input, T>,
 }
 
-impl<'input> DecodedSlibEnvelope<'input> {
-    pub fn validate_graph(self) -> Result<ValidatedGraphArtifact<'input>, GraphValidationError> {
+impl<'input, T: Copy + Into<scoop_lir::CompilationTarget>> DecodedSlibEnvelope<'input, T> {
+    pub fn validate_graph(self) -> Result<ValidatedGraphArtifact<'input, T>, GraphValidationError> {
         let cone = self.manifest().cone().identity();
         if self
             .manifest()
@@ -40,7 +40,7 @@ impl<'input> DecodedSlibEnvelope<'input> {
     }
 }
 
-impl ValidatedGraphArtifact<'_> {
+impl<T: Copy + Into<scoop_lir::CompilationTarget>> ValidatedGraphArtifact<'_, T> {
     pub const fn coordinate(&self) -> &ConeCoordinate {
         self.envelope.manifest().cone().coordinate()
     }
@@ -65,7 +65,7 @@ impl ValidatedGraphArtifact<'_> {
         self.envelope.manifest().compatibility()
     }
 
-    pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub const fn target_selection(&self) -> T {
         self.envelope.target_selection()
     }
 

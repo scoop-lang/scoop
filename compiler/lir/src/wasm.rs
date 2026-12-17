@@ -8,7 +8,7 @@ use crate::{ByteValue, ModuleData, TargetDataLayout, TempId, Value};
 /// Linear addresses and static function indices have separate domains.
 /// A heap reference belongs to neither of them.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct GcTarget {
+pub struct GcTargetProfile {
     pub id: TargetProfileId,
     pub canonical: &'static str,
     pub arch: &'static str,
@@ -16,6 +16,8 @@ pub struct GcTarget {
     pub environment: &'static str,
     pub layout: &'static TargetDataLayout,
 }
+
+pub type GcTarget = &'static GcTargetProfile;
 
 pub type HeapTypeId = Idx<HeapType>;
 

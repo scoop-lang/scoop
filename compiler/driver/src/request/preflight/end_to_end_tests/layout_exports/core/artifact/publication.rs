@@ -70,7 +70,10 @@ fn verify(
     assert_eq!(publication.identity(), source.identity());
     assert_eq!(publication.kind(), source.kind());
     assert_eq!(publication.source_form(), source.source_form());
-    assert_eq!(publication.target_selection(), artifact.target_selection());
+    assert_eq!(
+        publication.target_selection(),
+        artifact.target_selection().into()
+    );
     assert_eq!(
         *publication.profile(),
         scoop_identity::ArtifactCapabilityProfileId::cross_cone_generic()

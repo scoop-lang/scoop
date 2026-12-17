@@ -13,6 +13,9 @@ impl CompileDependencyClosure<'_> {
         &self,
         roots: impl IntoIterator<Item = ConeIdentity>,
     ) -> Result<crate::ValidatedCrossConeArtifactClosure, Error> {
+        let CompilationTarget::Native(target) = self.target else {
+            return Err(Error::WrongBackend);
+        };
         let mut selected = vec![false; self.providers.len()];
         let mut pending = Vec::new();
         for root in roots {
@@ -59,7 +62,7 @@ impl CompileDependencyClosure<'_> {
             .collect();
         let machine = crate::HirProductionValidatedCrossConeLayoutClosure::from_hir_dependencies(
             self.current,
-            self.target,
+            target,
             direct,
             artifacts,
             dependencies,
@@ -83,7 +86,14 @@ fn read_machine<'input>(
     artifacts: &[HirProductionValidatedCrossConeLayoutSections<'input>],
     direct: &[usize],
 ) -> Result<HirProductionValidatedCrossConeLayoutSections<'input>, Error> {
-    let graph = provider.graph.clone();
+    let graph = ValidatedGraphArtifact {
+        envelope: provider
+            .graph
+            .envelope
+            .clone()
+            .native()
+            .map_err(|_| Error::WrongBackend)?,
+    };
     let profile = crate::ArtifactCapabilityProfile::Native;
     let mir_location = crate::MetadataLocation::Mir;
     let lir_location = crate::MetadataLocation::Lir;

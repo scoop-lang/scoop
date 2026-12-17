@@ -55,7 +55,7 @@ pub(crate) fn decode_compile_metadata_envelopes<'input>(
 }
 
 pub(crate) fn validate_compile_profile(
-    graph: &ValidatedGraphArtifact<'_>,
+    graph: &ValidatedGraphArtifact<'_, impl Copy + Into<scoop_lir::CompilationTarget>>,
     profile: ArtifactCapabilityProfile,
 ) -> Result<(), CompileSectionDecodeError> {
     let expected = profile.id();
@@ -95,7 +95,7 @@ pub(crate) fn read_metadata<'input, T: Copy + Into<scoop_lir::CompilationTarget>
 }
 
 pub(crate) fn with_compile_stage<T>(
-    graph: &ValidatedGraphArtifact<'_>,
+    graph: &ValidatedGraphArtifact<'_, impl Copy + Into<scoop_lir::CompilationTarget>>,
     profile: ArtifactCapabilityProfile,
     location: MetadataLocation,
     decode: impl FnOnce(&DecodedMetadataEnvelope<'_>) -> Result<T, CompileSectionDecodeError>,

@@ -1,7 +1,7 @@
 use std::fmt;
 
 use scoop_identity::{ArtifactCapabilityProfileId, ConeCoordinate, ConeIdentity};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_slib::{ArtifactFingerprint, ConeKind, ConeSourceForm, DependencyRecord};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -39,8 +39,8 @@ pub enum ArtifactClosureValidationError {
     },
     TargetMismatch {
         identity: ConeIdentity,
-        expected: ValidatedLirTargetSelection,
-        actual: ValidatedLirTargetSelection,
+        expected: CompilationTarget,
+        actual: CompilationTarget,
     },
     ProfileMismatch {
         identity: ConeIdentity,

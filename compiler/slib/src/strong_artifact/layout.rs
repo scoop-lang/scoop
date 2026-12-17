@@ -6,7 +6,8 @@ use crate::{
     LinkIdentityClosureSectionV1, ProducerRecord, SemanticFingerprintRecord,
     UncompressedObjectMember,
 };
-use scoop_lir::{ConeLirFoundation, ValidatedLirTargetSelection};
+use scoop_lir::ConeLirFoundation;
+use scoop_lir::ValidatedLirTargetSelection;
 
 mod error;
 pub use error::CrossConeLayoutArtifactWriteError;
@@ -189,7 +190,10 @@ impl AssembledCrossConeLayoutArtifactV1 {
     }
 
     pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
-        self.summary.target_selection()
+        let scoop_lir::CompilationTarget::Native(target) = self.summary.target_selection() else {
+            unreachable!()
+        };
+        target
     }
 
     pub const fn summary(&self) -> &crate::CrossConeArtifactSummary {

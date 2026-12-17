@@ -53,8 +53,8 @@ pub(crate) fn validate_artifact_graph<T: CrossConeClosureArtifact>(
         if artifact.target_selection() != target {
             return Err(CrossConeClosureGraphError::TargetMismatch {
                 identity,
-                expected: target,
-                actual: artifact.target_selection(),
+                expected: target.into(),
+                actual: artifact.target_selection().into(),
             });
         }
         validate_unique_version(&mut versions, artifact.coordinate())?;
@@ -73,8 +73,8 @@ pub(crate) fn validate_artifact_graph<T: CrossConeClosureArtifact>(
         if artifact.target_selection() != target {
             return Err(CrossConeClosureGraphError::TargetMismatch {
                 identity: current,
-                expected: target,
-                actual: artifact.target_selection(),
+                expected: target.into(),
+                actual: artifact.target_selection().into(),
             });
         }
         let artifact_direct = artifact

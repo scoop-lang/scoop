@@ -237,10 +237,10 @@ impl ArtifactClosurePlan {
                 actual: actual.cone().source_form(),
             });
         }
-        if actual.target_selection() != self.target {
+        if actual.target_selection() != self.target.into() {
             return Err(ArtifactClosureValidationError::TargetMismatch {
                 identity,
-                expected: self.target,
+                expected: self.target.into(),
                 actual: actual.target_selection(),
             });
         }

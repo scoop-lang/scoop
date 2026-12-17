@@ -14,7 +14,7 @@ impl WireEncode for ArtifactManifestSummaryV1 {
             dependency.encode(e)?;
         }
         e.field(3)?;
-        e.text(self.target_selection.target().id().canonical_name())?;
+        e.text(self.target_selection.id().canonical_name())?;
         e.field(4)?;
         self.profile.encode(e)?;
         e.field(5)?;
@@ -48,10 +48,8 @@ impl WireDecode for ArtifactManifestSummaryV1 {
         })?;
         let target_selection = d.field(3, |d| {
             let name = d.text()?;
-            scoop_target_data::TARGETS
-                .iter()
-                .map(|target| target.selection)
-                .find(|target| target.target().id().canonical_name() == name)
+            scoop_target_data::compilation_targets()
+                .find(|target| target.id().canonical_name() == name)
                 .ok_or_else(|| invalid(d))
         })?;
         let profile = d.field(4, |d| {

@@ -203,6 +203,34 @@ fn wasm_library_shares_the_source_sections_and_round_trips_without_a_runtime_ima
         members.interface
     );
     assert_eq!(envelope.wasm_members().unwrap(), members);
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("core.slib");
+    std::fs::write(&path, archive.as_bytes()).unwrap();
+    let file = crate::ArtifactFile::open(&path, target).unwrap();
+    let summary = file.summary().unwrap();
+    assert_eq!(summary.target_selection(), target.into());
+    let encoded = scoop_wire::encode(summary).unwrap();
+    assert_eq!(
+        scoop_wire::decode_canonical::<crate::ArtifactManifestSummaryV1>(&encoded).unwrap(),
+        *summary
+    );
+    let dependencies = crate::CompileDependencyClosure::read_hir(
+        scoop_identity::ConeIdentity::SINGLE_FILE,
+        target,
+        vec![provider],
+        vec![&file],
+    )
+    .unwrap();
+    assert_eq!(dependencies.provider_count(), 1);
+    let decoded = DecodedSlibEnvelope::from_artifact(&file)
+        .unwrap()
+        .wasm()
+        .unwrap();
+    assert_eq!(decoded.wasm_members().unwrap(), members);
+    assert!(matches!(
+        DecodedSlibEnvelope::from_file(&file),
+        Err(crate::SlibReadError::WrongBackend)
+    ));
     assert!(matches!(
         envelope.manifest().semantic_fingerprints().runtime_image(),
         crate::FingerprintAvailability::Unavailable

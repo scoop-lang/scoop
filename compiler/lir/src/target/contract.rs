@@ -198,7 +198,7 @@ pub struct TargetProfileFingerprint([u8; 32]);
 
 impl TargetProfileFingerprint {
     pub fn from_wasm(target: crate::wasm::GcTarget) -> Result<Self, HashError> {
-        domain_separated_cbor_hash(TARGET_PROFILE_DOMAIN, &target)
+        domain_separated_cbor_hash(TARGET_PROFILE_DOMAIN, target)
             .map(|digest| Self(*digest.as_array()))
     }
 
@@ -301,7 +301,7 @@ fn encode_qualified_pointer_layout(
     })
 }
 
-impl WireEncode for crate::wasm::GcTarget {
+impl WireEncode for crate::wasm::GcTargetProfile {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         encoder.array(6)?;
         TargetProfileWireId::new(self.id).encode(encoder)?;

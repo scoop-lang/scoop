@@ -7,6 +7,21 @@ pub enum CompilationTarget {
     WasmGc(crate::wasm::GcTarget),
 }
 
+impl CompilationTarget {
+    pub const fn id(self) -> scoop_identity::TargetProfileId {
+        match self {
+            Self::Native(t) => t.target().id(),
+            Self::WasmGc(t) => t.id,
+        }
+    }
+    pub const fn canonical_triple(self) -> &'static str {
+        match self {
+            Self::Native(t) => t.target().contract().canonical_triple(),
+            Self::WasmGc(t) => t.canonical,
+        }
+    }
+}
+
 impl From<ValidatedLirTargetSelection> for CompilationTarget {
     fn from(selection: ValidatedLirTargetSelection) -> Self {
         Self::Native(selection)

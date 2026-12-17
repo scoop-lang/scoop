@@ -161,6 +161,7 @@ impl<'input, T: Copy + Into<scoop_lir::CompilationTarget>> DecodedSlibEnvelope<'
 
 #[derive(Debug)]
 pub enum SlibReadError {
+    WrongBackend,
     Io(std::io::Error),
     TestDirectory(crate::TestDirectoryError),
     Container(ArchiveReadError),
@@ -172,6 +173,9 @@ pub enum SlibReadError {
 impl fmt::Display for SlibReadError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::WrongBackend => {
+                formatter.write_str("artifact target does not match the requested backend")
+            }
             Self::Container(error) | Self::Directory(error) => error.fmt(formatter),
             Self::CanonicalWire(error) => error.fmt(formatter),
             Self::Io(error) => error.fmt(formatter),
@@ -184,6 +188,7 @@ impl fmt::Display for SlibReadError {
 impl std::error::Error for SlibReadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(match self {
+            Self::WrongBackend => return None,
             Self::Io(error) => error,
             Self::TestDirectory(error) => error,
             Self::Container(error) | Self::Directory(error) => error,
@@ -198,6 +203,31 @@ mod tests;
 
 impl<'input> DecodedSlibEnvelope<'input> {
     pub fn from_file(file: &'input crate::ArtifactFile) -> Result<Self, SlibReadError> {
+        DecodedSlibEnvelope::from_artifact(file)?.native()
+    }
+}
+impl<'input> DecodedSlibEnvelope<'input, scoop_lir::CompilationTarget> {
+    pub fn native(self) -> Result<DecodedSlibEnvelope<'input>, SlibReadError> {
+        let scoop_lir::CompilationTarget::Native(target_selection) = self.target_selection else {
+            return Err(SlibReadError::WrongBackend);
+        };
+        Ok(DecodedSlibEnvelope {
+            source: self.source,
+            target_selection,
+        })
+    }
+    pub fn wasm(
+        self,
+    ) -> Result<DecodedSlibEnvelope<'input, scoop_lir::wasm::GcTarget>, SlibReadError> {
+        let scoop_lir::CompilationTarget::WasmGc(target_selection) = self.target_selection else {
+            return Err(SlibReadError::WrongBackend);
+        };
+        Ok(DecodedSlibEnvelope {
+            source: self.source,
+            target_selection,
+        })
+    }
+    pub fn from_artifact(file: &'input crate::ArtifactFile) -> Result<Self, SlibReadError> {
         Ok(Self {
             source: EnvelopeSource::File {
                 file,

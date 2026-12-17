@@ -211,11 +211,7 @@ pub(super) fn execute(
                     super::test_run::Options {
                         isolate,
                         nocapture: args.nocapture,
-                        triple: summary
-                            .target_selection()
-                            .target()
-                            .contract()
-                            .canonical_triple(),
+                        triple: summary.target_selection().canonical_triple(),
                     },
                     &cwd,
                     reporter,

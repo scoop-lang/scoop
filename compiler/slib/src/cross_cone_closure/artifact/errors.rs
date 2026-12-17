@@ -17,6 +17,7 @@ impl fmt::Display for CrossConeClosureArtifactSlotV1 {
 
 #[derive(Debug)]
 pub enum CrossConeArtifactClosureValidationError {
+    WrongBackend,
     Layout(Box<crate::CrossConeLayoutArtifactValidationError>),
     Commit(Box<super::super::CrossConeSemanticCommitError>),
     MissingCompletedCurrentArtifact,
@@ -24,6 +25,7 @@ pub enum CrossConeArtifactClosureValidationError {
 impl fmt::Display for CrossConeArtifactClosureValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::WrongBackend => f.write_str("dependency graph belongs to a different backend"),
             Self::Layout(error) => error.fmt(f),
             Self::Commit(error) => error.fmt(f),
             Self::MissingCompletedCurrentArtifact => {
@@ -35,6 +37,7 @@ impl fmt::Display for CrossConeArtifactClosureValidationError {
 impl std::error::Error for CrossConeArtifactClosureValidationError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::WrongBackend => None,
             Self::Layout(error) => Some(error.as_ref()),
             Self::Commit(error) => Some(error.as_ref()),
             Self::MissingCompletedCurrentArtifact => None,
