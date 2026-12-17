@@ -46,7 +46,7 @@ impl Request<'_> {
 
 pub(super) struct Executable {
     pub path: PathBuf,
-    pub runtime_index: PathBuf,
+    pub runtime_index: Option<PathBuf>,
     pub debug_file: Option<scoop_linker::DebugFile>,
     pub import_library: Option<PathBuf>,
     pub fingerprint: ResolvedLinkPlanFingerprint,
@@ -56,7 +56,7 @@ pub(super) struct Executable {
 
 pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     let key = key::of(&request)?;
-    let namespace = request.cache.join("final-products-v10");
+    let namespace = request.cache.join("final-products-v11");
     let entry = namespace.join(format!("{key}.json"));
     if let Some(mut executable) = record::load(&entry)? {
         refresh_outputs(&mut executable, request.native_outputs);
@@ -102,67 +102,26 @@ fn link(
     key: scoop_wire::Digest256,
     entry: &Path,
 ) -> BuildResult<Executable> {
-    let target = request.target.production().map_err(|error| {
-        BuildFailure::tool(
-            scoop_source::DiagnosticCode::E2303,
-            BuildFailurePhase::FinalLink,
-            error,
-        )
-    })?;
-    let (runtime, runtime_index, runtime_paths) = runtime_input(
-        request.runtime,
-        target,
-        request.cache,
-        request.options,
-        request.vendor_root,
-        request.enable_gc_stress,
-        request.enable_startup_stats,
-        request.profile == crate::BuildProfile::Profiling,
-    )?;
-    let closure =
-        read_built_program(request.graph.closure(), target).map_err(BuildFailure::link)?;
-    let profile = scoop_linker::resolve_program_link_profile(&closure, target, request.options)
-        .map_err(BuildFailure::link)?;
     scoop_process::check_interrupted().map_err(link_io_error)?;
     let directory = tempfile::Builder::new()
         .prefix("program-")
         .tempdir_in(namespace)
         .map_err(link_io_error)?;
-    let linked = scoop_linker::link_program(
-        &closure,
-        &runtime,
-        &profile,
-        scoop_linker::ProgramLinkOptions {
-            native_outputs: request.native_outputs,
-            function_order: request.function_order,
-            keep_symbols: request.keep_symbols(),
-            emit_debug_file: request.emit_debug_file(),
-            enable_stack_trace: request.enable_stack_trace(),
-        },
-        request.libraries,
-        &directory.path().join(
-            if request.emit_debug_file()
-                || request.options.output_kind == scoop_toolchain::FinalOutputKind::SharedLibrary
-            {
-                request.output.file_name().ok_or_else(|| {
-                    failure(
-                        scoop_source::DiagnosticCode::E2020,
-                        "executable has no basename",
-                    )
-                })?
-            } else if scoop_target_data::definition(request.target.id())
-                .expect("resolved build target")
-                .os
-                == scoop_target_data::TargetOs::Windows
-            {
-                std::ffi::OsStr::new("program.exe")
-            } else {
-                std::ffi::OsStr::new("program")
-            },
-        ),
-        request.cache,
-    )
-    .map_err(BuildFailure::link)?;
+    let (linked, runtime_index, runtime_paths) = match request.target.lir_target_selection() {
+        scoop_lir::CompilationTarget::Native(_) => link_native(&request, directory.path())?,
+        scoop_lir::CompilationTarget::WasmGc(target) => {
+            let (root, dependencies) = crate::program_link::program_files(request.graph.closure())
+                .map_err(BuildFailure::link)?;
+            let linked = scoop_linker::link_wasm(
+                root,
+                &dependencies,
+                target,
+                &directory.path().join("program.wasm"),
+            )
+            .map_err(BuildFailure::link)?;
+            (linked, None, Vec::new())
+        }
+    };
     let mut paths: BTreeSet<_> = linked.input_paths.into_iter().collect();
     paths.extend(runtime_paths);
     let inputs = paths
@@ -208,4 +167,71 @@ fn refresh_outputs(executable: &mut Executable, current: &[scoop_toolchain::Nati
             *output = updated.clone();
         }
     }
+}
+
+fn link_native(
+    request: &Request<'_>,
+    directory: &Path,
+) -> BuildResult<(
+    scoop_linker::ProgramLinkOutput,
+    Option<PathBuf>,
+    Vec<PathBuf>,
+)> {
+    let target = request.target.production().map_err(|error| {
+        BuildFailure::tool(
+            scoop_source::DiagnosticCode::E2303,
+            BuildFailurePhase::FinalLink,
+            error,
+        )
+    })?;
+    let (runtime, runtime_index, runtime_paths) = runtime_input(
+        request.runtime,
+        target,
+        request.cache,
+        request.options,
+        request.vendor_root,
+        request.enable_gc_stress,
+        request.enable_startup_stats,
+        request.profile == crate::BuildProfile::Profiling,
+    )?;
+    let closure =
+        read_built_program(request.graph.closure(), target).map_err(BuildFailure::link)?;
+    let profile = scoop_linker::resolve_program_link_profile(&closure, target, request.options)
+        .map_err(BuildFailure::link)?;
+    let linked = scoop_linker::link_program(
+        &closure,
+        &runtime,
+        &profile,
+        scoop_linker::ProgramLinkOptions {
+            native_outputs: request.native_outputs,
+            function_order: request.function_order,
+            keep_symbols: request.keep_symbols(),
+            emit_debug_file: request.emit_debug_file(),
+            enable_stack_trace: request.enable_stack_trace(),
+        },
+        request.libraries,
+        &directory.join(
+            if request.emit_debug_file()
+                || request.options.output_kind == scoop_toolchain::FinalOutputKind::SharedLibrary
+            {
+                request.output.file_name().ok_or_else(|| {
+                    failure(
+                        scoop_source::DiagnosticCode::E2020,
+                        "executable has no basename",
+                    )
+                })?
+            } else if scoop_target_data::definition(request.target.id())
+                .expect("resolved build target")
+                .os
+                == scoop_target_data::TargetOs::Windows
+            {
+                std::ffi::OsStr::new("program.exe")
+            } else {
+                std::ffi::OsStr::new("program")
+            },
+        ),
+        request.cache,
+    )
+    .map_err(BuildFailure::link)?;
+    Ok((linked, Some(runtime_index), runtime_paths))
 }

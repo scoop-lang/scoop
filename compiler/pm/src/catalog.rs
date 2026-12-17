@@ -43,7 +43,7 @@ pub enum PackageInput {
 #[derive(Clone, Debug)]
 pub struct CatalogOptions {
     pub lock_directory: PathBuf,
-    pub target: scoop_lir::ValidatedLirTargetSelection,
+    pub target: scoop_lir::CompilationTarget,
     pub sysroot: PathBuf,
     pub rebuild_cones: std::collections::BTreeSet<Key>,
     pub system_library_root: Option<PathBuf>,
@@ -297,7 +297,7 @@ impl<'a> Catalog<'a> {
                         &self.http,
                         registry,
                         &candidate.coordinate,
-                        self.options.target.target().contract().canonical_triple(),
+                        self.options.target.canonical_triple(),
                         archive,
                         &cached.document,
                         self.options.offline,
@@ -441,7 +441,7 @@ impl<'a> Catalog<'a> {
     }
 
     fn target_mismatch(&self, supported: Option<&[String]>) -> Option<String> {
-        let triple = self.options.target.target().contract().canonical_triple();
+        let triple = self.options.target.canonical_triple();
         supported
             .filter(|targets| !targets.iter().any(|target| target == triple))
             .map(|targets| {

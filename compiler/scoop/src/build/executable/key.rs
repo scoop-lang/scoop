@@ -28,8 +28,9 @@ pub(super) fn of(request: &Request<'_>) -> BuildResult<Digest256> {
         Some(scoop_toolchain::LinkMode::Dynamic) => "dynamic",
     };
     let runtime = match request.runtime {
-        RuntimeInput::ObjectIndex(index) => ("index", path(index)?),
-        RuntimeInput::SourceRoot(root) => ("source", path(root)?),
+        RuntimeInput::Engine => None,
+        RuntimeInput::ObjectIndex(index) => Some(("index", path(index)?)),
+        RuntimeInput::SourceRoot(root) => Some(("source", path(root)?)),
     };
     let configuration = (
         artifacts,
@@ -40,8 +41,10 @@ pub(super) fn of(request: &Request<'_>) -> BuildResult<Digest256> {
             request.enable_gc_stress,
             request.enable_startup_stats,
         ),
-        encode(&request.target.lir_target().wire_id())
-            .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?,
+        encode(&scoop_identity::TargetProfileWireId::new(
+            request.target.id(),
+        ))
+        .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?,
         (
             request.profile.as_str(),
             request.target.apple_minimum_os().map(|v| v.packed()),
@@ -49,10 +52,11 @@ pub(super) fn of(request: &Request<'_>) -> BuildResult<Digest256> {
         (
             request.function_order,
             request.keep_symbols(),
-            options.output_kind.dead_strip(
-                request.target.lir_target(),
-                request.keep_symbols() || request.emit_debug_file(),
-            ),
+            request.target.native_profile().is_some_and(|target| {
+                options
+                    .output_kind
+                    .dead_strip(target, request.keep_symbols() || request.emit_debug_file())
+            }),
         ),
         request.enable_stack_trace(),
         (

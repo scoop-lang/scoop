@@ -148,7 +148,7 @@ fn input(source_modified: u64) -> ConeCompileCacheInputV1 {
             dependencies: Vec::new(),
             sources: SourceSelection::Default,
             tests: None,
-            native: Box::new(sha256(b"native-objects")),
+            native: Some(Box::new(sha256(b"native-objects"))),
         },
         vec![SourceCacheInputV1 {
             source,
@@ -228,7 +228,7 @@ fn rich_input() -> ConeCompileCacheInputV1 {
             dependencies: vec![dependency.cone().coordinate().clone()],
             sources: SourceSelection::Default,
             tests: None,
-            native: Box::new(sha256(b"native-objects")),
+            native: Some(Box::new(sha256(b"native-objects"))),
         },
         vec![SourceCacheInputV1 {
             source,

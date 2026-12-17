@@ -151,31 +151,28 @@ impl CompatibilityRecord {
         artifact_profile: ArtifactCapabilityProfile,
         apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     ) -> Result<Self, HashError> {
-        let (descriptor, target_profile, target_fingerprint, backend_profile, backend_fingerprint) =
-            match selection.into() {
-                CompilationTarget::Native(selection) => {
-                    let target = selection.target();
-                    let backend = selection.backend();
-                    (
-                        IdentityAbiDescriptor::current()?,
-                        target.wire_id(),
-                        target.fingerprint()?,
-                        backend.wire_id(),
-                        backend.fingerprint()?,
-                    )
-                }
-                CompilationTarget::WasmGc(target) => (
-                    IdentityAbiDescriptor {
-                        language_abi: LanguageAbiContract.fingerprint()?,
-                        runtime_abi: RuntimeAbiFingerprint::wasm_gc()?,
-                        mangling_schema: ManglingSchemaIdentity,
-                    },
-                    TargetProfileWireId::new(target.id),
-                    TargetProfileFingerprint::from_wasm(target)?,
-                    scoop_lir::wasm::backend_id(),
-                    BackendProfileFingerprint::from_wasm()?,
-                ),
-            };
+        let selection = selection.into();
+        let (target_fingerprint, backend_fingerprint) = selection.fingerprints()?;
+        let (descriptor, target_profile, backend_profile) = match selection {
+            CompilationTarget::Native(selection) => {
+                let target = selection.target();
+                let backend = selection.backend();
+                (
+                    IdentityAbiDescriptor::current()?,
+                    target.wire_id(),
+                    backend.wire_id(),
+                )
+            }
+            CompilationTarget::WasmGc(target) => (
+                IdentityAbiDescriptor {
+                    language_abi: LanguageAbiContract.fingerprint()?,
+                    runtime_abi: RuntimeAbiFingerprint::wasm_gc()?,
+                    mangling_schema: ManglingSchemaIdentity,
+                },
+                TargetProfileWireId::new(target.id),
+                scoop_lir::wasm::backend_id(),
+            ),
+        };
         Ok(Self {
             language_abi: descriptor.language_abi(),
             runtime_abi: descriptor.runtime_abi(),

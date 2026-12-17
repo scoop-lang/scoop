@@ -223,7 +223,7 @@ impl Catalog<'_> {
                 sha256: version.sha256.clone(),
                 native: version
                     .native_archives
-                    .get(self.options.target.target().contract().canonical_triple())
+                    .get(self.options.target.canonical_triple())
                     .cloned(),
             },
             dependencies,

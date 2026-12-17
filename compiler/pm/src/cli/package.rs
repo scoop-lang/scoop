@@ -147,9 +147,9 @@ fn check(
         None => scoop_toolchain::host_target_triple()
             .map_err(|e| PmError::new(e.code(), e.to_string()))?,
     };
-    let target = scoop_toolchain::select_target(triple)
+    let target = scoop_toolchain::select_compilation_target(triple)
         .map_err(|e| PmError::new(e.code(), e.to_string()))?;
-    let triple = target.target().contract().canonical_triple();
+    let triple = target.canonical_triple();
     let temporary = tempfile::tempdir().map_err(|e| PmError::io(cwd, e))?;
     let cone = temporary.path().join("cone");
     plan.unpack_check(source, triple, &cone)?;

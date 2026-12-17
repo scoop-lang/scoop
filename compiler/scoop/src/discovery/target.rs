@@ -1,6 +1,6 @@
 use std::sync::{Arc, OnceLock};
 
-use scoop_lir::{TargetProfileId, ValidatedLirTargetSelection};
+use scoop_lir::{CompilationTarget, TargetProfileId};
 use scoop_protocol::TargetSelectionRequestV1;
 use scoop_toolchain::{ResolvedTargetProfile, ToolchainError};
 
@@ -10,7 +10,7 @@ use scoop_toolchain::{ResolvedTargetProfile, ToolchainError};
 pub enum GraphTarget {
     Artifact(Box<ResolvedTargetProfile>),
     Pending {
-        selection: ValidatedLirTargetSelection,
+        selection: CompilationTarget,
         request: TargetSelectionRequestV1,
         resolved: Arc<OnceLock<Result<ResolvedTargetProfile, ToolchainError>>>,
     },
@@ -25,16 +25,17 @@ impl GraphTarget {
     }
 
     pub fn requested(request: TargetSelectionRequestV1) -> Result<Self, ToolchainError> {
-        let selection = scoop_toolchain::select_target(request.canonical_triple())?;
-        let request =
-            if request.apple_minimum_os().is_some() || request.resolved_toolchain().is_some() {
-                request
-            } else {
-                request.with_apple_minimum_os(
-                    scoop_toolchain::AppleDeploymentOptions::default()
-                        .minimum_os(selection.target())?,
-                )
-            };
+        let selection = scoop_toolchain::select_compilation_target(request.canonical_triple())?;
+        let request = if let Some(native) = selection.native()
+            && request.apple_minimum_os().is_none()
+            && request.resolved_toolchain().is_none()
+        {
+            request.with_apple_minimum_os(
+                scoop_toolchain::AppleDeploymentOptions::default().minimum_os(native.target())?,
+            )
+        } else {
+            request
+        };
         Ok(Self::Pending {
             selection,
             request,
@@ -49,26 +50,23 @@ impl GraphTarget {
         }
     }
 
-    pub const fn lir_target_selection(&self) -> ValidatedLirTargetSelection {
+    pub const fn lir_target_selection(&self) -> CompilationTarget {
         match self {
-            Self::Artifact(target) => target.lir_target_selection(),
+            Self::Artifact(target) => CompilationTarget::Native(target.lir_target_selection()),
             Self::Pending { selection, .. } => *selection,
         }
     }
 
-    pub const fn lir_target(&self) -> scoop_lir::LirTargetProfile {
-        self.lir_target_selection().target()
+    pub fn native_profile(&self) -> Option<scoop_lir::LirTargetProfile> {
+        self.lir_target_selection().native().map(|s| s.target())
     }
 
     pub const fn id(&self) -> TargetProfileId {
-        self.lir_target_selection().target().id()
+        self.lir_target_selection().id()
     }
 
     pub const fn canonical_triple(&self) -> &'static str {
-        self.lir_target_selection()
-            .target()
-            .contract()
-            .canonical_triple()
+        self.lir_target_selection().canonical_triple()
     }
 
     pub(crate) fn production(&self) -> Result<&ResolvedTargetProfile, ToolchainError> {

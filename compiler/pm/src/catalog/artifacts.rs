@@ -9,7 +9,7 @@ impl Catalog<'_> {
     pub(super) fn artifact(&mut self, path: &Path, source: LockedSource) -> PmResult<Candidate> {
         let path = fs::canonicalize(path).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound && let LockedSource::Sysroot { name } = &source {
-                let target = self.options.target.target().contract().canonical_triple();
+                let target = self.options.target.canonical_triple();
                 return PmError::new(scoop_source::DiagnosticCode::E2101, format!(
                     "system library {name} for {target} was not found at {}. For an installed toolchain, run `scoop-install target add {target}`",
                     path.display()
@@ -25,10 +25,7 @@ impl Catalog<'_> {
         };
         let stamp = FileStamp::read(&path)?;
         let target = self.options.target;
-        let target_key = target.target().fingerprint().map_err(|error| {
-            PmError::new(scoop_source::DiagnosticCode::ICE2201, error.to_string())
-        })?;
-        let backend_key = target.backend().fingerprint().map_err(|error| {
+        let (target_key, backend_key) = target.fingerprints().map_err(|error| {
             PmError::new(scoop_source::DiagnosticCode::ICE2201, error.to_string())
         })?;
         let extra = [
@@ -202,9 +199,9 @@ impl Catalog<'_> {
         }
         if result.is_empty() {
             let library_root = self.options.system_library_root.clone().unwrap_or_else(|| {
-                scoop_toolchain::target_library_root(
+                scoop_toolchain::library_root(
                     &self.options.sysroot,
-                    self.options.target.target(),
+                    self.options.target.canonical_triple(),
                 )
             });
             let library_root = if self.options.rebuild_cones.contains(&requirement.key) {

@@ -17,15 +17,7 @@ impl ArtifactLinkRequest {
             || self.enable_gc_stress
             || self.enable_startup_stats
             || !self.library_paths.is_empty()
-            || link.unwind_prefix.is_some()
-            || link.swift_toolchain.is_some()
-            || link.linker.is_some()
-            || link.mode.is_some()
-            || link.keep_symbols
-            || link.emit_debug_file
-            || link.enable_stack_trace == Some(true)
-            || link.soname.is_some()
-            || link.install_name.is_some()
+            || link.requires_native_linker()
         {
             return Err(error(
                 DiagnosticCode::E2001,

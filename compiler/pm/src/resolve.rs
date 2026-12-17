@@ -97,9 +97,9 @@ pub(crate) fn resolve_with_overlays(
             "update cannot be combined with --locked/--frozen",
         ));
     }
-    let target = scoop_toolchain::select_target(&request.target)
+    let target = scoop_toolchain::select_compilation_target(&request.target)
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
-    let target_name = target.target().contract().canonical_triple();
+    let target_name = target.canonical_triple();
     let cache = PackageCache::resolve(&request.cwd, request.package_cache.as_deref())?;
     let mut workspace = Workspace::discover_cached(
         &request.cwd,
@@ -120,7 +120,7 @@ pub(crate) fn resolve_with_overlays(
         LockMode::Locked => true,
     };
     let lockfile = transaction.path().to_owned();
-    let source_target = scoop_toolchain::source_target(target.target().id())
+    let source_target = scoop_toolchain::source_target(target.id())
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
     let selected = workspace.select_roots(
         &request.members,

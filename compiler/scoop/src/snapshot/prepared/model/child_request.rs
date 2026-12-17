@@ -105,10 +105,11 @@ impl PreparedBuildGraph {
         output_kind: NodeOutput<'_>,
     ) -> Result<ChildInvocationPlanV1, ChildRequestPlanError> {
         let completed = completed_map(identity, completed)?;
-        let production = if matches!(
-            output_kind,
-            NodeOutput::Check | NodeOutput::Documentation(_, false)
-        ) {
+        let production = if self.context.target.native_profile().is_none()
+            || matches!(
+                output_kind,
+                NodeOutput::Check | NodeOutput::Documentation(_, false)
+            ) {
             None
         } else {
             Some(

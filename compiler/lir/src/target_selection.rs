@@ -8,6 +8,24 @@ pub enum CompilationTarget {
 }
 
 impl CompilationTarget {
+    pub fn fingerprints(
+        self,
+    ) -> Result<
+        (
+            crate::TargetProfileFingerprint,
+            crate::BackendProfileFingerprint,
+        ),
+        scoop_wire::HashError,
+    > {
+        Ok(match self {
+            Self::Native(t) => (t.target().fingerprint()?, t.backend().fingerprint()?),
+            Self::WasmGc(t) => (
+                crate::TargetProfileFingerprint::from_wasm(t)?,
+                crate::BackendProfileFingerprint::from_wasm()?,
+            ),
+        })
+    }
+
     pub const fn native(self) -> Option<ValidatedLirTargetSelection> {
         if let Self::Native(target) = self {
             Some(target)

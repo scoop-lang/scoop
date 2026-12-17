@@ -165,7 +165,7 @@ pub enum CurrentConeSemanticProjectionV1 {
         dependencies: Vec<ConeCoordinate>,
         sources: SourceSelection,
         tests: Option<TestCompileConfiguration>,
-        native: Box<scoop_wire::Digest256>,
+        native: Option<Box<scoop_wire::Digest256>>,
     },
     SingleFile,
 }
@@ -194,7 +194,10 @@ impl WireEncode for CurrentConeSemanticProjectionV1 {
                 encoder.field(4)?;
                 sources.encode(encoder)?;
                 encoder.field(5)?;
-                native.encode(encoder)?;
+                encoder.array(u64::from(native.is_some()))?;
+                if let Some(key) = native {
+                    key.encode(encoder)?;
+                }
                 encoder.field(6)?;
                 encoder.array(u64::from(tests.is_some()))?;
                 if let Some(tests) = tests {

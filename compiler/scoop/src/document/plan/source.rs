@@ -5,10 +5,10 @@ pub(super) fn collect(
     request: &DocumentRequest,
     compiler: &FileState,
 ) -> BuildResult<BTreeMap<ConeIdentity, Source>> {
-    let selection =
-        scoop_toolchain::select_target(request.target.canonical_triple()).map_err(|cause| {
-            BuildFailure::tool(cause.code(), BuildFailurePhase::SourceSnapshot, &cause)
-        })?;
+    let selection = scoop_toolchain::select_compilation_target(request.target.canonical_triple())
+        .map_err(|cause| {
+        BuildFailure::tool(cause.code(), BuildFailurePhase::SourceSnapshot, &cause)
+    })?;
     let mut sources = BTreeMap::new();
     let mut keys = BTreeMap::new();
     for identity in graph.dependency_first() {
@@ -22,11 +22,11 @@ pub(super) fn collect(
             );
             continue;
         };
-        let selected = scoop_manifest::select_manifest_sources(manifest, selection.target().id())
-            .map_err(|cause| {
-            BuildFailure::tool(cause.code(), BuildFailurePhase::SourceSnapshot, &cause)
-                .at_host(cause.path())
-        })?;
+        let selected =
+            scoop_manifest::select_manifest_sources(manifest, selection.id()).map_err(|cause| {
+                BuildFailure::tool(cause.code(), BuildFailurePhase::SourceSnapshot, &cause)
+                    .at_host(cause.path())
+            })?;
         let input_sources = selected
             .iter()
             .map(|source| {
@@ -44,7 +44,7 @@ pub(super) fn collect(
             .map(|edge| (edge.dependency().to_string(), &keys[&edge.dependency()]))
             .collect::<Vec<_>>();
         let key = input_key(&(
-            selection.target().contract().canonical_triple(),
+            selection.canonical_triple(),
             manifest.manifest_path().as_os_str().as_encoded_bytes(),
             manifest.input_root().as_os_str().as_encoded_bytes(),
             manifest.parsed().semantic(),

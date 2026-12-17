@@ -45,7 +45,7 @@ impl BuildGraphRequest {
         let system_library_root = system_library_root.unwrap_or_else(|| {
             scoop_toolchain::system_library_root(
                 sysroot.as_path(),
-                target.lir_target(),
+                target.lir_target_selection(),
                 instrumentation,
                 profile_use.is_some(),
             )

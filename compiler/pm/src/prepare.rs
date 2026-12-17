@@ -337,9 +337,9 @@ pub fn bind_library(
     else {
         return Ok(None);
     };
-    let selection = scoop_toolchain::select_target(target)
+    let selection = scoop_toolchain::select_compilation_target(target)
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
-    let target = scoop_toolchain::source_target(selection.target().id())
+    let target = scoop_toolchain::source_target(selection.id())
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
     if member
         .document

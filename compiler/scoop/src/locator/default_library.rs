@@ -4,7 +4,7 @@ pub(crate) fn locate_build_dependency(
     coordinate: &ConeCoordinate,
     search_roots: &[ArtifactSearchRoot],
     library_root: &Path,
-    target: scoop_lir::ValidatedLirTargetSelection,
+    target: scoop_lir::CompilationTarget,
     cache: &ArtifactCacheRoot,
 ) -> Result<PrebuiltArtifactProjection, DependencyLocatorError> {
     match locate_from_search_roots(coordinate, search_roots, target, cache) {
@@ -24,7 +24,7 @@ pub(crate) fn locate_build_dependency(
 pub(super) fn locate_sysroot_dependency(
     coordinate: &ConeCoordinate,
     library_root: &Path,
-    target: scoop_lir::ValidatedLirTargetSelection,
+    target: scoop_lir::CompilationTarget,
     cache: &ArtifactCacheRoot,
 ) -> Result<PrebuiltArtifactProjection, DependencyLocatorError> {
     let path = library_root.join(format!("{}.slib", coordinate.name()));
@@ -33,7 +33,7 @@ pub(super) fn locate_sysroot_dependency(
         {
             DependencyLocatorError::SysrootArtifactNotFound {
                 coordinate: coordinate.clone(),
-                target: target.target().contract().canonical_triple(),
+                target: target.canonical_triple(),
                 path,
             }
         } else {

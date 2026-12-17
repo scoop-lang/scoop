@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use scoop_identity::{ConeCoordinate, ConeIdentity, RequestedConeKind};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_manifest::{ConeManifestSemantic, SelectedManifestSources};
 use scoop_slib::{ArtifactFingerprint, ArtifactManifestSummaryV1, ConeKind, ConeSourceForm};
 
@@ -31,7 +31,7 @@ pub struct ManifestSourceInput {
     pub(super) manifest_locator: PathBuf,
     pub(super) input_root: PathBuf,
     pub(super) sources: SelectedManifestSources,
-    pub(super) native_configuration: scoop_wire::Digest256,
+    pub(super) native_configuration: Option<scoop_wire::Digest256>,
 }
 
 impl ManifestSourceInput {
@@ -155,7 +155,7 @@ pub struct PreparedBuildGraph {
     pub(super) edges: BTreeMap<(ConeIdentity, ConeIdentity), ResolvedDependencyEdge>,
     pub(super) dependency_first: Vec<ConeIdentity>,
     pub(super) root_kind: RequestedConeKind,
-    pub(super) target_selection: ValidatedLirTargetSelection,
+    pub(super) target_selection: CompilationTarget,
     pub(super) context: BuildContext,
 
     pub(super) staging: PreparedStaging,
@@ -219,7 +219,7 @@ impl PreparedBuildGraph {
         self.root_kind
     }
 
-    pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub const fn target_selection(&self) -> CompilationTarget {
         self.target_selection
     }
 

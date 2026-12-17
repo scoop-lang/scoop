@@ -174,14 +174,20 @@ fn select_manifest_input(
     let test_config = (purpose == scoop_protocol::CompilationPurpose::Test)
         .then(|| manifest.parsed().tests().clone());
     let manifest_semantic = manifest.parsed().semantic().clone();
-    let native_configuration = scoop_toolchain::native_configuration_key(
-        manifest,
-        context.target.lir_target(),
-        context.optimization,
-        context.sysroot.as_path(),
-        purpose,
-    )
-    .map_err(PrepareBuildGraphError::Native)?;
+    let native_configuration = context
+        .target
+        .native_profile()
+        .map(|profile| {
+            scoop_toolchain::native_configuration_key(
+                manifest,
+                profile,
+                context.optimization,
+                context.sysroot.as_path(),
+                purpose,
+            )
+        })
+        .transpose()
+        .map_err(PrepareBuildGraphError::Native)?;
     Ok(ManifestSourceInput {
         identity,
         coordinate,

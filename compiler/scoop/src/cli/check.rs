@@ -55,7 +55,7 @@ pub(super) fn execute(
     reporter: &Reporter,
 ) -> scoop::BuildResult<()> {
     let cwd = std::env::current_dir().map_err(config)?;
-    let selection = scoop_toolchain::select_target(&target(args.target)?)
+    let selection = scoop_toolchain::select_compilation_target(&target(args.target)?)
         .map_err(crate::cli::commands::toolchain)?;
     let profile = args.profile.unwrap_or(if args.release {
         BuildProfile::Release
@@ -82,7 +82,7 @@ pub(super) fn execute(
         options: args.packages,
         executable: package_manager,
         purpose,
-        target: selection.target().contract().canonical_triple(),
+        target: selection.canonical_triple(),
         sysroot: &sysroot,
         rebuild_cones: &[],
         system_library_root: None,
@@ -91,7 +91,7 @@ pub(super) fn execute(
     let cache = super::paths::build_cache(
         &cwd,
         &inputs.target_root(&cwd, None)?,
-        selection.target().contract().canonical_triple(),
+        selection.canonical_triple(),
         profile,
         args.cache_dir,
     )?;
@@ -114,7 +114,7 @@ pub(super) fn execute(
             .map(|path| absolute(&cwd, path))
             .transpose()?,
     }
-    .request(selection.target().contract().canonical_triple().into())
+    .request(selection.canonical_triple().into())
     .map_err(crate::cli::commands::toolchain)?;
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
@@ -131,7 +131,7 @@ pub(super) fn execute(
             .collect::<Result<_, _>>()
             .map_err(config)?,
         cache_root: cache,
-        system_library_root: scoop_toolchain::target_library_root(&sysroot, selection.target()),
+        system_library_root: scoop_toolchain::library_root(&sysroot, selection.canonical_triple()),
         sysroot: TrustedSysrootRoot::new(sysroot).map_err(config)?,
         target: GraphTarget::requested(target.clone()).map_err(config)?,
         compiler,

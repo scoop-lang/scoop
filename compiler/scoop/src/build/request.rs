@@ -47,6 +47,7 @@ impl BuildProfile {
 
 #[derive(Clone, Debug)]
 pub enum RuntimeInput {
+    Engine,
     SourceRoot(PathBuf),
     ObjectIndex(PathBuf),
 }

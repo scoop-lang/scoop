@@ -7,7 +7,7 @@ use std::io::{BufReader, BufWriter, Write};
 struct Record {
     inputs: Vec<NativeInputMetadata>,
     executable: HostPathCarrier,
-    runtime_index: HostPathCarrier,
+    runtime_index: Option<HostPathCarrier>,
     import_library: Option<HostPathCarrier>,
     debug_file: Option<(scoop_toolchain::DebugFileKind, HostPathCarrier)>,
     fingerprint: [u8; 32],
@@ -76,7 +76,9 @@ pub(super) fn load(path: &Path) -> BuildResult<Option<Executable>> {
         path,
         runtime_index: record
             .runtime_index
-            .to_path_buf()
+            .as_ref()
+            .map(HostPathCarrier::to_path_buf)
+            .transpose()
             .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?,
         debug_file,
         import_library,
@@ -101,7 +103,11 @@ pub(super) fn save(
             .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?,
         executable: HostPathCarrier::from_path(&executable.path)
             .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?,
-        runtime_index: HostPathCarrier::from_path(&executable.runtime_index)
+        runtime_index: executable
+            .runtime_index
+            .as_deref()
+            .map(HostPathCarrier::from_path)
+            .transpose()
             .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?,
         fingerprint: *executable.fingerprint.as_array(),
         debug_file: executable

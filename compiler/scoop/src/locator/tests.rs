@@ -1,8 +1,9 @@
 use super::*;
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_slib::ConeRecord;
 
-const TARGET: ValidatedLirTargetSelection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+const TARGET: CompilationTarget =
+    CompilationTarget::Native(scoop_target_data::DARWIN_AARCH64_LLVM_22_1);
 
 fn manifest_artifact(coordinate: ConeCoordinate, producer: &str) -> Vec<u8> {
     let cone = ConeRecord::new(coordinate, ConeKind::Library, ConeSourceForm::Manifest).unwrap();

@@ -160,18 +160,27 @@ fn current_host() -> Result<&'static scoop_target_data::HostDefinition, Toolchai
 }
 
 pub fn select_target(triple: &str) -> Result<ValidatedLirTargetSelection, ToolchainError> {
-    scoop_target_data::named_target(triple)
-        .map(|target| target.selection)
-        .ok_or_else(|| {
-            ToolchainError::new(
-                scoop_source::DiagnosticCode::E2301,
-                format!("unsupported target {triple:?}"),
-            )
-            .with_help(
-                scoop_source::DiagnosticCode::H2001,
-                "use a registered complete target".to_string(),
-            )
-        })
+    select_compilation_target(triple)?.native().ok_or_else(|| {
+        ToolchainError::new(
+            scoop_source::DiagnosticCode::E2301,
+            format!("target {triple:?} has no native toolchain"),
+        )
+    })
+}
+
+pub fn select_compilation_target(
+    triple: &str,
+) -> Result<scoop_lir::CompilationTarget, ToolchainError> {
+    scoop_target_data::compilation_target(triple).ok_or_else(|| {
+        ToolchainError::new(
+            scoop_source::DiagnosticCode::E2301,
+            format!("unsupported target {triple:?}"),
+        )
+        .with_help(
+            scoop_source::DiagnosticCode::H2001,
+            "use a registered complete target".to_string(),
+        )
+    })
 }
 
 #[cfg(test)]

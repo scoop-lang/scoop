@@ -177,23 +177,28 @@ impl Reporter {
         if matches!(outcome, BuildOutcome::Artifact(_)) {
             record["kind"] = json!("artifact");
         }
-        if let BuildOutcome::Executable {
-            runtime_index,
-            link_plan_fingerprint,
-            ..
-        }
-        | BuildOutcome::NativeApp {
-            runtime_index,
-            link_plan_fingerprint,
-            ..
-        } = outcome
-        {
+        let product = match outcome {
+            BuildOutcome::Executable {
+                runtime_index,
+                link_plan_fingerprint,
+                ..
+            } => Some((runtime_index.as_deref(), link_plan_fingerprint)),
+            BuildOutcome::NativeApp {
+                runtime_index,
+                link_plan_fingerprint,
+                ..
+            } => Some((Some(runtime_index.as_path()), link_plan_fingerprint)),
+            _ => None,
+        };
+        if let Some((runtime_index, link_plan_fingerprint)) = product {
             record["kind"] = json!(if matches!(outcome, BuildOutcome::NativeApp { .. }) {
                 "native-app"
             } else {
                 "executable"
             });
-            record["runtime_index"] = path_value(runtime_index);
+            if let Some(index) = runtime_index {
+                record["runtime_index"] = path_value(index);
+            }
             record["link_plan_fingerprint"] = json!(link_plan_fingerprint.to_string());
             if let Some(directory) = root.artifact().summary().test_directory() {
                 record["test_directory"] =

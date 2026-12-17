@@ -22,8 +22,24 @@ impl CToolchainOptions {
                 })
                 .transpose()
         };
-        let selection = crate::select_target(&triple)?;
-        let minimum = self.deployment.minimum_os(selection.target())?;
+        let minimum = match crate::select_compilation_target(&triple)? {
+            scoop_lir::CompilationTarget::Native(selection) => {
+                self.deployment.minimum_os(selection.target())?
+            }
+            scoop_lir::CompilationTarget::WasmGc(_) => {
+                if self.compiler.is_some()
+                    || self.cxx_compiler.is_some()
+                    || self.native_sysroot.is_some()
+                    || self.deployment.explicit_argument().is_some()
+                {
+                    return Err(ToolchainError::new(
+                        scoop_source::DiagnosticCode::E2001,
+                        "Wasm GC does not accept native compiler or deployment options".into(),
+                    ));
+                }
+                None
+            }
+        };
         Ok(TargetSelectionRequestV1::new(triple)
             .map_err(|error| {
                 ToolchainError::new(scoop_source::DiagnosticCode::E2301, error.to_string())

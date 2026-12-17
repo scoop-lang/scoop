@@ -74,9 +74,9 @@ pub(super) fn execute(args: RegistryArgs) -> PmResult<()> {
             let Some(target) = build_target else {
                 return registry::check(&root, &against);
             };
-            let target = scoop_toolchain::select_target(&target)
+            let target = scoop_toolchain::select_compilation_target(&target)
                 .map_err(|e| PmError::new(e.code(), e.to_string()))?;
-            let target = target.target().contract().canonical_triple();
+            let target = target.canonical_triple();
             let cwd = std::env::current_dir().map_err(|e| PmError::io(&root, e))?;
             let cache = scoop_pm::cache::PackageCache::resolve(&cwd, package_cache_dir.as_deref())?;
             registry::check_target(&root, &against, Some(target), |coordinate, cone| {

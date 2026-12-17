@@ -74,8 +74,8 @@ pub(super) fn execute(
         ));
     }
     let triple = target(args.target)?;
-    let selection =
-        scoop_toolchain::select_target(&triple).map_err(crate::cli::commands::toolchain)?;
+    let selection = scoop_toolchain::select_compilation_target(&triple)
+        .map_err(crate::cli::commands::toolchain)?;
     let sysroot = absolute(
         &cwd,
         scoop_toolchain::configured_sysroot_root(sysroot)
@@ -91,7 +91,7 @@ pub(super) fn execute(
             .map(|path| absolute(&cwd, path))
             .transpose()?,
     }
-    .request(selection.target().contract().canonical_triple().into())
+    .request(selection.canonical_triple().into())
     .map_err(crate::cli::commands::toolchain)?;
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
@@ -116,7 +116,7 @@ pub(super) fn execute(
                 options: args.packages.clone(),
                 executable: package_manager.clone(),
                 purpose: scoop_protocol::CompilationPurpose::Production,
-                target: selection.target().contract().canonical_triple(),
+                target: selection.canonical_triple(),
                 sysroot: &sysroot,
                 rebuild_cones: &[],
                 system_library_root: None,
@@ -128,7 +128,7 @@ pub(super) fn execute(
     let cache = super::paths::build_cache(
         &cwd,
         &target_dir,
-        selection.target().contract().canonical_triple(),
+        selection.canonical_triple(),
         BuildProfile::Debug,
         args.cache_dir,
     )?;
@@ -140,7 +140,7 @@ pub(super) fn execute(
             .collect::<Result<_, _>>()
             .map_err(config)?,
         cache_root: cache.clone(),
-        system_library_root: scoop_toolchain::target_library_root(&sysroot, selection.target()),
+        system_library_root: scoop_toolchain::library_root(&sysroot, selection.canonical_triple()),
         sysroot: TrustedSysrootRoot::new(sysroot).map_err(config)?,
         target: GraphTarget::requested(target.clone()).map_err(config)?,
         compiler: compiler.clone(),
@@ -168,11 +168,7 @@ pub(super) fn execute(
         .output_dir
         .map(|path| absolute(&cwd, path))
         .transpose()?
-        .unwrap_or_else(|| {
-            target_dir
-                .join("doc")
-                .join(selection.target().contract().canonical_triple())
-        });
+        .unwrap_or_else(|| target_dir.join("doc").join(selection.canonical_triple()));
     let request = DocumentRequest {
         target,
         cache,
