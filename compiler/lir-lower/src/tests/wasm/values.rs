@@ -254,6 +254,54 @@ fn checks_exact_type_and_compares_objects_through_marker_views() {
 }
 
 #[test]
+fn mutually_recursive_fields_share_only_their_own_type_group() {
+    use mir::Type as M;
+    let mut builder = Builder::new();
+    let leaf = builder.class("Leaf", None, &[], vec![], vec![]);
+    let left = builder.class(
+        "Left",
+        None,
+        &[("right", M::Any), ("number", INT)],
+        vec![],
+        vec![],
+    );
+    let right = builder.class(
+        "Right",
+        None,
+        &[("left", M::Class(left)), ("leaf", M::Class(leaf))],
+        vec![],
+        vec![],
+    );
+    let mir::ClassRepresentation::Declared(record) = &mut builder.classes[left].representation
+    else {
+        panic!("declared class")
+    };
+    record.fields[0].ty = M::Class(right);
+    let run = builder.user_fn_full("run", vec![], INT, Arena::new(), vec![]);
+    returns(&mut builder, run, get(create(left), 1, INT));
+    let bytes = compile(builder, run);
+    let mut groups = Vec::new();
+    for payload in wasmparser::Parser::new(0).parse_all(&bytes) {
+        if let wasmparser::Payload::TypeSection(section) = payload.unwrap() {
+            for group in section {
+                let count = group.unwrap().types().len();
+                if count > 1 {
+                    groups.push(count);
+                }
+            }
+        }
+    }
+    assert_eq!(groups, [2]);
+    run_engines(
+        &bytes,
+        r#"
+        const {scoop_main}=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+        if (scoop_main() !== 0) throw Error("default field of recursive object");
+    "#,
+    );
+}
+
+#[test]
 fn reencodes_call_indices_across_the_leb_width_boundary() {
     let mut builder = Builder::new();
     let mut last = builder.user_fn_full("first", vec![], INT, Arena::new(), vec![]);

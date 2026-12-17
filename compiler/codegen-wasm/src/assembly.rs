@@ -8,6 +8,7 @@ mod linear;
 mod selection;
 mod startup;
 mod statics;
+mod type_groups;
 use selection::{Selected, select};
 
 use enc::{Instruction as Op, ValType};
@@ -50,6 +51,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
             .enumerate()
             .map(|(i, &id)| Ok((id, index(i + 1)?)))
             .collect::<Result<_, Error>>()?,
+        nominal: numbered(heap.keys().copied())?,
         heap: numbered(order.iter().copied())?,
         functions: functions_by_id,
     };
@@ -62,9 +64,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     indices.arrays(&heap, &mut group)?;
     dispatch.types(&indices, &mut group)?;
     let mut next_type = index(group.len())?;
-    if !group.is_empty() {
-        types.ty().rec(group);
-    }
+    type_groups::emit(group, &mut types, &mut indices, &mut dispatch);
     let imports = indices.imports(&mut types, &mut next_type)?;
     let mut diagnostics = host::Diagnostics::default();
     let mut declarations = enc::FunctionSection::new();
@@ -347,6 +347,7 @@ struct Indices {
     imports: BTreeMap<HostImport, u32>,
     constants: BTreeMap<ConstantRef, u32>,
     columns: BTreeMap<TypeRef, Vec<(u32, bool)>>,
+    nominal: BTreeMap<TypeRef, u32>,
     heap: BTreeMap<TypeRef, u32>,
     functions: BTreeMap<BodyRef, u32>,
 }
@@ -360,6 +361,13 @@ impl Indices {
             .map(|&ty| self.ty(ty))
             .collect::<Result<_, _>>()?;
         Ok((parameters, self.types(&abi.result.components)?))
+    }
+
+    fn nominal(&self, id: TypeRef) -> Result<i32, Error> {
+        self.nominal
+            .get(&id)
+            .map(|&id| id as i32)
+            .ok_or(Error::MissingHeapType(id))
     }
 
     fn heap(&self, id: TypeRef) -> Result<u32, Error> {

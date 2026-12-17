@@ -52,7 +52,7 @@ impl Indices {
                     ConstantData::Bytes(bytes) => bytes.len(),
                     ConstantData::Files(entries) => entries.len(),
                 })?;
-                body.instruction(&Op::I32Const(ty as i32))
+                body.instruction(&Op::I32Const(self.nominal(id)?))
                     .instruction(&Op::I64Const(length.into()));
                 for &field in heap[&id].fields.iter().skip(1) {
                     self.zero(&mut body, field)?;

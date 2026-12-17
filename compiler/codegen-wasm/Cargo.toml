@@ -6,6 +6,7 @@ rust-version.workspace = true
 
 [dependencies]
 la-arena.workspace = true
+petgraph.workspace = true
 scoop-identity.workspace = true
 scoop-lir.workspace = true
 wasm-encoder.workspace = true

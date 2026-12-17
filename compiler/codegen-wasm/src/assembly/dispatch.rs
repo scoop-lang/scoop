@@ -199,6 +199,15 @@ impl Dispatch {
         Ok(())
     }
 
+    pub fn resolve_types(&mut self, resolve: impl Fn(u32) -> u32) {
+        for plan in self.views.values_mut() {
+            plan.ty = resolve(plan.ty);
+            for method in plan.methods.values_mut() {
+                method.ty = resolve(method.ty);
+            }
+        }
+    }
+
     pub fn lookup<'b>(&self, body: &'b mut enc::Function, owner: TypeRef) -> &'b mut enc::Function {
         body.instruction(&Op::TableGet(self.views[&View::Interface(owner)].table))
             .instruction(&Op::RefAsNonNull)
@@ -251,7 +260,7 @@ impl Dispatch {
                 if entries(owner, view, heap)?.is_none() {
                     continue;
                 }
-                let id = indices.heap(owner)? as i32;
+                let id = indices.nominal(owner)?;
                 let mut ops = vec![Op::I32Const(id)];
                 for method in plan.methods.values() {
                     let body = method.implementations[&owner];

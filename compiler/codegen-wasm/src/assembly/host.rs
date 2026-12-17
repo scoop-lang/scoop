@@ -92,7 +92,7 @@ impl Diagnostics {
                 (offset, length)
             };
             body.instruction(&Op::LocalGet(local))
-                .instruction(&Op::I32Const(indices.heap(id)? as i32))
+                .instruction(&Op::I32Const(indices.nominal(id)?))
                 .instruction(&Op::I32Eq);
             body.instruction(&Op::If(enc::BlockType::Empty))
                 .instruction(&Op::I32Const(2));

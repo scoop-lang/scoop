@@ -63,7 +63,7 @@ impl Indices {
         layout: &HeapLayout,
     ) -> Result<&'b mut enc::Function, Error> {
         let ty = self.heap(id)?;
-        body.instruction(&Op::I32Const(ty as i32));
+        body.instruction(&Op::I32Const(self.nominal(id)?));
         body.instruction(&Op::LocalGet(count));
         for &field in layout.fields.iter().skip(1) {
             self.zero(body, field)?;

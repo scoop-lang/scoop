@@ -61,7 +61,7 @@ impl Indices {
         layout: &HeapLayout,
     ) -> Result<&'b mut enc::Function, Error> {
         let ty = self.heap(id)?;
-        body.instruction(&Op::I32Const(ty as i32));
+        body.instruction(&Op::I32Const(self.nominal(id)?));
         for field in &layout.fields {
             self.zero(body, *field)?;
         }
@@ -93,7 +93,7 @@ impl Indices {
                 let layout = heap[&current];
                 if current == target || layout.dispatch.contains_key(&target) {
                     body.instruction(&Op::LocalGet(local));
-                    body.instruction(&Op::I32Const(self.heap(ty)? as i32));
+                    body.instruction(&Op::I32Const(self.nominal(ty)?));
                     body.instruction(&Op::I32Eq);
                     body.instruction(&Op::I32Or);
                     break;
