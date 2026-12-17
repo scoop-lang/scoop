@@ -126,3 +126,82 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
         Ok(object)
     }
 }
+
+impl<'a> FunctionLowerer<'a, Wasm<'a>> {
+    pub(super) fn dispatch_call(&mut self, call: &mir::Call, ty: &M) -> StorageResult<Value> {
+        use lir::wasm::{DispatchView as View, ValuePlan};
+        use mir::CallTarget as Target;
+        let projection = self.target.projection;
+        let heap = |ty| projection.heap_id(self.module, ty);
+        let (receiver, receiver_type, view, slot) = match &call.target {
+            Target::Virtual { receiver, slot, .. } => (
+                receiver.as_ref(),
+                &receiver.ty,
+                View::Virtual(heap(&receiver.ty)),
+                *slot,
+            ),
+            Target::Interface {
+                receiver,
+                interface,
+                slot,
+                ..
+            } => {
+                let (receiver, id, slot) = projection
+                    .interfaces
+                    .call_receiver(receiver, *interface, *slot);
+                (
+                    receiver,
+                    &M::Any,
+                    View::Interface(heap(&M::Interface(id))),
+                    slot,
+                )
+            }
+            Target::Closure {
+                receiver,
+                function_type,
+            }
+            | Target::FunctionBridge {
+                receiver,
+                function_type,
+            } => (
+                receiver.as_ref(),
+                &M::Any,
+                View::Closure(heap(&M::Function(*function_type))),
+                0,
+            ),
+            _ => return Err(Invalid("expected dynamic call")),
+        };
+        let plan = |ty: &M| {
+            let kind = match ty {
+                M::Integer(kind) => Some(integer_kind(*kind)),
+                _ => None,
+            };
+            ValuePlan::new(&projection.ty(self.module, ty), kind).map_err(Invalid)
+        };
+        let parameters = std::iter::once(receiver_type)
+            .chain(call.args.iter().map(|arg| &arg.ty))
+            .map(plan)
+            .collect::<StorageResult<_>>()?;
+        let result = plan(ty)?;
+        let receiver = self.lower_expr(receiver)?;
+        let arguments = call
+            .args
+            .iter()
+            .map(|arg| self.lower_expr(arg))
+            .collect::<StorageResult<_>>()?;
+        let out =
+            (!result.components.is_empty()).then(|| self.new_temp(projection.ty(self.module, ty)));
+        self.emit(Operation::Dispatch {
+            out,
+            view,
+            slot,
+            receiver,
+            arguments,
+            signature: Box::new(CallAbi { parameters, result }),
+        });
+        Ok(match out {
+            Some(out) => Value::Temp(out),
+            None => self.unit_value(),
+        })
+    }
+}

@@ -21,24 +21,9 @@ fn value(input: &PlanningInput, shape: &lir::ValueShape) -> Result<ValuePlan, Er
     let ty = input.types.get(shape).ok_or(Error::InvalidSignature(
         "missing logical parameter representation",
     ))?;
-    let components = components(ty).map_err(Error::InvalidSignature)?;
-    let conversion = match shape {
-        lir::ValueShape::Integer(kind) => conversion(*kind),
-        _ => Conversion::Identity,
+    let integer = match shape {
+        lir::ValueShape::Integer(kind) => Some(*kind),
+        _ => None,
     };
-    Ok(ValuePlan {
-        components,
-        conversion,
-    })
-}
-
-pub(super) fn conversion(kind: lir::IntegerKind) -> Conversion {
-    use lir::{IntegerSignedness::*, IntegerWidth::*};
-    match (kind.width(), kind.signedness()) {
-        (W8, Signed) => Conversion::SignExtend8,
-        (W16, Signed) => Conversion::SignExtend16,
-        (W8, Unsigned) => Conversion::ZeroExtend8,
-        (W16, Unsigned) => Conversion::ZeroExtend16,
-        (W32 | W64, _) => Conversion::Identity,
-    }
+    ValuePlan::new(ty, integer).map_err(Error::InvalidSignature)
 }

@@ -51,6 +51,14 @@ pub fn visit_instruction_uses(
                 visit(*object);
                 visit(*value);
             }
+            wasm::Operation::Dispatch {
+                receiver,
+                arguments,
+                ..
+            } => {
+                visit(*receiver);
+                arguments.iter().copied().for_each(visit)
+            }
             wasm::Operation::Call { arguments, .. } => arguments.iter().copied().for_each(visit),
         },
         Instruction::AtomicLoad { location, .. } => {
@@ -296,7 +304,7 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             | wasm::Operation::StructNew { out, .. }
             | wasm::Operation::StructGet { out, .. } => Some(*out),
             wasm::Operation::StructSet { .. } => None,
-            wasm::Operation::Call { out, .. } => *out,
+            wasm::Operation::Call { out, .. } | wasm::Operation::Dispatch { out, .. } => *out,
         },
         Instruction::UnboxValue { result, .. } => {
             return match result {

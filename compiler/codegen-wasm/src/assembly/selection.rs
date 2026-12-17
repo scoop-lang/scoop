@@ -1,8 +1,10 @@
 //! Link references are typed transport ids until matched to a selected
 //! definition. The traversal visits only bodies needed by the entry.
 use super::*;
+use dispatch::Dispatch;
 
 pub(super) struct Selected<'a> {
+    pub dispatch: Dispatch,
     pub heap: BTreeMap<TypeRef, &'a HeapLayout>,
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
 }
@@ -40,6 +42,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
             }
         }
     }
+    let mut dispatch = Dispatch::default();
     let mut functions = BTreeMap::new();
     let mut types = Vec::new();
     let mut queue = vec![entry];
@@ -63,11 +66,33 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         for part in &member.code {
             match *part {
                 Fragment::Bytes(_) => {}
+                Fragment::StructNew(owner) => {
+                    types.push(owner);
+                    dispatch.allocate(owner, &layouts, &mut queue)?;
+                }
+                Fragment::InterfaceTable(owner) => {
+                    types.push(owner);
+                    dispatch.interface(owner);
+                }
+                Fragment::Dispatch {
+                    view,
+                    slot,
+                    ref signature,
+                } => {
+                    types.push(view.owner());
+                    references(
+                        &mut types,
+                        signature
+                            .parameters
+                            .iter()
+                            .chain([&signature.result])
+                            .flat_map(|v| &v.components),
+                    );
+                    dispatch.request(view, slot, signature, &layouts, &mut queue)?;
+                }
                 Fragment::Cast(owner)
                 | Fragment::ClassIndex(owner)
-                | Fragment::InterfaceTable(owner)
                 | Fragment::Matches { target: owner, .. }
-                | Fragment::StructNew(owner)
                 | Fragment::StructGet(owner, _)
                 | Fragment::StructSet(owner, _) => types.push(owner),
                 Fragment::Call(callee) => {
@@ -99,7 +124,12 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         types.extend(fields.base);
         references(&mut types, fields.fields.iter());
     }
-    Ok(Selected { heap, functions })
+    dispatch.resolve_receivers(&functions)?;
+    Ok(Selected {
+        heap,
+        functions,
+        dispatch,
+    })
 }
 
 fn references<'a>(types: &mut Vec<TypeRef>, uses: impl Iterator<Item = &'a MemberType>) {

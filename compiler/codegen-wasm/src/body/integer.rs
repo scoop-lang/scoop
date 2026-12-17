@@ -20,7 +20,7 @@ impl Writer<'_> {
 
     pub(super) fn integer(&mut self, v: Value, kind: Kind) -> Result<(), Error> {
         self.value(v)?;
-        self.convert(abi::conversion(kind));
+        self.convert(Conversion::integer(kind));
         Ok(())
     }
 
@@ -50,7 +50,7 @@ impl Writer<'_> {
                     (BitwiseXor, false) => Op::I32Xor,
                     (BitwiseXor, true) => Op::I64Xor,
                 });
-                self.convert(abi::conversion(kind));
+                self.convert(Conversion::integer(kind));
                 self.save(out);
             }
             I::IntegerUnary {
@@ -82,7 +82,7 @@ impl Writer<'_> {
                         self.op(if wide { Op::I64Xor } else { Op::I32Xor });
                     }
                 }
-                self.convert(abi::conversion(kind));
+                self.convert(Conversion::integer(kind));
                 self.save(out);
             }
             I::IntegerConvert {
@@ -100,7 +100,7 @@ impl Writer<'_> {
                     (false, true) => self.op(Op::I64ExtendI32U),
                     _ => {}
                 }
-                self.convert(abi::conversion(target_kind));
+                self.convert(Conversion::integer(target_kind));
                 self.save(out);
             }
             I::SafeIntegerDivRem {
@@ -125,7 +125,7 @@ impl Writer<'_> {
                         (Remainder, true, true) => Op::I64RemS,
                     },
                 );
-                self.convert(abi::conversion(kind));
+                self.convert(Conversion::integer(kind));
                 self.save(out);
             }
             I::IntegerShift {
@@ -137,9 +137,9 @@ impl Writer<'_> {
             } => {
                 use lir::IntegerShiftOperation::*;
                 self.value(value)?;
-                let mut extend = abi::conversion(kind);
+                let mut extend = Conversion::integer(kind);
                 if operation != Left {
-                    extend = abi::conversion(Kind::new(
+                    extend = Conversion::integer(Kind::new(
                         if operation == ArithmeticRight {
                             Signed
                         } else {
@@ -158,7 +158,7 @@ impl Writer<'_> {
                     (LogicalRight, false) => Op::I32ShrU,
                     (LogicalRight, true) => Op::I64ShrU,
                 });
-                self.convert(abi::conversion(kind));
+                self.convert(Conversion::integer(kind));
                 self.save(out);
             }
             I::IntegerCompare {

@@ -1,4 +1,5 @@
 use super::*;
+mod dispatch;
 mod hierarchy;
 mod selection;
 use selection::{Selected, select};
@@ -10,7 +11,11 @@ use std::collections::BTreeMap;
 /// contributes its final LEB width to the newly encoded body and section.
 pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8>, Error> {
     let entry = entry.into();
-    let Selected { heap, functions } = select(objects, entry)?;
+    let Selected {
+        heap,
+        functions,
+        mut dispatch,
+    } = select(objects, entry)?;
     let main = &functions[&entry].0.callable.abi;
     if !main.parameters.is_empty() || main.result.components != [MemberType::I32] {
         return Err(Error::InvalidSignature(
@@ -24,27 +29,21 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     };
 
     let mut types = enc::TypeSection::new();
-    if !heap.is_empty() {
-        let group = order
-            .iter()
-            .map(|id| indices.subtype(heap[id]))
-            .collect::<Result<Vec<_>, Error>>()?;
+    let mut group = order
+        .iter()
+        .map(|id| indices.subtype(heap[id]))
+        .collect::<Result<Vec<_>, Error>>()?;
+    dispatch.types(&indices, &mut group)?;
+    let function_base = index(group.len())?;
+    if !group.is_empty() {
         types.ty().rec(group);
     }
     let mut declarations = enc::FunctionSection::new();
     let mut code = enc::CodeSection::new();
-    let function_base = index(heap.len())?;
     for (&id, &(definition, member)) in &functions {
         let abi = &definition.callable.abi;
-        let parameters = abi
-            .parameters
-            .iter()
-            .flat_map(|value| value.components.iter())
-            .map(|&ty| indices.ty(ty))
-            .collect::<Result<Vec<_>, _>>()?;
-        types
-            .ty()
-            .function(parameters, indices.types(&abi.result.components)?);
+        let (params, results) = indices.signature(abi)?;
+        types.ty().function(params, results);
         declarations.function(
             function_base
                 .checked_add(indices.functions[&id])
@@ -59,9 +58,8 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
                     struct_type_index: indices.heap(*id)?,
                     field_index: 0,
                 }),
-                Fragment::InterfaceTable(id) => {
-                    body.instruction(&Op::StructNew(indices.heap(*id)?))
-                }
+                Fragment::InterfaceTable(id) => dispatch.lookup(&mut body, *id),
+                Fragment::Dispatch { view, slot, .. } => dispatch.call(&mut body, *view, *slot),
                 Fragment::Cast(id) => body.instruction(&Op::RefCastNonNull(
                     enc::HeapType::Concrete(indices.heap(*id)?),
                 )),
@@ -87,6 +85,8 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         code.function(&body);
     }
 
+    let (tables, elements) =
+        dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
     let mut memory = enc::MemorySection::new();
     memory.memory(enc::MemoryType {
         minimum: 1,
@@ -116,9 +116,11 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     module
         .section(&types)
         .section(&declarations)
+        .section(&tables)
         .section(&memory)
         .section(&globals)
         .section(&exports)
+        .section(&elements)
         .section(&code);
     Ok(module.finish())
 }
@@ -133,6 +135,16 @@ struct Indices {
 }
 
 impl Indices {
+    fn signature(&self, abi: &CallAbi<TypeRef>) -> Result<(Vec<ValType>, Vec<ValType>), Error> {
+        let parameters = abi
+            .parameters
+            .iter()
+            .flat_map(|v| &v.components)
+            .map(|&ty| self.ty(ty))
+            .collect::<Result<_, _>>()?;
+        Ok((parameters, self.types(&abi.result.components)?))
+    }
+
     fn heap(&self, id: TypeRef) -> Result<u32, Error> {
         self.heap
             .get(&id)

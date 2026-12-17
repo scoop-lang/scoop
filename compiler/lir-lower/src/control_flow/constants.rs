@@ -148,7 +148,9 @@ impl BlockConstants {
             || matches!(
                 instruction,
                 lir::Instruction::Call { .. }
-                    | lir::Instruction::Wasm(lir::wasm::Operation::Call { .. })
+                    | lir::Instruction::Wasm(
+                        lir::wasm::Operation::Call { .. } | lir::wasm::Operation::Dispatch { .. }
+                    )
             );
         match instruction {
             lir::Instruction::RawStore {

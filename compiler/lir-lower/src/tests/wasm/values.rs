@@ -289,3 +289,119 @@ fn reencodes_call_indices_across_the_leb_width_boundary() {
     "#,
     );
 }
+
+#[test]
+fn virtual_override_and_inherited_interface_slot_use_the_concrete_receiver() {
+    use mir::{CallTarget, Type as M};
+    let mut b = Builder::new();
+    let root = b.interface("Root", &["read"]);
+    let left = b.interface("Left", &[]);
+    let right = b.interface("Right", &[]);
+    let diamond = b.interface("Diamond", &[]);
+    b.interfaces[left].parents.push(root);
+    b.interfaces[right].parents.push(root);
+    b.interfaces[diamond].parents = vec![left, right];
+    let base = b.class("Base", None, &[], vec![], vec![]);
+    b.classes[base].modifier = mir::ClassModifier::Open;
+    let child = b.class("Child", Some(base), &[("number", INT)], vec![], vec![]);
+    let mut method = |name: &str, ty: M, value: Option<mir::Expr>| {
+        let mut locals = Arena::new();
+        let this = locals.alloc(local("this", ty.clone()));
+        let result = value.unwrap_or_else(|| get(local_expr(this, ty.clone()), 0, INT));
+        let id = b.user_fn_full(name, vec![param("this", ty, this)], INT, locals, vec![]);
+        returns(&mut b, id, result);
+        id
+    };
+    let original = method("base", M::Class(base), Some(int_expr(2)));
+    let actual = method("override", M::Class(child), None);
+    let default = method("defaultRead", M::Interface(root), Some(int_expr(5)));
+    // A method whose arguments contain Any makes the erased receiver explicit.
+    let _helper = method("unused", M::Any, Some(int_expr(99)));
+    b.classes[base]
+        .vtable
+        .push(mir::TableSlot::Function(original));
+    b.classes[child]
+        .vtable
+        .push(mir::TableSlot::Function(actual));
+    for interface in [root, left, right, diamond] {
+        b.classes[child].interfaces.push(interface);
+        let slots = if interface == root {
+            vec![mir::TableSlot::Function(default)]
+        } else {
+            vec![]
+        };
+        b.classes[child]
+            .itables
+            .push(mir::ItableRecord { interface, slots });
+    }
+    let mut locals = Arena::new();
+    let obj = locals.alloc(local("x", M::Class(child)));
+    let a = locals.alloc(local("a", INT));
+    let bval = locals.alloc(local("b", INT));
+    let x = || local_expr(obj, M::Class(child));
+    let call = |target| mir::Call {
+        profile: None,
+        target,
+        args: vec![],
+    };
+    let virt = CallTarget::Virtual {
+        slot: 0,
+        callee: mir::DispatchCallee::User(original),
+        receiver: Box::new(retype(x(), M::Class(base))),
+    };
+    let iface = CallTarget::Interface {
+        interface: root,
+        slot: 0,
+        callee: mir::DispatchCallee::User(default),
+        receiver: Box::new(retype(
+            retype(x(), M::Interface(diamond)),
+            M::Interface(root),
+        )),
+    };
+    let run = b.user_fn_full(
+        "run",
+        vec![],
+        INT,
+        locals,
+        vec![
+            val_decl(obj, create(child)),
+            stmt(mir::StatementKind::FieldSet {
+                object: x(),
+                index: 0,
+                value: load(pointer(&INT, 4096), None),
+            }),
+            call_value(a, call(virt)),
+            call_value(bval, call(iface)),
+        ],
+    );
+    returns(
+        &mut b,
+        run,
+        integer_binary_expr(
+            mir::IntegerKind::SIGNED_32,
+            mir::IntegerBinaryOperator::Add,
+            local_expr(a, INT),
+            local_expr(bval, INT),
+        ),
+    );
+    let bytes = compile(b, run);
+    let mut methods = 0;
+    for payload in wasmparser::Parser::new(0).parse_all(&bytes) {
+        if let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() {
+            for op in body.get_operators_reader().unwrap() {
+                if matches!(op.unwrap(), wasmparser::Operator::CallRef { .. }) {
+                    methods += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(methods, 2);
+    run_engines(
+        &bytes,
+        r#"
+        let {scoop_main,memory}=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+        new DataView(memory.buffer).setInt32(4096,37,true);
+        if(scoop_main()!==42) throw Error("virtual override or inherited default");
+    "#,
+    );
+}

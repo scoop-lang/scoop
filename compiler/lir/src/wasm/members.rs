@@ -60,8 +60,16 @@ pub enum Fragment {
     Call(BodyRef),
     Cast(TypeRef),
     ClassIndex(TypeRef),
-    Matches { target: TypeRef, local: u32 },
+    Matches {
+        target: TypeRef,
+        local: u32,
+    },
     InterfaceTable(TypeRef),
+    Dispatch {
+        view: DispatchView<TypeRef>,
+        slot: u32,
+        signature: Box<CallAbi<TypeRef>>,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

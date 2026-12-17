@@ -258,6 +258,23 @@ impl WireEncode for Fragment {
                 })?;
                 id.encode(e)
             }
+            Self::Dispatch {
+                view,
+                slot,
+                signature,
+            } => {
+                e.array(6)?;
+                e.unsigned(10)?;
+                e.unsigned(match view {
+                    DispatchView::Virtual(_) => 1,
+                    DispatchView::Interface(_) => 2,
+                    DispatchView::Closure(_) => 3,
+                })?;
+                view.owner().encode(e)?;
+                e.unsigned((*slot).into())?;
+                sequence(e, &signature.parameters)?;
+                signature.result.encode(e)
+            }
             Self::Matches { target, local } => {
                 e.array(3)?;
                 e.unsigned(9)?;
@@ -304,6 +321,22 @@ impl WireDecode for Fragment {
             (2, 6) => Self::Cast(TypeRef::decode(d)?),
             (2, 7) => Self::ClassIndex(TypeRef::decode(d)?),
             (2, 8) => Self::InterfaceTable(TypeRef::decode(d)?),
+            (6, 10) => {
+                let view = match d.unsigned()? {
+                    1 => DispatchView::Virtual(TypeRef::decode(d)?),
+                    2 => DispatchView::Interface(TypeRef::decode(d)?),
+                    3 => DispatchView::Closure(TypeRef::decode(d)?),
+                    tag => return Err(unknown(d, tag)),
+                };
+                let slot = d.u32()?;
+                let parameters = d.decode_array(|d, _| ValuePlan::decode(d))?;
+                let result = ValuePlan::decode(d)?;
+                Self::Dispatch {
+                    view,
+                    slot,
+                    signature: Box::new(CallAbi { parameters, result }),
+                }
+            }
             (3, 9) => Self::Matches {
                 target: TypeRef::decode(d)?,
                 local: d.u32()?,

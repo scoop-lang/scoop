@@ -48,7 +48,11 @@ impl FunctionLowerer<'_> {
         );
         let (receiver, dispatch) = match dispatch {
             MethodDispatch::Interface(interface, method) => {
-                let (receiver, slot) = self.interface_call_receiver(receiver, interface, method);
+                let (receiver, interface, slot) = self
+                    .target
+                    .type_descriptors
+                    .interface_layouts
+                    .call_receiver(receiver, interface, method);
                 (receiver, MethodDispatch::Interface(interface, slot))
             }
             _ => (receiver, dispatch),
@@ -93,27 +97,6 @@ impl FunctionLowerer<'_> {
         let destination = self.dispatch_destination(table, kind, slot, effect);
         let args = std::iter::once(receiver).chain(arguments).collect();
         self.emit_non_native_call_with_signature(destination, &signature, args, result_slot)
-    }
-
-    fn interface_call_receiver<'e>(
-        &self,
-        mut receiver: &'e mir::Expr,
-        mut interface: mir::InterfaceId,
-        method: u32,
-    ) -> (&'e mir::Expr, u32) {
-        let layouts = &self.target.type_descriptors.interface_layouts;
-        let mut slot = layouts.get(interface).methods[method as usize];
-        while let mir::ExprKind::Retype { operand, .. } = &receiver.kind
-            && let mir::Type::Interface(child) = operand.ty
-            && let Some(offset) = layouts.projection(child, interface)
-        {
-            slot = slot
-                .checked_add(offset)
-                .expect("validated interface table offset");
-            interface = child;
-            receiver = operand;
-        }
-        (receiver, slot)
     }
 
     pub(super) fn lower_function_call(

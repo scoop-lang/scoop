@@ -73,6 +73,54 @@ pub struct CallAbi<H = HeapTypeId> {
     pub result: ValuePlan<H>,
 }
 
+impl Conversion {
+    pub fn integer(kind: crate::IntegerKind) -> Conversion {
+        use crate::{IntegerSignedness::*, IntegerWidth::*};
+        match (kind.width(), kind.signedness()) {
+            (W8, Signed) => Conversion::SignExtend8,
+            (W16, Signed) => Conversion::SignExtend16,
+            (W8, Unsigned) => Conversion::ZeroExtend8,
+            (W16, Unsigned) => Conversion::ZeroExtend16,
+            (W32 | W64, _) => Conversion::Identity,
+        }
+    }
+}
+
+impl ValuePlan {
+    pub fn new(
+        ty: &crate::LirType,
+        integer: Option<crate::IntegerKind>,
+    ) -> Result<Self, &'static str> {
+        Ok(Self {
+            components: components(ty)?,
+            conversion: integer.map_or(Conversion::Identity, Conversion::integer),
+        })
+    }
+}
+
+/// A projected logical slot, independent of the final Wasm type and table indices.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum DispatchView<H = HeapTypeId> {
+    Virtual(H),
+    Interface(H),
+    Closure(H),
+}
+
+impl<H: Copy> DispatchView<H> {
+    pub fn owner(self) -> H {
+        match self {
+            Self::Virtual(id) | Self::Interface(id) | Self::Closure(id) => id,
+        }
+    }
+    pub fn map<K>(self, f: impl FnOnce(H) -> K) -> DispatchView<K> {
+        match self {
+            Self::Virtual(id) => DispatchView::Virtual(f(id)),
+            Self::Interface(id) => DispatchView::Interface(f(id)),
+            Self::Closure(id) => DispatchView::Closure(f(id)),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Place {
     AddressToken { offset: u32 },
@@ -157,6 +205,14 @@ pub enum Operation {
         object: Value,
         field: Field,
         value: Value,
+    },
+    Dispatch {
+        out: Option<TempId>,
+        view: DispatchView,
+        slot: u32,
+        receiver: Value,
+        arguments: Vec<Value>,
+        signature: Box<CallAbi>,
     },
     Call {
         out: Option<TempId>,

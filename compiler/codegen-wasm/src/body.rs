@@ -364,14 +364,55 @@ impl<'a> Writer<'a> {
                         self.op(Op::I64Const(bits as i64));
                         self.op(Op::I64Ne);
                     } else {
-                        self.convert(abi::conversion(kind));
+                        self.convert(Conversion::integer(kind));
                         self.op(Op::I32Const(bits as i32));
-                        self.convert(abi::conversion(kind));
+                        self.convert(Conversion::integer(kind));
                         self.op(Op::I32Ne);
                     }
                     self.op(Op::Select);
                 }
                 self.save(out);
+            }
+            Operation::Dispatch {
+                out,
+                view,
+                slot,
+                receiver,
+                ref arguments,
+                ref signature,
+            } => {
+                let range = self
+                    .slots(receiver)
+                    .ok_or_else(|| Error::InvalidBody("missing receiver".into()))?;
+                let table = matches!(view, DispatchView::Interface(_));
+                if range.len() != 1 + usize::from(table)
+                    || arguments.len() + 1 != signature.parameters.len()
+                {
+                    return Err(Error::InvalidSignature("dynamic call arity"));
+                }
+                self.get(range.start..range.start + 1);
+                for (&argument, plan) in arguments.iter().zip(&signature.parameters[1..]) {
+                    self.value(argument)?;
+                    self.convert(plan.conversion);
+                }
+                if table {
+                    self.get(range.start + 1..range.end);
+                } else {
+                    let MemberType::Ref(r) = self.types[range.start as usize] else {
+                        return Err(Error::InvalidSignature("expected reference receiver"));
+                    };
+                    self.get(range);
+                    self.code.push(Fragment::ClassIndex(r.heap));
+                }
+                let view = view.map(|id| self.info.heap[id].exact.into());
+                self.code.push(Fragment::Dispatch {
+                    view,
+                    slot,
+                    signature: Box::new(self.info.member_abi(signature)),
+                });
+                if let Some(out) = out {
+                    self.save(out);
+                }
             }
             Operation::Call {
                 out,

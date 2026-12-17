@@ -262,6 +262,10 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
             mir::CallTarget::Direct(mir::Callee::External(id)) => {
                 self.target.projection.external[&id]
             }
+            mir::CallTarget::Virtual { .. }
+            | mir::CallTarget::Interface { .. }
+            | mir::CallTarget::Closure { .. }
+            | mir::CallTarget::FunctionBridge { .. } => return self.dispatch_call(call, ty),
             _ => return Err(Invalid("call has no Wasm destination")),
         };
         let arguments = call

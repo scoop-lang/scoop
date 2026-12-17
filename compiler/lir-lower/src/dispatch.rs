@@ -50,6 +50,27 @@ impl InterfaceLayouts {
         })
     }
 
+    pub fn call_receiver<'e>(
+        &self,
+        mut receiver: &'e mir::Expr,
+        mut interface: mir::InterfaceId,
+        method: u32,
+    ) -> (&'e mir::Expr, mir::InterfaceId, u32) {
+        let layouts = self;
+        let mut slot = layouts.get(interface).methods[method as usize];
+        while let mir::ExprKind::Retype { operand, .. } = &receiver.kind
+            && let mir::Type::Interface(child) = operand.ty
+            && let Some(offset) = layouts.projection(child, interface)
+        {
+            slot = slot
+                .checked_add(offset)
+                .expect("validated interface table offset");
+            interface = child;
+            receiver = operand;
+        }
+        (receiver, interface, slot)
+    }
+
     pub fn projection(&self, child: mir::InterfaceId, parent: mir::InterfaceId) -> Option<u32> {
         if child == parent {
             Some(0)
