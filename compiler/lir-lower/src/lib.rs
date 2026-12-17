@@ -21,6 +21,7 @@ pub use error::*;
 
 mod closure_support;
 mod control_flow;
+mod frame_places;
 mod identity_roots;
 use identity_roots::IdentityRoots;
 

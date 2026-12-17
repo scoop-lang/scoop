@@ -104,6 +104,7 @@ impl Local {
     pub fn in_coroutine_frame(mut self, parameter: u32, offset: u64) -> Self {
         debug_assert!(
             matches!(&self.storage, LocalStorage::AddressableZst(_))
+                || matches!(&self.storage,LocalStorage::Wasm{place:crate::wasm::Place::Linear{offset:at,..}|crate::wasm::Place::AddressToken{offset:at},..} if u64::from(*at)==offset)
                 || matches!(&self.storage, LocalStorage::NonZero(value) if !value.scan().contains_reference())
         );
         self.lifetime = LocalPlaceLifetime::CoroutineFrame { parameter, offset };

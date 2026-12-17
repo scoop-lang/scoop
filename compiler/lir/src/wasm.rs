@@ -135,8 +135,24 @@ pub enum Place {
     Linear { offset: u32, bytes: ByteValue },
 }
 
+/// The offset is held by the engine-managed frame, never by a movable
+/// object address in linear memory. A yielded step keeps the interval.
+#[derive(Clone, Copy, Debug)]
+pub struct StableFrame {
+    pub base: Field,
+    pub size: u32,
+    pub completion: StepCompletion,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum StepCompletion {
+    Tag(u32),
+    NonNull,
+    NonZero,
+}
+
 #[derive(Debug)]
 pub struct Execution {
+    pub stable: Option<StableFrame>,
     pub body: PersistentCallableBodyId,
     pub signature: CallAbi,
     pub frame_size: u32,

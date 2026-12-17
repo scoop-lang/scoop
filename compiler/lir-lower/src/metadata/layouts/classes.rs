@@ -31,20 +31,10 @@ impl<'a> ClassLayouts<'a> {
         enums: &'a lir::EnumDefs,
     ) -> Self {
         let mut stable_frames = HashSet::new();
-        let mut places = HashMap::<_, HashMap<_, _>>::new();
-        for (_, frame) in module.meta.coroutine_frames.iter() {
-            for &id in frame.saved_values() {
-                let saved = &module.meta.coroutine_saved_values[id];
-                if let mir::CoroutineStorage::Place(local) = saved.storage() {
-                    let mir::CoroutineLowering::StateMachine { driver, .. } =
-                        module.meta.coroutine_functions[frame.owner()].lowering
-                    else {
-                        unreachable!("only a state machine owns a coroutine frame")
-                    };
-                    stable_frames.insert(frame.class());
-                    places.entry(driver).or_default().insert(local, id);
-                }
-            }
+        let mut places = HashMap::new();
+        for (driver, frame) in crate::frame_places::addressed_frames(module) {
+            stable_frames.insert(frame.class);
+            places.insert(driver, frame.locals);
         }
         Self {
             context,

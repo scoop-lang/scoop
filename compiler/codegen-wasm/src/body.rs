@@ -8,6 +8,7 @@ mod borrow;
 mod context;
 mod control;
 mod floating;
+mod frames;
 mod integer;
 mod storage;
 mod strings;
@@ -191,7 +192,7 @@ impl<'a> Writer<'a> {
                 else {
                     return Err(Error::InvalidBody("address of a component local".into()));
                 };
-                self.op(Op::GlobalGet(0));
+                self.linear_base(local)?;
                 self.op(Op::I32Const(*offset as i32));
                 self.op(Op::I32Add);
                 self.save(out);

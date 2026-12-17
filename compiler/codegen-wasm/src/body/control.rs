@@ -18,6 +18,12 @@ impl Writer<'_> {
             self.op(Op::I32Const(frame as i32));
             self.op(Op::I32Sub);
             self.op(Op::GlobalSet(0));
+        }
+        if let Some(stable) = f.execution.stable {
+            self.enter_stable(stable);
+        }
+        let cleanup = frame > 0 || f.execution.stable.is_some();
+        if cleanup {
             // A frame owns this stack interval until *any* exceptional exit.
             // Forward the untouched exnref, without treating host errors as Scoop values.
             self.op(Op::Block(enc::BlockType::Result(enc::ValType::EXNREF)));
@@ -98,6 +104,12 @@ impl Writer<'_> {
                         self.value(v)?;
                         self.convert(f.execution.signature.result.conversion);
                     }
+                    if let Some(stable) = f.execution.stable {
+                        self.complete_step(
+                            stable,
+                            value.ok_or(Error::InvalidSignature("missing coroutine step"))?,
+                        )?;
+                    }
                     if frame > 0 {
                         self.release_frame(frame);
                     }
@@ -164,11 +176,16 @@ impl Writer<'_> {
             self.op(Op::End);
             self.op(Op::Unreachable);
         }
-        if frame > 0 {
+        if cleanup {
             self.op(Op::End);
             self.op(Op::Unreachable);
             self.op(Op::End);
-            self.release_frame(frame);
+            if frame > 0 {
+                self.release_frame(frame);
+            }
+            if let Some(stable) = f.execution.stable {
+                self.release_stable(stable);
+            }
             self.op(Op::ThrowRef);
         }
         Ok(())

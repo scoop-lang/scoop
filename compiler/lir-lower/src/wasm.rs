@@ -12,6 +12,7 @@ pub struct Prepared<'a> {
 }
 
 pub(crate) struct Projection {
+    pub frames: HashMap<mir::FunctionId, (crate::frame_places::FramePlaces, Field)>,
     pub linear_globals: std::collections::HashSet<mir::GlobalId>,
     pub globals: HashMap<mir::GlobalId, StaticRef>,
     pub data: &'static lir::TargetDataLayout,
@@ -42,6 +43,7 @@ pub fn prepare<'a>(
         heap: Arena::new(),
     };
     let mut projection = Projection {
+        frames: Default::default(),
         linear_globals: Default::default(),
         globals: Default::default(),
         data: target.layout,
@@ -165,6 +167,18 @@ pub fn prepare<'a>(
             mutable: false,
         });
         info.heap[owner].columns = Some(vec![Column::Byte]);
+    }
+    for (driver, frame) in crate::frame_places::addressed_frames(module) {
+        let owner = projection.heap_id(module, &mir::Type::Class(frame.class));
+        let fields = &mut info.heap[owner].fields;
+        let index = fields
+            .len()
+            .try_into()
+            .map_err(|_| Invalid("frame field index overflow"))?;
+        fields.push(Component::I32);
+        projection
+            .frames
+            .insert(driver, (frame, Field { owner, index }));
     }
     for (ty, layout) in info.heap.iter().filter(|(_, layout)| layout.imported) {
         let exact = layout.exact;
@@ -330,17 +344,13 @@ impl Prepared<'_> {
             let signature = plans
                 .remove(&body)
                 .ok_or(Invalid("missing Wasm function signature"))?;
-            let mut function = function::wasm::lower(
-                self.module,
-                &self.projection,
-                &self.module.functions[id],
-                body,
-                signature,
-            )
-            .map_err(|error| StorageLoweringError::Function {
-                name: self.module.functions[id].name.clone(),
-                error: Box::new(error),
-            })?;
+            let mut function =
+                function::wasm::lower(self.module, &self.projection, id, body, signature).map_err(
+                    |error| StorageLoweringError::Function {
+                        name: self.module.functions[id].name.clone(),
+                        error: Box::new(error),
+                    },
+                )?;
             control_flow::normalize(&mut function, |_| {});
             functions.push(function);
         }

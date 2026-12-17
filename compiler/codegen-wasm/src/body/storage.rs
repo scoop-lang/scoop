@@ -48,7 +48,7 @@ impl<'a> Writer<'a> {
                 Place::AddressToken { .. } => {}
                 Place::Components(_) => self.get(self.locals[id].clone()),
                 Place::Linear { offset, bytes } => {
-                    self.op(Op::GlobalGet(0));
+                    self.linear_base(id)?;
                     self.memory(bytes, *offset, false)?;
                 }
             },
@@ -123,7 +123,7 @@ impl<'a> Writer<'a> {
                 }
             }
             Place::Linear { offset, bytes } => {
-                self.op(Op::GlobalGet(0));
+                self.linear_base(id)?;
                 self.value(value)?;
                 self.memory(bytes, *offset, true)?;
             }

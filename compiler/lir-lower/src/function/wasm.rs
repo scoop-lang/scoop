@@ -19,11 +19,16 @@ struct Wasm<'a> {
 pub(crate) fn lower(
     module: &mir::Module,
     projection: &Projection,
-    function: &mir::Function,
+    id: mir::FunctionId,
     body: scoop_identity::PersistentCallableBodyId,
     signature: CallAbi,
 ) -> StorageResult<lir::Function<Execution>> {
-    let required = function.body.local_addresses().required;
+    let function = &module.functions[id];
+    let frame = projection.frames.get(&id);
+    let mut required = function.body.local_addresses().required;
+    if let Some((places, _)) = frame {
+        required.extend(places.locals.keys().copied());
+    }
     let mut locals = Arena::new();
     let mut local_map = HashMap::new();
     for (i, param) in function.params.iter().enumerate() {
@@ -33,11 +38,14 @@ pub(crate) fn lower(
     }
     let mut cursor =
         lir::StorageLayoutCursorV1::new(projection.data, lir::StoragePlacementPolicyV1::Ordinary)?;
+    let mut stable_cursor =
+        lir::StorageLayoutCursorV1::new(projection.data, lir::StoragePlacementPolicyV1::Ordinary)?;
     for (id, local) in function.body.locals.iter() {
         if local_map.contains_key(&id) {
             continue;
         }
         let ty = projection.ty(module, &local.ty);
+        let saved = frame.is_some_and(|(places, _)| places.locals.contains_key(&id));
         let place = if required.contains(&id) {
             let layout = projection.geometry(&ty)?;
             let alignment = layout.alignment().get();
@@ -47,7 +55,12 @@ pub(crate) fn lower(
             } else {
                 layout
             };
-            let offset = u32::try_from(cursor.push(layout)?.offset())
+            let owner = if saved {
+                &mut stable_cursor
+            } else {
+                &mut cursor
+            };
+            let offset = u32::try_from(owner.push(layout)?.offset())
                 .map_err(|_| Invalid("Wasm linear slot offset overflow"))?;
             match storage {
                 lir::StorageLayout::NonZero(bytes) => Place::Linear { offset, bytes },
@@ -56,16 +69,54 @@ pub(crate) fn lower(
         } else {
             Place::Components(components(&ty).map_err(Invalid)?)
         };
-        let local = locals.alloc(lir::Local::new(
-            &local.name,
-            lir::LocalStorage::Wasm { ty, place },
-        ));
+        let mut slot = lir::Local::new(&local.name, lir::LocalStorage::Wasm { ty, place });
+        if saved {
+            let lir::LocalStorage::Wasm {
+                place: Place::Linear { offset, .. } | Place::AddressToken { offset },
+                ..
+            } = slot.storage()
+            else {
+                unreachable!("saved address must have a linear place")
+            };
+            let offset = u64::from(*offset);
+            slot = slot.in_coroutine_frame(0, offset);
+        }
+        let local = locals.alloc(slot);
         local_map.insert(id, LocalSlot::Slot(local));
     }
     let frame_size = u32::try_from(cursor.finish()?.size())
         .ok()
         .and_then(|size| size.checked_next_multiple_of(16))
         .ok_or(Invalid("Wasm linear frame size overflow"))?;
+    let stable = if let Some((places, base)) = frame {
+        use lir::wasm::{StableFrame, StepCompletion as C};
+        let step = &module.meta.coroutine_steps[places.step];
+        let definition = &module.enums[step.completed().enum_id()];
+        let completion = if let Some((_, payload)) = crate::metadata::niche_payload(definition) {
+            if matches!(
+                payload,
+                mir::Type::Ptr(_) | mir::Type::FunPtr(_) | mir::Type::GcLeafFunPtr(_)
+            ) {
+                C::NonZero
+            } else {
+                C::NonNull
+            }
+        } else {
+            C::Tag(step.completed().variant_index())
+        };
+        let size = stable_cursor
+            .finish()?
+            .size()
+            .try_into()
+            .map_err(|_| Invalid("stable coroutine frame size overflow"))?;
+        Some(StableFrame {
+            base: *base,
+            size,
+            completion,
+        })
+    } else {
+        None
+    };
     let (blocks, block_map, entry) = block_skeleton(function);
     let exceptions = exceptions::Handlers::new(function, projection, &mut locals, &block_map)?;
     let mut lowerer = FunctionLowerer {
@@ -101,6 +152,7 @@ pub(crate) fn lower(
             mir::GcEffect::NoGc => lir::GcEffect::NoGc,
         },
         execution: Execution {
+            stable,
             body,
             signature,
             frame_size,
