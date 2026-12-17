@@ -20,11 +20,10 @@ fn zst(ty: LirType) -> ZeroSizedValue {
 
 #[test]
 fn interface_parts_preserve_managed_metadata_and_follow_indirect_result() {
-    let parts = AbiDirectParts::interface(non_zero_value(
-        LirType::Interface,
-        16,
-        RefScan::References(vec![0]),
-    ))
+    let parts = AbiDirectParts::interface(
+        crate::target_fixtures::DARWIN_AARCH64,
+        non_zero_value(LirType::Interface, 16, RefScan::References(vec![0])),
+    )
     .unwrap();
     let result = non_zero_value(LirType::Aggregate(vec![LirType::I64; 3]), 24, RefScan::None);
     let signature = ScoopAbiSignature::new(
@@ -63,11 +62,17 @@ fn interface_parts_preserve_managed_metadata_and_follow_indirect_result() {
     }
     assert_eq!(
         parts.parts()[0].carrier(),
-        crate::AbiCarrier::Pointer(crate::PointerKind::Managed)
+        crate::AbiCarrier::Pointer(
+            crate::PointerKind::Managed,
+            crate::InternalPointerCarrier::BitPreservingU64
+        )
     );
     assert_eq!(
         parts.parts()[1].carrier(),
-        crate::AbiCarrier::Pointer(crate::PointerKind::Metadata)
+        crate::AbiCarrier::Pointer(
+            crate::PointerKind::Metadata,
+            crate::InternalPointerCarrier::BitPreservingU64
+        )
     );
 }
 

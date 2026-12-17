@@ -879,7 +879,8 @@ fn abi_argument(
         scoop_lir::ScoopAbiValueShape::Scalar => scoop_lir::AbiArgument::Direct(value.into()),
         scoop_lir::ScoopAbiValueShape::Interface => {
             scoop_lir::AbiArgument::Direct(scoop_lir::AbiDirectValue::DirectParts(
-                scoop_lir::AbiDirectParts::interface(value).unwrap(),
+                scoop_lir::AbiDirectParts::interface(scoop_target_data::DARWIN_AARCH64, value)
+                    .unwrap(),
             ))
         }
         scoop_lir::ScoopAbiValueShape::Aggregate => {

@@ -80,7 +80,7 @@ fn all_scoop_argument_and_return_kinds_round_trip_and_recheck_shape() {
         .unwrap(),
         ScoopAbiArgument::direct_parts(
             storage(first_type(), 16, ScoopAbiValueShape::Interface),
-            crate::AbiCoercion::interface(),
+            test_interface_coercion(),
         )
         .unwrap(),
     ];
@@ -99,7 +99,7 @@ fn all_scoop_argument_and_return_kinds_round_trip_and_recheck_shape() {
             .unwrap(),
         ScoopAbiReturn::direct_parts(
             storage(second_type(), 16, ScoopAbiValueShape::Interface),
-            crate::AbiCoercion::interface(),
+            test_interface_coercion(),
         )
         .unwrap(),
     ];
@@ -283,4 +283,17 @@ impl WireEncode for RawSignature {
         encoder.field(4)?;
         self.gc_effect.encode(encoder)
     }
+}
+
+fn test_interface_coercion() -> crate::AbiCoercion {
+    use crate::{
+        AbiCarrier, AbiCoercion, AbiPart, InternalPointerCarrier::BitPreservingU64, PointerKind,
+    };
+    let field = |kind, offset| {
+        AbiPart::new(AbiCarrier::Pointer(kind, BitPreservingU64), offset, 8, 8).unwrap()
+    };
+    AbiCoercion::Two([
+        field(PointerKind::Managed, 0),
+        field(PointerKind::Metadata, 8),
+    ])
 }

@@ -19,6 +19,7 @@ fn value(
             A::Indirect(value.clone(), super::indirect_passing(abi, value))
         }
         V::Interface(value) => A::Direct(AbiDirectValue::DirectParts(AbiDirectParts::interface(
+            input.target,
             value.clone(),
         )?)),
         V::Aggregate { value, .. } | V::IntegerStorage(value) => {

@@ -148,7 +148,7 @@ impl Aggregate<'_> {
                     Eightbyte::Empty => return None,
                     Eightbyte::Integer => {
                         let pointer = self.leaves.iter().find(|leaf| {
-                            leaf.offset == offset && matches!(leaf.carrier, AbiCarrier::Pointer(_))
+                            leaf.offset == offset && matches!(leaf.carrier, AbiCarrier::Pointer(..))
                         });
                         pointer.map_or(
                             AbiCarrier::Integer(

@@ -61,9 +61,6 @@ impl DecodedCompatibilityRecord {
         .map_err(CompatibilityValidationError::ArtifactProfile)?;
         let profile = ArtifactCapabilityProfile::for_target(selection);
         let minimum = scoop_lir::DarwinPackedVersionV1::new(self.apple_minimum_os).ok();
-        if is_apple != minimum.is_some() {
-            return Err(CompatibilityValidationError::DeploymentPlatform);
-        }
         let expected = CompatibilityRecord::new(selection, profile, minimum)
             .map_err(CompatibilityValidationError::Hash)?;
         if self.mangling_schema != ManglingSchemaIdentity.canonical_name() {
@@ -107,6 +104,9 @@ impl DecodedCompatibilityRecord {
                     actual: Box::new(actual.clone()),
                 });
             }
+        }
+        if is_apple != minimum.is_some() {
+            return Err(CompatibilityValidationError::DeploymentPlatform);
         }
         require_fingerprint(
             CompatibilityFingerprintKind::LanguageAbi,

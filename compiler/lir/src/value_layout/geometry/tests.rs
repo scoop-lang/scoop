@@ -141,3 +141,23 @@ fn memory32_rejects_unrepresentable_offsets_and_tail_padding() {
         .unwrap();
     assert_eq!(cursor.finish(), Err(TypeInstanceShapeError::SizeOverflow));
 }
+
+#[test]
+fn interface_slots_use_their_own_pointer_layouts() {
+    let slot = crate::ScalarLayout::new;
+    for (object, table, offset, size, alignment) in [
+        (slot(4, 4), slot(4, 4), 4, 8, 4),
+        (slot(4, 4), slot(8, 8), 8, 16, 8),
+        (slot(8, 4), slot(4, 4), 8, 12, 4),
+    ] {
+        let pair = NativeInterfaceLayout::place(TARGET.data_layout(), object, table).unwrap();
+        assert_eq!(
+            (
+                pair.table_offset,
+                pair.storage.size(),
+                pair.storage.alignment().get()
+            ),
+            (offset, size, alignment)
+        );
+    }
+}

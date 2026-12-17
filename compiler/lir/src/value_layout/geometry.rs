@@ -166,5 +166,44 @@ fn require_extent(target: &TargetDataLayout, size: u64) -> Result<(), TypeInstan
     Ok(())
 }
 
+/// Native interface slots are ordinary pointer fields. Scanning and
+/// argument passing consume their positions after storage placement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NativeInterfaceLayout {
+    pub storage: StorageGeometryV1,
+    pub table_offset: u64,
+}
+
+impl crate::LirTargetProfile {
+    pub fn interface_layout(self) -> NativeInterfaceLayout {
+        NativeInterfaceLayout::place(
+            self.data_layout(),
+            self.managed_pointer_layout(),
+            self.metadata_pointer_layout(),
+        )
+        .expect("two native pointers fit their data layout")
+    }
+}
+
+impl NativeInterfaceLayout {
+    fn place(
+        data: &'static crate::TargetDataLayout,
+        object: crate::ScalarLayout,
+        table: crate::ScalarLayout,
+    ) -> Result<Self, TypeInstanceShapeError> {
+        let slot = |field: crate::ScalarLayout| {
+            StorageGeometryV1::new(data, field.size_bytes(), field.alignment_bytes())
+        };
+        let mut cursor =
+            StorageLayoutCursorV1::new(data, crate::StoragePlacementPolicyV1::Ordinary)?;
+        cursor.push(slot(object)?)?;
+        let table_offset = cursor.push(slot(table)?)?.offset();
+        Ok(Self {
+            storage: cursor.finish()?,
+            table_offset,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests;

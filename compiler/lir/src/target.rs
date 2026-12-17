@@ -88,15 +88,7 @@ pub enum PointerNullEncoding {
     AllZeroBits,
 }
 
-/// Compiler/runtime-internal raw carrier admitted by a pointer profile.
-///
-/// This is not the Scoop source type `ULong` and does not grant a source-level
-/// integer conversion. Each domain can round-trip its own address bits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum InternalPointerCarrier {
-    BitPreservingU32,
-    BitPreservingU64,
-}
+pub use scoop_identity::InternalPointerCarrier;
 
 /// Complete representation qualification for one pointer family.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -112,12 +104,8 @@ impl PointerRepresentation {
         null_encoding: PointerNullEncoding,
         carrier: InternalPointerCarrier,
     ) -> Self {
-        let bytes = match carrier {
-            InternalPointerCarrier::BitPreservingU32 => 4,
-            InternalPointerCarrier::BitPreservingU64 => 8,
-        };
         assert!(
-            layout.size_bytes() == bytes,
+            layout.size_bytes() == carrier.byte_size(),
             "pointer carrier width mismatch"
         );
         Self {
@@ -436,6 +424,15 @@ impl LirTargetProfile {
     pub const fn metadata_pointer_layout(self) -> ScalarLayout {
         self.description.metadata_pointer
     }
+    pub const fn pointer_carrier(self, kind: PointerKind) -> crate::AbiCarrier {
+        let width = match self.pointer_layout(kind).size_bytes() {
+            4 => InternalPointerCarrier::BitPreservingU32,
+            8 => InternalPointerCarrier::BitPreservingU64,
+            _ => panic!("invalid pointer width in native profile"),
+        };
+        crate::AbiCarrier::Pointer(kind, width)
+    }
+
     pub const fn pointer_layout(self, kind: PointerKind) -> ScalarLayout {
         match kind {
             PointerKind::Managed => self.managed_pointer_layout(),

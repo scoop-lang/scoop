@@ -18,7 +18,7 @@ pub use wasm::{WASM_ALLOCATION_OVERFLOW, WasmHostImport, WasmHostValue};
 mod abi_carrier;
 pub use abi_carrier::{
     AbiArrayElement, AbiCarrier, AbiCoercion, AbiCoercionError, AbiPart, IndirectPassing,
-    PointerKind,
+    InternalPointerCarrier, PointerKind,
 };
 mod atomic;
 mod maybe_uninit;

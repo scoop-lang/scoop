@@ -183,7 +183,8 @@ fn win64_interface_result_is_scanned_sret_and_arguments_remain_two_pointers() {
         let AbiArgument::Direct(AbiDirectValue::DirectParts(parts)) = argument else {
             panic!("interface arguments keep their explicit pointer carriers");
         };
-        assert_eq!(parts.coercion(), AbiCoercion::interface());
+        assert!(parts.coercion().is_interface(16, 8));
+        assert_eq!(parts.parts()[1].byte_offset(), 8);
     }
     assert_eq!(
         signature.argument_location(2),

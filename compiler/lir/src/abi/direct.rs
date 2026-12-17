@@ -50,17 +50,26 @@ pub struct AbiDirectParts {
 }
 
 impl AbiDirectParts {
-    pub fn interface(value: NativeValue) -> Result<Self, ValueBindingError> {
-        if value.layout().size().get() != 16
-            || value.layout().alignment().get() != 8
-            || value.scan() != &RefScan::References(vec![0])
-        {
-            return Err(ValueBindingError::InvalidInterfaceLayout);
-        }
-        Ok(Self {
-            value,
-            coercion: crate::AbiCoercion::interface(),
-        })
+    pub fn interface(
+        target: crate::LirTargetProfile,
+        value: NativeValue,
+    ) -> Result<Self, ValueBindingError> {
+        let layout = target.interface_layout();
+        let part = |kind, offset| {
+            let storage = target.pointer_layout(kind);
+            crate::AbiPart::new(
+                target.pointer_carrier(kind),
+                offset,
+                storage.size_bytes(),
+                storage.alignment_bytes(),
+            )
+            .map_err(|_| ValueBindingError::InvalidInterfaceLayout)
+        };
+        let coercion = crate::AbiCoercion::Two([
+            part(crate::PointerKind::Managed, 0)?,
+            part(crate::PointerKind::Metadata, layout.table_offset)?,
+        ]);
+        Self::new(value, coercion)
     }
 
     pub const fn value(&self) -> &NativeValue {
@@ -78,13 +87,14 @@ impl AbiDirectParts {
             )
             .map_err(|_| ValueBindingError::InvalidCoercion)?;
         if coercion.has_managed_pointer() {
-            let interface = Self::interface(value)?;
-            if coercion != interface.coercion {
-                return Err(ValueBindingError::InvalidCoercion);
+            if !coercion.is_interface(
+                value.layout().size().get(),
+                value.layout().alignment().get(),
+            ) || !matches!(value.scan(), RefScan::References(offsets) if offsets.as_slice() == [0])
+            {
+                return Err(ValueBindingError::InvalidInterfaceLayout);
             }
-            return Ok(interface);
-        }
-        if value.scan() != &RefScan::None {
+        } else if value.scan() != &RefScan::None {
             return Err(ValueBindingError::InvalidCoercion);
         }
         Ok(Self { value, coercion })

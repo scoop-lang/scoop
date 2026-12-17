@@ -55,14 +55,7 @@ impl LoweringContext {
     }
 
     pub(crate) fn pointer_layout(self, kind: lir::PointerKind) -> PhysicalLayout {
-        let layout = match kind {
-            lir::PointerKind::Managed => self.target_profile.managed_pointer_layout(),
-            lir::PointerKind::Raw => self.target_profile.data_pointer().layout(),
-            lir::PointerKind::Code => self.target_profile.code_pointer().layout(),
-            lir::PointerKind::Metadata => self.target_profile.metadata_pointer_layout(),
-        };
-        debug_assert_eq!(layout, self.target_profile.pointer_layout(kind));
-        PhysicalLayout::from_scalar(layout)
+        PhysicalLayout::from_scalar(self.target_profile.pointer_layout(kind))
     }
 
     pub(crate) fn aggregate_layout(
@@ -88,11 +81,8 @@ impl LoweringContext {
     }
 
     pub(crate) fn interface_layout(self) -> (u64, u64) {
-        let (_, layout) = self.aggregate_layout([
-            self.pointer_layout(lir::PointerKind::Managed),
-            self.pointer_layout(lir::PointerKind::Metadata),
-        ]);
-        (layout.size, layout.align)
+        let layout = self.target_profile.interface_layout().storage;
+        (layout.size(), layout.alignment().get())
     }
 
     /// Runtime object header `{ metadata-ptr td, i64 gc-word }`.

@@ -66,7 +66,12 @@ impl ExactValueLayoutV1 {
     ) -> Result<Self, ExactLayoutReplayError> {
         require_roles(&identity, &[RepresentationRole::ManagedValue])?;
         nominal(identity.exact_key())?;
-        let storage = ValueStorageLayoutV1::inline(16, 8, RefScan::References(vec![0]))?;
+        let layout = identity.target().interface_layout().storage;
+        let storage = ValueStorageLayoutV1::inline(
+            layout.size(),
+            layout.alignment().get(),
+            RefScan::References(vec![0]),
+        )?;
         finish_value(
             identity,
             storage,

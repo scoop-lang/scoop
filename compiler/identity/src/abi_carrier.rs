@@ -6,6 +6,25 @@ use crate::FloatKind;
 
 mod wire;
 
+/// Compiler/runtime-internal pointer carrier admitted by a pointer profile.
+///
+/// This is not the Scoop source type `ULong` and does not grant a source-level
+/// integer conversion. Each domain can round-trip its own address bits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum InternalPointerCarrier {
+    BitPreservingU32,
+    BitPreservingU64,
+}
+
+impl InternalPointerCarrier {
+    pub const fn byte_size(self) -> u64 {
+        match self {
+            Self::BitPreservingU32 => 4,
+            Self::BitPreservingU64 => 8,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PointerKind {
     Managed,
@@ -38,7 +57,7 @@ pub enum AbiArrayElement {
 pub enum AbiCarrier {
     Integer(u8),
     Float(FloatKind),
-    Pointer(PointerKind),
+    Pointer(PointerKind, InternalPointerCarrier),
     FloatPair,
     Array { element: AbiArrayElement, count: u8 },
 }
@@ -48,7 +67,8 @@ impl AbiCarrier {
         match self {
             Self::Integer(bits) => bits as u64 / 8,
             Self::Float(FloatKind::F32) => 4,
-            Self::Float(FloatKind::F64) | Self::Pointer(_) | Self::FloatPair => 8,
+            Self::Float(FloatKind::F64) | Self::FloatPair => 8,
+            Self::Pointer(_, width) => width.byte_size(),
             Self::Array { element, count } => {
                 count as u64
                     * match element {
@@ -67,7 +87,7 @@ impl AbiCarrier {
                 count,
             } => count == 2,
             Self::Array { count, .. } => (1..=4).contains(&count),
-            Self::Float(_) | Self::Pointer(_) | Self::FloatPair => true,
+            Self::Float(_) | Self::Pointer(..) | Self::FloatPair => true,
         }
     }
 
@@ -76,7 +96,7 @@ impl AbiCarrier {
             Self::Integer(bits) => format!("i{bits}"),
             Self::Float(FloatKind::F32) => "f32".into(),
             Self::Float(FloatKind::F64) => "f64".into(),
-            Self::Pointer(kind) => format!("ptr<{}>", kind.dump()),
+            Self::Pointer(kind, _) => format!("ptr<{}>", kind.dump()),
             Self::FloatPair => "<2xf32>".into(),
             Self::Array { element, count } => format!(
                 "[{count}x{}]",
@@ -108,6 +128,7 @@ impl AbiPart {
         if !carrier.is_valid()
             || extent == 0
             || extent > carrier.byte_size()
+            || (matches!(carrier, AbiCarrier::Pointer(..)) && extent != carrier.byte_size())
             || !alignment.is_power_of_two()
             || !byte_offset.is_multiple_of(alignment)
         {
@@ -163,22 +184,25 @@ impl AbiCoercion {
         }
     }
 
-    pub const fn interface() -> Self {
-        let eight = NonZeroU64::new(8).unwrap();
-        Self::Two([
-            AbiPart {
-                carrier: AbiCarrier::Pointer(PointerKind::Managed),
-                byte_offset: 0,
-                extent: eight,
-                alignment: eight,
-            },
-            AbiPart {
-                carrier: AbiCarrier::Pointer(PointerKind::Metadata),
-                byte_offset: 8,
-                extent: eight,
-                alignment: eight,
-            },
-        ])
+    pub fn is_interface(self, size: u64, alignment: u64) -> bool {
+        let Self::Two([object, table]) = self else {
+            return false;
+        };
+        matches!(
+            object.carrier(),
+            AbiCarrier::Pointer(PointerKind::Managed, _)
+        ) && matches!(
+            table.carrier(),
+            AbiCarrier::Pointer(PointerKind::Metadata, _)
+        ) && object.byte_offset() == 0
+            && object.alignment().max(table.alignment()) == alignment
+            && object.extent().checked_next_multiple_of(table.alignment())
+                == Some(table.byte_offset())
+            && table
+                .byte_offset()
+                .checked_add(table.extent())
+                .and_then(|end| end.checked_next_multiple_of(alignment))
+                == Some(size)
     }
 
     pub fn validate_storage(self, size: u64, alignment: u64) -> Result<(), AbiCoercionError> {
@@ -201,7 +225,7 @@ impl AbiCoercion {
     pub fn has_managed_pointer(self) -> bool {
         self.parts()
             .iter()
-            .any(|part| matches!(part.carrier, AbiCarrier::Pointer(PointerKind::Managed)))
+            .any(|part| matches!(part.carrier, AbiCarrier::Pointer(PointerKind::Managed, _)))
     }
 }
 

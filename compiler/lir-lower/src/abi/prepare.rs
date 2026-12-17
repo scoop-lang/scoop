@@ -48,7 +48,7 @@ impl<'a> SignatureBuilder<'a> {
                 match lir::scoop_abi_value_shape(self.enums, &ty)? {
                     lir::ScoopAbiValueShape::Scalar => Input::Scalar {
                         value,
-                        carrier: scalar_carrier(&ty, self.enums)
+                        carrier: scalar_carrier(self.input.target, &ty, self.enums)
                             .expect("scalar storage has its primitive carrier"),
                     },
                     lir::ScoopAbiValueShape::Interface => Input::Interface(value),
