@@ -2,7 +2,10 @@ package demo.data
 
 public struct Sample(val label: String, val amount: Long)
 
+public enum Status : Int8 { Missing = -1 }
+
 public interface Source {
+    public fun combine(status: Status, mask: UInt8): Int
     public fun get(): Sample
     public fun raise(error: Throwable): Unit
 }
@@ -10,6 +13,10 @@ public interface Source {
 public open class Parent public constructor()
 
 public class Rows public constructor(private val items: MutableArray<Sample>) : Parent(), Source {
+    public override fun combine(status: Status, mask: UInt8): Int {
+        val signed: Int8 = status
+        return signed.toInt() + mask.toInt()
+    }
     public override fun get(): Sample = items[0L]
     public override fun raise(error: Throwable) { throw error }
 }

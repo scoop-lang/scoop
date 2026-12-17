@@ -47,6 +47,7 @@ private fun borrow(): Int {
 
 fun main(args: Array<String>): Int {
     val data = source(args[1L])
+    if (flags(data, Status.Missing, 255u) != 254) { return 7 }
     val row = data.get()
     val view: Any = data
     if (!(view is Parent) || view is Other || !(view is Rows)) { return 8 }

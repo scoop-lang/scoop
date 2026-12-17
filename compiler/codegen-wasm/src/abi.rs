@@ -2,7 +2,7 @@ use super::*;
 
 pub fn plan(input: &PlanningInput) -> Result<CallPlans, Error> {
     input
-        .signatures
+        .bodies
         .iter()
         .map(|(&body, signature)| {
             let parameters = signature
@@ -17,13 +17,9 @@ pub fn plan(input: &PlanningInput) -> Result<CallPlans, Error> {
         .collect()
 }
 
-fn value(input: &PlanningInput, shape: &lir::ValueShape) -> Result<ValuePlan, Error> {
-    let ty = input.types.get(shape).ok_or(Error::InvalidSignature(
-        "missing logical parameter representation",
-    ))?;
-    let integer = match shape {
-        lir::ValueShape::Integer(kind) => Some(*kind),
-        _ => None,
-    };
-    ValuePlan::new(ty, integer).map_err(Error::InvalidSignature)
+fn value(
+    input: &PlanningInput,
+    id: &lir::AbiPlanningValueId<lir::LirType>,
+) -> Result<ValuePlan, Error> {
+    ValuePlan::new(&input.values[*id]).map_err(Error::InvalidSignature)
 }

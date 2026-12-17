@@ -27,91 +27,109 @@ impl Projection {
     pub(super) fn bind_records(&mut self, module: &mir::Module) -> StorageResult<()> {
         for (id, def) in module.structs.iter() {
             if matches!(def.representation, mir::StructRepresentation::Declared(_)) {
-                let ty = self.project(module, &M::Struct(id))?;
+                let shape = value_shape(module, &M::Struct(id));
+                let ty = self.project(module, &shape)?;
                 self.structs.insert(id, ty);
             }
         }
         Ok(())
     }
+
     pub fn ty(&self, module: &mir::Module, ty: &M) -> T {
-        self.project(module, ty)
-            .expect("all declared record layouts are bound before value projection")
+        self.bound(module, &value_shape(module, ty))
     }
-    fn project(&self, module: &mir::Module, ty: &M) -> StorageResult<T> {
-        let reference = |ty: &M| {
-            let exact = exact_type_record(module, ty).id();
+
+    pub(super) fn bound(&self, module: &mir::Module, shape: &lir::ValueShape) -> T {
+        self.project(module, shape)
+            .expect("declared layouts were bound during preparation")
+    }
+
+    pub(crate) fn plan(&self, module: &mir::Module, ty: &M) -> StorageResult<ValuePlan> {
+        let shape = value_shape(module, ty);
+        let storage = self.bound(module, &shape);
+        ValuePlan::new(&lir::AbiPlanningValue { shape, storage }).map_err(Invalid)
+    }
+
+    fn project(&self, module: &mir::Module, shape: &lir::ValueShape) -> StorageResult<T> {
+        use lir::{FunctionValueMode as Mode, ValueShape as S};
+        let reference = |exact| {
             T::EngineRef(HeapRef {
                 heap: self.heap[&exact],
                 nullable: false,
             })
         };
-        let child = |field: &M| self.project(module, field);
-        Ok(match ty {
-            M::Unit => T::Aggregate(vec![]),
-            M::Boolean => T::I1,
-            M::Integer(kind) => integer_kind(*kind).scalar_type(),
-            M::MachineScalar(kind) => T::MachineScalar(machine_scalar_kind(*kind)),
-            M::Ptr(_) => lir::RAW_PTR,
-            M::FunPtr(_) | M::GcLeafFunPtr(_) => lir::CODE_PTR,
-            M::Class(_) | M::String | M::Any => reference(ty),
-            M::Context(storage) => {
+        let any = || reference(exact_type_record(module, &M::Any).id());
+        let child = |field: &M| self.project(module, &value_shape(module, field));
+        Ok(match shape {
+            S::Unit => T::Aggregate(vec![]),
+            S::Scalar(scalar) => scalar.lir_type(),
+            S::MachineScalar(kind) => T::MachineScalar(*kind),
+            S::Pointer(_) => lir::RAW_PTR,
+            S::Function {
+                mode: Mode::Static(_),
+                ..
+            } => lir::CODE_PTR,
+            S::Function {
+                mode: Mode::Closure,
+                ..
+            }
+            | S::Any => any(),
+            S::Class(exact) => reference(*exact),
+            S::String => reference(exact_type_record(module, &M::String).id()),
+            S::Context(storage) => {
                 use mir::ContextStorageRole as Role;
                 let role = |role| {
-                    nullable(reference(&M::Context(mir::ContextStorageType::new(
-                        storage.core,
-                        role,
-                    ))))
+                    let ty = M::Context(mir::ContextStorageType::new(storage.core, role));
+                    nullable(reference(exact_type_record(module, &ty).id()))
                 };
                 match storage.role {
-                    Role::Binding => nullable(reference(&M::Any)),
-                    Role::Task | Role::Node => nullable(reference(ty)),
+                    Role::Binding => nullable(any()),
+                    Role::Task | Role::Node => role(storage.role),
                     Role::Mark => T::Aggregate(vec![role(Role::Task), role(Role::Node)]),
                     Role::SwitchGuard => T::Aggregate(vec![role(Role::Task)]),
                 }
             }
-            M::Function(_) => reference(&M::Any),
-            M::Interface(_) => T::Aggregate(vec![reference(&M::Any), reference(ty)]),
-            M::Tuple(fields) => {
-                T::Aggregate(fields.iter().map(child).collect::<StorageResult<_>>()?)
+            S::Interface(exact) => T::Aggregate(vec![any(), reference(*exact)]),
+            S::Tuple(fields) => T::Aggregate(
+                fields
+                    .iter()
+                    .map(|f| self.project(module, f))
+                    .collect::<StorageResult<_>>()?,
+            ),
+            S::Struct(id) => {
+                let id = mir::StructId::from_raw(id.into_raw());
+                match &module.structs[id].representation {
+                    mir::StructRepresentation::Declared(structure) => {
+                        if let Some(ty) = self.structs.get(&id) {
+                            return Ok(ty.clone());
+                        }
+                        let fields = structure
+                            .fields
+                            .iter()
+                            .map(|f| child(&f.ty))
+                            .collect::<StorageResult<_>>()?;
+                        let policy = structure.c_layout.map_or(
+                            lir::StoragePlacementPolicyV1::Ordinary,
+                            |policy| {
+                                lir::StoragePlacementPolicyV1::CLayout(metadata::lower_c_layout(
+                                    policy,
+                                ))
+                            },
+                        );
+                        ByteRecord::declared(self.data, fields, policy)?
+                    }
+                    mir::StructRepresentation::Intrinsic(
+                        mir::IntrinsicStructRepresentation::MaybeUninit { value },
+                    ) => nullable(child(value)?),
+                    mir::StructRepresentation::Intrinsic(_) => {
+                        child(&module.structs[id].physical_type(id))?
+                    }
+                }
             }
-            M::Struct(id) => match &module.structs[*id].representation {
-                mir::StructRepresentation::Declared(structure) => {
-                    if let Some(ty) = self.structs.get(id) {
-                        return Ok(ty.clone());
-                    }
-                    let fields = structure
-                        .fields
-                        .iter()
-                        .map(|f| child(&f.ty))
-                        .collect::<StorageResult<_>>()?;
-                    let policy = structure.c_layout.map_or(
-                        lir::StoragePlacementPolicyV1::Ordinary,
-                        |policy| {
-                            lir::StoragePlacementPolicyV1::CLayout(metadata::lower_c_layout(policy))
-                        },
-                    );
-                    ByteRecord::declared(self.data, fields, policy)?
-                }
-                mir::StructRepresentation::Intrinsic(intrinsic) => {
-                    use mir::IntrinsicStructRepresentation::*;
-                    match intrinsic {
-                        Char => T::I32,
-                        Float(kind) => T::floating(*kind),
-                        MaybeUninit { value } => nullable(child(value)?),
-                        Unit
-                        | Integer(_)
-                        | Boolean
-                        | Ptr { .. }
-                        | FunPtr { .. }
-                        | GcLeafFunPtr { .. } => child(&module.structs[*id].physical_type(*id))?,
-                    }
-                }
-            },
-            M::Enum(id, _) => {
-                let definition = &module.enums[*id];
-                if let Some(kind) = definition.representation.integer_kind() {
-                    integer_kind(kind).scalar_type()
-                } else if let Some((_, payload)) = metadata::niche_payload(definition) {
+            S::IntegralEnum(_, kind) => kind.scalar_type(),
+            S::Enum(id) => {
+                let definition = &module.enums[mir::EnumId::from_raw(id.into_raw())];
+                if let Some((_, payload)) = metadata::niche_payload(definition) {
                     nullable(child(payload)?)
                 } else {
                     let mut parts = vec![T::MachineScalar(lir::MachineScalarKind::EnumTag)];
@@ -121,6 +139,7 @@ impl Projection {
                     T::Aggregate(parts)
                 }
             }
+            S::Physical(ty) => ty.clone(),
         })
     }
 }

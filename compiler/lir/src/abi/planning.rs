@@ -28,12 +28,12 @@ pub enum NativeAbiStorage {
 
 /// The backend receives the logical identity even when carriers coincide.
 #[derive(Clone, Debug)]
-pub struct AbiPlanningValue {
+pub struct AbiPlanningValue<S = NativeAbiStorage> {
     pub shape: crate::ValueShape,
-    pub storage: NativeAbiStorage,
+    pub storage: S,
 }
 
-pub type AbiPlanningValueId = Idx<AbiPlanningValue>;
+pub type AbiPlanningValueId<S = NativeAbiStorage> = Idx<AbiPlanningValue<S>>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct AbiAggregateField {

@@ -94,13 +94,17 @@ impl Conversion {
 }
 
 impl ValuePlan {
-    pub fn new(
-        ty: &crate::LirType,
-        integer: Option<crate::IntegerKind>,
-    ) -> Result<Self, &'static str> {
+    pub fn new(value: &crate::AbiPlanningValue<crate::LirType>) -> Result<Self, &'static str> {
+        use crate::{ScalarRepresentationKindV1 as Scalar, ValueShape as S};
+        let conversion = match &value.shape {
+            S::Scalar(Scalar::Integer(kind)) | S::IntegralEnum(_, kind) => {
+                Conversion::integer(*kind)
+            }
+            _ => Conversion::Identity,
+        };
         Ok(Self {
-            components: components(ty)?,
-            conversion: integer.map_or(Conversion::Identity, Conversion::integer),
+            components: components(&value.storage)?,
+            conversion,
         })
     }
 }
@@ -385,8 +389,12 @@ pub enum Operation {
 /// Logical signatures and type bindings available before body lowering.
 pub struct PlanningInput {
     pub target: GcTarget,
-    pub types: std::collections::HashMap<crate::ValueShape, crate::LirType>,
-    pub signatures: std::collections::BTreeMap<PersistentCallableBodyId, crate::ValueSignature>,
+    pub values: Arena<crate::AbiPlanningValue<crate::LirType>>,
+    pub signatures: Arena<crate::ValueSignature>,
+    pub bodies: std::collections::BTreeMap<
+        PersistentCallableBodyId,
+        crate::ValueSignature<crate::AbiPlanningValueId<crate::LirType>>,
+    >,
 }
 
 pub type CallPlans = std::collections::BTreeMap<PersistentCallableBodyId, CallAbi>;

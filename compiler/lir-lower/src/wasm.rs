@@ -258,11 +258,13 @@ pub fn prepare<'a>(
             .chain([&result])
             .zip(callable.abi.parameters.iter().chain([&callable.abi.result]))
         {
-            if projection
-                .parts(module, ty)?
-                .into_iter()
-                .map(|ty| info.member_type(ty))
-                .ne(plan.components.iter().copied())
+            let local = projection.plan(module, ty)?;
+            if local.conversion != plan.conversion
+                || local
+                    .components
+                    .into_iter()
+                    .map(|ty| info.member_type(ty))
+                    .ne(plan.components.iter().copied())
             {
                 return Err(mismatch());
             }
@@ -274,9 +276,11 @@ pub fn prepare<'a>(
     }
     let mut planning = PlanningInput {
         target,
-        types: HashMap::new(),
-        signatures: Default::default(),
+        values: Arena::new(),
+        signatures: representation::signatures(module),
+        bodies: Default::default(),
     };
+    let mut values = HashMap::new();
     for root in input.materialization().callable_roots() {
         let id = root.function();
         if !roots.emits_function(id) {
@@ -307,11 +311,12 @@ pub fn prepare<'a>(
         let function = &module.functions[id];
         let mut shape = |ty: &mir::Type| {
             let shape = value_shape(module, ty);
-            planning
-                .types
-                .entry(shape.clone())
-                .or_insert_with(|| projection.ty(module, ty));
-            shape
+            *values.entry(shape.clone()).or_insert_with(|| {
+                let storage = projection.bound(module, &shape);
+                planning
+                    .values
+                    .alloc(lir::AbiPlanningValue { shape, storage })
+            })
         };
         let signature = lir::ValueSignature {
             receiver: None,
@@ -319,7 +324,7 @@ pub fn prepare<'a>(
             result: shape(&function.return_ty),
             is_suspend: source.effect() == scoop_identity::Effect::Suspend,
         };
-        planning.signatures.insert(body, signature);
+        planning.bodies.insert(body, signature);
     }
     projection.dispatch(module, &roots, &mut info)?;
     projection.context_fields(module, &mut info)?;

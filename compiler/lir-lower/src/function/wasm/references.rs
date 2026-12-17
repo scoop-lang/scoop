@@ -129,7 +129,7 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
 
 impl<'a> FunctionLowerer<'a, Wasm<'a>> {
     pub(super) fn dispatch_call(&mut self, call: &mir::Call, ty: &M) -> StorageResult<Value> {
-        use lir::wasm::{DispatchView as View, ValuePlan};
+        use lir::wasm::DispatchView as View;
         use mir::CallTarget as Target;
         let projection = self.target.projection;
         let heap = |ty| projection.heap_id(self.module, ty);
@@ -170,13 +170,7 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             ),
             _ => return Err(Invalid("expected dynamic call")),
         };
-        let plan = |ty: &M| {
-            let kind = match ty {
-                M::Integer(kind) => Some(integer_kind(*kind)),
-                _ => None,
-            };
-            ValuePlan::new(&projection.ty(self.module, ty), kind).map_err(Invalid)
-        };
+        let plan = |ty: &M| projection.plan(self.module, ty);
         let parameters = dispatch
             .map(|(ty, ..)| ty)
             .into_iter()

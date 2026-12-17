@@ -1,16 +1,18 @@
 //! Concrete values before a storage representation or calling convention is chosen.
 
-use crate::{EnumDefId, FloatKind, IntegerKind, LirType, MachineScalarKind, StructDefId};
+use crate::{
+    EnumDefId, IntegerKind, LirType, MachineScalarKind, ScalarRepresentationKindV1, StructDefId,
+};
 use la_arena::Idx;
 use scoop_identity::{CAbiCallMode, ContextStorageRole, ContextStorageType, PersistentExactTypeId};
 
 pub type ValueSignatureId = Idx<ValueSignature>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ValueSignature {
-    pub receiver: Option<ValueShape>,
-    pub parameters: Vec<ValueShape>,
-    pub result: ValueShape,
+pub struct ValueSignature<V = ValueShape> {
+    pub receiver: Option<V>,
+    pub parameters: Vec<V>,
+    pub result: V,
     pub is_suspend: bool,
 }
 
@@ -25,10 +27,7 @@ pub enum FunctionValueMode {
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum ValueShape {
     Unit,
-    Boolean,
-    Integer(IntegerKind),
-    Char,
-    Float(FloatKind),
+    Scalar(ScalarRepresentationKindV1),
     MachineScalar(MachineScalarKind),
     Context(ContextStorageType),
     String,
@@ -36,6 +35,7 @@ pub enum ValueShape {
     Class(PersistentExactTypeId),
     Interface(PersistentExactTypeId),
     Struct(StructDefId),
+    IntegralEnum(EnumDefId, IntegerKind),
     Enum(EnumDefId),
     Tuple(Vec<ValueShape>),
     Pointer(Box<ValueShape>),
@@ -47,14 +47,22 @@ pub enum ValueShape {
     Physical(LirType),
 }
 
+impl ScalarRepresentationKindV1 {
+    pub fn lir_type(self) -> LirType {
+        match self {
+            Self::Boolean => LirType::I1,
+            Self::Integer(kind) => kind.scalar_type(),
+            Self::Char => LirType::I32,
+            Self::Float(kind) => LirType::floating(kind),
+        }
+    }
+}
+
 impl ValueShape {
     pub fn native_type(&self) -> LirType {
         match self {
             Self::Unit => LirType::Aggregate(Vec::new()),
-            Self::Boolean => LirType::I1,
-            Self::Integer(kind) => kind.scalar_type(),
-            Self::Char => LirType::I32,
-            Self::Float(kind) => LirType::floating(*kind),
+            Self::Scalar(kind) => kind.lir_type(),
             Self::MachineScalar(kind) => LirType::MachineScalar(*kind),
             Self::Context(storage) => match storage.role {
                 ContextStorageRole::Task
@@ -74,7 +82,7 @@ impl ValueShape {
             } => crate::MANAGED_PTR,
             Self::Interface(_) => LirType::Interface,
             Self::Struct(id) => LirType::Struct(*id),
-            Self::Enum(id) => LirType::Enum(*id),
+            Self::IntegralEnum(id, _) | Self::Enum(id) => LirType::Enum(*id),
             Self::Tuple(fields) => {
                 LirType::Aggregate(fields.iter().map(Self::native_type).collect())
             }
