@@ -61,12 +61,12 @@ pub(super) enum Command {
     Check(super::check::CheckArgs),
     /// Format source files, or check their formatting without writing.
     Fmt(super::format::FormatArgs),
-    /// Build an executable and run it with the caller's environment and stdio.
+    /// Build and run a program. Wasm GC uses Node.js from PATH.
     #[command(
         after_help = "For a .scoop file, the first program positional argument starts forwarding. Use -- before a first program option, such as --help. All later arguments are forwarded unchanged."
     )]
     Run(RunArgs),
-    /// Build and run the current manifest Cone’s tests.
+    /// Run a Cone’s tests. Wasm GC uses Node.js from PATH.
     Test(TestArgs),
     /// Link existing artifacts without compiling sources.
     Link(LinkArgs),
@@ -143,6 +143,7 @@ pub(super) struct LinkArgs {
     pub dependency_slib: Vec<PathBuf>,
     #[arg(long)]
     pub cone_path: Vec<PathBuf>,
+    /// Link for a native target or wasm32-unknown-wasmgc. All input artifacts must match.
     #[arg(long)]
     pub target: Option<String>,
     #[command(flatten)]

@@ -9,7 +9,7 @@ use scoop_linker::ArtifactLinkRequest;
 #[command(
     name = "scoop-link",
     version = scoop_toolchain::VERSION,
-    about = "Link Scoop artifacts into an executable or native-app shared library"
+    about = "Link Scoop artifacts into an executable, native-app shared library or Wasm GC module"
 )]
 struct Cli {
     #[command(flatten)]
@@ -28,6 +28,7 @@ struct Cli {
     dependencies: Vec<PathBuf>,
     #[arg(long = "runtime-objects")]
     runtime_index: Option<PathBuf>,
+    /// Native target triple or wasm32-unknown-wasmgc.
     #[arg(long)]
     target: String,
     /// Native C compiler driver for the selected target.
