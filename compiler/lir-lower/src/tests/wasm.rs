@@ -117,6 +117,7 @@ mod exceptions;
 mod globals;
 mod host;
 mod imports;
+mod loops;
 mod numeric;
 mod strings;
 mod values;
