@@ -1,0 +1,36 @@
+package test.core.tests.values.capture
+
+import scoop.test.*
+
+private interface Reader { fun read(): Int }
+private class Answer : Reader {
+    public override fun read(): Int = 42
+}
+
+private fun interfaceCapture(value: Any): () -> Int {
+    if (value !is Reader) return { 0 }
+    class Local { fun read(): Int = value.read() }
+    return { Local().read() }
+}
+
+private fun functionCapture(value: Any): Int {
+    if (value !is (Int) -> Reader) return 0
+    val local = object { fun read(): Int = value(3).read() }
+    return local.read()
+}
+
+@Test
+private class CaptureViewTests {
+    @Test
+    fun localClassRestoresTheInterfaceView() {
+        assertEquals(42, interfaceCapture(Answer())())
+        assertEquals(0, interfaceCapture("other")())
+    }
+
+    @Test
+    fun anonymousObjectRestoresTheFunctionView() {
+        val make: (Any) -> Answer = { _: Any -> Answer() }
+        assertEquals(42, functionCapture(make))
+        assertEquals(0, functionCapture("other"))
+    }
+}
