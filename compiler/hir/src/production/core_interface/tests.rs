@@ -163,8 +163,8 @@ fn imported_core_inputs_expose_compiler_protocols() {
         protocols.exceptions().throwable_constructor().definition()
     );
     assert_ne!(
-        protocols.foreign_callbacks().reusable(),
-        protocols.foreign_callbacks().one_shot()
+        protocols.native().unwrap().reusable(),
+        protocols.native().unwrap().one_shot()
     );
 }
 

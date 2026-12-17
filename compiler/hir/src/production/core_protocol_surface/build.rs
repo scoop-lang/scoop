@@ -184,8 +184,6 @@ impl CoreCompilerProtocolSurfaceV1 {
             ptr: generic(struct_nominal(export, ffi.ptr)?)?,
             fun_ptr: generic(struct_nominal(export, ffi.fun_ptr)?)?,
             gc_leaf_fun_ptr: generic(struct_nominal(export, ffi.gc_leaf_fun_ptr)?)?,
-            pinned_ptr: generic(struct_nominal(export, ffi.pinned_ptr)?)?,
-            gc_handle: generic(struct_nominal(export, ffi.gc_handle)?)?,
             ptr_to_ulong: callable(export, protocols, ffi.ptr_to_ulong)?,
             ptr_cast: callable(export, protocols, ffi.ptr_cast)?,
             ptr_load: callable(export, protocols, ffi.ptr_load)?,
@@ -197,10 +195,6 @@ impl CoreCompilerProtocolSurfaceV1 {
             address_of: callable(export, protocols, ffi.address_of)?,
             size_of: callable(export, protocols, ffi.size_of)?,
             align_of: callable(export, protocols, ffi.align_of)?,
-            gc_pin_raw: callable(export, protocols, ffi.gc_pin_raw)?,
-            gc_unpin_raw: callable(export, protocols, ffi.gc_unpin_raw)?,
-            gc_get_handle_raw: callable(export, protocols, ffi.gc_get_handle_raw)?,
-            gc_release_handle_raw: callable(export, protocols, ffi.gc_release_handle_raw)?,
             gc_leaf_fun_ptr_as_fun_ptr: callable(
                 export,
                 protocols,
@@ -209,28 +203,46 @@ impl CoreCompilerProtocolSurfaceV1 {
             fun_ptr_as_gc_leaf: callable(export, protocols, ffi.fun_ptr_as_gc_leaf)?,
         };
 
-        let callback = protocols.foreign_callbacks;
-        let callback_mode = callback.modes;
-        let callback_state = callback.states;
-        let failure_type =
-            export.enum_applications[callback.failure_result.application()].canonical_type;
-        let foreign_callback_protocol = CoreForeignCallbackProtocolV1 {
-            callback: generic(struct_nominal(export, callback.callback)?)?,
-            mode: concrete(enum_nominal(export, callback_mode.enumeration())?)?,
-            reusable: applied_variant(export, callback_mode.reusable()),
-            one_shot: applied_variant(export, callback_mode.one_shot()),
-            state: concrete(enum_nominal(export, callback_state.enumeration())?)?,
-            registered: applied_variant(export, callback_state.registered()),
-            active: applied_variant(export, callback_state.active()),
-            completed: applied_variant(export, callback_state.completed()),
-            failed: applied_variant(export, callback_state.failed()),
-            failure_result: exact_type(export, failure_type)?,
-            register: callable(export, protocols, callback.register)?,
-            retain: callable(export, protocols, callback.retain)?,
-            release: callable(export, protocols, callback.release)?,
-            query_state: callable(export, protocols, callback.query_state)?,
-            failure: callable(export, protocols, callback.failure)?,
-        };
+        let native_protocol = protocols
+            .native
+            .map(
+                |native| -> Result<_, CoreCompilerProtocolSurfaceBuildError> {
+                    let callback = native.callbacks;
+                    let callback_mode = callback.modes;
+                    let callback_state = callback.states;
+                    let failure_type = export.enum_applications
+                        [callback.failure_result.application()]
+                    .canonical_type;
+                    Ok(CoreNativeProtocolV1 {
+                        pinned_ptr: generic(struct_nominal(export, native.pinned_ptr)?)?,
+                        gc_handle: generic(struct_nominal(export, native.gc_handle)?)?,
+                        gc_pin_raw: callable(export, protocols, native.gc_pin_raw)?,
+                        gc_unpin_raw: callable(export, protocols, native.gc_unpin_raw)?,
+                        gc_get_handle_raw: callable(export, protocols, native.gc_get_handle_raw)?,
+                        gc_release_handle_raw: callable(
+                            export,
+                            protocols,
+                            native.gc_release_handle_raw,
+                        )?,
+                        callback: generic(struct_nominal(export, callback.callback)?)?,
+                        mode: concrete(enum_nominal(export, callback_mode.enumeration())?)?,
+                        reusable: applied_variant(export, callback_mode.reusable()),
+                        one_shot: applied_variant(export, callback_mode.one_shot()),
+                        state: concrete(enum_nominal(export, callback_state.enumeration())?)?,
+                        registered: applied_variant(export, callback_state.registered()),
+                        active: applied_variant(export, callback_state.active()),
+                        completed: applied_variant(export, callback_state.completed()),
+                        failed: applied_variant(export, callback_state.failed()),
+                        failure_result: exact_type(export, failure_type)?,
+                        register: callable(export, protocols, callback.register)?,
+                        retain: callable(export, protocols, callback.retain)?,
+                        release: callable(export, protocols, callback.release)?,
+                        query_state: callable(export, protocols, callback.query_state)?,
+                        failure: callable(export, protocols, callback.failure)?,
+                    })
+                },
+            )
+            .transpose()?;
 
         let location = protocols.source_location;
         let source_location_protocol = CoreSourceLocationProtocolV1 {
@@ -250,7 +262,7 @@ impl CoreCompilerProtocolSurfaceV1 {
             exception_protocol,
             coroutine_protocol,
             ffi_protocol,
-            foreign_callback_protocol,
+            native_protocol,
             source_location_protocol,
         };
         surface

@@ -4,7 +4,7 @@ pub(in crate::tests) fn sysroot_sources() -> Vec<std::path::PathBuf> {
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sysroot/src/scoop.core");
     // These structural tests use the Unix declarations without emitting native code.
-    let mut paths = ["src", "platform/unix"]
+    let mut paths = ["src", "platform/native", "platform/unix"]
         .into_iter()
         .flat_map(|directory| std::fs::read_dir(root.join(directory)).unwrap())
         .map(|entry| entry.unwrap().path())

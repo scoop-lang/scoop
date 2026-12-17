@@ -21,10 +21,10 @@ pub(super) fn project(
                     .ok_or(Error::UnexpectedGeneratedNominal)
             };
             (
-                [
-                    generic(protocols.ffi.pinned_ptr)?,
-                    generic(protocols.ffi.gc_handle)?,
-                ],
+                protocols
+                    .native
+                    .map(|n| Ok::<_, Error>([generic(n.pinned_ptr)?, generic(n.gc_handle)?]))
+                    .transpose()?,
                 inputs.nominal_identities[protocols.option.enumeration()]
                     .generic_type_id()
                     .ok_or(Error::UnexpectedGeneratedNominal)?,
@@ -33,16 +33,15 @@ pub(super) fn project(
             )
         }
         CoreProtocols::Imported(protocols) => (
-            [
-                protocols.ffi().pinned_ptr().persistent(),
-                protocols.ffi().gc_handle().persistent(),
-            ],
+            protocols
+                .native()
+                .map(|n| [n.pinned_ptr().persistent(), n.gc_handle().persistent()]),
             protocols.option().option().persistent(),
             protocols.option().none().persistent(),
             protocols.option().some_payload().persistent(),
         ),
     };
-    let projection = if scalars.contains(&owner) {
+    let projection = if scalars.is_some_and(|s| s.contains(&owner)) {
         let Shape::Struct { fields, .. } = record.shape() else {
             return Err(invalid_projection());
         };

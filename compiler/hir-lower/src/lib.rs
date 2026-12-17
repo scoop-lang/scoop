@@ -573,6 +573,7 @@ pub fn concretize_output(
 // Body-local control state remains private to each speculative candidate.
 #[derive(Clone)]
 pub(crate) struct Lowerer {
+    platform: current_input::Platform,
     cancellation: Option<pipeline::cancellation::FrontendCancellation>,
     pub(crate) editing_receiver: Option<editing::ReceiverObservation>,
     pub(crate) editing_body: Option<editing::BodyObservation>,

@@ -24,13 +24,13 @@ impl ReleaseValueFacts {
             .flatten()
             .map(|id| lowerer.nominal_identity(Owner::Struct(id)).declaration_id())
             .collect::<Vec<_>>(),
-            CoreLoweringAuthority::Imported(core) => vec![
-                hir::SourceNominalId::GenericTemplate(core.ffi().pinned_ptr().persistent()),
-                hir::SourceNominalId::GenericTemplate(core.ffi().gc_handle().persistent()),
-                hir::SourceNominalId::GenericTemplate(
-                    core.foreign_callbacks().callback().persistent(),
-                ),
-            ],
+            CoreLoweringAuthority::Imported(core) => core.native().map_or_else(Vec::new, |n| {
+                vec![
+                    hir::SourceNominalId::GenericTemplate(n.pinned_ptr().persistent()),
+                    hir::SourceNominalId::GenericTemplate(n.gc_handle().persistent()),
+                    hir::SourceNominalId::GenericTemplate(n.callback().persistent()),
+                ]
+            }),
         };
         let mut fields = HashMap::new();
         for (id, definition) in lowerer

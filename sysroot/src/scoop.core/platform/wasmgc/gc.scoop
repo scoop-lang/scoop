@@ -1,0 +1,4 @@
+/** Accepts an external-memory hint. The WebAssembly engine ignores this hint. */
+@NoGC
+@Unsafe
+public fun gcAdjustPressure(delta: Long) {}

@@ -225,6 +225,7 @@ fn lower_current_export_inner<C>(
     }
     let world = input.semantic_world();
     let mut lowerer = prepare_current_lowerer(sources, world)?;
+    lowerer.platform = input.platform;
     lowerer.cancellation = cancellation;
     lowerer.source_names = input.source_names().clone().into();
     lowerer.compile_time_inputs = input.compile_time_inputs().cloned();

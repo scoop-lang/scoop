@@ -39,8 +39,8 @@ pub(crate) const OPTION_PROTOCOL_COUNT: usize = 4;
 pub(crate) const ITERATION_PROTOCOL_COUNT: usize = 3;
 pub(crate) const EXCEPTION_PROTOCOL_COUNT: usize = 17;
 pub(crate) const COROUTINE_PROTOCOL_COUNT: usize = 21;
-pub(crate) const FFI_PROTOCOL_COUNT: usize = 22;
-pub(crate) const FOREIGN_CALLBACK_PROTOCOL_COUNT: usize = 15;
+pub(crate) const FFI_PROTOCOL_COUNT: usize = 16;
+pub(crate) const NATIVE_PROTOCOL_COUNT: usize = 21;
 pub(crate) const SOURCE_LOCATION_PROTOCOL_COUNT: usize = 2;
 
 /// Persistent nominal identity without an arena-id or FQN fallback.
@@ -87,7 +87,7 @@ pub struct CoreCompilerProtocolSurfaceV1 {
     exception_protocol: CoreExceptionProtocolV1,
     coroutine_protocol: CoreCoroutineProtocolV1,
     ffi_protocol: CoreFfiProtocolV1,
-    foreign_callback_protocol: CoreForeignCallbackProtocolV1,
+    native_protocol: Option<CoreNativeProtocolV1>,
     source_location_protocol: CoreSourceLocationProtocolV1,
 }
 
@@ -124,8 +124,8 @@ impl CoreCompilerProtocolSurfaceV1 {
         &self.ffi_protocol
     }
 
-    pub const fn foreign_callback_protocol(&self) -> &CoreForeignCallbackProtocolV1 {
-        &self.foreign_callback_protocol
+    pub const fn native_protocol(&self) -> Option<&CoreNativeProtocolV1> {
+        self.native_protocol.as_ref()
     }
 
     pub const fn source_location_protocol(&self) -> &CoreSourceLocationProtocolV1 {

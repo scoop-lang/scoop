@@ -1,0 +1,25 @@
+package test.core.tests.storage.pressure
+
+import scoop.test.*
+
+private class Adjustment {
+    var count = 0
+    fun delta(): Long {
+        count += 1
+        return 4096L
+    }
+}
+
+@Test
+private class PressureTests {
+    @Test
+    fun pressureHintEvaluatesItsArgumentOnce() {
+        val adjustment = Adjustment()
+        @Unsafe {
+            gcAdjustPressure(adjustment.delta())
+            gcAdjustPressure(-4096L)
+            gcAdjustPressure(0L)
+        }
+        assertEquals(1, adjustment.count)
+    }
+}

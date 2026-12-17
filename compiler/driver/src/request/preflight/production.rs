@@ -320,6 +320,10 @@ impl ParsedSingleConeBuildRequest<'_> {
                     )
                 }),
             ));
+        let platform = match self.request.target_selection() {
+            scoop_lir::CompilationTarget::Native(_) => scoop_hir_lower::Platform::Native,
+            scoop_lir::CompilationTarget::WasmGc(_) => scoop_hir_lower::Platform::WasmGc,
+        };
         if self.request.purpose() == CompilationPurpose::Test {
             let ValidatedCurrentConeInput::Manifest { manifest } = self.request.current() else {
                 unreachable!("test request normalization requires a manifest")
@@ -337,6 +341,7 @@ impl ParsedSingleConeBuildRequest<'_> {
                 .collect();
             return current_hir::CurrentConeHir::lower_tests(
                 &self.sources,
+                platform,
                 protocols.hir_input(),
                 world,
                 source_names,
@@ -349,6 +354,7 @@ impl ParsedSingleConeBuildRequest<'_> {
         current_hir::CurrentConeHir::lower_with_documentation(
             requested,
             &self.sources,
+            platform,
             protocols.hir_input(),
             world,
             source_names,

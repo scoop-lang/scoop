@@ -13,6 +13,7 @@ impl CurrentConeHir {
     pub(in crate::request::preflight) fn lower_with_documentation(
         requested: scoop_identity::RequestedConeKind,
         parsed: &scoop_ast::CurrentConeParsedSources,
+        platform: scoop_hir_lower::Platform,
         protocols: scoop_hir_lower::CoreProtocolInput,
         world: &scoop_hir::ImportedSemanticWorld<'_>,
         source_names: std::collections::BTreeMap<scoop_identity::ConeIdentity, String>,
@@ -23,6 +24,7 @@ impl CurrentConeHir {
     ) -> Result<Self, CurrentConeHirStageError> {
         let mut sources = scoop_hir_lower::CurrentConeSources::try_new(parsed, protocols, world)
             .map_err(CurrentConeHirStageError::Input)?
+            .with_platform(platform)
             .with_source_names(source_names)
             .with_ir_template_export(export_ir)
             .with_compile_time_inputs(inputs.clone());
@@ -62,6 +64,7 @@ impl CurrentConeHir {
     #[allow(clippy::too_many_arguments)]
     pub fn lower_tests(
         sources: &scoop_ast::CurrentConeParsedSources,
+        platform: scoop_hir_lower::Platform,
         protocols: scoop_hir_lower::CoreProtocolInput,
         world: &scoop_hir::ImportedSemanticWorld<'_>,
         source_names: std::collections::BTreeMap<scoop_identity::ConeIdentity, String>,
@@ -73,6 +76,7 @@ impl CurrentConeHir {
         let parsed_sources = sources;
         let sources = scoop_hir_lower::CurrentConeSources::try_new(sources, protocols, world)
             .map_err(CurrentConeHirStageError::Input)?
+            .with_platform(platform)
             .with_source_names(source_names)
             .with_ir_template_export(export_ir)
             .with_compile_time_inputs(inputs.clone())

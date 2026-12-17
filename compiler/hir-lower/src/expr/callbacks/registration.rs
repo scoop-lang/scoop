@@ -98,8 +98,8 @@ impl Lowerer {
                 )
             }
             crate::CoreLoweringAuthority::Imported(core) => (
-                core.foreign_callbacks().reusable().persistent(),
-                core.foreign_callbacks().one_shot().persistent(),
+                core.native()?.reusable().persistent(),
+                core.native()?.one_shot().persistent(),
             ),
         };
         if variant.variant == reusable {

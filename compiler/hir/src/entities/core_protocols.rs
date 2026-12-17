@@ -29,8 +29,8 @@ pub struct DefinedCoreProtocols {
     pub coroutines: CoroutineCore,
     /// Pointer and FFI declarations and operations.
     pub ffi: FfiCore,
-    /// Managed foreign-callback protocol.
-    pub foreign_callbacks: ForeignCallbackCore,
+    /// Complete native-only protocols. Wasm GC has no pin or callback handles.
+    pub native: Option<NativeCore>,
     /// Source owners of compiler-represented fundamental types.
     pub fundamental_types: IntrinsicTypeCore,
     /// Source-location value shape and intrinsic operation.
@@ -42,8 +42,6 @@ pub struct FfiCore {
     pub ptr: StructId,
     pub fun_ptr: StructId,
     pub gc_leaf_fun_ptr: StructId,
-    pub pinned_ptr: StructId,
-    pub gc_handle: StructId,
     pub ptr_to_ulong: FunctionId,
     pub ptr_cast: FunctionId,
     pub ptr_load: FunctionId,
@@ -55,12 +53,19 @@ pub struct FfiCore {
     pub address_of: FunctionId,
     pub size_of: FunctionId,
     pub align_of: FunctionId,
+    pub gc_leaf_fun_ptr_as_fun_ptr: FunctionId,
+    pub fun_ptr_as_gc_leaf: FunctionId,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct NativeCore {
+    pub pinned_ptr: StructId,
+    pub gc_handle: StructId,
     pub gc_pin_raw: FunctionId,
     pub gc_unpin_raw: FunctionId,
     pub gc_get_handle_raw: FunctionId,
     pub gc_release_handle_raw: FunctionId,
-    pub gc_leaf_fun_ptr_as_fun_ptr: FunctionId,
-    pub fun_ptr_as_gc_leaf: FunctionId,
+    pub callbacks: ForeignCallbackCore,
 }
 
 #[derive(Debug, Clone, Copy)]

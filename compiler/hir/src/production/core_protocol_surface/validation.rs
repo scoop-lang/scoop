@@ -6,6 +6,7 @@ impl CoreCompilerProtocolSurfaceV1 {
     pub(super) fn validate_internal_relations(
         &self,
     ) -> Result<(), CoreCompilerProtocolSurfaceRelationError> {
+        let native = self.native_protocol.as_ref().map(|p| p.wire_entries());
         // Fixed products must not repeat one subject under two roles.
         for entries in [
             self.fundamental_types.wire_entries().as_slice(),
@@ -14,7 +15,7 @@ impl CoreCompilerProtocolSurfaceV1 {
             self.exception_protocol.wire_entries().as_slice(),
             self.coroutine_protocol.wire_entries().as_slice(),
             self.ffi_protocol.wire_entries().as_slice(),
-            self.foreign_callback_protocol.wire_entries().as_slice(),
+            native.as_ref().map_or(&[][..], |a| a.as_slice()),
             self.source_location_protocol.wire_entries().as_slice(),
         ] {
             let mut entries = entries.to_vec();
@@ -70,35 +71,37 @@ impl CoreCompilerProtocolSurfaceV1 {
         require_source_callables(
             CoreProtocolProductKindV1::Ffi,
             &[
-                (4, &self.ffi_protocol.ptr_to_ulong),
-                (5, &self.ffi_protocol.ptr_cast),
-                (6, &self.ffi_protocol.ptr_load),
-                (7, &self.ffi_protocol.ptr_load_offset),
-                (8, &self.ffi_protocol.ptr_store),
-                (9, &self.ffi_protocol.ptr_store_offset),
-                (10, &self.ffi_protocol.ptr_plus),
-                (11, &self.ffi_protocol.ptr_minus),
-                (12, &self.ffi_protocol.address_of),
-                (13, &self.ffi_protocol.size_of),
-                (14, &self.ffi_protocol.align_of),
-                (15, &self.ffi_protocol.gc_pin_raw),
-                (16, &self.ffi_protocol.gc_unpin_raw),
-                (17, &self.ffi_protocol.gc_get_handle_raw),
-                (18, &self.ffi_protocol.gc_release_handle_raw),
-                (20, &self.ffi_protocol.gc_leaf_fun_ptr_as_fun_ptr),
-                (21, &self.ffi_protocol.fun_ptr_as_gc_leaf),
+                (2, &self.ffi_protocol.ptr_to_ulong),
+                (3, &self.ffi_protocol.ptr_cast),
+                (4, &self.ffi_protocol.ptr_load),
+                (5, &self.ffi_protocol.ptr_load_offset),
+                (6, &self.ffi_protocol.ptr_store),
+                (7, &self.ffi_protocol.ptr_store_offset),
+                (8, &self.ffi_protocol.ptr_plus),
+                (9, &self.ffi_protocol.ptr_minus),
+                (10, &self.ffi_protocol.address_of),
+                (11, &self.ffi_protocol.size_of),
+                (12, &self.ffi_protocol.align_of),
+                (14, &self.ffi_protocol.gc_leaf_fun_ptr_as_fun_ptr),
+                (15, &self.ffi_protocol.fun_ptr_as_gc_leaf),
             ],
         )?;
-        require_source_callables(
-            CoreProtocolProductKindV1::ForeignCallback,
-            &[
-                (10, &self.foreign_callback_protocol.register),
-                (11, &self.foreign_callback_protocol.retain),
-                (12, &self.foreign_callback_protocol.release),
-                (13, &self.foreign_callback_protocol.query_state),
-                (14, &self.foreign_callback_protocol.failure),
-            ],
-        )?;
+        if let Some(native) = &self.native_protocol {
+            require_source_callables(
+                CoreProtocolProductKindV1::Native,
+                &[
+                    (10, &native.register),
+                    (11, &native.retain),
+                    (12, &native.release),
+                    (13, &native.query_state),
+                    (14, &native.failure),
+                    (17, &native.gc_pin_raw),
+                    (18, &native.gc_unpin_raw),
+                    (19, &native.gc_get_handle_raw),
+                    (20, &native.gc_release_handle_raw),
+                ],
+            )?;
+        }
         require_source_callables(
             CoreProtocolProductKindV1::SourceLocation,
             &[(1, &self.source_location_protocol.current)],
@@ -121,10 +124,9 @@ impl CoreCompilerProtocolSurfaceV1 {
 
     pub(super) fn fixed_intrinsic_callables(
         &self,
-    ) -> [(IntrinsicFunctionKind, &CoreProtocolCallableV1); 25] {
+    ) -> impl Iterator<Item = (IntrinsicFunctionKind, &CoreProtocolCallableV1)> {
         let coroutine = &self.coroutine_protocol;
         let ffi = &self.ffi_protocol;
-        let callback = &self.foreign_callback_protocol;
         let location = &self.source_location_protocol;
         [
             (
@@ -179,16 +181,6 @@ impl CoreCompilerProtocolSurfaceV1 {
                 IntrinsicFunctionKind::Pointer(crate::PointerIntrinsic::AlignOf),
                 &ffi.align_of,
             ),
-            (IntrinsicFunctionKind::GcPinRaw, &ffi.gc_pin_raw),
-            (IntrinsicFunctionKind::GcUnpinRaw, &ffi.gc_unpin_raw),
-            (
-                IntrinsicFunctionKind::GcGetHandleRaw,
-                &ffi.gc_get_handle_raw,
-            ),
-            (
-                IntrinsicFunctionKind::GcReleaseHandleRaw,
-                &ffi.gc_release_handle_raw,
-            ),
             (
                 IntrinsicFunctionKind::NativeFunctionPointer(
                     crate::NativeFunctionPointerIntrinsic::AsFunPtr,
@@ -202,30 +194,45 @@ impl CoreCompilerProtocolSurfaceV1 {
                 &ffi.fun_ptr_as_gc_leaf,
             ),
             (
-                IntrinsicFunctionKind::ForeignCallbackRegister,
-                &callback.register,
-            ),
-            (
-                IntrinsicFunctionKind::ForeignCallbackRetain,
-                &callback.retain,
-            ),
-            (
-                IntrinsicFunctionKind::ForeignCallbackRelease,
-                &callback.release,
-            ),
-            (
-                IntrinsicFunctionKind::ForeignCallbackState,
-                &callback.query_state,
-            ),
-            (
-                IntrinsicFunctionKind::ForeignCallbackFailure,
-                &callback.failure,
-            ),
-            (
                 IntrinsicFunctionKind::CurrentSourceLocation,
                 &location.current,
             ),
         ]
+        .into_iter()
+        .chain(self.native_protocol.iter().flat_map(|callback| {
+            [
+                (IntrinsicFunctionKind::GcPinRaw, &callback.gc_pin_raw),
+                (IntrinsicFunctionKind::GcUnpinRaw, &callback.gc_unpin_raw),
+                (
+                    IntrinsicFunctionKind::GcGetHandleRaw,
+                    &callback.gc_get_handle_raw,
+                ),
+                (
+                    IntrinsicFunctionKind::GcReleaseHandleRaw,
+                    &callback.gc_release_handle_raw,
+                ),
+                (
+                    IntrinsicFunctionKind::ForeignCallbackRegister,
+                    &callback.register,
+                ),
+                (
+                    IntrinsicFunctionKind::ForeignCallbackRetain,
+                    &callback.retain,
+                ),
+                (
+                    IntrinsicFunctionKind::ForeignCallbackRelease,
+                    &callback.release,
+                ),
+                (
+                    IntrinsicFunctionKind::ForeignCallbackState,
+                    &callback.query_state,
+                ),
+                (
+                    IntrinsicFunctionKind::ForeignCallbackFailure,
+                    &callback.failure,
+                ),
+            ]
+        }))
     }
 }
 
@@ -300,7 +307,7 @@ pub enum CoreProtocolProductKindV1 {
     Exception,
     Coroutine,
     Ffi,
-    ForeignCallback,
+    Native,
     SourceLocation,
 }
 

@@ -7,6 +7,11 @@ fn include_file_changes_refresh_root_and_source_dependency_without_source_edits(
     let configuration = setup(root);
     let core_sources =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sysroot/src/scoop.core");
+    std::os::unix::fs::symlink(
+        core_sources.join("platform/native"),
+        root.join("core/src/native"),
+    )
+    .unwrap();
     std::os::unix::fs::symlink(core_sources.join("src"), root.join("core/src/ordinary")).unwrap();
     std::os::unix::fs::symlink(
         core_sources.join("platform/unix"),

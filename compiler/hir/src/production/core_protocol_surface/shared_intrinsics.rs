@@ -13,6 +13,24 @@ impl CoreCompilerProtocolSurfaceV1 {
         let CallableImplementationV1::Intrinsic(kind) = callable.effects().implementation() else {
             return Err(IntrinsicCallableContractError::ExpectedIntrinsic);
         };
+        if self.native_protocol.is_none()
+            && matches!(
+                kind,
+                IntrinsicFunctionKind::GcPinRaw
+                    | IntrinsicFunctionKind::GcUnpinRaw
+                    | IntrinsicFunctionKind::GcGetHandleRaw
+                    | IntrinsicFunctionKind::GcReleaseHandleRaw
+                    | IntrinsicFunctionKind::GcStats
+                    | IntrinsicFunctionKind::GcCollect
+                    | IntrinsicFunctionKind::ForeignCallbackRegister
+                    | IntrinsicFunctionKind::ForeignCallbackRetain
+                    | IntrinsicFunctionKind::ForeignCallbackRelease
+                    | IntrinsicFunctionKind::ForeignCallbackState
+                    | IntrinsicFunctionKind::ForeignCallbackFailure
+            )
+        {
+            return Err(IntrinsicCallableContractError::CallableKind(kind));
+        }
         if !matches!(
             callable.declaration(),
             CallableTemplateOrigin::Function(_) | CallableTemplateOrigin::GenericFunction(_)
@@ -35,7 +53,6 @@ impl CoreCompilerProtocolSurfaceV1 {
         }
         if let Some((_, role)) = self
             .fixed_intrinsic_callables()
-            .into_iter()
             .find(|(role_kind, _)| *role_kind == kind)
         {
             let matches = match (role.definition(), callable.declaration()) {

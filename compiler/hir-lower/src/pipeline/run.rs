@@ -55,7 +55,7 @@ impl Lowerer {
             iteration_core,
             coroutine_core,
             ffi_core,
-            foreign_callback_core,
+            native_core,
         } = self.resolve_source_signatures_with_cancellation(&declarations, check)?;
         PhaseFailure::check(check)?;
         let DeclarationBodyCore {
@@ -143,9 +143,7 @@ impl Lowerer {
                         .expect("a missing or invalid coroutine core protocol is always diagnosed"),
                     ffi: ffi_core
                         .expect("a missing or invalid FFI core protocol is always diagnosed"),
-                    foreign_callbacks: foreign_callback_core.expect(
-                        "a missing or invalid foreign callback core protocol is always diagnosed",
-                    ),
+                    native: native_core,
                     fundamental_types: intrinsic_type_core
                         .expect("missing or invalid intrinsic core types are always diagnosed"),
                     source_location: source_location_core

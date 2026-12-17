@@ -23,7 +23,7 @@ pub(super) fn core_sources() -> CurrentConeParsedSources {
 pub(super) fn core_sources_with(additional: &[(&str, &str)]) -> CurrentConeParsedSources {
     let root = crate::workspace_root().join("sysroot/src/scoop.core");
     // Machine-input tests select the Unix core declarations before lowering.
-    let mut sources = ["src", "platform/unix"]
+    let mut sources = ["src", "platform/native", "platform/unix"]
         .into_iter()
         .flat_map(|directory| std::fs::read_dir(root.join(directory)).unwrap())
         .map(|entry| entry.unwrap().path())

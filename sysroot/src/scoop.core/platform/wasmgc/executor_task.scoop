@@ -1,0 +1,16 @@
+/** Keeps an executor available until the task and its completion callback have exited. */
+public interface ExecutorTask {
+    /** Executor that owns this task registration. */
+    public val executor: CoroutineExecutor
+
+    /** Enqueues one drive; it must never invoke work inline or reject an active task. */
+    public fun dispatch(work: CoroutineWork)
+
+    /** Resumes a released drive; an executor may run it during a bounded event turn. */
+    public fun dispatchResume(work: CoroutineWork) {
+        dispatch(work)
+    }
+
+    /** Releases this registration exactly once, after all of its work has exited. */
+    public fun complete()
+}

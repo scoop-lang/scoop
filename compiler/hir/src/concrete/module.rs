@@ -136,7 +136,7 @@ pub struct DefinedConcreteCoreProtocols {
     pub program_arguments: FunctionId,
     pub option: Vec<OptionCore>,
     pub exceptions: CompilerExceptionCore,
-    pub foreign_callbacks: ForeignCallbackCore,
+    pub foreign_callbacks: Option<ForeignCallbackCore>,
     /// Nominal owners of the fixed compiler-represented types. Generic
     /// intrinsic families are represented by each concrete class instance,
     /// so no parameterized template can leak into this local graph.

@@ -264,14 +264,6 @@ impl ImportedCoreFfiProtocol {
         self.gc_leaf_fun_ptr
     }
 
-    pub fn pinned_ptr(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
-        self.pinned_ptr
-    }
-
-    pub fn gc_handle(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
-        self.gc_handle
-    }
-
     pub fn ptr_to_ulong(&self) -> &ImportedCoreProtocolCallable {
         &self.ptr_to_ulong
     }
@@ -316,6 +308,24 @@ impl ImportedCoreFfiProtocol {
         &self.align_of
     }
 
+    pub fn gc_leaf_fun_ptr_as_fun_ptr(&self) -> &ImportedCoreProtocolCallable {
+        &self.gc_leaf_fun_ptr_as_fun_ptr
+    }
+
+    pub fn fun_ptr_as_gc_leaf(&self) -> &ImportedCoreProtocolCallable {
+        &self.fun_ptr_as_gc_leaf
+    }
+}
+
+impl ImportedCoreNativeProtocol {
+    pub fn pinned_ptr(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
+        self.pinned_ptr
+    }
+
+    pub fn gc_handle(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
+        self.gc_handle
+    }
+
     pub fn gc_pin_raw(&self) -> &ImportedCoreProtocolCallable {
         &self.gc_pin_raw
     }
@@ -332,16 +342,6 @@ impl ImportedCoreFfiProtocol {
         &self.gc_release_handle_raw
     }
 
-    pub fn gc_leaf_fun_ptr_as_fun_ptr(&self) -> &ImportedCoreProtocolCallable {
-        &self.gc_leaf_fun_ptr_as_fun_ptr
-    }
-
-    pub fn fun_ptr_as_gc_leaf(&self) -> &ImportedCoreProtocolCallable {
-        &self.fun_ptr_as_gc_leaf
-    }
-}
-
-impl ImportedCoreForeignCallbackProtocol {
     pub fn callback(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
         self.callback
     }

@@ -17,8 +17,17 @@ impl From<hir::ImportedCoreInputs> for CoreProtocolInput {
     }
 }
 
+/// The platform-specific language and core contracts. Source selection
+/// has already evaluated arch, OS and environment before parsing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Platform {
+    Native,
+    WasmGc,
+}
+
 /// Parsed sources paired with their protocols and matching semantic world.
 pub struct CurrentConeSources<'input, 'world> {
+    pub(crate) platform: Platform,
     sources: &'input ast::CurrentConeParsedSources,
     core: CoreProtocolInput,
     world: &'world hir::ImportedSemanticWorld<'input>,
@@ -38,6 +47,7 @@ impl<'input, 'world> CurrentConeSources<'input, 'world> {
         let core = core.into();
         validate_protocol_context(sources.cone(), &core, world)?;
         Ok(Self {
+            platform: Platform::Native,
             sources,
             core,
             world,
@@ -47,6 +57,11 @@ impl<'input, 'world> CurrentConeSources<'input, 'world> {
             documentation: None,
             compile_time_inputs: None,
         })
+    }
+
+    pub fn with_platform(mut self, platform: Platform) -> Self {
+        self.platform = platform;
+        self
     }
 
     /// Select additional optimization templates without changing source semantics.

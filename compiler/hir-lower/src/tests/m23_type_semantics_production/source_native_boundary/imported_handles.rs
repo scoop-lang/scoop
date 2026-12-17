@@ -10,7 +10,7 @@ fn imported_handles_keep_the_c_projection_without_a_provider_native_use() {
             .unwrap();
         source_dispatch::with_hir_source(&source, |output, core| {
             let protocols = core.foundation.import_core_inputs(&core.interface).unwrap();
-            let ffi = protocols.protocols().ffi();
+            let ffi = protocols.protocols().native().unwrap();
             let handles = if case == "handle-c" {
                 vec![ffi.gc_handle()]
             } else {

@@ -178,10 +178,8 @@ impl Lowerer {
             return Err(());
         }
         if let crate::CoreLoweringAuthority::Imported(core) = &self.core
-            && owner
-                == hir::SourceNominalId::GenericTemplate(
-                    core.foreign_callbacks().callback().persistent(),
-                )
+            && let Some(native) = core.native()
+            && owner == hir::SourceNominalId::GenericTemplate(native.callback().persistent())
         {
             self.error(
                 scoop_source::DiagnosticCode::E0510,

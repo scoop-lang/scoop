@@ -223,8 +223,6 @@ pub(super) fn install_with_intrinsics_at(
         ptr,
         fun_ptr,
         gc_leaf_fun_ptr,
-        pinned_ptr: pinned,
-        gc_handle: handle,
         ptr_to_ulong: ffi_callables[0].clone(),
         ptr_cast: ffi_callables[1].clone(),
         ptr_load: ffi_callables[2].clone(),
@@ -236,10 +234,6 @@ pub(super) fn install_with_intrinsics_at(
         address_of: ffi_callables[8].clone(),
         size_of: ffi_callables[9].clone(),
         align_of: ffi_callables[10].clone(),
-        gc_pin_raw: ffi_callables[11].clone(),
-        gc_unpin_raw: ffi_callables[12].clone(),
-        gc_get_handle_raw: ffi_callables[13].clone(),
-        gc_release_handle_raw: ffi_callables[14].clone(),
         gc_leaf_fun_ptr_as_fun_ptr: ffi_callables[15].clone(),
         fun_ptr_as_gc_leaf: ffi_callables[16].clone(),
     };
@@ -251,7 +245,13 @@ pub(super) fn install_with_intrinsics_at(
     let failure_exact = builder.exact_application(option_id, exception_classes[0]);
     let callback_callables: [CoreProtocolCallableV1; 5] =
         std::array::from_fn(|_| builder.function(scoop_identity::Effect::Ordinary).0);
-    let mut foreign_callback_protocol = CoreForeignCallbackProtocolV1 {
+    let mut native_protocol = CoreNativeProtocolV1 {
+        pinned_ptr: pinned,
+        gc_handle: handle,
+        gc_pin_raw: ffi_callables[11].clone(),
+        gc_unpin_raw: ffi_callables[12].clone(),
+        gc_get_handle_raw: ffi_callables[13].clone(),
+        gc_release_handle_raw: ffi_callables[14].clone(),
         callback,
         mode: mode.owner,
         reusable: mode.variants[0],
@@ -312,7 +312,7 @@ pub(super) fn install_with_intrinsics_at(
         exception_protocol: exception_protocol.clone(),
         coroutine_protocol: coroutine_protocol.clone(),
         ffi_protocol: ffi_protocol.clone(),
-        foreign_callback_protocol: foreign_callback_protocol.clone(),
+        native_protocol: Some(native_protocol.clone()),
         source_location_protocol: source_location_protocol.clone(),
     };
     let operations = intrinsic_function_kinds()
@@ -388,19 +388,19 @@ pub(super) fn install_with_intrinsics_at(
             IntrinsicFunctionKind::Pointer(crate::PointerIntrinsic::AlignOf),
         ),
         (
-            &mut ffi_protocol.gc_pin_raw,
+            &mut native_protocol.gc_pin_raw,
             IntrinsicFunctionKind::GcPinRaw,
         ),
         (
-            &mut ffi_protocol.gc_unpin_raw,
+            &mut native_protocol.gc_unpin_raw,
             IntrinsicFunctionKind::GcUnpinRaw,
         ),
         (
-            &mut ffi_protocol.gc_get_handle_raw,
+            &mut native_protocol.gc_get_handle_raw,
             IntrinsicFunctionKind::GcGetHandleRaw,
         ),
         (
-            &mut ffi_protocol.gc_release_handle_raw,
+            &mut native_protocol.gc_release_handle_raw,
             IntrinsicFunctionKind::GcReleaseHandleRaw,
         ),
         (
@@ -420,23 +420,23 @@ pub(super) fn install_with_intrinsics_at(
     }
     for (callable, kind) in [
         (
-            &mut foreign_callback_protocol.register,
+            &mut native_protocol.register,
             IntrinsicFunctionKind::ForeignCallbackRegister,
         ),
         (
-            &mut foreign_callback_protocol.retain,
+            &mut native_protocol.retain,
             IntrinsicFunctionKind::ForeignCallbackRetain,
         ),
         (
-            &mut foreign_callback_protocol.release,
+            &mut native_protocol.release,
             IntrinsicFunctionKind::ForeignCallbackRelease,
         ),
         (
-            &mut foreign_callback_protocol.query_state,
+            &mut native_protocol.query_state,
             IntrinsicFunctionKind::ForeignCallbackState,
         ),
         (
-            &mut foreign_callback_protocol.failure,
+            &mut native_protocol.failure,
             IntrinsicFunctionKind::ForeignCallbackFailure,
         ),
     ] {
@@ -454,7 +454,7 @@ pub(super) fn install_with_intrinsics_at(
         exception_protocol,
         coroutine_protocol,
         ffi_protocol,
-        foreign_callback_protocol,
+        native_protocol: Some(native_protocol),
         source_location_protocol,
     };
     surface.validate_internal_relations().unwrap();

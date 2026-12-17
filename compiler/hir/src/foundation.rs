@@ -50,8 +50,8 @@ mod type_source_keys;
 pub use imported::{ImportedHirFoundation, ImportedHirId, ImportedHirNominal};
 pub use imported_protocols::{
     CoreProtocolIdentityKind, CoreProtocolImportError, ImportedCoreCoroutineProtocol,
-    ImportedCoreExceptionProtocol, ImportedCoreFfiProtocol, ImportedCoreForeignCallbackProtocol,
-    ImportedCoreFundamentalTypeProtocol, ImportedCoreInputs, ImportedCoreIterationProtocol,
+    ImportedCoreExceptionProtocol, ImportedCoreFfiProtocol, ImportedCoreFundamentalTypeProtocol,
+    ImportedCoreInputs, ImportedCoreIterationProtocol, ImportedCoreNativeProtocol,
     ImportedCoreOptionProtocol, ImportedCoreProtocolCallable,
     ImportedCoreProtocolCallableDefinition, ImportedCoreProtocols,
     ImportedCoreSourceLocationProtocol,
