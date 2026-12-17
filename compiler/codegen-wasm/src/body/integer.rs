@@ -186,11 +186,18 @@ impl Writer<'_> {
             I::BinOp { out, op, lhs, rhs } => {
                 self.value(lhs)?;
                 self.value(rhs)?;
-                self.op(match op {
-                    lir::BinOp::Eq => Op::I32Eq,
-                    lir::BinOp::Ne => Op::I32Ne,
-                    lir::BinOp::MachineEq(_) => Op::I64Eq,
-                });
+                if self.is_ref(lhs) {
+                    self.op(Op::RefEq);
+                    if op == lir::BinOp::Ne {
+                        self.op(Op::I32Eqz);
+                    }
+                } else {
+                    self.op(match op {
+                        lir::BinOp::Eq => Op::I32Eq,
+                        lir::BinOp::Ne => Op::I32Ne,
+                        lir::BinOp::MachineEq(_) => Op::I64Eq,
+                    });
+                }
                 self.save(out);
             }
             I::UnaryOp {

@@ -103,6 +103,28 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    /// Clear an uninitialized value or an inactive variant payload.
+    Zero {
+        out: TempId,
+    },
+    /// A contiguous slice of the flattened components. The result type
+    /// supplies the count and restores non-null reference types.
+    Project {
+        out: TempId,
+        value: Value,
+        start: u32,
+    },
+    NicheTag {
+        out: TempId,
+        value: Value,
+        payload: u32,
+    },
+    IntegralTag {
+        out: TempId,
+        value: Value,
+        kind: crate::IntegerKind,
+        variants: Vec<u64>,
+    },
     StructNew {
         out: TempId,
         heap: HeapTypeId,

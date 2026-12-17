@@ -14,6 +14,7 @@ pub struct Prepared<'a> {
 pub(crate) struct Projection {
     pub data: &'static lir::TargetDataLayout,
     pub heap: HashMap<scoop_identity::PersistentExactTypeId, HeapTypeId>,
+    fields: HashMap<mir::ClassId, Vec<Field>>,
     pub bodies: HashMap<mir::FunctionId, BodyId>,
     pub external: HashMap<mir::ExternalCallableUseId, BodyId>,
 }
@@ -36,34 +37,57 @@ pub fn prepare<'a>(
         data: target.layout,
         heap: HashMap::new(),
         bodies: HashMap::new(),
+        fields: HashMap::new(),
         external: HashMap::new(),
     };
     // Bind every nominal reference before visiting any recursive field.
+    let mut declare = |exact, imported| {
+        projection.heap.entry(exact).or_insert_with(|| {
+            info.heap.alloc(HeapType {
+                imported,
+                exact,
+                fields: vec![],
+            })
+        });
+    };
     for (id, definition) in module.classes.iter() {
         let ty = definition.physical_type(id);
-        let exact = exact_type_record(module, &ty).id();
         let imported = matches!(module.meta.source_exact_types.get(&ty).map(|record|record.owner()),
-            Some(mir::SourceExactTypeOwner::Cone(provider)) if provider!=module.cone);
-        let reference = info.heap.alloc(HeapType {
-            imported,
-            exact,
-            fields: vec![],
-        });
-        projection.heap.insert(exact, reference);
+             Some(mir::SourceExactTypeOwner::Cone(provider)) if provider!=module.cone);
+        declare(exact_type_record(module, &ty).id(), imported);
+    }
+    for record in module.meta.source_exact_types.iter() {
+        if matches!(
+            record.ty(),
+            mir::Type::Interface(_) | mir::Type::Function(_) | mir::Type::Any | mir::Type::String
+        ) {
+            declare(record.identity_record().id(), false);
+        }
+    }
+    for record in module.meta.generated_exact_types.iter() {
+        if matches!(
+            record.location(),
+            mir::GeneratedExactTypeLocation::Context(_)
+                | mir::GeneratedExactTypeLocation::Closure(_)
+        ) {
+            declare(record.exact_record().id(), false);
+        }
     }
     for (id, definition) in module.classes.iter() {
         if let mir::ClassRepresentation::Declared(class) = &definition.representation {
-            let fields = &mut info.heap
-                [projection.heap[&exact_type_record(module, &mir::Type::Class(id)).id()]]
-                .fields;
+            let owner = projection.heap[&exact_type_record(module, &mir::Type::Class(id)).id()];
+            let fields = &mut info.heap[owner].fields;
+            let mut indices = Vec::with_capacity(class.fields.len());
             for field in &class.fields {
-                for mut part in projection.parts(module, &field.ty)? {
-                    if let Component::Ref(r) = &mut part {
-                        r.nullable = true;
-                    }
-                    fields.push(part);
-                }
+                indices.push(Field {
+                    owner,
+                    index: u32::try_from(fields.len())
+                        .map_err(|_| Invalid("Wasm field index overflow"))?,
+                });
+                let ty = projection.ty(module, &field.ty);
+                fields.extend(components(&nullable(ty)).map_err(Invalid)?);
             }
+            projection.fields.insert(id, indices);
         }
     }
     for (ty, layout) in info.heap.iter().filter(|(_, layout)| layout.imported) {
@@ -231,7 +255,11 @@ impl Prepared<'_> {
                 &self.module.functions[id],
                 body,
                 signature,
-            )?;
+            )
+            .map_err(|error| StorageLoweringError::Function {
+                name: self.module.functions[id].name.clone(),
+                error: Box::new(error),
+            })?;
             control_flow::normalize(&mut function, |_| {});
             functions.push(function);
         }
@@ -248,31 +276,10 @@ impl Prepared<'_> {
     }
 }
 
-impl Projection {
-    pub fn ty(&self, module: &mir::Module, ty: &mir::Type) -> lir::LirType {
-        use lir::LirType as T;
-        match ty {
-            mir::Type::Class(_) | mir::Type::Any | mir::Type::String => T::EngineRef(HeapRef {
-                heap: self.heap[&exact_type_record(module, ty).id()],
-                nullable: false,
-            }),
-            mir::Type::Tuple(fields) => {
-                T::Aggregate(fields.iter().map(|field| self.ty(module, field)).collect())
-            }
-            mir::Type::Struct(id) => match &module.structs[*id].representation {
-                mir::StructRepresentation::Declared(class) => T::Aggregate(
-                    class
-                        .fields
-                        .iter()
-                        .map(|field| self.ty(module, &field.ty))
-                        .collect(),
-                ),
-                _ => value_shape(module, ty).native_type(),
-            },
-            _ => value_shape(module, ty).native_type(),
-        }
-    }
+mod values;
+pub(crate) use values::nullable;
 
+impl Projection {
     fn parts(&self, module: &mir::Module, ty: &mir::Type) -> StorageResult<Vec<Component>> {
         components(&self.ty(module, ty)).map_err(Invalid)
     }
@@ -280,6 +287,7 @@ impl Projection {
     pub fn geometry(&self, ty: &lir::LirType) -> StorageResult<lir::StorageGeometryV1> {
         use lir::LirType as T;
         let layout = match ty {
+            T::MachineScalar(_) => self.data.scalar_layout(lir::BackendScalarKind::I64),
             T::Ptr(lir::PointerKind::Raw) => self.data.data_pointer.layout(),
             T::Ptr(lir::PointerKind::Code) => self.data.code_pointer.layout(),
             T::Aggregate(fields) => {

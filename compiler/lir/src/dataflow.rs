@@ -39,7 +39,10 @@ pub fn visit_instruction_uses(
 ) {
     match instruction {
         Instruction::Wasm(operation) => match operation {
-            wasm::Operation::StructNew { .. } => {}
+            wasm::Operation::StructNew { .. } | wasm::Operation::Zero { .. } => {}
+            wasm::Operation::Project { value, .. }
+            | wasm::Operation::NicheTag { value, .. }
+            | wasm::Operation::IntegralTag { value, .. } => visit(*value),
             wasm::Operation::StructGet { object, .. } => visit(*object),
             wasm::Operation::StructSet { object, value, .. } => {
                 visit(*object);
@@ -280,9 +283,12 @@ pub fn call_uses(
 pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(ValueSlot)) {
     let out = match instruction {
         Instruction::Wasm(operation) => match operation {
-            wasm::Operation::StructNew { out, .. } | wasm::Operation::StructGet { out, .. } => {
-                Some(*out)
-            }
+            wasm::Operation::Zero { out }
+            | wasm::Operation::Project { out, .. }
+            | wasm::Operation::NicheTag { out, .. }
+            | wasm::Operation::IntegralTag { out, .. }
+            | wasm::Operation::StructNew { out, .. }
+            | wasm::Operation::StructGet { out, .. } => Some(*out),
             wasm::Operation::StructSet { .. } => None,
             wasm::Operation::Call { out, .. } => *out,
         },

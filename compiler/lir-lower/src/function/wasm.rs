@@ -4,6 +4,8 @@ use crate::wasm::Projection;
 use StorageLoweringError::InvalidRepresentation as Invalid;
 use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
 
+mod values;
+
 struct Wasm<'a> {
     projection: &'a Projection,
 }
@@ -110,23 +112,7 @@ impl FunctionLowerer<'_, Wasm<'_>> {
         let mir::Type::Class(id) = ty else {
             return Err(Invalid("GC field requires an object"));
         };
-        let mir::ClassRepresentation::Declared(class) = &self.module.classes[*id].representation
-        else {
-            return Err(StorageLoweringError::MissingClassField { class: *id, index });
-        };
-        let fields = class
-            .fields
-            .get(..=index as usize)
-            .ok_or(StorageLoweringError::MissingClassField { class: *id, index })?;
-        let mut physical = 0;
-        for field in &fields[..index as usize] {
-            let ty = self.target.projection.ty(self.module, &field.ty);
-            physical += components(&ty).map_err(Invalid)?.len();
-        }
-        Ok(Field {
-            owner: self.target.projection.heap[&exact_type_record(self.module, ty).id()],
-            index: u32::try_from(physical).map_err(|_| Invalid("Wasm field index overflow"))?,
-        })
+        self.target.projection.field(*id, index)
     }
 }
 
@@ -143,8 +129,16 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         let layout = projection.geometry(&projection.ty(self.module, ty))?;
         Ok((layout.size(), layout.alignment().get()))
     }
-    fn reference_object(&mut self, value: lir::Value, _ty: &mir::Type) -> lir::Value {
-        value
+    fn reference_object(&mut self, value: lir::Value, ty: &mir::Type) -> lir::Value {
+        if matches!(ty, mir::Type::Interface(_)) {
+            self.project(
+                self.target.projection.ty(self.module, &mir::Type::Any),
+                value,
+                0,
+            )
+        } else {
+            value
+        }
     }
     fn make_aggregate(&mut self, ty: &mir::Type, elements: Vec<lir::Value>) -> lir::Value {
         let ty = self.value_type(ty);
@@ -163,11 +157,60 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 Ok(lir::Value::Temp(out))
             }
             mir::ExprKind::FieldAccess { receiver, index } => {
-                let field = self.field(&receiver.ty, *index)?;
                 let object = self.lower_expr(receiver)?;
+                if matches!(&receiver.ty, mir::Type::Tuple(_) | mir::Type::Struct(_)) {
+                    let parts = self.value_type(&receiver.ty);
+                    return self.project_field(ty, object, &parts, *index as usize);
+                }
+                let field = self.field(&receiver.ty, *index)?;
                 let out = self.new_temp(ty);
                 self.emit(Operation::StructGet { out, field, object });
                 Ok(lir::Value::Temp(out))
+            }
+            mir::ExprKind::MaybeUninit { operation, .. } => match operation {
+                mir::MaybeUninitOperation::Uninit => Ok(self.zero(ty)),
+                mir::MaybeUninitOperation::Initialized(v)
+                | mir::MaybeUninitOperation::AssumeInit(v) => {
+                    let value = self.lower_expr(v)?;
+                    Ok(self.project(ty, value, 0))
+                }
+            },
+            mir::ExprKind::VariantConstruct { variant, fields } => {
+                self.wrap_variant(&expr.ty, *variant, fields)
+            }
+            mir::ExprKind::EnumTag(operand) => self.enum_tag(operand),
+            mir::ExprKind::VariantTest { operand, variant } => {
+                let tag = self.enum_tag(operand)?;
+                let out = self.new_temp(lir::LirType::I1);
+                self.push(lir::Instruction::BinOp {
+                    out,
+                    op: lir::BinOp::MachineEq(lir::MachineScalarKind::EnumTag),
+                    lhs: tag,
+                    rhs: lir::Value::MachineScalar(lir::MachineScalarValue::EnumTag(
+                        variant.variant_index(),
+                    )),
+                });
+                Ok(lir::Value::Temp(out))
+            }
+            mir::ExprKind::EnumField {
+                operand,
+                variant,
+                index,
+            } => self.enum_field(ty, operand, *variant, *index),
+            mir::ExprKind::VariantPayloadProject { operand, field } => self.enum_field(
+                ty,
+                operand,
+                field.variant().variant_index(),
+                field.field_index(),
+            ),
+            mir::ExprKind::Retype { operand, .. }
+                if matches!(
+                    (&operand.ty, &expr.ty),
+                    (mir::Type::Enum(..), mir::Type::Integer(_))
+                        | (mir::Type::Integer(_), mir::Type::Enum(..))
+                ) =>
+            {
+                self.lower_expr(operand)
             }
             _ => Err(Invalid("expression has no Wasm representation")),
         }

@@ -222,11 +222,13 @@ impl<'a> Writer<'a> {
                 self.save(out);
             }
             Operation::StructGet { out, object, field } => {
-                self.value(object)?;
-                self.code.push(Fragment::StructGet(
-                    self.info.heap[field.owner].exact.into(),
-                    field.index,
-                ));
+                for i in 0..self.temps[out].len() {
+                    self.value(object)?;
+                    self.code.push(Fragment::StructGet(
+                        self.info.heap[field.owner].exact.into(),
+                        field.index + index(i)?,
+                    ));
+                }
                 self.save(out);
             }
             Operation::StructSet {
@@ -234,12 +236,98 @@ impl<'a> Writer<'a> {
                 field,
                 value,
             } => {
-                self.value(object)?;
-                self.value(value)?;
-                self.code.push(Fragment::StructSet(
-                    self.info.heap[field.owner].exact.into(),
-                    field.index,
-                ));
+                let owner = self.info.heap[field.owner].exact.into();
+                if let Some(slots) = self.slots(value) {
+                    for (i, slot) in slots.enumerate() {
+                        self.value(object)?;
+                        self.op(Op::LocalGet(slot));
+                        self.code
+                            .push(Fragment::StructSet(owner, field.index + index(i)?));
+                    }
+                } else {
+                    self.value(object)?;
+                    self.value(value)?;
+                    self.code.push(Fragment::StructSet(owner, field.index));
+                }
+            }
+            Operation::Zero { out } => {
+                for i in self.temps[out].clone() {
+                    self.op(match self.types[i as usize] {
+                        MemberType::I32 => Op::I32Const(0),
+                        MemberType::I64 => Op::I64Const(0),
+                        MemberType::F32 => Op::F32Const(0.0f32.into()),
+                        MemberType::F64 => Op::F64Const(0.0f64.into()),
+                        MemberType::Ref(_) => Op::RefNull(enc::HeapType::Abstract {
+                            shared: false,
+                            ty: enc::AbstractHeapType::None,
+                        }),
+                    });
+                }
+                self.save(out);
+            }
+            Operation::Project { out, value, start } => {
+                if let Some(range) = self.slots(value) {
+                    let count = index(self.temps[out].len())?;
+                    if start
+                        .checked_add(count)
+                        .is_none_or(|n| n > range.end - range.start)
+                    {
+                        return Err(Error::InvalidBody(
+                            "projection outside value components".into(),
+                        ));
+                    }
+                    let begin = range.start + start;
+                    self.get(begin..begin + count);
+                } else if start == 0 && self.temps[out].len() == 1 {
+                    self.value(value)?;
+                } else {
+                    return Err(Error::InvalidBody(
+                        "component projection requires a value snapshot".into(),
+                    ));
+                }
+                self.save(out);
+            }
+            Operation::NicheTag {
+                out,
+                value,
+                payload,
+            } => {
+                let reference = self.is_ref(value);
+                if let Some(range) = self.slots(value) {
+                    self.op(Op::LocalGet(range.start));
+                } else {
+                    self.value(value)?;
+                }
+                self.op(if reference { Op::RefIsNull } else { Op::I32Eqz });
+                if payload != 0 {
+                    self.op(Op::I32Eqz);
+                }
+                self.op(Op::I64ExtendI32U);
+                self.save(out);
+            }
+            Operation::IntegralTag {
+                out,
+                value,
+                kind,
+                ref variants,
+            } => {
+                let wide = kind.width() == lir::IntegerWidth::W64;
+                self.op(Op::I64Const(-1));
+                for (tag, &bits) in variants.iter().enumerate() {
+                    self.op(Op::I64Const(tag as i64));
+                    self.value(value)?;
+                    if wide {
+                        self.op(Op::I64Const(bits as i64));
+                        self.op(Op::I64Ne);
+                    } else {
+                        self.convert(abi::conversion(kind));
+                        self.op(Op::I32Const(bits as i32));
+                        self.convert(abi::conversion(kind));
+                        self.op(Op::I32Ne);
+                    }
+                    self.op(Op::Select);
+                }
+                self.save(out);
             }
             Operation::Call {
                 out,

@@ -22,6 +22,10 @@ pub enum StorageLoweringError {
         index: u32,
     },
     InvalidRepresentation(&'static str),
+    Function {
+        name: String,
+        error: Box<StorageLoweringError>,
+    },
 }
 
 pub(crate) type StorageResult<T> = Result<T, StorageLoweringError>;
@@ -48,6 +52,7 @@ from_error!(lir::ScoopAbiClassificationError, AbiClassification);
 impl std::fmt::Display for StorageLoweringError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Function { name, error } => write!(formatter, "LIR lowering of {name}: {error}"),
             Self::MissingClass(class) => write!(
                 formatter,
                 "LIR object storage refers to missing class {class:?}"

@@ -74,7 +74,22 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
-    fn get(&mut self, range: Range<u32>) {
+    pub(super) fn slots(&self, value: Value) -> Option<Range<u32>> {
+        match value {
+            Value::Temp(id) => Some(self.temps[id].clone()),
+            Value::Param(i) => Some(self.parameters[i as usize].clone()),
+            Value::Local(id) => self.locals.get(id).cloned(),
+            _ => None,
+        }
+    }
+
+    pub(super) fn is_ref(&self, value: Value) -> bool {
+        self.slots(value).is_some_and(|range| {
+            !range.is_empty() && matches!(self.types[range.start as usize], MemberType::Ref(_))
+        })
+    }
+
+    pub(super) fn get(&mut self, range: Range<u32>) {
         for i in range {
             self.op(Op::LocalGet(i));
             if i >= self.parameter_count

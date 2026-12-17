@@ -125,6 +125,20 @@ pub(crate) fn is_niche_payload(ty: &mir::Type) -> bool {
     )
 }
 
+/// Only an Option-isomorphic sum with a non-null source payload can
+/// consume the null niche. Nested Options and MaybeUninit do not qualify.
+pub(crate) fn niche_payload(def: &mir::EnumDef) -> Option<(u32, &mir::Type)> {
+    let [a, b] = def.variants.as_slice() else {
+        return None;
+    };
+    let (index, field) = match (a.fields.as_slice(), b.fields.as_slice()) {
+        ([], [field]) => (1, field),
+        ([field], []) => (0, field),
+        _ => return None,
+    };
+    is_niche_payload(&field.ty).then_some((index, &field.ty))
+}
+
 fn niche_pointer_kind(ty: &mir::Type) -> lir::NullNicheKind {
     match ty {
         mir::Type::String | mir::Type::Class(_) | mir::Type::Function(_) | mir::Type::Any => {
@@ -180,36 +194,23 @@ pub(crate) fn compute_repr(
         compute_repr(context, module, reprs, visiting, nested_id)?;
     }
 
-    // This is a semantic whitelist, not merely an LLVM pointer-shape
-    // check: only managed refs and the three pointer families qualify.
-    if def.variants.len() == 2 {
-        let has_unit = def.variants.iter().any(|variant| variant.fields.is_empty());
-        let payload = def
-            .variants
-            .iter()
-            .enumerate()
-            .find(|(_, variant)| !variant.fields.is_empty());
-        if let (true, Some((payload_index, payload_variant))) = (has_unit, payload) {
-            if payload_variant.fields.len() == 1 && is_niche_payload(&payload_variant.fields[0].ty)
-            {
-                let kind = niche_pointer_kind(&payload_variant.fields[0].ty);
-                let scan = match kind {
-                    lir::NullNicheKind::Managed | lir::NullNicheKind::Interface => {
-                        lir::RefScan::References(vec![0])
-                    }
-                    lir::NullNicheKind::Code | lir::NullNicheKind::Raw => lir::RefScan::None,
-                };
-                reprs[index] = Some((
-                    lir::EnumRepr::Niche {
-                        kind,
-                        payload_variant: payload_index as u32,
-                    },
-                    scan,
-                ));
-                visiting.remove(&id);
-                return Ok(());
+    if let Some((payload_variant, ty)) = niche_payload(def) {
+        let kind = niche_pointer_kind(ty);
+        let scan = match kind {
+            lir::NullNicheKind::Managed | lir::NullNicheKind::Interface => {
+                lir::RefScan::References(vec![0])
             }
-        }
+            lir::NullNicheKind::Code | lir::NullNicheKind::Raw => lir::RefScan::None,
+        };
+        reprs[index] = Some((
+            lir::EnumRepr::Niche {
+                kind,
+                payload_variant,
+            },
+            scan,
+        ));
+        visiting.remove(&id);
+        return Ok(());
     }
 
     let lookup = |id: mir::EnumId| {
