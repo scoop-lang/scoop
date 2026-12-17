@@ -101,7 +101,7 @@ fn emits_cfg(expr: &smir::Expr) -> bool {
             operation.operand().is_some_and(|value| emits_cfg(value))
         }
         ExprKind::Context(operation) => operation.operands().any(emits_cfg),
-        ExprKind::DataBorrow(operation) => emits_cfg(&operation.operand),
+        ExprKind::DataBorrow(operation) => operation.operands().any(emits_cfg),
         ExprKind::Atomic(atomic) => atomic.operands().any(emits_cfg),
         ExprKind::TupleLiteral(values)
         | ExprKind::StructInit { args: values, .. }

@@ -39,7 +39,12 @@ pub fn visit_instruction_uses(
 ) {
     match instruction {
         Instruction::Wasm(operation) => match operation {
-            wasm::Operation::ForkTask { root: value, .. }
+            wasm::Operation::EndBorrow { object, state, .. } => {
+                visit(*object);
+                visit(*state);
+            }
+            wasm::Operation::BeginBorrow { object: value, .. }
+            | wasm::Operation::ForkTask { root: value, .. }
             | wasm::Operation::EnsureTask { current: value, .. }
             | wasm::Operation::OptionalField { object: value, .. }
             | wasm::Operation::Lookup { head: value, .. }
@@ -368,7 +373,9 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
     let out = match instruction {
         Instruction::Wasm(operation) => match operation {
             wasm::Operation::PrintTrace { .. } | wasm::Operation::ByteCopy { .. } => None,
-            wasm::Operation::ForkTask { out, .. }
+            wasm::Operation::EndBorrow { .. } => None,
+            wasm::Operation::BeginBorrow { out, .. }
+            | wasm::Operation::ForkTask { out, .. }
             | wasm::Operation::EnsureTask { out, .. }
             | wasm::Operation::OptionalField { out, .. }
             | wasm::Operation::Lookup { out, .. }

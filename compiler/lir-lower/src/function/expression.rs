@@ -187,6 +187,7 @@ where
                 self.lower_string_copy(operation, ty, site.as_deref())?
             }
             mir::ExprKind::StringByte(operation) => self.lower_string_byte(operation)?,
+            mir::ExprKind::DataBorrow(operation) => self.lower_data_borrow_operation(operation)?,
             _ => self.target_expression(expr)?,
         })
     }
@@ -199,7 +200,6 @@ impl FunctionLowerer<'_> {
             mir::ExprKind::MaybeUninit { wrapper, operation } => {
                 self.lower_maybe_uninit(*wrapper, operation, ty)?
             }
-            mir::ExprKind::DataBorrow(operation) => self.lower_data_borrow_operation(operation)?,
             mir::ExprKind::Context(operation) => self.lower_context_operation(operation, ty)?,
             mir::ExprKind::ReleaseFieldLoad { class, index } => {
                 self.lower_release_field(*class, *index, ty)?

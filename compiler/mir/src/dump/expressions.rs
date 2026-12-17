@@ -26,8 +26,10 @@ pub(super) fn dump_expr(
             }
         }
         ExprKind::DataBorrow(operation) => {
-            out.push_str(&format!("{pad}{}\n", operation.kind.name()));
-            dump_expr(module, locals, &operation.operand, indent + 1, out);
+            out.push_str(&format!("{pad}{}\n", operation.name()));
+            for op in operation.operands() {
+                dump_expr(module, locals, op, indent + 1, out);
+            }
         }
         ExprKind::FloatUnary {
             kind,

@@ -87,6 +87,8 @@ pub struct Interface {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Fragment {
+    ScratchGet,
+    ScratchSet,
     Host(HostImport),
     Bytes(Vec<u8>),
     Constant(ConstantRef),

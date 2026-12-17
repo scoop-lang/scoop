@@ -151,6 +151,20 @@ pub struct TargetDataLayout {
 }
 
 impl TargetDataLayout {
+    pub fn value_scalar(&self, ty: &crate::LirType) -> Option<ScalarLayout> {
+        let kind = match ty {
+            crate::LirType::I1 => crate::BackendScalarKind::I1,
+            crate::LirType::I8 => crate::BackendScalarKind::I8,
+            crate::LirType::I16 => crate::BackendScalarKind::I16,
+            crate::LirType::I32 => crate::BackendScalarKind::I32,
+            crate::LirType::F32 => crate::BackendScalarKind::F32,
+            crate::LirType::F64 => crate::BackendScalarKind::F64,
+            crate::LirType::I64 => crate::BackendScalarKind::I64,
+            _ => return None,
+        };
+        Some(self.scalar_layout(kind))
+    }
+
     pub const fn scalar_layout(&self, kind: BackendScalarKind) -> ScalarLayout {
         self.scalar_layouts[match kind {
             BackendScalarKind::I1 => 0,

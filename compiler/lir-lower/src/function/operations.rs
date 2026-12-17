@@ -11,6 +11,12 @@ pub(super) trait Operations<'a> {
         class: mir::ClassId,
         action: lir::ArrayAction<Self::ArrayId>,
     ) -> StorageResult<()>;
+    fn borrow(
+        &mut self,
+        source: mir::BorrowDataSource,
+        object: lir::Value,
+        action: data_borrow::BorrowAction,
+    );
     fn emit_byte_copy(&mut self, write: ByteWrite<Self::ArrayId>);
     fn emit_string_copy(
         &mut self,
@@ -94,6 +100,36 @@ impl<'a> Operations<'a> for FunctionLowerer<'a> {
     ) -> StorageResult<()> {
         self.native_array(class, action);
         Ok(())
+    }
+    fn borrow(
+        &mut self,
+        source: mir::BorrowDataSource,
+        object: lir::Value,
+        action: data_borrow::BorrowAction,
+    ) {
+        use data_borrow::BorrowAction as A;
+        let instruction = match action {
+            A::Begin(out) => lir::Instruction::PushPinFrame { out, object },
+            A::End(frame) => lir::Instruction::PopPinFrame { frame },
+            A::Pointer(out) => match source {
+                mir::BorrowDataSource::Array(class) => lir::Instruction::ArrayDataPointer {
+                    out,
+                    object,
+                    array_type: self.array_type_id(class),
+                },
+                mir::BorrowDataSource::String => lir::Instruction::StringDataPointer {
+                    out,
+                    object,
+                    byte_offset: self.target.context.string_layout().size,
+                },
+            },
+            A::Length(out) => lir::Instruction::BorrowDataLength {
+                out,
+                object,
+                byte_offset: self.target.context.object_header_layout().size,
+            },
+        };
+        self.push(instruction);
     }
     fn emit_byte_copy(&mut self, write: ByteWrite<Self::ArrayId>) {
         let ByteWrite {

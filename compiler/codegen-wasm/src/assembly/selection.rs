@@ -5,6 +5,7 @@ use dispatch::Dispatch;
 
 pub(super) struct Selected<'a> {
     pub globals: BTreeMap<StaticRef, (&'a StaticLayout, &'a StaticImage)>,
+    pub scratch: bool,
     pub dispatch: Dispatch,
     pub tag: Option<TypeRef>,
     pub task: Option<TypeRef>,
@@ -72,6 +73,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
             }
         }
     }
+    let mut scratch = false;
     let mut dispatch = Dispatch::default();
     let mut tag = None;
     let mut task = None;
@@ -103,6 +105,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         );
         for part in &member.code {
             match *part {
+                Fragment::ScratchGet | Fragment::ScratchSet => scratch = true,
                 Fragment::Bytes(_) => {}
                 Fragment::ContextKey(key) => {
                     keys.insert(key);
@@ -234,6 +237,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
     }
     dispatch.resolve_receivers(&functions)?;
     Ok(Selected {
+        scratch,
         globals,
         heap,
         functions,

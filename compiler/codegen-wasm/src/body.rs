@@ -1,9 +1,10 @@
 use super::*;
 use enc::{Encode, Instruction as Op};
-use lir::{Instruction as I, LirType as Ty, Value};
+use lir::{Instruction as I, Value};
 use std::ops::Range;
 
 mod arrays;
+mod borrow;
 mod context;
 mod control;
 mod floating;
@@ -272,6 +273,14 @@ impl<'a> Writer<'a> {
                 self.code.push(Fragment::StaticSet(id));
             }
             Operation::Finish { id, failed } => self.code.push(Fragment::Finish(id, failed)),
+            Operation::BeginBorrow { owner, object, out } => {
+                self.begin_borrow(owner, object, out)?
+            }
+            Operation::EndBorrow {
+                owner,
+                object,
+                state,
+            } => self.end_borrow(owner, object, state)?,
             Operation::AllocationOverflow => self.op(Op::Unreachable),
             Operation::Host {
                 out,

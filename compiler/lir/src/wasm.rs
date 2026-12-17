@@ -19,6 +19,8 @@ pub struct GcTargetProfile {
 
 pub use scoop_identity::WasmHostImport as HostImport;
 
+mod linear;
+pub use linear::*;
 pub type GcTarget = &'static GcTargetProfile;
 
 pub type HeapTypeId = Idx<HeapType>;
@@ -40,6 +42,7 @@ pub enum Component<H = HeapTypeId> {
 
 #[derive(Debug)]
 pub struct HeapType {
+    pub borrow: Option<BorrowLayout>,
     pub diagnostic_name: Option<String>,
     pub imported: bool,
     pub exact: PersistentExactTypeId,
@@ -159,6 +162,16 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    BeginBorrow {
+        owner: HeapTypeId,
+        object: Value,
+        out: TempId,
+    },
+    EndBorrow {
+        owner: HeapTypeId,
+        object: Value,
+        state: Value,
+    },
     AllocationOverflow,
     Host {
         out: Option<TempId>,

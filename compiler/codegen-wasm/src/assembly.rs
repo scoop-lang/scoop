@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8>, Error> {
     let entry = entry.into();
     let Selected {
+        scratch,
         globals: storages,
         heap,
         functions,
@@ -103,6 +104,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         &mut data,
     )?;
 
+    let scratch_global = globals.len();
     for &(definition, member) in functions.values() {
         let abi = &definition.callable.abi;
         let (params, results) = indices.signature(abi)?;
@@ -145,6 +147,8 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
                 | Fragment::Enter(id)
                 | Fragment::Finish(id, _)
                 | Fragment::Cycle(id) => statics.access(&mut body, *id, part)?,
+                Fragment::ScratchGet => body.instruction(&Op::GlobalGet(scratch_global)),
+                Fragment::ScratchSet => body.instruction(&Op::GlobalSet(scratch_global)),
                 Fragment::TaskLoad(_) => body.instruction(&Op::GlobalGet(task_global)),
                 Fragment::TaskStore(_) => body.instruction(&Op::GlobalSet(task_global)),
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
@@ -191,6 +195,17 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
 
     let (tables, elements) =
         dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
+    if scratch {
+        let base = u32::try_from(diagnostics.pages() << 16).map_err(|_| Error::IndexOverflow)?;
+        globals.global(
+            enc::GlobalType {
+                val_type: ValType::I32,
+                mutable: true,
+                shared: false,
+            },
+            &enc::ConstExpr::i32_const(base as i32),
+        );
+    }
     let mut memory = enc::MemorySection::new();
     memory.memory(enc::MemoryType {
         minimum: diagnostics.pages(),

@@ -233,12 +233,9 @@ fn expression_requirement(
             _ => None,
         },
         mir::ExprKind::StringConcat(_) => None,
-        mir::ExprKind::DataBorrow(operation) => match operation.kind {
-            mir::DataBorrowOperationKind::DataPointer(mir::BorrowDataSource::Array(class))
-            | mir::DataBorrowOperationKind::Length(mir::BorrowDataSource::Array(class)) => {
-                unavailable_array(roots, class)
-            }
-            _ => None,
+        mir::ExprKind::DataBorrow(operation) => match operation.source {
+            mir::BorrowDataSource::Array(class) => unavailable_array(roots, class),
+            mir::BorrowDataSource::String => None,
         },
         mir::ExprKind::Context(_) | mir::ExprKind::MaybeUninit { .. } => None,
         mir::ExprKind::ClassAlloc { class_id } => {

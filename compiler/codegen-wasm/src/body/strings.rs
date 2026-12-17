@@ -51,6 +51,7 @@ impl Writer<'_> {
         string: Value,
         idx: Value,
     ) -> Result<(), Error> {
+        self.sync_array(self.owner(string)?, string, Some(idx), false)?;
         let offset = self.byte_index(string, idx)?;
         self.read_byte(string, offset, 0)?;
         self.save(out);
@@ -69,7 +70,7 @@ impl Writer<'_> {
         self.value(value)?;
         self.code
             .push(Fragment::ArrayWrite(self.info.heap[owner].exact.into(), 0));
-        Ok(())
+        self.sync_array(owner, string, Some(idx), true)
     }
 
     pub(super) fn character(
@@ -260,9 +261,15 @@ impl Writer<'_> {
         start: Value,
         source: B<HeapTypeId>,
     ) -> Result<(), Error> {
-        if let B::Raw { pointer, length } = source {
-            return self.copy_from_linear(id, target, start, pointer, length);
-        }
+        self.sync_array(id, target, None, false)?;
+        let input = match source {
+            B::Raw { pointer, length } => {
+                self.copy_from_linear(id, target, start, pointer, length)?;
+                return self.sync_array(id, target, None, true);
+            }
+            B::Prefix { array, .. } | B::Range { array, .. } | B::String(array) => array,
+        };
+        self.sync_array(self.owner(input)?, input, None, false)?;
         self.heap_bytes(id, target)?;
         self.offset(start)?;
         match source {
@@ -295,7 +302,7 @@ impl Writer<'_> {
         }
         self.code
             .push(Fragment::ArrayCopy(self.info.heap[id].exact.into(), 0));
-        Ok(())
+        self.sync_array(id, target, None, true)
     }
 
     fn copy_from_linear(

@@ -109,6 +109,7 @@ impl Writer<'_> {
     ) -> Result<(), Error> {
         let (id, array) = dst;
         let (source, operand) = src;
+        self.sync_array(source, operand, None, false)?;
         for n in 0..self.column_count(id)? {
             self.column(id, array, n)?;
             if let Some(cursor) = offset {
@@ -199,6 +200,7 @@ impl Writer<'_> {
                 array,
                 index: at,
             } => {
+                self.sync_array(id, array, Some(at), false)?;
                 for n in 0..self.column_count(id)? {
                     self.column(id, array, n)?;
                     self.value(at)?;
@@ -213,11 +215,15 @@ impl Writer<'_> {
                 field,
                 value,
             } => {
+                if field.is_some() {
+                    self.sync_array(id, array, Some(at), false)?;
+                }
                 self.set(id, array, field.unwrap_or(0), value, |w| {
                     w.value(at)?;
                     w.op(Op::I32WrapI64);
                     Ok(())
                 })?;
+                self.sync_array(id, array, Some(at), true)?;
             }
             A::Clone {
                 out,

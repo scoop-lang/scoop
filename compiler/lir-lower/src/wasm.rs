@@ -57,6 +57,7 @@ pub fn prepare<'a>(
         projection.heap.entry(exact).or_insert_with(|| {
             info.heap.alloc(HeapType {
                 diagnostic_name: None,
+                borrow: None,
                 imported,
                 exact,
                 fields: vec![],
@@ -122,14 +123,31 @@ pub fn prepare<'a>(
             mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::String)
         ) {
             let owner = projection.heap_id(module, &mir::Type::String);
-            info.heap[owner].fields.push(Component::I64);
+            info.heap[owner]
+                .fields
+                .extend([Component::I64, Component::I32]);
+            info.heap[owner].borrow = Some(BorrowLayout {
+                element: LinearLayout::project(target.layout, &lir::LirType::I8)
+                    .map_err(StorageLoweringError::Shape)?
+                    .expect("byte element"),
+                mutable: false,
+            });
             info.heap[owner].columns = Some(vec![Column::Byte]);
-        } else if let Some((_, element)) = mir::array_type(module, &mir::Type::Class(id)) {
+        } else if let Some((kind, element)) = mir::array_type(module, &mir::Type::Class(id)) {
             let owner = projection.heap_id(module, &mir::Type::Class(id));
             let layout = &mut info.heap[owner];
             layout.fields.push(Component::I64);
-            layout.columns =
-                Some(columns(&nullable(projection.ty(module, element))).map_err(Invalid)?);
+            let ty = nullable(projection.ty(module, element));
+            layout.columns = Some(columns(&ty).map_err(Invalid)?);
+            if let Some(transfer) =
+                LinearLayout::project(target.layout, &ty).map_err(StorageLoweringError::Shape)?
+            {
+                layout.fields.push(Component::I32);
+                layout.borrow = Some(BorrowLayout {
+                    element: transfer,
+                    mutable: kind == mir::ArrayKind::Mutable,
+                });
+            }
         }
     }
     for (ty, layout) in info.heap.iter().filter(|(_, layout)| layout.imported) {
@@ -335,28 +353,8 @@ impl Projection {
     }
 
     pub fn geometry(&self, ty: &lir::LirType) -> StorageResult<lir::StorageGeometryV1> {
-        use lir::LirType as T;
-        let layout = match ty {
-            T::MachineScalar(_) => self.data.scalar_layout(lir::BackendScalarKind::I64),
-            T::Ptr(lir::PointerKind::Raw) => self.data.data_pointer.layout(),
-            T::Ptr(lir::PointerKind::Code) => self.data.code_pointer.layout(),
-            T::Aggregate(fields) => {
-                let mut cursor = lir::StorageLayoutCursorV1::new(
-                    self.data,
-                    lir::StoragePlacementPolicyV1::Ordinary,
-                )?;
-                for field in fields {
-                    cursor.push(self.geometry(field)?)?;
-                }
-                return Ok(cursor.finish()?);
-            }
-            _ => storage::scalar(self.data, ty)
-                .ok_or(Invalid("no linear storage for a managed reference"))?,
-        };
-        Ok(lir::StorageGeometryV1::new(
-            self.data,
-            layout.size_bytes(),
-            layout.alignment_bytes(),
-        )?)
+        Ok(LinearLayout::project(self.data, ty)?
+            .ok_or(Invalid("no linear storage for a managed reference"))?
+            .geometry)
     }
 }

@@ -137,35 +137,80 @@ impl<'a> Writer<'a> {
         offset: u32,
         write: bool,
     ) -> Result<(), Error> {
+        let shape = LinearLayout::project(self.info.target.layout, bytes.storage_type())
+            .map_err(|_| Error::IndexOverflow)?
+            .ok_or(Error::InvalidSignature("managed payload in linear memory"))?;
+        if let [field] = shape.fields.as_slice() {
+            return self.linear_field(*field, offset, write);
+        }
+        // The stack holds the address followed by all source components.
+        // Snapshot the whole value before a possibly overlapping write.
+        let base = self.scratch(MemberType::I32)?;
+        let values = if write {
+            let first = index(self.types.len())?;
+            for field in &shape.fields {
+                self.scratch(self.column_type(field.kind))?;
+            }
+            for i in (first..index(self.types.len())?).rev() {
+                self.op(Op::LocalSet(i));
+            }
+            Some(first)
+        } else {
+            None
+        };
+        self.op(Op::LocalSet(base));
+        for (i, &field) in shape.fields.iter().enumerate() {
+            self.op(Op::LocalGet(base));
+            if let Some(first) = values {
+                self.op(Op::LocalGet(first + index(i)?));
+            }
+            self.linear_field(field, offset, write)?;
+        }
+        Ok(())
+    }
+
+    fn column_type(&self, kind: Column) -> MemberType {
+        match kind {
+            Column::Byte | Column::Short => MemberType::I32,
+            Column::Value(c) => self.info.member_type(c),
+        }
+    }
+
+    pub(super) fn linear_field(
+        &mut self,
+        field: LinearField,
+        base: u32,
+        write: bool,
+    ) -> Result<(), Error> {
+        let offset = base.checked_add(field.offset).ok_or(Error::IndexOverflow)?;
+        use Column::{Byte, Short, Value as V};
+        use Component::{F32, F64, I32, I64, Ref};
         let arg = enc::MemArg {
             offset: offset.into(),
-            align: bytes
-                .layout()
-                .alignment()
-                .get()
-                .min(bytes.layout().size().get())
-                .ilog2(),
+            align: match field.kind {
+                Byte => 0,
+                Short => 1,
+                V(I32 | F32) => 2,
+                V(I64 | F64) => 3,
+                V(Ref(_)) => return Err(Error::InvalidSignature("linear reference access")),
+            },
             target: enc::MemArgTarget::Memory(0),
             ordering: None,
         };
-        self.op(match (bytes.storage_type(), write) {
-            (Ty::I1 | Ty::I8, false) => Op::I32Load8U(arg),
-            (Ty::I1 | Ty::I8, true) => Op::I32Store8(arg),
-            (Ty::I16, false) => Op::I32Load16U(arg),
-            (Ty::I16, true) => Op::I32Store16(arg),
-            (Ty::I32 | Ty::Ptr(Raw | Code), false) => Op::I32Load(arg),
-            (Ty::I32 | Ty::Ptr(Raw | Code), true) => Op::I32Store(arg),
-            (Ty::I64 | Ty::MachineScalar(_), false) => Op::I64Load(arg),
-            (Ty::I64 | Ty::MachineScalar(_), true) => Op::I64Store(arg),
-            (Ty::F32, false) => Op::F32Load(arg),
-            (Ty::F32, true) => Op::F32Store(arg),
-            (Ty::F64, false) => Op::F64Load(arg),
-            (Ty::F64, true) => Op::F64Store(arg),
-            _ => {
-                return Err(Error::InvalidBody(format!(
-                    "invalid linear payload {bytes:?}"
-                )));
-            }
+        self.op(match (field.kind, write) {
+            (Byte, false) => Op::I32Load8U(arg),
+            (Byte, true) => Op::I32Store8(arg),
+            (Short, false) => Op::I32Load16U(arg),
+            (Short, true) => Op::I32Store16(arg),
+            (V(I32), false) => Op::I32Load(arg),
+            (V(I32), true) => Op::I32Store(arg),
+            (V(I64), false) => Op::I64Load(arg),
+            (V(I64), true) => Op::I64Store(arg),
+            (V(F32), false) => Op::F32Load(arg),
+            (V(F32), true) => Op::F32Store(arg),
+            (V(F64), false) => Op::F64Load(arg),
+            (V(F64), true) => Op::F64Store(arg),
+            (V(Ref(_)), _) => unreachable!("checked scalar column"),
         });
         Ok(())
     }

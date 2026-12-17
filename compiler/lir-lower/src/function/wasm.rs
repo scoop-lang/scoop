@@ -152,6 +152,39 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         });
         Ok(())
     }
+    fn borrow(
+        &mut self,
+        source: mir::BorrowDataSource,
+        object: lir::Value,
+        action: data_borrow::BorrowAction,
+    ) {
+        use data_borrow::BorrowAction as A;
+        let owner = match source {
+            mir::BorrowDataSource::Array(class) => self.array_id(class),
+            mir::BorrowDataSource::String => self
+                .target
+                .projection
+                .heap_id(self.module, &mir::Type::String),
+        };
+        self.emit(match action {
+            A::Begin(out) => Operation::BeginBorrow { owner, object, out },
+            A::End(state) => Operation::EndBorrow {
+                owner,
+                object,
+                state,
+            },
+            A::Pointer(out) => Operation::StructGet {
+                out,
+                object,
+                field: Field { owner, index: 1 },
+            },
+            A::Length(out) => Operation::StructGet {
+                out,
+                object,
+                field: Field { owner, index: 0 },
+            },
+        });
+    }
     fn emit_byte_copy(&mut self, write: strings::ByteWrite<Self::ArrayId>) {
         self.emit(Operation::ByteCopy {
             source: write.source,

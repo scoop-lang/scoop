@@ -21,7 +21,11 @@ pub(crate) fn lir_size_align(
         | lir::LirType::I64
         | lir::LirType::F32
         | lir::LirType::F64 => {
-            let layout = scalar(context.target_profile().data_layout(), ty).expect("scalar layout");
+            let layout = context
+                .target_profile()
+                .data_layout()
+                .value_scalar(ty)
+                .expect("scalar layout");
             (layout.size_bytes(), layout.alignment_bytes())
         }
         lir::LirType::MachineScalar(_) => {
@@ -88,18 +92,4 @@ pub(super) fn lir_aggregate_shape(
     }
     let geometry = cursor.finish()?;
     Ok((offsets, geometry.size(), geometry.alignment().get()))
-}
-
-pub(crate) fn scalar(data: &lir::TargetDataLayout, ty: &lir::LirType) -> Option<lir::ScalarLayout> {
-    let kind = match ty {
-        lir::LirType::I1 => lir::BackendScalarKind::I1,
-        lir::LirType::I8 => lir::BackendScalarKind::I8,
-        lir::LirType::I16 => lir::BackendScalarKind::I16,
-        lir::LirType::I32 => lir::BackendScalarKind::I32,
-        lir::LirType::F32 => lir::BackendScalarKind::F32,
-        lir::LirType::F64 => lir::BackendScalarKind::F64,
-        lir::LirType::I64 => lir::BackendScalarKind::I64,
-        _ => return None,
-    };
-    Some(data.scalar_layout(kind))
 }

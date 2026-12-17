@@ -11,7 +11,7 @@ use crate::{
 mod layout;
 mod native;
 
-pub(crate) use layout::{lir_size_align, scalar};
+pub(crate) use layout::lir_size_align;
 pub(crate) use native::native_scan;
 
 #[cfg(test)]

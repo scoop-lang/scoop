@@ -111,6 +111,7 @@ fn run_counter(builder: &mut Builder, class: mir::ClassId, mut call: mir::Call) 
 
 mod arrays;
 mod atomics;
+mod borrow;
 mod context;
 mod exceptions;
 mod globals;
