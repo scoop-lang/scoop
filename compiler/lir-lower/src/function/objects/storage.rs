@@ -10,12 +10,17 @@ impl FunctionLowerer<'_> {
         ty: &mir::Type,
     ) -> StorageResult<lir::Value> {
         let storage = self.value_type(ty);
-        match crate::storage::bytes(self.context, storage, self.structs, self.enums)? {
+        match crate::storage::bytes(
+            self.target.context,
+            storage,
+            self.target.structs,
+            self.target.enums,
+        )? {
             lir::StorageLayout::ZeroSized(representation) => {
                 Ok(self.logical_zst_value(ty, representation))
             }
             lir::StorageLayout::NonZero(value) => {
-                let offset = self.class_layouts.field_offset(class, index, ty)?;
+                let offset = self.target.class_layouts.field_offset(class, index, ty)?;
                 let out = self.new_temp(value.storage_type().clone());
                 self.push(lir::Instruction::ReleaseFieldLoad { out, offset });
                 Ok(lir::Value::Temp(out))
@@ -29,7 +34,12 @@ impl FunctionLowerer<'_> {
         ty: &mir::Type,
     ) -> StorageResult<lir::Value> {
         let storage = self.value_type(ty);
-        match crate::storage::bytes(self.context, storage, self.structs, self.enums)? {
+        match crate::storage::bytes(
+            self.target.context,
+            storage,
+            self.target.structs,
+            self.target.enums,
+        )? {
             lir::StorageLayout::ZeroSized(representation) => {
                 Ok(self.logical_zst_value(ty, representation))
             }
@@ -48,7 +58,12 @@ impl FunctionLowerer<'_> {
         ty: &mir::Type,
     ) -> StorageResult<()> {
         let storage = self.value_type(ty);
-        match crate::storage::bytes(self.context, storage, self.structs, self.enums)? {
+        match crate::storage::bytes(
+            self.target.context,
+            storage,
+            self.target.structs,
+            self.target.enums,
+        )? {
             lir::StorageLayout::ZeroSized(_) => Ok(()),
             lir::StorageLayout::NonZero(storage) => {
                 self.store_at_offset(object, offset, value, storage.storage_type().clone());

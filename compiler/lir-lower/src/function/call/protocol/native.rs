@@ -111,7 +111,7 @@ impl FunctionLowerer<'_> {
                     "native-safe C ABI results must be GC-free"
                 );
                 let call = bind_typed_call(&mut self.call_targets.c_targets, destination, call);
-                if self.callable_body.release_owner().is_some() {
+                if self.target.callable_body.release_owner().is_some() {
                     lir::CallSite::ReleaseNativeLeaf(lir::ReleaseNativeLeafCallSite { call })
                 } else if mode == lir::CAbiCallMode::GcLeaf {
                     lir::CallSite::NativeGcLeaf(lir::NativeGcLeafCallSite { call })

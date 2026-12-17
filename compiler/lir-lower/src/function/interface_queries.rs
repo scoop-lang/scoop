@@ -54,7 +54,7 @@ impl FunctionLowerer<'_> {
                 local: query.initialized,
                 value: lir::Value::BoolConst(false),
             });
-            self.interface_queries.0.insert(source, query);
+            self.target.interface_queries.0.insert(source, query);
         }
         self.seal(lir::Terminator::Br(entry));
         Ok(prologue)
@@ -65,7 +65,7 @@ impl FunctionLowerer<'_> {
         operand: &mir::Expr,
         interface: mir::InterfaceId,
     ) -> StorageResult<lir::Value> {
-        let Some(query) = self.interface_queries.get(operand, interface) else {
+        let Some(query) = self.target.interface_queries.get(operand, interface) else {
             return self.find_interface_entry(operand, interface);
         };
         let find = self.new_block("interface.query");
@@ -101,7 +101,7 @@ impl FunctionLowerer<'_> {
         let object = self.reference_object(value, &operand.ty);
         let descriptor = self.load_at_offset(
             object,
-            self.context.object_type_descriptor_offset(),
+            self.target.context.object_type_descriptor_offset(),
             lir::METADATA_PTR,
         );
         self.emit_plain_call(

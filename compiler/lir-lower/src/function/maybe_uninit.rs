@@ -17,7 +17,12 @@ impl FunctionLowerer<'_> {
             }
         };
         let ty = self.value_type(result);
-        let storage = match storage::native(self.context, ty, self.structs, self.enums)? {
+        let storage = match storage::native(
+            self.target.context,
+            ty,
+            self.target.structs,
+            self.target.enums,
+        )? {
             lir::StorageLayout::NonZero(value) => lir::LocalStorage::NonZero(value),
             lir::StorageLayout::ZeroSized(representation) => {
                 lir::LocalStorage::LogicalZst(lir::LogicalZstValue::new(
@@ -26,9 +31,9 @@ impl FunctionLowerer<'_> {
                 ))
             }
         };
-        self.hidden_count += 1;
+        self.target.hidden_count += 1;
         let out = self.locals.alloc(lir::Local::new(
-            format!("$maybe.{}", self.hidden_count),
+            format!("$maybe.{}", self.target.hidden_count),
             storage,
         ));
         self.push(lir::Instruction::MaybeUninit {

@@ -1,6 +1,9 @@
 use super::*;
 
-impl<'a> FunctionLowerer<'a> {
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     /// Lower a fully typed MIR expression, appending its instructions to
     /// the current block and returning the value it evaluates to.
     pub(super) fn lower_expr(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
@@ -13,22 +16,6 @@ impl<'a> FunctionLowerer<'a> {
     fn lower_expr_inner(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
         let ty = &expr.ty;
         Ok(match &expr.kind {
-            mir::ExprKind::StringConcat(parts) => self.lower_string_concat(parts)?,
-            mir::ExprKind::StringCopy(operation, site) => {
-                self.lower_string_copy(operation, ty, site.as_deref())?
-            }
-            mir::ExprKind::StringByte(operation) => self.lower_string_byte(operation)?,
-            mir::ExprKind::MaybeUninit { wrapper, operation } => {
-                self.lower_maybe_uninit(*wrapper, operation, ty)?
-            }
-            mir::ExprKind::DataBorrow(operation) => self.lower_data_borrow_operation(operation)?,
-            mir::ExprKind::Context(operation) => self.lower_context_operation(operation, ty)?,
-            mir::ExprKind::ReleaseFieldLoad { class, index } => {
-                self.lower_release_field(*class, *index, ty)?
-            }
-            mir::ExprKind::StringConst(id) | mir::ExprKind::ArrayConst(id) => {
-                lir::Value::Global(self.global_map[id])
-            }
             mir::ExprKind::IntegerLiteral(value) => {
                 assert_eq!(
                     *ty,
@@ -64,9 +51,6 @@ impl<'a> FunctionLowerer<'a> {
             }
             mir::ExprKind::BoolLiteral(value) => lir::Value::BoolConst(*value),
             mir::ExprKind::UnitLiteral => self.unit_value(),
-            mir::ExprKind::CaughtException { state } => {
-                lir::Value::Local(self.exception_states[state].caught)
-            }
             mir::ExprKind::TupleLiteral(elements) => {
                 let mir::Type::Tuple(element_types) = ty else {
                     unreachable!("a tuple literal has a tuple type")
@@ -113,6 +97,95 @@ impl<'a> FunctionLowerer<'a> {
             // Exact class allocation. The allocator returns only after the
             // complete payload has been zeroed and registered for precise
             // scanning; typed initializer calls perform all field stores.
+            mir::ExprKind::Local(local) => self.local_value(*local),
+            mir::ExprKind::PtrFromNonZeroULong { .. }
+            | mir::ExprKind::NativeFunctionPointerCast { .. }
+            | mir::ExprKind::PtrToULong(_)
+            | mir::ExprKind::PtrCast { .. }
+            | mir::ExprKind::PtrLoad { .. }
+            | mir::ExprKind::PtrStore { .. }
+            | mir::ExprKind::PtrOffset { .. }
+            | mir::ExprKind::AddressOf { .. } => self.lower_pointer_expr(ty, &expr.kind)?,
+            mir::ExprKind::SizeOf(value_ty) => {
+                assert_eq!(
+                    *ty,
+                    mir::Type::Integer(mir::IntegerKind::UNSIGNED_64),
+                    "sizeOf produces canonical ULong",
+                );
+                let (size, _) = self.value_layout(value_ty)?;
+                lir::Value::IntegerConst(lir::LirIntegerConstant::Unsigned64(size))
+            }
+            mir::ExprKind::AlignOf(value_ty) => {
+                assert_eq!(
+                    *ty,
+                    mir::Type::Integer(mir::IntegerKind::UNSIGNED_64),
+                    "alignOf produces canonical ULong",
+                );
+                let (_, align) = self.value_layout(value_ty)?;
+                lir::Value::IntegerConst(lir::LirIntegerConstant::Unsigned64(align))
+            }
+            mir::ExprKind::Binary { op, lhs, rhs } => self.lower_binary(ty, op, lhs, rhs)?,
+            mir::ExprKind::Unary { op, operand } => self.lower_unary(ty, op, operand)?,
+            mir::ExprKind::IntegerUnary { operation, operand } => {
+                self.lower_integer_unary(ty, operation, operand)?
+            }
+            mir::ExprKind::IntegerBinary {
+                operation,
+                lhs,
+                rhs,
+            } => self.lower_integer_binary(ty, operation, lhs, rhs)?,
+            mir::ExprKind::SafeIntegerDivRem {
+                operation,
+                lhs,
+                rhs,
+            } => self.lower_safe_integer_div_rem(ty, operation, lhs, rhs)?,
+            mir::ExprKind::IntegerCompare {
+                operation,
+                lhs,
+                rhs,
+            } => self.lower_integer_compare(ty, operation, lhs, rhs)?,
+            mir::ExprKind::IntegerCompareTo {
+                operation,
+                lhs,
+                rhs,
+            } => self.lower_integer_compare_to(ty, operation, lhs, rhs)?,
+            mir::ExprKind::IntegerShift {
+                operation,
+                value,
+                count,
+            } => self.lower_integer_shift(ty, operation, value, count)?,
+            mir::ExprKind::IntegerConversion {
+                conversion,
+                operand,
+            } => self.lower_integer_conversion(ty, conversion, operand)?,
+            _ => self.target_expression(expr)?,
+        })
+    }
+}
+
+impl FunctionLowerer<'_> {
+    pub(super) fn native_expression(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
+        let ty = &expr.ty;
+        Ok(match &expr.kind {
+            mir::ExprKind::StringConcat(parts) => self.lower_string_concat(parts)?,
+            mir::ExprKind::StringCopy(operation, site) => {
+                self.lower_string_copy(operation, ty, site.as_deref())?
+            }
+            mir::ExprKind::StringByte(operation) => self.lower_string_byte(operation)?,
+            mir::ExprKind::MaybeUninit { wrapper, operation } => {
+                self.lower_maybe_uninit(*wrapper, operation, ty)?
+            }
+            mir::ExprKind::DataBorrow(operation) => self.lower_data_borrow_operation(operation)?,
+            mir::ExprKind::Context(operation) => self.lower_context_operation(operation, ty)?,
+            mir::ExprKind::ReleaseFieldLoad { class, index } => {
+                self.lower_release_field(*class, *index, ty)?
+            }
+            mir::ExprKind::StringConst(id) | mir::ExprKind::ArrayConst(id) => {
+                lir::Value::Global(self.target.global_map[id])
+            }
+            mir::ExprKind::CaughtException { state } => {
+                lir::Value::Local(self.target.exception_states[state].caught)
+            }
             mir::ExprKind::ClassAlloc { class_id } => self.lower_class_alloc(class_id)?,
             mir::ExprKind::ClosureAlloc { class, captures } => {
                 self.lower_closure_alloc(class, captures)?
@@ -150,44 +223,17 @@ impl<'a> FunctionLowerer<'a> {
             } => self.lower_array_clone(ty, source_type, target_type, operand)?,
             mir::ExprKind::AtomicNew(initial) => self.lower_atomic_new(ty, initial)?,
             mir::ExprKind::Atomic(atomic) => self.lower_atomic_operation(atomic, ty)?,
-            mir::ExprKind::Local(local) => self.local_value(*local),
             mir::ExprKind::GlobalRead(global) => self.lower_global_read(ty, *global),
             mir::ExprKind::InitializationUnitAddress(unit) => {
                 lir::Value::InitializationUnit(lir::InitializationUnitId::from_raw(unit.into_raw()))
             }
-            mir::ExprKind::PtrFromNonZeroULong { .. }
-            | mir::ExprKind::NativeFunctionPointerCast { .. }
-            | mir::ExprKind::PtrToULong(_)
-            | mir::ExprKind::PtrCast { .. }
-            | mir::ExprKind::PtrLoad { .. }
-            | mir::ExprKind::PtrStore { .. }
-            | mir::ExprKind::PtrOffset { .. }
-            | mir::ExprKind::AddressOf { .. } => self.lower_pointer_expr(ty, &expr.kind)?,
             mir::ExprKind::GlobalAddress { global, .. } => self.lower_global_address(*global),
-            mir::ExprKind::SizeOf(value_ty) => {
-                assert_eq!(
-                    *ty,
-                    mir::Type::Integer(mir::IntegerKind::UNSIGNED_64),
-                    "sizeOf produces canonical ULong",
-                );
-                let (size, _) = self.value_layout(value_ty)?;
-                lir::Value::IntegerConst(lir::LirIntegerConstant::Unsigned64(size))
-            }
-            mir::ExprKind::AlignOf(value_ty) => {
-                assert_eq!(
-                    *ty,
-                    mir::Type::Integer(mir::IntegerKind::UNSIGNED_64),
-                    "alignOf produces canonical ULong",
-                );
-                let (_, align) = self.value_layout(value_ty)?;
-                lir::Value::IntegerConst(lir::LirIntegerConstant::Unsigned64(align))
-            }
             mir::ExprKind::FunctionAddress { callback } => {
                 let out = self.new_temp(lir::CODE_PTR);
                 self.push(lir::Instruction::FunctionAddress {
                     out,
                     target: lir::FunctionAddressTarget::CallbackTrampoline(
-                        self.callback_map[callback],
+                        self.target.callback_map[callback],
                     ),
                 });
                 lir::Value::Temp(out)
@@ -330,7 +376,7 @@ impl<'a> FunctionLowerer<'a> {
                 let object = self.reference_object(value, &operand.ty);
                 let descriptor = self.load_at_offset(
                     object,
-                    self.context.object_type_descriptor_offset(),
+                    self.target.context.object_type_descriptor_offset(),
                     lir::METADATA_PTR,
                 );
                 match *operation {
@@ -348,9 +394,9 @@ impl<'a> FunctionLowerer<'a> {
                             mir::GuardedClass::Class(class) => {
                                 self.td_ref(&mir::Type::Class(class))
                             }
-                            mir::GuardedClass::Closure(class) => {
-                                lir::Value::TypeDescriptor(self.type_descriptors.for_closure(class))
-                            }
+                            mir::GuardedClass::Closure(class) => lir::Value::TypeDescriptor(
+                                self.target.type_descriptors.for_closure(class),
+                            ),
                         };
                         let out = self.new_temp(lir::LirType::I1);
                         self.push(lir::Instruction::BinOp {
@@ -366,7 +412,11 @@ impl<'a> FunctionLowerer<'a> {
             // `scoop_rt_is_instance(obj, td)` (runtime spec 2.3).
             mir::ExprKind::IsInstance { operand, check_ty } => {
                 if let mir::Type::Interface(interface) = **check_ty
-                    && self.interface_queries.get(operand, interface).is_some()
+                    && self
+                        .target
+                        .interface_queries
+                        .get(operand, interface)
+                        .is_some()
                 {
                     let entry = self.interface_entry(operand, interface)?;
                     self.interface_entry_condition(entry, false)
@@ -404,7 +454,7 @@ impl<'a> FunctionLowerer<'a> {
                 let out = self.new_temp(out_ty);
                 self.push(lir::Instruction::EnumWrap {
                     out,
-                    variant: variant_ref(self.enums, *variant),
+                    variant: variant_ref(self.target.enums, *variant),
                     fields,
                 });
                 lir::Value::Temp(out)
@@ -458,7 +508,7 @@ impl<'a> FunctionLowerer<'a> {
                     "a representation-independent variant test produces Boolean"
                 );
                 let operand = self.lower_expr(operand)?;
-                let variant = variant_ref(self.enums, *variant);
+                let variant = variant_ref(self.target.enums, *variant);
                 let out = self.new_temp(lir::LirType::I1);
                 self.push(lir::Instruction::VariantTest {
                     out,
@@ -469,10 +519,10 @@ impl<'a> FunctionLowerer<'a> {
             }
             mir::ExprKind::VariantPayloadProject { operand, field } => {
                 let operand = self.lower_expr(operand)?;
-                let field = variant_field_ref(self.enums, *field);
+                let field = variant_field_ref(self.target.enums, *field);
                 let out_ty = self.value_type(ty);
                 assert_eq!(
-                    self.enums.variant_field_type(field),
+                    self.target.enums.variant_field_type(field),
                     Some(out_ty.clone()),
                     "a representation-independent payload projection keeps its exact field type"
                 );
@@ -484,40 +534,7 @@ impl<'a> FunctionLowerer<'a> {
                 });
                 lir::Value::Temp(out)
             }
-            mir::ExprKind::Binary { op, lhs, rhs } => self.lower_binary(ty, op, lhs, rhs)?,
-            mir::ExprKind::Unary { op, operand } => self.lower_unary(ty, op, operand)?,
-            mir::ExprKind::IntegerUnary { operation, operand } => {
-                self.lower_integer_unary(ty, operation, operand)?
-            }
-            mir::ExprKind::IntegerBinary {
-                operation,
-                lhs,
-                rhs,
-            } => self.lower_integer_binary(ty, operation, lhs, rhs)?,
-            mir::ExprKind::SafeIntegerDivRem {
-                operation,
-                lhs,
-                rhs,
-            } => self.lower_safe_integer_div_rem(ty, operation, lhs, rhs)?,
-            mir::ExprKind::IntegerCompare {
-                operation,
-                lhs,
-                rhs,
-            } => self.lower_integer_compare(ty, operation, lhs, rhs)?,
-            mir::ExprKind::IntegerCompareTo {
-                operation,
-                lhs,
-                rhs,
-            } => self.lower_integer_compare_to(ty, operation, lhs, rhs)?,
-            mir::ExprKind::IntegerShift {
-                operation,
-                value,
-                count,
-            } => self.lower_integer_shift(ty, operation, value, count)?,
-            mir::ExprKind::IntegerConversion {
-                conversion,
-                operand,
-            } => self.lower_integer_conversion(ty, conversion, operand)?,
+            _ => unreachable!("shared expressions are consumed before target projection"),
         })
     }
 }

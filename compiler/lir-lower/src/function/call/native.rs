@@ -17,7 +17,7 @@ impl FunctionLowerer<'_> {
             .iter()
             .map(|arg| self.lower_expr(arg))
             .collect::<StorageResult<Vec<_>>>()?;
-        match self.extern_function_refs[&id] {
+        match self.target.extern_function_refs[&id] {
             LoweredExternFunctionRef::C(function) => {
                 self.lower_c_call(function, &parameter_types, &result, args, result_slot)
             }
@@ -25,7 +25,7 @@ impl FunctionLowerer<'_> {
                 let destination = NativeCallDestination::Borrowed(
                     lir::NativeBorrowedCallDestination::extern_function(function),
                 );
-                let signature = match &self.extern_functions[function.declaration()].kind {
+                let signature = match &self.target.extern_functions[function.declaration()].kind {
                     lir::ExternFunctionKind::Scoop { signature, .. } => signature.clone(),
                     lir::ExternFunctionKind::C { .. } => {
                         unreachable!("Scoop extern reference names a Scoop declaration")

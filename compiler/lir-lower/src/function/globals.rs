@@ -2,7 +2,7 @@ use super::*;
 
 impl FunctionLowerer<'_> {
     fn native_storage_protocol(&mut self, global: mir::GlobalId) -> lir::NativeStorageProtocol {
-        if self.gc_effect == mir::GcEffect::NoGc
+        if self.target.gc_effect == mir::GcEffect::NoGc
             && matches!(
                 self.module.globals[global].storage,
                 mir::GlobalStorage::Extern {
@@ -25,7 +25,7 @@ impl FunctionLowerer<'_> {
         ty: &mir::Type,
         source: mir::GlobalId,
     ) -> lir::Value {
-        match self.storage_globals[&source] {
+        match self.target.storage_globals[&source] {
             StorageGlobal::Local(global) => {
                 let out_ty = self.value_type(ty);
                 let out = self.new_temp(out_ty);
@@ -47,7 +47,7 @@ impl FunctionLowerer<'_> {
 
     pub(super) fn lower_global_address(&mut self, source: mir::GlobalId) -> lir::Value {
         let out = self.new_temp(lir::RAW_PTR);
-        match self.storage_globals[&source] {
+        match self.target.storage_globals[&source] {
             StorageGlobal::Local(global) => {
                 self.push(lir::Instruction::GlobalAddress { out, global });
             }
@@ -69,7 +69,7 @@ impl FunctionLowerer<'_> {
         expression: &mir::Expr,
     ) -> StorageResult<()> {
         let value = self.lower_expr(expression)?;
-        match self.storage_globals[&source] {
+        match self.target.storage_globals[&source] {
             StorageGlobal::Local(global) => {
                 self.push(lir::Instruction::GlobalStore { global, value });
             }

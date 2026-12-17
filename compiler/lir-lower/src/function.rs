@@ -17,6 +17,8 @@ mod interface_tables;
 mod interfaces;
 mod maybe_uninit;
 mod objects;
+mod operations;
+use operations::Operations;
 mod places;
 mod pointers;
 mod scalars;
@@ -231,18 +233,7 @@ pub(super) fn lower_function<'a>(
         );
     }
 
-    let mut blocks = Arena::new();
-    let mut block_map = HashMap::new();
-    for (mir_id, block) in function.body.blocks.iter() {
-        let lir_id = blocks.alloc(lir::BasicBlock {
-            name: block.name.clone(),
-            instructions: Default::default(),
-            terminator: lir::Terminator::Unreachable,
-            terminator_origin: mir::DebugOrigin::Generated,
-        });
-        block_map.insert(mir_id, lir_id);
-    }
-    let mut entry = block_map[&function.body.entry];
+    let (blocks, block_map, mut entry) = block_skeleton(function);
     let debug_variables: Vec<_> = function
         .body
         .locals
@@ -293,19 +284,7 @@ pub(super) fn lower_function<'a>(
             })
         })
         .collect();
-    let debug_signature = if matches!(function.debug_origin, mir::DebugOrigin::Generated) {
-        lir::DebugSignature::Generated
-    } else {
-        lir::DebugSignature::Source {
-            parameters: function
-                .params
-                .iter()
-                .map(|param| exact_type_record(module, &param.ty).id())
-                .collect(),
-            result: (function.return_ty != mir::Type::Unit)
-                .then(|| exact_type_record(module, &function.return_ty).id()),
-        }
-    };
+    let debug_signature = debug_signature(module, function);
     let loop_header_polls = function
         .body
         .loop_header_polls
@@ -314,41 +293,51 @@ pub(super) fn lower_function<'a>(
         .collect();
     let mut pending_safepoints = safepoints::PendingSafepointSites::default();
     let mut lowerer = FunctionLowerer {
+        target: Native {
+            debug_declarations,
+            context,
+            producer,
+            callable_body: &callable_body,
+            gc_effect: function.gc_effect,
+            known_receiver: known_receiver_class.map(|class| (function.params[0].local, class)),
+            interface_tables: interface_tables::TableCache::new(
+                optimization,
+                address_taken.clone(),
+            ),
+            interface_queries: interface_queries::QueryCache::default(),
+            loop_boxes: boxing::LoopBoxes::default(),
+            global_map,
+            storage_globals,
+            globals,
+            cstr_count: 0,
+            structs,
+            enums,
+            class_layouts,
+            array_types,
+            type_descriptors,
+            local_function_map,
+            function_signatures,
+            external_callables,
+            external_callable_map,
+            callback_map,
+            extern_functions,
+            extern_function_refs,
+            bridge_signatures,
+            signatures,
+            pending_safepoints: &mut pending_safepoints,
+            fresh_results,
+            argument_slots,
+            hidden_count: 0,
+            trap_blocks: HashMap::new(),
+            trap_messages: HashMap::new(),
+            exception_states: HashMap::new(),
+            checks: Default::default(),
+        },
         current_origin: mir::DebugOrigin::Generated,
         debug_variables,
-        debug_declarations,
-        context,
-        producer,
-        callable_body: &callable_body,
-        gc_effect: function.gc_effect,
         module,
         mir_locals: &function.body.locals,
-        known_receiver: known_receiver_class.map(|class| (function.params[0].local, class)),
-        interface_tables: interface_tables::TableCache::new(optimization, address_taken.clone()),
-        interface_queries: interface_queries::QueryCache::default(),
-        loop_boxes: boxing::LoopBoxes::default(),
-        global_map,
-        storage_globals,
-        globals,
-        cstr_count: 0,
-        structs,
-        enums,
-        class_layouts,
-        array_types,
-        type_descriptors,
-        local_function_map,
-        function_signatures,
-        external_callables,
-        external_callable_map,
-        callback_map,
-        extern_functions,
-        extern_function_refs,
-        bridge_signatures,
-        signatures,
-        pending_safepoints: &mut pending_safepoints,
         local_map,
-        fresh_results,
-        argument_slots,
         locals,
         temps,
         blocks,
@@ -356,13 +345,9 @@ pub(super) fn lower_function<'a>(
         block_map,
         current_unwind: None,
         block_count: 0,
-        hidden_count: 0,
         returns_void,
         call_targets: lir::CallTargets::default(),
-        trap_blocks: HashMap::new(),
-        trap_messages: HashMap::new(),
         current_sealed: false,
-        exception_states: HashMap::new(),
     };
     for (state, _) in function.body.exception_states.iter() {
         let slots = ExceptionSlots {
@@ -370,54 +355,18 @@ pub(super) fn lower_function<'a>(
             raw: lowerer.new_hidden_local(lir::RAW_PTR)?,
             caught: lowerer.new_hidden_local(lir::MANAGED_PTR)?,
         };
-        lowerer.exception_states.insert(state, slots);
+        lowerer.target.exception_states.insert(state, slots);
     }
     if optimization == lir::OptimizationMode::Release {
         entry = lowerer.prepare_interface_queries(function, &address_taken, entry)?;
         entry = lowerer.prepare_loop_boxes(function, &address_taken, entry)?;
     }
-    for (index, param) in function.params.iter().enumerate() {
-        if address_taken.contains(&param.local) {
-            let local = lowerer.local_slot(param.local);
-            lowerer.blocks[entry]
-                .instructions
-                .push(lir::Instruction::Store {
-                    local,
-                    value: lir::Value::Param(index as u32),
-                });
-        }
+    lowerer.copy_addressed_parameters(function, &address_taken, entry);
+    if optimization == lir::OptimizationMode::Release {
+        lowerer.target.checks =
+            interface_checks::Plan::new(module, &function.body, &address_taken, &mut lowerer)?;
     }
-    let mut interface_checks = if optimization == lir::OptimizationMode::Release {
-        interface_checks::Plan::new(module, &function.body, &address_taken, &mut lowerer)?
-    } else {
-        interface_checks::Plan::default()
-    };
-    for (mir_id, block) in function.body.blocks.iter() {
-        let lir_id = lowerer.block_map[&mir_id];
-        lowerer.enter(lir_id);
-        lowerer.current_origin = mir::DebugOrigin::Generated;
-        lowerer.interface_tables.enter_mir(
-            interface_checks
-                .incoming
-                .remove(&mir_id)
-                .unwrap_or_default(),
-        );
-        lowerer.current_unwind = block.unwind.map(|target| lowerer.block_map[&target]);
-        let interface_check = interface_checks.checks.get(&mir_id).copied();
-        lowerer.lower_statements(mir_id, &block.statements, interface_check)?;
-        if !lowerer.current_sealed {
-            lowerer.current_origin = block.terminator_origin.clone();
-            lowerer.lower_terminator(
-                &block.terminator,
-                loop_latches.and_then(|hints| hints.get(&mir_id)).copied(),
-                interface_check.and_then(|check| match check.location {
-                    interface_checks::Location::Terminator => Some(check.entry),
-                    interface_checks::Location::Statement(_) => None,
-                }),
-            )?;
-        }
-        assert!(lowerer.current_sealed, "every MIR block has a terminator");
-    }
+    lowerer.lower_blocks(function, loop_latches)?;
     Ok(LoweredFunction {
         function: lir::Function {
             debug_origin: function.debug_origin.clone(),
@@ -461,17 +410,34 @@ enum LocalSlot {
 /// control flow leaves it. `current_sealed` tracks whether the current
 /// block was already sealed (by a `return`, or by a trap call), so
 /// structured control flow does not seal it again with a branch.
-struct FunctionLowerer<'a> {
-    debug_declarations: &'a debug::Declarations,
+struct FunctionLowerer<'a, T = Native<'a>> {
+    target: T,
     debug_variables: Vec<lir::DebugBinding>,
     current_origin: mir::DebugOrigin,
+    module: &'a mir::Module,
+    /// Locals of the MIR function being lowered (for local storage and parameters).
+    mir_locals: &'a Arena<mir::Local>,
+    local_map: HashMap<mir::LocalId, LocalSlot>,
+    locals: Arena<lir::Local>,
+    temps: Arena<lir::Temp>,
+    blocks: Arena<lir::BasicBlock>,
+    current: lir::BlockId,
+    block_map: HashMap<mir::BlockId, lir::BlockId>,
+    current_unwind: Option<lir::BlockId>,
+    /// Counters for unique block / hidden-local names.
+    block_count: usize,
+    returns_void: bool,
+    call_targets: lir::CallTargets,
+    /// Whether the current block was already sealed.
+    current_sealed: bool,
+}
+
+struct Native<'a> {
+    debug_declarations: &'a debug::Declarations,
     context: &'a LoweringContext,
     producer: scoop_identity::ConeIdentity,
     callable_body: &'a lir::CallableBodyIdentity,
     gc_effect: mir::GcEffect,
-    module: &'a mir::Module,
-    /// Locals of the MIR function being lowered (for local storage and parameters).
-    mir_locals: &'a Arena<mir::Local>,
     /// An itable adapter belongs to one concrete receiver class.
     known_receiver: Option<(mir::LocalId, mir::ClassId)>,
     interface_tables: interface_tables::TableCache,
@@ -502,27 +468,15 @@ struct FunctionLowerer<'a> {
     bridge_signatures: &'a HashMap<lir::ExternFunctionId, lir::ScoopAbiSignature>,
     signatures: &'a abi::plans::Signatures,
     pending_safepoints: &'a mut safepoints::PendingSafepointSites,
-    local_map: HashMap<mir::LocalId, LocalSlot>,
     fresh_results: HashSet<lir::LocalId>,
     argument_slots: value_slots::ArgumentSlots,
-    locals: Arena<lir::Local>,
-    temps: Arena<lir::Temp>,
-    blocks: Arena<lir::BasicBlock>,
-    current: lir::BlockId,
-    block_map: HashMap<mir::BlockId, lir::BlockId>,
-    current_unwind: Option<lir::BlockId>,
-    /// Counters for unique block / hidden-local names.
-    block_count: usize,
     hidden_count: usize,
-    returns_void: bool,
-    call_targets: lir::CallTargets,
     /// The shared trap blocks of this function, one per message,
     /// created on first use.
     trap_blocks: HashMap<(String, mir::DebugOrigin), lir::BlockId>,
     trap_messages: HashMap<String, lir::GlobalId>,
-    /// Whether the current block was already sealed.
-    current_sealed: bool,
     exception_states: HashMap<mir::ExceptionStateId, ExceptionSlots>,
+    checks: interface_checks::Plan,
 }
 
 #[derive(Clone, Copy)]
@@ -534,15 +488,97 @@ struct ExceptionSlots {
 
 impl<'a> FunctionLowerer<'a> {
     fn array_type_id(&self, class: mir::ClassId) -> lir::ArrayTypeId {
-        self.array_types[&class]
+        self.target.array_types[&class]
     }
 
     fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)> {
-        let enum_shape =
-            |id: mir::EnumId| Ok(repr_shape(self.context, &self.enums[enum_def_id(id)].repr));
-        size_align(self.context, self.module, &enum_shape, ty)
+        let enum_shape = |id: mir::EnumId| {
+            Ok(repr_shape(
+                self.target.context,
+                &self.target.enums[enum_def_id(id)].repr,
+            ))
+        };
+        size_align(self.target.context, self.module, &enum_shape, ty)
     }
 
+    /// Make `block` the current (unsealed) block.
+    fn enter(&mut self, block: lir::BlockId) {
+        self.current = block;
+        self.current_sealed = false;
+        self.target.interface_tables.clear();
+    }
+
+    fn new_safepoint(&mut self, role: lir::SafepointSiteRole) -> lir::SafepointSiteRef {
+        self.target.pending_safepoints.allocate(role)
+    }
+
+    /// A fresh hidden slot carrying a short-circuit result across
+    /// basic blocks (LIR has no phi nodes; mem2reg removes it).
+    fn new_hidden_local(&mut self, ty: lir::LirType) -> StorageResult<lir::LocalId> {
+        self.target.hidden_count += 1;
+        let value = match storage::native(
+            self.target.context,
+            ty,
+            self.target.structs,
+            self.target.enums,
+        )? {
+            lir::StorageLayout::NonZero(value) => value,
+            lir::StorageLayout::ZeroSized(_) => {
+                unreachable!("hidden physical storage requires a nonzero ABI value")
+            }
+        };
+        Ok(self.locals.alloc(lir::Local::new(
+            format!("$sc.{}", self.target.hidden_count),
+            lir::LocalStorage::NonZero(value),
+        )))
+    }
+
+    /// The transient physical LIR shape of a MIR value type.
+    fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
+        lir_type(self.module, ty)
+    }
+}
+
+fn block_skeleton(
+    function: &mir::Function,
+) -> (
+    Arena<lir::BasicBlock>,
+    HashMap<mir::BlockId, lir::BlockId>,
+    lir::BlockId,
+) {
+    let mut blocks = Arena::new();
+    let mut block_map = HashMap::new();
+    for (mir_id, block) in function.body.blocks.iter() {
+        let lir_id = blocks.alloc(lir::BasicBlock {
+            name: block.name.clone(),
+            instructions: Default::default(),
+            terminator: lir::Terminator::Unreachable,
+            terminator_origin: mir::DebugOrigin::Generated,
+        });
+        block_map.insert(mir_id, lir_id);
+    }
+    let entry = block_map[&function.body.entry];
+
+    (blocks, block_map, entry)
+}
+
+fn debug_signature(module: &mir::Module, function: &mir::Function) -> lir::DebugSignature {
+    if matches!(function.debug_origin, mir::DebugOrigin::Generated) {
+        lir::DebugSignature::Generated
+    } else {
+        lir::DebugSignature::Source {
+            parameters: function
+                .params
+                .iter()
+                .map(|param| exact_type_record(module, &param.ty).id())
+                .collect(),
+            result: (function.return_ty != mir::Type::Unit)
+                .then(|| exact_type_record(module, &function.return_ty).id()),
+        }
+    }
+}
+
+impl<T> FunctionLowerer<'_, T> {
     fn new_block(&mut self, base: &str) -> lir::BlockId {
         self.block_count += 1;
         self.blocks.alloc(lir::BasicBlock {
@@ -558,13 +594,6 @@ impl<'a> FunctionLowerer<'a> {
         self.blocks[self.current].terminator = terminator;
         self.blocks[self.current].terminator_origin = self.current_origin.clone();
         self.current_sealed = true;
-    }
-
-    /// Make `block` the current (unsealed) block.
-    fn enter(&mut self, block: lir::BlockId) {
-        self.current = block;
-        self.current_sealed = false;
-        self.interface_tables.clear();
     }
 
     fn store_value(&mut self, binding: mir::LocalId, value: lir::Value) {
@@ -590,26 +619,6 @@ impl<'a> FunctionLowerer<'a> {
         self.temps.alloc(lir::Temp { ty })
     }
 
-    fn new_safepoint(&mut self, role: lir::SafepointSiteRole) -> lir::SafepointSiteRef {
-        self.pending_safepoints.allocate(role)
-    }
-
-    /// A fresh hidden slot carrying a short-circuit result across
-    /// basic blocks (LIR has no phi nodes; mem2reg removes it).
-    fn new_hidden_local(&mut self, ty: lir::LirType) -> StorageResult<lir::LocalId> {
-        self.hidden_count += 1;
-        let value = match storage::native(self.context, ty, self.structs, self.enums)? {
-            lir::StorageLayout::NonZero(value) => value,
-            lir::StorageLayout::ZeroSized(_) => {
-                unreachable!("hidden physical storage requires a nonzero ABI value")
-            }
-        };
-        Ok(self.locals.alloc(lir::Local::new(
-            format!("$sc.{}", self.hidden_count),
-            lir::LocalStorage::NonZero(value),
-        )))
-    }
-
     /// The value of a MIR local: a stack slot load, or the SSA
     /// parameter itself.
     fn local_value(&self, local: mir::LocalId) -> lir::Value {
@@ -631,8 +640,22 @@ impl<'a> FunctionLowerer<'a> {
         }
     }
 
-    /// The transient physical LIR shape of a MIR value type.
-    fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
-        lir_type(self.module, ty)
+    fn copy_addressed_parameters(
+        &mut self,
+        function: &mir::Function,
+        address_taken: &HashSet<mir::LocalId>,
+        entry: lir::BlockId,
+    ) {
+        for (index, param) in function.params.iter().enumerate() {
+            if address_taken.contains(&param.local) {
+                let local = self.local_slot(param.local);
+                self.blocks[entry]
+                    .instructions
+                    .push(lir::Instruction::Store {
+                        local,
+                        value: lir::Value::Param(index as u32),
+                    });
+            }
+        }
     }
 }

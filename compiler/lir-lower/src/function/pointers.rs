@@ -2,7 +2,10 @@ use super::*;
 
 mod storage;
 
-impl FunctionLowerer<'_> {
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     pub(super) fn lower_pointer_expr(
         &mut self,
         ty: &mir::Type,

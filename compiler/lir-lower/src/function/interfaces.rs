@@ -20,7 +20,7 @@ impl FunctionLowerer<'_> {
             mir::Type::Interface(id) => Some(*id),
             mir::Type::Enum(id, _)
                 if matches!(
-                    self.enums[enum_def_id(*id)].repr,
+                    self.target.enums[enum_def_id(*id)].repr,
                     lir::EnumRepr::Niche {
                         kind: lir::NullNicheKind::Interface,
                         ..
@@ -65,10 +65,11 @@ impl FunctionLowerer<'_> {
             (mir::ExprKind::ClassAlloc { class_id }, _) => Some(*class_id),
             (mir::ExprKind::Local(local), _)
                 if self
+                    .target
                     .known_receiver
                     .is_some_and(|(receiver, _)| receiver == *local) =>
             {
-                self.known_receiver.map(|(_, class)| class)
+                self.target.known_receiver.map(|(_, class)| class)
             }
             (_, mir::Type::Class(id))
                 if self.module.classes[*id].modifier == mir::ClassModifier::Final =>
@@ -79,6 +80,7 @@ impl FunctionLowerer<'_> {
         };
         let projection = match operand.ty {
             mir::Type::Interface(child) => self
+                .target
                 .type_descriptors
                 .interface_layouts
                 .projection(child, interface),
@@ -89,19 +91,23 @@ impl FunctionLowerer<'_> {
         } else if let Some(offset) = projection {
             let table = self.interface_component(value, 1);
             self.project_interface_table(table, offset)
-        } else if let Some(table) = self.interface_tables.get(operand, interface) {
+        } else if let Some(table) = self.target.interface_tables.get(operand, interface) {
             match table {
                 interface_tables::CachedTable::Slots(table) => table,
                 interface_tables::CachedTable::CheckedEntry(entry) => {
                     let table = self.load_at_offset(lir::Value::Local(entry), 8, lir::METADATA_PTR);
                     let table = lir::Value::Temp(table);
-                    self.interface_tables.insert(operand, interface, table);
+                    self.target
+                        .interface_tables
+                        .insert(operand, interface, table);
                     table
                 }
             }
         } else {
             let table = self.interface_table(object, interface, known_class)?;
-            self.interface_tables.insert(operand, interface, table);
+            self.target
+                .interface_tables
+                .insert(operand, interface, table);
             table
         };
         Ok(self.make_aggregate(ty, vec![object, table]))
@@ -134,14 +140,14 @@ impl FunctionLowerer<'_> {
             return Ok(lir::Value::NullPointer(lir::PointerKind::Metadata));
         }
         if let Some(class) = known_class {
-            let index = self.type_descriptors.interface_table_index(
+            let index = self.target.type_descriptors.interface_table_index(
                 class,
                 exact_type_record(self.module, &mir::Type::Interface(interface)).id(),
             );
             let descriptor = self.td_ref(&self.module.classes[class].physical_type(class));
             let directory = self.load_at_offset(
                 descriptor,
-                self.context.type_descriptor_itables_offset(),
+                self.target.context.type_descriptor_itables_offset(),
                 lir::METADATA_PTR,
             );
             let table = self.load_at_offset(
@@ -153,7 +159,7 @@ impl FunctionLowerer<'_> {
         }
         let descriptor = self.load_at_offset(
             object,
-            self.context.object_type_descriptor_offset(),
+            self.target.context.object_type_descriptor_offset(),
             lir::METADATA_PTR,
         );
         self.emit_plain_call(

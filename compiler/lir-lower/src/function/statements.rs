@@ -3,37 +3,7 @@
 use super::*;
 
 impl<'a> FunctionLowerer<'a> {
-    pub(super) fn lower_statements(
-        &mut self,
-        block: mir::BlockId,
-        statements: &'a [mir::Statement],
-        interface_check: Option<interface_checks::PlannedCheck>,
-    ) -> StorageResult<()> {
-        for (index, statement) in statements.iter().enumerate() {
-            if self.current_sealed {
-                break;
-            }
-            let check = interface_check.and_then(|check| match check.location {
-                interface_checks::Location::Statement(at) if at == index => Some(check.entry),
-                _ => None,
-            });
-            let previous =
-                std::mem::replace(&mut self.current_origin, statement.debug_origin.clone());
-            self.argument_slots.site = Some((block, index));
-            let lowered = self.lower_statement(statement, check);
-            self.argument_slots.site = None;
-            self.current_origin = previous;
-            lowered?;
-            self.interface_tables.written(statement);
-        }
-        Ok(())
-    }
-
-    fn lower_statement(
-        &mut self,
-        statement: &'a mir::Statement,
-        interface_check: Option<lir::LocalId>,
-    ) -> StorageResult<()> {
+    pub(super) fn native_statement(&mut self, statement: &'a mir::Statement) -> StorageResult<()> {
         match &statement.kind {
             mir::StatementKind::ProfileCounter(marker) => {
                 if self.module.meta.profiling.instrumentation
@@ -48,38 +18,9 @@ impl<'a> FunctionLowerer<'a> {
                     ));
                 }
             }
-            mir::StatementKind::Expr(expr) => {
-                self.lower_expr(expr)?;
-            }
             mir::StatementKind::PublishReleaseReady { receiver, .. } => {
                 let object = self.lower_expr(receiver)?;
                 self.push(lir::Instruction::PublishReleaseReady { object });
-            }
-            mir::StatementKind::Call(effect) => match effect {
-                mir::CallEffect::Unit(call) => {
-                    let _ = self.lower_call(call, &mir::Type::Unit, None)?;
-                }
-                mir::CallEffect::Value { destination, call } => {
-                    let ty = self.mir_locals[*destination].ty.clone();
-                    let result_slot = match self.local_map[destination] {
-                        LocalSlot::Slot(local) if self.fresh_results.contains(&local) => {
-                            Some(local)
-                        }
-                        _ => None,
-                    };
-                    let value = self.lower_call(call, &ty, result_slot)?;
-                    self.store_value(*destination, value);
-                }
-            },
-            // Initialization and assignment are both stores into the
-            // local's stack slot.
-            mir::StatementKind::ValDecl { local, init: value }
-            | mir::StatementKind::Assign { local, value } => {
-                let value = match interface_check {
-                    Some(slot) => self.checked_condition(value, slot)?,
-                    None => self.lower_expr(value)?,
-                };
-                self.store_value(*local, value);
             }
             mir::StatementKind::GlobalAssign { global, value } => {
                 self.lower_global_assign(*global, value)?;
@@ -118,6 +59,7 @@ impl<'a> FunctionLowerer<'a> {
                 };
                 let field_ty = &value.ty;
                 let offset = self
+                    .target
                     .class_layouts
                     .field_offset(*class_id, *index, field_ty)?;
                 let object = self.lower_expr(object)?;
@@ -148,6 +90,7 @@ impl<'a> FunctionLowerer<'a> {
                     });
                 }
                 let offset = self
+                    .target
                     .class_layouts
                     .field_offset(*class_id, *index, &value.ty)?;
                 let object = self.lower_expr(object)?;
@@ -161,6 +104,7 @@ impl<'a> FunctionLowerer<'a> {
                 });
             }
             mir::StatementKind::Eh(eh) => self.lower_eh_statement(eh)?,
+            _ => unreachable!("shared statement reached native projection"),
         }
         Ok(())
     }
@@ -168,7 +112,7 @@ impl<'a> FunctionLowerer<'a> {
     fn lower_eh_statement(&mut self, statement: &mir::EhStatement) -> StorageResult<()> {
         match statement {
             mir::EhStatement::LandingPad { cleanup, state } => {
-                let slots = self.exception_states[state];
+                let slots = self.target.exception_states[state];
                 let record = self.new_temp(lir::LirType::ExceptionRecord);
                 let raw = self.new_temp(lir::RAW_PTR);
                 if *cleanup {
@@ -186,7 +130,7 @@ impl<'a> FunctionLowerer<'a> {
                 });
             }
             mir::EhStatement::BeginCatch { state } => {
-                let slots = self.exception_states[state];
+                let slots = self.target.exception_states[state];
                 let exception = self.new_temp(lir::MANAGED_PTR);
                 self.push(lir::Instruction::BeginCatch {
                     out: exception,
@@ -202,8 +146,8 @@ impl<'a> FunctionLowerer<'a> {
                 source,
                 destination,
             } => {
-                let source = self.exception_states[source];
-                let destination = self.exception_states[destination];
+                let source = self.target.exception_states[source];
+                let destination = self.target.exception_states[destination];
                 for (source, destination) in [
                     (source.record, destination.record),
                     (source.raw, destination.raw),
@@ -218,77 +162,8 @@ impl<'a> FunctionLowerer<'a> {
         Ok(())
     }
 
-    pub(super) fn lower_terminator(
-        &mut self,
-        terminator: &mir::Terminator,
-        loop_unroll: Option<scoop_profile::LoopUnroll>,
-        interface_check: Option<lir::LocalId>,
-    ) -> StorageResult<()> {
+    pub(super) fn native_terminator(&mut self, terminator: &mir::Terminator) -> StorageResult<()> {
         match terminator {
-            mir::Terminator::Goto(target) => {
-                self.seal(lir::Terminator::Br(self.block_map[target]));
-            }
-            mir::Terminator::Branch {
-                weights,
-                cond,
-                then_block,
-                else_block,
-                ..
-            } => {
-                let mut targets = [self.block_map[then_block], self.block_map[else_block]];
-                let mut weights = *weights;
-                let cond = match (interface_check, &cond.kind, weights.as_mut()) {
-                    (Some(slot), _, _) => self.checked_condition(cond, slot)?,
-                    (
-                        None,
-                        mir::ExprKind::Unary {
-                            op: mir::UnOp::BoolNot,
-                            operand,
-                        },
-                        Some(weights),
-                    ) => {
-                        targets.swap(0, 1);
-                        weights.swap(0, 1);
-                        self.lower_expr(operand)?
-                    }
-                    _ => self.lower_expr(cond)?,
-                };
-                self.seal(lir::Terminator::CondBr {
-                    loop_unroll,
-                    weights,
-                    cond,
-                    then_block: targets[0],
-                    else_block: targets[1],
-                });
-            }
-            mir::Terminator::Switch {
-                weights,
-                value,
-                cases,
-                otherwise,
-                ..
-            } => {
-                let value = self.lower_expr(value)?;
-                self.seal(lir::Terminator::Switch {
-                    value,
-                    weights: weights.clone(),
-                    cases: cases
-                        .iter()
-                        .map(|(bits, id)| (*bits, self.block_map[id]))
-                        .collect(),
-                    otherwise: self.block_map[otherwise],
-                });
-            }
-            mir::Terminator::Return { value } => {
-                let value = match (&value.kind, self.returns_void) {
-                    (mir::ExprKind::UnitLiteral, true) => None,
-                    _ => {
-                        let value = self.lower_expr(value)?;
-                        (!self.returns_void).then_some(value)
-                    }
-                };
-                self.seal(lir::Terminator::Return { value });
-            }
             mir::Terminator::Throw { exception, unwind } => {
                 let value = self.lower_expr(exception)?;
                 let value = self.reference_object(value, &exception.ty);
@@ -339,14 +214,130 @@ impl<'a> FunctionLowerer<'a> {
             },
             mir::Terminator::Resume { state } => {
                 self.seal(lir::Terminator::Resume {
-                    exception: lir::Value::Local(self.exception_states[state].record),
+                    exception: lir::Value::Local(self.target.exception_states[state].record),
                 });
             }
             mir::Terminator::Trap { message } => {
                 let trap = self.trap_block(message)?;
                 self.seal(lir::Terminator::Br(trap));
             }
+            _ => unreachable!("shared edge reached native projection"),
+        }
+        Ok(())
+    }
+}
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
+    pub(super) fn lower_statement(
+        &mut self,
+        statement: &'a mir::Statement,
+        interface_check: Option<lir::Value>,
+    ) -> StorageResult<()> {
+        match &statement.kind {
+            mir::StatementKind::Expr(expr) => {
+                self.lower_expr(expr)?;
+            }
+            mir::StatementKind::Call(effect) => match effect {
+                mir::CallEffect::Unit(call) => {
+                    let _ = self.call_value(call, &mir::Type::Unit, None)?;
+                }
+                mir::CallEffect::Value { destination, call } => {
+                    let ty = self.mir_locals[*destination].ty.clone();
+                    let value = self.call_value(call, &ty, Some(*destination))?;
+                    self.store_value(*destination, value);
+                }
+            },
+            // Initialization and assignment are both stores into the
+            // local's stack slot.
+            mir::StatementKind::ValDecl { local, init: value }
+            | mir::StatementKind::Assign { local, value } => {
+                let value = match interface_check {
+                    Some(condition) => condition,
+                    None => self.lower_expr(value)?,
+                };
+                self.store_value(*local, value);
+            }
+            _ => self.target_statement(statement)?,
+        }
+        Ok(())
+    }
+
+    pub(super) fn lower_terminator(
+        &mut self,
+        terminator: &mir::Terminator,
+        loop_unroll: Option<scoop_profile::LoopUnroll>,
+        interface_check: Option<lir::Value>,
+    ) -> StorageResult<()> {
+        match terminator {
+            mir::Terminator::Goto(target) => {
+                self.seal(lir::Terminator::Br(self.block_map[target]));
+            }
+            mir::Terminator::Branch {
+                weights,
+                cond,
+                then_block,
+                else_block,
+                ..
+            } => {
+                let mut targets = [self.block_map[then_block], self.block_map[else_block]];
+                let mut weights = *weights;
+                let cond = match (interface_check, &cond.kind, weights.as_mut()) {
+                    (Some(condition), _, _) => condition,
+                    (
+                        None,
+                        mir::ExprKind::Unary {
+                            op: mir::UnOp::BoolNot,
+                            operand,
+                        },
+                        Some(weights),
+                    ) => {
+                        targets.swap(0, 1);
+                        weights.swap(0, 1);
+                        self.lower_expr(operand)?
+                    }
+                    _ => self.lower_expr(cond)?,
+                };
+                self.seal(lir::Terminator::CondBr {
+                    loop_unroll,
+                    weights,
+                    cond,
+                    then_block: targets[0],
+                    else_block: targets[1],
+                });
+            }
+            mir::Terminator::Switch {
+                weights,
+                value,
+                cases,
+                otherwise,
+                ..
+            } => {
+                let value = self.lower_expr(value)?;
+                self.seal(lir::Terminator::Switch {
+                    value,
+                    weights: weights.clone(),
+                    cases: cases
+                        .iter()
+                        .map(|(bits, id)| (*bits, self.block_map[id]))
+                        .collect(),
+                    otherwise: self.block_map[otherwise],
+                });
+            }
+            mir::Terminator::Return { value } => {
+                let value = match (&value.kind, self.returns_void) {
+                    (mir::ExprKind::UnitLiteral, true) => None,
+                    _ => {
+                        let value = self.lower_expr(value)?;
+                        (!self.returns_void).then_some(value)
+                    }
+                };
+                self.seal(lir::Terminator::Return { value });
+            }
             mir::Terminator::Unreachable => self.seal(lir::Terminator::Unreachable),
+            _ => self.target_terminator(terminator)?,
         }
         Ok(())
     }

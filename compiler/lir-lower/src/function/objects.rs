@@ -15,9 +15,9 @@ impl FunctionLowerer<'_> {
             .ok_or(StorageLoweringError::MissingClass(*class_id))?
             .representation
         {
-            mir::ClassRepresentation::Declared(_) => self.class_layouts.get(*class_id)?.size,
+            mir::ClassRepresentation::Declared(_) => self.target.class_layouts.get(*class_id)?.size,
             mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::Throwable) => {
-                lir::throwable_instance_shape(self.context.target_profile())?.minimum_size()
+                lir::throwable_instance_shape(self.target.context.target_profile())?.minimum_size()
             }
             mir::ClassRepresentation::Intrinsic(_) => {
                 return Err(StorageLoweringError::InvalidRepresentation(
@@ -33,7 +33,7 @@ impl FunctionLowerer<'_> {
                 lir::Value::MachineScalar(lir::MachineScalarValue::ByteSize(size)),
             ],
         )?;
-        if self.class_layouts.needs_stable_address(*class_id) {
+        if self.target.class_layouts.needs_stable_address(*class_id) {
             self.emit_plain_call(
                 LoweredCallDestination::no_gc_runtime(lir::NoGcRuntimeFunction::StabilizeFrame),
                 vec![object],
@@ -49,13 +49,13 @@ impl FunctionLowerer<'_> {
     ) -> StorageResult<lir::Value> {
         let def = &self.module.closure_classes[*class];
         let (capture_offsets, size, _, _) =
-            closure_shape(self.context, self.module, self.enums, def)?;
+            closure_shape(self.target.context, self.module, self.target.enums, def)?;
         assert_eq!(
             captures.len(),
             def.captures.len(),
             "ClosureAlloc initializes every capture field"
         );
-        let td = lir::Value::TypeDescriptor(self.type_descriptors.for_closure(*class));
+        let td = lir::Value::TypeDescriptor(self.target.type_descriptors.for_closure(*class));
         let object = self.emit_plain_call(
             LoweredCallDestination::managed_runtime(lir::ManagedRuntimeFunction::Alloc),
             vec![
@@ -67,9 +67,11 @@ impl FunctionLowerer<'_> {
         let invoke = self.new_temp(lir::CODE_PTR);
         self.push(lir::Instruction::FunctionAddress {
             out: invoke,
-            target: lir::FunctionAddressTarget::Local(self.local_function_map[&invoke_function]),
+            target: lir::FunctionAddressTarget::Local(
+                self.target.local_function_map[&invoke_function],
+            ),
         });
-        let (invoke_offset, _) = self.context.closure_prefix();
+        let (invoke_offset, _) = self.target.context.closure_prefix();
         self.store_at_offset(
             object,
             invoke_offset,
@@ -117,7 +119,8 @@ impl FunctionLowerer<'_> {
             ty, capture_ty,
             "a closure capture read has its declared storage type"
         );
-        let (capture_offsets, _, _, _) = closure_shape(self.context, self.module, self.enums, def)?;
+        let (capture_offsets, _, _, _) =
+            closure_shape(self.target.context, self.module, self.target.enums, def)?;
         let closure = self.lower_expr(closure)?;
         let value = self.load_heap_value(closure, capture_offsets[*index as usize], ty)?;
         if let lir::Value::Temp(temporary) = value
@@ -128,7 +131,7 @@ impl FunctionLowerer<'_> {
                 .closure_environments
                 .iter()
                 .find(|environment| environment.class() == *class)
-            && let Some(declaration) = self.debug_declarations.get(
+            && let Some(declaration) = self.target.debug_declarations.get(
                 &environment.identity().fields()[*index as usize]
                     .value_record()
                     .id(),
@@ -139,7 +142,7 @@ impl FunctionLowerer<'_> {
                 location: location.clone(),
                 ty: exact_type_record(self.module, ty).id(),
                 storage: lir::DebugStorage::Temporary(temporary),
-                managed: ref_scan(self.context, self.module, self.enums, ty, 0)?
+                managed: ref_scan(self.target.context, self.module, self.target.enums, ty, 0)?
                     .contains_reference(),
                 parameter: None,
             });
@@ -156,11 +159,14 @@ impl FunctionLowerer<'_> {
         let receiver_ty = receiver.ty.clone();
         let receiver = self.lower_expr(receiver)?;
         if let mir::Type::Class(class_id) = receiver_ty {
-            let offset = self.class_layouts.field_offset(class_id, *index, ty)?;
+            let offset = self
+                .target
+                .class_layouts
+                .field_offset(class_id, *index, ty)?;
             self.load_heap_value(receiver, offset, ty)
         } else {
             let c_layout = matches!(receiver_ty, mir::Type::Struct(id)
-                if self.structs[struct_def_id(id)].is_c_layout());
+                if self.target.structs[struct_def_id(id)].is_c_layout());
             let out_ty = if c_layout {
                 self.c_storage_type(ty)
             } else {
@@ -198,9 +204,11 @@ impl FunctionLowerer<'_> {
                 "only coroutine state has atomic class storage",
             ));
         }
-        let offset =
-            self.class_layouts
-                .field_offset(*class_id, *index, &mir::Type::MachineScalar(*kind))?;
+        let offset = self.target.class_layouts.field_offset(
+            *class_id,
+            *index,
+            &mir::Type::MachineScalar(*kind),
+        )?;
         let object = self.lower_expr(object)?;
         let kind = machine_scalar_kind(*kind);
         let out = self.new_temp(lir::LirType::MachineScalar(kind));
@@ -240,9 +248,11 @@ impl FunctionLowerer<'_> {
                 index: *index,
             });
         }
-        let offset =
-            self.class_layouts
-                .field_offset(*class_id, *index, &mir::Type::MachineScalar(*kind))?;
+        let offset = self.target.class_layouts.field_offset(
+            *class_id,
+            *index,
+            &mir::Type::MachineScalar(*kind),
+        )?;
         let object = self.lower_expr(object)?;
         let expected = self.lower_expr(expected)?;
         let replacement = self.lower_expr(replacement)?;

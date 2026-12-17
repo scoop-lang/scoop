@@ -96,8 +96,10 @@ impl FunctionLowerer<'_> {
             if cyclic[mir::cfg::index(block)] {
                 mir::visit_block_exprs(data, &mut |expr| {
                     if let mir::ExprKind::Box(operand) = &expr.kind
-                        && let Some(key) =
-                            Source::key(operand, &self.type_descriptors.for_boxed_type(&operand.ty))
+                        && let Some(key) = Source::key(
+                            operand,
+                            &self.target.type_descriptors.for_boxed_type(&operand.ty),
+                        )
                     {
                         keys.insert(key);
                     }
@@ -131,7 +133,7 @@ impl FunctionLowerer<'_> {
                     local: slot,
                     value: lir::Value::NullPointer(lir::PointerKind::Managed),
                 });
-            self.loop_boxes.0.insert(key, slot);
+            self.target.loop_boxes.0.insert(key, slot);
         }
         Ok(prologue)
     }

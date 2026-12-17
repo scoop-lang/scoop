@@ -1,0 +1,149 @@
+//! Shared block walk. The representation owns the operands that need
+//! physical storage, ABI decisions or target-specific effects.
+use super::*;
+
+pub(super) trait Operations<'a> {
+    fn value_type(&mut self, ty: &mir::Type) -> lir::LirType;
+    fn pointer_storage(&mut self, ty: &mir::Type) -> StorageResult<lir::StorageLayout>;
+    fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)>;
+    fn reference_object(&mut self, value: lir::Value, ty: &mir::Type) -> lir::Value;
+    fn make_aggregate(&mut self, ty: &mir::Type, elements: Vec<lir::Value>) -> lir::Value;
+    fn target_expression(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value>;
+    fn call_value(
+        &mut self,
+        call: &mir::Call,
+        ty: &mir::Type,
+        destination: Option<mir::LocalId>,
+    ) -> StorageResult<lir::Value>;
+    fn target_statement(&mut self, statement: &'a mir::Statement) -> StorageResult<()>;
+    fn target_terminator(&mut self, term: &mir::Terminator) -> StorageResult<()>;
+    fn begin_block(&mut self, id: mir::BlockId);
+    fn statement(
+        &mut self,
+        block: mir::BlockId,
+        index: usize,
+        statement: &'a mir::Statement,
+    ) -> StorageResult<()>;
+    fn exit(
+        &mut self,
+        id: mir::BlockId,
+        term: &mir::Terminator,
+        hint: Option<scoop_profile::LoopUnroll>,
+    ) -> StorageResult<()>;
+}
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
+    pub(super) fn lower_blocks(
+        &mut self,
+        function: &'a mir::Function,
+        loop_latches: Option<&std::collections::BTreeMap<mir::BlockId, scoop_profile::LoopUnroll>>,
+    ) -> StorageResult<()> {
+        for (id, block) in function.body.blocks.iter() {
+            self.current_origin = mir::DebugOrigin::Generated;
+            self.current_unwind = block.unwind.map(|next| self.block_map[&next]);
+            self.begin_block(id);
+            for (i, statement) in block.statements.iter().enumerate() {
+                if self.current_sealed {
+                    break;
+                }
+                self.current_origin = statement.debug_origin.clone();
+                self.statement(id, i, statement)?;
+            }
+            if !self.current_sealed {
+                self.current_origin = block.terminator_origin.clone();
+                self.exit(
+                    id,
+                    &block.terminator,
+                    loop_latches.and_then(|hints| hints.get(&id)).copied(),
+                )?;
+            }
+            assert!(self.current_sealed, "every MIR block has a terminator");
+        }
+        Ok(())
+    }
+}
+
+impl<'a> Operations<'a> for FunctionLowerer<'a> {
+    fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
+        self.value_type(ty)
+    }
+    fn pointer_storage(&mut self, ty: &mir::Type) -> StorageResult<lir::StorageLayout> {
+        self.pointer_storage(ty)
+    }
+    fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)> {
+        self.value_layout(ty)
+    }
+    fn reference_object(&mut self, value: lir::Value, ty: &mir::Type) -> lir::Value {
+        self.reference_object(value, ty)
+    }
+    fn make_aggregate(&mut self, ty: &mir::Type, elements: Vec<lir::Value>) -> lir::Value {
+        self.make_aggregate(ty, elements)
+    }
+    fn target_expression(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
+        self.native_expression(expr)
+    }
+    fn call_value(
+        &mut self,
+        call: &mir::Call,
+        ty: &mir::Type,
+        destination: Option<mir::LocalId>,
+    ) -> StorageResult<lir::Value> {
+        let slot = destination.and_then(|id| match self.local_map[&id] {
+            LocalSlot::Slot(local) if self.target.fresh_results.contains(&local) => Some(local),
+            _ => None,
+        });
+        self.lower_call(call, ty, slot)
+    }
+    fn target_statement(&mut self, statement: &'a mir::Statement) -> StorageResult<()> {
+        self.native_statement(statement)
+    }
+    fn target_terminator(&mut self, term: &mir::Terminator) -> StorageResult<()> {
+        self.native_terminator(term)
+    }
+    fn begin_block(&mut self, id: mir::BlockId) {
+        self.enter(self.block_map[&id]);
+        self.target
+            .interface_tables
+            .enter_mir(self.target.checks.incoming.remove(&id).unwrap_or_default());
+    }
+    fn statement(
+        &mut self,
+        block: mir::BlockId,
+        index: usize,
+        statement: &'a mir::Statement,
+    ) -> StorageResult<()> {
+        self.target.argument_slots.site = Some((block, index));
+        let condition = if let Some(check) = self.target.checks.checks.get(&block)
+            && matches!(check.location,interface_checks::Location::Statement(at) if at==index)
+            && let mir::StatementKind::ValDecl { init: value, .. }
+            | mir::StatementKind::Assign { value, .. } = &statement.kind
+        {
+            Some(self.checked_condition(value, check.entry)?)
+        } else {
+            None
+        };
+        self.lower_statement(statement, condition)?;
+        self.target.argument_slots.site = None;
+        self.target.interface_tables.written(statement);
+        Ok(())
+    }
+    fn exit(
+        &mut self,
+        id: mir::BlockId,
+        term: &mir::Terminator,
+        hint: Option<scoop_profile::LoopUnroll>,
+    ) -> StorageResult<()> {
+        let condition = if let Some(check) = self.target.checks.checks.get(&id)
+            && matches!(check.location, interface_checks::Location::Terminator)
+            && let mir::Terminator::Branch { cond, .. } = term
+        {
+            Some(self.checked_condition(cond, check.entry)?)
+        } else {
+            None
+        };
+        self.lower_terminator(term, hint, condition)
+    }
+}

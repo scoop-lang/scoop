@@ -148,7 +148,7 @@ impl FunctionLowerer<'_> {
         };
         let target = match result {
             mir::Type::String => {
-                lir::StringCopyTarget::String(self.type_descriptors.for_type(result))
+                lir::StringCopyTarget::String(self.target.type_descriptors.for_type(result))
             }
             mir::Type::Class(class) => lir::StringCopyTarget::Bytes(self.array_type_id(*class)),
             _ => unreachable!("String byte copies produce a String or exact byte array"),
@@ -240,7 +240,7 @@ impl FunctionLowerer<'_> {
             out,
             parts,
             overflow_message,
-            descriptor: self.type_descriptors.for_type(&mir::Type::String),
+            descriptor: self.target.type_descriptors.for_type(&mir::Type::String),
             safepoint,
             live: lir::StatepointLiveSet::default(),
         });

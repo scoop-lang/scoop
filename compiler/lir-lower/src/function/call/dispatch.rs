@@ -21,18 +21,19 @@ impl FunctionLowerer<'_> {
     ) -> StorageResult<lir::Value> {
         let (mut signature, effect) = match callee {
             mir::DispatchCallee::User(id) => (
-                self.function_signatures[&id].clone(),
+                self.target.function_signatures[&id].clone(),
                 self.module.functions[id].gc_effect,
             ),
             mir::DispatchCallee::Monomorphized(id) => {
                 let id = self.module.meta.instances[id].function;
                 (
-                    self.function_signatures[&id].clone(),
+                    self.target.function_signatures[&id].clone(),
                     self.module.functions[id].gc_effect,
                 )
             }
             mir::DispatchCallee::External(id) => {
-                let callable = &self.external_callables[self.external_callable_map[&id]];
+                let callable =
+                    &self.target.external_callables[self.target.external_callable_map[&id]];
                 let effect = match callable.gc_effect() {
                     lir::GcEffect::Managed => mir::GcEffect::Managed,
                     lir::GcEffect::NoGc => mir::GcEffect::NoGc,
@@ -61,12 +62,12 @@ impl FunctionLowerer<'_> {
             MethodDispatch::Virtual(slot) => {
                 let descriptor = self.load_at_offset(
                     receiver,
-                    self.context.object_type_descriptor_offset(),
+                    self.target.context.object_type_descriptor_offset(),
                     lir::METADATA_PTR,
                 );
                 let table = self.load_at_offset(
                     lir::Value::Temp(descriptor),
-                    self.context.type_descriptor_vtable_offset(),
+                    self.target.context.type_descriptor_vtable_offset(),
                     lir::METADATA_PTR,
                 );
                 (
@@ -81,9 +82,10 @@ impl FunctionLowerer<'_> {
                 let receiver = self.interface_component(receiver, 0);
                 let key = abi::plans::InterfaceCallable::new(self.module, callee);
                 signature = self
+                    .target
                     .signatures
                     .plans
-                    .scoop(self.signatures.requests.interfaces[&key])
+                    .scoop(self.target.signatures.requests.interfaces[&key])
                     .clone();
                 (table, lir::DispatchKind::Interface, slot, receiver)
             }
@@ -99,7 +101,7 @@ impl FunctionLowerer<'_> {
         mut interface: mir::InterfaceId,
         method: u32,
     ) -> (&'e mir::Expr, u32) {
-        let layouts = &self.type_descriptors.interface_layouts;
+        let layouts = &self.target.type_descriptors.interface_layouts;
         let mut slot = layouts.get(interface).methods[method as usize];
         while let mir::ExprKind::Retype { operand, .. } = &receiver.kind
             && let mir::Type::Interface(child) = operand.ty
@@ -131,9 +133,10 @@ impl FunctionLowerer<'_> {
             result_ty,
         );
         let signature = self
+            .target
             .signatures
             .plans
-            .scoop(self.signatures.requests.function_values[&key])
+            .scoop(self.target.signatures.requests.function_values[&key])
             .clone();
         let receiver = self.lower_expr(receiver)?;
         let arguments = arguments
@@ -144,17 +147,17 @@ impl FunctionLowerer<'_> {
             FunctionDispatch::Closure => self.managed_dispatch_destination(
                 receiver,
                 lir::DispatchKind::Closure,
-                self.context.closure_invoke_dispatch_slot(),
+                self.target.context.closure_invoke_dispatch_slot(),
             ),
             FunctionDispatch::Bridge => {
                 let descriptor = self.load_at_offset(
                     receiver,
-                    self.context.object_type_descriptor_offset(),
+                    self.target.context.object_type_descriptor_offset(),
                     lir::METADATA_PTR,
                 );
                 let table = self.load_at_offset(
                     lir::Value::Temp(descriptor),
-                    self.context.type_descriptor_vtable_offset(),
+                    self.target.context.type_descriptor_vtable_offset(),
                     lir::METADATA_PTR,
                 );
                 self.managed_dispatch_destination(

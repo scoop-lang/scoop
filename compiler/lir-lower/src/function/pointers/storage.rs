@@ -1,6 +1,9 @@
 use super::*;
 
-impl FunctionLowerer<'_> {
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     pub(super) fn lower_pointer_offset(
         &mut self,
         offset: &mir::Expr,
@@ -16,14 +19,6 @@ impl FunctionLowerer<'_> {
             "pointer offset requires Long or an additive PointerElementOffset"
         );
         self.lower_expr(offset)
-    }
-
-    pub(super) fn pointer_storage(
-        &mut self,
-        pointee: &mir::Type,
-    ) -> StorageResult<lir::StorageLayout> {
-        let storage = self.value_type(pointee);
-        crate::storage::bytes(self.context, storage, self.structs, self.enums)
     }
 
     pub(in crate::function) fn logical_zst_value(
@@ -59,5 +54,20 @@ impl FunctionLowerer<'_> {
                 Ok(lir::Value::Temp(out))
             }
         }
+    }
+}
+
+impl FunctionLowerer<'_> {
+    pub(in crate::function) fn pointer_storage(
+        &mut self,
+        pointee: &mir::Type,
+    ) -> StorageResult<lir::StorageLayout> {
+        let storage = self.value_type(pointee);
+        crate::storage::bytes(
+            self.target.context,
+            storage,
+            self.target.structs,
+            self.target.enums,
+        )
     }
 }

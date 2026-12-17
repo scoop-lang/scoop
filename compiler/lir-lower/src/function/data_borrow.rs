@@ -26,12 +26,12 @@ impl FunctionLowerer<'_> {
             Op::DataPointer(Source::String) => lir::Instruction::StringDataPointer {
                 out,
                 object,
-                byte_offset: self.context.string_layout().size,
+                byte_offset: self.target.context.string_layout().size,
             },
             Op::Length(_) => lir::Instruction::BorrowDataLength {
                 out,
                 object,
-                byte_offset: self.context.object_header_layout().size,
+                byte_offset: self.target.context.object_header_layout().size,
             },
             Op::PopPinFrame => unreachable!("pop has no result"),
         };

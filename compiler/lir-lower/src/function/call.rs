@@ -38,7 +38,7 @@ impl<'a> FunctionLowerer<'a> {
                     result_slot,
                 ),
                 mir::Callee::External(id) => self.lower_external_call(
-                    self.external_callable_map[&id],
+                    self.target.external_callable_map[&id],
                     &call.args,
                     result_slot,
                 ),
@@ -116,7 +116,7 @@ impl<'a> FunctionLowerer<'a> {
         arguments: &[mir::Expr],
         result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        let signature = self.function_signatures[&id].clone();
+        let signature = self.target.function_signatures[&id].clone();
         assert_eq!(
             arguments.len(),
             signature.logical_argument_count(),
@@ -127,7 +127,7 @@ impl<'a> FunctionLowerer<'a> {
             .map(|arg| self.lower_expr(arg))
             .collect::<StorageResult<Vec<_>>>()?;
         self.emit_non_native_call_with_signature(
-            LoweredCallDestination::local(self.local_function_map[&id]),
+            LoweredCallDestination::local(self.target.local_function_map[&id]),
             &signature,
             args,
             result_slot,
@@ -140,7 +140,7 @@ impl<'a> FunctionLowerer<'a> {
         arguments: &[mir::Expr],
         result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        let callable = &self.external_callables[id];
+        let callable = &self.target.external_callables[id];
         assert_eq!(
             arguments.len(),
             callable.signature().logical_argument_count(),

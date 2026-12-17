@@ -10,7 +10,7 @@ impl FunctionLowerer<'_> {
             let value = self.lower_expr(operand)?;
             Ok::<_, StorageLoweringError>(self.reference_object(value, &operand.ty))
         })?;
-        let layout = lir::atomic_object_layout(self.context.target_profile(), atomic.kind)?;
+        let layout = lir::atomic_object_layout(self.target.context.target_profile(), atomic.kind)?;
         let location = lir::AtomicLocation {
             object: atomic.object,
             offset: layout.value.offset,
@@ -88,7 +88,7 @@ impl FunctionLowerer<'_> {
             unreachable!("an atomic allocation names an intrinsic atomic class")
         };
         let kind = storage.kind();
-        let layout = lir::atomic_object_layout(self.context.target_profile(), kind)?;
+        let layout = lir::atomic_object_layout(self.target.context.target_profile(), kind)?;
         let value = self.lower_expr(initial)?;
         let value = self.reference_object(value, &initial.ty);
         let object = self.emit_plain_call(

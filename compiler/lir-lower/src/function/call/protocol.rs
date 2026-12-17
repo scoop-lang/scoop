@@ -156,7 +156,7 @@ impl<'a> FunctionLowerer<'a> {
         function: lir::RuntimeFunction,
         args: Vec<lir::Value>,
     ) -> StorageResult<(PendingTypedCall, Option<lir::Value>)> {
-        let signature = self.signatures.runtime(function).clone();
+        let signature = self.target.signatures.runtime(function).clone();
         self.typed_call_with_signature(&signature, args, None)
     }
 
@@ -180,7 +180,7 @@ impl<'a> FunctionLowerer<'a> {
                     let storage = match value {
                         lir::Value::Local(local)
                             if self.locals[local].storage().value() == Some(expected)
-                                && self.argument_slots.can_pass(local, *passing) =>
+                                && self.target.argument_slots.can_pass(local, *passing) =>
                         {
                             local
                         }
@@ -292,7 +292,7 @@ impl<'a> FunctionLowerer<'a> {
                 let site = lir::NoGcCallSite {
                     call: bind_typed_call(&mut self.call_targets.no_gc_targets, destination, call),
                 };
-                if self.callable_body.release_owner().is_some() {
+                if self.target.callable_body.release_owner().is_some() {
                     lir::CallSite::ReleaseScoop(site)
                 } else {
                     lir::CallSite::NoGc(site)
