@@ -21,6 +21,7 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
     for (id, ty) in info.heap.iter().filter(|(_, ty)| !ty.imported) {
         let fields = ty.fields.iter().map(|&ty| info.member_type(ty)).collect();
         let layout = HeapLayout {
+            diagnostic_name: ty.diagnostic_name.clone(),
             fields,
             columns: info.member_columns(id),
             base: ty.base.map(|id| info.heap[id].exact.into()),
@@ -233,6 +234,14 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
+            Operation::PrintTrace { object, owner } => {
+                let owner = self.info.heap[owner].exact.into();
+                self.value(object)?;
+                self.code.push(Fragment::ClassIndex(owner));
+                let local = self.scratch(MemberType::I32)?;
+                self.op(Op::LocalSet(local));
+                self.code.push(Fragment::PrintTrace { owner, local });
+            }
             Operation::Concat {
                 out,
                 owner,

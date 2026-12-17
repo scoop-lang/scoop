@@ -247,7 +247,7 @@ impl Dispatch {
                     let adapter = match adapters.entry((method.ty, body)) {
                         Entry::Occupied(v) => *v.get(),
                         Entry::Vacant(v) => {
-                            let ix = declarations.len();
+                            let ix = indices.function_index(declarations.len())?;
                             let source = &functions[&body].0.callable.abi;
                             declarations.function(method.ty);
                             code.function(&self.adapter(

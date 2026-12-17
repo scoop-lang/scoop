@@ -50,6 +50,7 @@ pub struct Definition {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct HeapLayout {
+    pub diagnostic_name: Option<String>,
     pub base: Option<TypeRef>,
     pub fields: Vec<MemberType>,
     pub columns: Option<Vec<Column<TypeRef>>>,
@@ -69,6 +70,10 @@ pub struct Interface {
 pub enum Fragment {
     Bytes(Vec<u8>),
     Constant(ConstantRef),
+    PrintTrace {
+        owner: TypeRef,
+        local: u32,
+    },
     Throw(TypeRef),
     Catch(TypeRef),
     StructNew(TypeRef),

@@ -38,6 +38,7 @@ pub enum Component<H = HeapTypeId> {
 
 #[derive(Debug)]
 pub struct HeapType {
+    pub diagnostic_name: Option<String>,
     pub imported: bool,
     pub exact: PersistentExactTypeId,
     pub fields: Vec<Component>,
@@ -155,6 +156,10 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    PrintTrace {
+        object: Value,
+        owner: HeapTypeId,
+    },
     StringCopy {
         out: TempId,
         source: crate::StringCopySource<HeapTypeId>,

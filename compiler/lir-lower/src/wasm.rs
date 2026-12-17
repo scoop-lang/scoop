@@ -53,6 +53,7 @@ pub fn prepare<'a>(
     let mut declare = |exact, imported| {
         projection.heap.entry(exact).or_insert_with(|| {
             info.heap.alloc(HeapType {
+                diagnostic_name: None,
                 imported,
                 exact,
                 fields: vec![],

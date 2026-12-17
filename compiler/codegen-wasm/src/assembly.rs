@@ -3,6 +3,7 @@ mod arrays;
 mod constants;
 mod dispatch;
 mod hierarchy;
+mod host;
 mod selection;
 use selection::{Selected, select};
 
@@ -18,6 +19,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         functions,
         mut dispatch,
         tag,
+        host,
         constants,
     } = select(objects, entry)?;
     let main = &functions[&entry].0.callable.abi;
@@ -27,7 +29,13 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         ));
     }
     let order = hierarchy::order(&heap)?;
+    let mut functions_by_id = numbered(functions.keys().copied())?;
+    let import_count = index(host.len())?;
+    for i in functions_by_id.values_mut() {
+        *i = i.checked_add(import_count).ok_or(Error::IndexOverflow)?;
+    }
     let mut indices = Indices {
+        imports: numbered(host.into_iter())?,
         columns: Default::default(),
         constants: constants
             .keys()
@@ -35,7 +43,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
             .map(|(i, &id)| Ok((id, index(i + 1)?)))
             .collect::<Result<_, Error>>()?,
         heap: numbered(order.iter().copied())?,
-        functions: numbered(functions.keys().copied())?,
+        functions: functions_by_id,
     };
 
     let mut types = enc::TypeSection::new();
@@ -45,25 +53,26 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         .collect::<Result<Vec<_>, Error>>()?;
     indices.arrays(&heap, &mut group)?;
     dispatch.types(&indices, &mut group)?;
-    let function_base = index(group.len())?;
+    let mut next_type = index(group.len())?;
     if !group.is_empty() {
         types.ty().rec(group);
     }
+    let imports = indices.imports(&mut types, &mut next_type)?;
+    let mut diagnostics = host::Diagnostics::default();
     let mut declarations = enc::FunctionSection::new();
     let mut code = enc::CodeSection::new();
     let mut data = enc::DataSection::new();
-    for (&id, &(definition, member)) in &functions {
+    for &(definition, member) in functions.values() {
         let abi = &definition.callable.abi;
         let (params, results) = indices.signature(abi)?;
         types.ty().function(params, results);
-        declarations.function(
-            function_base
-                .checked_add(indices.functions[&id])
-                .ok_or(Error::IndexOverflow)?,
-        );
+        declarations.function(host::reserve(&mut next_type)?);
         let mut body = enc::Function::new_with_locals_types(indices.types(&member.locals)?);
         for part in &member.code {
             match part {
+                Fragment::PrintTrace { owner, local } => {
+                    diagnostics.print(&mut body, &mut data, &indices, &heap, *owner, *local)?
+                }
                 Fragment::Constant(id) => indices.constant(&mut body, *id)?,
                 Fragment::Throw(_) => body.instruction(&Op::Throw(0)),
                 Fragment::Catch(ty) => {
@@ -134,7 +143,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
     let mut memory = enc::MemorySection::new();
     memory.memory(enc::MemoryType {
-        minimum: 1,
+        minimum: diagnostics.pages(),
         maximum: None,
         memory64: false,
         shared: false,
@@ -142,9 +151,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     });
     let mut tags = enc::TagSection::new();
     if let Some(tag) = tag {
-        let func_type_idx = function_base
-            .checked_add(index(functions.len())?)
-            .ok_or(Error::IndexOverflow)?;
+        let func_type_idx = host::reserve(&mut next_type)?;
         let ty = indices.ty(MemberType::Ref(HeapRef {
             heap: tag,
             nullable: false,
@@ -166,11 +173,8 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     );
 
     let start = if !constants.is_empty() {
-        let function_index = declarations.len();
-        let ty = function_base
-            .checked_add(index(functions.len())?)
-            .and_then(|n| n.checked_add(u32::from(tag.is_some())))
-            .ok_or(Error::IndexOverflow)?;
+        let function_index = indices.function_index(declarations.len())?;
+        let ty = host::reserve(&mut next_type)?;
         types.ty().function([], []);
         declarations.function(ty);
         let init = indices.initialize_constants(&constants, &heap, &mut globals, &mut data)?;
@@ -188,8 +192,11 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     );
 
     let mut module = enc::Module::new();
+    module.section(&types);
+    if !imports.is_empty() {
+        module.section(&imports);
+    }
     module
-        .section(&types)
         .section(&declarations)
         .section(&tables)
         .section(&memory)
@@ -215,6 +222,7 @@ fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, E
 }
 
 struct Indices {
+    imports: BTreeMap<host::Import, u32>,
     constants: BTreeMap<ConstantRef, u32>,
     columns: BTreeMap<TypeRef, Vec<(u32, bool)>>,
     heap: BTreeMap<TypeRef, u32>,

@@ -102,6 +102,7 @@ pub fn visit_instruction_uses(
             wasm::Operation::Raise {
                 exception: object, ..
             }
+            | wasm::Operation::PrintTrace { object, .. }
             | wasm::Operation::Cast { object, .. }
             | wasm::Operation::IsInstance { object, .. }
             | wasm::Operation::InterfaceTable { object, .. }
@@ -353,7 +354,7 @@ pub fn call_uses(
 pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(ValueSlot)) {
     let out = match instruction {
         Instruction::Wasm(operation) => match operation {
-            wasm::Operation::ByteCopy { .. } => None,
+            wasm::Operation::PrintTrace { .. } | wasm::Operation::ByteCopy { .. } => None,
             wasm::Operation::StringCopy { out, .. }
             | wasm::Operation::Concat { out, .. }
             | wasm::Operation::Character { out, .. }

@@ -47,6 +47,7 @@ impl Projection {
             if heap.imported {
                 continue;
             }
+            heap.diagnostic_name = Some(class.name.clone());
             heap.base = class
                 .base_class()
                 .map(|id| self.heap_id(module, &module.classes[id].physical_type(id)))

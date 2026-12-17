@@ -209,7 +209,11 @@ impl WireEncode for Interface {
             entry.encode(e)?;
         }
         table(e, &self.heap, |e, layout| {
-            e.array(4)?;
+            e.array(5)?;
+            e.array(u64::from(layout.diagnostic_name.is_some()))?;
+            if let Some(name) = &layout.diagnostic_name {
+                e.text(name)?;
+            }
             e.array(u64::from(layout.base.is_some()))?;
             if let Some(id) = layout.base {
                 id.encode(e)?;
@@ -244,7 +248,12 @@ impl WireDecode for Interface {
             tag => return Err(unknown(d, tag)),
         };
         let heap = read_table(d, |d| {
-            tuple(d, 4)?;
+            tuple(d, 5)?;
+            let diagnostic_name = match d.array()? {
+                0 => None,
+                1 => Some(d.text()?.to_owned()),
+                tag => return Err(unknown(d, tag)),
+            };
             let base = match d.array()? {
                 0 => None,
                 1 => Some(TypeRef::decode(d)?),
@@ -258,6 +267,7 @@ impl WireDecode for Interface {
             };
             let dispatch = read_table(d, |d| d.decode_array(|d, _| BodyRef::decode(d)))?;
             Ok(HeapLayout {
+                diagnostic_name,
                 base,
                 fields,
                 columns,
@@ -318,6 +328,12 @@ impl WireEncode for Fragment {
                 e.array(3)?;
                 e.unsigned(9)?;
                 target.encode(e)?;
+                e.unsigned((*local).into())
+            }
+            Self::PrintTrace { owner, local } => {
+                e.array(3)?;
+                e.unsigned(20)?;
+                owner.encode(e)?;
                 e.unsigned((*local).into())
             }
             Self::LiteralCopy(ty, bytes) => {
@@ -388,6 +404,10 @@ impl WireEncode for Fragment {
 impl WireDecode for Fragment {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
         Ok(match (d.array()?, d.unsigned()?) {
+            (3, 20) => Self::PrintTrace {
+                owner: TypeRef::decode(d)?,
+                local: d.u32()?,
+            },
             (3, 19) => Self::LiteralCopy(TypeRef::decode(d)?, d.owned_bytes()?),
             (2, 18) => Self::Constant(ConstantRef::decode(d)?),
             (2, 1) => Self::Bytes(d.owned_bytes()?),

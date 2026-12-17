@@ -125,3 +125,46 @@ fn cross_function_rethrow_preserves_identity_and_restores_linear_stack() {
     "#,
     );
 }
+
+#[test]
+fn diagnostics_write_the_dynamic_name_and_host_imports_shift_functions() {
+    let mut b = Builder::new();
+    let throwable = b.class("Throwable", None, &[], vec![], vec![]);
+    b.classes[throwable].modifier = mir::ClassModifier::Open;
+    b.classes[throwable].representation =
+        mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::Throwable);
+    let child = b.class("CustomFailure", Some(throwable), &[], vec![], vec![]);
+    let object = expr(M::Class(child), E::ClassAlloc { class_id: child });
+    let message = b.string("error");
+    let callee = b.user_fn(
+        "report",
+        Arena::new(),
+        vec![
+            expr_stmt(expr(M::String, E::StringConst(message))),
+            call_stmt(runtime_call(
+                mir::RuntimeFn::ThrowablePrintStackTrace,
+                vec![object],
+            )),
+        ],
+    );
+    let run = b.user_fn_full(
+        "run",
+        vec![],
+        INT,
+        Arena::new(),
+        vec![call_stmt(user_call(callee))],
+    );
+    returns(&mut b, run, int_expr(42));
+    run_engines(
+        &compile(b, run),
+        r#"
+        let data="";
+        let imports={scoop_host:{write(stream,offset,size){
+            if(stream!==2)throw Error("expected stderr");
+            data+=String.fromCharCode(...new Uint8Array(memory.buffer,offset,size));
+        }}};
+        let {scoop_main,memory}=new WebAssembly.Instance(new WebAssembly.Module(bytes),imports).exports;
+        if(data!==""||scoop_main()!==42||data!=="CustomFailure\n  <stack trace unavailable: disabled>\n")throw Error(data);
+    "#,
+    );
+}

@@ -348,6 +348,19 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     ) -> StorageResult<lir::Value> {
         use mir::RuntimeFn as R;
         let target = match call.target {
+            mir::CallTarget::Direct(mir::Callee::Runtime(R::ThrowablePrintStackTrace)) => {
+                let [exception] = call.args.as_slice() else {
+                    return Err(Invalid("expected one throwable"));
+                };
+                let object = self.lower_expr(exception)?;
+                let owner = self
+                    .target
+                    .projection
+                    .throwable
+                    .ok_or(Invalid("missing Throwable identity"))?;
+                self.emit(Operation::PrintTrace { object, owner });
+                return Ok(self.unit_value());
+            }
             mir::CallTarget::Direct(mir::Callee::Runtime(
                 op @ (R::StringConcat
                 | R::StringByteAt

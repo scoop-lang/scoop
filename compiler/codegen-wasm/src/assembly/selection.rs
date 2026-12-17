@@ -6,6 +6,7 @@ use dispatch::Dispatch;
 pub(super) struct Selected<'a> {
     pub dispatch: Dispatch,
     pub tag: Option<TypeRef>,
+    pub host: std::collections::BTreeSet<host::Import>,
     pub constants: BTreeMap<ConstantRef, &'a Constant>,
     pub heap: BTreeMap<TypeRef, &'a HeapLayout>,
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
@@ -55,6 +56,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
     }
     let mut dispatch = Dispatch::default();
     let mut tag = None;
+    let mut host = std::collections::BTreeSet::new();
     let mut functions = BTreeMap::new();
     let mut types = Vec::new();
     let mut queue = vec![entry];
@@ -82,6 +84,10 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         for part in &member.code {
             match *part {
                 Fragment::Bytes(_) => {}
+                Fragment::PrintTrace { owner, .. } => {
+                    types.push(owner);
+                    host.insert(host::Import::Write);
+                }
                 Fragment::Constant(symbol) => {
                     let mut pending = vec![symbol];
                     while let Some(id) = pending.pop() {
@@ -183,6 +189,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         functions,
         dispatch,
         tag,
+        host,
         constants,
     })
 }
