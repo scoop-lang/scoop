@@ -28,6 +28,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             self.interface_values.retain(instruction);
         }
         match instruction {
+            Instruction::Wasm(_) => {
+                return Err(CodegenError::internal(
+                    "engine-managed LIR reached native emission".into(),
+                ));
+            }
             Instruction::ProfileCounter(counter) => {
                 let (record, llvm_record) = self
                     .profile_counters

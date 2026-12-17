@@ -123,6 +123,11 @@ impl FnEmitter<'_, '_> {
     /// whose scalar leaves densely cover their complete storage.
     fn dense_store_size(&self, ty: &LirType) -> Result<Option<u64>, CodegenError> {
         Ok(match ty {
+            LirType::EngineRef(_) => {
+                return Err(CodegenError::internal(
+                    "engine-managed LIR reached native emission".into(),
+                ));
+            }
             LirType::I1 | LirType::I8 => Some(1),
             LirType::I16 => Some(2),
             LirType::I32 | LirType::F32 => Some(4),

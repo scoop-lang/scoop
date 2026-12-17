@@ -38,6 +38,10 @@ pub enum LocalPlaceLifetime {
 /// storage. Codegen must never infer that decision from an LLVM empty struct.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LocalStorage {
+    Wasm {
+        ty: LirType,
+        place: crate::wasm::Place,
+    },
     LogicalZst(LogicalZstValue),
     AddressableZst(LogicalZstValue),
     NonZero(NativeValue),
@@ -48,6 +52,7 @@ pub enum LocalStorage {
 impl LocalStorage {
     pub const fn ty(&self) -> &LirType {
         match self {
+            Self::Wasm { ty, .. } => ty,
             Self::LogicalZst(value) | Self::AddressableZst(value) => {
                 value.representation().storage_type()
             }
@@ -58,12 +63,19 @@ impl LocalStorage {
     pub const fn value(&self) -> Option<&NativeValue> {
         match self {
             Self::NonZero(value) | Self::IncomingResult(value) => Some(value),
-            Self::LogicalZst(_) | Self::AddressableZst(_) => None,
+            Self::Wasm { .. } | Self::LogicalZst(_) | Self::AddressableZst(_) => None,
         }
     }
 
     pub const fn is_zst(&self) -> bool {
-        matches!(self, Self::LogicalZst(_) | Self::AddressableZst(_))
+        match self {
+            Self::Wasm {
+                place: crate::wasm::Place::Components(parts),
+                ..
+            } => parts.is_empty(),
+            Self::LogicalZst(_) | Self::AddressableZst(_) => true,
+            Self::Wasm { .. } | Self::NonZero(_) | Self::IncomingResult(_) => false,
+        }
     }
 }
 

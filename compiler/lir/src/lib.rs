@@ -17,6 +17,7 @@ use std::num::NonZeroU32;
 use la_arena::{Arena, Idx};
 
 mod value_shape;
+pub mod wasm;
 pub use value_shape::*;
 
 mod types;

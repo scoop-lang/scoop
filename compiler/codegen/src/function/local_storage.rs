@@ -73,6 +73,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 continue;
             }
             let (ty, alignment, token) = match local.storage() {
+                scoop_lir::LocalStorage::Wasm { .. } => {
+                    return Err(CodegenError::internal(
+                        "engine-managed LIR reached native emission".into(),
+                    ));
+                }
                 scoop_lir::LocalStorage::IncomingResult(value) => {
                     let slot = self.return_slot.filter(|_| {
                         matches!(self.function.execution.signature.result(), scoop_lir::AbiReturn::Indirect(result)

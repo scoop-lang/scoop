@@ -100,97 +100,16 @@ pub(crate) fn root_storage_sources(function: &Function) -> Vec<scoop_lir::Caller
 }
 
 pub(crate) fn instruction_temp_defs(instruction: &Instruction) -> [Option<TempId>; 2] {
-    let first = match instruction {
-        Instruction::UnboxValue { result, .. } => match result {
-            scoop_lir::UnboxResult::ZeroSized { out, .. } => Some(*out),
-            scoop_lir::UnboxResult::NonZero(_) => None,
-        },
-        Instruction::CopyValue { out, .. }
-        | Instruction::BoxValue { out, .. }
-        | Instruction::BinOp { out, .. }
-        | Instruction::UnaryOp { out, .. }
-        | Instruction::FloatUnary { out, .. }
-        | Instruction::FloatBinary { out, .. }
-        | Instruction::FloatConversion { out, .. }
-        | Instruction::IntegerUnary { out, .. }
-        | Instruction::IntegerBinary { out, .. }
-        | Instruction::SafeIntegerDivRem { out, .. }
-        | Instruction::IntegerCompare { out, .. }
-        | Instruction::IntegerCompareTo { out, .. }
-        | Instruction::IntegerShift { out, .. }
-        | Instruction::IntegerConvert { out, .. }
-        | Instruction::MakeAggregate { out, .. }
-        | Instruction::MakeZstValue { out, .. }
-        | Instruction::ExtractValue { out, .. }
-        | Instruction::ReleaseFieldLoad { out, .. }
-        | Instruction::HeapLoad { out, .. }
-        | Instruction::MachineHeapLoad { out, .. }
-        | Instruction::MachineAtomicLoad { out, .. }
-        | Instruction::AtomicLoad { out, .. }
-        | Instruction::AtomicRmw { out, .. }
-        | Instruction::AtomicCmpXchg { out, .. }
-        | Instruction::MachineAtomicCompareExchange { out, .. }
-        | Instruction::GlobalLoad { out, .. }
-        | Instruction::GlobalAddress { out, .. }
-        | Instruction::TaskContextLoad { out }
-        | Instruction::NativeGlobalLoad { out, .. }
-        | Instruction::NativeGlobalAddress { out, .. }
-        | Instruction::FunctionAddress { out, .. }
-        | Instruction::ForeignCallbackRegister { out, .. }
-        | Instruction::ULongToPtr { out, .. }
-        | Instruction::PtrToULong { out, .. }
-        | Instruction::RawLoad { out, .. }
-        | Instruction::PtrOffset { out, .. }
-        | Instruction::LocalAddress { out, .. }
-        | Instruction::BeginCatch { out, .. }
-        | Instruction::ArrayAllocDynamic { out, .. }
-        | Instruction::ArrayAlloc { out, .. }
-        | Instruction::ArrayAssembly { out, .. }
-        | Instruction::StringConcat { out, .. }
-        | Instruction::StringCopy { out, .. }
-        | Instruction::StringByteLoad { out, .. }
-        | Instruction::PushPinFrame { out, .. }
-        | Instruction::ArrayDataPointer { out, .. }
-        | Instruction::StringDataPointer { out, .. }
-        | Instruction::BorrowDataLength { out, .. }
-        | Instruction::ArrayLen { out, .. }
-        | Instruction::ArrayGet { out, .. }
-        | Instruction::ArrayClone { out, .. }
-        | Instruction::EnumWrap { out, .. }
-        | Instruction::EnumTag { out, .. }
-        | Instruction::EnumField { out, .. }
-        | Instruction::VariantTest { out, .. }
-        | Instruction::VariantPayloadProject { out, .. } => Some(*out),
-        Instruction::Call { site } => site.result_temp(),
-        Instruction::LandingPad { record, .. } | Instruction::CleanupPad { record, .. } => {
-            Some(*record)
+    let mut values = [None; 2];
+    let mut slots = values.iter_mut();
+    scoop_lir::dataflow::visit_instruction_defs(instruction, |definition| {
+        if let scoop_lir::dataflow::ValueSlot::Temp(temp) = definition {
+            *slots
+                .next()
+                .expect("only exception pads have two temporary results") = Some(temp);
         }
-        Instruction::ForeignCallbackOperation(operation) => operation.out(),
-        Instruction::Store { .. }
-        | Instruction::MaybeUninit { .. }
-        | Instruction::TaskContextStore { .. }
-        | Instruction::GlobalStore { .. }
-        | Instruction::PublishReleaseReady { .. }
-        | Instruction::NativeGlobalStore { .. }
-        | Instruction::HeapStore { .. }
-        | Instruction::MachineHeapStore { .. }
-        | Instruction::MachineAtomicStore { .. }
-        | Instruction::AtomicStore { .. }
-        | Instruction::RawStore { .. }
-        | Instruction::ManagedPoll { .. }
-        | Instruction::PopPinFrame { .. }
-        | Instruction::EndCatch
-        | Instruction::Throw { .. }
-        | Instruction::ArraySet { .. }
-        | Instruction::ByteCopy { .. }
-        | Instruction::StringByteStore { .. }
-        | Instruction::ProfileCounter(_) => None,
-    };
-    let second = match instruction {
-        Instruction::LandingPad { raw, .. } | Instruction::CleanupPad { raw, .. } => Some(*raw),
-        _ => None,
-    };
-    [first, second]
+    });
+    values
 }
 
 pub(crate) fn compiler_unwind_plan(

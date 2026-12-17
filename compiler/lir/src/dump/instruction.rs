@@ -7,6 +7,7 @@ pub(super) fn dump_instruction(
     buf: &mut String,
 ) {
     match instruction {
+        Instruction::Wasm(operation) => buf.push_str(&format!("wasm {operation:?}")),
         Instruction::ProfileCounter(observation) => {
             use scoop_profile::Relation;
             let counter = &observation.counter;

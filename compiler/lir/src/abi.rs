@@ -19,6 +19,7 @@ pub use aggregate::{AbiAggregateLayout, AbiScalarLeaf, AbiValuePosition};
 /// Failure to derive the physical Scoop ABI shape of a stored LIR value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScoopAbiClassificationError {
+    EngineReference,
     VoidStorageType,
     InvalidEnumDefinition(EnumDefId),
 }
@@ -31,6 +32,7 @@ pub fn scoop_abi_value_shape(
     ty: &LirType,
 ) -> Result<ScoopAbiValueShape, ScoopAbiClassificationError> {
     let shape = match ty {
+        LirType::EngineRef(_) => return Err(ScoopAbiClassificationError::EngineReference),
         LirType::I1
         | LirType::I8
         | LirType::I16

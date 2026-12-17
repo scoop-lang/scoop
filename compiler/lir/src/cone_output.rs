@@ -37,6 +37,16 @@ impl<T: crate::ModuleData> ConeLirOutput<T> {
     }
 }
 
+impl ConeLirOutput<crate::wasm::ModuleInfo> {
+    pub fn wasm_gc(module: Module<crate::wasm::ModuleInfo>, exports: crate::wasm::Exports) -> Self {
+        Self { module, exports }
+    }
+
+    pub const fn exports(&self) -> &crate::wasm::Exports {
+        &self.exports
+    }
+}
+
 impl ConeLirOutput {
     pub fn try_new(
         module: Module,

@@ -7,6 +7,11 @@ pub(crate) fn lir_size_align(
     enums: &lir::EnumDefs,
 ) -> StorageResult<(u64, u64)> {
     let (size, alignment) = match ty {
+        lir::LirType::EngineRef(_) => {
+            return Err(StorageLoweringError::InvalidRepresentation(
+                "an engine reference has no addressable byte extent",
+            ));
+        }
         lir::LirType::Void => (0, 1),
         lir::LirType::Interface => context.interface_layout(),
         lir::LirType::F32

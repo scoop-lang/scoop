@@ -17,6 +17,11 @@ pub(crate) fn basic_ty<'ctx>(
     ty: &LirType,
 ) -> Result<BasicTypeEnum<'ctx>, CodegenError> {
     Ok(match ty {
+        LirType::EngineRef(_) => {
+            return Err(CodegenError::internal(
+                "engine-managed LIR reached native emission".into(),
+            ));
+        }
         LirType::Void => {
             return Err(CodegenError::internal(
                 "void is not a value type (locals, temps, call args)".to_string(),

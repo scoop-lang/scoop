@@ -751,6 +751,7 @@ fn abi_layout(
         (layout.size_bytes(), layout.alignment_bytes())
     };
     match ty {
+        LirType::EngineRef(_) => panic!("native fixture cannot store an engine reference"),
         LirType::Void => (0, 1),
         LirType::I1 => scalar(scoop_lir::BackendScalarKind::I1),
         LirType::I8 => scalar(scoop_lir::BackendScalarKind::I8),
@@ -794,6 +795,7 @@ fn abi_scan(
     base: u64,
 ) -> RefScan {
     match ty {
+        LirType::EngineRef(_) => panic!("native fixture cannot store an engine reference"),
         LirType::Ptr(PointerKind::Managed) | LirType::Interface => RefScan::References(vec![base]),
         LirType::Aggregate(fields) => {
             let mut offset = 0u64;

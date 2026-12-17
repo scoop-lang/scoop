@@ -99,6 +99,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         offsets: &mut Vec<u64>,
     ) -> Result<(), CodegenError> {
         match ty {
+            LirType::EngineRef(_) => {
+                return Err(CodegenError::internal(
+                    "engine-managed LIR reached native emission".into(),
+                ));
+            }
             LirType::Ptr(PointerKind::Managed) | LirType::Interface => offsets.push(base),
             LirType::Struct(id) => {
                 if let StructRepresentation::Scoop { fields, .. } =

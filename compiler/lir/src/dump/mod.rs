@@ -361,6 +361,7 @@ pub fn dump(module: &Module) -> String {
                 }
             };
             let storage = match local.storage() {
+                LocalStorage::Wasm { place, .. } => format!(" wasm {place:?}"),
                 LocalStorage::LogicalZst(value) => format!(" <logical-zst {}>", value.exact()),
                 LocalStorage::AddressableZst(place) => format!(
                     " <zst-token {} align={} lifetime={lifetime}>",

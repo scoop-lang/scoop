@@ -1,4 +1,12 @@
 # Shared target facts. Implementation keys name code in their owning modules.
+[wasm_gc]
+canonical = "wasm32-unknown-wasmgc"
+profile = "wasm32-gc"
+version = 1
+arch = "wasm32"
+os = "none"
+env = "wasmgc"
+
 [[targets]]
 symbol = "DARWIN_AARCH64"
 canonical = "aarch64-apple-darwin"

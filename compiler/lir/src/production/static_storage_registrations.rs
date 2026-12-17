@@ -467,6 +467,7 @@ fn storage_shape(
                 EnumRepr::Integral { kind, .. } => scalar(kind.width().backend_scalar_kind()),
             }
         }
+        LirType::EngineRef(_) => return Err(StaticStorageShapeFailureV1::EngineReference),
         LirType::Void => return Err(StaticStorageShapeFailureV1::Void),
         LirType::MachineScalar(_) => return Err(StaticStorageShapeFailureV1::MachineScalar),
         LirType::ExceptionRecord => {
@@ -548,6 +549,7 @@ fn storage_scan(
         | LirType::F64
         | LirType::I64
         | LirType::Ptr(_) => Ok(RefScan::None),
+        LirType::EngineRef(_) => Err(StaticStorageShapeFailureV1::EngineReference),
         LirType::Void => Err(StaticStorageShapeFailureV1::Void),
         LirType::MachineScalar(_) => Err(StaticStorageShapeFailureV1::MachineScalar),
         LirType::ExceptionRecord => Err(StaticStorageShapeFailureV1::ExceptionRecord),
@@ -604,6 +606,7 @@ fn shift_scan(scan: &RefScan, base_offset: u64) -> Result<RefScan, StaticStorage
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StaticStorageShapeFailureV1 {
+    EngineReference,
     Void,
     MachineScalar,
     ExceptionRecord,

@@ -216,6 +216,8 @@ pub enum LirType {
     F64,
     MachineScalar(MachineScalarKind),
     Ptr(PointerKind),
+    /// A typed engine reference. It has no byte size, offset or integer encoding.
+    EngineRef(crate::wasm::HeapRef),
     /// A managed object and its exact interface table: `{ AS1, metadata }`.
     Interface,
     /// Opaque Itanium EH landing-pad record (`{ ptr, i32 }` in LLVM).
@@ -299,6 +301,11 @@ impl LirType {
             LirType::F64 => "f64".to_string(),
             LirType::MachineScalar(kind) => format!("machine<{}>", kind.name()),
             LirType::Ptr(kind) => format!("ptr<{}>", kind.dump()),
+            LirType::EngineRef(reference) => format!(
+                "ref{} heap{}",
+                if reference.nullable { " null" } else { "" },
+                reference.heap.into_raw()
+            ),
             LirType::Interface => "interface{object,itab}".to_owned(),
             LirType::ExceptionRecord => "exception_record".to_string(),
             LirType::Aggregate(elements) => {

@@ -271,6 +271,9 @@ pub(super) fn lower_function<'a>(
                         .scan()
                         .contains_reference(),
                     LocalSlot::Slot(id) => match locals[id].storage() {
+                        lir::LocalStorage::Wasm { .. } => unreachable!(
+                            "native debug storage is bound by the native place planner"
+                        ),
                         lir::LocalStorage::NonZero(value)
                         | lir::LocalStorage::IncomingResult(value) => {
                             value.scan().contains_reference()

@@ -60,6 +60,7 @@ pub enum Value {
 
 #[derive(Debug)]
 pub enum Instruction {
+    Wasm(crate::wasm::Operation),
     /// Bind a single-definition register result to its source-level value.
     CopyValue {
         out: TempId,

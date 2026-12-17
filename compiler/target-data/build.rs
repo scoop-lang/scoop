@@ -5,8 +5,20 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Catalog {
+    wasm_gc: WasmGc,
     targets: Vec<Target>,
     hosts: Vec<Host>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WasmGc {
+    canonical: String,
+    profile: String,
+    version: u32,
+    arch: String,
+    os: String,
+    env: String,
 }
 
 #[derive(Deserialize)]
@@ -135,6 +147,16 @@ fn main() {
     let mut symbols = BTreeSet::new();
     let mut output = String::new();
     let mut source_key = String::new();
+    let WasmGc {
+        canonical,
+        profile,
+        version,
+        arch,
+        os,
+        env: environment,
+    } = &catalog.wasm_gc;
+    assert!(names.insert(canonical));
+    writeln!(output, "pub const WASM32_GC: scoop_lir::wasm::GcTarget = scoop_lir::wasm::GcTarget {{ id: target_id({profile:?}, {version}), canonical: {canonical:?}, arch: {arch:?}, os: {os:?}, environment: {environment:?}, layout: &crate::layout::WASM32 }};").unwrap();
     for target in &catalog.targets {
         for name in std::iter::once(&target.canonical).chain(&target.aliases) {
             assert!(names.insert(name), "duplicate target spelling {name}");

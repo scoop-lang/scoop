@@ -33,6 +33,11 @@ pub(super) fn scan_at(
     visiting: &mut HashSet<lir::StructDefId>,
 ) -> StorageResult<lir::RefScan> {
     let scan = match ty {
+        lir::LirType::EngineRef(_) => {
+            return Err(StorageLoweringError::InvalidRepresentation(
+                "an engine reference has no native scan",
+            ));
+        }
         lir::LirType::Interface | lir::LirType::Ptr(lir::PointerKind::Managed) => {
             lir::RefScan::References(vec![0])
         }

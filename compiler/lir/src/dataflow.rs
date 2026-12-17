@@ -38,6 +38,15 @@ pub fn visit_instruction_uses(
     mut visit: impl FnMut(Value),
 ) {
     match instruction {
+        Instruction::Wasm(operation) => match operation {
+            wasm::Operation::StructNew { .. } => {}
+            wasm::Operation::StructGet { object, .. } => visit(*object),
+            wasm::Operation::StructSet { object, value, .. } => {
+                visit(*object);
+                visit(*value);
+            }
+            wasm::Operation::Call { arguments, .. } => arguments.iter().copied().for_each(visit),
+        },
         Instruction::AtomicLoad { location, .. } => {
             visit(location.object);
         }
@@ -270,6 +279,13 @@ pub fn call_uses(
 
 pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(ValueSlot)) {
     let out = match instruction {
+        Instruction::Wasm(operation) => match operation {
+            wasm::Operation::StructNew { out, .. } | wasm::Operation::StructGet { out, .. } => {
+                Some(*out)
+            }
+            wasm::Operation::StructSet { .. } => None,
+            wasm::Operation::Call { out, .. } => *out,
+        },
         Instruction::UnboxValue { result, .. } => {
             return match result {
                 UnboxResult::ZeroSized { out, .. } => {
