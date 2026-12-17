@@ -271,14 +271,7 @@ pub(crate) fn class_type_descriptor(
                     .id(),
             },
         },
-        relations: if matches!(
-            def.representation,
-            mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::Nothing)
-        ) {
-            lir::TypeDescriptorRelations::Bottom
-        } else {
-            lir::TypeDescriptorRelations::Absent
-        },
+        relations: crate::relations::class(def),
         diagnostic_name: def.name.clone(),
         identity,
         instance_layout,

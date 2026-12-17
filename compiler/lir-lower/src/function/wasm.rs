@@ -463,7 +463,7 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
             mir::ExprKind::IsInstance { operand, check_ty } => {
                 let value = self.lower_expr(operand)?;
                 let object = self.reference_object(value, &operand.ty);
-                let target = self.checked_type(check_ty)?;
+                let target = self.target.projection.checked_type(self.module, check_ty)?;
                 let out = self.new_temp(ty);
                 self.emit(Operation::IsInstance {
                     out,

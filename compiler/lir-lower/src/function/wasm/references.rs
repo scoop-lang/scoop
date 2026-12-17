@@ -51,29 +51,6 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
         }
     }
 
-    pub(super) fn checked_type(&self, ty: &M) -> StorageResult<HeapTypeId> {
-        match ty {
-            M::Class(_) | M::String | M::Interface(_) | M::Any | M::Function(_) | M::Context(_) => {
-                Ok(self.target.projection.heap_id(self.module, ty))
-            }
-            _ => self.box_type(ty),
-        }
-    }
-
-    fn box_type(&self, payload: &M) -> StorageResult<HeapTypeId> {
-        let boxed = self
-            .module
-            .meta
-            .boxed_types
-            .iter()
-            .find(|boxed| boxed.payload() == payload)
-            .ok_or(Invalid("missing boxed value type"))?;
-        Ok(self
-            .target
-            .projection
-            .heap_id(self.module, &M::Class(boxed.class())))
-    }
-
     fn allocate(&mut self, heap: HeapTypeId) -> Value {
         let out = self.new_temp(reference(heap));
         self.emit(Operation::StructNew { out, heap });
@@ -82,7 +59,7 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
 
     pub(super) fn boxed(&mut self, operand: &mir::Expr, ty: &M) -> StorageResult<Value> {
         let value = self.lower_expr(operand)?;
-        let owner = self.box_type(&operand.ty)?;
+        let owner = self.target.projection.box_type(self.module, &operand.ty)?;
         let object = self.allocate(owner);
         self.emit(Operation::StructSet {
             object,
@@ -95,7 +72,7 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
     pub(super) fn unbox(&mut self, operand: &mir::Expr, ty: &M) -> StorageResult<Value> {
         let value = self.lower_expr(operand)?;
         let object = self.reference_object(value, &operand.ty);
-        let owner = self.box_type(ty)?;
+        let owner = self.target.projection.box_type(self.module, ty)?;
         let object = self.cast(object, owner);
         let ty = self.value_type(ty);
         let out = self.new_temp(ty);

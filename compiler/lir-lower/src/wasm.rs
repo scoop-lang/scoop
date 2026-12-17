@@ -36,6 +36,7 @@ pub fn prepare<'a>(
     let module = input.module();
     let roots = IdentityRoots::new(input);
     let mut info = ModuleInfo {
+        relations: Default::default(),
         globals: Default::default(),
         constants: Default::default(),
         identity: Default::default(),

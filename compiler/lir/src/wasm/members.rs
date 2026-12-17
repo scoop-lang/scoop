@@ -34,6 +34,8 @@ pub enum StaticImage {
 
 pub type BodyRef = DecodedPersistentId<PersistentCallableBodyId>;
 pub type TypeRef = DecodedPersistentId<PersistentExactTypeId>;
+/// Only the type tests and concrete closures in this Cone require signatures.
+pub type TypeRelations = BTreeMap<TypeRef, crate::TypeDescriptorRelations<Option<TypeRef>>>;
 pub type MemberType = Component<TypeRef>;
 pub type ConstantRef = DecodedPersistentId<scoop_identity::PersistentImmortalObjectId>;
 
@@ -86,6 +88,7 @@ pub struct HeapLayout {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Interface {
+    pub relations: TypeRelations,
     pub globals: BTreeMap<StaticRef, StaticLayout>,
     pub entry: Option<Entry<BodyRef>>,
     /// Ensure functions in persistent initialization unit identity order.

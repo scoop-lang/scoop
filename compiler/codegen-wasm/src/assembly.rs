@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, Error> {
     let startup = startup::Startup::new(objects, entry);
     let layouts = selection::layouts(objects)?;
+    let mut tests = hierarchy::TypeTests::new(objects, &layouts)?;
     let mut selected = select(objects, &layouts, startup.roots())?;
     let gateway = startup.gateway(&mut selected)?;
     let Selected {
@@ -197,7 +198,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
                     enc::HeapType::Concrete(indices.heap(*id)?),
                 )),
                 Fragment::Matches { target, local } => {
-                    indices.matches(&mut body, &heap, *target, *local)?
+                    tests.emit(&mut body, &indices, *target, *local)?
                 }
                 Fragment::StructGet(id, field) => body.instruction(&Op::StructGet {
                     struct_type_index: indices.heap(*id)?,

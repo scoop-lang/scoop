@@ -1,6 +1,26 @@
 use super::*;
+use mir::Type as M;
 
 impl Projection {
+    pub(crate) fn checked_type(&self, module: &mir::Module, ty: &M) -> StorageResult<HeapTypeId> {
+        match ty {
+            M::Class(_) | M::String | M::Interface(_) | M::Any | M::Function(_) | M::Context(_) => {
+                Ok(self.heap_id(module, ty))
+            }
+            _ => self.box_type(module, ty),
+        }
+    }
+
+    pub(crate) fn box_type(&self, module: &mir::Module, payload: &M) -> StorageResult<HeapTypeId> {
+        let boxed = module
+            .meta
+            .boxed_types
+            .iter()
+            .find(|boxed| boxed.payload() == payload)
+            .ok_or(Invalid("missing boxed value type"))?;
+        Ok(self.heap_id(module, &M::Class(boxed.class())))
+    }
+
     pub(crate) fn heap_id(&self, module: &mir::Module, ty: &mir::Type) -> HeapTypeId {
         self.heap[&exact_type_record(module, ty).id()]
     }
@@ -40,12 +60,38 @@ impl Projection {
             .source_exact_types
             .get(&mir::Type::Any)
             .map(|r| self.heap[&r.identity_record().id()]);
+        let exact = |ty: &M| TypeRef::from(exact_type_record(module, ty).id());
+        for (id, interface) in module.interfaces.iter() {
+            info.relations.insert(
+                exact(&M::Interface(id)),
+                crate::relations::interface(module, interface, |parent| {
+                    exact(&M::Interface(parent))
+                }),
+            );
+        }
+        for function in crate::relations::required_function_types(module, roots) {
+            let relation = crate::relations::signature(&module.function_types[function], |ty| {
+                let operand = self.checked_type(module, ty)?;
+                Ok(info.heap[operand].exact.into())
+            })?;
+            info.relations
+                .insert(exact(&M::Function(function)), relation);
+        }
+        for record in module.meta.source_exact_types.iter() {
+            if let M::Function(_) = record.ty() {
+                info.heap[self.heap_id(module, record.ty())].base = any;
+            }
+        }
         for (id, class) in module.classes.iter() {
             let ty = class.physical_type(id);
             let owner = self.heap_id(module, &ty);
             let heap = &mut info.heap[owner];
             if heap.imported {
                 continue;
+            }
+            let relation = crate::relations::class(class);
+            if !matches!(relation, lir::TypeDescriptorRelations::Absent) {
+                info.relations.insert(heap.exact.into(), relation);
             }
             heap.diagnostic_name = Some(class.name.clone());
             heap.base = class
@@ -77,7 +123,8 @@ impl Projection {
             }
             let owner = self.closure(module, id);
             let heap = &mut info.heap[owner];
-            heap.base = any;
+            // Method bridges adapt calls, but the closure has one source signature.
+            heap.base = Some(self.heap_id(module, &M::Function(class.function_type)));
             let mut fields = Vec::with_capacity(class.captures.len());
             for field in &class.captures {
                 let index = u32::try_from(heap.fields.len())

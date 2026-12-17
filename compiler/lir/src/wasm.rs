@@ -163,6 +163,7 @@ pub struct Execution {
 }
 
 pub struct ModuleInfo {
+    pub relations: TypeRelations,
     pub globals: std::collections::BTreeMap<StaticRef, (StaticLayout, StaticImage)>,
     pub constants: std::collections::BTreeMap<ConstantRef, Constant>,
     pub identity: std::collections::BTreeMap<PersistentCallableBodyId, BodyIdentity>,
@@ -443,7 +444,7 @@ pub fn components(ty: &crate::LirType) -> Result<Vec<Component>, &'static str> {
 /// The member encoding is independent of the engine runtime ABI.
 pub fn backend_id() -> scoop_identity::BackendProfileWireId {
     let id =
-        scoop_identity::BackendProfileId::new("wasm-gc", 1).expect("canonical backend profile");
+        scoop_identity::BackendProfileId::new("wasm-gc", 2).expect("canonical backend profile");
     scoop_identity::BackendProfileWireId::new(id)
 }
 

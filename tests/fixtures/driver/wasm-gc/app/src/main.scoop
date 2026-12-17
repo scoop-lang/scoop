@@ -51,6 +51,13 @@ fun main(args: Array<String>): Int {
     val row = data.get()
     val view: Any = data
     if (!(view is Parent) || view is Other || !(view is Rows)) { return 8 }
+    val transform = mapper(view)
+    if (transform is (Any) -> Any || transform is suspend (Rows) -> Source) { return 10 }
+    if (transform !is Rows.() -> Source || transform !is (Rows) -> Parent) { return 11 }
+    if ((transform as (Rows) -> Source)(view) !== data) { return 12 }
+    val apply = applyMapper(view)
+    if (apply !is ((Parent) -> Rows) -> Any || apply is ((Rows) -> Any) -> Source) { return 13 }
+    if ((apply as ((Parent) -> Rows) -> Any)(transform as (Parent) -> Rows) !== data) { return 14 }
     val ex = IllegalArgumentException()
     try {
         raiseThrough(data, ex)

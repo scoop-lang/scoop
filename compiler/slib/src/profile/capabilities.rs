@@ -93,5 +93,5 @@ pub(super) fn known_capability(namespace: &str, name: &str) -> CapabilityId {
 }
 
 pub fn lir_wasm_gc_capability() -> CapabilityId {
-    CapabilityId::new("org.scoop-lang.lir", "wasm-gc", 1).expect("canonical Wasm GC layout id")
+    CapabilityId::new("org.scoop-lang.lir", "wasm-gc", 2).expect("canonical Wasm GC layout id")
 }

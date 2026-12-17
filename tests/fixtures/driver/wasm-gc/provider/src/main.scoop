@@ -29,3 +29,13 @@ public fun <T> through(value: T, transform: (T) -> Long): Long = transform(value
 
 public fun <T : value> width(): ULong = sizeOf<T>()
 public fun <T : value> alignment(n: ULong = alignOf<T>()): ULong = n
+
+public fun mapper(value: Rows): Any {
+    val transform: (Parent) -> Rows = { _: Parent -> value }
+    return transform
+}
+
+public fun applyMapper(value: Rows): Any {
+    val apply: ((Rows) -> Source) -> Source = { transform -> transform(value) }
+    return apply
+}

@@ -18,6 +18,7 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
     let module = cone.module();
     let info = &module.target;
     let mut interface = Interface {
+        relations: info.relations.clone(),
         globals: info
             .globals
             .iter()

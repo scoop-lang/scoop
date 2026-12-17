@@ -203,8 +203,17 @@ impl WireDecode for Column<TypeRef> {
 }
 impl WireEncode for Interface {
     fn encode(&self, e: &mut Encoder) -> Written {
-        e.array(6)?;
+        e.array(7)?;
         sequence(e, &self.eager)?;
+        table(e, &self.relations, |e, relation| {
+            relation.encode_with(e, |operand, e| {
+                e.array(u64::from(operand.is_some()))?;
+                if let Some(ty) = operand {
+                    ty.encode(e)?;
+                }
+                Ok(())
+            })
+        })?;
         table(e, &self.globals, |e, layout| {
             let len = match layout.storage {
                 StaticStorage::Globals(_) => 1,
@@ -266,8 +275,15 @@ impl WireEncode for Interface {
 
 impl WireDecode for Interface {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        tuple(d, 6)?;
+        tuple(d, 7)?;
         let eager = d.decode_array(|d, _| BodyRef::decode(d))?;
+        let relations = read_table(d, |d| {
+            crate::TypeDescriptorRelations::decode_with(d, |d| match d.array()? {
+                0 => Ok(None),
+                1 => Ok(Some(TypeRef::decode(d)?)),
+                tag => Err(unknown(d, tag)),
+            })
+        })?;
         let globals = read_table(d, |d| {
             let len = d.array()?;
             let linkage = match len {
@@ -339,6 +355,7 @@ impl WireDecode for Interface {
         Ok(Self {
             entry,
             eager,
+            relations,
             globals,
             heap,
             definitions,

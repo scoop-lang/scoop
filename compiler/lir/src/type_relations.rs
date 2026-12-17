@@ -116,6 +116,15 @@ impl<T: WireEncode> WireEncode for TypeDescriptorRelations<T> {
 
 impl<T: WireDecode> WireDecode for TypeDescriptorRelations<T> {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
+        Self::decode_with(decoder, T::decode)
+    }
+}
+
+impl<T> TypeDescriptorRelations<T> {
+    pub(crate) fn decode_with(
+        decoder: &mut Decoder<'_>,
+        mut decode_type: impl FnMut(&mut Decoder<'_>) -> Result<T, WireError>,
+    ) -> Result<Self, WireError> {
         let actual = decoder.map()?;
         let kind = decoder.field(0, Decoder::unsigned)?;
         let expected = match kind {
@@ -158,7 +167,7 @@ impl<T: WireDecode> WireDecode for TypeDescriptorRelations<T> {
             let mut values = Vec::new();
             scoop_wire::allocation::try_reserve(&mut values, capacity, decoder.path())?;
             for index in 0..count {
-                values.push(decoder.index(index, T::decode)?);
+                values.push(decoder.index(index, &mut decode_type)?);
             }
             Ok(values)
         })?;
@@ -167,7 +176,7 @@ impl<T: WireDecode> WireDecode for TypeDescriptorRelations<T> {
                 parents: parameters,
             });
         }
-        let result = decoder.field(2, T::decode)?;
+        let result = decoder.field(2, decode_type)?;
         Ok(Self::Signature {
             is_suspend: kind == 2,
             parameters,
