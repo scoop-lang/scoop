@@ -223,3 +223,33 @@ pub(crate) fn value_role(module: &mir::Module, ty: &mir::Type) -> Representation
         _ => RepresentationRole::ManagedValue,
     }
 }
+
+pub(crate) fn wasm<'a>(
+    input: &mir::ConeMirInput,
+    target: lir::wasm::GcTarget,
+    libraries: &'a [lir::wasm::Library],
+) -> Result<
+    std::collections::HashMap<ConeIdentity, &'a lir::wasm::Interface>,
+    crate::LirLoweringError,
+> {
+    let mut dependencies = std::collections::HashMap::new();
+    for library in libraries {
+        if library.target != target.id
+            || dependencies
+                .insert(library.provider, &library.interface)
+                .is_some()
+        {
+            return Err(crate::StorageLoweringError::InvalidRepresentation(
+                "ambiguous or incompatible Wasm library",
+            )
+            .into());
+        }
+    }
+    if dependencies.contains_key(&input.module().cone) {
+        return Err(crate::StorageLoweringError::InvalidRepresentation(
+            "Wasm library imports its own Cone",
+        )
+        .into());
+    }
+    Ok(dependencies)
+}

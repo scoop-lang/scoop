@@ -798,6 +798,18 @@ impl fmt::Display for RuntimeRequirementRegistryError {
 
 impl std::error::Error for RuntimeRequirementRegistryError {}
 
+/// Wasm engine, exception and host interface versions. No native object
+/// headers, frame recovery, root maps or C symbols participate in this ABI.
+struct WasmGcAbi;
+impl WireEncode for WasmGcAbi {
+    fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
+        encoder.array(3)?;
+        encoder.text("wasm-gc")?;
+        encoder.text("try_table")?;
+        encoder.unsigned(1)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -967,17 +979,5 @@ mod tests {
 
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-    }
-}
-
-/// Wasm engine, exception and host interface versions. No native object
-/// headers, frame recovery, root maps or C symbols participate in this ABI.
-struct WasmGcAbi;
-impl WireEncode for WasmGcAbi {
-    fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.array(3)?;
-        encoder.text("wasm-gc")?;
-        encoder.text("try_table")?;
-        encoder.unsigned(1)
     }
 }

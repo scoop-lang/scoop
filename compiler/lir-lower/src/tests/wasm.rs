@@ -14,6 +14,12 @@ fn counter() -> (mir::ConeMirInput, mir::FunctionId) {
     let mut builder = Builder::new();
     let class = builder.class("Counter", None, &[("count", LONG)], vec![], vec![]);
     let object_ty = mir::Type::Class(class);
+    let get = read_count(&mut builder, object_ty);
+    let run = run_counter(&mut builder, class, user_call(get));
+    (seal_strong_input(builder.finish(run)), run)
+}
+
+fn read_count(builder: &mut Builder, object_ty: mir::Type) -> mir::FunctionId {
     let mut locals = Arena::new();
     let arg = locals.alloc(local("counter", object_ty.clone()));
     let get = builder.user_fn_full(
@@ -28,7 +34,7 @@ fn counter() -> (mir::ConeMirInput, mir::FunctionId) {
         vec![],
     );
     returns(
-        &mut builder,
+        builder,
         get,
         expr(
             LONG,
@@ -38,6 +44,11 @@ fn counter() -> (mir::ConeMirInput, mir::FunctionId) {
             },
         ),
     );
+    get
+}
+
+fn run_counter(builder: &mut Builder, class: mir::ClassId, mut call: mir::Call) -> mir::FunctionId {
+    let object_ty = mir::Type::Class(class);
     let mut locals = Arena::new();
     let ptr_ty = mir::Type::Ptr(Box::new(LONG));
     let object = locals.alloc(local("counter", object_ty.clone()));
@@ -46,7 +57,6 @@ fn counter() -> (mir::ConeMirInput, mir::FunctionId) {
     let count = locals.alloc(local("count", LONG));
     let p = || local_expr(address, ptr_ty.clone());
     let read_input = |at| load(pointer(&LONG, at), None);
-    let mut call = user_call(get);
     call.args.push(local_expr(object, object_ty.clone()));
     let run = builder.user_fn_full(
         "run",
@@ -89,27 +99,30 @@ fn counter() -> (mir::ConeMirInput, mir::FunctionId) {
         load(p(), None),
     );
     returns(
-        &mut builder,
+        builder,
         run,
         mir::Expr::integer_conversion(
             mir::IntegerConversion::new(mir::IntegerKind::SIGNED_64, mir::IntegerKind::SIGNED_32),
             total,
         ),
     );
-    (seal_strong_input(builder.finish(run)), run)
+    run
 }
+
+mod imports;
 
 #[test]
 fn typed_counter_uses_engine_fields_and_a_linear_alias() {
     let (input, run) = counter();
-    let prepared = crate::wasm::prepare(&input, scoop_target_data::WASM32_GC).unwrap();
+    let prepared = crate::wasm::prepare(&input, scoop_target_data::WASM32_GC, &[]).unwrap();
     let plans = codegen::plan(prepared.abi_input()).unwrap();
     let output = prepared.complete(plans).unwrap();
     let module = output.module();
+    let id = body(&input, run);
     let entry = module
         .functions
         .iter()
-        .find(|f| f.debug_name == input.module().functions[run].name)
+        .find(|f| f.execution.body == id)
         .unwrap();
     let entry_id = entry.execution.body;
     assert_eq!(
@@ -210,4 +223,22 @@ fn run_engines(module: &[u8], test: &str) {
             );
         }
     }
+}
+
+fn body(
+    input: &mir::ConeMirInput,
+    id: mir::FunctionId,
+) -> scoop_identity::PersistentCallableBodyId {
+    let subject = input
+        .module()
+        .meta
+        .source_callable_materializations
+        .get(id)
+        .unwrap()
+        .signature_record()
+        .subject();
+    scoop_identity::PersistentCallableBodyId::from_key(
+        &crate::lowering::definition_owner(subject).body_key(),
+    )
+    .unwrap()
 }

@@ -43,28 +43,7 @@ pub(super) fn lower_external_callables(
     for (index, root) in roots.iter().enumerate() {
         let provider = root.provider();
         let target = root.implementation();
-        let exact_arguments = root
-            .signature()
-            .receiver()
-            .into_option()
-            .into_iter()
-            .chain(root.signature().parameters().iter().copied());
-        let parameters = exact_arguments
-            .enumerate()
-            .map(|(argument, exact)| {
-                physical_type(module, exact).ok_or(Error::MissingExternalArgumentType {
-                    index,
-                    argument,
-                    exact,
-                })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let result = physical_type(module, root.signature().result()).ok_or(
-            Error::MissingExternalResultType {
-                index,
-                exact: root.signature().result(),
-            },
-        )?;
+        let (parameters, result) = external_signature(module, index, root)?;
         let signature = lir::AbiStorageSignature {
             arguments: parameters
                 .iter()
@@ -144,4 +123,32 @@ pub(crate) fn physical_type(
         mir::GeneratedExactTypeLocation::Enum(enum_) => Some(mir::Type::Enum(enum_, Vec::new())),
         mir::GeneratedExactTypeLocation::Closure(_) => None,
     }
+}
+
+/// Restore the source argument order, including the receiver, before a
+/// physical ABI is chosen for an imported implementation.
+pub(crate) fn external_signature(
+    module: &mir::Module,
+    index: usize,
+    root: &mir::StrongExternalCallableRoot,
+) -> Result<(Vec<mir::Type>, mir::Type), Error> {
+    let parameters = root
+        .signature()
+        .argument_types()
+        .enumerate()
+        .map(|(argument, exact)| {
+            physical_type(module, exact).ok_or(Error::MissingExternalArgumentType {
+                index,
+                argument,
+                exact,
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let result = physical_type(module, root.signature().result()).ok_or(
+        Error::MissingExternalResultType {
+            index,
+            exact: root.signature().result(),
+        },
+    )?;
+    Ok((parameters, result))
 }

@@ -15,7 +15,7 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         imports: info.imports.clone(),
         ..Default::default()
     };
-    for (_, ty) in info.heap.iter() {
+    for (_, ty) in info.heap.iter().filter(|(_, ty)| !ty.imported) {
         let fields = ty.fields.iter().map(|&ty| info.member_type(ty)).collect();
         if interface.heap.insert(ty.exact.into(), fields).is_some() {
             return Err(Error::ConflictingHeapType(ty.exact.into()));

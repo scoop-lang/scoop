@@ -104,3 +104,11 @@ impl ModuleInfo {
         }
     }
 }
+
+/// An imported archive's compile-time view, without linked code.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct Library {
+    pub provider: ConeIdentity,
+    pub target: TargetProfileId,
+    pub interface: Interface,
+}

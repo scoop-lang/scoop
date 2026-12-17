@@ -144,7 +144,15 @@ pub fn write_wasm_artifact(
 }
 
 impl DecodedSlibEnvelope<'_, GcTarget> {
-    pub fn wasm_interface(&self) -> Result<Interface, WasmArtifactError> {
+    pub fn wasm_library(&self) -> Result<scoop_lir::wasm::Library, WasmArtifactError> {
+        Ok(scoop_lir::wasm::Library {
+            provider: self.manifest().cone().identity(),
+            target: self.target_selection().id,
+            interface: self.wasm_interface()?,
+        })
+    }
+
+    fn wasm_interface(&self) -> Result<Interface, WasmArtifactError> {
         let metadata = compile_sections::read_metadata(
             self,
             ArtifactCapabilityProfile::WasmGc,

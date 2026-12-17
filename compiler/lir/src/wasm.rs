@@ -36,6 +36,7 @@ pub enum Component<H = HeapTypeId> {
 
 #[derive(Debug)]
 pub struct HeapType {
+    pub imported: bool,
     pub exact: PersistentExactTypeId,
     pub fields: Vec<Component>,
 }

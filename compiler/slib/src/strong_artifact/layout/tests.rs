@@ -198,7 +198,10 @@ fn wasm_library_shares_the_source_sections_and_round_trips_without_a_runtime_ima
     })
     .unwrap();
     let envelope = DecodedSlibEnvelope::open(archive.as_bytes(), target).unwrap();
-    assert_eq!(envelope.wasm_interface().unwrap(), members.interface);
+    assert_eq!(
+        envelope.wasm_library().unwrap().interface,
+        members.interface
+    );
     assert_eq!(envelope.wasm_members().unwrap(), members);
     assert!(matches!(
         envelope.manifest().semantic_fingerprints().runtime_image(),

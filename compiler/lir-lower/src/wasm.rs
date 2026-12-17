@@ -15,9 +15,15 @@ pub(crate) struct Projection {
     pub data: &'static lir::TargetDataLayout,
     pub heap: HashMap<scoop_identity::PersistentExactTypeId, HeapTypeId>,
     pub bodies: HashMap<mir::FunctionId, BodyId>,
+    pub external: HashMap<mir::ExternalCallableUseId, BodyId>,
 }
 
-pub fn prepare(input: &mir::ConeMirInput, target: GcTarget) -> StorageResult<Prepared<'_>> {
+pub fn prepare<'a>(
+    input: &'a mir::ConeMirInput,
+    target: GcTarget,
+    libraries: &[Library],
+) -> Result<Prepared<'a>, LirLoweringError> {
+    let dependencies = crate::dependencies::wasm(input, target, libraries)?;
     let module = input.module();
     let roots = IdentityRoots::new(input);
     let mut info = ModuleInfo {
@@ -30,12 +36,16 @@ pub fn prepare(input: &mir::ConeMirInput, target: GcTarget) -> StorageResult<Pre
         data: target.layout,
         heap: HashMap::new(),
         bodies: HashMap::new(),
+        external: HashMap::new(),
     };
     // Bind every nominal reference before visiting any recursive field.
     for (id, definition) in module.classes.iter() {
         let ty = definition.physical_type(id);
         let exact = exact_type_record(module, &ty).id();
+        let imported = matches!(module.meta.source_exact_types.get(&ty).map(|record|record.owner()),
+            Some(mir::SourceExactTypeOwner::Cone(provider)) if provider!=module.cone);
         let reference = info.heap.alloc(HeapType {
+            imported,
             exact,
             fields: vec![],
         });
@@ -55,6 +65,94 @@ pub fn prepare(input: &mir::ConeMirInput, target: GcTarget) -> StorageResult<Pre
                 }
             }
         }
+    }
+    for (ty, layout) in info.heap.iter().filter(|(_, layout)| layout.imported) {
+        let exact = layout.exact;
+        let record = module
+            .meta
+            .source_exact_types
+            .get_by_identity(exact)
+            .expect("imported source type");
+        let mir::SourceExactTypeOwner::Cone(provider) = record.owner() else {
+            unreachable!("imported nominal owner")
+        };
+        let fields = dependencies
+            .get(&provider)
+            .and_then(|view| view.heap.get(&exact.into()))
+            .ok_or(LirLoweringError::MissingDependencyLayoutSelection { provider, exact })?;
+        if fields.iter().copied().ne(info.heap[ty]
+            .fields
+            .iter()
+            .map(|&field| info.member_type(field)))
+        {
+            return Err(Invalid("imported Wasm instance fields disagree with MIR").into());
+        }
+    }
+    for (index, root) in input
+        .materialization()
+        .external_callable_roots()
+        .iter()
+        .enumerate()
+    {
+        let provider = root.provider();
+        let target = root.implementation();
+        let key = scoop_identity::CallableBodyKey::strong(target);
+        let id = BodyId::from_key(&key).expect("validated external function");
+        let definition = dependencies
+            .get(&provider)
+            .and_then(|view| view.definitions.get(&id.into()))
+            .ok_or(LirLoweringError::MissingExternalCallable {
+                index,
+                provider,
+                target,
+            })?;
+        let callable = &definition.callable;
+        let (parameters, result) = external_callables::external_signature(module, index, root)?;
+        let mismatch = || LirLoweringError::ExternalCallableMismatch {
+            index,
+            provider,
+            target,
+        };
+        if definition.linkage != Linkage::Strong
+            || callable.source != root.signature().into()
+            || parameters.len() != callable.abi.parameters.len()
+        {
+            return Err(mismatch());
+        }
+        let expected = match root.gc_effect() {
+            mir::GcEffect::Managed => lir::GcEffect::Managed,
+            mir::GcEffect::NoGc => lir::GcEffect::NoGc,
+        };
+        if callable.effect != expected {
+            return Err(LirLoweringError::ExternalCallableGcEffectMismatch {
+                index,
+                provider,
+                target,
+                mir: root.gc_effect(),
+                lir: match callable.effect {
+                    lir::GcEffect::Managed => scoop_identity::GcEffect::Managed,
+                    lir::GcEffect::NoGc => scoop_identity::GcEffect::NoGc,
+                },
+            });
+        }
+        for (ty, plan) in parameters
+            .iter()
+            .chain([&result])
+            .zip(callable.abi.parameters.iter().chain([&callable.abi.result]))
+        {
+            if projection
+                .parts(module, ty)?
+                .into_iter()
+                .map(|ty| info.member_type(ty))
+                .ne(plan.components.iter().copied())
+            {
+                return Err(mismatch());
+            }
+        }
+        projection.external.insert(root.callable(), id);
+        info.imports
+            .entry(id.into())
+            .or_insert_with(|| callable.clone());
     }
     let mut planning = PlanningInput {
         target,
@@ -101,7 +199,7 @@ pub fn prepare(input: &mir::ConeMirInput, target: GcTarget) -> StorageResult<Pre
             receiver: None,
             parameters: function.params.iter().map(|p| shape(&p.ty)).collect(),
             result: shape(&function.return_ty),
-            is_suspend: false,
+            is_suspend: source.effect() == scoop_identity::Effect::Suspend,
         };
         planning.signatures.insert(body, signature);
     }

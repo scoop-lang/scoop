@@ -178,14 +178,16 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         ty: &mir::Type,
         _destination: Option<mir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        let callee = match call.target {
-            mir::CallTarget::Direct(mir::Callee::User(id)) => id,
+        let target = match call.target {
+            mir::CallTarget::Direct(mir::Callee::User(id)) => self.target.projection.bodies[&id],
             mir::CallTarget::Direct(mir::Callee::Monomorphized(id)) => {
-                self.module.meta.instances[id].function
+                self.target.projection.bodies[&self.module.meta.instances[id].function]
+            }
+            mir::CallTarget::Direct(mir::Callee::External(id)) => {
+                self.target.projection.external[&id]
             }
             _ => return Err(Invalid("call has no Wasm destination")),
         };
-        let target = self.target.projection.bodies[&callee];
         let arguments = call
             .operands()
             .map(|arg| self.lower_expr(arg))
