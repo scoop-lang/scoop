@@ -14,12 +14,13 @@ pub(crate) fn aggregate_shape(
 ) -> StorageResult<(Vec<u64>, u64, u64)> {
     let mut offsets = Vec::with_capacity(fields.len());
     let mut cursor = lir::StorageLayoutCursorV1::new(
-        context.target_profile(),
+        context.target_profile().data_layout(),
         lir::StoragePlacementPolicyV1::Ordinary,
     )?;
     for field in fields {
         let (size, align) = size_align(context, module, enum_shape, field)?;
-        let geometry = lir::StorageGeometryV1::new(context.target_profile(), size, align)?;
+        let geometry =
+            lir::StorageGeometryV1::new(context.target_profile().data_layout(), size, align)?;
         offsets.push(cursor.push(geometry)?.offset());
     }
     let geometry = cursor.finish()?;
@@ -116,14 +117,14 @@ pub(crate) fn declared_struct_geometry(
         .map(|field| {
             let (size, align) = size_align(context, module, enum_shape, &field.ty)?;
             Ok(lir::StorageGeometryV1::new(
-                context.target_profile(),
+                context.target_profile().data_layout(),
                 size,
                 align,
             )?)
         })
         .collect::<StorageResult<Vec<_>>>()?;
     Ok(lir::DeclaredStructGeometry::new(
-        context.target_profile(),
+        context.target_profile().data_layout(),
         policy,
         &fields,
     )?)
@@ -187,6 +188,7 @@ pub(crate) fn size_align(
         }
         mir::Type::Enum(id, _) => enum_shape(*id)?,
     };
-    let geometry = lir::StorageGeometryV1::new(context.target_profile(), size, align)?;
+    let geometry =
+        lir::StorageGeometryV1::new(context.target_profile().data_layout(), size, align)?;
     Ok((geometry.size(), geometry.alignment().get()))
 }

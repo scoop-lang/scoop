@@ -159,8 +159,11 @@ fn class_shape_with_prefix(
     let mut chain = vec![def];
     let mut current = def;
     let header = context.object_header_layout();
-    let mut prefix =
-        lir::StorageGeometryV1::new(context.target_profile(), header.size, header.align)?;
+    let mut prefix = lir::StorageGeometryV1::new(
+        context.target_profile().data_layout(),
+        header.size,
+        header.align,
+    )?;
     let mut prefix_scan = lir::RefScan::None;
     let mut seen = std::collections::HashSet::new();
     while let Some(base) = current.base_class {
@@ -190,7 +193,7 @@ fn class_shape_with_prefix(
             mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::Throwable) => {
                 let shape = lir::throwable_instance_shape(context.target_profile())?;
                 prefix = lir::StorageGeometryV1::new(
-                    context.target_profile(),
+                    context.target_profile().data_layout(),
                     shape.minimum_size(),
                     shape.instance_alignment(),
                 )?;
@@ -224,7 +227,8 @@ fn class_shape_with_prefix(
         let mut cursor = lir::StorageLayoutCursorV1::with_prefix(prefix);
         for field in &fields[inherited_count..] {
             let (size, align) = size_align(context, module, &enum_shape, &field.ty)?;
-            let geometry = lir::StorageGeometryV1::new(context.target_profile(), size, align)?;
+            let geometry =
+                lir::StorageGeometryV1::new(context.target_profile().data_layout(), size, align)?;
             offsets.push(cursor.push(geometry)?.offset());
         }
         prefix = cursor.finish()?;

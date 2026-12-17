@@ -45,7 +45,7 @@ impl DecodedTypeInstanceShapeV1 {
         let object_scan = self.object_scan.validate().map_err(link_error)?;
         let inline_scan = self.inline_scan.validate().map_err(link_error)?;
         if instance_kind != Kind::AbstractRef {
-            crate::StorageGeometryV1::new(target, minimum_size, instance_alignment)
+            crate::StorageGeometryV1::new(target.data_layout(), minimum_size, instance_alignment)
                 .map_err(link_error)?;
             super::require_managed_object_size(target, minimum_size).map_err(link_error)?;
             object_scan

@@ -80,12 +80,17 @@ fn decoded_storage_rechecks_target_and_reference_extent() {
         assert_eq!(decoded.validate(TARGET), Err(expected));
     }
     let large = ValueStorageLayoutV1::inline(1_u64 << 63, 8, RefScan::None).unwrap();
-    assert!(
+    assert_eq!(
         decode_canonical::<DecodedValueStorageLayoutV1>(&encode(&large).unwrap())
             .unwrap()
             .validate(TARGET)
-            .is_err()
+            .unwrap(),
+        large
     );
+    assert!(matches!(
+        crate::TypeInstanceShapeV1::fixed_object(TARGET, large.byte_size(), 8, RefScan::None),
+        Err(TypeInstanceShapeError::ManagedObjectTooLarge { .. })
+    ));
 }
 
 #[test]

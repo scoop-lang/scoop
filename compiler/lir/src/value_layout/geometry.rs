@@ -1,25 +1,25 @@
 //! Checked placement geometry for representation construction. This carries
 //! no scan, exact-type, C-FFI predicate, or exported-layout authority.
 
-use crate::{LirCLayoutContract, LirTargetProfile, TypeInstanceShapeError};
+use crate::{LirCLayoutContract, TargetDataLayout, TypeInstanceShapeError};
 
 use super::NonZeroPow2;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StorageGeometryV1 {
-    target: LirTargetProfile,
+    target: &'static TargetDataLayout,
     size: u64,
     alignment: NonZeroPow2,
 }
 
 impl StorageGeometryV1 {
     pub fn new(
-        target: LirTargetProfile,
+        target: &'static TargetDataLayout,
         size: u64,
         alignment: u64,
     ) -> Result<Self, TypeInstanceShapeError> {
         let alignment = NonZeroPow2::new(alignment)?;
-        require_target(target, size, alignment)?;
+        require_extent(target, size)?;
         if !size.is_multiple_of(alignment.get()) {
             return Err(TypeInstanceShapeError::UnalignedInlineSize);
         }
@@ -33,7 +33,7 @@ impl StorageGeometryV1 {
     pub const fn size(self) -> u64 {
         self.size
     }
-    pub const fn target(self) -> LirTargetProfile {
+    pub const fn data_layout(self) -> &'static TargetDataLayout {
         self.target
     }
     pub const fn alignment(self) -> NonZeroPow2 {
@@ -65,7 +65,7 @@ impl StoragePlacementV1 {
 /// The single checked cursor used for ordinary and packed aggregate fields.
 /// A class caller supplies its complete base extent through `with_prefix`.
 pub struct StorageLayoutCursorV1 {
-    target: LirTargetProfile,
+    target: &'static TargetDataLayout,
     cursor: u64,
     alignment: NonZeroPow2,
     policy: StoragePlacementPolicyV1,
@@ -73,7 +73,7 @@ pub struct StorageLayoutCursorV1 {
 
 impl StorageLayoutCursorV1 {
     pub fn new(
-        target: LirTargetProfile,
+        target: &'static TargetDataLayout,
         policy: StoragePlacementPolicyV1,
     ) -> Result<Self, TypeInstanceShapeError> {
         let aligned = match policy {
@@ -81,7 +81,6 @@ impl StorageLayoutCursorV1 {
             StoragePlacementPolicyV1::CLayout(contract) => contract.aligned.bytes().unwrap_or(1),
         };
         let alignment = NonZeroPow2::new(aligned)?;
-        require_target(target, 0, alignment)?;
         Ok(Self {
             target,
             cursor: 0,
@@ -142,7 +141,7 @@ impl StorageLayoutCursorV1 {
         let cursor = offset
             .checked_add(size)
             .ok_or(TypeInstanceShapeError::SizeOverflow)?;
-        require_target(self.target, cursor, alignment)?;
+        require_extent(self.target, cursor)?;
         self.cursor = cursor;
         self.alignment = alignment;
         Ok(StoragePlacementV1 {
@@ -160,24 +159,9 @@ impl StorageLayoutCursorV1 {
     }
 }
 
-fn require_target(
-    target: LirTargetProfile,
-    size: u64,
-    alignment: NonZeroPow2,
-) -> Result<(), TypeInstanceShapeError> {
-    let maximum = target.contract().maximum_managed_alignment();
-    if alignment.get() > maximum {
-        return Err(TypeInstanceShapeError::ManagedAlignmentTooLarge {
-            actual: alignment.get(),
-            maximum,
-        });
-    }
-    let maximum = target.contract().maximum_managed_object_size();
-    if size > maximum {
-        return Err(TypeInstanceShapeError::ManagedObjectTooLarge {
-            actual: size,
-            maximum,
-        });
+fn require_extent(target: &TargetDataLayout, size: u64) -> Result<(), TypeInstanceShapeError> {
+    if size > target.maximum_byte_extent() {
+        return Err(TypeInstanceShapeError::SizeOverflow);
     }
     Ok(())
 }

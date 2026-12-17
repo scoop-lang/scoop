@@ -54,7 +54,7 @@ pub struct DeclaredStructGeometry {
 
 impl DeclaredStructGeometry {
     pub fn new(
-        target: LirTargetProfile,
+        target: &'static crate::TargetDataLayout,
         policy: StoragePlacementPolicyV1,
         fields: &[StorageGeometryV1],
     ) -> Result<Self, TypeInstanceShapeError> {

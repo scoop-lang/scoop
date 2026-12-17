@@ -8,7 +8,7 @@ struct Payload {
 
 impl Payload {
     fn new(
-        target: LirTargetProfile,
+        target: &'static crate::TargetDataLayout,
         fields: &[EnumFieldGeometryV1],
         reorder: bool,
     ) -> Result<Self, EnumStorageGeometryErrorV1> {
@@ -93,7 +93,7 @@ fn region(
 }
 
 pub(super) fn layout(
-    target: LirTargetProfile,
+    target: &'static crate::TargetDataLayout,
     inputs: &[Vec<EnumFieldGeometryV1>],
     reorder: bool,
 ) -> Result<(EnumStorageGeometryV1, RefScan), EnumStorageGeometryErrorV1> {

@@ -132,12 +132,8 @@ impl ValueStorageLayoutV1 {
                 maximum,
             });
         }
-        let maximum = target.contract().maximum_managed_object_size();
-        if self.byte_size() > maximum {
-            return Err(TypeInstanceShapeError::ManagedObjectTooLarge {
-                actual: self.byte_size(),
-                maximum,
-            });
+        if self.byte_size() > target.data_layout().maximum_byte_extent() {
+            return Err(TypeInstanceShapeError::SizeOverflow);
         }
         Ok(())
     }

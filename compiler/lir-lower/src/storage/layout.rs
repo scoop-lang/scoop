@@ -61,7 +61,8 @@ pub(crate) fn lir_size_align(
             repr_shape(context, &enums[*id].repr)
         }
     };
-    let geometry = lir::StorageGeometryV1::new(context.target_profile(), size, alignment)?;
+    let geometry =
+        lir::StorageGeometryV1::new(context.target_profile().data_layout(), size, alignment)?;
     Ok((geometry.size(), geometry.alignment().get()))
 }
 
@@ -72,14 +73,20 @@ pub(super) fn lir_aggregate_shape(
     enums: &lir::EnumDefs,
 ) -> StorageResult<(Vec<u64>, u64, u64)> {
     let target = context.target_profile();
-    let mut cursor =
-        lir::StorageLayoutCursorV1::new(target, lir::StoragePlacementPolicyV1::Ordinary)?;
+    let mut cursor = lir::StorageLayoutCursorV1::new(
+        target.data_layout(),
+        lir::StoragePlacementPolicyV1::Ordinary,
+    )?;
     let mut offsets = Vec::with_capacity(fields.len());
     for field in fields {
         let (size, alignment) = lir_size_align(context, field, structs, enums)?;
         offsets.push(
             cursor
-                .push(lir::StorageGeometryV1::new(target, size, alignment)?)?
+                .push(lir::StorageGeometryV1::new(
+                    target.data_layout(),
+                    size,
+                    alignment,
+                )?)?
                 .offset(),
         );
     }

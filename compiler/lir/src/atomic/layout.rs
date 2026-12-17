@@ -16,9 +16,14 @@ pub fn atomic_object_layout(
     kind: AtomicValueKind,
 ) -> Result<AtomicObjectLayoutV1, TypeInstanceShapeError> {
     let geometry = |layout: ScalarLayout| {
-        StorageGeometryV1::new(target, layout.size_bytes(), layout.alignment_bytes())
+        StorageGeometryV1::new(
+            target.data_layout(),
+            layout.size_bytes(),
+            layout.alignment_bytes(),
+        )
     };
-    let mut header = StorageLayoutCursorV1::new(target, StoragePlacementPolicyV1::Ordinary)?;
+    let mut header =
+        StorageLayoutCursorV1::new(target.data_layout(), StoragePlacementPolicyV1::Ordinary)?;
     header.push(geometry(target.metadata_pointer_layout())?)?;
     header.push(geometry(target.scalar_layout(BackendScalarKind::I64))?)?;
     let mut object = StorageLayoutCursorV1::with_prefix(header.finish()?);

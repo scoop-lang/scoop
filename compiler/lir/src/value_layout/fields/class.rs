@@ -85,7 +85,7 @@ impl ClassStorageLayoutV1 {
             .iter()
             .map(PlacedFieldStorageV1::field)
             .collect();
-        let prefix = StorageGeometryV1::new(target, cursor, alignment.get())
+        let prefix = StorageGeometryV1::new(target.data_layout(), cursor, alignment.get())
             .map_err(StorageReplayError::Shape)?;
         let placed = aggregate::place(
             target,

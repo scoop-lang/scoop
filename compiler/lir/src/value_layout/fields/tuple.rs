@@ -127,13 +127,13 @@ impl TupleStorageLayoutV1 {
 }
 
 fn cursor(target: LirTargetProfile) -> Result<StorageLayoutCursorV1, StorageReplayError> {
-    StorageLayoutCursorV1::new(target, StoragePlacementPolicyV1::Ordinary)
+    StorageLayoutCursorV1::new(target.data_layout(), StoragePlacementPolicyV1::Ordinary)
         .map_err(StorageReplayError::Shape)
 }
 
 fn geometry(value: &ValueLayoutConstituentV1) -> Result<StorageGeometryV1, StorageReplayError> {
     StorageGeometryV1::new(
-        value.target(),
+        value.target().data_layout(),
         value.storage().byte_size(),
         value.storage().alignment().get(),
     )

@@ -93,7 +93,7 @@ fn tuple_replay_rejects_arity_and_exact_type_mismatches() {
 #[test]
 fn physical_field_placement_checks_bounds_alignment_and_overflow() {
     let field = value("Word", 8, 8, RefScan::None);
-    let whole = StorageGeometryV1::new(TARGET, 16, 8).unwrap();
+    let whole = StorageGeometryV1::new(TARGET.data_layout(), 16, 8).unwrap();
     for offset in [1, 16, u64::MAX - 7] {
         assert_eq!(
             FieldStorageV1::within(&field, offset, whole),
@@ -108,6 +108,11 @@ fn physical_field_placement_checks_bounds_alignment_and_overflow() {
         8
     );
     assert!(
-        FieldStorageV1::within(&field, 0, StorageGeometryV1::new(TARGET, 16, 4).unwrap()).is_err()
+        FieldStorageV1::within(
+            &field,
+            0,
+            StorageGeometryV1::new(TARGET.data_layout(), 16, 4).unwrap()
+        )
+        .is_err()
     );
 }

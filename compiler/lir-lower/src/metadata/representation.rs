@@ -235,14 +235,20 @@ fn tagged_repr(
         let mut fields = reserve(variant.fields.len())?;
         for field in &variant.fields {
             let (size, alignment) = size_align(context, module, &enum_shape, &field.ty)?;
-            let storage = lir::StorageGeometryV1::new(context.target_profile(), size, alignment)?;
+            let storage = lir::StorageGeometryV1::new(
+                context.target_profile().data_layout(),
+                size,
+                alignment,
+            )?;
             let scan = field_ref_scan(context, module, lookup, &field.ty, 0)?;
             fields.push(lir::EnumFieldGeometryV1::new(storage, &scan)?);
         }
         field_geometries.push(fields);
     }
-    let (geometry, scan) =
-        lir::EnumStorageGeometryV1::tagged(context.target_profile(), &field_geometries)?;
+    let (geometry, scan) = lir::EnumStorageGeometryV1::tagged(
+        context.target_profile().data_layout(),
+        &field_geometries,
+    )?;
     let mut variants = reserve(definition.variants.len())?;
     for (source, variant) in definition.variants.iter().zip(geometry.variants()) {
         let mut fields = reserve(source.fields.len())?;

@@ -168,7 +168,7 @@ pub(crate) fn value_storage(
     alignment: u64,
     scan: lir::RefScan,
 ) -> StorageResult<lir::ValueStorageLayoutV1> {
-    lir::StorageGeometryV1::new(context.target_profile(), size, alignment)?;
+    lir::StorageGeometryV1::new(context.target_profile().data_layout(), size, alignment)?;
     let scan = lir::CheckedRefScanV1::normalize(scan)?;
     scan.validate_extent(size, alignment)?;
     Ok(if size == 0 {

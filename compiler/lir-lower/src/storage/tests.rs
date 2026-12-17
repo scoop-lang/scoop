@@ -85,10 +85,7 @@ fn abi_classification_propagates_invalid_geometry_and_void_value_errors() {
 fn aggregate_target_extent_and_scan_translation_overflow_return_errors() {
     let mut structs = lir::StructDefs::default();
     let enums = lir::EnumDefs::default();
-    let maximum = context()
-        .target_profile()
-        .contract()
-        .maximum_managed_object_size();
+    let maximum = u64::MAX;
     let large = structs.alloc_scoop(
         crate::tests::test_physical_exact("Large", scoop_identity::SourceNominalKind::Struct),
         "Large".to_string(),
@@ -103,7 +100,7 @@ fn aggregate_target_extent_and_scan_translation_overflow_return_errors() {
     assert!(matches!(
         lir_size_align(&context(), &ty, &structs, &enums),
         Err(StorageLoweringError::Shape(
-            lir::TypeInstanceShapeError::ManagedObjectTooLarge { .. }
+            lir::TypeInstanceShapeError::SizeOverflow
         ))
     ));
     let ty = lir::LirType::Aggregate(vec![

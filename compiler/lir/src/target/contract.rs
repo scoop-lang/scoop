@@ -79,7 +79,7 @@ impl TargetProfileContract {
     }
 
     pub const fn byte_order(self) -> ByteOrder {
-        self.profile.description().byte_order
+        self.profile.data_layout().byte_order
     }
 
     pub const fn stack_alignment_bytes(self) -> u64 {
@@ -292,5 +292,6 @@ fn encode_qualified_pointer_layout(
     encoder.field(4)?;
     encoder.unsigned(match representation.carrier() {
         InternalPointerCarrier::BitPreservingU64 => 1,
+        InternalPointerCarrier::BitPreservingU32 => 2,
     })
 }

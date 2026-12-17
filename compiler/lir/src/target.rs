@@ -91,10 +91,10 @@ pub enum PointerNullEncoding {
 /// Compiler/runtime-internal raw carrier admitted by a pointer profile.
 ///
 /// This is not the Scoop source type `ULong` and does not grant a source-level
-/// integer conversion. `BitPreservingU64` promises that every legal non-null
-/// address can make a lossless round trip through exactly 64 raw bits.
+/// integer conversion. Each domain can round-trip its own address bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InternalPointerCarrier {
+    BitPreservingU32,
     BitPreservingU64,
 }
 
@@ -112,6 +112,14 @@ impl PointerRepresentation {
         null_encoding: PointerNullEncoding,
         carrier: InternalPointerCarrier,
     ) -> Self {
+        let bytes = match carrier {
+            InternalPointerCarrier::BitPreservingU32 => 4,
+            InternalPointerCarrier::BitPreservingU64 => 8,
+        };
+        assert!(
+            layout.size_bytes() == bytes,
+            "pointer carrier width mismatch"
+        );
         Self {
             layout,
             null_encoding,
@@ -129,6 +137,37 @@ impl PointerRepresentation {
 
     pub const fn carrier(self) -> InternalPointerCarrier {
         self.carrier
+    }
+}
+
+/// The scalar table and the two address domains suffice to lay out byte storage.
+/// A managed reference has no byte layout on engine-managed heaps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TargetDataLayout {
+    pub byte_order: ByteOrder,
+    pub scalar_layouts: [ScalarLayout; 7],
+    pub data_pointer: PointerRepresentation,
+    pub code_pointer: PointerRepresentation,
+}
+
+impl TargetDataLayout {
+    pub const fn scalar_layout(&self, kind: BackendScalarKind) -> ScalarLayout {
+        self.scalar_layouts[match kind {
+            BackendScalarKind::I1 => 0,
+            BackendScalarKind::I8 => 1,
+            BackendScalarKind::I16 => 2,
+            BackendScalarKind::I32 => 3,
+            BackendScalarKind::I64 => 4,
+            BackendScalarKind::F32 => 5,
+            BackendScalarKind::F64 => 6,
+        }]
+    }
+
+    pub const fn maximum_byte_extent(&self) -> u64 {
+        match self.data_pointer.carrier() {
+            InternalPointerCarrier::BitPreservingU32 => u32::MAX as u64,
+            InternalPointerCarrier::BitPreservingU64 => u64::MAX,
+        }
     }
 }
 
@@ -298,11 +337,8 @@ pub struct TargetLayoutDescription {
     pub procedure_abi: ProcedureAbi,
     pub scoop_abi_classifier: ScoopAbiClassifier,
     pub exception_model: TargetExceptionModelV1,
-    pub byte_order: ByteOrder,
-    pub scalar_layouts: [ScalarLayout; 7],
+    pub data_layout: TargetDataLayout,
     pub managed_pointer: ScalarLayout,
-    pub data_pointer: PointerRepresentation,
-    pub code_pointer: PointerRepresentation,
     pub metadata_pointer: ScalarLayout,
     pub stack_alignment: u64,
     pub maximum_managed_alignment: u64,
@@ -359,16 +395,11 @@ impl LirTargetProfile {
     pub const fn canonical_llvm_data_layout(self) -> &'static str {
         self.description.llvm_data_layout
     }
+    pub const fn data_layout(self) -> &'static TargetDataLayout {
+        &self.description.data_layout
+    }
     pub const fn scalar_layout(self, kind: BackendScalarKind) -> ScalarLayout {
-        self.description.scalar_layouts[match kind {
-            BackendScalarKind::I1 => 0,
-            BackendScalarKind::I8 => 1,
-            BackendScalarKind::I16 => 2,
-            BackendScalarKind::I32 => 3,
-            BackendScalarKind::I64 => 4,
-            BackendScalarKind::F32 => 5,
-            BackendScalarKind::F64 => 6,
-        }]
+        self.data_layout().scalar_layout(kind)
     }
     pub const fn float_layout(self, kind: crate::FloatKind) -> ScalarLayout {
         self.scalar_layout(match kind {
@@ -383,10 +414,10 @@ impl LirTargetProfile {
         self.description.managed_pointer
     }
     pub const fn data_pointer(self) -> PointerRepresentation {
-        self.description.data_pointer
+        self.data_layout().data_pointer
     }
     pub const fn code_pointer(self) -> PointerRepresentation {
-        self.description.code_pointer
+        self.data_layout().code_pointer
     }
     pub const fn metadata_pointer_layout(self) -> ScalarLayout {
         self.description.metadata_pointer
