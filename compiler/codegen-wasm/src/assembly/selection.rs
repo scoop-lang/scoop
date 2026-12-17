@@ -157,7 +157,8 @@ pub(super) fn select<'a>(
                     types.push(owner);
                     host.insert(HostImport::Write);
                 }
-                Fragment::StaticGet(id)
+                Fragment::StaticAddress(id)
+                | Fragment::StaticGet(id)
                 | Fragment::StaticSet(id)
                 | Fragment::Enter(id)
                 | Fragment::Finish(id, _)
@@ -165,14 +166,18 @@ pub(super) fn select<'a>(
                     if let std::collections::btree_map::Entry::Vacant(entry) = globals.entry(id) {
                         let &(layout, image) =
                             all_globals.get(&id).ok_or(Error::InvalidGlobal(id))?;
-                        references(&mut types, layout.fields.iter());
-                        pending.extend(image.values.iter().filter_map(|v| {
-                            if let StaticValue::Constant(id) = v {
-                                Some(*id)
-                            } else {
-                                None
-                            }
-                        }));
+                        if let StaticStorage::Globals(fields) = &layout.storage {
+                            references(&mut types, fields.iter());
+                        }
+                        if let StaticImage::Globals { values, .. } = image {
+                            pending.extend(values.iter().filter_map(|v| {
+                                if let StaticValue::Constant(id) = v {
+                                    Some(*id)
+                                } else {
+                                    None
+                                }
+                            }));
+                        }
                         entry.insert((layout, image));
                     }
                 }

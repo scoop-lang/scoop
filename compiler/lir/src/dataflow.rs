@@ -104,7 +104,8 @@ pub fn visit_instruction_uses(
                 }
             }
             wasm::Operation::StaticSet { value, .. } => visit(*value),
-            wasm::Operation::StaticGet { .. }
+            wasm::Operation::StaticAddress { .. }
+            | wasm::Operation::StaticGet { .. }
             | wasm::Operation::Enter { .. }
             | wasm::Operation::Cycle { .. }
             | wasm::Operation::Finish { .. }
@@ -397,7 +398,8 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
                 }
             }
             wasm::Operation::StaticSet { .. } | wasm::Operation::Finish { .. } => None,
-            wasm::Operation::StaticGet { out, .. }
+            wasm::Operation::StaticAddress { out, .. }
+            | wasm::Operation::StaticGet { out, .. }
             | wasm::Operation::Enter { out, .. }
             | wasm::Operation::Cycle { out, .. }
             | wasm::Operation::Constant { out, .. }

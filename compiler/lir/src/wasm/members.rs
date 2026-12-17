@@ -10,18 +10,26 @@ pub type StaticRef = DecodedPersistentId<scoop_identity::PersistentStaticStorage
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StaticLayout {
     pub linkage: Linkage,
-    pub fields: Vec<MemberType>,
+    pub storage: StaticStorage,
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StaticStorage {
+    Globals(Vec<MemberType>),
+    Linear { size: u32, alignment: u32 },
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StaticValue {
     Bits(u64),
     Constant(ConstantRef),
 }
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct StaticImage {
-    pub values: Vec<StaticValue>,
-    /// Only initialization failure roots carry a diagnostic path and state.
-    pub unit: Option<String>,
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StaticImage {
+    Globals {
+        values: Vec<StaticValue>,
+        /// Only initialization failure roots carry a diagnostic path and state.
+        unit: Option<String>,
+    },
+    Linear(Vec<u8>),
 }
 
 pub type BodyRef = DecodedPersistentId<PersistentCallableBodyId>;
@@ -98,6 +106,7 @@ pub enum Fragment {
         owner: TypeRef,
         local: u32,
     },
+    StaticAddress(StaticRef),
     StaticGet(StaticRef),
     StaticSet(StaticRef),
     Enter(StaticRef),

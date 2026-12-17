@@ -141,7 +141,8 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
                     })
                 }
                 Fragment::ContextKey(key) => body.instruction(&Op::I32Const(keys[key] as i32)),
-                Fragment::StaticGet(id)
+                Fragment::StaticAddress(id)
+                | Fragment::StaticGet(id)
                 | Fragment::StaticSet(id)
                 | Fragment::Enter(id)
                 | Fragment::Finish(id, _)

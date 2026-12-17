@@ -12,6 +12,7 @@ pub struct Prepared<'a> {
 }
 
 pub(crate) struct Projection {
+    pub linear_globals: std::collections::HashSet<mir::GlobalId>,
     pub globals: HashMap<mir::GlobalId, StaticRef>,
     pub data: &'static lir::TargetDataLayout,
     pub heap: HashMap<scoop_identity::PersistentExactTypeId, HeapTypeId>,
@@ -41,6 +42,7 @@ pub fn prepare<'a>(
         heap: Arena::new(),
     };
     let mut projection = Projection {
+        linear_globals: Default::default(),
         globals: Default::default(),
         data: target.layout,
         heap: HashMap::new(),

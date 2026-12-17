@@ -2,6 +2,15 @@ use super::*;
 use lir::{LirType as T, Value};
 
 impl<'a> FunctionLowerer<'a, Wasm<'a>> {
+    pub(super) fn static_address(&mut self, global: mir::GlobalId) -> StorageResult<Value> {
+        if !self.target.projection.linear_globals.contains(&global) {
+            return Err(Invalid("address of managed static"));
+        }
+        let id = self.target.projection.globals[&global];
+        let out = self.new_temp(lir::RAW_PTR);
+        self.emit(Operation::StaticAddress { out, id });
+        Ok(Value::Temp(out))
+    }
     pub(super) fn initialization(
         &mut self,
         op: mir::RuntimeFn,

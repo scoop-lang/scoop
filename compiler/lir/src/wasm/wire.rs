@@ -206,14 +206,22 @@ impl WireEncode for Interface {
         e.array(6)?;
         sequence(e, &self.eager)?;
         table(e, &self.globals, |e, layout| {
-            match layout.linkage {
-                Linkage::Strong => e.array(1)?,
-                Linkage::Odr(group) => {
-                    e.array(2)?;
-                    group.encode(e)?;
+            let len = match layout.storage {
+                StaticStorage::Globals(_) => 1,
+                StaticStorage::Linear { .. } => 3,
+            };
+            e.array(len + u64::from(matches!(layout.linkage, Linkage::Odr(_))))?;
+            if let Linkage::Odr(group) = layout.linkage {
+                group.encode(e)?;
+            }
+            match &layout.storage {
+                StaticStorage::Globals(fields) => sequence(e, fields),
+                StaticStorage::Linear { size, alignment } => {
+                    e.unsigned(1)?;
+                    e.unsigned((*size).into())?;
+                    e.unsigned((*alignment).into())
                 }
             }
-            sequence(e, &layout.fields)
         })?;
         match self.entry {
             None => e.array(0)?,
@@ -261,15 +269,25 @@ impl WireDecode for Interface {
         tuple(d, 6)?;
         let eager = d.decode_array(|d, _| BodyRef::decode(d))?;
         let globals = read_table(d, |d| {
-            let linkage = match d.array()? {
-                1 => Linkage::Strong,
-                2 => Linkage::Odr(DecodedPersistentId::decode(d)?),
+            let len = d.array()?;
+            let linkage = match len {
+                1 | 3 => Linkage::Strong,
+                2 | 4 => Linkage::Odr(DecodedPersistentId::decode(d)?),
                 tag => return Err(unknown(d, tag)),
             };
-            Ok(StaticLayout {
-                linkage,
-                fields: types(d)?,
-            })
+            let storage = if len > 2 {
+                let tag = d.unsigned()?;
+                if tag != 1 {
+                    return Err(unknown(d, tag));
+                }
+                StaticStorage::Linear {
+                    size: d.u32()?,
+                    alignment: d.u32()?,
+                }
+            } else {
+                StaticStorage::Globals(types(d)?)
+            };
+            Ok(StaticLayout { linkage, storage })
         })?;
         let entry = match d.array()? {
             0 => None,
@@ -402,13 +420,15 @@ impl WireEncode for Fragment {
                 id.encode(e)?;
                 e.unsigned((*i).into())
             }
-            Self::StaticGet(id)
+            Self::StaticAddress(id)
+            | Self::StaticGet(id)
             | Self::StaticSet(id)
             | Self::Enter(id)
             | Self::Finish(id, _)
             | Self::Cycle(id) => {
                 e.array(2)?;
                 e.unsigned(match self {
+                    Self::StaticAddress(_) => 33,
                     Self::StaticGet(_) => 24,
                     Self::StaticSet(_) => 25,
                     Self::Enter(_) => 26,
@@ -491,6 +511,7 @@ impl WireDecode for Fragment {
             (3, 19) => Self::LiteralCopy(TypeRef::decode(d)?, d.owned_bytes()?),
             (2, 18) => Self::Constant(ConstantRef::decode(d)?),
             (2, 1) => Self::Bytes(d.owned_bytes()?),
+            (2, 33) => Self::StaticAddress(StaticRef::decode(d)?),
             (2, 24) => Self::StaticGet(StaticRef::decode(d)?),
             (2, 25) => Self::StaticSet(StaticRef::decode(d)?),
             (2, 26) => Self::Enter(StaticRef::decode(d)?),
@@ -555,13 +576,20 @@ impl WireEncode for Code {
     fn encode(&self, e: &mut Encoder) -> Written {
         e.array(3)?;
         table(e, &self.globals, |e, init| {
+            let (unit, values) = match init {
+                StaticImage::Globals { unit, values } => (unit, values),
+                StaticImage::Linear(bytes) => {
+                    e.array(1)?;
+                    return e.bytes(bytes);
+                }
+            };
             e.array(2)?;
-            e.array(u64::from(init.unit.is_some()))?;
-            if let Some(name) = &init.unit {
+            e.array(u64::from(unit.is_some()))?;
+            if let Some(name) = unit {
                 e.text(name)?;
             }
-            e.array(init.values.len() as u64)?;
-            for value in &init.values {
+            e.array(values.len() as u64)?;
+            for value in values {
                 e.array(2)?;
                 match value {
                     StaticValue::Bits(bits) => {
@@ -608,7 +636,11 @@ impl WireDecode for Code {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
         tuple(d, 3)?;
         let globals = read_table(d, |d| {
-            tuple(d, 2)?;
+            match d.array()? {
+                1 => return Ok(StaticImage::Linear(d.owned_bytes()?)),
+                2 => {}
+                tag => return Err(unknown(d, tag)),
+            }
             let unit = match d.array()? {
                 0 => None,
                 1 => Some(d.text()?.to_owned()),
@@ -622,7 +654,7 @@ impl WireDecode for Code {
                     tag => return Err(unknown(d, tag)),
                 })
             })?;
-            Ok(StaticImage { unit, values })
+            Ok(StaticImage::Globals { unit, values })
         })?;
         let constants = read_table(d, |d| {
             tuple(d, 3)?;

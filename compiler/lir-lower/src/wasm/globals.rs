@@ -16,7 +16,8 @@ impl Projection {
                 .into_iter()
                 .map(|c| info.member_type(c))
                 .collect();
-            let mut image = StaticImage::default();
+            let mut values = Vec::new();
+            let mut linear = None;
             match &g.storage {
                 G::Imported { provider, storage } => {
                     let id = (*storage).into();
@@ -24,7 +25,17 @@ impl Projection {
                         .get(provider)
                         .and_then(|lib| lib.globals.get(&id))
                         .ok_or(Invalid("missing imported static storage"))?;
-                    if expected.fields != fields {
+                    if matches!(expected.storage, StaticStorage::Linear { .. }) {
+                        self.linear_globals.insert(global);
+                    }
+                    if expected.storage
+                        != self.static_storage(
+                            module,
+                            &g.ty,
+                            fields,
+                            self.linear_globals.contains(&global),
+                        )?
+                    {
                         return Err(Invalid("imported static storage type mismatch"));
                     }
                     self.globals.insert(global, id);
@@ -36,10 +47,39 @@ impl Projection {
                 G::Managed {
                     initial_state: I::EncodedStaticValue { payload },
                 } => {
-                    self.image(module, payload, &mut image.values)?;
-                    if image.values.len() != fields.len() {
+                    self.image(module, payload, &mut values)?;
+                    if values.len() != fields.len() {
                         return Err(Invalid("static image field mismatch"));
                     }
+                }
+                G::Local {
+                    thread_local: false,
+                    initializer,
+                } => {
+                    self.image(module, initializer, &mut values)?;
+                    let layout = self.linear_storage(module, &g.ty)?;
+                    if layout.fields.len() != values.len() {
+                        return Err(Invalid("linear static field mismatch"));
+                    }
+                    let mut bytes = vec![0; layout.geometry.size() as usize];
+                    for (field, value) in layout.fields.iter().zip(&values) {
+                        let StaticValue::Bits(bits) = value else {
+                            return Err(Invalid("reference in linear static"));
+                        };
+                        let width = match field.kind {
+                            Column::Byte => 1,
+                            Column::Short => 2,
+                            Column::Value(Component::I32 | Component::F32) => 4,
+                            Column::Value(Component::I64 | Component::F64) => 8,
+                            Column::Value(Component::Ref(_)) => {
+                                return Err(Invalid("reference in linear static"));
+                            }
+                        };
+                        let offset = field.offset as usize;
+                        bytes[offset..offset + width].copy_from_slice(&bits.to_le_bytes()[..width]);
+                    }
+                    self.linear_globals.insert(global);
+                    linear = Some((layout, bytes));
                 }
                 G::Local { .. } | G::Extern { .. } => {
                     return Err(Invalid("global requires linear or external storage"));
@@ -54,17 +94,57 @@ impl Projection {
                 .odr_group_id()
                 .map_or(Linkage::Strong, |group| Linkage::Odr(group.into()));
             self.globals.insert(global, id);
+            let (storage, image) = match linear {
+                Some((layout, bytes)) => (Self::byte_storage(&layout)?, StaticImage::Linear(bytes)),
+                None => (
+                    StaticStorage::Globals(fields),
+                    StaticImage::Globals { values, unit: None },
+                ),
+            };
             info.globals
-                .insert(id, (StaticLayout { linkage, fields }, image));
+                .insert(id, (StaticLayout { linkage, storage }, image));
         }
         for (_, unit) in module.initialization_units.iter() {
             let global = module.initialization_failure_roots[unit.failure_root].global;
             let id = self.globals[&global];
-            if let Some((_, image)) = info.globals.get_mut(&id) {
-                image.unit = Some(unit.display_name.clone());
+            if let Some((_, StaticImage::Globals { unit: name, .. })) = info.globals.get_mut(&id) {
+                *name = Some(unit.display_name.clone());
             }
         }
         Ok(())
+    }
+
+    fn linear_storage(&self, module: &mir::Module, ty: &mir::Type) -> StorageResult<LinearLayout> {
+        LinearLayout::project(self.data, &self.ty(module, ty))?
+            .ok_or(Invalid("reference in linear static"))
+    }
+    fn byte_storage(layout: &LinearLayout) -> StorageResult<StaticStorage> {
+        Ok(StaticStorage::Linear {
+            size: layout
+                .geometry
+                .size()
+                .try_into()
+                .map_err(|_| Invalid("linear static size overflow"))?,
+            alignment: layout
+                .geometry
+                .alignment()
+                .get()
+                .try_into()
+                .map_err(|_| Invalid("linear static alignment overflow"))?,
+        })
+    }
+    fn static_storage(
+        &self,
+        module: &mir::Module,
+        ty: &mir::Type,
+        fields: Vec<MemberType>,
+        linear: bool,
+    ) -> StorageResult<StaticStorage> {
+        if linear {
+            Self::byte_storage(&self.linear_storage(module, ty)?)
+        } else {
+            Ok(StaticStorage::Globals(fields))
+        }
     }
 
     fn image(

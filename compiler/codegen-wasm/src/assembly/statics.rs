@@ -8,9 +8,12 @@ struct Unit {
     name: u32,
     length: u32,
 }
-struct Location {
-    fields: std::ops::Range<u32>,
-    unit: Option<Unit>,
+enum Location {
+    Linear(u32),
+    Globals {
+        fields: std::ops::Range<u32>,
+        unit: Option<Unit>,
+    },
 }
 pub(super) struct Statics {
     locations: BTreeMap<StaticRef, Location>,
@@ -45,12 +48,30 @@ impl Statics {
         let mut stack_size = 0u32;
         let mut longest = 0;
         for (id, (layout, image)) in storages {
+            let (types, values, unit) = match (&layout.storage, image) {
+                (StaticStorage::Linear { size, alignment }, StaticImage::Linear(bytes)) => {
+                    let alignment = *alignment;
+                    if !alignment.is_power_of_two() || index(bytes.len())? != *size {
+                        return Err(Error::InvalidGlobal(id));
+                    }
+                    let padding = memory.reserve(0)?.wrapping_neg() & (alignment - 1);
+                    memory.reserve(padding)?;
+                    let address = memory.reserve((*size).max(1))?;
+                    data.active(0, &Expr::i32_const(address as i32), bytes.iter().copied());
+                    locations.insert(id, Location::Linear(address));
+                    continue;
+                }
+                (StaticStorage::Globals(types), StaticImage::Globals { values, unit }) => {
+                    (types, values, unit)
+                }
+                _ => return Err(Error::InvalidGlobal(id)),
+            };
             let start = globals.len();
-            if !image.values.is_empty() && image.values.len() != layout.fields.len() {
+            if !values.is_empty() && values.len() != types.len() {
                 return Err(Error::InvalidGlobal(id));
             }
-            for (i, &ty) in layout.fields.iter().enumerate() {
-                let initial = image.values.get(i).unwrap_or(&StaticValue::Bits(0));
+            for (i, &ty) in types.iter().enumerate() {
+                let initial = values.get(i).unwrap_or(&StaticValue::Bits(0));
                 let bits = match *initial {
                     StaticValue::Bits(bits) => bits,
                     StaticValue::Constant(key) => {
@@ -81,7 +102,7 @@ impl Statics {
                 global(globals, ty, initial);
             }
             let fields = start..globals.len();
-            let unit = if let Some(path) = &image.unit {
+            let unit = if let Some(path) = unit {
                 let text = format!("{path} -> ");
                 let length = index(text.len())?;
                 longest = longest.max(length);
@@ -97,7 +118,7 @@ impl Statics {
             } else {
                 None
             };
-            locations.insert(id, Location { fields, unit });
+            locations.insert(id, Location::Globals { fields, unit });
         }
         // A unit enters the active chain at most once. A cycle appends the
         // repeated name in scratch space without changing the current chain.
@@ -126,23 +147,31 @@ impl Statics {
     ) -> Result<&'a mut enc::Function, Error> {
         use lir::InitializationOutcome as Outcome;
         let outcome = |x| lir::MachineScalarValue::InitializationOutcome(x).raw_bits() as i32;
-        let loc = &self.locations[&id];
+        let (fields, unit) = match (&self.locations[&id], part) {
+            (Location::Linear(address), Fragment::StaticAddress(_)) => {
+                return Ok(body.instruction(&Op::I32Const(*address as i32)));
+            }
+            (Location::Linear(_), _) | (_, Fragment::StaticAddress(_)) => {
+                return Err(Error::InvalidGlobal(id));
+            }
+            (Location::Globals { fields, unit }, _) => (fields, unit),
+        };
         match part {
             Fragment::StaticGet(_) => {
-                for n in loc.fields.clone() {
+                for n in fields.clone() {
                     body.instruction(&Op::GlobalGet(n));
                 }
                 return Ok(body);
             }
             Fragment::StaticSet(_) => {
-                for n in loc.fields.clone().rev() {
+                for n in fields.clone().rev() {
                     body.instruction(&Op::GlobalSet(n));
                 }
                 return Ok(body);
             }
             _ => {}
         }
-        let unit = loc.unit.as_ref().ok_or(Error::InvalidGlobal(id))?;
+        let unit = unit.as_ref().ok_or(Error::InvalidGlobal(id))?;
         let state = unit.state;
         let append = |body: &mut enc::Function, length: u32| {
             body.instruction(&Op::GlobalGet(self.cursor))

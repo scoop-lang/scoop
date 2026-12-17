@@ -268,10 +268,12 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
-            Operation::StaticGet { out, id }
+            Operation::StaticAddress { out, id }
+            | Operation::StaticGet { out, id }
             | Operation::Enter { out, id }
             | Operation::Cycle { out, id } => {
                 self.code.push(match op {
+                    Operation::StaticAddress { .. } => Fragment::StaticAddress(id),
                     Operation::StaticGet { .. } => Fragment::StaticGet(id),
                     Operation::Enter { .. } => Fragment::Enter(id),
                     _ => Fragment::Cycle(id),

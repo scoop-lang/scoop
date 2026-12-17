@@ -252,6 +252,13 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 self.emit(Operation::Constant { out, id });
                 Ok(lir::Value::Temp(out))
             }
+            mir::ExprKind::GlobalAddress { global, .. } => self.static_address(*global),
+            mir::ExprKind::GlobalRead(global)
+                if self.target.projection.linear_globals.contains(global) =>
+            {
+                let pointer = self.static_address(*global)?;
+                self.raw_load(pointer, &expr.ty)
+            }
             mir::ExprKind::GlobalRead(global) => {
                 let out = self.new_temp(ty);
                 let id = self.target.projection.globals[global];
@@ -544,8 +551,14 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         match &statement.kind {
             mir::StatementKind::GlobalAssign { global, value } => {
                 let id = self.target.projection.globals[global];
+                let ty = &value.ty;
                 let value = self.lower_expr(value)?;
-                self.emit(Operation::StaticSet { value, id });
+                if self.target.projection.linear_globals.contains(global) {
+                    let pointer = self.static_address(*global)?;
+                    self.raw_store(pointer, ty, value)?;
+                } else {
+                    self.emit(Operation::StaticSet { value, id });
+                }
                 Ok(())
             }
             mir::StatementKind::Eh(action) => self.exception_action(action),

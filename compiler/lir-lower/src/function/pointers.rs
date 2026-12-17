@@ -87,20 +87,7 @@ where
                 } else {
                     pointer
                 };
-                match self.pointer_storage(pointee)? {
-                    lir::StorageLayout::ZeroSized(representation) => {
-                        self.logical_zst_value(pointee, representation)
-                    }
-                    lir::StorageLayout::NonZero(pointee) => {
-                        let out = self.new_temp(pointee.storage_type().clone());
-                        self.push(lir::Instruction::RawLoad {
-                            out,
-                            pointer,
-                            pointee,
-                        });
-                        lir::Value::Temp(out)
-                    }
-                }
+                self.raw_load(pointer, pointee)?
             }
             mir::ExprKind::PtrStore {
                 pointer,
@@ -130,17 +117,7 @@ where
                     pointer
                 };
                 let value = self.lower_expr(value)?;
-                match self.pointer_storage(pointee)? {
-                    lir::StorageLayout::ZeroSized(_) => self.unit_value(),
-                    lir::StorageLayout::NonZero(pointee) => {
-                        self.push(lir::Instruction::RawStore {
-                            pointer,
-                            value,
-                            pointee,
-                        });
-                        self.unit_value()
-                    }
-                }
+                self.raw_store(pointer, pointee, value)?
             }
             mir::ExprKind::PtrOffset {
                 pointer,
@@ -165,6 +142,46 @@ where
                 lir::Value::Temp(out)
             }
             _ => unreachable!("pointer lowering receives only pointer expressions"),
+        })
+    }
+
+    pub(super) fn raw_load(
+        &mut self,
+        pointer: lir::Value,
+        pointee: &mir::Type,
+    ) -> StorageResult<lir::Value> {
+        Ok(match self.pointer_storage(pointee)? {
+            lir::StorageLayout::ZeroSized(representation) => {
+                self.logical_zst_value(pointee, representation)
+            }
+            lir::StorageLayout::NonZero(pointee) => {
+                let out = self.new_temp(pointee.storage_type().clone());
+                self.push(lir::Instruction::RawLoad {
+                    out,
+                    pointer,
+                    pointee,
+                });
+                lir::Value::Temp(out)
+            }
+        })
+    }
+
+    pub(super) fn raw_store(
+        &mut self,
+        pointer: lir::Value,
+        pointee: &mir::Type,
+        value: lir::Value,
+    ) -> StorageResult<lir::Value> {
+        Ok(match self.pointer_storage(pointee)? {
+            lir::StorageLayout::ZeroSized(_) => self.unit_value(),
+            lir::StorageLayout::NonZero(pointee) => {
+                self.push(lir::Instruction::RawStore {
+                    pointer,
+                    value,
+                    pointee,
+                });
+                self.unit_value()
+            }
         })
     }
 }

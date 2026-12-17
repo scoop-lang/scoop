@@ -186,6 +186,10 @@ pub enum Operation {
         import: HostImport,
         arguments: Vec<Value>,
     },
+    StaticAddress {
+        out: TempId,
+        id: StaticRef,
+    },
     StaticGet {
         out: TempId,
         id: StaticRef,
