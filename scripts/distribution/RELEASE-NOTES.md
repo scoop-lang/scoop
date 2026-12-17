@@ -1,5 +1,7 @@
 # 安装包布局与编辑器扩展
 
+示例阅读器和示例材料已移出宿主包，改由 [scoop-example](https://github.com/scoop-lang/scoop-example) 单独发布。运行 `scoop install scoop:scoop-example` 后即可使用 `scoop example`。Windows 上对应 `sco install scoop:scoop-example` 和 `sco example`。
+
 从 0.1.0-alpha.7 开始，schema 3 发行清单只包含宿主工具链和目标包。请使用 scoop-install 0.6.0 或更新版本。VS Code 扩展由[独立仓库](https://github.com/scoop-lang/scoop-vscode-extension)发布，编程 skill 单独维护。目标包自带 `scoop.core`、`scoop.test`、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。`scoop.std` 和 `scoop.platform` 由 scoop-base-cones 发布。单文件只隐式依赖 core，其他直接依赖通过 `//! dep: group:name:version` 声明精确版本。裸依赖按坐标和版本查找工具链产物，找不到时由 PM 从 registry 获取。缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
 
 `scoop pm resolve`、`fetch`、`update` 和自动准备依赖的构建命令会显示 registry 下载进度，原生归档标明目标 triple。缓存命中时没有下载日志。可写模式下，PM 会在求解和下载成功后自动重建格式 1 的 `Cone.lock`。`--locked` 和 `--frozen` 仍禁止改写锁文件。
@@ -20,7 +22,7 @@
 
 Linux ARM64 默认安装 GNU 宿主与 glibc 基础库。追加 `lib-base-aarch64-unknown-linux-musl` 后，musl CLI 默认静态链接，显式指定 `--link-mode dynamic` 可生成使用 `/lib/ld-musl-aarch64.so.1` 的动态 PIE。追加 `lib-gui-aarch64-unknown-linux-gnu` 可构建 GTK／libadwaita 桌面应用。构建环境为 Ubuntu 26.04.1，GNU 与 musl 的发行基线分别为 glibc 2.43 和 musl 1.2.5。
 
-Windows 工具包的主驱动安装为 `sco.exe`，例如 `sco build`、`sco run`、`sco pm` 和 `sco example`，避免与 Windows Scoop 包管理器重名。其他 Scoop 可执行程序保留原名，外部命令仍为 `scoop-<command>.exe`。macOS／Linux 的主驱动继续使用 `scoop`，交叉编译目标不影响宿主命令名称。
+Windows 工具包的主驱动安装为 `sco.exe`，例如 `sco build`、`sco run`、`sco pm` 和 `sco api`，避免与 Windows Scoop 包管理器重名。其他 Scoop 可执行程序保留原名，外部命令仍为 `scoop-<command>.exe`。macOS／Linux 的主驱动继续使用 `scoop`，交叉编译目标不影响宿主命令名称。
 
 Windows 包包含 Microsoft UCRT、LLVM-MinGW MSVCRT 和 LLVM-MinGW UCRT 三套独立目标资源。`Cone.toml` 的 `[windows]` 支持 `subsystem = "console" | "gui"`（默认 console）和可选的 `rc` 资源脚本。Windows 调试使用相邻 PDB；随包 LLDB 在 PE 同时包含 CRT DWARF 时优先使用匹配 PDB。当前 runtime ABI 为 30，编译器、runtime 与预编译系统库须配套更新。数学库保留所选系统库的行为，平台差异见库文档。
 

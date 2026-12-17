@@ -62,7 +62,7 @@ P0 表示先消除错误指导并改善当前开发路径；P1 表示补齐查�
 3. 将 `cli/options` 的用法错误写到公开标准错误流，帮助和正常结果仍按 CLI 合同输出；同步修正文案与现有外部验证。具体写入 API 以当前声明为准。
 4. 使用[标准更新工作流](UPDATE-WORKFLOW.md)整理本次受影响条目，并在仓库工作流约定、tooling 和示例维护说明中提供入口，使编译器/库维护者也能发现同步要求。直接修改失效表述，不无限追加历史注意事项。
 
-改动涉及 [skill 参考资料](https://github.com/scoop-lang/scoop-programming-skill/tree/main/skills/scoop-programming/references)、`docs/specs/SCOOP-API-STYLE.md`、`sysroot/libraries/base/src/scoop.cli/examples/greet.scoop`、`sysroot/share/scoop/examples/topics/cli/options.md`、`tooling/scoop-example/tests/run_examples.py`。
+改动涉及 [skill 参考资料](https://github.com/scoop-lang/scoop-programming-skill/tree/main/skills/scoop-programming/references)、`docs/specs/SCOOP-API-STYLE.md`、`sysroot/libraries/base/src/scoop.cli/examples/greet.scoop`、[命令行示例](https://github.com/scoop-lang/scoop-example/blob/main/share/scoop/examples/topics/cli/options.md)、[示例运行测试](https://github.com/scoop-lang/scoop-example/blob/main/scripts/run_examples.py)。
 
 验收：相关正确写法由发布示例或 Cone 测试验证；真正非法的类型转换仍失败。CLI 用法错误退出 2、正文在 stderr、stdout 为空。修正文档与实现冲突时先处理对应规范，不借机改变未涉及的语言规则。
 
@@ -128,7 +128,7 @@ P0 表示先消除错误指导并改善当前开发路径；P1 表示补齐查�
 4. 普通行为放在示例所属或配套 Cone 的 `scoop.test` 中；示例 runner 负责文件还原、正式 CLI、进程协调与运行前提，不再用逐个冷/热构建替代 API 覆盖。
 5. 编译失败规则放入代表性的 expected-error fixture，断言主位置和信息；不要为每个库重复相同的类型错误规则。示例的错误演示引用这些规则或用简短说明，不让发布的可运行主题无法运行。
 
-改动位置：[示例索引](../../sysroot/share/scoop/examples/catalog.toml)、`topics/`、`programs/`、相关库 `examples/` 与 `tests/`、[阅读器](../../tooling/scoop-example/README.md)、[示例设计](../scoop-example/DESIGN.md)及主题清单。
+改动位置：[示例阅读器](https://github.com/scoop-lang/scoop-example)仓库的[主题索引](https://github.com/scoop-lang/scoop-example/blob/main/share/scoop/examples/catalog.toml)、`topics/`、`programs/` 与运行测试，以及相关库的 `examples/` 和 `tests/`。
 
 验收：从实际 `--format json` 输出还原完整文件集合，按正文命令在同一工具链运行；发布索引只包含完成项。进程、环境、终端等查询能到达准确材料。普通验证使用 release、共享已准备的 sysroot 和 Cone cache。
 

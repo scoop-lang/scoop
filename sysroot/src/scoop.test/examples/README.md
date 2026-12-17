@@ -14,6 +14,6 @@ scoop test --release --example assertions --list
 scoop test --release --example assertions --filter CalculatorTests
 ```
 
-assertions 的完整文件、运行步骤与预期结果见 `scoop example test/assertions`（[正文](../../../share/scoop/examples/topics/test/assertions.md)）。
+用 `scoop install scoop:scoop-example` 安装阅读器后，assertions 的完整文件、运行步骤与预期结果见 `scoop example test/assertions`（[正文](https://github.com/scoop-lang/scoop-example/blob/main/share/scoop/examples/topics/test/assertions.md)）。
 
 lifecycle 有两个通过的测试，每个方法取得由 setup 填入一个元素的 Cart，cleanup 随后清空它。

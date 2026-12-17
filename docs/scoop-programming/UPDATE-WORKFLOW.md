@@ -2,7 +2,7 @@
 
 日期：2026-11-12。适用对象：编译器、内置库、正式 CLI、语言服务、文档、示例和发行工具的维护者。配套[改进计划](PLAN.md)。
 
-编程 skill 在 [scoop-lang/scoop-programming-skill](https://github.com/scoop-lang/scoop-programming-skill) 中维护。编译器、工具和示例的维护命令在 Scoop 仓库执行，验证前选用配套的 `scoop api` 与 `scoop-lsp query` 等命令。流程遵守仓库 AGENTS.md 与权威规范，不新增审批、认证或通用检查框架。
+编程 skill 在 [scoop-lang/scoop-programming-skill](https://github.com/scoop-lang/scoop-programming-skill) 中维护。离线示例与阅读器在 [scoop-lang/scoop-example](https://github.com/scoop-lang/scoop-example) 中维护。验证前选用配套的 `scoop api` 与 `scoop-lsp query` 等命令。流程遵守仓库 AGENTS.md 与权威规范，不新增审批、认证或通用检查框架。
 
 ## 1. 何时执行，谁负责
 
@@ -41,9 +41,9 @@
 ```sh
 SCOOP_MAINT_BIN=/absolute/path/to/current/bin/scoop
 SCOOP_MAINT_SYSROOT=/absolute/path/to/current/sysroot
+SCOOP_MAINT_EXAMPLES=/absolute/path/to/scoop-example
 SCOOP_MAINT_WORK=/absolute/path/outside-repository/scoop-programming
 "$SCOOP_MAINT_BIN" --version
-"$SCOOP_MAINT_BIN" --sysroot "$SCOOP_MAINT_SYSROOT" example --list
 ```
 
 只修改 skill 文案或例子正文时，复用已经配套的工具链，不重新准备 LLVM/runtime/系统库。真实库输入更新则走既有准备流程，普通示例测试不承担准备职责。
@@ -55,7 +55,7 @@ SCOOP_MAINT_WORK=/absolute/path/outside-repository/scoop-programming
 - `docs/specs/` 及本次功能设计：规则与交叉引用。
 - `sysroot/src/<cone>/` 及实际消费者：声明注释、源码、测试和库示例。
 - 在独立仓库的 [skills/scoop-programming/](https://github.com/scoop-lang/scoop-programming-skill/tree/main/skills/scoop-programming) 下检查 `SKILL.md`、`references/` 和 `agents/openai.yaml`。内部链接用相对路径，引用其他仓库的文件用完整链接。
-- `sysroot/share/scoop/examples/catalog.toml`、`topics/`、`programs/`：主题元数据、正文和完整文件。
+- 独立仓库的 [share/scoop/examples/](https://github.com/scoop-lang/scoop-example/tree/main/share/scoop/examples) 包含主题索引 `catalog.toml`、正文 `topics/`、教学程序 `programs/` 和库示例 `library/`。
 - 相关工具的帮助/实现/测试、`tooling/README.md`、`scripts` 与发行说明：查询、验证、安装路径。
 
 同步时遵循以下顺序：
@@ -72,17 +72,18 @@ skill 主文件保留任务流程和按需阅读入口。仅当新能力改变�
 
 ## 5. 更新示例工具与文档
 
-现有示例维护遵守 [scoop-example README](../../tooling/scoop-example/README.md)：
+示例的组织方式与命令用法见 [scoop-example README](https://github.com/scoop-lang/scoop-example#readme)。
 
-- `source` 相对安装根，`path` 是用户还原文件时使用的路径，二者不可混淆。
-- 复用库示例引用原源码；新增教学程序放在 `programs/<主题 ID>/`。正文说明运行、预期结果、关键说明、常见误用，不另存整段源码副本。
+- 内置示例的 `source` 相对阅读器仓库根目录，`path` 是用户还原文件时使用的路径。
+- 复用库示例时同步更新 `library/` 下的对应文件。新增教学程序放在 `programs/<主题 ID>/`。正文说明运行、预期结果、关键说明、常见误用，不另存整段源码副本。
 - 关键词描述主题确实覆盖的内容。用用户会使用的领域词与 API 名检查检索，不能只知道主题 ID 时才找得到。
 - 同步 runner 的相关行为验证，分别检查标准流、退出码与程序结果。失败时修复源码/正文/期望中错误的一方，不能一律重录实际输出作为新期望。
 
-需要更新开发阅读器或安装其材料时，使用现有入口：
+阅读器在构建时嵌入材料。使用未随附同名命令的工具链，在开发环境中安装阅读器后检查主题列表。
 
 ```sh
-python3 scripts/build_scoop_example.py --sysroot "$SCOOP_MAINT_SYSROOT"
+"$SCOOP_MAINT_BIN" --sysroot "$SCOOP_MAINT_SYSROOT" install --path "$SCOOP_MAINT_EXAMPLES"
+"$SCOOP_MAINT_BIN" --sysroot "$SCOOP_MAINT_SYSROOT" example --list
 ```
 
 离线 API 文档由现有 `scoop doc` 或安装根的 post-install 流程生成。开发时只生成受影响的文档；发行时按已安装目标和库清单生成完整站点，遵循 [scripts 说明](../../scripts/README.md)。检查签名、公开 re-export、源码位置及相关链接，不手工修改生成的 HTML 或缓存文件。
@@ -108,28 +109,20 @@ cargo clippy --workspace --all-targets
 
 随后运行相关 crate 测试，并按变更要求完成 `cargo test --workspace` 与正式 fixture 覆盖。语言错误使用代表性的 expected-error fixture，断言位置与诊断；普通库行为使用 Cone 测试。
 
-仅修改独立示例阅读器时使用其 Cargo 项目：
-
-```sh
-cargo fmt --manifest-path tooling/scoop-example/Cargo.toml
-cargo clippy --manifest-path tooling/scoop-example/Cargo.toml --all-targets -- -D warnings
-cargo test --manifest-path tooling/scoop-example/Cargo.toml --locked
-```
-
 ### Python
 
 对实际改动的 Python 文件使用仓库固定的 Ruff 版本，例如：
 
 ```sh
-uv tool run --from ruff==0.16.10 ruff format tooling/scoop-example/tests/run_examples.py scripts/build_scoop_example.py
-uv tool run --from ruff==0.16.10 ruff check tooling/scoop-example/tests/run_examples.py scripts/build_scoop_example.py
+uv tool run --from ruff==0.16.10 ruff format scripts/build_host.py scripts/package_licenses.py scripts/release_smoke.py
+uv tool run --from ruff==0.16.10 ruff check scripts/build_host.py scripts/package_licenses.py scripts/release_smoke.py
 ```
 
 fixture runner 有修改时，按其 [README](../../tests/fixture_runner/README.md) 和 AGENTS.md 完成 Python 格式化、规则单测及正式 fixture 验收。
 
 ### Scoop 程序与发布示例
 
-所有步骤使用第 3 节选定的命令和 sysroot。在改动且带测试的 Cone 根目录中，例如：
+所有步骤使用第 3 节选定的命令和 sysroot。在改动且带测试的 Cone 根目录中运行以下命令。验证阅读器时使用 `$SCOOP_MAINT_EXAMPLES` 作为 Cone 根目录。
 
 ```sh
 "$SCOOP_MAINT_BIN" --sysroot "$SCOOP_MAINT_SYSROOT" fmt .
@@ -143,21 +136,21 @@ fixture runner 有修改时，按其 [README](../../tests/fixture_runner/README.
 用选定工具链从正式 JSON 输出还原发布主题，例如本次修改 Option 和断言主题时：
 
 ```sh
-python3 tooling/scoop-example/tests/run_examples.py \
+python3 "$SCOOP_MAINT_EXAMPLES/scripts/run_examples.py" \
   --scoop "$SCOOP_MAINT_BIN" \
   --sysroot "$SCOOP_MAINT_SYSROOT" \
   --work-dir "$SCOOP_MAINT_WORK" \
   --topics language/option test/assertions
 ```
 
-用实际受影响主题替换末行。影响多个主题的语言/库变更，或候选发行包含示例/工具链变化时，去掉 `--topics` 完成全部已发布主题验证。没有新修改或未闭合问题时，复用本批已有结果，不重复同一组检查。
+用实际受影响主题替换末行。工具链已自带同名命令时，用 `--reader <新构建的阅读器路径>` 验证内置材料。发布阅读器或变更影响多个主题时，去掉 `--topics` 检查全部适用主题。没有新修改或未闭合问题时，复用本批已有结果，不重复同一组检查。
 
 普通验证保持 release、共享 Cone cache，并使用已经准备的系统库。CLI/进程测试关注真实标准流、退出状态、通信和收尾；网络使用本地可控服务；UI 在实际支持的目标运行并注明环境。GC stress 只用于 GC 正确性专项。
 
 ## 7. 发布与安装验证
 
-1. 使用 `scripts/package_toolchain.py` 组装候选包，确认宿主命令和示例、各目标的系统库及文档在对应归档中。编程 skill 单独分发。
-2. 按现有发行流程将同一候选版本所需组件合并安装到测试目录，使用其中真实命令读取示例、编译相关程序并生成对应目标文档。该测试目录服务安装合同，不为每个普通 consumer 复制完整 sysroot。
+1. 使用 `scripts/package_toolchain.py` 组装候选包，确认宿主命令、各目标的系统库及文档在对应归档中。编程 skill 和示例阅读器分别由独立仓库发布。
+2. 按现有发行流程将同一候选版本所需组件合并安装到测试目录，使用其中真实命令编译相关程序并生成对应目标文档。验证示例时，先用 `scoop install` 安装阅读器。该测试目录服务安装合同，不为每个普通 consumer 复制完整 sysroot。
 3. 同一套命令、目标库、声明、示例、skill 和生成文档应描述同一能力。查询或运行失败时报告实际问题，不自动换工具链、清空缓存或补建未准备的系统库。
 4. 修改 skill 目录结构或安装方式时，在独立仓库根目录运行 `npx skills add . --list`，再从临时项目安装该本地仓库，确认能读取入口、界面元数据和参考资料。
 5. 检查版本只使用现有版本/组件信息和真实调用，不增加摘要收据、生产过程审计、命中产物内容验证或来源认证。保留源码、工具和原产物，缓存验证遵循普通输入变化与复用规则。

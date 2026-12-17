@@ -81,8 +81,8 @@ jobs:
         id: python
         with:
           python-version: '3.13'
-      - name: Check out library sources
-        run: python scripts/checkout_libraries.py
+      - name: Check out platform headers
+        run: python scripts/checkout_libraries.py --only base
       - name: Prepare the HarmonyOS native SDK on its build host
         if: runner.os == 'macOS'
         env:

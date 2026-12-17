@@ -1,3 +1,0 @@
-package examples.imports.friendly
-
-fun greeting(name: String): String = f"Hello, ${name}!"

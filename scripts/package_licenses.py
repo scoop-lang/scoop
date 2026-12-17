@@ -5,7 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from library_sources import BASE, UI
+from library_sources import BASE
 from target_catalog import HMOS_TARGET, host_definition, llvm_mingw_resource_triple
 
 
@@ -57,13 +57,11 @@ def collect_bin(root, repository, host):
     collector.add(
         "Scoop", "See project license" if own else "Not yet selected by the maintainer", own
     )
-    for name, directory in (("scoop-base-cones-examples", BASE), ("scoop-ui-examples", UI)):
-        collector.add(name, "MIT OR Apache-2.0", license_files(directory))
+    collector.add("scoop-platform-headers", "MIT OR Apache-2.0", license_files(BASE))
     packages = {}
     dependencies = {}
     workspaces = [
         repository,
-        repository / "tooling/scoop-example",
         repository / "tooling/scoop-bundle",
         repository / "tooling/scoop-hmos",
     ]
@@ -101,7 +99,6 @@ def collect_bin(root, repository, host):
             "scoop-lsp",
             "scoop-pm",
             "scoop-pgo",
-            "scoop-example",
             "scoop-bundle",
             "scoop-ios",
             "scoop-hmos",

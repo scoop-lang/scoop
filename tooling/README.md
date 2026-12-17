@@ -1,8 +1,8 @@
 # Scoop 配套工具
 
-[scoop-example](scoop-example/README.md) 是独立的 `scoop example` 阅读器，按主题提供完整程序与说明，使用自己的 Cargo 项目和测试。
+[scoop-example](https://github.com/scoop-lang/scoop-example) 是用 Scoop 编写的离线示例阅读器。使用 `scoop install scoop:scoop-example` 安装后，运行 `scoop example --list` 浏览主题。
 
-Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 `sco ...`。例如 `sco example` 仍运行 `scoop-example.exe`；编辑器继续使用 `scoop-lsp.exe`。macOS／Linux 的命令名保持不变。
+Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 `sco ...`。例如 `sco api` 运行 `scoop-api.exe`，编辑器使用 `scoop-lsp.exe`。macOS／Linux 的命令名保持不变。
 
 [`scoop pgo`](scoop-pgo/README.md) 提供 profiling 训练与反馈构建入口：`instrument` 构建并运行带计数的程序，`optimize` 复用训练设置和数据生成无探针 binary。使用前单独安装所选目标的 profiling 系统库组件；训练数据缺省为 cwd 下的 `target/pgo`。
 
