@@ -1,4 +1,30 @@
 use super::*;
+use std::collections::HashSet;
+
+/// Both kinds require storage. Only an observable address can escape a
+/// call or independently modify the place.
+#[derive(Default)]
+pub struct LocalAddresses {
+    pub required: HashSet<LocalId>,
+    pub observable: HashSet<LocalId>,
+}
+
+impl Body {
+    pub fn local_addresses(&self) -> LocalAddresses {
+        let mut addresses = LocalAddresses::default();
+        for (_, block) in self.blocks.iter() {
+            visit_block_exprs(block, &mut |expr| {
+                if let ExprKind::AddressOf { local, purpose, .. } = expr.kind {
+                    addresses.required.insert(local);
+                    if purpose == LocalAddressUse::Observable {
+                        addresses.observable.insert(local);
+                    }
+                }
+            });
+        }
+        addresses
+    }
+}
 
 /// Visit an expression tree in pre-order.
 pub fn visit_expr(expr: &Expr, visitor: &mut impl FnMut(&Expr)) {

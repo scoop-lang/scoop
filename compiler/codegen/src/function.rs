@@ -384,9 +384,8 @@ pub(super) fn emit_function<'ctx>(
         field_barrier: None,
     };
 
-    // All locals are stack slots allocated at the top of the entry block;
-    // LLVM's mem2reg promotes them. Entry is empty at this point, so
-    // positioning at its end places the allocas before every instruction.
+    // Bind coroutine places and incoming results, then let mem2reg
+    // promote eligible activation-local allocas in the entry block.
     builder.position_at_end(blocks[arena_index(function.entry)]);
     emitter.allocate_locals()?;
     emitter.prepare_root_storage()?;

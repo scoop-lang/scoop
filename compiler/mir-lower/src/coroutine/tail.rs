@@ -8,18 +8,11 @@ pub(super) fn rewrite(
     lowerer: &mut Lowerer,
     coroutine: mir::CoroutineFunctionId,
     sites: &[SuspendSite],
+    addressed: &HashSet<mir::LocalId>,
 ) -> bool {
     let metadata = &lowerer.coroutines.functions[coroutine];
     let function = &lowerer.functions[metadata.function];
     let completed = lowerer.coroutines.steps[metadata.step].completed();
-    let mut addressed = HashSet::new();
-    for (_, block) in function.body.blocks.iter() {
-        mir::visit_block_exprs(block, &mut |expression| {
-            if let mir::ExprKind::AddressOf { local, .. } = expression.kind {
-                addressed.insert(local);
-            }
-        });
-    }
     if function.body.blocks.iter().any(|(_, block)| {
         block.unwind.is_some()
             || block
@@ -33,7 +26,7 @@ pub(super) fn rewrite(
             // step ABI for this exact result, including dynamic and external
             // targets. Yield must retain its unconditional scheduling boundary.
             && !matches!(site.kind, SuspendKind::Yield)
-            && returns::unchanged(&function.body, site, sites, completed, &addressed)
+            && returns::unchanged(&function.body, site, sites, completed, addressed)
     }) {
         return false;
     }

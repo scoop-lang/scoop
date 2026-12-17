@@ -1134,12 +1134,21 @@ impl CoroutineFrameFieldRef {
     }
 }
 
+/// A snapshot is copied at suspension. A place is the driver's actual
+/// local storage across activations, including uses through escaped addresses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoroutineStorage {
+    Snapshot,
+    Place(LocalId),
+}
+
 /// One exact typed value slot owned by a coroutine frame.
 #[derive(Debug, Clone)]
 pub struct CoroutineSavedValue {
     field: CoroutineFrameFieldRef,
     slot: CoroutineSlotId,
     value: Type,
+    storage: CoroutineStorage,
 }
 
 impl CoroutineSavedValue {
@@ -1148,6 +1157,7 @@ impl CoroutineSavedValue {
         slots: &Arena<CoroutineSlot>,
         field: CoroutineFrameFieldRef,
         slot: CoroutineSlotId,
+        storage: CoroutineStorage,
     ) -> Option<Self> {
         let metadata = arena_get(slots, slot)?;
         (field.definition(classes)?.ty == Type::Enum(metadata.enum_id(), Vec::new())).then(|| {
@@ -1155,8 +1165,13 @@ impl CoroutineSavedValue {
                 field,
                 slot,
                 value: metadata.value().clone(),
+                storage,
             }
         })
+    }
+
+    pub const fn storage(&self) -> CoroutineStorage {
+        self.storage
     }
 
     pub const fn field(&self) -> CoroutineFrameFieldRef {

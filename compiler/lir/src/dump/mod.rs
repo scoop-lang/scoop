@@ -352,13 +352,24 @@ pub fn dump(module: &Module) -> String {
             }
         ));
         for (id, local) in function.locals.iter() {
+            let lifetime = match local.lifetime() {
+                LocalPlaceLifetime::FunctionActivation => "function".to_owned(),
+                LocalPlaceLifetime::CoroutineFrame { parameter, offset } => {
+                    format!("frame(param{parameter}+{offset})")
+                }
+            };
             let storage = match local.storage() {
                 LocalStorage::LogicalZst(value) => format!(" <logical-zst {}>", value.exact()),
                 LocalStorage::AddressableZst(place) => format!(
-                    " <zst-token {} align={} lifetime=function>",
-                    place.value().exact(),
-                    place.value().representation().layout().alignment(),
+                    " <zst-token {} align={} lifetime={lifetime}>",
+                    place.exact(),
+                    place.representation().layout().alignment(),
                 ),
+                LocalStorage::NonZero(_)
+                    if matches!(local.lifetime(), LocalPlaceLifetime::CoroutineFrame { .. }) =>
+                {
+                    format!(" <lifetime={lifetime}>")
+                }
                 LocalStorage::NonZero(_) => String::new(),
                 LocalStorage::IncomingResult(_) => " incoming sret".to_owned(),
             };

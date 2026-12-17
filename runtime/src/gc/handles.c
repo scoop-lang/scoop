@@ -160,6 +160,14 @@ static ScoopPinnedObject *resolve_pin(const void *object, size_t index) {
     return &pinned[index - 1];
 }
 
+void scoop_rt_stabilize_frame(const void *frame) {
+    /* A fresh compiler-owned frame never enters the public pin registry.
+     * Sweeping a dead frame retires the pin bit along with its storage. */
+    scoop_gc_heap_lock();
+    (void)scoop_gc_update_pin_locked(frame, true);
+    scoop_gc_heap_unlock();
+}
+
 const void *scoop_rt_pin(const void *object) {
     if (object == NULL) {
         return NULL;

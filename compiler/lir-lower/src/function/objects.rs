@@ -26,13 +26,20 @@ impl FunctionLowerer<'_> {
             }
         };
         let td = self.td_ref(&mir::Type::Class(*class_id));
-        self.emit_plain_call(
+        let object = self.emit_plain_call(
             LoweredCallDestination::managed_runtime(lir::ManagedRuntimeFunction::Alloc),
             vec![
                 td,
                 lir::Value::MachineScalar(lir::MachineScalarValue::ByteSize(size)),
             ],
-        )
+        )?;
+        if self.class_layouts.needs_stable_address(*class_id) {
+            self.emit_plain_call(
+                LoweredCallDestination::no_gc_runtime(lir::NoGcRuntimeFunction::StabilizeFrame),
+                vec![object],
+            )?;
+        }
+        Ok(object)
     }
 
     pub(super) fn lower_closure_alloc(

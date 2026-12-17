@@ -440,6 +440,10 @@ CFG 的私有协程工作记录保留挂起操作的语义顺序、块内位置�
 
 协程活跃度分别处理调用的正常后继与异常后继；异常边发生在实际调用处，不能统一放在块末再被后续赋值杀死。挂起前保存成功恢复、失败恢复及待定 cleanup 所需的值，失败恢复先还原异常处理所需的旧值，再进入原 catch／finally。成功路径在调用后覆盖的局部值，若仍被异常路径使用，也必须跨挂起保存；结果 local 只在成功恢复时定义。此规则同样覆盖挂起之后的普通调用失败和直接 suspendCoroutine 注册，不增加运行时根兜底或改变源码赋值语义。
 
+协程变换先保留可观察的取址位置，再选择值保存项、投影字段和复用槽。对可能跨挂起使用的地址，MIR 将驱动函数的局部绑定到独占的 typed frame slot。挂起和恢复不使用按值快照覆盖该位置。保守地为含挂起点的函数中源码可观察的取址局部保留完整位置，禁止将携带这类地址的挂起尾调用转交给已经退出的调用栈。编译器内部的短期借用仍按原作用域处理。
+
+原生 LIR 使用 §2.4 的实际字段布局将局部绑定到稳定帧参数与槽内 payload 投影。零大小值使用独占槽的对齐地址。帧按[运行时规范 §8](SCOOP-RUNTIME-SPEC.md)在暴露地址前固定。驱动函数在各收集点保活帧参数，指针本身仍是 GC-free。普通的按值保存、无取址协程的优化与根协议不变。
+
 语言规范 11.9.3 的执行协议使用 core 中实际声明的类型、普通 callable 与派发槽。HIR 的 core 协议及 LocalConcrete 协程协议完整携带执行所需的 typed 身份；跨 Cone 保存这些关系，MIR 不重新按名字搜索，也不依赖 hir-lower 实现。executor 队列、任务登记和结构化 Job 保持普通库职责；编译器负责进入/退出 execution、完整挂起握手、强制 yield 及已有 coroutine ABI。
 
 普通的 work／execution 方法沿既有普通依赖 callable 选择和接口派发路径导入；LocalConcrete 分别保存本地方法与依赖定义的 typed 身份及槽位，实际存在的协程协议沿既有 core function 选择路径请求机器依赖，MIR 消费相应本地或 external callee。不能把非泛型协议方法当作泛型模板重新发射到消费 Cone。泛型 Continuation／SuspendTask 等仍按实际类型实参具体化。
@@ -1011,7 +1015,7 @@ Export HIR 的当前目标测试目录按语言规范 16.4 保留 typed class／
 
 测试用途产物在可选 manifest section `org.scoop-lang.manifest/test-directory/1` 中保存该目录的展示投影：容器限定名、用例方法名与完整显示名、各自的 Cone-relative 源码路径及一基行列、忽略原因。目录按前端顺序嵌套保存容器与用例，不通过解析显示名恢复关系；可执行调用仍使用 HIR 中的 typed 引用。该 section 不参与 Compile／Link 的语义要求，受普通 ArtifactFingerprint 覆盖；生产产物不写入，测试产物即使无容器也写入空目录。manifest summary 在读取边界解码并复用该投影，缓存命中不重新发现测试或加载完整 HIR。
 
-入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 30、metadata ABI 9 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
+入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 38、metadata ABI 12 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
 
 operator equals 的成员签名、operator 标记、已绑定调用及必要的派生正文使用既有 callable、模板与 exact-type metadata。`Equals<T>.equals` 的显式 conformance、接口 slot、实现和分派适配使用普通 interface metadata；该 slot 使用源码显式声明的 operator 实现，不按结构比较补齐接口，也不保存 Equals 专用的 core protocol 或条件接口规则。
 
@@ -1303,7 +1307,7 @@ M63统一采用包管理规范3.1的`target/<target>/<profile>/<group>/<name>/`�
 
 PM 对所有未显式指定来源的依赖按包规范 4.1 查找。先查显式 artifact search root，再查目标工具链的 `<sysroot>/lib/<canonical-target-triple>/<name>.slib`，没有匹配坐标和版本的产物时使用缺省 registry。单文件显式依赖遵循同一规则。工具链提供的库集合由安装内容决定。artifact-only 链接只查找精确匹配的产物。
 
-配套 scoopc 默认来自 scoop executable 同目录，允许显式指定。调用方使用当前本机编译协议；每个 source cache miss 才启动一次 single-Cone 编译，传入实际 direct/support artifact 路径，两组互斥。工具启动、协议读写和实际编译失败正常报告。普通构建不查询能力握手，不保存工具文件状态、能力响应或配套身份记录；编译器文件、路径和探测结果不作为缓存更新输入。所选工具链的明确发行身份用于选择缓存命名空间，不扫描工具文件；同一命名空间内部仍只按正常输入更新判断。compile key domain 为 `scoop-cone-compile-cache-v14`，保留当前 Cone 的有效配置、源码状态、依赖结果、目标、优化与调试选项及编译用途，不重放 child 成功产物及依赖闭包的完整验证。
+配套 scoopc 默认来自 scoop executable 同目录，允许显式指定。调用方使用当前本机编译协议；每个 source cache miss 才启动一次 single-Cone 编译，传入实际 direct/support artifact 路径，两组互斥。工具启动、协议读写和实际编译失败正常报告。普通构建不查询能力握手，不保存工具文件状态、能力响应或配套身份记录；编译器文件、路径和探测结果不作为缓存更新输入。所选工具链的明确发行身份用于选择缓存命名空间，不扫描工具文件；同一命名空间内部仍只按正常输入更新判断。compile key domain 为 `scoop-cone-compile-cache-v17`，保留当前 Cone 的有效配置、源码状态、依赖结果、目标、runtime ABI 合同（field 17）、优化与调试选项及编译用途，不重放 child 成功产物及依赖闭包的完整验证。
 
 构建图只选择静态 target，实际 C 调用配置在确需生产 native 对象、generated-C 或最终链接时解析。同一构建图在进程内复用解析结果，parent 将实际调用数据直接传给 child；不保存工具／SDK 巡检 JSON 或发现结果缓存，不枚举工具文件、版本、SDK 状态、PATH 候选及探测头文件来计算失效。实际目标、对象 ABI、libc、编译参数与运行库需求仍按正常编译调用处理。没有选中 native 源码的 Cone 不因 include 或 C/C++ 工具配置建立额外更新输入；有 native 源码时，清单中的有效 include／flags 配置与实际源码、包含的头文件及影响包含选择的目录状态参与普通更新判断。
 
@@ -2446,7 +2450,7 @@ program-link 在上述 ODR 选择之后，按已保存的逐物理 member 定义
 
 静态常量裁剪的实施与验证范围见[静态常量与图标资源裁剪设计](../program-performance/IMMORTAL-PRUNING.md)。静态存储、初始化及 native 入口的现有保留规则不在该项裁剪范围内。
 
-OptimizationMode 在 machine request field 9 中编码 Debug=1、Release=2；生产端 Code 输入继续保存模式，production section 不再复制该值；compile cache domain 为 `scoop-cone-compile-cache-v2`，mode 位于 field 13。generated-C flag 的 SelectedOptimization tag 为 15，tag 6 保留不用。
+OptimizationMode 在 machine request field 9 中编码 Debug=1、Release=2；生产端 Code 输入继续保存模式，production section 不再复制该值；编译缓存键中的 mode 位于 field 8，当前 domain 见 §2.7。generated-C flag 的 SelectedOptimization tag 为 15，tag 6 保留不用。
 
 digest kinds 4、8、9，digest owner tags 4、11、9，保留不用；全部 runtime digest patch role 与 patch intent 退役。registration 公共 identity 只含 linkage、semantic ID、ODR group/member；body、layout、descriptor、scan 与 normalized-stackmap fingerprints 仍用于所选实现自身的内容、引用及 GC 合同，不作为不同优化正文必须相等的条件。
 

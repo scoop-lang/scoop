@@ -58,6 +58,7 @@ impl RuntimeAbiSymbolV1 {
                     N::IsInstance => (&[P, P], Boolean),
                     N::ITableLookup | N::ITableFind => (&[P, P], P),
                     N::Pin | N::Unpin => (&[P], P),
+                    N::StabilizeFrame => (&[P], V),
                     N::GetHandle => (&[P], I(64)),
                     N::ReleaseHandle => (&[I(64)], P),
                     N::GcStats => (&[], I(64)),

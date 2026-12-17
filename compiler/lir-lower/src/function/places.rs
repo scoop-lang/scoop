@@ -16,10 +16,7 @@ pub(super) fn source_local(
                 representation,
             );
             if address_taken {
-                lir::LocalStorage::AddressableZst(lir::AddressableZstPlace::new(
-                    value,
-                    lir::LocalPlaceLifetime::FunctionActivation,
-                ))
+                lir::LocalStorage::AddressableZst(value)
             } else {
                 lir::LocalStorage::LogicalZst(value)
             }

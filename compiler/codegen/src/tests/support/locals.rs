@@ -45,9 +45,6 @@ pub(in crate::tests) fn test_zst_place(name: &str) -> Local {
     .unwrap();
     Local::new(
         name,
-        scoop_lir::LocalStorage::AddressableZst(scoop_lir::AddressableZstPlace::new(
-            unit_zst(representation),
-            scoop_lir::LocalPlaceLifetime::FunctionActivation,
-        )),
+        scoop_lir::LocalStorage::AddressableZst(unit_zst(representation)),
     )
 }

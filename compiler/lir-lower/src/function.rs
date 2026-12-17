@@ -115,6 +115,7 @@ pub(super) fn lower_function<'a>(
     loop_latches: Option<&std::collections::BTreeMap<mir::BlockId, scoop_profile::LoopUnroll>>,
     callable_body: lir::CallableBodyIdentity,
     function: &'a mir::Function,
+    frame_places: Option<&HashMap<mir::LocalId, mir::CoroutineSavedValueId>>,
     signature: &'a lir::ScoopAbiSignature,
     known_receiver_class: Option<mir::ClassId>,
     global_map: &HashMap<mir::ImmortalConstId, lir::GlobalId>,
@@ -137,7 +138,14 @@ pub(super) fn lower_function<'a>(
 ) -> StorageResult<LoweredFunction> {
     // Parameters stay SSA values unless `addressOf` requires stable storage.
     // Address-taken parameters are copied once into a method-local slot.
-    let (address_taken, observable_addresses) = locals::addresses(function);
+    let mir::LocalAddresses {
+        required: mut address_taken,
+        observable: mut observable_addresses,
+    } = function.body.local_addresses();
+    if let Some(places) = frame_places {
+        address_taken.extend(places.keys().copied());
+        observable_addresses.extend(places.keys().copied());
+    }
     let storage_plan =
         value_slots::Plan::new(function, signature, &observable_addresses, &address_taken);
     let mut local_map = HashMap::new();
@@ -162,8 +170,8 @@ pub(super) fn lower_function<'a>(
         }
     }
 
-    // One LIR stack slot per non-parameter MIR local, in declaration
-    // order.
+    // Address-observed coroutine locals bind directly to the hidden
+    // frame parameter, including on resumption through the failure edge.
     let mut locals = Arena::new();
     let mut temps = Arena::new();
     for (mir_id, local) in function.body.locals.iter() {
@@ -194,6 +202,13 @@ pub(super) fn lower_function<'a>(
                 structs,
                 enums,
             )?
+        };
+        let place = if let Some(&saved) = frame_places.and_then(|places| places.get(&mir_id)) {
+            let owner = module.meta.coroutine_saved_values[saved].field().class();
+            debug_assert_eq!(function.params[0].ty, mir::Type::Class(owner));
+            place.in_coroutine_frame(0, class_layouts.place_offset(saved)?)
+        } else {
+            place
         };
         local_map.insert(mir_id, LocalSlot::Slot(locals.alloc(place)));
     }

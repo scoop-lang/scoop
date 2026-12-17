@@ -1,0 +1,120 @@
+package test.core.tests.storage
+
+import scoop.test.*
+
+private class Gate {
+    var waiting: Continuation<Unit>? = None
+    var address: Ptr<Int>? = None
+    suspend fun wait() {
+        suspendCoroutine<Unit> { next -> waiting = Some(next) }
+    }
+    fun open() {
+        val next = waiting!!
+        waiting = None
+        next.resume(Unit)
+    }
+}
+
+private class Result : Continuation<Int> {
+    var value: Int? = None
+    public override fun resume(value: Int) {
+        this.value = Some(value)
+    }
+    public override fun resumeWithException(exception: Throwable) {
+        throw exception
+    }
+}
+
+private suspend fun readIndirectly(gate: Gate, initial: Int): Int {
+    val local = initial
+    @Unsafe {
+        val p = addressOf(local)
+        gate.wait()
+        return p.load()
+    }
+}
+
+private suspend fun writeWhileSuspended(gate: Gate, initial: Int): Int {
+    @Unsafe {
+        val p = addressOf(initial)
+        gate.address = Some(p)
+        try {
+            gate.wait()
+        } catch (_: IllegalStateException) {
+            assertEquals(p, addressOf(initial))
+            assertEquals(72, initial)
+            p.store(87)
+        }
+        gate.address = None
+        return initial
+    }
+}
+
+private suspend fun nestedPlaces(gate: Gate): Int {
+    val first = Unit
+    val second = Unit
+    val x = 33
+    @Unsafe {
+        val a = addressOf(first)
+        val b = addressOf(second)
+        val p = addressOf(x)
+        val ref = addressOf(p)
+        gate.wait()
+        assertTrue(a != b)
+        assertEquals(a, addressOf(first))
+        assertEquals(b, addressOf(second))
+        ref.load().store(54)
+        return x
+    }
+}
+
+@Test
+private class CoroutinePlaceTests {
+    @Test
+    fun indirectReadAcrossInterleavedActivations() {
+        val a = Gate()
+        val b = Gate()
+        val first = Result()
+        val second = Result()
+        startCoroutine<Int>(suspend { readIndirectly(a, 42) }, first)
+        startCoroutine<Int>(suspend { readIndirectly(b, 91) }, second)
+        gcCollect()
+        a.open()
+        gcCollect()
+        b.open()
+        assertEquals(42, first.value!!)
+        assertEquals(91, second.value!!)
+    }
+
+    @Test
+    fun restoredParameterObservesPointerWrites() {
+        val gate = Gate()
+        val success = Result()
+        startCoroutine<Int>(suspend { writeWhileSuspended(gate, 1) }, success)
+        gcCollect()
+        @Unsafe {
+            gate.address!!.store(72)
+        }
+        gate.open()
+        assertEquals(72, success.value!!)
+
+        val failure = Result()
+        startCoroutine<Int>(suspend { writeWhileSuspended(gate, 2) }, failure)
+        gcCollect()
+        @Unsafe {
+            gate.address!!.store(72)
+        }
+        gate.waiting!!.resumeWithException(IllegalStateException())
+        assertEquals(87, failure.value!!)
+    }
+
+    @Test
+    fun zeroSizedAndPointerSlotsKeepIndependentAddresses() {
+        val gate = Gate()
+        val result = Result()
+        startCoroutine<Int>(suspend { nestedPlaces(gate) }, result)
+        gcCollect()
+        gate.open()
+        assertEquals(54, result.value!!)
+    }
+}
