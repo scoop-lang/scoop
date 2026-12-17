@@ -48,6 +48,7 @@ pub use layout_exports::{
 
 mod external_callables;
 use external_callables::lower_external_callables;
+pub mod dependencies;
 mod dependency_types;
 
 mod strong_production_v2;

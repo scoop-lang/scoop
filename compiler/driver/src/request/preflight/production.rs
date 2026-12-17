@@ -5,14 +5,12 @@ mod documentation;
 mod errors;
 pub use documentation::DocumentationProductionError;
 mod layout;
-mod layout_references;
 mod layout_selection;
 pub(super) mod native;
 mod profiling;
 mod protocols;
 pub use errors::{CurrentConeProductionError, CurrentConeProductionFailure};
 pub use layout::LayoutProductionError;
-pub(super) use layout_references::collect_mir_references;
 pub(super) use layout_selection::select_lir_dependencies;
 use std::ops::ControlFlow;
 

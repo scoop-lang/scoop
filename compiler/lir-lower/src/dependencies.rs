@@ -3,17 +3,21 @@
 use scoop_lir as lir;
 use scoop_mir as mir;
 
-use super::LayoutProductionError as Error;
+use scoop_identity::{ConeIdentity, PersistentInitializationUnitId, RepresentationRole};
 
-pub(in crate::request::preflight) fn collect_mir_references(
+#[derive(Debug)]
+pub enum Error {
+    MissingLayout(scoop_identity::PersistentExactTypeId),
+    ImmortalIdentity(scoop_wire::HashError),
+}
+
+pub fn native(
     input: &mir::ConeMirInput,
     dependencies: &[&lir::LayoutAbiExportConstituentsV1],
-    roots: &mut Vec<lir::LayoutAbiDependencyV1>,
-    physical: &mut Vec<(
-        scoop_identity::ConeIdentity,
-        lir::ExternalStrongShapeSubjectV1,
-    )>,
-) -> Result<(), Error> {
+    initialization: impl IntoIterator<Item = (ConeIdentity, PersistentInitializationUnitId)>,
+) -> Result<lir::NativeDependencyRequests, Error> {
+    let mut roots = Vec::new();
+    let mut physical = Vec::new();
     for shape in input
         .materialization()
         .dependency_generated_nominal_shapes()
@@ -97,30 +101,12 @@ pub(in crate::request::preflight) fn collect_mir_references(
             continue;
         }
         let exact = source.identity_record().id();
-        let role = match ty {
-            mir::Type::Struct(id)
-                if matches!(
-                    &input.module().structs[*id].representation,
-                    mir::StructRepresentation::Declared(mir::DeclaredStruct {
-                        c_layout: Some(_),
-                        ..
-                    })
-                ) =>
-            {
-                scoop_identity::RepresentationRole::CValue
-            }
-            mir::Type::FunPtr(_) | mir::Type::GcLeafFunPtr(_) => {
-                scoop_identity::RepresentationRole::NativeFunctionPointer
-            }
-            _ => scoop_identity::RepresentationRole::ManagedValue,
-        };
+        let role = value_role(input.module(), ty);
         let layout = dependencies
             .iter()
             .find(|dependency| dependency.provider() == provider)
             .and_then(|dependency| dependency.layouts().find_exact_role(exact, role))
-            .ok_or(Error::LayoutExports(
-                scoop_lir_lower::LayoutAbiExportLoweringError::MissingLayout(exact),
-            ))?;
+            .ok_or(Error::MissingLayout(exact))?;
         roots.push(lir::LayoutAbiDependencyV1::new(
             provider,
             lir::LayoutAbiSemanticTargetV1::Layout(layout.identity().layout()),
@@ -192,5 +178,48 @@ pub(in crate::request::preflight) fn collect_mir_references(
             }
         }
     }
-    Ok(())
+    physical.extend(initialization.into_iter().map(|(provider, unit)| {
+        (
+            provider,
+            lir::ExternalStrongShapeSubjectV1::InitializationRegistration(unit),
+        )
+    }));
+    for &id in input.materialization().immortals() {
+        let immortal = &input.module().immortals[id];
+        if let mir::ImmortalConstSource::Imported(provider) = immortal.source {
+            physical.push((
+                provider,
+                lir::ExternalStrongShapeSubjectV1::ImmortalObject(
+                    scoop_identity::PersistentImmortalObjectId::from_key(&immortal.identity)
+                        .map_err(Error::ImmortalIdentity)?,
+                ),
+            ));
+        }
+    }
+    roots.sort_unstable();
+    roots.dedup();
+    physical.sort_unstable();
+    physical.dedup();
+    Ok(lir::NativeDependencyRequests { roots, physical })
+}
+
+/// The same value role is used when selecting and consuming an imported layout.
+pub(crate) fn value_role(module: &mir::Module, ty: &mir::Type) -> RepresentationRole {
+    match ty {
+        mir::Type::Struct(id)
+            if matches!(
+                &module.structs[*id].representation,
+                mir::StructRepresentation::Declared(mir::DeclaredStruct {
+                    c_layout: Some(_),
+                    ..
+                })
+            ) =>
+        {
+            RepresentationRole::CValue
+        }
+        mir::Type::FunPtr(_) | mir::Type::GcLeafFunPtr(_) => {
+            RepresentationRole::NativeFunctionPointer
+        }
+        _ => RepresentationRole::ManagedValue,
+    }
 }

@@ -2,7 +2,7 @@
 
 本文服务于[共享 LIR 与 wasm32 GC 目标设计](DESIGN.md)。重构前的描述以主线 `eb7e7685c` 为基线。文内新增的数据类型和模块名用于描述落点，实施顺序及验收见[分阶段实施计划](IMPLEMENTATION-PLAN.md)。每次迁移都要移除对应的旧决策点。
 
-已经落地的入口包括 [ValueShape](../../compiler/lir/src/value_shape.rs)、[存储规划](../../compiler/lir-lower/src/storage/mod.rs)、[字节几何](../../compiler/lir/src/value_layout/geometry.rs)和[共享控制流整理](../../compiler/lir-lower/src/control_flow/mod.rs)。[ModuleData](../../compiler/lir/src/module.rs) 只关联完整模块的函数载荷与导出记录。原生签名、符号与站点属于 [NativeExecution](../../compiler/lir/src/function.rs)。下文按迁移前的问题解释各项设计。
+已经落地的入口包括 [ValueShape](../../compiler/lir/src/value_shape.rs)、[存储规划](../../compiler/lir-lower/src/storage/mod.rs)、[字节几何](../../compiler/lir/src/value_layout/geometry.rs)和[共享控制流整理](../../compiler/lir-lower/src/control_flow/mod.rs)。[ModuleData](../../compiler/lir/src/module.rs) 只关联完整模块的函数载荷与导出记录。原生签名、符号与站点属于 [NativeExecution](../../compiler/lir/src/function.rs)。[函数遍历](../../compiler/lir-lower/src/function/operations.rs)共用基本块、标量、聚合和指针 lowering，[Wasm 投影](../../compiler/lir-lower/src/wasm.rs)和[独立的发射器](../../compiler/codegen-wasm/src/lib.rs)已用于对象与线性位置混合的执行专测。下文按迁移前的问题解释各项设计。
 
 ## 1. 边界与取舍
 
@@ -307,7 +307,7 @@ Wasm emitter 将入口、循环头、回边和出口整理为 `block / loop / if
 
 ### 7.1 从依赖请求和完整 LIR 输出拆分目标合同
 
-**导入端。** [driver 的引用收集](../../compiler/driver/src/request/preflight/production/layout_references.rs) 与 [lir-lower 的全局存储](../../compiler/lir-lower/src/globals.rs) 目前都判断 CValue、NativeFunctionPointer 和 ManagedValue。前者还直接为 String、class 和 interface 请求 TD 与注册项。[生产编排](../../compiler/driver/src/request/preflight/production/layout.rs) 在调用 prepare 前已经需要这些依赖，因此不能只在 complete 或 emitter 里处理目标差异。
+**导入端。** [lir-lower 的依赖收集](../../compiler/lir-lower/src/dependencies.rs) 已接管 MIR 引用收集，与[全局存储](../../compiler/lir-lower/src/globals.rs) 复用同一处 CValue、NativeFunctionPointer 和 ManagedValue 选择。原生分支为需要的 String、class 和 interface 请求 TD 与注册项。[生产编排](../../compiler/driver/src/request/preflight/production/layout.rs) 在调用 prepare 前消费这些依赖。
 
 1. 在 `scoop-lir` 定义依赖请求和选择结果的数据。沿用已绑定的 provider、exact type、callable、布局角色和初始化身份。`lir-lower/dependencies` 从已完成的 MIR、已选目标、依赖的导出视图生成必要请求。共用同一处布局角色选择，后续 globals、box 与导出按已经确定的角色引用记录。
 2. 依赖请求区分实际语义和物理用途。引用一个外部类型可要求它的值布局、分派或运行时身份。原生分支据用途请求 TD、类型注册或 immortal 对象。Wasm 分支请求所需的堆类型定义、具体函数签名或数据引用。使用外部类型不自动使它的全部运行时定义可达。

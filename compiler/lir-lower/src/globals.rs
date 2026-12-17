@@ -235,23 +235,7 @@ pub(super) fn static_storage_layout(
     use scoop_identity::RepresentationRole;
     let exact = exact_type_record(module, ty).id();
     let target = context.target_profile();
-    let role = match ty {
-        mir::Type::Struct(id)
-            if matches!(
-                &module.structs[*id].representation,
-                mir::StructRepresentation::Declared(mir::DeclaredStruct {
-                    c_layout: Some(_),
-                    ..
-                })
-            ) =>
-        {
-            RepresentationRole::CValue
-        }
-        mir::Type::FunPtr(_) | mir::Type::GcLeafFunPtr(_) => {
-            RepresentationRole::NativeFunctionPointer
-        }
-        _ => RepresentationRole::ManagedValue,
-    };
+    let role = crate::dependencies::value_role(module, ty);
     if let Some(source) = module.meta.source_exact_types.get(ty)
         && let mir::SourceExactTypeOwner::Cone(provider) = source.owner()
         && provider != module.cone

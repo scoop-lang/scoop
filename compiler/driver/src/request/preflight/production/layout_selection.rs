@@ -14,32 +14,18 @@ pub(in crate::request::preflight) fn select_lir_dependencies<'a>(
     dependencies: &[&'a slib::PhysicalImportsReplayedCrossConeLayoutSections],
     target: lir::LirTargetProfile,
 ) -> Result<lir::StrongProductionDependencySelectionV2<'a>, Error> {
-    let mut roots = Vec::new();
-    let mut physical = Vec::new();
     let exports: Vec<_> = dependencies.iter().map(|d| d.lir_exports()).collect();
-    collect_mir_references(input, &exports, &mut roots, &mut physical)?;
-    physical.extend(initialization.into_iter().map(|(provider, unit)| {
-        (
-            provider,
-            lir::ExternalStrongShapeSubjectV1::InitializationRegistration(unit),
-        )
-    }));
-    for &id in input.materialization().immortals() {
-        let immortal = &input.module().immortals[id];
-        if let mir::ImmortalConstSource::Imported(provider) = immortal.source {
-            physical.push((
-                provider,
-                lir::ExternalStrongShapeSubjectV1::ImmortalObject(
-                    scoop_identity::PersistentImmortalObjectId::from_key(&immortal.identity)
-                        .map_err(Error::ImmortalIdentity)?,
+    let lir::NativeDependencyRequests { roots, physical } =
+        scoop_lir_lower::dependencies::native(input, &exports, initialization).map_err(
+            |error| match error {
+                scoop_lir_lower::dependencies::Error::MissingLayout(exact) => Error::LayoutExports(
+                    scoop_lir_lower::LayoutAbiExportLoweringError::MissingLayout(exact),
                 ),
-            ));
-        }
-    }
-    roots.sort_unstable();
-    roots.dedup();
-    physical.sort_unstable();
-    physical.dedup();
+                scoop_lir_lower::dependencies::Error::ImmortalIdentity(error) => {
+                    Error::ImmortalIdentity(error)
+                }
+            },
+        )?;
     let providers = dependencies
         .iter()
         .map(|dependency| {

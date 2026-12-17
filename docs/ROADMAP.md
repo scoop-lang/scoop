@@ -19,7 +19,7 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 
 ## 后续工作
 
-- 共享 LIR 与 wasm32 GC 正在实施。原生路径已分开字节存储、调用规划与根活性分析，正在接入 WebAssembly 引擎 GC。尚未开放 Wasm 源码目标。普通 wasm32 暂缓，wasm64 和 32 位原生目标用于检验复用边界。[目标设计](wasm/DESIGN.md) · [LIR 与模块重构](wasm/LIR-REFACTOR.md) · [分阶段实施计划](wasm/IMPLEMENTATION-PLAN.md)
+- 共享 LIR 与 wasm32 GC 正在实施。原生路径已分开字节存储、调用规划与根活性分析，有类型 MIR 的对象和线性内存混合用例已在 V8 与 JavaScriptCore 上通过。正在接入跨 Cone 的 Wasm 成员，尚未开放 Wasm 源码目标。普通 wasm32 暂缓，wasm64 和 32 位原生目标用于检验复用边界。[目标设计](wasm/DESIGN.md) · [LIR 与模块重构](wasm/LIR-REFACTOR.md) · [分阶段实施计划](wasm/IMPLEMENTATION-PLAN.md)
 - 编译器性能优先处理真实工程中耗时或内存占用最大的阶段。冷编译、缓存命中和最终链接分别测量。[编译性能记录与后续优先级](compiler-performance/PROGRESS.md)
 - PGO 已保留循环分块、按内联副本评分、使用实测分支与接收者分布，并减少训练原子更新。后续先接入全程序热度、验证热库重编，再做多场景配权、多路分支与值分布、低扰动采集。[原型实测](profiling/VALIDATION.md#2026-12-08-反馈构建的循环分块与调用上下文) · [五项改进的顺序与验收](profiling/DESIGN.md#116-五项缺口的实施顺序与验收)
 - 程序执行性能按工作负载比较，GC、代码生成和内置库的改动分别保留正确性覆盖。[基准入口](../benchmark/README.md) · [已启用的优化](program-performance/ENABLED-OPTIMIZATIONS.md)
