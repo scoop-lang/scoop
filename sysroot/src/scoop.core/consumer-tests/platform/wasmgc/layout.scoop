@@ -11,6 +11,24 @@ private fun <T : value> alignment(bytes: ULong = alignOf<T>()): ULong = bytes
 @Test
 private class LinearLayoutTests {
     @Test
+    fun addressArithmeticPreservesSignedOffsetsAndNestedPointers() {
+        val items = MutableArray<Int>(3L) { i -> (i + 10L).toInt() }
+        @Unsafe {
+            items.withDataPointer<Int, Unit> { p, _ ->
+                @Unsafe {
+                    val last = p + 2L
+                    val nested = addressOf(last)
+                    assertEquals(4uL, sizeOf<Ptr<Ptr<Int>>>())
+                    assertEquals(11, nested.load().load(-1L))
+                    assertEquals(p, last + (-2L))
+                    nested.load().store(-2L, 42)
+                }
+            }
+        }
+        assertEquals(42, items[0L])
+    }
+
+    @Test
     fun dataAndTableIndicesHaveIndependentFourByteLayouts() {
         assertEquals(4uL, width<Ptr<Int>>())
         assertEquals(4uL, alignment<Ptr<Int>>())

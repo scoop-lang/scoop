@@ -38,16 +38,29 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
     std::fs::write(
         &source,
         r#"
-        private class Counter(val count: Long)
-        private fun readCount(counter: Counter): Long = counter.count
-        private fun first(): Long {
+        private class Counter(val count: Long) {
+            var next: Counter? = None
+        }
+        private fun readCount(counter: Counter): Long = counter.next!!.count
+        private fun first(): Counter {
+            val counter = Counter(40L)
+            counter.next = Some(counter)
             println("init")
-            return 40L
+            return counter
         }
         private val start = first()
         fun main(args: Array<String>): Int {
             if (args[0] != "app" || args[1] != "中" || args[2] != "") { return 3 }
-            val counter = Counter(start)
+            if (args[3] == "exit") {
+                try {
+                    exit(-7)
+                } finally {
+                    println("unexpected cleanup")
+                }
+            }
+            if (args[3] != "a\u0000b") { return 4 }
+            val counter = start
+            if (counter !== counter.next!!) { return 5 }
             var delta = 1L
             @Unsafe {
                 val p = addressOf(delta)
@@ -86,7 +99,7 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
         const module_ = new WebAssembly.Module(bytes);
         function run(invalid) {
             let stdout = "", stderr = "", flushed = [];
-            const args = [[97,112,112],[228,184,173],[]];
+            const args = [[97,112,112],[228,184,173],[],[97,0,98]];
             if (invalid) args[1] = [255];
             const {exports: {scoop_main, memory}} = new WebAssembly.Instance(module_, {
                 scoop_host: {
@@ -95,9 +108,11 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
                         if (stream === 1) stdout += s;
                         else stderr += s;
                     },
+                    exit(code) { throw Error("unexpected exit " + code); },
                     flush(stream) {flushed.push(stream);},
                     arg_count() {
                         if (stdout !== "init\n") throw Error("arguments before initialization");
+                        if (typeof gc === "function") gc();
                         return args.length;
                     },
                     arg_size(index) { return args[index].length; },
@@ -122,4 +137,25 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
         run(true);
     "#,
     );
+    let host = include_str!("../../../../../../runtime/wasm/host.mjs")
+        .replace("export function", "function");
+    let tests = r#"
+        const module_ = new WebAssembly.Module(bytes);
+        function launch(arg, expected, output) {
+            const argv = [[97,112,112],[228,184,173],[],arg].map(a=>new Uint8Array(a));
+            let stdout = "";
+            const result = runScoop(module_, {
+                argv,
+                write(fd, data) {
+                    if (fd !== 1) throw Error("unexpected stderr");
+                    stdout += String.fromCharCode(...data);
+                    if (typeof gc === "function") gc();
+                },
+            });
+            if (result !== expected || stdout !== output) throw Error(result + " / " + stdout);
+        }
+        launch([101,120,105,116], -7, "init\n");
+        launch([97,0,98], 42, "init\n42\n");
+    "#;
+    run_engines(&bytes, &format!("{host}\n{tests}"));
 }
