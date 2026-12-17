@@ -16,6 +16,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         heap,
         functions,
         mut dispatch,
+        tag,
     } = select(objects, entry)?;
     let main = &functions[&entry].0.callable.abi;
     if !main.parameters.is_empty() || main.result.components != [MemberType::I32] {
@@ -55,6 +56,18 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         let mut body = enc::Function::new_with_locals_types(indices.types(&member.locals)?);
         for part in &member.code {
             match part {
+                Fragment::Throw(_) => body.instruction(&Op::Throw(0)),
+                Fragment::Catch(ty) => {
+                    let reference = enc::RefType {
+                        heap_type: enc::HeapType::Concrete(indices.heap(*ty)?),
+                        nullable: false,
+                    };
+                    body.instruction(&Op::Block(enc::BlockType::Result(ValType::Ref(reference))));
+                    body.instruction(&Op::TryTable(
+                        enc::BlockType::Empty,
+                        vec![enc::Catch::One { tag: 0, label: 0 }].into(),
+                    ))
+                }
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
                 Fragment::ArrayNew(id, count) => {
                     indices.array_new(&mut body, *id, *count, heap[id])?
@@ -107,6 +120,21 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         shared: false,
         page_size_log2: None,
     });
+    let mut tags = enc::TagSection::new();
+    if let Some(tag) = tag {
+        let func_type_idx = function_base
+            .checked_add(index(functions.len())?)
+            .ok_or(Error::IndexOverflow)?;
+        let ty = indices.ty(MemberType::Ref(HeapRef {
+            heap: tag,
+            nullable: false,
+        }))?;
+        types.ty().function([ty], []);
+        tags.tag(enc::TagType {
+            kind: enc::TagKind::Exception,
+            func_type_idx,
+        });
+    }
     let mut globals = enc::GlobalSection::new();
     globals.global(
         enc::GlobalType {
@@ -130,6 +158,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         .section(&declarations)
         .section(&tables)
         .section(&memory)
+        .section(&tags)
         .section(&globals)
         .section(&exports)
         .section(&elements)

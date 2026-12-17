@@ -718,6 +718,13 @@ pub enum IntegerShiftOperation {
 
 #[derive(Debug)]
 pub enum Terminator {
+    /// The block's instructions run inside a Wasm try_table. On the
+    /// exceptional edge the tag payload initializes the indicated slot.
+    WasmTry {
+        normal: BlockId,
+        unwind: BlockId,
+        exception: LocalId,
+    },
     /// A throwing call ends the block and transfers to exactly one of its
     /// normal and unwind successors. Its result exists on the normal edge.
     Invoke {
@@ -763,6 +770,7 @@ impl Terminator {
 
     pub fn successors(&self) -> impl Iterator<Item = BlockId> {
         let (fixed, cases): (_, &[(u64, BlockId)]) = match self {
+            Self::WasmTry { normal, unwind, .. } => ([Some(*normal), Some(*unwind)], &[]),
             Self::Br(target) => ([Some(*target), None], &[]),
             Self::CondBr {
                 then_block,

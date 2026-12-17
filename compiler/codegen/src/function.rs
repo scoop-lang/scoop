@@ -627,6 +627,11 @@ pub(super) fn emit_function<'ctx>(
                     CodegenError::backend(format!("resume @{}: {e}", function.symbol()), e)
                 })?;
             }
+            Terminator::WasmTry { .. } => {
+                return Err(CodegenError::internal(
+                    "engine-managed exception in native function".into(),
+                ));
+            }
             Terminator::Unreachable => {
                 builder.build_unreachable().map_err(|e| {
                     CodegenError::backend(format!("unreachable @{}: {e}", function.symbol()), e)

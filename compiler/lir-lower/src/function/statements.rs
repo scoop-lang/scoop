@@ -168,7 +168,7 @@ impl<'a> FunctionLowerer<'a> {
                     self.seal(lir::Terminator::Unreachable);
                 }
             }
-            mir::Terminator::Rethrow { unwind } => match unwind {
+            mir::Terminator::Rethrow { unwind, .. } => match unwind {
                 Some(unwind) => {
                     let normal = self.new_block("rethrow.normal");
                     let (call, _) = self.typed_runtime_call(

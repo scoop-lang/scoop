@@ -15,6 +15,7 @@ pub(crate) struct Projection {
     pub data: &'static lir::TargetDataLayout,
     pub heap: HashMap<scoop_identity::PersistentExactTypeId, HeapTypeId>,
     fields: HashMap<mir::ClassId, Vec<Field>>,
+    pub throwable: Option<HeapTypeId>,
     pub interfaces: crate::dispatch::InterfaceLayouts,
     pub captures: HashMap<mir::ClosureClassId, Vec<Field>>,
     pub bodies: HashMap<mir::FunctionId, BodyId>,
@@ -38,6 +39,7 @@ pub fn prepare<'a>(
     let mut projection = Projection {
         data: target.layout,
         heap: HashMap::new(),
+        throwable: None,
         interfaces: crate::dispatch::InterfaceLayouts::new(module)?,
         captures: HashMap::new(),
         bodies: HashMap::new(),
@@ -81,6 +83,12 @@ pub fn prepare<'a>(
         }
     }
     for (id, definition) in module.classes.iter() {
+        if matches!(
+            definition.representation,
+            mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::Throwable)
+        ) {
+            projection.throwable = Some(projection.heap_id(module, &mir::Type::Class(id)));
+        }
         if let mir::ClassRepresentation::Declared(class) = &definition.representation {
             let owner = projection.heap[&exact_type_record(module, &mir::Type::Class(id)).id()];
             let fields = &mut info.heap[owner].fields;

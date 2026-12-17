@@ -512,6 +512,7 @@ pub(super) fn single_catch_body(
         next,
         Vec::new(),
         mir::Terminator::Rethrow {
+            state,
             unwind: Some(exit_pad),
         },
         None,

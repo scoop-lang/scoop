@@ -4,11 +4,13 @@ use crate::wasm::Projection;
 use StorageLoweringError::InvalidRepresentation as Invalid;
 use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
 
+mod exceptions;
 mod references;
 mod values;
 
 struct Wasm<'a> {
     projection: &'a Projection,
+    exceptions: exceptions::Handlers,
 }
 
 pub(crate) fn lower(
@@ -62,8 +64,12 @@ pub(crate) fn lower(
         .and_then(|size| size.checked_next_multiple_of(16))
         .ok_or(Invalid("Wasm linear frame size overflow"))?;
     let (blocks, block_map, entry) = block_skeleton(function);
+    let exceptions = exceptions::Handlers::new(function, projection, &mut locals, &block_map)?;
     let mut lowerer = FunctionLowerer {
-        target: Wasm { projection },
+        target: Wasm {
+            projection,
+            exceptions,
+        },
         module,
         debug_variables: Vec::new(),
         current_origin: mir::DebugOrigin::Generated,
@@ -175,6 +181,9 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     fn target_expression(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
         let ty = self.value_type(&expr.ty);
         match &expr.kind {
+            mir::ExprKind::CaughtException { state } => {
+                Ok(lir::Value::Local(self.target.exceptions.states[state]))
+            }
             mir::ExprKind::ClassAlloc { class_id } => {
                 let heap = self.target.projection.heap
                     [&exact_type_record(self.module, &mir::Type::Class(*class_id)).id()];
@@ -280,6 +289,15 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         _destination: Option<mir::LocalId>,
     ) -> StorageResult<lir::Value> {
         let target = match call.target {
+            mir::CallTarget::Direct(mir::Callee::Runtime(mir::RuntimeFn::PrepareThrowable {
+                ..
+            })) => {
+                // Stack capture is disabled on this profile. Preserve the original object.
+                let [exception] = call.args.as_slice() else {
+                    return Err(Invalid("expected one throwable"));
+                };
+                return self.lower_expr(exception);
+            }
             mir::CallTarget::Direct(mir::Callee::User(id)) => self.target.projection.bodies[&id],
             mir::CallTarget::Direct(mir::Callee::Monomorphized(id)) => {
                 self.target.projection.bodies[&self.module.meta.instances[id].function]
@@ -311,6 +329,7 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     }
     fn target_statement(&mut self, statement: &'a mir::Statement) -> StorageResult<()> {
         match &statement.kind {
+            mir::StatementKind::Eh(action) => self.exception_action(action),
             mir::StatementKind::FieldSet {
                 object,
                 index,
@@ -331,11 +350,24 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     }
     fn target_terminator(&mut self, term: &mir::Terminator) -> StorageResult<()> {
         match term {
+            mir::Terminator::Throw { exception, unwind } => {
+                let value = self.lower_expr(exception)?;
+                let value = self.reference_object(value, &exception.ty);
+                self.raise(value, *unwind)
+            }
+            mir::Terminator::Rethrow { state, unwind } => self.raise(
+                lir::Value::Local(self.target.exceptions.states[state]),
+                *unwind,
+            ),
+            mir::Terminator::Resume { state } => self.raise(
+                lir::Value::Local(self.target.exceptions.states[state]),
+                None,
+            ),
             mir::Terminator::Trap { .. } => {
                 self.seal(lir::Terminator::Unreachable);
                 Ok(())
             }
-            _ => Err(Invalid("exception terminator requires a Wasm handler")),
+            _ => unreachable!("shared terminator reached Wasm projection"),
         }
     }
     fn begin_block(&mut self, id: mir::BlockId) {
@@ -356,6 +388,7 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         term: &mir::Terminator,
         hint: Option<scoop_profile::LoopUnroll>,
     ) -> StorageResult<()> {
+        self.finish_protected_block()?;
         self.lower_terminator(term, hint, None)
     }
 }

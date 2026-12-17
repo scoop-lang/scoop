@@ -55,6 +55,8 @@ pub struct Interface {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Fragment {
     Bytes(Vec<u8>),
+    Throw(TypeRef),
+    Catch(TypeRef),
     StructNew(TypeRef),
     ArrayNew(TypeRef, u32),
     Column(TypeRef, u32),

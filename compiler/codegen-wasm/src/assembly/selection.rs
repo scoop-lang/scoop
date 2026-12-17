@@ -5,6 +5,7 @@ use dispatch::Dispatch;
 
 pub(super) struct Selected<'a> {
     pub dispatch: Dispatch,
+    pub tag: Option<TypeRef>,
     pub heap: BTreeMap<TypeRef, &'a HeapLayout>,
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
 }
@@ -43,6 +44,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         }
     }
     let mut dispatch = Dispatch::default();
+    let mut tag = None;
     let mut functions = BTreeMap::new();
     let mut types = Vec::new();
     let mut queue = vec![entry];
@@ -66,6 +68,12 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         for part in &member.code {
             match *part {
                 Fragment::Bytes(_) => {}
+                Fragment::Throw(ty) | Fragment::Catch(ty) => {
+                    if tag.replace(ty).is_some_and(|old| old != ty) {
+                        return Err(Error::ConflictingHeapType(ty));
+                    }
+                    types.push(ty);
+                }
                 Fragment::StructNew(owner) | Fragment::ArrayNew(owner, _) => {
                     types.push(owner);
                     dispatch.allocate(owner, &layouts, &mut queue)?;
@@ -142,6 +150,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         heap,
         functions,
         dispatch,
+        tag,
     })
 }
 

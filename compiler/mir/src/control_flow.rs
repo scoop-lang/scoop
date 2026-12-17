@@ -347,8 +347,9 @@ pub enum Terminator {
         exception: Expr,
         unwind: Option<BlockId>,
     },
-    /// Rethrow the currently active native catch.
+    /// Rethrow the exception of this catch, even after nested cleanups.
     Rethrow {
+        state: ExceptionStateId,
         unwind: Option<BlockId>,
     },
     /// Continue native unwinding with the exception record captured by the
@@ -366,7 +367,7 @@ pub enum Terminator {
 impl Terminator {
     pub fn successors(&self) -> impl Iterator<Item = BlockId> {
         let unwind = match self {
-            Self::Throw { unwind, .. } | Self::Rethrow { unwind } => *unwind,
+            Self::Throw { unwind, .. } | Self::Rethrow { unwind, .. } => *unwind,
             _ => None,
         };
         self.normal_successors().chain(unwind)

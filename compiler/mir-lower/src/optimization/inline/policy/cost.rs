@@ -82,7 +82,7 @@ pub(in crate::optimization::inline) fn cold_blocks(
     for &(id, block) in blocks {
         let successors = match block.terminator {
             mir::Terminator::Throw { unwind: None, .. }
-            | mir::Terminator::Rethrow { unwind: None }
+            | mir::Terminator::Rethrow { unwind: None, .. }
             | mir::Terminator::Resume { .. }
             | mir::Terminator::Trap { .. } => {
                 cold.insert(id);

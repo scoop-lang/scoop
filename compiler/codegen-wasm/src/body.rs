@@ -223,6 +223,11 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
+            Operation::Raise { exception, tag } => {
+                self.value(exception)?;
+                self.code
+                    .push(Fragment::Throw(self.info.heap[tag].exact.into()));
+            }
             Operation::Array { owner, ref action } => self.array(owner, action)?,
             Operation::Cast {
                 out,

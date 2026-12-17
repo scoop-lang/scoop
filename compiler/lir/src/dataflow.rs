@@ -73,7 +73,10 @@ pub fn visit_instruction_uses(
             wasm::Operation::Project { value, .. }
             | wasm::Operation::NicheTag { value, .. }
             | wasm::Operation::IntegralTag { value, .. } => visit(*value),
-            wasm::Operation::Cast { object, .. }
+            wasm::Operation::Raise {
+                exception: object, ..
+            }
+            | wasm::Operation::Cast { object, .. }
             | wasm::Operation::IsInstance { object, .. }
             | wasm::Operation::InterfaceTable { object, .. }
             | wasm::Operation::StructGet { object, .. } => visit(*object),
@@ -345,7 +348,7 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             | wasm::Operation::IntegralTag { out, .. }
             | wasm::Operation::StructNew { out, .. }
             | wasm::Operation::StructGet { out, .. } => Some(*out),
-            wasm::Operation::StructSet { .. } => None,
+            wasm::Operation::Raise { .. } | wasm::Operation::StructSet { .. } => None,
             wasm::Operation::Call { out, .. } | wasm::Operation::Dispatch { out, .. } => *out,
         },
         Instruction::UnboxValue { result, .. } => {
@@ -474,7 +477,10 @@ pub fn visit_terminator_uses(
         }
         Terminator::Return { value: Some(value) } => use_value(*value),
         Terminator::Resume { exception } => use_value(*exception),
-        Terminator::Br(_) | Terminator::Return { value: None } | Terminator::Unreachable => {}
+        Terminator::WasmTry { .. }
+        | Terminator::Br(_)
+        | Terminator::Return { value: None }
+        | Terminator::Unreachable => {}
     }
 }
 

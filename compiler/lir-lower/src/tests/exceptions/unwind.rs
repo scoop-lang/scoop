@@ -337,6 +337,7 @@ fn nested_trys_unwind_to_their_own_pads() {
         inner_next,
         Vec::new(),
         mir::Terminator::Rethrow {
+            state,
             unwind: Some(inner_exit_pad),
         },
         None,

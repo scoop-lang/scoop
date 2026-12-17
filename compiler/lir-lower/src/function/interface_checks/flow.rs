@@ -31,7 +31,9 @@ pub(super) fn incoming(
             }
         }
         let thrown = match block.terminator {
-            mir::Terminator::Throw { unwind, .. } | mir::Terminator::Rethrow { unwind } => unwind,
+            mir::Terminator::Throw { unwind, .. } | mir::Terminator::Rethrow { unwind, .. } => {
+                unwind
+            }
             _ => None,
         };
         for target in [block.unwind, thrown].into_iter().flatten() {

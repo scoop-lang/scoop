@@ -56,7 +56,12 @@ fn remap_block(old: lir::BlockId, block_map: &[Option<lir::BlockId>]) -> lir::Bl
 fn remap_block_targets(block: &mut lir::BasicBlock, block_map: &[Option<lir::BlockId>]) {
     match &mut block.terminator {
         lir::Terminator::Br(target) => *target = remap_block(*target, block_map),
-        lir::Terminator::CondBr {
+        lir::Terminator::WasmTry {
+            normal: then_block,
+            unwind: else_block,
+            ..
+        }
+        | lir::Terminator::CondBr {
             then_block,
             else_block,
             ..

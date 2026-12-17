@@ -110,6 +110,7 @@ fn run_counter(builder: &mut Builder, class: mir::ClassId, mut call: mir::Call) 
 }
 
 mod arrays;
+mod exceptions;
 mod imports;
 mod numeric;
 mod values;

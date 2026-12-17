@@ -336,8 +336,9 @@ impl Writer<'_> {
                 self.expr(exception);
                 self.optional_block(*unwind);
             }
-            mir::Terminator::Rethrow { unwind } => {
+            mir::Terminator::Rethrow { state, unwind } => {
                 self.tag("rethrow");
+                self.exception(*state);
                 self.optional_block(*unwind);
             }
             mir::Terminator::Resume { state } => {

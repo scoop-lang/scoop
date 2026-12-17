@@ -448,6 +448,9 @@ pub fn dump(module: &Module) -> String {
                 Terminator::Resume { exception } => {
                     out.push_str(&format!("    resume {}\n", value_name(*exception)))
                 }
+                Terminator::WasmTry { .. } => {
+                    unreachable!("engine-managed exception in native dump")
+                }
                 Terminator::Unreachable => out.push_str("    unreachable\n"),
             }
         }

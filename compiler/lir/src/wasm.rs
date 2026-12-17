@@ -154,6 +154,10 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    Raise {
+        exception: Value,
+        tag: HeapTypeId,
+    },
     Array {
         owner: HeapTypeId,
         action: crate::ArrayAction<HeapTypeId>,

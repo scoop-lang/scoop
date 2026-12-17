@@ -341,6 +341,15 @@ impl WireEncode for Fragment {
                 id.encode(e)?;
                 e.unsigned((*i).into())
             }
+            Self::Throw(id) | Self::Catch(id) => {
+                e.array(2)?;
+                e.unsigned(if matches!(self, Self::Throw(_)) {
+                    16
+                } else {
+                    17
+                })?;
+                id.encode(e)
+            }
             Self::StructNew(id) => {
                 e.array(2)?;
                 e.unsigned(2)?;
@@ -369,6 +378,8 @@ impl WireDecode for Fragment {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
         Ok(match (d.array()?, d.unsigned()?) {
             (2, 1) => Self::Bytes(d.owned_bytes()?),
+            (2, 16) => Self::Throw(TypeRef::decode(d)?),
+            (2, 17) => Self::Catch(TypeRef::decode(d)?),
             (2, 2) => Self::StructNew(TypeRef::decode(d)?),
             (3, 11) => Self::ArrayNew(TypeRef::decode(d)?, d.u32()?),
             (3, 12) => Self::Column(TypeRef::decode(d)?, d.u32()?),

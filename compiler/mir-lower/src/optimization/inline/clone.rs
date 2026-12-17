@@ -308,7 +308,11 @@ pub(super) fn apply(
                 exception,
                 unwind: exit.map(target).or(unwind),
             },
-            mir::Terminator::Rethrow { unwind: exit } => mir::Terminator::Rethrow {
+            mir::Terminator::Rethrow {
+                state,
+                unwind: exit,
+            } => mir::Terminator::Rethrow {
+                state: exception_state(state),
                 unwind: exit.map(target).or(unwind),
             },
             mir::Terminator::Resume { state } => {
