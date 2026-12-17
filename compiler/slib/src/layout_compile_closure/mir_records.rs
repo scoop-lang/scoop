@@ -63,29 +63,21 @@ impl<'input> HirDeclarationsValidatedCrossConeLayoutClosure<'input> {
                 let (mut prepared, mir, lir) = artifact.prepare_mir_semantics(aliases)?;
                 let parts = prepared.semantic_parts();
                 let reachable = transitive_positions(position, &dependency_positions)?;
-                let mir = mir.resolve_types(
+                let mir = resolve_mir_exports(
                     provider,
+                    mir,
                     parts.mir_foundation,
-                    reachable
-                        .iter()
-                        .map(|position| resolved[*position].mir.types()),
+                    parts.mir_ordinary,
                     parts.identities,
-                )?;
-                let direct_callables = std::iter::once(parts.mir_ordinary)
-                    .chain(
-                        reachable
-                            .iter()
-                            .map(|position| resolved[*position].prepared.direct_callables()),
-                    )
-                    .collect::<Vec<_>>();
-                let mir = mir.resolve_callables(
-                    parts.mir_foundation,
-                    &direct_callables,
-                    reachable.iter().map(|position| {
-                        let mir = &resolved[*position].mir;
-                        (mir.types(), mir.callables(), mir.dispatch())
+                    reachable.into_iter().map(|index| {
+                        let record = &resolved[index];
+                        MirTables {
+                            ordinary: record.prepared.direct_callables(),
+                            types: record.mir.types(),
+                            callables: record.mir.callables(),
+                            dispatch: record.mir.dispatch(),
+                        }
                     }),
-                    parts.identities,
                 )?;
                 scoop_wire::allocation::try_reserve(&mut resolved, 1, &WirePath::root())?;
                 let units = scoop_mir::read_initialization_units(
@@ -178,4 +170,38 @@ impl MirRecordsCrossConeLayoutClosure<'_> {
             .get(&provider)
             .map(|&position| self.dependency_positions[position].len())
     }
+}
+
+/// The same source tables are sufficient for both object formats.
+#[derive(Clone, Copy)]
+pub(crate) struct MirTables<'a> {
+    pub ordinary: &'a scoop_mir::CrossConeMirBridgeSectionV1,
+    pub types: &'a CanonicalParamFreeMirTypeExportsV1,
+    pub callables: &'a CanonicalMirCallableBindingsV1,
+    pub dispatch: &'a CanonicalMirDispatchSchemasV1,
+}
+
+pub(crate) fn resolve_mir_exports<'a>(
+    provider: ConeIdentity,
+    mir: scoop_mir::DecodedCrossConeMirTypeBridgeSectionV1,
+    foundation: &scoop_mir::CanonicalMirFoundation,
+    ordinary: &scoop_mir::CrossConeMirBridgeSectionV1,
+    identities: &mut scoop_identity::ValidatedIdentityGraph,
+    dependencies: impl ExactSizeIterator<Item = MirTables<'a>> + Clone,
+) -> Result<CallablesResolvedCrossConeMirTypeBridgeSectionV1, Error> {
+    let mir = mir.resolve_types(
+        provider,
+        foundation,
+        dependencies.clone().map(|d| d.types),
+        identities,
+    )?;
+    let direct = std::iter::once(ordinary)
+        .chain(dependencies.clone().map(|d| d.ordinary))
+        .collect::<Vec<_>>();
+    Ok(mir.resolve_callables(
+        foundation,
+        &direct,
+        dependencies.map(|d| (d.types, d.callables, d.dispatch)),
+        identities,
+    )?)
 }

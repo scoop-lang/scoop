@@ -9,6 +9,61 @@ use scoop_mir::{
 use scoop_wire::WirePath;
 
 use super::ValidatedCrossConeSemanticClosure;
+use scoop_identity::{ConeIdentity, ValidatedIdentityGraph};
+
+/// Selected MIR declarations. Neither the call resolver nor the source
+/// bridge exporter needs a backend symbol, object or root descriptor.
+#[derive(Clone, Copy)]
+pub struct MirProvider<'a> {
+    pub identities: &'a ValidatedIdentityGraph,
+    pub ordinary: &'a scoop_mir::CrossConeMirBridgeSectionV1,
+    pub bridge: &'a scoop_mir::DependencyResolvedCrossConeMirTypeBridgeSectionV1,
+    pub units: &'a [scoop_mir::MirTypeBridgeInitializationUnitV1],
+}
+
+pub struct MirImports<'a> {
+    current: ConeIdentity,
+    providers: std::collections::BTreeMap<ConeIdentity, MirProvider<'a>>,
+}
+
+impl<'a> MirImports<'a> {
+    pub(crate) fn new(
+        current: ConeIdentity,
+        providers: impl Iterator<Item = MirProvider<'a>>,
+    ) -> Self {
+        Self {
+            current,
+            providers: providers.map(|p| (p.bridge.provider(), p)).collect(),
+        }
+    }
+    pub fn providers(&self) -> impl ExactSizeIterator<Item = MirProvider<'a>> + '_ {
+        self.providers.values().copied()
+    }
+    fn provider(&self, id: ConeIdentity) -> Option<MirProvider<'a>> {
+        self.providers.get(&id).copied()
+    }
+}
+
+impl ValidatedCrossConeSemanticClosure {
+    pub fn mir_imports(&self) -> MirImports<'_> {
+        MirImports::new(
+            self.current,
+            self.layout_dependencies().map(|provider| MirProvider {
+                identities: provider.identity_graph(),
+                ordinary: provider.mir_cross_cone_bridge(),
+                bridge: provider.mir_type_bridge(),
+                units: provider.initialization_units(),
+            }),
+        )
+    }
+
+    pub fn project_dependency_callables_to_mir(
+        &self,
+        hir: &DependencyHirOutput,
+    ) -> Result<SelectedExternalMirSet, CrossConeMirSelectionProjectionError> {
+        self.mir_imports().project_dependency_callables_to_mir(hir)
+    }
+}
 
 mod callbacks;
 mod coroutines;
@@ -22,7 +77,7 @@ mod singletons;
 pub use errors::*;
 pub use protocols::CrossConeProtocolImportError;
 
-impl ValidatedCrossConeSemanticClosure {
+impl MirImports<'_> {
     /// Projects actual executable HIR calls into matching provider MIR exports.
     ///
     /// Constants have already been inlined into HIR and therefore do not
@@ -65,7 +120,7 @@ impl ValidatedCrossConeSemanticClosure {
             };
             if let Some(export) = capability
                 .direct_declaration()
-                .and_then(|declaration| artifact.production().mir_cross_cone().export(declaration))
+                .and_then(|declaration| artifact.ordinary.export(declaration))
             {
                 if export.implementation() != target {
                     return Err(
@@ -91,17 +146,9 @@ impl ValidatedCrossConeSemanticClosure {
                 .map_err(CrossConeMirSelectionProjectionError::Record)?;
                 projected.push(SelectedExternalMirCallable::dependency(record));
             } else {
-                let definition = artifact
-                    .production()
-                    .layout()
-                    .mir_type_bridge()
-                    .exports()
-                    .callables()
-                    .get(target)
-                    .ok_or(CrossConeMirSelectionProjectionError::MissingExport {
-                        provider,
-                        target,
-                    })?;
+                let definition = artifact.bridge.exports().callables().get(target).ok_or(
+                    CrossConeMirSelectionProjectionError::MissingExport { provider, target },
+                )?;
                 if definition.semantic_signature().exact() != capability.signature()
                     || definition.semantic_signature().gc_effect() != expected_gc
                 {

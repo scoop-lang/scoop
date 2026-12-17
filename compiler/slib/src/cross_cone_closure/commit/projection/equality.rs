@@ -3,7 +3,7 @@
 use super::*;
 use scoop_identity::{Effect, ExactCallableSignature, StrongCallableDefinitionOwner};
 
-impl ValidatedCrossConeSemanticClosure {
+impl MirImports<'_> {
     pub(super) fn project_derived_equalities(
         &self,
         hir: &DependencyHirOutput,
@@ -20,14 +20,10 @@ impl ValidatedCrossConeSemanticClosure {
             let artifact = self
                 .provider(provider)
                 .ok_or(CrossConeMirSelectionProjectionError::MissingProvider { provider })?;
-            let definition = artifact
-                .production()
-                .layout()
-                .mir_type_bridge()
-                .exports()
-                .callables()
-                .get(target)
-                .ok_or(CrossConeMirSelectionProjectionError::MissingExport { provider, target })?;
+            let definition =
+                artifact.bridge.exports().callables().get(target).ok_or(
+                    CrossConeMirSelectionProjectionError::MissingExport { provider, target },
+                )?;
             let signature = ExactCallableSignature::new(
                 Effect::Ordinary,
                 Some(use_.owner()),

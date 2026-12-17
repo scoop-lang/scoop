@@ -17,6 +17,7 @@ use crate::{
 };
 
 mod machine;
+pub use machine::WasmDependencies;
 mod read;
 
 struct HirDependency<'input> {

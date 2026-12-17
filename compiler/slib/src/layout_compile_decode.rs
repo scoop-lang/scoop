@@ -24,6 +24,7 @@ mod decode;
 mod hir_resolution;
 mod lir_semantic;
 mod mir_semantic;
+pub(crate) use mir_semantic::resolve_mir_bridges;
 mod transitions;
 pub use decode::CrossConeLayoutCompileSectionDecodeError;
 pub use hir_resolution::CrossConeLayoutHirResolutionError;

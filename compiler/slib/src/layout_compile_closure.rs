@@ -87,6 +87,7 @@ pub use mir_records::{
     CrossConeLayoutMirReadError, MirRecordsCrossConeLayoutClosure,
     MirRecordsCrossConeLayoutSections, SharedMirReadError,
 };
+pub(crate) use mir_records::{MirTables, resolve_mir_exports};
 
 /// Decoded artifacts visible while compiling one current Cone.
 pub struct DecodedCrossConeLayoutCompileClosure<'input> {

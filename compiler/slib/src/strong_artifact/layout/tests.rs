@@ -222,6 +222,25 @@ fn wasm_library_shares_the_source_sections_and_round_trips_without_a_runtime_ima
     )
     .unwrap();
     assert_eq!(dependencies.provider_count(), 1);
+    let selected = dependencies.read_wasm_dependencies([provider]).unwrap();
+    assert_eq!(
+        selected
+            .mir_imports()
+            .providers()
+            .next()
+            .unwrap()
+            .bridge
+            .provider(),
+        provider
+    );
+    assert_eq!(selected.libraries()[0].interface, members.interface);
+    assert!(
+        dependencies
+            .read_wasm_dependencies([])
+            .unwrap()
+            .libraries()
+            .is_empty()
+    );
     let decoded = DecodedSlibEnvelope::from_artifact(&file)
         .unwrap()
         .wasm()
