@@ -68,6 +68,7 @@ use test_pipeline::lower;
 
 mod abi;
 mod callbacks;
+mod dispatch;
 mod externs;
 mod globals;
 mod initialization;

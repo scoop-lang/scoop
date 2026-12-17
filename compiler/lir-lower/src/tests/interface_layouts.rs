@@ -1,5 +1,5 @@
 use super::*;
-use crate::metadata::interface_layouts::{InterfaceLayouts, InterfaceSlot};
+use crate::dispatch::{InterfaceLayouts, InterfaceSlot};
 
 fn finish(mut builder: Builder) -> mir::Module {
     let main = builder.main(Arena::new(), Vec::new());

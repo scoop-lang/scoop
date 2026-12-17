@@ -43,7 +43,10 @@ pub fn visit_instruction_uses(
             wasm::Operation::Project { value, .. }
             | wasm::Operation::NicheTag { value, .. }
             | wasm::Operation::IntegralTag { value, .. } => visit(*value),
-            wasm::Operation::StructGet { object, .. } => visit(*object),
+            wasm::Operation::Cast { object, .. }
+            | wasm::Operation::IsInstance { object, .. }
+            | wasm::Operation::InterfaceTable { object, .. }
+            | wasm::Operation::StructGet { object, .. } => visit(*object),
             wasm::Operation::StructSet { object, value, .. } => {
                 visit(*object);
                 visit(*value);
@@ -283,7 +286,10 @@ pub fn call_uses(
 pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(ValueSlot)) {
     let out = match instruction {
         Instruction::Wasm(operation) => match operation {
-            wasm::Operation::Zero { out }
+            wasm::Operation::Cast { out, .. }
+            | wasm::Operation::IsInstance { out, .. }
+            | wasm::Operation::InterfaceTable { out, .. }
+            | wasm::Operation::Zero { out }
             | wasm::Operation::Project { out, .. }
             | wasm::Operation::NicheTag { out, .. }
             | wasm::Operation::IntegralTag { out, .. }

@@ -41,6 +41,8 @@ pub struct HeapType {
     pub imported: bool,
     pub exact: PersistentExactTypeId,
     pub fields: Vec<Component>,
+    pub base: Option<HeapTypeId>,
+    pub dispatch: std::collections::BTreeMap<TypeRef, Vec<BodyRef>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -103,6 +105,23 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    /// A cast narrows an already checked source reference. A test uses
+    /// nominal identity, including views whose fields happen to coincide.
+    Cast {
+        out: TempId,
+        object: Value,
+        target: HeapTypeId,
+    },
+    IsInstance {
+        out: TempId,
+        object: Value,
+        target: HeapTypeId,
+    },
+    InterfaceTable {
+        out: TempId,
+        object: Value,
+        target: HeapTypeId,
+    },
     /// Clear an uninitialized value or an inactive variant payload.
     Zero {
         out: TempId,

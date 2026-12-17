@@ -179,7 +179,15 @@ impl WireEncode for Interface {
         if let Some(entry) = self.entry {
             entry.encode(e)?;
         }
-        table(e, &self.heap, |e, fields| sequence(e, fields))?;
+        table(e, &self.heap, |e, layout| {
+            e.array(3)?;
+            e.array(u64::from(layout.base.is_some()))?;
+            if let Some(id) = layout.base {
+                id.encode(e)?;
+            }
+            sequence(e, &layout.fields)?;
+            table(e, &layout.dispatch, |e, methods| sequence(e, methods))
+        })?;
         table(e, &self.definitions, |e, def| {
             match def.linkage {
                 Linkage::Strong => e.array(1)?,
@@ -202,7 +210,21 @@ impl WireDecode for Interface {
             1 => Some(BodyRef::decode(d)?),
             tag => return Err(unknown(d, tag)),
         };
-        let heap = read_table(d, types)?;
+        let heap = read_table(d, |d| {
+            tuple(d, 3)?;
+            let base = match d.array()? {
+                0 => None,
+                1 => Some(TypeRef::decode(d)?),
+                tag => return Err(unknown(d, tag)),
+            };
+            let fields = types(d)?;
+            let dispatch = read_table(d, |d| d.decode_array(|d, _| BodyRef::decode(d)))?;
+            Ok(HeapLayout {
+                base,
+                fields,
+                dispatch,
+            })
+        })?;
         let definitions = read_table(d, |d| {
             let linkage = match d.array()? {
                 1 => Linkage::Strong,
@@ -227,6 +249,21 @@ impl WireDecode for Interface {
 impl WireEncode for Fragment {
     fn encode(&self, e: &mut Encoder) -> Written {
         match self {
+            Self::Cast(id) | Self::ClassIndex(id) | Self::InterfaceTable(id) => {
+                e.array(2)?;
+                e.unsigned(match self {
+                    Self::Cast(_) => 6,
+                    Self::ClassIndex(_) => 7,
+                    _ => 8,
+                })?;
+                id.encode(e)
+            }
+            Self::Matches { target, local } => {
+                e.array(3)?;
+                e.unsigned(9)?;
+                target.encode(e)?;
+                e.unsigned((*local).into())
+            }
             Self::Bytes(bytes) => {
                 e.array(2)?;
                 e.unsigned(1)?;
@@ -264,6 +301,13 @@ impl WireDecode for Fragment {
             (3, 3) => Self::StructGet(TypeRef::decode(d)?, d.u32()?),
             (3, 4) => Self::StructSet(TypeRef::decode(d)?, d.u32()?),
             (2, 5) => Self::Call(BodyRef::decode(d)?),
+            (2, 6) => Self::Cast(TypeRef::decode(d)?),
+            (2, 7) => Self::ClassIndex(TypeRef::decode(d)?),
+            (2, 8) => Self::InterfaceTable(TypeRef::decode(d)?),
+            (3, 9) => Self::Matches {
+                target: TypeRef::decode(d)?,
+                local: d.u32()?,
+            },
             (_, tag) => return Err(unknown(d, tag)),
         })
     }

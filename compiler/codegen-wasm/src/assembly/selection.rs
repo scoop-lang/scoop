@@ -3,7 +3,7 @@
 use super::*;
 
 pub(super) struct Selected<'a> {
-    pub heap: BTreeMap<TypeRef, &'a Vec<MemberType>>,
+    pub heap: BTreeMap<TypeRef, &'a HeapLayout>,
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
 }
 
@@ -63,7 +63,11 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         for part in &member.code {
             match *part {
                 Fragment::Bytes(_) => {}
-                Fragment::StructNew(owner)
+                Fragment::Cast(owner)
+                | Fragment::ClassIndex(owner)
+                | Fragment::InterfaceTable(owner)
+                | Fragment::Matches { target: owner, .. }
+                | Fragment::StructNew(owner)
                 | Fragment::StructGet(owner, _)
                 | Fragment::StructSet(owner, _) => types.push(owner),
                 Fragment::Call(callee) => {
@@ -92,7 +96,8 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         }
         let fields = *layouts.get(&id).ok_or(Error::MissingHeapType(id))?;
         heap.insert(id, fields);
-        references(&mut types, fields.iter());
+        types.extend(fields.base);
+        references(&mut types, fields.fields.iter());
     }
     Ok(Selected { heap, functions })
 }

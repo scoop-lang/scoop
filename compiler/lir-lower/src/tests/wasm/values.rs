@@ -159,3 +159,133 @@ fn only_inner_option_consumes_the_null_niche() {
     "#,
     );
 }
+
+fn retype(value: mir::Expr, ty: mir::Type) -> mir::Expr {
+    expr(
+        ty.clone(),
+        mir::ExprKind::Retype {
+            operand: Box::new(value),
+            ty: Box::new(ty),
+        },
+    )
+}
+
+#[test]
+fn checks_exact_type_and_compares_objects_through_marker_views() {
+    use mir::Type as M;
+    let mut builder = Builder::new();
+    let marker = builder.interface("Marker", &[]);
+    let base = builder.class("Base", None, &[], vec![], vec![]);
+    builder.classes[base].modifier = mir::ClassModifier::Open;
+    let child = builder.class(
+        "Child",
+        Some(base),
+        &[],
+        vec![],
+        vec![mir::ItableRecord {
+            interface: marker,
+            slots: vec![],
+        }],
+    );
+    builder.classes[child].interfaces.push(marker);
+    let other = builder.class("Other", Some(base), &[], vec![], vec![]);
+    let mut locals = Arena::new();
+    let param = locals.alloc(local("x", M::Any));
+    let id = builder.user_fn_full(
+        "erase",
+        vec![mir::Param {
+            name: "x".into(),
+            local: param,
+            ty: M::Any,
+        }],
+        M::Any,
+        locals,
+        vec![],
+    );
+    returns(&mut builder, id, local_expr(param, M::Any));
+    let mut locals = Arena::new();
+    let slot = locals.alloc(local("object", M::Any));
+    let object = || local_expr(slot, M::Any);
+    let view = || retype(object(), M::Interface(marker));
+    let mut call = user_call(id);
+    call.args.push(retype(create(child), M::Any));
+    let check = |ty| {
+        expr(
+            M::Boolean,
+            mir::ExprKind::IsInstance {
+                operand: Box::new(object()),
+                check_ty: Box::new(ty),
+            },
+        )
+    };
+    let identity = expr(
+        M::Boolean,
+        mir::ExprKind::Binary {
+            op: mir::BinOp::RefEq,
+            lhs: Box::new(view()),
+            rhs: Box::new(view()),
+        },
+    );
+    let mut stmts = vec![call_value(slot, call)];
+    for (i, value) in [
+        check(M::Class(base)),
+        check(M::Interface(marker)),
+        check(M::Class(other)),
+        identity,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        stmts.push(expr_stmt(store(
+            pointer(&M::Boolean, 4096 + i as u64),
+            None,
+            value,
+        )));
+    }
+    let run = builder.user_fn_full("run", vec![], INT, locals, stmts);
+    returns(&mut builder, run, load(pointer(&INT, 4096), None));
+    run_engines(
+        &compile(builder, run),
+        r#"
+       let {scoop_main}=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+       if(scoop_main()!==0x01000101) throw Error("nominal type check or marker identity");
+    "#,
+    );
+}
+
+#[test]
+fn reencodes_call_indices_across_the_leb_width_boundary() {
+    let mut builder = Builder::new();
+    let mut last = builder.user_fn_full("first", vec![], INT, Arena::new(), vec![]);
+    returns(&mut builder, last, load(pointer(&INT, 4096), None));
+    for i in 1..=130 {
+        let mut locals = Arena::new();
+        let prev = locals.alloc(local("value", INT));
+        let next = builder.user_fn_full(
+            &format!("increment{i}"),
+            vec![],
+            INT,
+            locals,
+            vec![call_value(prev, user_call(last))],
+        );
+        returns(
+            &mut builder,
+            next,
+            integer_binary_expr(
+                mir::IntegerKind::SIGNED_32,
+                mir::IntegerBinaryOperator::Add,
+                local_expr(prev, INT),
+                int_expr(1),
+            ),
+        );
+        last = next;
+    }
+    run_engines(
+        &compile(builder, last),
+        r#"
+       let {scoop_main,memory}=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+       new DataView(memory.buffer).setInt32(4096,12,true);
+       if(scoop_main()!==142) throw Error("incorrect call after relocation");
+    "#,
+    );
+}

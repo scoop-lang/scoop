@@ -36,9 +36,17 @@ pub struct Definition {
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct HeapLayout {
+    pub base: Option<TypeRef>,
+    pub fields: Vec<MemberType>,
+    /// The exact class or interface view followed by its resolved methods.
+    pub dispatch: BTreeMap<TypeRef, Vec<BodyRef>>,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Interface {
     pub entry: Option<BodyRef>,
-    pub heap: BTreeMap<TypeRef, Vec<MemberType>>,
+    pub heap: BTreeMap<TypeRef, HeapLayout>,
     pub definitions: BTreeMap<BodyRef, Definition>,
     pub imports: BTreeMap<BodyRef, Callable>,
 }
@@ -50,6 +58,10 @@ pub enum Fragment {
     StructGet(TypeRef, u32),
     StructSet(TypeRef, u32),
     Call(BodyRef),
+    Cast(TypeRef),
+    ClassIndex(TypeRef),
+    Matches { target: TypeRef, local: u32 },
+    InterfaceTable(TypeRef),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

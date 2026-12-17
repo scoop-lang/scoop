@@ -57,7 +57,7 @@ pub(crate) fn class_order(module: &mir::Module) -> StorageResult<Vec<mir::ClassI
 
 #[derive(Default)]
 pub(crate) struct TypeDescriptorRefs {
-    pub(crate) interface_layouts: super::interface_layouts::InterfaceLayouts,
+    pub(crate) interface_layouts: crate::dispatch::InterfaceLayouts,
     context: HashMap<mir::ContextStorageType, lir::TypeDescriptorRef>,
     classes: HashMap<mir::ClassId, lir::TypeDescriptorRef>,
     interfaces: HashMap<mir::InterfaceId, lir::TypeDescriptorRef>,
@@ -170,7 +170,7 @@ pub(crate) fn type_descriptors(
         .collect::<Vec<_>>();
     let mut descriptors = Arena::new();
     let mut refs = TypeDescriptorRefs {
-        interface_layouts: super::interface_layouts::InterfaceLayouts::new(module)?,
+        interface_layouts: crate::dispatch::InterfaceLayouts::new(module)?,
         boxed: dependencies.boxed,
         itable_interfaces: dependencies.itable_interfaces,
         ..TypeDescriptorRefs::default()

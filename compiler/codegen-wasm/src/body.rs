@@ -18,7 +18,12 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
     };
     for (_, ty) in info.heap.iter().filter(|(_, ty)| !ty.imported) {
         let fields = ty.fields.iter().map(|&ty| info.member_type(ty)).collect();
-        if interface.heap.insert(ty.exact.into(), fields).is_some() {
+        let layout = HeapLayout {
+            fields,
+            base: ty.base.map(|id| info.heap[id].exact.into()),
+            dispatch: ty.dispatch.clone(),
+        };
+        if interface.heap.insert(ty.exact.into(), layout).is_some() {
             return Err(Error::ConflictingHeapType(ty.exact.into()));
         }
     }
@@ -216,6 +221,45 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
+            Operation::Cast {
+                out,
+                object,
+                target,
+            } => {
+                self.value(object)?;
+                self.code
+                    .push(Fragment::Cast(self.info.heap[target].exact.into()));
+                self.save(out);
+            }
+            Operation::IsInstance {
+                out,
+                object,
+                target,
+            }
+            | Operation::InterfaceTable {
+                out,
+                object,
+                target,
+            } => {
+                let target = self.info.heap[target].exact.into();
+                let range = self
+                    .slots(object)
+                    .ok_or_else(|| Error::InvalidBody("expected object reference".into()))?;
+                let MemberType::Ref(r) = self.types[range.start as usize] else {
+                    return Err(Error::InvalidBody("expected object type".into()));
+                };
+                self.value(object)?;
+                self.code.push(Fragment::ClassIndex(r.heap));
+                if matches!(op, Operation::IsInstance { .. }) {
+                    let local = index(self.types.len())?;
+                    self.types.push(MemberType::I32);
+                    self.op(Op::LocalSet(local));
+                    self.code.push(Fragment::Matches { target, local });
+                } else {
+                    self.code.push(Fragment::InterfaceTable(target));
+                }
+                self.save(out);
+            }
             Operation::StructNew { out, heap } => {
                 self.code
                     .push(Fragment::StructNew(self.info.heap[heap].exact.into()));

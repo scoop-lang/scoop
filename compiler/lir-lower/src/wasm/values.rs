@@ -40,7 +40,8 @@ impl Projection {
             M::MachineScalar(kind) => T::MachineScalar(machine_scalar_kind(*kind)),
             M::Ptr(_) => lir::RAW_PTR,
             M::FunPtr(_) | M::GcLeafFunPtr(_) => lir::CODE_PTR,
-            M::Class(_) | M::String | M::Any | M::Context(_) | M::Function(_) => reference(ty),
+            M::Class(_) | M::String | M::Any | M::Context(_) => reference(ty),
+            M::Function(_) => reference(&M::Any),
             M::Interface(_) => T::Aggregate(vec![reference(&M::Any), reference(ty)]),
             M::Tuple(fields) => T::Aggregate(fields.iter().map(child).collect()),
             M::Struct(id) => match &module.structs[*id].representation {

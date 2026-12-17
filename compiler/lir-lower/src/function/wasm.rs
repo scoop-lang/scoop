@@ -4,6 +4,7 @@ use crate::wasm::Projection;
 use StorageLoweringError::InvalidRepresentation as Invalid;
 use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
 
+mod references;
 mod values;
 
 struct Wasm<'a> {
@@ -211,6 +212,38 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 ) =>
             {
                 self.lower_expr(operand)
+            }
+            mir::ExprKind::Retype { operand, .. } => {
+                let value = self.lower_expr(operand)?;
+                let object = self.reference_object(value, &operand.ty);
+                self.convert_reference(object, &expr.ty)
+            }
+            mir::ExprKind::IsInstance { operand, check_ty } => {
+                let value = self.lower_expr(operand)?;
+                let object = self.reference_object(value, &operand.ty);
+                let target = self.checked_type(check_ty)?;
+                let out = self.new_temp(ty);
+                self.emit(Operation::IsInstance {
+                    out,
+                    object,
+                    target,
+                });
+                Ok(lir::Value::Temp(out))
+            }
+            mir::ExprKind::Box(operand) => self.boxed(operand, &expr.ty),
+            mir::ExprKind::Unbox(operand) => self.unbox(operand, &expr.ty),
+            mir::ExprKind::ClosureAlloc { class, captures } => self.closure(*class, captures),
+            mir::ExprKind::ClosureCapture {
+                closure,
+                class,
+                index,
+            } => {
+                let value = self.lower_expr(closure)?;
+                let field = self.target.projection.captures[class][*index as usize];
+                let object = self.cast(value, field.owner);
+                let out = self.new_temp(ty);
+                self.emit(Operation::StructGet { out, object, field });
+                Ok(lir::Value::Temp(out))
             }
             _ => Err(Invalid("expression has no Wasm representation")),
         }

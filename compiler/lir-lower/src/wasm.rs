@@ -15,6 +15,8 @@ pub(crate) struct Projection {
     pub data: &'static lir::TargetDataLayout,
     pub heap: HashMap<scoop_identity::PersistentExactTypeId, HeapTypeId>,
     fields: HashMap<mir::ClassId, Vec<Field>>,
+    pub interfaces: crate::dispatch::InterfaceLayouts,
+    pub captures: HashMap<mir::ClosureClassId, Vec<Field>>,
     pub bodies: HashMap<mir::FunctionId, BodyId>,
     pub external: HashMap<mir::ExternalCallableUseId, BodyId>,
 }
@@ -36,6 +38,8 @@ pub fn prepare<'a>(
     let mut projection = Projection {
         data: target.layout,
         heap: HashMap::new(),
+        interfaces: crate::dispatch::InterfaceLayouts::new(module)?,
+        captures: HashMap::new(),
         bodies: HashMap::new(),
         fields: HashMap::new(),
         external: HashMap::new(),
@@ -47,6 +51,8 @@ pub fn prepare<'a>(
                 imported,
                 exact,
                 fields: vec![],
+                base: None,
+                dispatch: Default::default(),
             })
         });
     };
@@ -104,7 +110,7 @@ pub fn prepare<'a>(
             .get(&provider)
             .and_then(|view| view.heap.get(&exact.into()))
             .ok_or(LirLoweringError::MissingDependencyLayoutSelection { provider, exact })?;
-        if fields.iter().copied().ne(info.heap[ty]
+        if fields.fields.iter().copied().ne(info.heap[ty]
             .fields
             .iter()
             .map(|&field| info.member_type(field)))
@@ -227,6 +233,7 @@ pub fn prepare<'a>(
         };
         planning.signatures.insert(body, signature);
     }
+    projection.dispatch(module, &roots, &mut info)?;
     Ok(Prepared {
         module,
         projection,
@@ -276,6 +283,7 @@ impl Prepared<'_> {
     }
 }
 
+mod dispatch;
 mod values;
 pub(crate) use values::nullable;
 

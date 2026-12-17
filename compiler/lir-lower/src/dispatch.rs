@@ -34,6 +34,22 @@ impl InterfaceLayouts {
         &self.0[&id]
     }
 
+    /// Resolve each inherited physical slot through its exact logical owner.
+    /// MIR has already selected overrides, defaults and receiver thunks.
+    pub fn entries<'a, T>(
+        &'a self,
+        interface: mir::InterfaceId,
+        tables: &'a HashMap<mir::InterfaceId, Vec<T>>,
+    ) -> impl Iterator<Item = StorageResult<(InterfaceSlot, &'a T)>> + 'a {
+        self.get(interface).slots.iter().map(|slot| {
+            let entry = tables
+                .get(&slot.interface)
+                .and_then(|methods| methods.get(slot.method as usize))
+                .ok_or_else(|| invalid("missing inherited interface slot"))?;
+            Ok((*slot, entry))
+        })
+    }
+
     pub fn projection(&self, child: mir::InterfaceId, parent: mir::InterfaceId) -> Option<u32> {
         if child == parent {
             Some(0)

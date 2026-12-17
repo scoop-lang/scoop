@@ -1,4 +1,5 @@
 use super::*;
+mod hierarchy;
 mod selection;
 use selection::{Selected, select};
 
@@ -16,38 +17,17 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
             "scoop_main must take no arguments and return i32",
         ));
     }
+    let order = hierarchy::order(&heap)?;
     let indices = Indices {
-        heap: numbered(heap.keys().copied())?,
+        heap: numbered(order.iter().copied())?,
         functions: numbered(functions.keys().copied())?,
     };
 
     let mut types = enc::TypeSection::new();
     if !heap.is_empty() {
-        let group = heap
-            .values()
-            .map(|fields| {
-                let fields = fields
-                    .iter()
-                    .map(|&ty| {
-                        Ok(enc::FieldType {
-                            element_type: enc::StorageType::Val(indices.ty(ty)?),
-                            mutable: true,
-                        })
-                    })
-                    .collect::<Result<Vec<_>, Error>>()?;
-                Ok(enc::SubType {
-                    is_final: true,
-                    supertype_idxs: Vec::new(),
-                    composite_type: enc::CompositeType {
-                        inner: enc::CompositeInnerType::Struct(enc::StructType {
-                            fields: fields.into_boxed_slice(),
-                        }),
-                        shared: false,
-                        descriptor: None,
-                        describes: None,
-                    },
-                })
-            })
+        let group = order
+            .iter()
+            .map(|id| indices.subtype(heap[id]))
             .collect::<Result<Vec<_>, Error>>()?;
         types.ty().rec(group);
     }
@@ -74,16 +54,27 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         for part in &member.code {
             match part {
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
-                Fragment::StructNew(id) => {
-                    body.instruction(&Op::StructNewDefault(indices.heap(*id)?))
+                Fragment::StructNew(id) => indices.construct(&mut body, *id, heap[id])?,
+                Fragment::ClassIndex(id) => body.instruction(&Op::StructGet {
+                    struct_type_index: indices.heap(*id)?,
+                    field_index: 0,
+                }),
+                Fragment::InterfaceTable(id) => {
+                    body.instruction(&Op::StructNew(indices.heap(*id)?))
+                }
+                Fragment::Cast(id) => body.instruction(&Op::RefCastNonNull(
+                    enc::HeapType::Concrete(indices.heap(*id)?),
+                )),
+                Fragment::Matches { target, local } => {
+                    indices.matches(&mut body, &heap, *target, *local)?
                 }
                 Fragment::StructGet(id, field) => body.instruction(&Op::StructGet {
                     struct_type_index: indices.heap(*id)?,
-                    field_index: *field,
+                    field_index: field.checked_add(1).ok_or(Error::IndexOverflow)?,
                 }),
                 Fragment::StructSet(id, field) => body.instruction(&Op::StructSet {
                     struct_type_index: indices.heap(*id)?,
-                    field_index: *field,
+                    field_index: field.checked_add(1).ok_or(Error::IndexOverflow)?,
                 }),
                 Fragment::Call(id) => body.instruction(&Op::Call(
                     *indices
