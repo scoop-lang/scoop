@@ -1,5 +1,6 @@
 package test.core.tests.consumer.conditional_combinations
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 interface Count { public fun count(): Int }
@@ -48,7 +49,7 @@ private class ConditionalEffectTests {
         val done = Done()
         startCoroutine(suspend { reader.read() }, done)
         assertEquals(0, done.count)
-        gcCollect()
+        exerciseHeap()
         gate.waiter!!.resume(Unit)
         assertEquals(1, done.count)
         assertEquals("conditional coroutine", done.value)
@@ -59,7 +60,7 @@ private class ConditionalEffectTests {
         val nextDone = Done()
         startCoroutine(suspend { call() }, nextDone)
         assertEquals(0, nextDone.count)
-        gcCollect()
+        exerciseHeap()
         nextGate.waiter!!.resume(Unit)
         assertEquals(1, nextDone.count)
         assertEquals("conditional reference", nextDone.value)

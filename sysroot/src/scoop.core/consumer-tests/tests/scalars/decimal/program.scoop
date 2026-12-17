@@ -1,5 +1,6 @@
 package test.core.tests.scalars.decimal
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private fun throughInterface(value: ToString): String = value.toString()
@@ -30,7 +31,7 @@ private class IntegerDecimalTests {
         while (index < 20) {
             val before = power.toString()
             val after = (power + 1uL).toString()
-            gcCollect()
+            exerciseHeap()
             assertEquals(expected, before)
             assertEquals(before.byteLength, after.byteLength)
             if (index < 19) {
@@ -47,7 +48,7 @@ private class IntegerDecimalTests {
             else -> 4294967295u
         } }
         val signed: () -> String = (-9223372036854775808L)::toString
-        gcCollect()
+        exerciseHeap()
         assertEquals("-9223372036854775808", signed())
         assertEquals("-9223372036854775808", throughInterface(values[0L]))
         assertEquals("18446744073709551615", throughInterface(values[1L]))

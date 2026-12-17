@@ -10,3 +10,14 @@ kind = "library"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
+
+[[test.sources]]
+path = "tests"
+
+[[test.sources]]
+path = "platform/native"
+when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
+
+[[test.sources]]
+path = "platform/wasmgc"
+when = { env = "wasmgc" }

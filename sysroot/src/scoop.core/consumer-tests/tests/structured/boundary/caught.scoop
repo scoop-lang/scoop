@@ -1,5 +1,6 @@
 package test.core.tests.structured.boundary
 
+import test.core.tests.support.exerciseHeap
 internal fun caughtBodyFailure() {
     val failure = Throwable()
     val result = BoundaryResult()
@@ -64,7 +65,7 @@ internal fun caughtChildFailureWaitsForCleanup() {
                                         finally {
                                             state.cleaning = true
                                             cleanup.await()
-                                            gcCollect()
+                                            exerciseHeap()
                                             boundaryCheck(
                                                 boundaryContext() == "request",
                                                 "cleanup lost its Context"

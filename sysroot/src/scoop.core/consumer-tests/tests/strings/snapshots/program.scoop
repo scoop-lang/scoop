@@ -1,5 +1,6 @@
 package test.core.tests.strings.snapshots
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 private fun exercise() {
     val values: MutableArray<Char> = ['A', '雪', '🚀', '\u0000']
@@ -22,7 +23,7 @@ private fun exercise() {
     @Unsafe {
         val decoded = String.fromUtf8Unchecked(bytes)
         bytes[0L] = 90.toByte()
-        gcCollect()
+        exerciseHeap()
         if (decoded != text || second[0L] != 65.toByte() ||
             String.fromUtf8Unchecked(bytes) != "Z雪🚀\u0000") { fail(Some("byte-snapshot")) }
     }
@@ -31,7 +32,7 @@ private fun exercise() {
     }
     val large = String.fromChars(many)
     val roundTrip = large.toCharArray()
-    gcCollect()
+    exerciseHeap()
     if (large.charLength != 120L || large.byteLength != 270L || roundTrip.size != many.size) {
         fail(Some("many-size"))
     }

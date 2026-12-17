@@ -1,15 +1,16 @@
 package test.core.tests.consumer.type_model_combined.p1
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 public fun textType(): TypeRef = TypeRef("core:string", "String", Some(NominalRef("core:string")), [], {
-    gcCollect()
+    exerciseHeap()
     TypeDescription(textType(), [], TypeShape.Intrinsic(IntrinsicInfo(IntrinsicKind.String)))
 })
 
 public fun helpKey(identity: String = "annotation:help"): AnnotationKey =
     AnnotationKey(identity, "Help", {
-        gcCollect()
+        exerciseHeap()
         AnnotationDeclarationInfo(helpKey(identity), DeclarationVisibility.Public, [
             AnnotationParameterInfo(
                 ParameterRef("help:text"), "text", AnnotationParameterType.Scalar(textType()),
@@ -36,7 +37,7 @@ public fun recordType(): TypeRef = TypeRef("record:1", "Record", Some(NominalRef
         ParameterMember.Field(field))]
     val constructors = [ConstructorInfo(ConstructorRef("record:primary"), owner,
         ConstructorKind.Primary, DeclarationVisibility.Public, [], parameters)]
-    gcCollect()
+    exerciseHeap()
     TypeDescription(owner, [help("declaration")], TypeShape.Struct(StructInfo(fields, constructors, [])))
 })
 

@@ -1,5 +1,6 @@
 package test.core.tests.string_builder.primitives
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 @Test
@@ -89,7 +90,7 @@ private class ApiTests {
         }
         for (round in 0L until 8L) {
             val same = builder.clear().append(round)
-            gcCollect()
+            exerciseHeap()
             if (same.toString() != round.toString() || snapshot.charLength != 4096L) {
                 fail(Some("reuse snapshot"))
             }

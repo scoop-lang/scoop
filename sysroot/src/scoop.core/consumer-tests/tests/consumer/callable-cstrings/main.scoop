@@ -1,5 +1,6 @@
 package test.core.tests.consumer.callable_cstrings
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 private class Item(val text: String)
 
@@ -26,7 +27,7 @@ private class Completion : Continuation<Array<Item>> {
 private suspend fun assemble(gate: Gate, values: Array<Item>): Array<Item> {
     gate.wait()
     val joined = surround(Item("first"), values, Item("last"))
-    gcCollect()
+    exerciseHeap()
     gate.wait()
     return pack(*joined, Item("after"))
 }
@@ -39,9 +40,9 @@ private fun exerciseConsumer() {
 
     val gate = Gate(); val completion = Completion()
     startCoroutine<Array<Item>>(suspend { assemble(gate, [Item("middle")]) }, completion)
-    gcCollect()
+    exerciseHeap()
     gate.open()
-    gcCollect()
+    exerciseHeap()
     gate.open()
     val result = completion.result!!
     if (result.size != 4L || result[0].text != "first" || result[1].text != "middle" ||

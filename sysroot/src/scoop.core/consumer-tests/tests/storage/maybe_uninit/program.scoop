@@ -1,12 +1,13 @@
 package test.core.tests.storage.maybe_uninit
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private struct Padded(val first: Byte, val second: Long)
 private struct FloatPair(val first: Float, val second: Float)
 
 private fun <T> throughCollection(value: MaybeUninit<T>): MaybeUninit<T> {
-    gcCollect()
+    exerciseHeap()
     return value
 }
 

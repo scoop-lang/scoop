@@ -1,5 +1,6 @@
 package test.core.tests.executors
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private suspend fun callChain(gate: DriveGate, depth: Int): Int =
@@ -15,7 +16,7 @@ private suspend fun failingCallChain(gate: DriveGate, depth: Int, cleaned: Array
         else
             failingCallChain(gate, depth - 1, cleaned) + 1
     } finally {
-        gcCollect()
+        exerciseHeap()
         cleaned.add(depth)
     }
 }
@@ -47,12 +48,12 @@ private class CoroutineExecutorDriveTest {
         }
         assertEquals(0, done.calls)
         assertEquals(1L, executor.queued)
-        gcCollect()
+        exerciseHeap()
         context(DriveMarker(9)) {
             executor.runOne()
             assertEquals(9, markerNumber())
             assertEquals(0L, executor.queued)
-            gcCollect()
+            exerciseHeap()
             gate.waiter!!.resume(10)
             assertEquals(0, done.calls)
             assertEquals(1L, executor.queued)
@@ -134,7 +135,7 @@ private class CoroutineExecutorDriveTest {
             assertEquals(9, markerNumber())
             assertEquals(20, second.value!!)
             assertEquals(0, first.calls)
-            gcCollect()
+            exerciseHeap()
             executor.runOne()
             assertEquals(9, markerNumber())
         }
@@ -155,7 +156,7 @@ private class CoroutineExecutorDriveTest {
         val done = DriveCompletion<Int>()
         startDispatchedCoroutine(executor, { failingCallChain(gate, 32, cleaned) }, done)
         executor.runOne()
-        gcCollect()
+        exerciseHeap()
         gate.waiter!!.resumeWithException(failure)
         assertEquals(0L, cleaned.size)
         assertEquals(0, done.calls)

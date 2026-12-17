@@ -1,5 +1,6 @@
 package test.core.tests.consumer.debug_manual
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 fun equal(actual: String, expected: String) {
     if (actual != expected) {
@@ -25,7 +26,7 @@ fun observe(value: Node, counts: Counts): ValueView {
         ValueShape.Record(RecordView([
             MemberView(ObservedMember.Property(info.properties[0L]), {
                 counts.reads = counts.reads + 1L
-                gcCollect()
+                exerciseHeap()
                 String.inspect(value.name)
             }),
             MemberView(ObservedMember.Property(info.properties[1L]), {
@@ -64,7 +65,7 @@ class FailingWriter : TextWriter {
     public override fun write(text: String) {
         if (output.toString() != "") { throw IllegalStateException() }
         output.write(text)
-        gcCollect()
+        exerciseHeap()
     }
 }
 

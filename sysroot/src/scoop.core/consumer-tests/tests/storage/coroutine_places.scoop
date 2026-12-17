@@ -1,5 +1,6 @@
 package test.core.tests.storage
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private class Gate {
@@ -78,9 +79,9 @@ private class CoroutinePlaceTests {
         val second = Result()
         startCoroutine<Int>(suspend { readIndirectly(a, 42) }, first)
         startCoroutine<Int>(suspend { readIndirectly(b, 91) }, second)
-        gcCollect()
+        exerciseHeap()
         a.open()
-        gcCollect()
+        exerciseHeap()
         b.open()
         assertEquals(42, first.value!!)
         assertEquals(91, second.value!!)
@@ -91,7 +92,7 @@ private class CoroutinePlaceTests {
         val gate = Gate()
         val success = Result()
         startCoroutine<Int>(suspend { writeWhileSuspended(gate, 1) }, success)
-        gcCollect()
+        exerciseHeap()
         @Unsafe {
             gate.address!!.store(72)
         }
@@ -100,7 +101,7 @@ private class CoroutinePlaceTests {
 
         val failure = Result()
         startCoroutine<Int>(suspend { writeWhileSuspended(gate, 2) }, failure)
-        gcCollect()
+        exerciseHeap()
         @Unsafe {
             gate.address!!.store(72)
         }
@@ -113,7 +114,7 @@ private class CoroutinePlaceTests {
         val gate = Gate()
         val result = Result()
         startCoroutine<Int>(suspend { nestedPlaces(gate) }, result)
-        gcCollect()
+        exerciseHeap()
         gate.open()
         assertEquals(54, result.value!!)
     }

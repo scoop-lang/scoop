@@ -1,5 +1,6 @@
 package test.core.tests.strings.basic
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 private fun exercise() {
     val text = "A雪🚀\u0000e\u0301"
@@ -57,7 +58,7 @@ private class ApiTests {
         }
         assertEquals(4L, index)
         val cursor = afterFirst(text)
-        gcCollect()
+        exerciseHeap()
         index = 1L
         while (index < expected.size) {
             assertEquals(Some(text.getCharAt(index)), cursor.next())
@@ -93,7 +94,7 @@ private class ApiTests {
                 else -> '🙂'
             } }
             val text = String.fromChars(characters)
-            gcCollect()
+            exerciseHeap()
             assertEquals(length, text.charLength)
             var index = 0L
             while (index < length) {

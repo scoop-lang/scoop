@@ -1,5 +1,6 @@
 package test.core.tests.scalars.floating
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private fun throughInterface(value: ToString): String = value.toString()
@@ -34,7 +35,7 @@ private class FloatingTextTests {
         assertEquals("1.7976931348623157e308", Double.MAX_VALUE.toString())
         val small = throughInterface(-Double.MIN_VALUE)
         val large = throughInterface(-Float.MAX_VALUE)
-        gcCollect()
+        exerciseHeap()
         assertEquals("-5.0e-324", small)
         assertEquals("-3.4028235e38", large)
     }

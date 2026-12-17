@@ -1,5 +1,6 @@
 package test.core.tests.consumer.api_style_bytes
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 private fun check(value: Boolean, location: SourceLocation = currentSourceLocation()) {
     assertTrue(value, location = location)
@@ -30,7 +31,7 @@ private fun exerciseConsumer() {
     check(String.fromUtf8Lossy(Bytes(immutable)) == text)
     mutable[0L] = 90.toByte()
     writableChars[0L] = 'Z'
-    gcCollect()
+    exerciseHeap()
     check(immutable[0L] == 65.toByte() && chars[0L] == 'A')
     check(String.fromUtf8(mutable) == "Z\u0000雪🙂")
     check(String.fromChars(writableChars) == "Z\u0000雪🙂")

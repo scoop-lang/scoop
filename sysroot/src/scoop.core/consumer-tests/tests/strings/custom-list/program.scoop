@@ -1,5 +1,6 @@
 package test.core.tests.strings.custom_list
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 class Characters : List<Char> {
     var trace: String = ""
@@ -8,7 +9,7 @@ class Characters : List<Char> {
     public override operator fun get(index: Long): Char {
         trace = trace + index.toString()
         if (fail && index == 1L) { throw IllegalStateException() }
-        gcCollect()
+        exerciseHeap()
         return when (index) { case 0L -> 'A'; case 1L -> '雪'; else -> '🚀' }
     }
     public override operator fun iterator(): Iterator<Char> = ['A', '雪', '🚀'].iterator()
@@ -21,7 +22,7 @@ class Bytes : List<Byte> {
     public override operator fun get(index: Long): Byte {
         trace += index.toString()
         if (fail && index == 1L) { throw IllegalStateException() }
-        gcCollect()
+        exerciseHeap()
         return when (index) { case 0L -> 65.toByte(); case 1L -> (-61).toByte(); else -> (-87).toByte() }
     }
     public override operator fun iterator(): Iterator<Byte> =

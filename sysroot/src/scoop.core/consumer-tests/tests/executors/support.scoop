@@ -41,17 +41,12 @@ internal class QueueExecutor(private val beforeRegistration: () -> Unit = {}): C
     }
 }
 
-internal class QueueTicket(val owner: QueueExecutor): ExecutorTask {
+internal abstract class QueueTicketState(val owner: QueueExecutor): ExecutorTask {
     private var active: Boolean = true
     val isActive: Boolean get() = active
     public override val executor: CoroutineExecutor get() = owner
 
     public override fun dispatch(work: CoroutineWork) {
-        assertTrue(active)
-        owner.enqueue { work.run() }
-    }
-
-    public override fun dispatchBlocking(work: BlockingWork) {
         assertTrue(active)
         owner.enqueue { work.run() }
     }

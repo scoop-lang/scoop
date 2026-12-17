@@ -1,5 +1,6 @@
 package test.core.tests.string_builder.basic
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 private fun exercise() {
     val builder = StringBuilder()
@@ -11,7 +12,7 @@ private fun exercise() {
         fail(Some("chain"))
     }
     builder.append("").append<String>("🚀")
-    gcCollect()
+    exerciseHeap()
     if (first != "A雪\u000042" || builder.toString() != "A雪\u000042🚀") { fail(Some("snapshot")) }
     val many = StringBuilder()
     var expected = ""
@@ -19,7 +20,7 @@ private fun exercise() {
         many.append(index)
         expected = expected + index.toString()
     }
-    gcCollect()
+    exerciseHeap()
     val result = many.toString()
     if (result != expected || many.toString() != result) { fail(Some("many")) }
     many.append("tail")

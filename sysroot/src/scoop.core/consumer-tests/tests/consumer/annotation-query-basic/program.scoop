@@ -1,5 +1,6 @@
 package test.core.tests.consumer.annotation_query_basic
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 import annotationKey as query
 
@@ -45,7 +46,7 @@ private fun exerciseConsumer() {
     var current = key
     for (_ in 0L until 10L) {
         current = current.describe().key
-        gcCollect()
+        exerciseHeap()
         check(current == key)
     }
 

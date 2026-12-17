@@ -1,5 +1,6 @@
 package test.core.tests.executors
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private class YieldState {
@@ -45,7 +46,7 @@ private class CoroutineYieldTest {
             executor.runOne()
             assertEquals(9, sibling.value!!)
             assertEquals(1, reached.load())
-            gcCollect()
+            exerciseHeap()
             executor.runOne()
             assertEquals(2, reached.load())
             assertEquals(0, done.calls)
