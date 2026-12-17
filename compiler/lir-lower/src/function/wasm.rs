@@ -4,6 +4,7 @@ use crate::wasm::Projection;
 use StorageLoweringError::InvalidRepresentation as Invalid;
 use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
 
+mod atomics;
 mod exceptions;
 mod references;
 mod values;
@@ -226,7 +227,29 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 self.emit(Operation::StructNew { out, heap });
                 Ok(lir::Value::Temp(out))
             }
-            mir::ExprKind::FieldAccess { receiver, index } => {
+            mir::ExprKind::AtomicNew(initial) => {
+                let value = self.lower_expr(initial)?;
+                let heap = self.target.projection.heap_id(self.module, &expr.ty);
+                let out = self.new_temp(ty);
+                self.emit(Operation::StructNew { out, heap });
+                let object = lir::Value::Temp(out);
+                self.emit(Operation::StructSet {
+                    object,
+                    field: Field {
+                        owner: heap,
+                        index: 0,
+                    },
+                    value,
+                });
+                Ok(object)
+            }
+            mir::ExprKind::Atomic(op) => self.atomic(op),
+            mir::ExprKind::AtomicFieldLoad {
+                object: receiver,
+                index,
+                ..
+            }
+            | mir::ExprKind::FieldAccess { receiver, index } => {
                 let object = self.lower_expr(receiver)?;
                 if matches!(&receiver.ty, mir::Type::Tuple(_) | mir::Type::Struct(_)) {
                     let parts = self.value_type(&receiver.ty);
@@ -418,7 +441,13 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     fn target_statement(&mut self, statement: &'a mir::Statement) -> StorageResult<()> {
         match &statement.kind {
             mir::StatementKind::Eh(action) => self.exception_action(action),
-            mir::StatementKind::FieldSet {
+            mir::StatementKind::AtomicFieldStore {
+                object,
+                index,
+                value,
+                ..
+            }
+            | mir::StatementKind::FieldSet {
                 object,
                 index,
                 value,

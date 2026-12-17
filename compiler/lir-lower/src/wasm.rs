@@ -106,6 +106,13 @@ pub fn prepare<'a>(
                 fields.extend(components(&nullable(ty)).map_err(Invalid)?);
             }
             projection.fields.insert(id, indices);
+        } else if let mir::ClassRepresentation::Intrinsic(
+            mir::IntrinsicClassRepresentation::Atomic(storage),
+        ) = &definition.representation
+        {
+            let owner = projection.heap_id(module, &mir::Type::Class(id));
+            let ty = projection.ty(module, &crate::function::atomic_payload(storage));
+            info.heap[owner].fields = components(&nullable(ty)).map_err(Invalid)?;
         } else if matches!(
             definition.representation,
             mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::String)

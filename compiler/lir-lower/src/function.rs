@@ -3,6 +3,7 @@ use std::collections::HashSet;
 
 mod arrays;
 mod atomics;
+pub(crate) use atomics::atomic_payload;
 mod boxing;
 mod c_storage;
 mod call;
