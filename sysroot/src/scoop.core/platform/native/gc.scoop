@@ -75,8 +75,8 @@ public fun gcStats(): ULong
 
 // A leaf hint only: it never collects, allocates, or accesses thread state.
 /**
- * Adds a signed native-memory pressure hint. This leaf operation does not itself allocate or
- * collect; release external memory with a matching negative adjustment.
+ * Accepts a signed native-memory pressure hint. The current runtime ignores it.
+ * Pair external memory releases with matching negative adjustments.
  */
 @GCLeaf
 @Extern(name = "scoop_rt_gc_adjust_pressure")

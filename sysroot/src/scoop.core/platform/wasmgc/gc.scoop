@@ -1,4 +1,4 @@
-/** Accepts an external-memory hint. The WebAssembly engine ignores this hint. */
+/** Evaluates the external-memory hint without requesting collection from the Wasm engine. */
 @NoGC
 @Unsafe
 public fun gcAdjustPressure(delta: Long) {}
