@@ -4,6 +4,7 @@ mod constants;
 mod dispatch;
 mod hierarchy;
 mod host;
+mod linear;
 mod selection;
 mod startup;
 mod statics;
@@ -104,7 +105,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
         &mut data,
     )?;
 
-    let scratch_global = globals.len();
+    let reserve = indices.function_index(index(functions.len())?)?;
     let pointer_table = dispatch.table_count()?;
     let addresses = pointers
         .map(|set| {
@@ -169,8 +170,10 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
                 | Fragment::Enter(id)
                 | Fragment::Finish(id, _)
                 | Fragment::Cycle(id) => statics.access(&mut body, *id, part)?,
-                Fragment::ScratchGet => body.instruction(&Op::GlobalGet(scratch_global)),
-                Fragment::ScratchSet => body.instruction(&Op::GlobalSet(scratch_global)),
+                Fragment::ReserveLinear => body.instruction(&Op::Call(reserve)),
+                Fragment::ReleaseLinear => body.instruction(&Op::Call(
+                    reserve.checked_add(1).ok_or(Error::IndexOverflow)?,
+                )),
                 Fragment::TaskLoad(_) => body.instruction(&Op::GlobalGet(task_global)),
                 Fragment::TaskStore(_) => body.instruction(&Op::GlobalSet(task_global)),
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
@@ -222,6 +225,18 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
         code.function(&body);
     }
 
+    let sentinel = if scratch {
+        let sentinel = diagnostics.reserve(16)?;
+        types.ty().function([ValType::I64], [ValType::I32]);
+        declarations.function(host::reserve(&mut next_type)?);
+        code.function(&linear::reserve(sentinel));
+        types.ty().function([ValType::I32], []);
+        declarations.function(host::reserve(&mut next_type)?);
+        code.function(&linear::release());
+        Some(sentinel)
+    } else {
+        None
+    };
     let (mut tables, mut elements) =
         dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
     if let Some(addresses) = addresses {
@@ -251,15 +266,15 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     } else {
         indices.functions[&entry.main]
     };
-    if scratch {
-        let base = u32::try_from(diagnostics.pages() << 16).map_err(|_| Error::IndexOverflow)?;
-        globals.global(
-            enc::GlobalType {
-                val_type: ValType::I32,
-                mutable: true,
-                shared: false,
-            },
-            &enc::ConstExpr::i32_const(base as i32),
+    if let Some(sentinel) = sentinel {
+        let start = diagnostics
+            .reserve(0)?
+            .checked_next_multiple_of(16)
+            .ok_or(Error::IndexOverflow)?;
+        data.active(
+            0,
+            &enc::ConstExpr::i32_const((sentinel + 4) as i32),
+            start.to_le_bytes(),
         );
     }
     let mut memory = enc::MemorySection::new();

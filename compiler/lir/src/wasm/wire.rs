@@ -449,9 +449,9 @@ impl WireEncode for Fragment {
                 })?;
                 id.encode(e)
             }
-            Self::ScratchGet | Self::ScratchSet => {
+            Self::ReserveLinear | Self::ReleaseLinear => {
                 e.array(1)?;
-                e.unsigned(if matches!(self, Self::ScratchGet) {
+                e.unsigned(if matches!(self, Self::ReserveLinear) {
                     31
                 } else {
                     32
@@ -529,8 +529,8 @@ impl WireDecode for Fragment {
             (2, 27) => Self::Finish(StaticRef::decode(d)?, false),
             (2, 28) => Self::Finish(StaticRef::decode(d)?, true),
             (2, 29) => Self::Cycle(StaticRef::decode(d)?),
-            (1, 31) => Self::ScratchGet,
-            (1, 32) => Self::ScratchSet,
+            (1, 31) => Self::ReserveLinear,
+            (1, 32) => Self::ReleaseLinear,
             (2, 30) => Self::Host(match d.unsigned()? {
                 1 => HostImport::Write,
                 2 => HostImport::Flush,

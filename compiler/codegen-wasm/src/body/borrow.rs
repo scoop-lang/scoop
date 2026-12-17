@@ -29,77 +29,29 @@ impl<'a> Writer<'a> {
     ) -> Result<(), Error> {
         let layout = &self.transfer(owner)?.element;
         let width = layout.geometry.size();
-        let mask = layout.geometry.alignment().get() - 1;
+
         let start = self.scratch(MemberType::I32)?;
-        let end = self.scratch(MemberType::I64)?;
+
         self.active_address(owner, object)?;
         self.op(Op::If(enc::BlockType::Result(enc::ValType::I32)));
         // Only the compiler's local state uses zero. The source pointer is nonzero.
         self.op(Op::I32Const(0));
         self.op(Op::Else);
-        self.code.push(Fragment::ScratchGet);
-        self.op(Op::I64ExtendI32U);
-        self.op(Op::I64Const(mask as i64));
-        self.op(Op::I64Add);
-        self.op(Op::I64Const(!(mask as i64)));
-        self.op(Op::I64And);
-        self.op(Op::LocalTee(end));
-        self.op(Op::I32WrapI64);
-        self.op(Op::LocalSet(start));
-        // Nonempty columns already bounded length to u32. ZST arrays have
-        // arbitrary Long length and need only an address token.
+        // The largest addressable alignment of the profile is 16.
+        // The backing columns have already checked the element count.
         self.length(owner, object)?;
         self.op(Op::I64Const(width as i64));
         self.op(Op::I64Mul);
-        self.op(Op::LocalGet(end));
-        self.op(Op::I64Add);
-        self.op(Op::LocalTee(end));
-        self.op(Op::LocalGet(start));
-        self.op(Op::I64ExtendI32U);
-        self.op(Op::I64Eq);
-        self.op(Op::I64ExtendI32U);
-        self.op(Op::LocalGet(end));
-        self.op(Op::I64Add);
-        self.op(Op::LocalTee(end));
-        self.op(Op::I64Const(u32::MAX.into()));
-        self.op(Op::I64GtU);
-        self.guard();
-        self.grow_to(end)?;
+        self.code.push(Fragment::ReserveLinear);
+        self.op(Op::LocalSet(start));
         self.value(object)?;
         self.op(Op::LocalGet(start));
         self.code
             .push(Fragment::StructSet(self.info.heap[owner].exact.into(), 1));
-        self.code.push(Fragment::ScratchGet);
-        self.op(Op::LocalGet(end));
-        self.op(Op::I32WrapI64);
-        self.code.push(Fragment::ScratchSet);
+        self.op(Op::LocalGet(start));
         self.transfer_range(owner, object, start, true)?;
         self.op(Op::End);
         self.save(out);
-        Ok(())
-    }
-
-    fn grow_to(&mut self, end: u32) -> Result<(), Error> {
-        let pages = self.scratch(MemberType::I64)?;
-        self.op(Op::LocalGet(end));
-        self.op(Op::I64Const(65535));
-        self.op(Op::I64Add);
-        self.op(Op::I64Const(16));
-        self.op(Op::I64ShrU);
-        self.op(Op::LocalTee(pages));
-        self.op(Op::I32WrapI64);
-        self.op(Op::MemorySize(0));
-        self.op(Op::I32GtU);
-        self.op(Op::If(Empty));
-        self.op(Op::LocalGet(pages));
-        self.op(Op::I32WrapI64);
-        self.op(Op::MemorySize(0));
-        self.op(Op::I32Sub);
-        self.op(Op::MemoryGrow(0));
-        self.op(Op::I32Const(-1));
-        self.op(Op::I32Eq);
-        self.guard();
-        self.op(Op::End);
         Ok(())
     }
 
@@ -122,7 +74,7 @@ impl<'a> Writer<'a> {
         self.code
             .push(Fragment::StructSet(self.info.heap[owner].exact.into(), 1));
         self.value(state)?;
-        self.code.push(Fragment::ScratchSet);
+        self.code.push(Fragment::ReleaseLinear);
         self.op(Op::End);
         Ok(())
     }

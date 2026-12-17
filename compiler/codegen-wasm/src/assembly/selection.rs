@@ -151,7 +151,7 @@ pub(super) fn select<'a>(
         );
         for part in &member.code {
             match *part {
-                Fragment::ScratchGet | Fragment::ScratchSet => scratch = true,
+                Fragment::ReserveLinear | Fragment::ReleaseLinear => scratch = true,
                 Fragment::Bytes(_) => {}
                 Fragment::ContextKey(key) => {
                     keys.insert(key);

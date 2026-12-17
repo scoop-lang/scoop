@@ -127,9 +127,13 @@ fn nested_mutable_borrows_share_linear_storage_and_commit_partial_writes() {
         r#"
         const {scoop_main,memory}=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
         const before=memory.buffer.byteLength;
+        let after;
         for(let i=0;i<3;i++){
             if(scoop_main()!==5||String(new BigInt64Array(memory.buffer,4096,5))!=="3,40,40,42,7")throw Error("alias");
-            if(memory.buffer.byteLength!==before+2*65536)throw Error("scratch lifetime");
+            if(i===0) {
+                after=memory.buffer.byteLength;
+                if(after<=before||after>before+2*65536)throw Error("scratch growth");
+            } else if(memory.buffer.byteLength!==after)throw Error("scratch lifetime");
         }
     "#,
     );
