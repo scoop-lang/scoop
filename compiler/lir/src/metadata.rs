@@ -1336,7 +1336,7 @@ pub struct StaticStorageIdentity {
 }
 
 impl StaticStorageIdentity {
-    fn new(
+    pub fn new(
         key: scoop_identity::StaticStorageKey,
         root: MaterializationRoot,
     ) -> Result<Self, scoop_wire::HashError> {

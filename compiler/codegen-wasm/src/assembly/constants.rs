@@ -105,7 +105,6 @@ impl Indices {
                     .instruction(&Op::GlobalSet(self.constants[&symbol]));
             }
         }
-        body.instruction(&Op::End);
         Ok(body)
     }
 }

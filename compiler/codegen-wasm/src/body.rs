@@ -15,6 +15,11 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
     let module = cone.module();
     let info = &module.target;
     let mut interface = Interface {
+        globals: info
+            .globals
+            .iter()
+            .map(|(&id, (layout, _))| (id, layout.clone()))
+            .collect(),
         entry: cone.exports().entry.map(Into::into),
         imports: info.imports.clone(),
         ..Default::default()
@@ -53,6 +58,11 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         }
     }
     let mut code = Code {
+        globals: info
+            .globals
+            .iter()
+            .map(|(&id, (_, image))| (id, image.clone()))
+            .collect(),
         constants: info.constants.clone(),
         ..Code::default()
     };
@@ -247,6 +257,21 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
+            Operation::StaticGet { out, id }
+            | Operation::Enter { out, id }
+            | Operation::Cycle { out, id } => {
+                self.code.push(match op {
+                    Operation::StaticGet { .. } => Fragment::StaticGet(id),
+                    Operation::Enter { .. } => Fragment::Enter(id),
+                    _ => Fragment::Cycle(id),
+                });
+                self.save(out);
+            }
+            Operation::StaticSet { value, id } => {
+                self.value(value)?;
+                self.code.push(Fragment::StaticSet(id));
+            }
+            Operation::Finish { id, failed } => self.code.push(Fragment::Finish(id, failed)),
             Operation::ForkTask { out, root, task } => {
                 self.value(root)?;
                 self.op(Op::RefIsNull);

@@ -48,6 +48,14 @@ pub(super) struct Diagnostics {
     bytes: u32,
 }
 impl Diagnostics {
+    pub fn reserve(&mut self, length: u32) -> Result<u32, Error> {
+        let offset = 65536u32
+            .checked_add(self.bytes)
+            .ok_or(Error::IndexOverflow)?;
+        offset.checked_add(length).ok_or(Error::IndexOverflow)?;
+        self.bytes += length;
+        Ok(offset)
+    }
     pub fn pages(&self) -> u64 {
         1 + u64::from(self.bytes).div_ceil(65536)
     }
@@ -79,18 +87,14 @@ impl Diagnostics {
                     .as_deref()
                     .ok_or(Error::ConflictingHeapType(id))?;
                 let message = format!("{name}\n  <stack trace unavailable: disabled>\n");
-                let offset = 65536u32
-                    .checked_add(self.bytes)
-                    .ok_or(Error::IndexOverflow)?;
                 let length = index(message.len())?;
-                offset.checked_add(length).ok_or(Error::IndexOverflow)?;
+                let offset = self.reserve(length)?;
                 data.active(
                     0,
                     &enc::ConstExpr::i32_const(offset as i32),
                     message.bytes(),
                 );
                 self.names.insert(id, (offset, length));
-                self.bytes += length;
                 (offset, length)
             };
             body.instruction(&Op::LocalGet(local))

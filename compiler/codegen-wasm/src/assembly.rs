@@ -5,6 +5,7 @@ mod dispatch;
 mod hierarchy;
 mod host;
 mod selection;
+mod statics;
 use selection::{Selected, select};
 
 use enc::{Instruction as Op, ValType};
@@ -15,6 +16,7 @@ use std::collections::BTreeMap;
 pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8>, Error> {
     let entry = entry.into();
     let Selected {
+        globals: storages,
         heap,
         functions,
         mut dispatch,
@@ -66,6 +68,41 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     let mut declarations = enc::FunctionSection::new();
     let mut code = enc::CodeSection::new();
     let mut data = enc::DataSection::new();
+    let mut globals = enc::GlobalSection::new();
+    globals.global(
+        enc::GlobalType {
+            val_type: ValType::I32,
+            mutable: true,
+            shared: false,
+        },
+        &enc::ConstExpr::i32_const(1 << 16),
+    );
+
+    let mut init = indices.initialize_constants(&constants, &heap, &mut globals, &mut data)?;
+    if let Some(task) = task {
+        let heap_type = enc::HeapType::Concrete(indices.heap(task)?);
+        let val_type = ValType::Ref(enc::RefType {
+            heap_type,
+            nullable: true,
+        });
+        globals.global(
+            enc::GlobalType {
+                val_type,
+                mutable: true,
+                shared: false,
+            },
+            &enc::ConstExpr::ref_null(heap_type),
+        );
+    }
+    let statics = statics::Statics::emit(
+        &indices,
+        storages,
+        &mut globals,
+        &mut init,
+        &mut diagnostics,
+        &mut data,
+    )?;
+
     for &(definition, member) in functions.values() {
         let abi = &definition.callable.abi;
         let (params, results) = indices.signature(abi)?;
@@ -102,6 +139,11 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
                     })
                 }
                 Fragment::ContextKey(key) => body.instruction(&Op::I32Const(keys[key] as i32)),
+                Fragment::StaticGet(id)
+                | Fragment::StaticSet(id)
+                | Fragment::Enter(id)
+                | Fragment::Finish(id, _)
+                | Fragment::Cycle(id) => statics.access(&mut body, *id, part)?,
                 Fragment::TaskLoad(_) => body.instruction(&Op::GlobalGet(task_global)),
                 Fragment::TaskStore(_) => body.instruction(&Op::GlobalSet(task_global)),
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
@@ -169,42 +211,17 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
             func_type_idx,
         });
     }
-    let mut globals = enc::GlobalSection::new();
-    globals.global(
-        enc::GlobalType {
-            val_type: ValType::I32,
-            mutable: true,
-            shared: false,
-        },
-        &enc::ConstExpr::i32_const(1 << 16),
-    );
-
-    let start = if !constants.is_empty() {
+    let start = if !constants.is_empty() || statics.needs_init {
         let function_index = indices.function_index(declarations.len())?;
         let ty = host::reserve(&mut next_type)?;
         types.ty().function([], []);
         declarations.function(ty);
-        let init = indices.initialize_constants(&constants, &heap, &mut globals, &mut data)?;
+        init.instruction(&Op::End);
         code.function(&init);
         Some(enc::StartSection { function_index })
     } else {
         None
     };
-    if let Some(task) = task {
-        let heap_type = enc::HeapType::Concrete(indices.heap(task)?);
-        let val_type = ValType::Ref(enc::RefType {
-            heap_type,
-            nullable: true,
-        });
-        globals.global(
-            enc::GlobalType {
-                val_type,
-                mutable: true,
-                shared: false,
-            },
-            &enc::ConstExpr::ref_null(heap_type),
-        );
-    }
     let mut exports = enc::ExportSection::new();
     exports.export("memory", enc::ExportKind::Memory, 0);
     exports.export(

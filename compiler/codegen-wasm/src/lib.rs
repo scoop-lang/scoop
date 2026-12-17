@@ -14,6 +14,7 @@ pub use body::emit;
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum Error {
+    InvalidGlobal(StaticRef),
     MissingConstant(ConstantRef),
     ConflictingConstant(ConstantRef),
     MissingHeapType(TypeRef),

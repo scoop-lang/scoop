@@ -113,6 +113,7 @@ mod arrays;
 mod atomics;
 mod context;
 mod exceptions;
+mod globals;
 mod imports;
 mod numeric;
 mod strings;

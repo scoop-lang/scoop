@@ -98,7 +98,12 @@ pub fn visit_instruction_uses(
                     }
                 }
             }
-            wasm::Operation::Constant { .. }
+            wasm::Operation::StaticSet { value, .. } => visit(*value),
+            wasm::Operation::StaticGet { .. }
+            | wasm::Operation::Enter { .. }
+            | wasm::Operation::Cycle { .. }
+            | wasm::Operation::Finish { .. }
+            | wasm::Operation::Constant { .. }
             | wasm::Operation::StructNew { .. }
             | wasm::Operation::Zero { .. } => {}
             wasm::Operation::Project { value, .. }
@@ -381,7 +386,11 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
                     A::Set { .. } => None,
                 }
             }
-            wasm::Operation::Constant { out, .. }
+            wasm::Operation::StaticSet { .. } | wasm::Operation::Finish { .. } => None,
+            wasm::Operation::StaticGet { out, .. }
+            | wasm::Operation::Enter { out, .. }
+            | wasm::Operation::Cycle { out, .. }
+            | wasm::Operation::Constant { out, .. }
             | wasm::Operation::Cast { out, .. }
             | wasm::Operation::IsInstance { out, .. }
             | wasm::Operation::InterfaceTable { out, .. }

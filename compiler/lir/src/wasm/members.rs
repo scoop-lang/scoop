@@ -6,6 +6,24 @@ use scoop_identity::{
 };
 use std::collections::BTreeMap;
 
+pub type StaticRef = DecodedPersistentId<scoop_identity::PersistentStaticStorageId>;
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StaticLayout {
+    pub linkage: Linkage,
+    pub fields: Vec<MemberType>,
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StaticValue {
+    Bits(u64),
+    Constant(ConstantRef),
+}
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct StaticImage {
+    pub values: Vec<StaticValue>,
+    /// Only initialization failure roots carry a diagnostic path and state.
+    pub unit: Option<String>,
+}
+
 pub type BodyRef = DecodedPersistentId<PersistentCallableBodyId>;
 pub type TypeRef = DecodedPersistentId<PersistentExactTypeId>;
 pub type MemberType = Component<TypeRef>;
@@ -60,6 +78,7 @@ pub struct HeapLayout {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Interface {
+    pub globals: BTreeMap<StaticRef, StaticLayout>,
     pub entry: Option<BodyRef>,
     pub heap: BTreeMap<TypeRef, HeapLayout>,
     pub definitions: BTreeMap<BodyRef, Definition>,
@@ -74,6 +93,11 @@ pub enum Fragment {
         owner: TypeRef,
         local: u32,
     },
+    StaticGet(StaticRef),
+    StaticSet(StaticRef),
+    Enter(StaticRef),
+    Finish(StaticRef, bool),
+    Cycle(StaticRef),
     TaskLoad(TypeRef),
     TaskStore(TypeRef),
     ContextKey(TypeRef),
@@ -111,6 +135,7 @@ pub struct FunctionMember {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Code {
+    pub globals: BTreeMap<StaticRef, StaticImage>,
     pub functions: BTreeMap<BodyRef, FunctionMember>,
     pub constants: BTreeMap<ConstantRef, Constant>,
 }

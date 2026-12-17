@@ -4,6 +4,7 @@ use super::*;
 use dispatch::Dispatch;
 
 pub(super) struct Selected<'a> {
+    pub globals: BTreeMap<StaticRef, (&'a StaticLayout, &'a StaticImage)>,
     pub dispatch: Dispatch,
     pub tag: Option<TypeRef>,
     pub task: Option<TypeRef>,
@@ -17,6 +18,9 @@ pub(super) struct Selected<'a> {
 pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>, Error> {
     let mut providers = BTreeMap::new();
     let mut layouts = BTreeMap::new();
+    let mut globals = BTreeMap::new();
+    let mut all_globals = BTreeMap::new();
+    let mut pending = vec![];
     let mut all_constants = BTreeMap::new();
     let mut constants = BTreeMap::new();
     let mut ordered = objects.iter().collect::<Vec<_>>();
@@ -24,6 +28,18 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
     for object in ordered {
         if object.target != objects[0].target {
             return Err(Error::TargetMismatch);
+        }
+        for (&id, layout) in &object.interface.globals {
+            let image = object
+                .code
+                .globals
+                .get(&id)
+                .ok_or(Error::InvalidGlobal(id))?;
+            if let Some(old) = all_globals.insert(id, (layout, image))
+                && (layout.linkage == Linkage::Strong || old != (layout, image))
+            {
+                return Err(Error::InvalidGlobal(id));
+            }
         }
         for (&id, value) in &object.code.constants {
             if let Some(previous) = all_constants.insert(id, value)
@@ -101,23 +117,26 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
                     types.push(owner);
                     host.insert(host::Import::Write);
                 }
-                Fragment::Constant(symbol) => {
-                    let mut pending = vec![symbol];
-                    while let Some(id) = pending.pop() {
-                        if constants.contains_key(&id) {
-                            continue;
-                        }
-                        let &constant = all_constants.get(&id).ok_or(Error::MissingConstant(id))?;
-                        constants.insert(id, constant);
-                        types.push(constant.owner);
-                        dispatch.allocate(constant.owner, &layouts, &mut queue)?;
-                        if let ConstantData::Files(files) = &constant.data {
-                            for &(path, bytes) in files {
-                                pending.extend([path, bytes]);
+                Fragment::StaticGet(id)
+                | Fragment::StaticSet(id)
+                | Fragment::Enter(id)
+                | Fragment::Finish(id, _)
+                | Fragment::Cycle(id) => {
+                    if let std::collections::btree_map::Entry::Vacant(entry) = globals.entry(id) {
+                        let &(layout, image) =
+                            all_globals.get(&id).ok_or(Error::InvalidGlobal(id))?;
+                        references(&mut types, layout.fields.iter());
+                        pending.extend(image.values.iter().filter_map(|v| {
+                            if let StaticValue::Constant(id) = v {
+                                Some(*id)
+                            } else {
+                                None
                             }
-                        }
+                        }));
+                        entry.insert((layout, image));
                     }
                 }
+                Fragment::Constant(symbol) => pending.push(symbol),
                 Fragment::Throw(ty) | Fragment::Catch(ty) => {
                     if tag.replace(ty).is_some_and(|old| old != ty) {
                         return Err(Error::ConflictingHeapType(ty));
@@ -176,6 +195,20 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
                 }
             }
         }
+        while let Some(id) = pending.pop() {
+            if constants.contains_key(&id) {
+                continue;
+            }
+            let &constant = all_constants.get(&id).ok_or(Error::MissingConstant(id))?;
+            constants.insert(id, constant);
+            types.push(constant.owner);
+            dispatch.allocate(constant.owner, &layouts, &mut queue)?;
+            if let ConstantData::Files(files) = &constant.data {
+                for &(path, bytes) in files {
+                    pending.extend([path, bytes]);
+                }
+            }
+        }
     }
     let mut heap = BTreeMap::new();
     while let Some(id) = types.pop() {
@@ -198,6 +231,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
     }
     dispatch.resolve_receivers(&functions)?;
     Ok(Selected {
+        globals,
         heap,
         functions,
         dispatch,

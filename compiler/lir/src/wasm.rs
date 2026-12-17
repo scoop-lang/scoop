@@ -138,6 +138,7 @@ pub struct Execution {
 }
 
 pub struct ModuleInfo {
+    pub globals: std::collections::BTreeMap<StaticRef, (StaticLayout, StaticImage)>,
     pub constants: std::collections::BTreeMap<ConstantRef, Constant>,
     pub identity: std::collections::BTreeMap<PersistentCallableBodyId, BodyIdentity>,
     pub imports: std::collections::BTreeMap<BodyRef, Callable>,
@@ -156,6 +157,26 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    StaticGet {
+        out: TempId,
+        id: StaticRef,
+    },
+    StaticSet {
+        value: Value,
+        id: StaticRef,
+    },
+    Enter {
+        out: TempId,
+        id: StaticRef,
+    },
+    Finish {
+        id: StaticRef,
+        failed: bool,
+    },
+    Cycle {
+        out: TempId,
+        id: StaticRef,
+    },
     ForkTask {
         out: TempId,
         root: Value,

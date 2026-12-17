@@ -7,6 +7,7 @@ use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
 mod atomics;
 mod context;
 mod exceptions;
+mod globals;
 mod references;
 mod values;
 
@@ -218,6 +219,12 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 self.emit(Operation::Constant { out, id });
                 Ok(lir::Value::Temp(out))
             }
+            mir::ExprKind::GlobalRead(global) => {
+                let out = self.new_temp(ty);
+                let id = self.target.projection.globals[global];
+                self.emit(Operation::StaticGet { out, id });
+                Ok(lir::Value::Temp(out))
+            }
             mir::ExprKind::Context(op) => self.context(op, &expr.ty),
             mir::ExprKind::CaughtException { state } => {
                 Ok(lir::Value::Local(self.target.exceptions.states[state]))
@@ -350,6 +357,13 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     ) -> StorageResult<lir::Value> {
         use mir::RuntimeFn as R;
         let target = match call.target {
+            mir::CallTarget::Direct(mir::Callee::Runtime(
+                op @ (R::InitializationEnter
+                | R::InitializationFail
+                | R::InitializationSucceed
+                | R::InitializationFailure
+                | R::InitializationCycleMessage),
+            )) => return self.initialization(op, call, ty),
             mir::CallTarget::Direct(mir::Callee::Runtime(R::ThrowablePrintStackTrace)) => {
                 let [exception] = call.args.as_slice() else {
                     return Err(Invalid("expected one throwable"));
@@ -455,6 +469,12 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     }
     fn target_statement(&mut self, statement: &'a mir::Statement) -> StorageResult<()> {
         match &statement.kind {
+            mir::StatementKind::GlobalAssign { global, value } => {
+                let id = self.target.projection.globals[global];
+                let value = self.lower_expr(value)?;
+                self.emit(Operation::StaticSet { value, id });
+                Ok(())
+            }
             mir::StatementKind::Eh(action) => self.exception_action(action),
             mir::StatementKind::AtomicFieldStore {
                 object,

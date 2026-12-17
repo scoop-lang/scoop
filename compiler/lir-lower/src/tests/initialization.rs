@@ -53,23 +53,19 @@ fn initialization_function(
     function
 }
 
-#[test]
-fn initialization_display_name_survives_lir_lowering() {
-    let mut builder = Builder::new();
-    let main = builder.main(Arena::new(), Vec::new());
-    let mut source = builder.finish(main);
+pub(super) fn add_unit(
+    source: &mut mir::Module,
+    main: mir::FunctionId,
+) -> mir::InitializationUnitId {
     let unit_identity = initialization_unit_identity();
     let persistent_unit = unit_identity.id();
     let initializer = initialization_function(
-        &mut source,
+        source,
         persistent_unit,
         InitializationCallableRole::Initializer,
     );
-    let ensure = initialization_function(
-        &mut source,
-        persistent_unit,
-        InitializationCallableRole::Ensure,
-    );
+    let ensure =
+        initialization_function(source, persistent_unit, InitializationCallableRole::Ensure);
     let storage_owner = property_owner("value");
     let storage = source.globals.alloc(mir::Global {
         debug_origin: Default::default(),
@@ -109,6 +105,18 @@ fn initialization_display_name_survives_lir_lowering() {
         cycle_thrower: mir::InitializationCycleThrower::Local(main),
     });
     assert_eq!(unit, unit_id);
+    unit
+}
+
+#[test]
+fn initialization_display_name_survives_lir_lowering() {
+    let mut builder = Builder::new();
+    let main = builder.main(Arena::new(), Vec::new());
+    let mut source = builder.finish(main);
+    let unit = add_unit(&mut source, main);
+    let unit_id = unit;
+    let persistent_unit = source.initialization_units[unit].identity.id();
+    let storage_owner = property_owner("value");
     let expected_unit_identity = source.initialization_units[unit].identity.clone();
 
     let module = lower(source);

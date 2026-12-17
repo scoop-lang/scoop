@@ -12,6 +12,7 @@ pub struct Prepared<'a> {
 }
 
 pub(crate) struct Projection {
+    pub globals: HashMap<mir::GlobalId, StaticRef>,
     pub data: &'static lir::TargetDataLayout,
     pub heap: HashMap<scoop_identity::PersistentExactTypeId, HeapTypeId>,
     fields: HashMap<mir::ClassId, Vec<Field>>,
@@ -32,6 +33,7 @@ pub fn prepare<'a>(
     let module = input.module();
     let roots = IdentityRoots::new(input);
     let mut info = ModuleInfo {
+        globals: Default::default(),
         constants: Default::default(),
         identity: Default::default(),
         imports: Default::default(),
@@ -39,6 +41,7 @@ pub fn prepare<'a>(
         heap: Arena::new(),
     };
     let mut projection = Projection {
+        globals: Default::default(),
         data: target.layout,
         heap: HashMap::new(),
         constants: HashMap::new(),
@@ -270,6 +273,7 @@ pub fn prepare<'a>(
     projection.dispatch(module, &roots, &mut info)?;
     projection.context_fields(module, &mut info)?;
     projection.constants(input, &mut info)?;
+    projection.globals(module, &roots, &dependencies, &mut info)?;
     Ok(Prepared {
         module,
         projection,
@@ -321,6 +325,7 @@ impl Prepared<'_> {
 
 mod constants;
 mod dispatch;
+mod globals;
 mod values;
 pub(crate) use values::nullable;
 
