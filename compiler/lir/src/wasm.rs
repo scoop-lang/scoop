@@ -20,18 +20,18 @@ pub struct GcTarget {
 pub type HeapTypeId = Idx<HeapType>;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct HeapRef {
-    pub heap: HeapTypeId,
+pub struct HeapRef<H = HeapTypeId> {
+    pub heap: H,
     pub nullable: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum Component {
+pub enum Component<H = HeapTypeId> {
     I32,
     I64,
     F32,
     F64,
-    Ref(HeapRef),
+    Ref(HeapRef<H>),
 }
 
 #[derive(Debug)]
@@ -46,11 +46,20 @@ pub struct Field {
     pub index: u32,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Conversion {
+    Identity,
+    SignExtend8,
+    SignExtend16,
+    ZeroExtend8,
+    ZeroExtend16,
+}
+
 /// Physical component order and integer conversions of one logical value.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ValuePlan {
     pub components: Vec<Component>,
-    pub integer: Option<crate::IntegerKind>,
+    pub conversion: Conversion,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -107,4 +116,42 @@ pub enum Operation {
         target: PersistentCallableBodyId,
         arguments: Vec<Value>,
     },
+}
+
+/// Logical signatures and type bindings available before body lowering.
+pub struct PlanningInput {
+    pub target: GcTarget,
+    pub heap: std::collections::BTreeMap<PersistentExactTypeId, HeapTypeId>,
+    pub signatures: std::collections::BTreeMap<PersistentCallableBodyId, crate::ValueSignature>,
+}
+
+pub type CallPlans = std::collections::BTreeMap<PersistentCallableBodyId, CallAbi>;
+
+/// Stable references replace per-Cone indices at emission. Most of a body
+/// consists of bytes that can be copied to the final module unchanged.
+pub type MemberType = Component<PersistentExactTypeId>;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Fragment {
+    Bytes(Vec<u8>),
+    StructNew(PersistentExactTypeId),
+    StructGet(PersistentExactTypeId, u32),
+    StructSet(PersistentExactTypeId, u32),
+    Call(PersistentCallableBodyId),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FunctionMember {
+    pub parameters: Vec<MemberType>,
+    pub results: Vec<MemberType>,
+    pub locals: Vec<MemberType>,
+    pub code: Vec<Fragment>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Members {
+    pub target: TargetProfileId,
+    pub heap: std::collections::BTreeMap<PersistentExactTypeId, Vec<MemberType>>,
+    pub functions: std::collections::BTreeMap<PersistentCallableBodyId, FunctionMember>,
+    pub entry: Option<PersistentCallableBodyId>,
 }
