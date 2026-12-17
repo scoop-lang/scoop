@@ -36,7 +36,7 @@
 
 F08 已通过最小程序确认：当 `optional` 的参数为 `String?` 时，`assertEquals(Some("x"), optional("x"))` 会产生误导性的候选错误；将内层调用修正为 `optional(Some("x"))` 后，原 `assertEquals` 可以编译并通过 Cone 测试。现有测试库已提供结构相等重载，无需再增加 Option 专用断言或改变语言的可空转换规则。
 
-相关现有入口：[skill](../../tooling/scoop-programming/SKILL.md)、[语言参考](../../tooling/scoop-programming/references/language.md)、[API 风格](../specs/SCOOP-API-STYLE.md)、[Option 实现](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/results/option.scoop)、[相等断言](../../sysroot/src/scoop.test/src/equality.scoop)。
+相关入口包括 [skill](https://github.com/scoop-lang/scoop-programming-skill/blob/main/skills/scoop-programming/SKILL.md)、[语言参考](https://github.com/scoop-lang/scoop-programming-skill/blob/main/skills/scoop-programming/references/language.md)、[API 风格](../specs/SCOOP-API-STYLE.md)、[Option 实现](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/results/option.scoop)和[相等断言](../../sysroot/src/scoop.test/src/equality.scoop)。
 
 ## 3. 实施顺序与交付
 
@@ -62,7 +62,7 @@ P0 表示先消除错误指导并改善当前开发路径；P1 表示补齐查�
 3. 将 `cli/options` 的用法错误写到公开标准错误流，帮助和正常结果仍按 CLI 合同输出；同步修正文案与现有外部验证。具体写入 API 以当前声明为准。
 4. 使用[标准更新工作流](UPDATE-WORKFLOW.md)整理本次受影响条目，并在仓库工作流约定、tooling 和示例维护说明中提供入口，使编译器/库维护者也能发现同步要求。直接修改失效表述，不无限追加历史注意事项。
 
-改动位置：`tooling/scoop-programming/references/`、`docs/specs/SCOOP-API-STYLE.md`、`sysroot/libraries/base/src/scoop.cli/examples/greet.scoop`、`sysroot/share/scoop/examples/topics/cli/options.md`、`tooling/scoop-example/tests/run_examples.py`。
+改动涉及 [skill 参考资料](https://github.com/scoop-lang/scoop-programming-skill/tree/main/skills/scoop-programming/references)、`docs/specs/SCOOP-API-STYLE.md`、`sysroot/libraries/base/src/scoop.cli/examples/greet.scoop`、`sysroot/share/scoop/examples/topics/cli/options.md`、`tooling/scoop-example/tests/run_examples.py`。
 
 验收：相关正确写法由发布示例或 Cone 测试验证；真正非法的类型转换仍失败。CLI 用法错误退出 2、正文在 stderr、stdout 为空。修正文档与实现冲突时先处理对应规范，不借机改变未涉及的语言规则。
 

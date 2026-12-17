@@ -1153,7 +1153,7 @@ Windows 默认工具选择分别保存实际宿主安装根与所选 Scoop sysro
 
 `scripts/install_toolchain.py` 使用现有打包入口从当前源码生成独立的本地版本，构建成功后把生成的 manifest 交给 `scoop-install`。安装根默认为 `~/.scoop`，可用 `--install-dir` 指定。首次安装选择宿主工具与默认目标。更新继承原默认工具链已选的目标，完整安装成功后切换默认版本，并保留旧版本。归档与 manifest 留在打包输出目录，供后续追加目标或组件使用。
 
-`tooling/scoop-programming/` 在仓库中单独维护。发行归档和宿主元数据均不包含编程 skill 或 VS Code 扩展。
+[Scoop 编程 skill](https://github.com/scoop-lang/scoop-programming-skill) 在独立仓库维护，通过 `npx skills` 安装。发行归档和宿主元数据均不包含编程 skill 或 VS Code 扩展。
 
 bin 中的五个 Scoop 命令与 LLVM／LLDB 运行资源统一组装，版本与路径遵守第 1 节和 2.22。Darwin 通过相对 rpath 和 dylib install name 加载，Linux 每层私有依赖使用相对 `$ORIGIN` RUNPATH；Windows 非系统 DLL 保留所需相邻加载位置，通过归档内硬链接共享相同内容。依赖收集和加载路径修改只发生在发行组装，不进入日常命令启动。版本、源码 revision、目标部署、Cone coordinate 和 native 版本写入说明性 toolchain.toml，不作为认证或逐文件验证输入；发行构建不作为普通测试前置。
 

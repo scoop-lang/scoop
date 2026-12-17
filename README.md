@@ -139,7 +139,7 @@ python3 tests/run_fixtures.py --all
 | [sysroot/src/](sysroot/src/) | `scoop.core` 与 `scoop.test` 的源码 |
 | [sysroot/vendor/](sysroot/vendor/) | native 后端及其他第三方组件的固定输入和许可说明 |
 | [tests/](tests/) | Cone 测试、编译器 fixture 及公共 runner |
-| [tooling/](tooling/) | Tree-sitter、示例阅读器及配套编程资料 |
+| [tooling/](tooling/) | Tree-sitter、示例阅读器和其他配套工具 |
 | [scripts/](scripts/) | 开发 sysroot 准备、native 构建和工具链打包 |
 | [docs/](docs/) | 规范、设计、路线图和验收概要 |
 | [benchmark/](benchmark/) | 性能基准与运行说明 |
@@ -154,6 +154,7 @@ python3 tests/run_fixtures.py --all
 - [实现路线图](docs/ROADMAP.md)：当前交付范围、后续工作和历史里程碑入口。
 - [库 API 风格](docs/specs/SCOOP-API-STYLE.md)与[标准基础库规范](docs/specs/SCOOP-STDLIB-SPEC.md)。
 - [编辑器工具说明](tooling/README.md)与[独立维护的 VS Code 扩展](https://github.com/scoop-lang/scoop-vscode-extension)。
+- [Scoop 编程 skill](https://github.com/scoop-lang/scoop-programming-skill) 提供面向 AI 助手的开发指导和安装说明。
 
 ## 许可证
 
