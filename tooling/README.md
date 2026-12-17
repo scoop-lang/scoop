@@ -1,6 +1,6 @@
 # Scoop 配套工具
 
-[scoop-example](scoop-example/README.md) 是独立的 `scoop example` 阅读器，按主题提供完整程序与说明，使用自己的 Cargo 项目和测试。[scoop-programming](scoop-programming/SKILL.md) 是面向 AI 的 Scoop 编程 skill，组合示例、库文档及 CLI 完成程序开发与验证。
+[scoop-example](scoop-example/README.md) 是独立的 `scoop example` 阅读器，按主题提供完整程序与说明，使用自己的 Cargo 项目和测试。
 
 Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 `sco ...`。例如 `sco example` 仍运行 `scoop-example.exe`；编辑器继续使用 `scoop-lsp.exe`。macOS／Linux 的命令名保持不变。
 
@@ -8,11 +8,11 @@ Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 
 
 ## Scoop 编程 skill
 
-`scoop-programming/` 包含 `SKILL.md`、`agents/openai.yaml` 和按需阅读的 `references/`，用于编写、修改、调试和测试 Scoop 程序，不用于同名 Windows 包管理器。内容覆盖示例查询与文件还原、语言差异、库 API 查找、Cone 依赖、格式化、检查、构建、测试及运行；完整示例仍由配套 `scoop example` 提供，不在 skill 中另存副本。
+[scoop-programming](https://github.com/scoop-lang/scoop-programming-skill) 在独立仓库维护，帮助 AI 助手结合 `scoop example`、库声明和 CLI 编写、调试与测试 Scoop 程序。在目标项目中运行以下命令，按提示选择 AI 助手。
 
-skill 独立于发行版维护。可向 AI 提供 `SKILL.md`，或按所用工具的方式添加整个目录，保留相对引用。
-
-维护 skill 时同步核对当前 CLI 帮助、示例和库声明，在临时工作目录用配套工具实际编译、运行涉及的写法。修改 Python 后先按 [scripts 说明](../scripts/README.md) 执行格式化与 lint。
+```sh
+npx skills add scoop-lang/scoop-programming-skill
+```
 
 编译器、内置库或配套工具变更后的同步步骤见[标准更新工作流](../docs/scoop-programming/UPDATE-WORKFLOW.md)；面向 AI 的设计指导、示例、API 查询、诊断及语言服务接入改进见[改进计划](../docs/scoop-programming/PLAN.md)。计划中的新增命令与主题在完成实现后才进入 skill 的正式用法。
 

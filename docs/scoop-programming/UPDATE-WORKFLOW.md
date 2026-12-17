@@ -2,7 +2,7 @@
 
 日期：2026-11-12。适用对象：编译器、内置库、正式 CLI、语言服务、文档、示例和发行工具的维护者。配套[改进计划](PLAN.md)。
 
-本工作流的命令适用于当前仓库，包括 `scoop api` 与 `scoop-lsp query`；验证前显式构建并选用配套命令。流程遵守仓库 AGENTS.md 与权威规范，不新增审批、认证或通用检查框架。
+编程 skill 在 [scoop-lang/scoop-programming-skill](https://github.com/scoop-lang/scoop-programming-skill) 中维护。编译器、工具和示例的维护命令在 Scoop 仓库执行，验证前选用配套的 `scoop api` 与 `scoop-lsp query` 等命令。流程遵守仓库 AGENTS.md 与权威规范，不新增审批、认证或通用检查框架。
 
 ## 1. 何时执行，谁负责
 
@@ -54,7 +54,7 @@ SCOOP_MAINT_WORK=/absolute/path/outside-repository/scoop-programming
 
 - `docs/specs/` 及本次功能设计：规则与交叉引用。
 - `sysroot/src/<cone>/` 及实际消费者：声明注释、源码、测试和库示例。
-- `tooling/scoop-programming/SKILL.md`、`references/`、`agents/openai.yaml`：使用指导与可发现的任务范围。
+- 在独立仓库的 [skills/scoop-programming/](https://github.com/scoop-lang/scoop-programming-skill/tree/main/skills/scoop-programming) 下检查 `SKILL.md`、`references/` 和 `agents/openai.yaml`。内部链接用相对路径，引用其他仓库的文件用完整链接。
 - `sysroot/share/scoop/examples/catalog.toml`、`topics/`、`programs/`：主题元数据、正文和完整文件。
 - 相关工具的帮助/实现/测试、`tooling/README.md`、`scripts` 与发行说明：查询、验证、安装路径。
 
@@ -156,10 +156,10 @@ python3 tooling/scoop-example/tests/run_examples.py \
 
 ## 7. 发布与安装验证
 
-1. 使用 `scripts/package_toolchain.py` 组装候选包，确认宿主命令和示例、各目标的系统库及文档在对应归档中。编程 skill 在仓库内独立维护。
+1. 使用 `scripts/package_toolchain.py` 组装候选包，确认宿主命令和示例、各目标的系统库及文档在对应归档中。编程 skill 单独分发。
 2. 按现有发行流程将同一候选版本所需组件合并安装到测试目录，使用其中真实命令读取示例、编译相关程序并生成对应目标文档。该测试目录服务安装合同，不为每个普通 consumer 复制完整 sysroot。
 3. 同一套命令、目标库、声明、示例、skill 和生成文档应描述同一能力。查询或运行失败时报告实际问题，不自动换工具链、清空缓存或补建未准备的系统库。
-4. 检查 skill 的相对链接。需要更新用户自行安装的副本时，按所用工具的方式更新整个目录并保留 references。
+4. 修改 skill 目录结构或安装方式时，在独立仓库根目录运行 `npx skills add . --list`，再从临时项目安装该本地仓库，确认能读取入口、界面元数据和参考资料。
 5. 检查版本只使用现有版本/组件信息和真实调用，不增加摘要收据、生产过程审计、命中产物内容验证或来源认证。保留源码、工具和原产物，缓存验证遵循普通输入变化与复用规则。
 
 单次 skill 文字修正不要求重新打包所有平台。完整安装验收在候选发行阶段执行；日常使用归档布局测试和受影响内容检查提供反馈。
