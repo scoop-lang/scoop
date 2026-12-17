@@ -4,7 +4,7 @@ use inkwell::module::Module as LlvmModule;
 use inkwell::types::{AnyType, BasicMetadataTypeEnum, BasicType, BasicTypeEnum, FunctionType};
 use inkwell::values::{CallSiteValue, FunctionValue};
 use scoop_lir::{
-    AbiPhysicalParameterOrigin, AbiReturn, AbiValue, EnumDefs, ScoopAbiSignature, StructDefs,
+    AbiPhysicalParameterOrigin, AbiReturn, EnumDefs, NativeValue, ScoopAbiSignature, StructDefs,
 };
 
 use crate::{CodegenError, ManagedAddressSpace, ValidatedBackendProfile, basic_ty, ptr_ty};
@@ -42,7 +42,7 @@ fn value_type<'ctx>(
     structs: &StructDefs,
     enums: &EnumDefs,
     managed_address_space: ManagedAddressSpace,
-    value: &AbiValue,
+    value: &NativeValue,
 ) -> Result<BasicTypeEnum<'ctx>, CodegenError> {
     basic_ty(
         context,

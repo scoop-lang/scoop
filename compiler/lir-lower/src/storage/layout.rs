@@ -8,7 +8,7 @@ pub(crate) fn lir_size_align(
 ) -> StorageResult<(u64, u64)> {
     let (size, alignment) = match ty {
         lir::LirType::Void => (0, 1),
-        lir::LirType::Interface => (16, 8),
+        lir::LirType::Interface => context.interface_layout(),
         lir::LirType::F32
         | lir::LirType::F64
         | lir::LirType::I1
@@ -45,7 +45,7 @@ pub(crate) fn lir_size_align(
             (size, align)
         }
         lir::LirType::Struct(id) => {
-            if arena_index(*id) >= structs.len() {
+            if id.into_raw().into_u32() as usize >= structs.len() {
                 return Err(StorageLoweringError::InvalidRepresentation(
                     "unknown struct layout",
                 ));
@@ -53,7 +53,7 @@ pub(crate) fn lir_size_align(
             (structs[*id].size, structs[*id].align)
         }
         lir::LirType::Enum(id) => {
-            if arena_index(*id) >= enums.len() {
+            if id.into_raw().into_u32() as usize >= enums.len() {
                 return Err(StorageLoweringError::InvalidRepresentation(
                     "unknown enum layout",
                 ));

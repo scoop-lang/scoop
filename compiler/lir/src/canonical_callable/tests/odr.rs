@@ -64,9 +64,9 @@ fn odr_callable_abi_retains_gc_argument_return_and_zst_layout() {
     for alignment in [1, 16] {
         let mut arguments = signature.arguments().to_vec();
         arguments.push(AbiArgument::ElidedZst(
-            AbiZst::new(
+            ZeroSizedValue::new(
                 LirType::Aggregate(Vec::new()),
-                AbiZeroSizedLayout::new(alignment).unwrap(),
+                ZeroSizedLayout::new(alignment).unwrap(),
             )
             .unwrap(),
         ));
@@ -100,9 +100,9 @@ fn odr_callable_abi_retains_nominal_identity_and_reference_scan() {
         ] {
             let mut arguments = signature.arguments().to_vec();
             arguments.push(AbiArgument::Indirect(
-                AbiValue::new(
+                NativeValue::new(
                     LirType::Struct(id.definition()),
-                    AbiNonZeroLayout::new(16, 8).unwrap(),
+                    NonZeroLayout::new(16, 8).unwrap(),
                     scan,
                 )
                 .unwrap(),

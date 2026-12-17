@@ -1,39 +1,20 @@
-use std::num::NonZeroU64;
+use crate::{NativeValue, NonZeroLayout, ValueBindingError, ZeroSizedValue};
 
 use super::{
     AbiPart, CallingConvention, EnumDefId, EnumDefs, EnumRepr, LirType, LocalId, RefScan,
     ScoopAbiValueShape, Value,
 };
 
-static EMPTY_REF_SCAN: RefScan = RefScan::None;
-
 mod planning;
 pub use planning::*;
 
 mod storage_signature;
-pub use storage_signature::{AbiStorage, AbiStorageReturn, AbiStorageSignature};
+pub use storage_signature::{AbiStorageReturn, AbiStorageSignature};
 
 mod direct;
 pub use direct::{AbiDirectParts, AbiDirectValue};
 mod aggregate;
 pub use aggregate::{AbiAggregateLayout, AbiScalarLeaf, AbiValuePosition};
-
-/// Failure to construct one of the refined Scoop ABI storage layouts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AbiLayoutError {
-    ZeroSize,
-    ZeroAlignment,
-    AlignmentNotPowerOfTwo(u64),
-}
-
-/// Failure to bind an exact LIR storage type to an ABI value or address.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AbiValueError {
-    VoidStorageType,
-    InvalidInterfaceLayout,
-    InvalidCoercion,
-    StorageTypeMismatch { expected: LirType, actual: LirType },
-}
 
 /// Failure to derive the physical Scoop ABI shape of a stored LIR value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,9 +62,6 @@ pub fn scoop_abi_value_shape(
     Ok(shape)
 }
 
-mod value;
-pub use value::{AbiNonZeroLayout, AbiValue, AbiZeroSizedLayout, AbiZst};
-
 /// Exact typed local storage used to pass one indirect Scoop ABI argument.
 ///
 /// Construction checks the local's declared storage type against the ABI
@@ -96,12 +74,12 @@ impl AbiArgumentStorage {
     pub fn new(
         local: LocalId,
         local_storage_type: &LirType,
-        expected: &AbiValue,
-    ) -> Result<Self, AbiValueError> {
+        expected: &NativeValue,
+    ) -> Result<Self, ValueBindingError> {
         if local_storage_type == expected.storage_type() {
             Ok(Self(local))
         } else {
-            Err(AbiValueError::StorageTypeMismatch {
+            Err(ValueBindingError::StorageTypeMismatch {
                 expected: expected.storage_type().clone(),
                 actual: local_storage_type.clone(),
             })
@@ -133,9 +111,9 @@ impl AbiCallArgument {
 /// Physical passing convention selected for one logical Scoop argument.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AbiArgument {
-    ElidedZst(AbiZst),
+    ElidedZst(ZeroSizedValue),
     Direct(AbiDirectValue),
-    Indirect(AbiValue, crate::IndirectPassing),
+    Indirect(NativeValue, crate::IndirectPassing),
 }
 
 impl AbiArgument {
@@ -155,7 +133,7 @@ impl AbiArgument {
         }
     }
 
-    pub const fn physical_value(&self) -> Option<&AbiValue> {
+    pub const fn physical_value(&self) -> Option<&NativeValue> {
         match self {
             Self::ElidedZst(_) => None,
             Self::Direct(value) => Some(value.value()),
@@ -184,9 +162,9 @@ impl AbiArgument {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AbiReturn {
     UnitVoid,
-    ElidedZst(AbiZst),
+    ElidedZst(ZeroSizedValue),
     Direct(AbiDirectValue),
-    Indirect(AbiValue),
+    Indirect(NativeValue),
 }
 
 impl AbiReturn {
@@ -208,7 +186,7 @@ impl AbiReturn {
         }
     }
 
-    pub const fn physical_value(&self) -> Option<&AbiValue> {
+    pub const fn physical_value(&self) -> Option<&NativeValue> {
         match self {
             Self::Direct(value) => Some(value.value()),
             Self::Indirect(value) => Some(value),

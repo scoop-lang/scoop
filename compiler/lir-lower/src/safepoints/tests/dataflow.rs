@@ -74,9 +74,9 @@ fn variant_primitives_track_their_operand_use_and_temp_definition() {
         gc_effect: lir::GcEffect::Managed,
         signature: lir::ScoopAbiSignature::new(
             vec![lir::AbiArgument::Indirect(
-                lir::AbiValue::new(
+                lir::NativeValue::new(
                     lir::LirType::Enum(enum_id),
-                    lir::AbiNonZeroLayout::new(16, 8).expect("test enum has a valid layout"),
+                    lir::NonZeroLayout::new(16, 8).expect("test enum has a valid layout"),
                     lir::RefScan::References(vec![8]),
                 )
                 .expect("test enum is a non-void ABI value"),

@@ -2,8 +2,8 @@ use crate::*;
 use la_arena::Arena;
 use scoop_identity::{CborIdentityRecord, SourceNominalKind};
 
-pub(super) fn value(ty: LirType, size: u64, scan: RefScan) -> AbiValue {
-    AbiValue::new(ty, AbiNonZeroLayout::new(size, size.min(8)).unwrap(), scan).unwrap()
+pub(super) fn value(ty: LirType, size: u64, scan: RefScan) -> NativeValue {
+    NativeValue::new(ty, NonZeroLayout::new(size, size.min(8)).unwrap(), scan).unwrap()
 }
 
 pub(super) use crate::test_support::module;
@@ -116,7 +116,7 @@ pub(super) fn block(name: &str) -> BasicBlock {
     }
 }
 
-pub(super) fn locals(function: &mut Function, shuffled: bool, abi: AbiValue) -> [LocalId; 2] {
+pub(super) fn locals(function: &mut Function, shuffled: bool, abi: NativeValue) -> [LocalId; 2] {
     if shuffled {
         function.locals.alloc(Local::new(
             "unused",

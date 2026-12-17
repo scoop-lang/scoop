@@ -1,17 +1,16 @@
 use super::{
-    AbiArgument, AbiCallArgument, AbiNonZeroLayout, AbiReturn, AbiValue, AbiZeroSizedLayout,
-    AbiZst, CCallDestination, CExternFunction, CExternFunctionRef, CallDestination, CallTarget,
-    CallTargets, CallingConvention, CoroutineAdapterState, CoroutineFrameState,
-    CoroutineSuspendStateId, DirectCallSignature, ElidedZstCallSignature, EnumDef, EnumDefs,
-    EnumFieldRepr, EnumRepr, EnumVariantRepr, ExternFunctionIdentity, ExternFunctions,
-    ForeignCallbackFailureResult, ForeignCallbackModes, ForeignCallbackStates,
+    AbiArgument, AbiCallArgument, AbiReturn, CCallDestination, CExternFunction, CExternFunctionRef,
+    CallDestination, CallTarget, CallTargets, CallingConvention, CoroutineAdapterState,
+    CoroutineFrameState, CoroutineSuspendStateId, DirectCallSignature, ElidedZstCallSignature,
+    EnumDef, EnumDefs, EnumFieldRepr, EnumRepr, EnumVariantRepr, ExternFunctionIdentity,
+    ExternFunctions, ForeignCallbackFailureResult, ForeignCallbackModes, ForeignCallbackStates,
     ForeignCallbackStatus, GcEffect, IndirectResultCallSignature, IndirectResultConvention,
     InitializationOutcome, InternalPointerCarrier, LirType, LocalFunctionIdentities,
     MachineScalarKind, MachineScalarValue, ManagedCallDestination, ManagedRuntimeFunction,
     NativeBorrowedCallDestination, NativeBorrowedResultPublication, NativeBorrowedTypedCall,
-    NonEmptyRefScan, NullNicheKind, PointerKind, PointerNullEncoding, RefScan, ScoopAbiSignature,
-    ScoopExternFunction, ScoopExternFunctionRef, TypedCall, TypedCallResult, TypedCallView, Value,
-    VoidCallSignature,
+    NativeValue, NonEmptyRefScan, NonZeroLayout, NullNicheKind, PointerKind, PointerNullEncoding,
+    RefScan, ScoopAbiSignature, ScoopExternFunction, ScoopExternFunctionRef, TypedCall,
+    TypedCallResult, TypedCallView, Value, VoidCallSignature, ZeroSizedLayout, ZeroSizedValue,
 };
 
 pub(crate) fn test_physical_exact(
@@ -45,10 +44,10 @@ pub(crate) fn test_physical_exact(
     PersistentExactTypeId::from_key(&ExactTypeKey::Nominal(nominal)).unwrap()
 }
 
-fn abi_value(ty: LirType, size: u64, alignment: u64, scan: RefScan) -> AbiValue {
-    AbiValue::new(
+fn abi_value(ty: LirType, size: u64, alignment: u64, scan: RefScan) -> NativeValue {
+    NativeValue::new(
         ty,
-        AbiNonZeroLayout::new(size, alignment).expect("test ABI layout must be valid"),
+        NonZeroLayout::new(size, alignment).expect("test ABI layout must be valid"),
         scan,
     )
     .expect("test ABI value must be valid")
@@ -82,10 +81,10 @@ pub(crate) fn callable_body(symbol: &str) -> super::CallableBodyIdentity {
     super::CallableBodyIdentity::for_function(function).unwrap()
 }
 
-fn abi_zst(ty: LirType, alignment: u64) -> AbiZst {
-    AbiZst::new(
+fn abi_zst(ty: LirType, alignment: u64) -> ZeroSizedValue {
+    ZeroSizedValue::new(
         ty,
-        AbiZeroSizedLayout::new(alignment).expect("test ZST layout must be valid"),
+        ZeroSizedLayout::new(alignment).expect("test ZST layout must be valid"),
     )
     .expect("test ABI ZST must be valid")
 }

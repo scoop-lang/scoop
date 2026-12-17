@@ -9,7 +9,7 @@ pub(in crate::function) struct AllocationLayout {
 }
 
 impl AllocationLayout {
-    pub(in crate::function) fn boxed(layout: scoop_lir::AbiNonZeroLayout) -> Self {
+    pub(in crate::function) fn boxed(layout: scoop_lir::NonZeroLayout) -> Self {
         Self {
             alignment: layout.alignment().get(),
             nursery_eligible: true,

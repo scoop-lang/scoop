@@ -4,7 +4,7 @@ pub(super) fn classify(
     input: &lir::AbiPlanningInput,
     request: &lir::CAbiRequest,
     abi: ProcedureAbi,
-) -> Result<lir::DirectCSignature, lir::AbiValueError> {
+) -> Result<lir::DirectCSignature, lir::ValueBindingError> {
     let result = match &request.result {
         lir::LogicalCAbiResult::Void => lir::DirectCReturn::Void,
         lir::LogicalCAbiResult::Value(value) => {
@@ -49,7 +49,7 @@ fn classify_value(
     value: &lir::CAbiValueInput,
     position: lir::AbiValuePosition,
     abi: ProcedureAbi,
-) -> Result<lir::DirectCArgument, lir::AbiValueError> {
+) -> Result<lir::DirectCArgument, lir::ValueBindingError> {
     match &input.values[value.value] {
         lir::AbiPlanningValue::Aggregate { value: storage, .. } => {
             match layout::coercion(input, value.value, position, abi) {
@@ -66,11 +66,11 @@ fn classify_value(
                 extension: c_integer_extension(abi, &value.ty),
             }))
         }
-        _ => Err(lir::AbiValueError::InvalidCoercion),
+        _ => Err(lir::ValueBindingError::InvalidCoercion),
     }
 }
 
-fn indirect(abi: ProcedureAbi, value: lir::AbiValue) -> lir::DirectCArgument {
+fn indirect(abi: ProcedureAbi, value: lir::NativeValue) -> lir::DirectCArgument {
     let passing = super::indirect_passing(abi, &value);
     lir::DirectCArgument::Indirect { value, passing }
 }

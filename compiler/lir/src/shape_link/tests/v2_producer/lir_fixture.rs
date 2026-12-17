@@ -232,9 +232,9 @@ pub(super) fn pointer_result_signature() -> ScoopAbiSignature {
     ScoopAbiSignature::new(
         Vec::new(),
         AbiReturn::Direct(
-            AbiValue::new(
+            NativeValue::new(
                 LirType::Ptr(PointerKind::Managed),
-                AbiNonZeroLayout::new(8, 8).unwrap(),
+                NonZeroLayout::new(8, 8).unwrap(),
                 RefScan::References(vec![0]),
             )
             .unwrap()

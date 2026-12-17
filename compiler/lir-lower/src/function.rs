@@ -10,6 +10,7 @@ mod data_borrow;
 mod expression;
 mod expression_support;
 mod floating;
+mod globals;
 mod interface_checks;
 mod interface_queries;
 mod interface_tables;
@@ -20,7 +21,6 @@ mod places;
 mod pointers;
 mod scalars;
 mod statements;
-mod storage;
 mod strings;
 mod task_context;
 mod value_slots;
@@ -593,9 +593,9 @@ impl<'a> FunctionLowerer<'a> {
     /// basic blocks (LIR has no phi nodes; mem2reg removes it).
     fn new_hidden_local(&mut self, ty: lir::LirType) -> StorageResult<lir::LocalId> {
         self.hidden_count += 1;
-        let value = match abi::classify_storage(self.context, ty, self.structs, self.enums)? {
-            abi::ValueStorage::NonZero(value) => value,
-            abi::ValueStorage::ZeroSized(_) => {
+        let value = match storage::native(self.context, ty, self.structs, self.enums)? {
+            lir::StorageLayout::NonZero(value) => value,
+            lir::StorageLayout::ZeroSized(_) => {
                 unreachable!("hidden physical storage requires a nonzero ABI value")
             }
         };

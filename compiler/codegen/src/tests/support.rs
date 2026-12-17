@@ -829,10 +829,10 @@ pub(super) fn abi_value_with_layout(
     size: u64,
     align: u64,
     scan: RefScan,
-) -> scoop_lir::AbiValue {
-    scoop_lir::AbiValue::new(
+) -> scoop_lir::NativeValue {
+    scoop_lir::NativeValue::new(
         ty,
-        scoop_lir::AbiNonZeroLayout::new(size, align)
+        scoop_lir::NonZeroLayout::new(size, align)
             .expect("test ABI value has a non-zero valid layout"),
         scan,
     )
@@ -847,10 +847,9 @@ fn abi_argument(
     let (size, align) = abi_layout(structs, enums, &ty);
     if size == 0 {
         return scoop_lir::AbiArgument::ElidedZst(
-            scoop_lir::AbiZst::new(
+            scoop_lir::ZeroSizedValue::new(
                 ty,
-                scoop_lir::AbiZeroSizedLayout::new(align)
-                    .expect("test ABI ZST has a valid alignment"),
+                scoop_lir::ZeroSizedLayout::new(align).expect("test ABI ZST has a valid alignment"),
             )
             .expect("test ABI ZST has a storable type"),
         );

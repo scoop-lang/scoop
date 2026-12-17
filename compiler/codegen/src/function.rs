@@ -197,7 +197,7 @@ enum TypedCallResult<'a> {
     Void,
     ElidedZst {
         out: TempId,
-        value: &'a scoop_lir::AbiZst,
+        value: &'a scoop_lir::ZeroSizedValue,
     },
     Direct {
         out: TempId,
@@ -205,7 +205,7 @@ enum TypedCallResult<'a> {
     },
     Indirect {
         storage: scoop_lir::LocalId,
-        value: &'a scoop_lir::AbiValue,
+        value: &'a scoop_lir::NativeValue,
         convention: scoop_lir::IndirectResultConvention,
     },
 }

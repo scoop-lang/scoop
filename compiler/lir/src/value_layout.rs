@@ -6,6 +6,9 @@ use std::{num::NonZeroU64, sync::Arc};
 
 use crate::{CheckedRefScanV1, LirTargetProfile, RefScan, TypeInstanceShapeError};
 
+mod typed;
+pub use typed::*;
+
 mod geometry;
 pub use geometry::*;
 

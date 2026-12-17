@@ -73,6 +73,7 @@ mod native_abi;
 mod production;
 mod runtime;
 mod safepoints;
+mod storage;
 mod target;
 
 use callbacks::*;

@@ -21,15 +21,15 @@ impl FunctionLowerer<'_> {
     pub(super) fn pointer_storage(
         &mut self,
         pointee: &mir::Type,
-    ) -> StorageResult<abi::ValueStorage> {
+    ) -> StorageResult<lir::StorageLayout> {
         let storage = self.value_type(pointee);
-        abi::classify_storage(self.context, storage, self.structs, self.enums)
+        crate::storage::bytes(self.context, storage, self.structs, self.enums)
     }
 
     pub(in crate::function) fn logical_zst_value(
         &mut self,
         ty: &mir::Type,
-        representation: lir::AbiZst,
+        representation: lir::ZeroSizedValue,
     ) -> lir::Value {
         let out = self.new_temp(representation.storage_type().clone());
         let value =
@@ -46,8 +46,8 @@ impl FunctionLowerer<'_> {
         subtract: bool,
     ) -> StorageResult<lir::Value> {
         match self.pointer_storage(pointee)? {
-            abi::ValueStorage::ZeroSized(_) => Ok(pointer),
-            abi::ValueStorage::NonZero(pointee) => {
+            lir::StorageLayout::ZeroSized(_) => Ok(pointer),
+            lir::StorageLayout::NonZero(pointee) => {
                 let out = self.new_temp(lir::RAW_PTR);
                 self.push(lir::Instruction::PtrOffset {
                     out,

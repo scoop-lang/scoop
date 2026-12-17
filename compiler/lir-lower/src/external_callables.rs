@@ -6,7 +6,7 @@ use la_arena::Arena;
 use scoop_lir as lir;
 use scoop_mir as mir;
 
-use crate::{LirLoweringError as Error, LoweringContext, abi};
+use crate::{LirLoweringError as Error, LoweringContext, storage};
 
 pub(super) fn lower_external_callables(
     context: &LoweringContext,
@@ -68,14 +68,12 @@ pub(super) fn lower_external_callables(
         let signature = lir::AbiStorageSignature {
             arguments: parameters
                 .iter()
-                .map(|ty| {
-                    abi::classify_storage(context, crate::lir_type(module, ty), structs, enums)
-                })
+                .map(|ty| storage::native(context, crate::lir_type(module, ty), structs, enums))
                 .collect::<crate::StorageResult<Vec<_>>>()?,
             result: if result == mir::Type::Unit {
                 lir::AbiStorageReturn::UnitVoid
             } else {
-                lir::AbiStorageReturn::Value(abi::classify_storage(
+                lir::AbiStorageReturn::Value(storage::native(
                     context,
                     crate::lir_type(module, &result),
                     structs,

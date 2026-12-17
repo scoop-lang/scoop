@@ -108,7 +108,7 @@ impl FunctionLowerer<'_> {
         Ok(value)
     }
 
-    fn box_value_local(&mut self, value: lir::AbiValue) -> lir::LocalId {
+    fn box_value_local(&mut self, value: lir::NativeValue) -> lir::LocalId {
         self.hidden_count += 1;
         self.locals.alloc(lir::Local::new(
             format!("$box.{}", self.hidden_count),

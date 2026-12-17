@@ -1,5 +1,5 @@
 use super::*;
-use crate::{AbiCarrier, AbiCoercion, AbiNonZeroLayout, AbiPart, LirType, RefScan};
+use crate::{AbiCarrier, AbiCoercion, AbiPart, LirType, NonZeroLayout, RefScan};
 use scoop_identity::{
     CanonicalScoopStorage, Effect, ExactCallableSignature, GcEffect, ScoopAbiValueShape,
     SourceNominalKind,
@@ -14,11 +14,11 @@ fn storage(name: &str, size: u64, shape: ScoopAbiValueShape) -> CanonicalScoopSt
     )
 }
 
-fn local(ty: LirType, size: u64, alignment: u64) -> AbiStorage {
-    AbiStorage::NonZero(
-        AbiValue::new(
+fn local(ty: LirType, size: u64, alignment: u64) -> StorageLayout<NativeValue> {
+    StorageLayout::NonZero(
+        NativeValue::new(
             ty,
-            AbiNonZeroLayout::new(size, alignment).unwrap(),
+            NonZeroLayout::new(size, alignment).unwrap(),
             RefScan::None,
         )
         .unwrap(),
@@ -88,15 +88,15 @@ fn provider_interface_sret_keeps_the_consumers_scan() {
         vec![Argument::direct_parts(interface, AbiCoercion::interface()).unwrap()],
         Return::indirect(interface).unwrap(),
     );
-    let value = AbiValue::new(
+    let value = NativeValue::new(
         LirType::Interface,
-        AbiNonZeroLayout::new(16, 8).unwrap(),
+        NonZeroLayout::new(16, 8).unwrap(),
         RefScan::References(vec![0]),
     )
     .unwrap();
     let bound = AbiStorageSignature {
-        arguments: vec![AbiStorage::NonZero(value.clone())],
-        result: AbiStorageReturn::Value(AbiStorage::NonZero(value.clone())),
+        arguments: vec![StorageLayout::NonZero(value.clone())],
+        result: AbiStorageReturn::Value(StorageLayout::NonZero(value.clone())),
     }
     .bind(&provider, CallingConvention::Cdecl)
     .unwrap();

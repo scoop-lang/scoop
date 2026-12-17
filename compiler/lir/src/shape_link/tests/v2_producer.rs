@@ -82,10 +82,10 @@ fn exercise_dependency_production(provider: Provider) {
             provider.callable,
             AbiStorageSignature {
                 arguments: Vec::new(),
-                result: AbiStorageReturn::Value(AbiStorage::NonZero(
-                    AbiValue::new(
+                result: AbiStorageReturn::Value(StorageLayout::NonZero(
+                    NativeValue::new(
                         MANAGED_PTR,
-                        AbiNonZeroLayout::new(8, 8).unwrap(),
+                        NonZeroLayout::new(8, 8).unwrap(),
                         RefScan::References(vec![0]),
                     )
                     .unwrap(),
@@ -186,7 +186,7 @@ fn pending_selection_rejects_an_uncommitted_terminal_callable() {
             provider.identity,
             provider.callable,
             AbiStorageSignature { arguments: Vec::new(), result: AbiStorageReturn::Value(
-                AbiStorage::NonZero(AbiValue::new(MANAGED_PTR, AbiNonZeroLayout::new(8, 8).unwrap(), RefScan::References(vec![0])).unwrap())
+                StorageLayout::NonZero(NativeValue::new(MANAGED_PTR, NonZeroLayout::new(8, 8).unwrap(), RefScan::References(vec![0])).unwrap())
             ) },
 
         ),

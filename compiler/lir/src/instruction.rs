@@ -377,13 +377,13 @@ pub enum Instruction {
     RawLoad {
         out: TempId,
         pointer: Value,
-        pointee: AbiValue,
+        pointee: ByteValue,
     },
     /// Write a payload whose complete storage contract is nonzero.
     RawStore {
         pointer: Value,
         value: Value,
-        pointee: AbiValue,
+        pointee: ByteValue,
     },
     /// Pointer displacement by `element_offset * element_size`.  The offset
     /// remains either a source pointer index or the compiler-owned

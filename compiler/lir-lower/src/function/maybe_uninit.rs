@@ -17,9 +17,9 @@ impl FunctionLowerer<'_> {
             }
         };
         let ty = self.value_type(result);
-        let storage = match abi::classify_storage(self.context, ty, self.structs, self.enums)? {
-            abi::ValueStorage::NonZero(value) => lir::LocalStorage::NonZero(value),
-            abi::ValueStorage::ZeroSized(representation) => {
+        let storage = match storage::native(self.context, ty, self.structs, self.enums)? {
+            lir::StorageLayout::NonZero(value) => lir::LocalStorage::NonZero(value),
+            lir::StorageLayout::ZeroSized(representation) => {
                 lir::LocalStorage::LogicalZst(lir::LogicalZstValue::new(
                     exact_type_record(self.module, result).id(),
                     representation,

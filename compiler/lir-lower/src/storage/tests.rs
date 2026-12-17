@@ -1,5 +1,3 @@
-mod dataflow;
-
 use super::*;
 
 fn context() -> LoweringContext {
@@ -46,7 +44,7 @@ fn aggregate_zst_alignment_and_managed_leaves_share_checked_placement() {
     );
     let ty = lir::LirType::Aggregate(fields);
     assert_eq!(
-        root_scan(&context(), &ty, &structs, &enums, 16).unwrap(),
+        native_scan(&context(), &ty, &structs, &enums, 16).unwrap(),
         lir::RefScan::References(vec![24])
     );
     let argument = crate::abi::classify_argument(&context(), ty, &structs, &enums).unwrap();
@@ -77,8 +75,8 @@ fn abi_classification_propagates_invalid_geometry_and_void_value_errors() {
     );
     assert_eq!(
         crate::abi::classify_argument(&context(), lir::LirType::Void, &structs, &enums),
-        Err(StorageLoweringError::AbiValue(
-            lir::AbiValueError::VoidStorageType
+        Err(StorageLoweringError::ValueBinding(
+            lir::ValueBindingError::VoidStorageType
         ))
     );
 }
@@ -113,7 +111,7 @@ fn aggregate_target_extent_and_scan_translation_overflow_return_errors() {
         lir::LirType::Ptr(lir::PointerKind::Managed),
     ]);
     assert_eq!(
-        root_scan(&context(), &ty, &structs, &enums, u64::MAX),
+        native_scan(&context(), &ty, &structs, &enums, u64::MAX),
         Err(StorageLoweringError::Scan(
             lir::RefScanValidationError::OffsetOverflow
         ))
@@ -139,7 +137,7 @@ fn inline_roots_reject_misaligned_and_variable_object_scans() {
     let mut enums = lir::EnumDefs::default();
     let ty = tagged(&mut enums, 16, lir::RefScan::References(vec![1]));
     assert_eq!(
-        root_scan(&context(), &ty, &structs, &enums, 0),
+        native_scan(&context(), &ty, &structs, &enums, 0),
         Err(StorageLoweringError::Scan(
             lir::RefScanValidationError::MisalignedReference { offset: 1 }
         ))
@@ -157,7 +155,7 @@ fn inline_roots_reject_misaligned_and_variable_object_scans() {
         },
     );
     assert_eq!(
-        root_scan(&context(), &ty, &structs, &enums, 0),
+        native_scan(&context(), &ty, &structs, &enums, 0),
         Err(StorageLoweringError::InvalidRepresentation(
             "a safepoint inline value cannot contain a variable object scan"
         ))
@@ -186,7 +184,7 @@ fn recursive_value_roots_return_cycle_error() {
         lir::StructFieldOrder::default(),
     );
     assert_eq!(
-        root_scan(
+        native_scan(
             &context(),
             &lir::LirType::Struct(id.definition()),
             &structs,

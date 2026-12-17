@@ -267,7 +267,8 @@ fn boundary(kind: Boundary) -> Module {
                             8,
                             8,
                             RefScan::References(vec![0]),
-                        ),
+                        )
+                        .into_bytes(),
                     },
                 ]);
             }

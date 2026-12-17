@@ -59,10 +59,10 @@ fn materialization_rejects_physical_abi_drift() {
     let selected = selected(cone("provider"), CallingConvention::Cdecl);
     assert!(matches!(
         selected.materialize(AbiStorageSignature {
-            arguments: vec![crate::AbiStorage::NonZero(
-                crate::AbiValue::new(
+            arguments: vec![crate::StorageLayout::NonZero(
+                crate::NativeValue::new(
                     crate::LirType::I64,
-                    crate::AbiNonZeroLayout::new(8, 8).unwrap(),
+                    crate::NonZeroLayout::new(8, 8).unwrap(),
                     crate::RefScan::None,
                 )
                 .unwrap()

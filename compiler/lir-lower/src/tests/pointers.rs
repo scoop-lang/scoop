@@ -110,17 +110,13 @@ fn nonzero_raw_storage_keeps_its_complete_layout_and_stride() {
                 pointee.storage_type().clone(),
                 pointee.layout().size().get(),
                 pointee.layout().alignment().get(),
-                pointee.scan().clone(),
             )),
             _ => None,
         })
         .collect();
     assert_eq!(
         values,
-        vec![
-            (lir::LirType::I32, 4, 4, lir::RefScan::None),
-            (lir::LirType::I64, 8, 8, lir::RefScan::None),
-        ]
+        vec![(lir::LirType::I32, 4, 4), (lir::LirType::I64, 8, 8),]
     );
 }
 

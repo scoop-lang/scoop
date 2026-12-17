@@ -122,9 +122,9 @@ fn semantic_module(
         gc_effect: GcEffect::Managed,
         signature: ScoopAbiSignature::new(
             vec![crate::AbiArgument::Direct(
-                crate::AbiValue::new(
+                crate::NativeValue::new(
                     crate::LirType::Aggregate(vec![crate::MANAGED_PTR; 2]),
-                    crate::AbiNonZeroLayout::new(16, 8).unwrap(),
+                    crate::NonZeroLayout::new(16, 8).unwrap(),
                     crate::RefScan::References(vec![0, 8]),
                 )
                 .unwrap()

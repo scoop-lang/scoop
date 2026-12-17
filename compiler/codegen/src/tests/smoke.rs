@@ -374,7 +374,8 @@ fn raw_load_rejects_machine_scalar_result() {
                 8,
                 8,
                 RefScan::None,
-            ),
+            )
+            .into_bytes(),
         },
     ]);
 
@@ -407,7 +408,8 @@ fn raw_store_rejects_machine_scalar_value() {
                 8,
                 8,
                 RefScan::None,
-            ),
+            )
+            .into_bytes(),
         },
     ]);
 

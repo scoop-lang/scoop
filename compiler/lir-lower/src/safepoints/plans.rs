@@ -125,7 +125,7 @@ pub(super) fn annotate_root_plans(
                     let mut allocation_live = live.clone();
                     for element in elements {
                         if let Some(value) = LiveValue::from_value(*element)
-                            && root_scan(
+                            && native_scan(
                                 context,
                                 live_value_ty(value, function)?,
                                 structs,
@@ -246,7 +246,7 @@ pub(super) fn annotate_root_plans(
                         let mut borrowed_live = live.clone();
                         for argument in site.call.args() {
                             if let Some(value) = LiveValue::from_value(argument.logical_value())
-                                && root_scan(
+                                && native_scan(
                                     context,
                                     live_value_ty(value, function)?,
                                     structs,

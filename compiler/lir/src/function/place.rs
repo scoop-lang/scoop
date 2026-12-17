@@ -1,14 +1,17 @@
-use super::{AbiValue, AbiZst, LirType};
+use super::{LirType, NativeValue, ZeroSizedValue};
 
 /// A logical value whose exact identity survives payload elision.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LogicalZstValue {
     exact: scoop_identity::PersistentExactTypeId,
-    representation: AbiZst,
+    representation: ZeroSizedValue,
 }
 
 impl LogicalZstValue {
-    pub const fn new(exact: scoop_identity::PersistentExactTypeId, representation: AbiZst) -> Self {
+    pub const fn new(
+        exact: scoop_identity::PersistentExactTypeId,
+        representation: ZeroSizedValue,
+    ) -> Self {
         Self {
             exact,
             representation,
@@ -19,7 +22,7 @@ impl LogicalZstValue {
         self.exact
     }
 
-    pub const fn representation(&self) -> &AbiZst {
+    pub const fn representation(&self) -> &ZeroSizedValue {
         &self.representation
     }
 }
@@ -37,9 +40,9 @@ pub enum LocalPlaceLifetime {
 pub enum LocalStorage {
     LogicalZst(LogicalZstValue),
     AddressableZst(LogicalZstValue),
-    NonZero(AbiValue),
+    NonZero(NativeValue),
     /// A typed binding to the caller-provided sret address. It owns no frame storage.
-    IncomingResult(AbiValue),
+    IncomingResult(NativeValue),
 }
 
 impl LocalStorage {
@@ -52,7 +55,7 @@ impl LocalStorage {
         }
     }
 
-    pub const fn value(&self) -> Option<&AbiValue> {
+    pub const fn value(&self) -> Option<&NativeValue> {
         match self {
             Self::NonZero(value) | Self::IncomingResult(value) => Some(value),
             Self::LogicalZst(_) | Self::AddressableZst(_) => None,

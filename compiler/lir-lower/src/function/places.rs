@@ -8,9 +8,8 @@ pub(super) fn source_local(
     structs: &lir::StructDefs,
     enums: &lir::EnumDefs,
 ) -> StorageResult<lir::Local> {
-    let storage = match abi::classify_storage(context, lir_type(module, &local.ty), structs, enums)?
-    {
-        abi::ValueStorage::ZeroSized(representation) => {
+    let storage = match storage::native(context, lir_type(module, &local.ty), structs, enums)? {
+        lir::StorageLayout::ZeroSized(representation) => {
             let value = lir::LogicalZstValue::new(
                 exact_type_record(module, &local.ty).id(),
                 representation,
@@ -21,7 +20,7 @@ pub(super) fn source_local(
                 lir::LocalStorage::LogicalZst(value)
             }
         }
-        abi::ValueStorage::NonZero(value) => lir::LocalStorage::NonZero(value),
+        lir::StorageLayout::NonZero(value) => lir::LocalStorage::NonZero(value),
     };
     Ok(lir::Local::new(local.name.clone(), storage))
 }

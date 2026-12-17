@@ -1,8 +1,8 @@
 //! Physical outbound C calls, independent of the caller's GC protocol.
 
 use crate::{
-    AbiArgument, AbiDirectParts, AbiDirectValue, AbiReturn, AbiValue, CallingConvention,
-    GeneratedBridgeEntryIdentity, IndirectPassing, ScoopAbiSignature,
+    AbiArgument, AbiDirectParts, AbiDirectValue, AbiReturn, CallingConvention,
+    GeneratedBridgeEntryIdentity, IndirectPassing, NativeValue, ScoopAbiSignature,
 };
 
 #[derive(Debug)]
@@ -25,7 +25,7 @@ pub enum DirectCArgument {
     Scalar(DirectCValue),
     DirectParts(AbiDirectParts),
     Indirect {
-        value: AbiValue,
+        value: NativeValue,
         passing: IndirectPassing,
     },
 }
@@ -35,12 +35,12 @@ pub enum DirectCReturn {
     Void,
     Value(DirectCValue),
     DirectParts(AbiDirectParts),
-    Indirect(AbiValue),
+    Indirect(NativeValue),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DirectCValue {
-    pub storage: AbiValue,
+    pub storage: NativeValue,
     pub extension: CIntegerExtension,
 }
 
@@ -62,7 +62,7 @@ impl DirectCArgument {
         }
     }
 
-    pub fn value(&self) -> &AbiValue {
+    pub fn value(&self) -> &NativeValue {
         match self {
             Self::Scalar(value) => &value.storage,
             Self::DirectParts(parts) => parts.value(),

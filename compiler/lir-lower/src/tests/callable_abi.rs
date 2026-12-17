@@ -112,9 +112,9 @@ fn both_publication_roles_reject_physical_gc_and_argument_drift() {
             } else {
                 function.signature = lir::ScoopAbiSignature::new(
                     vec![lir::AbiArgument::ElidedZst(
-                        lir::AbiZst::new(
+                        lir::ZeroSizedValue::new(
                             lir::LirType::Aggregate(Vec::new()),
-                            lir::AbiZeroSizedLayout::new(1).unwrap(),
+                            lir::ZeroSizedLayout::new(1).unwrap(),
                         )
                         .unwrap(),
                     )],

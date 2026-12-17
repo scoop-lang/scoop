@@ -87,6 +87,14 @@ impl LoweringContext {
         )
     }
 
+    pub(crate) fn interface_layout(self) -> (u64, u64) {
+        let (_, layout) = self.aggregate_layout([
+            self.pointer_layout(lir::PointerKind::Managed),
+            self.pointer_layout(lir::PointerKind::Metadata),
+        ]);
+        (layout.size, layout.align)
+    }
+
     /// Runtime object header `{ metadata-ptr td, i64 gc-word }`.
     pub(crate) fn object_header_layout(self) -> PhysicalLayout {
         self.aggregate_layout([

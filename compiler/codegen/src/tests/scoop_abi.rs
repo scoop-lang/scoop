@@ -8,7 +8,7 @@ fn aggregate_type() -> LirType {
     LirType::Aggregate(vec![LirType::I64, LirType::I64, LirType::I64])
 }
 
-fn aggregate_value() -> scoop_lir::AbiValue {
+fn aggregate_value() -> scoop_lir::NativeValue {
     abi_value_with_layout(aggregate_type(), 24, 8, RefScan::None)
 }
 
@@ -340,7 +340,7 @@ fn managed_aggregate_type() -> LirType {
     LirType::Aggregate(vec![MANAGED_PTR, LirType::I64, LirType::I64])
 }
 
-fn managed_aggregate_value() -> scoop_lir::AbiValue {
+fn managed_aggregate_value() -> scoop_lir::NativeValue {
     abi_value_with_layout(
         managed_aggregate_type(),
         24,

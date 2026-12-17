@@ -177,7 +177,7 @@ impl CanonicalCAbiBuilder<'_> {
                     ));
                 }
                 let storage = self.storage(&source.ty)?;
-                let (size, alignment) = safepoints::lir_size_align(
+                let (size, alignment) = storage::lir_size_align(
                     &context,
                     &physical.ty.storage_type(),
                     self.structs,

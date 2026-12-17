@@ -52,14 +52,14 @@ impl VoidCallSignature {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ElidedZstCallSignature {
     arguments: Vec<AbiArgument>,
-    result: AbiZst,
+    result: ZeroSizedValue,
     calling_convention: CallingConvention,
 }
 
 impl ElidedZstCallSignature {
     pub const fn new(
         arguments: Vec<AbiArgument>,
-        result: AbiZst,
+        result: ZeroSizedValue,
         calling_convention: CallingConvention,
     ) -> Self {
         Self {
@@ -73,7 +73,7 @@ impl ElidedZstCallSignature {
         &self.arguments
     }
 
-    pub const fn result(&self) -> &AbiZst {
+    pub const fn result(&self) -> &ZeroSizedValue {
         &self.result
     }
 
@@ -127,7 +127,7 @@ pub enum IndirectResultConvention {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndirectResultCallSignature {
     arguments: Vec<AbiArgument>,
-    result: AbiValue,
+    result: NativeValue,
     convention: IndirectResultConvention,
     calling_convention: CallingConvention,
 }
@@ -135,7 +135,7 @@ pub struct IndirectResultCallSignature {
 impl IndirectResultCallSignature {
     pub const fn sret(
         arguments: Vec<AbiArgument>,
-        result: AbiValue,
+        result: NativeValue,
         calling_convention: CallingConvention,
     ) -> Self {
         Self {
@@ -148,7 +148,7 @@ impl IndirectResultCallSignature {
 
     pub const fn c_storage_pointer(
         arguments: Vec<AbiArgument>,
-        result: AbiValue,
+        result: NativeValue,
         calling_convention: CallingConvention,
     ) -> Self {
         Self {
@@ -163,7 +163,7 @@ impl IndirectResultCallSignature {
         &self.arguments
     }
 
-    pub const fn result(&self) -> &AbiValue {
+    pub const fn result(&self) -> &NativeValue {
         &self.result
     }
 

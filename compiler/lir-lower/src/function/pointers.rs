@@ -85,10 +85,10 @@ impl FunctionLowerer<'_> {
                     pointer
                 };
                 match self.pointer_storage(pointee)? {
-                    abi::ValueStorage::ZeroSized(representation) => {
+                    lir::StorageLayout::ZeroSized(representation) => {
                         self.logical_zst_value(pointee, representation)
                     }
-                    abi::ValueStorage::NonZero(pointee) => {
+                    lir::StorageLayout::NonZero(pointee) => {
                         let out = self.new_temp(pointee.storage_type().clone());
                         self.push(lir::Instruction::RawLoad {
                             out,
@@ -128,8 +128,8 @@ impl FunctionLowerer<'_> {
                 };
                 let value = self.lower_expr(value)?;
                 match self.pointer_storage(pointee)? {
-                    abi::ValueStorage::ZeroSized(_) => self.unit_value(),
-                    abi::ValueStorage::NonZero(pointee) => {
+                    lir::StorageLayout::ZeroSized(_) => self.unit_value(),
+                    lir::StorageLayout::NonZero(pointee) => {
                         self.push(lir::Instruction::RawStore {
                             pointer,
                             value,

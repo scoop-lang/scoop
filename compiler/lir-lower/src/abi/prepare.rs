@@ -39,26 +39,28 @@ impl<'a> SignatureBuilder<'a> {
             return Ok(id);
         }
         use lir::AbiPlanningValue as Input;
-        let value = match classify_storage(self.context, ty.clone(), self.structs, self.enums)? {
-            ValueStorage::ZeroSized(value) => Input::ZeroSized(value),
-            ValueStorage::NonZero(value) => match lir::scoop_abi_value_shape(self.enums, &ty)? {
-                lir::ScoopAbiValueShape::Scalar => Input::Scalar {
-                    value,
-                    carrier: scalar_carrier(&ty, self.enums)
-                        .expect("scalar storage has its primitive carrier"),
-                },
-                lir::ScoopAbiValueShape::Interface => Input::Interface(value),
-                lir::ScoopAbiValueShape::Aggregate if value.scan() != &lir::RefScan::None => {
-                    Input::ScannedAggregate(value)
+        let value = match storage::native(self.context, ty.clone(), self.structs, self.enums)? {
+            lir::StorageLayout::ZeroSized(value) => Input::ZeroSized(value),
+            lir::StorageLayout::NonZero(value) => {
+                match lir::scoop_abi_value_shape(self.enums, &ty)? {
+                    lir::ScoopAbiValueShape::Scalar => Input::Scalar {
+                        value,
+                        carrier: scalar_carrier(&ty, self.enums)
+                            .expect("scalar storage has its primitive carrier"),
+                    },
+                    lir::ScoopAbiValueShape::Interface => Input::Interface(value),
+                    lir::ScoopAbiValueShape::Aggregate if value.scan() != &lir::RefScan::None => {
+                        Input::ScannedAggregate(value)
+                    }
+                    lir::ScoopAbiValueShape::Aggregate if matches!(ty, lir::LirType::Enum(_)) => {
+                        Input::IntegerStorage(value)
+                    }
+                    lir::ScoopAbiValueShape::Aggregate => Input::Aggregate {
+                        value,
+                        fields: self.aggregate_fields(&ty)?,
+                    },
                 }
-                lir::ScoopAbiValueShape::Aggregate if matches!(ty, lir::LirType::Enum(_)) => {
-                    Input::IntegerStorage(value)
-                }
-                lir::ScoopAbiValueShape::Aggregate => Input::Aggregate {
-                    value,
-                    fields: self.aggregate_fields(&ty)?,
-                },
-            },
+            }
         };
         let id = self.input.values.alloc(value);
         self.values.insert(ty, id);

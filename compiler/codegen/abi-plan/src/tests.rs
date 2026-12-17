@@ -1,8 +1,8 @@
 use super::*;
 use lir::*;
 
-fn storage(ty: LirType, size: u64) -> AbiValue {
-    AbiValue::new(ty, AbiNonZeroLayout::new(size, 8).unwrap(), RefScan::None).unwrap()
+fn storage(ty: LirType, size: u64) -> NativeValue {
+    NativeValue::new(ty, NonZeroLayout::new(size, 8).unwrap(), RefScan::None).unwrap()
 }
 
 fn input(target: LirTargetProfile) -> AbiPlanningInput {
@@ -93,16 +93,12 @@ fn whole_signature_accounts_for_sret_and_keeps_spilled_sse_registers_available()
 fn batch_requests_preserve_zst_and_scanned_storage_without_leaf_classification() {
     let mut input = input(scoop_target_data::DARWIN_AARCH64);
     let empty = input.values.alloc(AbiPlanningValue::ZeroSized(
-        AbiZst::new(
-            LirType::Aggregate(vec![]),
-            AbiZeroSizedLayout::new(1).unwrap(),
-        )
-        .unwrap(),
+        ZeroSizedValue::new(LirType::Aggregate(vec![]), ZeroSizedLayout::new(1).unwrap()).unwrap(),
     ));
     let scanned = input.values.alloc(AbiPlanningValue::ScannedAggregate(
-        AbiValue::new(
+        NativeValue::new(
             LirType::Aggregate(vec![MANAGED_PTR, LirType::I64]),
-            AbiNonZeroLayout::new(16, 8).unwrap(),
+            NonZeroLayout::new(16, 8).unwrap(),
             RefScan::References(vec![0]),
         )
         .unwrap(),
@@ -141,9 +137,9 @@ fn canonical_unknown_target_cannot_fall_back_to_a_procedure_abi() {
 #[test]
 fn win64_interface_result_is_scanned_sret_and_arguments_remain_two_pointers() {
     let mut input = input(scoop_target_data::DARWIN_AARCH64);
-    let value = AbiValue::new(
+    let value = NativeValue::new(
         LirType::Interface,
-        AbiNonZeroLayout::new(16, 8).unwrap(),
+        NonZeroLayout::new(16, 8).unwrap(),
         RefScan::References(vec![0]),
     )
     .unwrap();
@@ -321,11 +317,11 @@ fn both_request_arenas_are_classified_in_order_and_failure_stops_planning() {
         |request| {
             visited.push(request.arguments.len());
             if request.arguments.is_empty() {
-                return Err(AbiValueError::InvalidCoercion);
+                return Err(ValueBindingError::InvalidCoercion);
             }
             c::classify(&input, request, abi)
         },
     );
-    assert!(matches!(result, Err(AbiValueError::InvalidCoercion)));
+    assert!(matches!(result, Err(ValueBindingError::InvalidCoercion)));
     assert_eq!(visited, [2, 0]);
 }

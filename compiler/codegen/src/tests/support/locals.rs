@@ -28,7 +28,9 @@ pub(in crate::tests) fn test_local_with_types(
     Local::new(name, storage)
 }
 
-pub(in crate::tests) fn unit_zst(representation: scoop_lir::AbiZst) -> scoop_lir::LogicalZstValue {
+pub(in crate::tests) fn unit_zst(
+    representation: scoop_lir::ZeroSizedValue,
+) -> scoop_lir::LogicalZstValue {
     let exact = CborIdentityRecord::from_key(ExactTypeKey::Nominal(
         CoreBuiltinNominal::Unit.identity_record().id(),
     ))
@@ -38,9 +40,9 @@ pub(in crate::tests) fn unit_zst(representation: scoop_lir::AbiZst) -> scoop_lir
 }
 
 pub(in crate::tests) fn test_zst_place(name: &str) -> Local {
-    let representation = scoop_lir::AbiZst::new(
+    let representation = scoop_lir::ZeroSizedValue::new(
         LirType::Aggregate(Vec::new()),
-        scoop_lir::AbiZeroSizedLayout::new(1).unwrap(),
+        scoop_lir::ZeroSizedLayout::new(1).unwrap(),
     )
     .unwrap();
     Local::new(

@@ -1013,11 +1013,11 @@ fn profile_layout_drives_aggregate_root_scan_offsets() {
     let (offsets, expected) = context.aggregate_layout([bool_layout, pointer_layout]);
 
     assert_eq!(
-        safepoints::lir_size_align(&context, &ty, &structs, &enums).unwrap(),
+        storage::lir_size_align(&context, &ty, &structs, &enums).unwrap(),
         (expected.size, expected.align)
     );
     assert_eq!(
-        safepoints::root_scan(&context, &ty, &structs, &enums, 0).unwrap(),
+        storage::native_scan(&context, &ty, &structs, &enums, 0).unwrap(),
         lir::RefScan::References(vec![offsets[1]])
     );
 }

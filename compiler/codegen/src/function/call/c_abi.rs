@@ -96,7 +96,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
     fn c_storage_attributes(
         &self,
         index: u32,
-        value: &scoop_lir::AbiValue,
+        value: &scoop_lir::NativeValue,
         kind: Option<&str>,
         alignment: u64,
         apply: &mut impl FnMut(AttributeLoc, Attribute),

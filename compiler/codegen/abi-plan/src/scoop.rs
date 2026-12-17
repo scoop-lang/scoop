@@ -5,7 +5,7 @@ fn value(
     id: lir::AbiPlanningValueId,
     position: lir::AbiValuePosition,
     abi: ProcedureAbi,
-) -> Result<lir::AbiArgument, lir::AbiValueError> {
+) -> Result<lir::AbiArgument, lir::ValueBindingError> {
     use lir::{AbiArgument as A, AbiDirectParts, AbiDirectValue, AbiPlanningValue as V};
     Ok(match &input.values[id] {
         V::ZeroSized(value) => A::ElidedZst(value.clone()),
@@ -47,7 +47,7 @@ pub(super) fn classify(
     input: &lir::AbiPlanningInput,
     request: &lir::ScoopAbiRequest,
     abi: ProcedureAbi,
-) -> Result<lir::ScoopAbiSignature, lir::AbiValueError> {
+) -> Result<lir::ScoopAbiSignature, lir::ValueBindingError> {
     let result = match request.result {
         lir::LogicalAbiResult::Void => lir::AbiReturn::UnitVoid,
         lir::LogicalAbiResult::Value(id) => {

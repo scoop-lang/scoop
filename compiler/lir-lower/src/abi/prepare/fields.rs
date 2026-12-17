@@ -54,7 +54,7 @@ impl SignatureBuilder<'_> {
                     .iter()
                     .map(|ty| {
                         let (size, alignment) =
-                            safepoints::lir_size_align(self.context, ty, self.structs, self.enums)?;
+                            storage::lir_size_align(self.context, ty, self.structs, self.enums)?;
                         let placement = cursor.push(lir::StorageGeometryV1::new(
                             self.context.target_profile(),
                             size,

@@ -11,7 +11,7 @@ use la_arena::{Arena, Idx};
 use scoop_lir as lir;
 
 use super::function::{LoweredFunction, MappedLoopHeaderPollTarget};
-use super::metadata::{repr_shape, sequence};
+use super::storage::{lir_size_align, native_scan};
 use super::{LoweringContext, StorageLoweringError, StorageResult};
 
 mod cfg;
@@ -19,21 +19,19 @@ mod constants;
 mod direct_calls;
 
 mod identity;
-mod layout;
 mod leaf;
 mod plans;
 mod release;
 mod roots;
-mod scans;
 pub(crate) use release::validate as validate_release_bodies;
 
 #[cfg(test)]
-mod tests;
+#[path = "tests/dataflow.rs"]
+mod dataflow_tests;
 
 use cfg::*;
 use constants::fold_constant_branches;
 use identity::*;
-pub(crate) use layout::lir_size_align;
 use lir::dataflow::{
     ValueSlot as LiveValue, call_def, terminator_def, visit_instruction_defs,
     visit_instruction_uses, visit_terminator_uses,
@@ -43,7 +41,6 @@ use roots::{
     caller_roots, exceptional_root_set, include_managed_operands, live_value_ty,
     managed_call_live_set, statepoint_live_set,
 };
-pub(crate) use scans::root_scan;
 
 #[derive(Debug, Default)]
 pub(super) struct PendingSafepointSites {

@@ -52,7 +52,7 @@ pub(super) fn lower_globals(
             mir::GlobalStorage::Managed { initial_state } => {
                 let lir_id = globals.alloc(lir::Global {
                     address_kind: lir::PointerKind::Raw,
-                    scan: safepoints::root_scan(
+                    scan: storage::native_scan(
                         context,
                         &lir_type(module, &global.ty),
                         structs,

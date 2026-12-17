@@ -1,7 +1,7 @@
 use super::*;
 
 /// Build an inline scan before translating it to the caller's storage base.
-pub(crate) fn root_scan(
+pub(crate) fn native_scan(
     context: &LoweringContext,
     ty: &lir::LirType,
     structs: &lir::StructDefs,
@@ -19,7 +19,19 @@ fn scan_value(
     base: u64,
     visiting: &mut HashSet<lir::StructDefId>,
 ) -> StorageResult<lir::RefScan> {
-    let (size, alignment) = lir_size_align(context, ty, structs, enums)?;
+    let extent = lir_size_align(context, ty, structs, enums)?;
+    scan_at(context, ty, structs, enums, extent, base, visiting)
+}
+
+pub(super) fn scan_at(
+    context: &LoweringContext,
+    ty: &lir::LirType,
+    structs: &lir::StructDefs,
+    enums: &lir::EnumDefs,
+    (size, alignment): (u64, u64),
+    base: u64,
+    visiting: &mut HashSet<lir::StructDefId>,
+) -> StorageResult<lir::RefScan> {
     let scan = match ty {
         lir::LirType::Interface | lir::LirType::Ptr(lir::PointerKind::Managed) => {
             lir::RefScan::References(vec![0])
@@ -101,22 +113,4 @@ fn require_inline(scan: &lir::RefScan) -> StorageResult<()> {
             "a safepoint inline value cannot contain a variable object scan",
         )),
     }
-}
-
-pub(super) fn flatten_scan(scan: &lir::RefScan, offsets: &mut Vec<u64>) -> StorageResult<()> {
-    match scan {
-        lir::RefScan::None => {}
-        lir::RefScan::References(references) => offsets.extend(references),
-        lir::RefScan::Sequence(parts) => {
-            for part in parts {
-                flatten_scan(part, offsets)?;
-            }
-        }
-        lir::RefScan::Array { .. } => {
-            return Err(StorageLoweringError::InvalidRepresentation(
-                "a statepoint leaf set cannot contain a variable object scan",
-            ));
-        }
-    }
-    Ok(())
 }

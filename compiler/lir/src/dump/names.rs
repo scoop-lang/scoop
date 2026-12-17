@@ -27,7 +27,7 @@ pub(super) fn value_name(value: Value) -> String {
     }
 }
 
-fn abi_value_name(value: &AbiValue) -> String {
+fn abi_value_name(value: &NativeValue) -> String {
     format!(
         "{} size={} align={} scan={}",
         value.storage_type().dump(),
@@ -37,7 +37,7 @@ fn abi_value_name(value: &AbiValue) -> String {
     )
 }
 
-fn abi_zst_name(value: &AbiZst) -> String {
+fn abi_zst_name(value: &ZeroSizedValue) -> String {
     format!(
         "{} size=0 align={}",
         value.storage_type().dump(),

@@ -1,4 +1,5 @@
 use super::*;
+use std::num::NonZeroU64;
 
 /// Origin and passing convention of one physical Scoop ABI parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +35,7 @@ impl AbiPhysicalParameterOrigin {
 pub struct AbiPhysicalParameter<'a> {
     index: usize,
     origin: AbiPhysicalParameterOrigin,
-    value: &'a AbiValue,
+    value: &'a NativeValue,
 }
 
 impl<'a> AbiPhysicalParameter<'a> {
@@ -46,7 +47,7 @@ impl<'a> AbiPhysicalParameter<'a> {
         self.origin
     }
 
-    pub const fn value(self) -> &'a AbiValue {
+    pub const fn value(self) -> &'a NativeValue {
         self.value
     }
 }

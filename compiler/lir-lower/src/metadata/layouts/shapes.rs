@@ -152,7 +152,7 @@ pub(crate) fn size_align(
             )
         }
         mir::Type::Unit => (0, 1),
-        mir::Type::Interface(_) => (16, 8),
+        mir::Type::Interface(_) => context.interface_layout(),
         mir::Type::Integer(kind) => {
             let layout = context.integer_layout(integer_kind(*kind));
             (layout.size, layout.align)

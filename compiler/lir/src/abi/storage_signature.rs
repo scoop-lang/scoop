@@ -5,25 +5,19 @@ use scoop_identity::{
 };
 
 use crate::{
-    AbiArgument, AbiDirectParts, AbiDirectValue, AbiReturn, AbiValue, AbiZst, CallingConvention,
-    ExternalCallableBuildError as Error, ScoopAbiSignature,
+    AbiArgument, AbiDirectParts, AbiDirectValue, AbiReturn, CallingConvention,
+    ExternalCallableBuildError as Error, NativeValue, ScoopAbiSignature, StorageLayout,
 };
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum AbiStorage {
-    ZeroSized(AbiZst),
-    NonZero(AbiValue),
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AbiStorageReturn {
     UnitVoid,
-    Value(AbiStorage),
+    Value(StorageLayout<NativeValue>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AbiStorageSignature {
-    pub arguments: Vec<AbiStorage>,
+    pub arguments: Vec<StorageLayout<NativeValue>>,
     pub result: AbiStorageReturn,
 }
 
@@ -55,15 +49,15 @@ impl AbiStorageSignature {
     }
 }
 
-fn bind_argument(expected: Argument, actual: AbiStorage) -> Option<AbiArgument> {
+fn bind_argument(expected: Argument, actual: StorageLayout<NativeValue>) -> Option<AbiArgument> {
     let layout = expected.storage();
     match (expected, actual) {
-        (Argument::ElidedZst(_), AbiStorage::ZeroSized(value))
+        (Argument::ElidedZst(_), StorageLayout::ZeroSized(value))
             if layout.byte_size() == 0 && layout.alignment() == value.layout().alignment() =>
         {
             Some(AbiArgument::ElidedZst(value))
         }
-        (_, AbiStorage::NonZero(value))
+        (_, StorageLayout::NonZero(value))
             if layout.byte_size() == value.layout().size().get()
                 && layout.alignment() == value.layout().alignment() =>
         {
@@ -89,7 +83,7 @@ fn bind_result(expected: Return, actual: AbiStorageReturn) -> Option<AbiReturn> 
         (Return::Direct(storage), AbiStorageReturn::Value(value)) => {
             bind_argument(Argument::Direct(storage), value)?
         }
-        (Return::Indirect(storage), AbiStorageReturn::Value(AbiStorage::NonZero(value)))
+        (Return::Indirect(storage), AbiStorageReturn::Value(StorageLayout::NonZero(value)))
             if storage.byte_size() == value.layout().size().get()
                 && storage.alignment() == value.layout().alignment() =>
         {
