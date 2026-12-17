@@ -32,7 +32,7 @@ fn link_support_is_required_for_both_consumers_and_only_contributes_to_code() {
         crate::FingerprintSinkSet::CODE.union(crate::FingerprintSinkSet::LINK_VALIDATION_ONLY)
     );
     assert!(
-        crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC
+        crate::ArtifactCapabilityProfile::Native
             .descriptor()
             .required_lir()
             .contains(&capability)

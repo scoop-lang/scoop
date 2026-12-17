@@ -42,7 +42,7 @@ fn success(id: [u8; 16]) -> ScoopcResponseEnvelopeV1 {
             scoop_slib::read_artifact_manifest_summary(
                 crate::test_artifacts::manifest_archive(
                     scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-                    scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+                    scoop_slib::ArtifactCapabilityProfile::Native,
                     scoop_slib::ConeRecord::new(
                         scoop_identity::ConeCoordinate::reserved_core(),
                         scoop_slib::ConeKind::Library,

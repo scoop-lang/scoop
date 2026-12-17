@@ -40,7 +40,7 @@ fn manifest(members: &[SlibMember]) -> BootstrapManifest {
         ProducerRecord::new("dev").unwrap(),
         CompatibilityRecord::new(
             selection(),
-            crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+            crate::ArtifactCapabilityProfile::Native,
             crate::test_macos_minimum(),
         )
         .unwrap(),

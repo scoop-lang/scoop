@@ -119,13 +119,7 @@ fn layout_artifact(
             encode(&production).unwrap(),
         ));
     }
-    build_artifact_for_profile(
-        cone(),
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
-        hir,
-        mir,
-        lir,
-    )
+    build_artifact_for_profile(cone(), ArtifactCapabilityProfile::Native, hir, mir, lir)
 }
 
 fn layout_sections(

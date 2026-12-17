@@ -6,7 +6,7 @@ fn source_interface_v97_carries_ir_export_mode_and_byte_array_constants() {
         hir_cross_cone_interface_capability(),
         97,
         MemberPurposeSet::COMPILE,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }
 
@@ -16,7 +16,7 @@ fn type_semantics_v32_describes_gc_leaf_function_pointer_shapes() {
         hir_cross_cone_type_semantics_capability(),
         32,
         MemberPurposeSet::COMPILE,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }
 
@@ -26,7 +26,7 @@ fn mir_type_bridge_v22_encodes_struct_fields_and_layout_policy() {
         mir_cross_cone_type_bridge_capability(),
         22,
         MemberPurposeSet::COMPILE,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }
 
@@ -36,7 +36,7 @@ fn mir_foundation_v12_encodes_value_specializations() {
         mir_identity_foundation_capability(),
         12,
         MemberPurposeSet::COMPILE_AND_LINK,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }
 
@@ -46,7 +46,7 @@ fn lir_layout_abi_v21_encodes_struct_fields_and_layout_policy() {
         lir_cross_cone_layout_abi_capability(),
         21,
         MemberPurposeSet::COMPILE_AND_LINK,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }
 
@@ -56,7 +56,7 @@ fn lir_param_free_v3_retains_target_coercions() {
         lir_cross_cone_param_free_bridge_capability(),
         3,
         MemberPurposeSet::COMPILE_AND_LINK,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }
 
@@ -66,7 +66,7 @@ fn compiler_protocol_v23_requires_root_coroutine_handshakes() {
         hir_core_bootstrap_interface_capability(),
         23,
         MemberPurposeSet::COMPILE,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }
 
@@ -119,7 +119,7 @@ fn hir_foundation_v11_encodes_gc_leaf_function_pointer_identity() {
         hir_identity_foundation_capability(),
         11,
         MemberPurposeSet::COMPILE_AND_LINK,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }
 
@@ -129,6 +129,6 @@ fn lir_foundation_v17_encodes_value_specializations() {
         lir_identity_foundation_capability(),
         17,
         MemberPurposeSet::COMPILE_AND_LINK,
-        &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
+        &[ArtifactCapabilityProfile::Native],
     );
 }

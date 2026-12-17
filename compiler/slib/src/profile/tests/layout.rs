@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn generic_profile_has_a_fixed_descriptor_and_fingerprint() {
-    let profile = ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
+    let profile = ArtifactCapabilityProfile::Native;
     let descriptor = profile.descriptor();
     assert_eq!(
         hex(&encode(&descriptor).unwrap()),
@@ -65,7 +65,7 @@ fn layout_sections_have_distinct_semantic_and_physical_purposes() {
 
 #[test]
 fn each_layout_capability_is_required_before_payload_validation() {
-    let profile = ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
+    let profile = ArtifactCapabilityProfile::Native;
     let descriptor = profile.descriptor();
     for (location, inventory) in [
         (crate::MetadataLocation::Hir, descriptor.required_hir()),
@@ -96,7 +96,7 @@ fn each_layout_capability_is_required_before_payload_validation() {
 
 #[test]
 fn generic_profile_rejects_legacy_strong_production_even_when_optional() {
-    let descriptor = ArtifactCapabilityProfile::CROSS_CONE_GENERIC.descriptor();
+    let descriptor = ArtifactCapabilityProfile::Native.descriptor();
     for version in [13, 14, 15, 16, 17, 18, 19] {
         let legacy = CapabilityId::new("org.scoop-lang.lir", "strong-production", version).unwrap();
         for view in [ArtifactProfileView::Compile, ArtifactProfileView::Link] {

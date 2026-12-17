@@ -90,3 +90,7 @@ pub fn lir_link_identity_closure_capability() -> CapabilityId {
 pub(super) fn known_capability(namespace: &str, name: &str) -> CapabilityId {
     CapabilityId::new(namespace, name, 1).expect("built-in capability id is valid")
 }
+
+pub fn lir_wasm_gc_capability() -> CapabilityId {
+    CapabilityId::new("org.scoop-lang.lir", "wasm-gc", 1).expect("canonical Wasm GC layout id")
+}

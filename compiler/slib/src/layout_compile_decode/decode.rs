@@ -22,10 +22,8 @@ impl<'input> ValidatedGraphArtifact<'input> {
         DecodedCrossConeLayoutCompileSections<'input>,
         CrossConeLayoutCompileSectionDecodeError,
     > {
-        let metadata = decode_compile_metadata_envelopes(
-            &mut self,
-            ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
-        )?;
+        let metadata =
+            decode_compile_metadata_envelopes(&mut self, ArtifactCapabilityProfile::Native)?;
 
         let hir_foundation = decode_compile_section(
             &metadata,

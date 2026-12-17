@@ -215,13 +215,7 @@ pub(crate) fn layout_artifact(omitted: Option<scoop_identity::CapabilityId>) -> 
     if let Some(capability) = omitted {
         hir.retain(|section| section.capability() != &capability);
     }
-    build_artifact_for_profile(
-        cone(),
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
-        hir,
-        mir,
-        lir,
-    )
+    build_artifact_for_profile(cone(), ArtifactCapabilityProfile::Native, hir, mir, lir)
 }
 
 fn layout_artifact_with_hir_type_payload(hir_type_semantics: Vec<u8>) -> Vec<u8> {
@@ -230,13 +224,7 @@ fn layout_artifact_with_hir_type_payload(hir_type_semantics: Vec<u8>) -> Vec<u8>
         &[scoop_identity::ConeIdentity::CORE],
         hir_type_semantics,
     );
-    build_artifact_for_profile(
-        cone(),
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
-        hir,
-        mir,
-        lir,
-    )
+    build_artifact_for_profile(cone(), ArtifactCapabilityProfile::Native, hir, mir, lir)
 }
 
 pub(crate) fn layout_artifact_for(
@@ -250,7 +238,7 @@ pub(crate) fn layout_artifact_for(
     let (hir, mir, lir) = layout_sections(&cone, &identities, empty_type_semantics());
     crate::strong_compile_decode::tests::build_artifact_for_profile_with_dependencies(
         cone,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         dependencies,
         hir,
         mir,

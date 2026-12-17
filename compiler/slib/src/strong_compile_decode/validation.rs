@@ -26,7 +26,7 @@ pub(crate) fn validate_cross_cone_profile_foundations(
     let mir = mir.into_canonical();
     let lir = ConeLirFoundation::from_validated(lir);
     if graph.envelope.manifest().compatibility().artifact_profile()
-        != &crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC.id()
+        != &crate::ArtifactCapabilityProfile::Native.id()
     {
         hir.require_strong()
             .map_err(StrongProfileFoundationError::HirOdr)?;

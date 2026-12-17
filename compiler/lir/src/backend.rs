@@ -126,6 +126,11 @@ impl MachineFrameRecoveryV1 {
 pub struct BackendProfileFingerprint([u8; 32]);
 
 impl BackendProfileFingerprint {
+    pub fn from_wasm() -> Result<Self, HashError> {
+        domain_separated_cbor_hash(BACKEND_PROFILE_DOMAIN, &crate::wasm::backend_id())
+            .map(|digest| Self(*digest.as_array()))
+    }
+
     pub fn from_profile(profile: BackendProfile) -> Result<Self, HashError> {
         let input = BackendProfileFingerprintInput {
             id: profile.wire_id(),

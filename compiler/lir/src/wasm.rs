@@ -7,7 +7,7 @@ use crate::{ByteValue, ModuleData, TargetDataLayout, TempId, Value};
 
 /// Linear addresses and static function indices have separate domains.
 /// A heap reference belongs to neither of them.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct GcTarget {
     pub id: TargetProfileId,
     pub canonical: &'static str,
@@ -181,4 +181,11 @@ pub fn components(ty: &crate::LirType) -> Result<Vec<Component>, &'static str> {
     let mut result = Vec::new();
     append(ty, &mut result)?;
     Ok(result)
+}
+
+/// The member encoding is independent of the engine runtime ABI.
+pub fn backend_id() -> scoop_identity::BackendProfileWireId {
+    let id =
+        scoop_identity::BackendProfileId::new("wasm-gc", 1).expect("canonical backend profile");
+    scoop_identity::BackendProfileWireId::new(id)
 }

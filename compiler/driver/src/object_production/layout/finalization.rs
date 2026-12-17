@@ -52,7 +52,7 @@ impl PreparedLayoutObjects {
         let registrations = registrations::finalize(self, undefined)?;
         let compatibility = slib::CompatibilityRecord::new(
             self.target_selection,
-            ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+            ArtifactCapabilityProfile::Native,
             self.apple_minimum_os,
         )
         .map_err(BuiltinObjectProductionError::Compatibility)?;

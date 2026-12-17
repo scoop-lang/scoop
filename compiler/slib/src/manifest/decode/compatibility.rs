@@ -5,7 +5,7 @@ use scoop_identity::{
     CapabilityIdError, CapabilityRefinementError, DecodedCapabilityId, ManglingSchemaIdentity,
     TargetProfileWireId,
 };
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_wire::{Decoder, Digest256, Encoder, HashError, WireDecode, WireEncode, WireError};
 
 use crate::{ArtifactCapabilityProfile, CompatibilityRecord};
@@ -32,11 +32,22 @@ pub(super) struct DecodedCompatibilityRecord {
 impl DecodedCompatibilityRecord {
     pub(super) fn validate(
         self,
-        selection: ValidatedLirTargetSelection,
+        selection: impl Into<CompilationTarget>,
     ) -> Result<CompatibilityRecord, CompatibilityValidationError> {
-        let target = scoop_target_data::definition(selection.target().id())
-            .filter(|target| target.selection == selection)
-            .ok_or(CompatibilityValidationError::UnsupportedSelection)?;
+        let selection = selection.into();
+        let is_apple = match selection {
+            CompilationTarget::Native(native) => {
+                scoop_target_data::definition(native.target().id())
+                    .filter(|target| target.selection == native)
+                    .ok_or(CompatibilityValidationError::UnsupportedSelection)?
+                    .apple_platform()
+                    .is_some()
+            }
+            CompilationTarget::WasmGc(gc) if gc == scoop_target_data::WASM32_GC => false,
+            CompilationTarget::WasmGc(_) => {
+                return Err(CompatibilityValidationError::UnsupportedSelection);
+            }
+        };
         require_schema(CompatibilitySchemaKind::Identity, self.identity_schema)?;
         require_schema(CompatibilitySchemaKind::Hir, self.hir_schema)?;
         require_schema(CompatibilitySchemaKind::Mir, self.mir_schema)?;
@@ -48,11 +59,9 @@ impl DecodedCompatibilityRecord {
                 .map_err(CompatibilityValidationError::Capability)?,
         )
         .map_err(CompatibilityValidationError::ArtifactProfile)?;
-        let profile = ArtifactCapabilityProfile::from_id(&artifact_profile)
-            .expect("every refined artifact profile is registered");
-
+        let profile = ArtifactCapabilityProfile::for_target(selection);
         let minimum = scoop_lir::DarwinPackedVersionV1::new(self.apple_minimum_os).ok();
-        if target.apple_platform().is_some() != minimum.is_some() {
+        if is_apple != minimum.is_some() {
             return Err(CompatibilityValidationError::DeploymentPlatform);
         }
         let expected = CompatibilityRecord::new(selection, profile, minimum)
@@ -84,6 +93,11 @@ impl DecodedCompatibilityRecord {
                 CompatibilityProfileKind::Backend,
                 backend.capability(),
                 expected.backend_profile().capability(),
+            ),
+            (
+                CompatibilityProfileKind::Artifact,
+                artifact_profile.capability(),
+                expected.artifact_profile().capability(),
             ),
         ] {
             if actual != required {
@@ -247,6 +261,7 @@ impl fmt::Display for CompatibilityFingerprintKind {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompatibilityProfileKind {
+    Artifact,
     Target,
     Backend,
 }
@@ -256,6 +271,7 @@ impl fmt::Display for CompatibilityProfileKind {
         formatter.write_str(match self {
             Self::Target => "target profile",
             Self::Backend => "backend profile",
+            Self::Artifact => "artifact profile",
         })
     }
 }

@@ -81,9 +81,9 @@ impl std::error::Error for SlibWriteError {}
 /// Decoded bootstrap manifest and member ranges for one `.slib` input.
 /// Stored content fingerprints are producer results, not reader checks.
 #[derive(Clone, Debug)]
-pub struct DecodedSlibEnvelope<'input> {
+pub struct DecodedSlibEnvelope<'input, T = ValidatedLirTargetSelection> {
     source: EnvelopeSource<'input>,
-    target_selection: ValidatedLirTargetSelection,
+    target_selection: T,
 }
 
 #[derive(Clone, Debug)]
@@ -98,11 +98,8 @@ enum EnvelopeSource<'input> {
     },
 }
 
-impl<'input> DecodedSlibEnvelope<'input> {
-    pub fn open(
-        input: &'input [u8],
-        selection: ValidatedLirTargetSelection,
-    ) -> Result<Self, SlibReadError> {
+impl<'input, T: Copy + Into<scoop_lir::CompilationTarget>> DecodedSlibEnvelope<'input, T> {
+    pub fn open(input: &'input [u8], selection: T) -> Result<Self, SlibReadError> {
         let archive = ManifestArchive::open(input).map_err(SlibReadError::Container)?;
         let decoded = decode_canonical::<DecodedBootstrapManifest>(archive.manifest())
             .map_err(SlibReadError::CanonicalWire)?;
@@ -121,16 +118,6 @@ impl<'input> DecodedSlibEnvelope<'input> {
         })
     }
 
-    pub fn from_file(file: &'input crate::ArtifactFile) -> Result<Self, SlibReadError> {
-        Ok(Self {
-            source: EnvelopeSource::File {
-                file,
-                directory: file.directory()?,
-            },
-            target_selection: file.target_selection(),
-        })
-    }
-
     pub(crate) fn into_manifest(self) -> BootstrapManifest {
         match self.source {
             EnvelopeSource::Memory { manifest, .. } => *manifest,
@@ -145,7 +132,7 @@ impl<'input> DecodedSlibEnvelope<'input> {
         }
     }
 
-    pub(crate) const fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub(crate) const fn target_selection(&self) -> T {
         self.target_selection
     }
 
@@ -208,3 +195,15 @@ impl std::error::Error for SlibReadError {
 
 #[cfg(test)]
 mod tests;
+
+impl<'input> DecodedSlibEnvelope<'input> {
+    pub fn from_file(file: &'input crate::ArtifactFile) -> Result<Self, SlibReadError> {
+        Ok(Self {
+            source: EnvelopeSource::File {
+                file,
+                directory: file.directory()?,
+            },
+            target_selection: file.target_selection(),
+        })
+    }
+}

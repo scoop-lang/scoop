@@ -1,3 +1,24 @@
+/// All target-specific decisions used by the build and artifact boundaries.
+/// A native selection includes an LLVM machine contract. A Wasm selection
+/// carries the engine feature and linear address contract instead.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum CompilationTarget {
+    Native(ValidatedLirTargetSelection),
+    WasmGc(crate::wasm::GcTarget),
+}
+
+impl From<ValidatedLirTargetSelection> for CompilationTarget {
+    fn from(selection: ValidatedLirTargetSelection) -> Self {
+        Self::Native(selection)
+    }
+}
+
+impl From<crate::wasm::GcTarget> for CompilationTarget {
+    fn from(target: crate::wasm::GcTarget) -> Self {
+        Self::WasmGc(target)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ValidatedLirTargetSelection {
     target: crate::LirTargetProfile,

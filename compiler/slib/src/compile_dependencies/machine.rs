@@ -84,7 +84,7 @@ fn read_machine<'input>(
     direct: &[usize],
 ) -> Result<HirProductionValidatedCrossConeLayoutSections<'input>, Error> {
     let graph = provider.graph.clone();
-    let profile = crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
+    let profile = crate::ArtifactCapabilityProfile::Native;
     let mir_location = crate::MetadataLocation::Mir;
     let lir_location = crate::MetadataLocation::Lir;
     let decode = || -> Result<_, crate::CompileSectionDecodeError> {

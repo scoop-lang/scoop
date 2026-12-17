@@ -13,7 +13,7 @@ pub(super) fn read_hir<'input>(
     direct: &[usize],
     reachable: &[usize],
 ) -> Result<HirDependency<'input>, Error> {
-    let profile = crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
+    let profile = crate::ArtifactCapabilityProfile::Native;
     let location = crate::MetadataLocation::Hir;
     let decode = || -> Result<_, crate::CompileSectionDecodeError> {
         validate_compile_profile(&graph, profile)?;

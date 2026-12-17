@@ -8,7 +8,7 @@ fn manifest_artifact(coordinate: ConeCoordinate, producer: &str) -> Vec<u8> {
     let cone = ConeRecord::new(coordinate, ConeKind::Library, ConeSourceForm::Manifest).unwrap();
     crate::test_artifacts::manifest_archive(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         cone,
         producer,
         Vec::new(),

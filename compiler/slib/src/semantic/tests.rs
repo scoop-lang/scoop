@@ -10,7 +10,7 @@ use crate::{
 fn compatibility() -> CompatibilityRecord {
     CompatibilityRecord::new(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap()

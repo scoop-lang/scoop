@@ -15,7 +15,7 @@ fn write_core(sysroot: &std::path::Path) {
     std::fs::create_dir_all(&directory).unwrap();
     let artifact = crate::test_artifacts::manifest_archive(
         selection,
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(
             ConeCoordinate::reserved_core(),
             ConeKind::Library,
@@ -50,7 +50,7 @@ fn manifest_artifact(coordinate: ConeCoordinate, producer: &str) -> Vec<u8> {
     let cone = ConeRecord::new(coordinate, ConeKind::Library, ConeSourceForm::Manifest).unwrap();
     crate::test_artifacts::manifest_archive(
         crate::test_artifacts::host_target(),
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         cone,
         producer,
         Vec::new(),

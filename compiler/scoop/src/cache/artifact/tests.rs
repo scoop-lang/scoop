@@ -14,7 +14,7 @@ fn write_artifact(path: &Path, producer: &str, modified: std::time::SystemTime) 
     .unwrap();
     let archive = crate::test_artifacts::manifest_archive(
         TARGET,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         cone,
         producer,
         Vec::new(),

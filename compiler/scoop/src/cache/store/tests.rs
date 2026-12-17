@@ -18,7 +18,7 @@ fn fixture() -> (Vec<u8>, CompileBuildRecordV1) {
 fn fixture_named(name: &str) -> (Vec<u8>, CompileBuildRecordV1) {
     let archive = crate::test_artifacts::manifest_archive(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(
             ConeCoordinate::reserved_core(),
             ConeKind::Library,

@@ -4,7 +4,7 @@ use super::*;
 fn odr_directory_uses_lir_and_the_retired_required_manifest_is_rejected() {
     let current = lir_link_identity_closure_capability();
     assert_eq!(current.major_version(), 22);
-    let profile = ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
+    let profile = ArtifactCapabilityProfile::Native;
     let descriptor = profile.descriptor();
     assert!(descriptor.required_manifest().is_empty());
     assert!(descriptor.required_lir().contains(&current));
@@ -25,24 +25,24 @@ fn shared_provider_references_reject_retired_and_cross_profile_versions_in_every
     for (current, profiles, rejected) in [
         (
             lir_identity_foundation_capability(),
-            &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC][..],
+            &[ArtifactCapabilityProfile::Native][..],
             &[1, 2, 3, 4, 5, 6, 7][..],
         ),
         (
             lir_link_identity_closure_capability(),
-            &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC][..],
+            &[ArtifactCapabilityProfile::Native][..],
             &[
                 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
             ][..],
         ),
         (
             lir_cone_production_capability(),
-            &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC][..],
+            &[ArtifactCapabilityProfile::Native][..],
             &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15][..],
         ),
         (
             lir_cross_cone_layout_abi_capability(),
-            &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC][..],
+            &[ArtifactCapabilityProfile::Native][..],
             &[1, 2, 3, 4, 5, 6, 7, 8, 9][..],
         ),
     ] {
@@ -93,7 +93,7 @@ fn generated_entry_formats_require_the_updated_hir_and_mir_sections() {
         assert!(CapabilityContractRegistry::contract(&current).is_some());
         let old = CapabilityId::new(current.namespace(), current.name(), version - 1).unwrap();
         assert!(CapabilityContractRegistry::contract(&old).is_none());
-        let descriptor = ArtifactCapabilityProfile::CROSS_CONE_GENERIC.descriptor();
+        let descriptor = ArtifactCapabilityProfile::Native.descriptor();
         assert!(
             descriptor.required_hir().contains(&current)
                 || descriptor.required_mir().contains(&current)

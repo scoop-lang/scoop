@@ -322,6 +322,7 @@ fn compatibility_diagnostic(error: &CompatibilityValidationError) -> SlibDiagnos
             match kind {
                 crate::CompatibilityProfileKind::Target => 5,
                 crate::CompatibilityProfileKind::Backend => 7,
+                crate::CompatibilityProfileKind::Artifact => 13,
             },
         ),
         CompatibilityValidationError::ArtifactProfile(_) => (DiagnosticCode::E2404, 13),

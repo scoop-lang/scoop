@@ -59,7 +59,7 @@ fn foreign_declarations_require_their_actual_cone_dependency() {
                     ConeSourceForm::SingleFile,
                 )
                 .unwrap(),
-                ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+                ArtifactCapabilityProfile::Native,
                 dependencies,
                 Vec::new(),
                 Vec::new(),

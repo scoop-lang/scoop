@@ -108,7 +108,7 @@ fn completed_nodes_share_artifact_data_with_their_closure() {
     );
     let archive = crate::test_artifacts::manifest_archive(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         ConeRecord::new(coordinate, ConeKind::Library, ConeSourceForm::Manifest).unwrap(),
         "shared-artifact",
         Vec::new(),
