@@ -110,6 +110,18 @@ fn run_counter(builder: &mut Builder, class: mir::ClassId, mut call: mir::Call) 
 }
 
 mod imports;
+mod numeric;
+
+fn compile(builder: Builder, run: mir::FunctionId) -> Vec<u8> {
+    let input = seal_strong_input(builder.finish(run));
+    let prepared = crate::wasm::prepare(&input, scoop_target_data::WASM32_GC, &[]).unwrap();
+    let plans = codegen::plan(prepared.abi_input()).unwrap();
+    let module = prepared.complete(plans).unwrap();
+    let members = codegen::emit(&module).unwrap();
+    let bytes = codegen::assemble(&[members], body(&input, run)).unwrap();
+    wasmparser::Validator::new().validate_all(&bytes).unwrap();
+    bytes
+}
 
 #[test]
 fn typed_counter_uses_engine_fields_and_a_linear_alias() {

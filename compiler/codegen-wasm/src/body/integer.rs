@@ -18,7 +18,7 @@ impl Writer<'_> {
         }
     }
 
-    fn integer(&mut self, v: Value, kind: Kind) -> Result<(), Error> {
+    pub(super) fn integer(&mut self, v: Value, kind: Kind) -> Result<(), Error> {
         self.value(v)?;
         self.convert(abi::conversion(kind));
         Ok(())

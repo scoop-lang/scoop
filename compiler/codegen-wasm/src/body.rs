@@ -4,6 +4,7 @@ use lir::{Instruction as I, LirType as Ty, Value};
 use std::ops::Range;
 
 mod control;
+mod floating;
 mod integer;
 mod storage;
 
@@ -179,6 +180,33 @@ impl<'a> Writer<'a> {
             I::PtrToULong { out, value } => {
                 self.value(value)?;
                 self.op(Op::I64ExtendI32U);
+                self.save(out);
+            }
+            I::FloatBinary {
+                out,
+                kind,
+                operation,
+                lhs,
+                rhs,
+            } => {
+                self.float_binary(kind, operation, lhs, rhs)?;
+                self.save(out);
+            }
+            I::FloatUnary {
+                out,
+                kind,
+                operation,
+                operand,
+            } => {
+                self.float_unary(kind, operation, operand)?;
+                self.save(out);
+            }
+            I::FloatConversion {
+                out,
+                conversion,
+                operand,
+            } => {
+                self.float_conversion(conversion, operand)?;
                 self.save(out);
             }
             _ => self.scalar(instruction)?,
