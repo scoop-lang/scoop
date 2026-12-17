@@ -17,7 +17,10 @@ impl<'a> Writer<'a> {
         }
         for (id, temp) in f.temps.iter() {
             let start = index(self.types.len())?;
-            self.temp(&temp.ty)?;
+            let parts =
+                components(&temp.ty).map_err(|message| Error::InvalidBody(message.into()))?;
+            self.components(&parts)?;
+
             self.temps.insert(id, start..index(self.types.len())?);
         }
         Ok(())
@@ -28,25 +31,6 @@ impl<'a> Writer<'a> {
         self.types
             .extend(parts.iter().map(|&ty| member_type(self.info, ty)));
         Ok(start..index(self.types.len())?)
-    }
-
-    fn temp(&mut self, ty: &Ty) -> Result<(), Error> {
-        let ty = match ty {
-            Ty::I1 | Ty::I8 | Ty::I16 | Ty::I32 | Ty::Ptr(Raw | Code) => MemberType::I32,
-            Ty::I64 | Ty::MachineScalar(_) => MemberType::I64,
-            Ty::F32 => MemberType::F32,
-            Ty::F64 => MemberType::F64,
-            Ty::EngineRef(r) => member_type(self.info, Component::Ref(*r)),
-            Ty::Aggregate(parts) => {
-                for ty in parts {
-                    self.temp(ty)?;
-                }
-                return Ok(());
-            }
-            _ => return Err(Error::InvalidBody(format!("invalid Wasm temporary {ty:?}"))),
-        };
-        self.types.push(ty);
-        Ok(())
     }
 
     pub(super) fn place(&self, id: lir::LocalId) -> Result<&'a Place, Error> {
@@ -61,6 +45,7 @@ impl<'a> Writer<'a> {
             Value::Temp(id) => self.get(self.temps[id].clone()),
             Value::Param(i) => self.get(self.parameters[i as usize].clone()),
             Value::Local(id) => match self.place(id)? {
+                Place::AddressToken { .. } => {}
                 Place::Components(_) => self.get(self.locals[id].clone()),
                 Place::Linear { offset, bytes } => {
                     self.op(Op::GlobalGet(0));
@@ -114,6 +99,7 @@ impl<'a> Writer<'a> {
 
     pub(super) fn store(&mut self, id: lir::LocalId, value: Value) -> Result<(), Error> {
         match self.place(id)? {
+            Place::AddressToken { .. } => {}
             Place::Components(_) => {
                 self.value(value)?;
                 for i in self.locals[id].clone().rev() {

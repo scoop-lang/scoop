@@ -1,0 +1,254 @@
+//! Physical operations for the shared MIR function walk.
+use super::*;
+use crate::wasm::Projection;
+use StorageLoweringError::InvalidRepresentation as Invalid;
+use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
+
+struct Wasm<'a> {
+    projection: &'a Projection,
+}
+
+pub(crate) fn lower(
+    module: &mir::Module,
+    projection: &Projection,
+    function: &mir::Function,
+    body: scoop_identity::PersistentCallableBodyId,
+    signature: CallAbi,
+) -> StorageResult<lir::Function<Execution>> {
+    let required = function.body.local_addresses().required;
+    let mut locals = Arena::new();
+    let mut local_map = HashMap::new();
+    for (i, param) in function.params.iter().enumerate() {
+        if !required.contains(&param.local) {
+            local_map.insert(param.local, LocalSlot::Param(i as u32));
+        }
+    }
+    let mut cursor =
+        lir::StorageLayoutCursorV1::new(projection.data, lir::StoragePlacementPolicyV1::Ordinary)?;
+    for (id, local) in function.body.locals.iter() {
+        if local_map.contains_key(&id) {
+            continue;
+        }
+        let ty = projection.ty(module, &local.ty);
+        let place = if required.contains(&id) {
+            let layout = projection.geometry(&ty)?;
+            let alignment = layout.alignment().get();
+            let storage = storage::bind_bytes(ty.clone(), layout.size(), alignment)?;
+            let layout = if layout.size() == 0 {
+                lir::StorageGeometryV1::new(projection.data, 1, alignment)?
+            } else {
+                layout
+            };
+            let offset = u32::try_from(cursor.push(layout)?.offset())
+                .map_err(|_| Invalid("Wasm linear slot offset overflow"))?;
+            match storage {
+                lir::StorageLayout::NonZero(bytes) => Place::Linear { offset, bytes },
+                lir::StorageLayout::ZeroSized(_) => Place::AddressToken { offset },
+            }
+        } else {
+            Place::Components(components(&ty).map_err(Invalid)?)
+        };
+        let local = locals.alloc(lir::Local::new(
+            &local.name,
+            lir::LocalStorage::Wasm { ty, place },
+        ));
+        local_map.insert(id, LocalSlot::Slot(local));
+    }
+    let frame_size = u32::try_from(cursor.finish()?.size())
+        .ok()
+        .and_then(|size| size.checked_next_multiple_of(16))
+        .ok_or(Invalid("Wasm linear frame size overflow"))?;
+    let (blocks, block_map, entry) = block_skeleton(function);
+    let mut lowerer = FunctionLowerer {
+        target: Wasm { projection },
+        module,
+        debug_variables: Vec::new(),
+        current_origin: mir::DebugOrigin::Generated,
+        mir_locals: &function.body.locals,
+        local_map,
+        locals,
+        temps: Arena::new(),
+        blocks,
+        current: entry,
+        block_map,
+        current_unwind: None,
+        block_count: 0,
+        returns_void: function.return_ty == mir::Type::Unit,
+        call_targets: Default::default(),
+        current_sealed: false,
+    };
+    lowerer.copy_addressed_parameters(function, &required, entry);
+    lowerer.lower_blocks(function, None)?;
+    Ok(lir::Function {
+        debug_origin: function.debug_origin.clone(),
+        debug_name: function.name.clone(),
+        debug_variables: lowerer.debug_variables,
+        debug_signature: debug_signature(module, function),
+        gc_effect: match function.gc_effect {
+            mir::GcEffect::Managed => lir::GcEffect::Managed,
+            mir::GcEffect::NoGc => lir::GcEffect::NoGc,
+        },
+        execution: Execution {
+            body,
+            signature,
+            frame_size,
+        },
+        call_targets: lowerer.call_targets,
+        locals: lowerer.locals,
+        temps: lowerer.temps,
+        blocks: lowerer.blocks,
+        entry,
+    })
+}
+
+impl FunctionLowerer<'_, Wasm<'_>> {
+    fn emit(&mut self, operation: Operation) {
+        self.push(lir::Instruction::Wasm(operation));
+    }
+
+    fn field(&self, ty: &mir::Type, index: u32) -> StorageResult<Field> {
+        let mir::Type::Class(id) = ty else {
+            return Err(Invalid("GC field requires an object"));
+        };
+        let mir::ClassRepresentation::Declared(class) = &self.module.classes[*id].representation
+        else {
+            return Err(StorageLoweringError::MissingClassField { class: *id, index });
+        };
+        let fields = class
+            .fields
+            .get(..=index as usize)
+            .ok_or(StorageLoweringError::MissingClassField { class: *id, index })?;
+        let mut physical = 0;
+        for field in &fields[..index as usize] {
+            let ty = self.target.projection.ty(self.module, &field.ty);
+            physical += components(&ty).map_err(Invalid)?.len();
+        }
+        Ok(Field {
+            owner: self.target.projection.heap[&exact_type_record(self.module, ty).id()],
+            index: u32::try_from(physical).map_err(|_| Invalid("Wasm field index overflow"))?,
+        })
+    }
+}
+
+impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
+    fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
+        self.target.projection.ty(self.module, ty)
+    }
+    fn pointer_storage(&mut self, ty: &mir::Type) -> StorageResult<lir::StorageLayout> {
+        let (size, alignment) = self.value_layout(ty)?;
+        storage::bind_bytes(self.value_type(ty), size, alignment)
+    }
+    fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)> {
+        let projection = self.target.projection;
+        let layout = projection.geometry(&projection.ty(self.module, ty))?;
+        Ok((layout.size(), layout.alignment().get()))
+    }
+    fn reference_object(&mut self, value: lir::Value, _ty: &mir::Type) -> lir::Value {
+        value
+    }
+    fn make_aggregate(&mut self, ty: &mir::Type, elements: Vec<lir::Value>) -> lir::Value {
+        let ty = self.value_type(ty);
+        let out = self.new_temp(ty);
+        self.push(lir::Instruction::MakeAggregate { out, elements });
+        lir::Value::Temp(out)
+    }
+    fn target_expression(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
+        let ty = self.value_type(&expr.ty);
+        match &expr.kind {
+            mir::ExprKind::ClassAlloc { class_id } => {
+                let heap = self.target.projection.heap
+                    [&exact_type_record(self.module, &mir::Type::Class(*class_id)).id()];
+                let out = self.new_temp(ty);
+                self.emit(Operation::StructNew { out, heap });
+                Ok(lir::Value::Temp(out))
+            }
+            mir::ExprKind::FieldAccess { receiver, index } => {
+                let field = self.field(&receiver.ty, *index)?;
+                let object = self.lower_expr(receiver)?;
+                let out = self.new_temp(ty);
+                self.emit(Operation::StructGet { out, field, object });
+                Ok(lir::Value::Temp(out))
+            }
+            _ => Err(Invalid("expression has no Wasm representation")),
+        }
+    }
+    fn call_value(
+        &mut self,
+        call: &mir::Call,
+        ty: &mir::Type,
+        _destination: Option<mir::LocalId>,
+    ) -> StorageResult<lir::Value> {
+        let callee = match call.target {
+            mir::CallTarget::Direct(mir::Callee::User(id)) => id,
+            mir::CallTarget::Direct(mir::Callee::Monomorphized(id)) => {
+                self.module.meta.instances[id].function
+            }
+            _ => return Err(Invalid("call has no Wasm destination")),
+        };
+        let target = self.target.projection.bodies[&callee];
+        let arguments = call
+            .operands()
+            .map(|arg| self.lower_expr(arg))
+            .collect::<StorageResult<_>>()?;
+        let ty = self.value_type(ty);
+        let out = (!components(&ty).map_err(Invalid)?.is_empty()).then(|| self.new_temp(ty));
+        self.emit(Operation::Call {
+            out,
+            target,
+            arguments,
+        });
+        Ok(match out {
+            Some(id) => lir::Value::Temp(id),
+            None => self.unit_value(),
+        })
+    }
+    fn target_statement(&mut self, statement: &'a mir::Statement) -> StorageResult<()> {
+        match &statement.kind {
+            mir::StatementKind::FieldSet {
+                object,
+                index,
+                value,
+            } => {
+                let field = self.field(&object.ty, *index)?;
+                let object = self.lower_expr(object)?;
+                let value = self.lower_expr(value)?;
+                self.emit(Operation::StructSet {
+                    object,
+                    field,
+                    value,
+                });
+                Ok(())
+            }
+            _ => Err(Invalid("statement has no Wasm representation")),
+        }
+    }
+    fn target_terminator(&mut self, term: &mir::Terminator) -> StorageResult<()> {
+        match term {
+            mir::Terminator::Trap { .. } => {
+                self.seal(lir::Terminator::Unreachable);
+                Ok(())
+            }
+            _ => Err(Invalid("exception terminator requires a Wasm handler")),
+        }
+    }
+    fn begin_block(&mut self, id: mir::BlockId) {
+        self.current = self.block_map[&id];
+        self.current_sealed = false;
+    }
+    fn statement(
+        &mut self,
+        _block: mir::BlockId,
+        _index: usize,
+        statement: &'a mir::Statement,
+    ) -> StorageResult<()> {
+        self.lower_statement(statement, None)
+    }
+    fn exit(
+        &mut self,
+        _id: mir::BlockId,
+        term: &mir::Terminator,
+        hint: Option<scoop_profile::LoopUnroll>,
+    ) -> StorageResult<()> {
+        self.lower_terminator(term, hint, None)
+    }
+}

@@ -533,3 +533,43 @@ pub(super) fn empty_vtable() -> Vec<mir::TableSlot> {
 
 mod enum_members;
 pub(super) use enum_members::test_variant;
+
+pub(super) fn pointer(pointee: &mir::Type, bits: u64) -> mir::Expr {
+    pointer_from(pointee, ulong_expr(bits))
+}
+
+pub(super) fn pointer_from(pointee: &mir::Type, bits: mir::Expr) -> mir::Expr {
+    expr(
+        mir::Type::Ptr(Box::new(pointee.clone())),
+        mir::ExprKind::PtrFromNonZeroULong {
+            operand: Box::new(bits),
+            pointee: Box::new(pointee.clone()),
+        },
+    )
+}
+
+pub(super) fn load(pointer: mir::Expr, offset: Option<mir::Expr>) -> mir::Expr {
+    let mir::Type::Ptr(pointee) = pointer.ty.clone() else {
+        panic!("pointer fixture requires a raw pointer");
+    };
+    expr(
+        *pointee.clone(),
+        mir::ExprKind::PtrLoad {
+            pointer: Box::new(pointer),
+            pointee,
+            offset: offset.map(Box::new),
+        },
+    )
+}
+
+pub(super) fn store(pointer: mir::Expr, offset: Option<mir::Expr>, value: mir::Expr) -> mir::Expr {
+    expr(
+        mir::Type::Unit,
+        mir::ExprKind::PtrStore {
+            pointer: Box::new(pointer),
+            pointee: Box::new(value.ty.clone()),
+            offset: offset.map(Box::new),
+            value: Box::new(value),
+        },
+    )
+}

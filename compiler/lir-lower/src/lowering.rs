@@ -55,7 +55,7 @@ pub(super) fn lower_graph(
         .materialization()
         .callable_roots()
         .iter()
-        .map(|root| (root.function(), callable_body_identity(input, *root)))
+        .map(|root| (root.function(), callable_body_identity(root.subject())))
         .collect::<HashMap<_, _>>();
     let mut local_function_identities = lir::LocalFunctionIdentities::default();
     let local_function_map = module
@@ -480,38 +480,22 @@ fn materialized_exact_types(
     records
 }
 
-fn callable_body_identity(
-    input: &mir::ConeMirInput,
-    root: mir::CallableMaterializationRoot,
-) -> lir::CallableBodyIdentity {
-    match root.subject() {
-        mir::CallableSignatureSubject::Strong(owner) => strong_callable_body_identity(owner),
-        mir::CallableSignatureSubject::Odr(member) => {
-            let record = input
-                .module()
-                .meta
-                .source_callable_materializations
-                .get(root.function())
-                .and_then(|source| source.odr_member_record())
-                .or_else(|| input.foundation().odr_member(member.member()))
-                .expect("a validated ODR function retains its source or MIR member record");
-            lir::CallableBodyIdentity::for_odr_member(record.key())
-                .expect("a validated callable member has a canonical body identity")
-        }
-    }
+pub(super) fn definition_owner(
+    subject: mir::CallableSignatureSubject,
+) -> scoop_identity::CallableDefinitionOwner {
+    subject
+        .try_into()
+        .expect("validated callable materializations have a defining owner")
 }
 
+fn callable_body_identity(subject: mir::CallableSignatureSubject) -> lir::CallableBodyIdentity {
+    lir::CallableBodyIdentity::for_definition(definition_owner(subject))
+        .expect("validated callable-body subjects have canonical runtime identities")
+}
+
+#[cfg(test)]
 pub(super) fn strong_callable_body_identity(
     owner: mir::CallableOwner,
 ) -> lir::CallableBodyIdentity {
-    let identity = match owner {
-        mir::CallableOwner::Function(id) => lir::CallableBodyIdentity::for_function(id),
-        mir::CallableOwner::Constructor(id) => lir::CallableBodyIdentity::for_constructor(id),
-        mir::CallableOwner::Accessor(id) => lir::CallableBodyIdentity::for_property_accessor(id),
-        mir::CallableOwner::Generated(id) => lir::CallableBodyIdentity::for_generated_callable(id),
-        mir::CallableOwner::GenericTemplate(_) | mir::CallableOwner::Application(_) => {
-            unreachable!("a callable signature subject has a defining owner")
-        }
-    };
-    identity.expect("validated callable-body subjects have canonical runtime identities")
+    callable_body_identity(mir::CallableSignatureSubject::Strong(owner))
 }

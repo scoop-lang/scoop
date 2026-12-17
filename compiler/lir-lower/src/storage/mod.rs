@@ -11,7 +11,7 @@ use crate::{
 mod layout;
 mod native;
 
-pub(crate) use layout::lir_size_align;
+pub(crate) use layout::{lir_size_align, scalar};
 pub(crate) use native::native_scan;
 
 #[cfg(test)]
@@ -24,6 +24,14 @@ pub(crate) fn bytes(
     enums: &lir::EnumDefs,
 ) -> StorageResult<lir::StorageLayout> {
     let (size, alignment) = lir_size_align(context, &ty, structs, enums)?;
+    bind_bytes(ty, size, alignment)
+}
+
+pub(crate) fn bind_bytes(
+    ty: lir::LirType,
+    size: u64,
+    alignment: u64,
+) -> StorageResult<lir::StorageLayout> {
     if size == 0 {
         let layout = lir::ZeroSizedLayout::new(alignment)?;
         return Ok(lir::StorageLayout::ZeroSized(lir::ZeroSizedValue::new(

@@ -1,0 +1,204 @@
+use super::*;
+use lir::wasm::{Component, Fragment, MemberType};
+use scoop_codegen_wasm as codegen;
+
+fn returns(builder: &mut Builder, id: mir::FunctionId, value: mir::Expr) {
+    let body = &mut builder.functions[id].body;
+    body.blocks[body.entry].terminator = mir::Terminator::Return { value };
+}
+
+/// Use two mutable inputs so constant folding cannot hide incorrect addressing.
+/// This is a library with a selected i32 test entry, independent of the
+/// language's Unit-returning application gateway.
+fn counter() -> (mir::ConeMirInput, mir::FunctionId) {
+    let mut builder = Builder::new();
+    let class = builder.class("Counter", None, &[("count", LONG)], vec![], vec![]);
+    let object_ty = mir::Type::Class(class);
+    let mut locals = Arena::new();
+    let arg = locals.alloc(local("counter", object_ty.clone()));
+    let get = builder.user_fn_full(
+        "readCount",
+        vec![mir::Param {
+            name: "counter".into(),
+            ty: object_ty.clone(),
+            local: arg,
+        }],
+        LONG,
+        locals,
+        vec![],
+    );
+    returns(
+        &mut builder,
+        get,
+        expr(
+            LONG,
+            mir::ExprKind::FieldAccess {
+                receiver: Box::new(local_expr(arg, object_ty.clone())),
+                index: 0,
+            },
+        ),
+    );
+    let mut locals = Arena::new();
+    let ptr_ty = mir::Type::Ptr(Box::new(LONG));
+    let object = locals.alloc(local("counter", object_ty.clone()));
+    let slot = locals.alloc(var("slot", LONG));
+    let address = locals.alloc(local("p", ptr_ty.clone()));
+    let count = locals.alloc(local("count", LONG));
+    let p = || local_expr(address, ptr_ty.clone());
+    let read_input = |at| load(pointer(&LONG, at), None);
+    let mut call = user_call(get);
+    call.args.push(local_expr(object, object_ty.clone()));
+    let run = builder.user_fn_full(
+        "run",
+        vec![],
+        INT,
+        locals,
+        vec![
+            val_decl(
+                object,
+                expr(
+                    object_ty.clone(),
+                    mir::ExprKind::ClassAlloc { class_id: class },
+                ),
+            ),
+            stmt(mir::StatementKind::FieldSet {
+                object: local_expr(object, object_ty),
+                index: 0,
+                value: read_input(4096),
+            }),
+            val_decl(slot, long_expr(0)),
+            val_decl(
+                address,
+                expr(
+                    ptr_ty.clone(),
+                    mir::ExprKind::AddressOf {
+                        purpose: mir::LocalAddressUse::Observable,
+                        local: slot,
+                        pointee: Box::new(LONG),
+                    },
+                ),
+            ),
+            expr_stmt(store(p(), None, read_input(4104))),
+            call_value(count, call),
+        ],
+    );
+    let total = integer_binary_expr(
+        mir::IntegerKind::SIGNED_64,
+        mir::IntegerBinaryOperator::Add,
+        local_expr(count, LONG),
+        load(p(), None),
+    );
+    returns(
+        &mut builder,
+        run,
+        mir::Expr::integer_conversion(
+            mir::IntegerConversion::new(mir::IntegerKind::SIGNED_64, mir::IntegerKind::SIGNED_32),
+            total,
+        ),
+    );
+    (seal_strong_input(builder.finish(run)), run)
+}
+
+#[test]
+fn typed_counter_uses_engine_fields_and_a_linear_alias() {
+    let (input, run) = counter();
+    let prepared = crate::wasm::prepare(&input, scoop_target_data::WASM32_GC).unwrap();
+    let plans = codegen::plan(prepared.abi_input()).unwrap();
+    let output = prepared.complete(plans).unwrap();
+    let module = output.module();
+    let entry = module
+        .functions
+        .iter()
+        .find(|f| f.debug_name == input.module().functions[run].name)
+        .unwrap();
+    let entry_id = entry.execution.body;
+    assert_eq!(
+        entry.execution.signature.result.components,
+        [Component::I32]
+    );
+    assert_eq!(entry.execution.frame_size, 16);
+    let members = codegen::emit(&output).unwrap();
+    let root = &members.functions[&entry_id];
+    assert!(
+        root.code
+            .iter()
+            .any(|part| matches!(part, Fragment::StructSet(_, 0)))
+    );
+    let callee = root
+        .code
+        .iter()
+        .find_map(|part| {
+            if let Fragment::Call(id) = part {
+                Some(*id)
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    let get = &members.functions[&callee];
+    assert!(matches!(get.parameters.as_slice(),[MemberType::Ref(r)] if !r.nullable));
+    assert_eq!(get.results, [MemberType::I64]);
+    assert!(
+        get.code
+            .iter()
+            .any(|part| matches!(part, Fragment::StructGet(_, 0)))
+    );
+    let bytes = codegen::assemble(&[members], entry_id).unwrap();
+    wasmparser::Validator::new().validate_all(&bytes).unwrap();
+    let mut saw_load = false;
+    let mut saw_store = false;
+    for payload in wasmparser::Parser::new(0).parse_all(&bytes) {
+        match payload.unwrap() {
+            wasmparser::Payload::ImportSection(_) => {
+                panic!("the module must not depend on a native GC")
+            }
+            wasmparser::Payload::CodeSectionEntry(body) => {
+                for op in body.get_operators_reader().unwrap() {
+                    match op.unwrap() {
+                        wasmparser::Operator::I64Load { .. } => saw_load = true,
+                        wasmparser::Operator::I64Store { .. } => saw_store = true,
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_load && saw_store);
+    run_engines(&bytes, include_str!("wasm/counter.js"));
+    let native = lower_test_input(&input).unwrap();
+    assert!(
+        native
+            .module()
+            .functions
+            .iter()
+            .any(|f| f.execution.callable_body.id() == entry_id)
+    );
+}
+
+/// The compiler build and format tests need no installed engine. A dedicated
+/// execution run supplies JS shells accepting a script on stdin.
+fn run_engines(module: &[u8], test: &str) {
+    use std::{
+        io::Write,
+        process::{Command, Stdio},
+    };
+    if let Some(paths) = std::env::var_os("SCOOP_TEST_WASM_JS") {
+        let script = format!("const bytes=new Uint8Array({module:?});\n{test}");
+        for engine in std::env::split_paths(&paths) {
+            eprintln!("Executing Wasm GC on {}", engine.display());
+            let mut process = Command::new(&engine).stdin(Stdio::piped()).spawn().unwrap();
+            process
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(script.as_bytes())
+                .unwrap();
+            assert!(
+                process.wait().unwrap().success(),
+                "engine {}",
+                engine.display()
+            );
+        }
+    }
+}

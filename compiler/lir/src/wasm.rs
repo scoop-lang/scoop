@@ -70,6 +70,7 @@ pub struct CallAbi {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Place {
+    AddressToken { offset: u32 },
     Components(Vec<Component>),
     Linear { offset: u32, bytes: ByteValue },
 }
@@ -121,7 +122,7 @@ pub enum Operation {
 /// Logical signatures and type bindings available before body lowering.
 pub struct PlanningInput {
     pub target: GcTarget,
-    pub heap: std::collections::BTreeMap<PersistentExactTypeId, HeapTypeId>,
+    pub types: std::collections::HashMap<crate::ValueShape, crate::LirType>,
     pub signatures: std::collections::BTreeMap<PersistentCallableBodyId, crate::ValueSignature>,
 }
 
@@ -153,5 +154,31 @@ pub struct Members {
     pub target: TargetProfileId,
     pub heap: std::collections::BTreeMap<PersistentExactTypeId, Vec<MemberType>>,
     pub functions: std::collections::BTreeMap<PersistentCallableBodyId, FunctionMember>,
-    pub entry: Option<PersistentCallableBodyId>,
+}
+
+/// Flatten the already chosen representation. Heap references remain typed,
+/// even when the same representation occurs inside an aggregate.
+pub fn components(ty: &crate::LirType) -> Result<Vec<Component>, &'static str> {
+    use crate::{LirType as T, PointerKind as P};
+    fn append(ty: &T, out: &mut Vec<Component>) -> Result<(), &'static str> {
+        let scalar = match ty {
+            T::I1 | T::I8 | T::I16 | T::I32 | T::Ptr(P::Raw | P::Code) => Component::I32,
+            T::I64 | T::MachineScalar(_) => Component::I64,
+            T::F32 => Component::F32,
+            T::F64 => Component::F64,
+            T::EngineRef(r) => Component::Ref(*r),
+            T::Aggregate(parts) => {
+                for part in parts {
+                    append(part, out)?;
+                }
+                return Ok(());
+            }
+            _ => return Err("no Wasm component projection for a native physical type"),
+        };
+        out.push(scalar);
+        Ok(())
+    }
+    let mut result = Vec::new();
+    append(ty, &mut result)?;
+    Ok(result)
 }

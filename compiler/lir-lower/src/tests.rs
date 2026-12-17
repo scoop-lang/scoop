@@ -18,6 +18,7 @@ mod release;
 mod storage_replay;
 mod task_context;
 mod value_shapes;
+mod wasm;
 mod zst_places;
 
 use scoop_identity::{

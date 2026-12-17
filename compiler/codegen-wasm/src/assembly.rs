@@ -5,10 +5,9 @@ use std::collections::BTreeMap;
 
 /// Resolve selected definitions in persistent identity order. A relocation
 /// contributes its final LEB width to the newly encoded body and section.
-pub fn assemble(objects: &[Members]) -> Result<Vec<u8>, Error> {
+pub fn assemble(objects: &[Members], entry: BodyId) -> Result<Vec<u8>, Error> {
     let mut heap = BTreeMap::new();
     let mut functions = BTreeMap::new();
-    let mut entry = None;
     for object in objects {
         if object.target != objects[0].target {
             return Err(Error::TargetMismatch);
@@ -25,13 +24,7 @@ pub fn assemble(objects: &[Members]) -> Result<Vec<u8>, Error> {
                 return Err(Error::DuplicateFunction(body));
             }
         }
-        if let Some(body) = object.entry
-            && entry.replace(body).is_some()
-        {
-            return Err(Error::DuplicateEntry);
-        }
     }
-    let entry = entry.ok_or(Error::MissingEntry)?;
     let main = functions.get(&entry).ok_or(Error::MissingFunction(entry))?;
     if !main.parameters.is_empty() || main.results != [MemberType::I32] {
         return Err(Error::InvalidSignature(

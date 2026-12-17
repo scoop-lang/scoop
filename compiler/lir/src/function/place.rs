@@ -73,7 +73,12 @@ impl LocalStorage {
                 place: crate::wasm::Place::Components(parts),
                 ..
             } => parts.is_empty(),
-            Self::LogicalZst(_) | Self::AddressableZst(_) => true,
+            Self::Wasm {
+                place: crate::wasm::Place::AddressToken { .. },
+                ..
+            }
+            | Self::LogicalZst(_)
+            | Self::AddressableZst(_) => true,
             Self::Wasm { .. } | Self::NonZero(_) | Self::IncomingResult(_) => false,
         }
     }

@@ -1136,7 +1136,6 @@ dependencies = [
  "scoop-identity",
  "scoop-lir",
  "wasm-encoder",
- "wasmparser",
 ]
 
 [[package]]
@@ -1272,12 +1271,14 @@ dependencies = [
  "insta",
  "la-arena",
  "scoop-abi-plan",
+ "scoop-codegen-wasm",
  "scoop-identity",
  "scoop-lir",
  "scoop-mir",
  "scoop-profile",
  "scoop-target-data",
  "scoop-wire",
+ "wasmparser",
 ]
 
 [[package]]

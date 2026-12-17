@@ -14,7 +14,6 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         target: info.target.id,
         heap: Default::default(),
         functions: Default::default(),
-        entry: cone.exports().entry,
     };
     for (_, ty) in info.heap.iter() {
         let fields = ty.fields.iter().map(|&ty| member_type(info, ty)).collect();
@@ -118,6 +117,7 @@ impl<'a> Writer<'a> {
                 self.value(value)?;
                 self.save(out);
             }
+            I::MakeZstValue { out, .. } => self.save(out),
             I::MakeAggregate { out, ref elements } => {
                 for &element in elements {
                     self.value(element)?;
@@ -125,7 +125,9 @@ impl<'a> Writer<'a> {
                 self.save(out);
             }
             I::LocalAddress { out, local } => {
-                let Place::Linear { offset, .. } = self.place(local)? else {
+                let (Place::Linear { offset, .. } | Place::AddressToken { offset }) =
+                    self.place(local)?
+                else {
                     return Err(Error::InvalidBody("address of a component local".into()));
                 };
                 self.op(Op::GlobalGet(0));

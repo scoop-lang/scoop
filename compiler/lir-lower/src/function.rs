@@ -26,6 +26,7 @@ mod statements;
 mod strings;
 mod task_context;
 mod value_slots;
+pub(crate) mod wasm;
 
 use call::LoweredCallDestination;
 

@@ -19,8 +19,6 @@ pub enum Error {
     MissingFunction(BodyId),
     DuplicateFunction(BodyId),
     ConflictingHeapType(Exact),
-    MissingEntry,
-    DuplicateEntry,
     TargetMismatch,
     IndexOverflow,
     InvalidSignature(&'static str),

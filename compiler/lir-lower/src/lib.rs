@@ -58,6 +58,7 @@ pub use strong_production_v2::{
 mod debug;
 mod lower_profile;
 mod lowering;
+pub mod wasm;
 pub use lowering::{PreparedLir, prepare};
 #[cfg(test)]
 mod test_pipeline;

@@ -9,6 +9,3 @@ la-arena.workspace = true
 scoop-identity.workspace = true
 scoop-lir.workspace = true
 wasm-encoder.workspace = true
-
-[dev-dependencies]
-wasmparser.workspace = true
