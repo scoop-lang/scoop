@@ -105,7 +105,7 @@ fn imported_counter_is_linked_from_the_provider_and_keeps_its_type() {
     };
     let client = emit(&consumer, std::slice::from_ref(&library));
     assert!(client.interface.imports.contains_key(&get_id));
-    assert!(!client.code.0.contains_key(&get_id));
+    assert!(!client.code.functions.contains_key(&get_id));
     assert!(
         matches!(codegen::assemble(std::slice::from_ref(&client),entry),Err(codegen::Error::MissingFunction(id)) if id==get_id)
     );

@@ -15,6 +15,7 @@ pub(crate) struct Projection {
     pub data: &'static lir::TargetDataLayout,
     pub heap: HashMap<scoop_identity::PersistentExactTypeId, HeapTypeId>,
     fields: HashMap<mir::ClassId, Vec<Field>>,
+    pub constants: HashMap<mir::ImmortalConstId, ConstantRef>,
     pub throwable: Option<HeapTypeId>,
     pub interfaces: crate::dispatch::InterfaceLayouts,
     pub captures: HashMap<mir::ClosureClassId, Vec<Field>>,
@@ -31,6 +32,7 @@ pub fn prepare<'a>(
     let module = input.module();
     let roots = IdentityRoots::new(input);
     let mut info = ModuleInfo {
+        constants: Default::default(),
         identity: Default::default(),
         imports: Default::default(),
         target,
@@ -39,6 +41,7 @@ pub fn prepare<'a>(
     let mut projection = Projection {
         data: target.layout,
         heap: HashMap::new(),
+        constants: HashMap::new(),
         throwable: None,
         interfaces: crate::dispatch::InterfaceLayouts::new(module)?,
         captures: HashMap::new(),
@@ -103,6 +106,13 @@ pub fn prepare<'a>(
                 fields.extend(components(&nullable(ty)).map_err(Invalid)?);
             }
             projection.fields.insert(id, indices);
+        } else if matches!(
+            definition.representation,
+            mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::String)
+        ) {
+            let owner = projection.heap_id(module, &mir::Type::String);
+            info.heap[owner].fields.push(Component::I64);
+            info.heap[owner].columns = Some(vec![Column::Byte]);
         } else if let Some((_, element)) = mir::array_type(module, &mir::Type::Class(id)) {
             let owner = projection.heap_id(module, &mir::Type::Class(id));
             let layout = &mut info.heap[owner];
@@ -250,6 +260,7 @@ pub fn prepare<'a>(
         planning.signatures.insert(body, signature);
     }
     projection.dispatch(module, &roots, &mut info)?;
+    projection.constants(input, &mut info)?;
     Ok(Prepared {
         module,
         projection,
@@ -299,6 +310,7 @@ impl Prepared<'_> {
     }
 }
 
+mod constants;
 mod dispatch;
 mod values;
 pub(crate) use values::nullable;

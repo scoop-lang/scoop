@@ -181,6 +181,17 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     fn target_expression(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
         let ty = self.value_type(&expr.ty);
         match &expr.kind {
+            mir::ExprKind::StringConst(id) | mir::ExprKind::ArrayConst(id) => {
+                let out = self.new_temp(ty);
+                let id = *self
+                    .target
+                    .projection
+                    .constants
+                    .get(id)
+                    .ok_or(Invalid("missing static object reference"))?;
+                self.emit(Operation::Constant { out, id });
+                Ok(lir::Value::Temp(out))
+            }
             mir::ExprKind::CaughtException { state } => {
                 Ok(lir::Value::Local(self.target.exceptions.states[state]))
             }

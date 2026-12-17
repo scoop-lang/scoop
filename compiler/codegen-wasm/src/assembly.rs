@@ -1,5 +1,6 @@
 use super::*;
 mod arrays;
+mod constants;
 mod dispatch;
 mod hierarchy;
 mod selection;
@@ -17,6 +18,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         functions,
         mut dispatch,
         tag,
+        constants,
     } = select(objects, entry)?;
     let main = &functions[&entry].0.callable.abi;
     if !main.parameters.is_empty() || main.result.components != [MemberType::I32] {
@@ -27,6 +29,11 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     let order = hierarchy::order(&heap)?;
     let mut indices = Indices {
         columns: Default::default(),
+        constants: constants
+            .keys()
+            .enumerate()
+            .map(|(i, &id)| Ok((id, index(i + 1)?)))
+            .collect::<Result<_, Error>>()?,
         heap: numbered(order.iter().copied())?,
         functions: numbered(functions.keys().copied())?,
     };
@@ -56,6 +63,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         let mut body = enc::Function::new_with_locals_types(indices.types(&member.locals)?);
         for part in &member.code {
             match part {
+                Fragment::Constant(id) => indices.constant(&mut body, *id)?,
                 Fragment::Throw(_) => body.instruction(&Op::Throw(0)),
                 Fragment::Catch(ty) => {
                     let reference = enc::RefType {
@@ -144,6 +152,21 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         },
         &enc::ConstExpr::i32_const(1 << 16),
     );
+    let mut data = enc::DataSection::new();
+    let start = if !constants.is_empty() {
+        let function_index = declarations.len();
+        let ty = function_base
+            .checked_add(index(functions.len())?)
+            .and_then(|n| n.checked_add(u32::from(tag.is_some())))
+            .ok_or(Error::IndexOverflow)?;
+        types.ty().function([], []);
+        declarations.function(ty);
+        let init = indices.initialize_constants(&constants, &heap, &mut globals, &mut data)?;
+        code.function(&init);
+        Some(enc::StartSection { function_index })
+    } else {
+        None
+    };
     let mut exports = enc::ExportSection::new();
     exports.export("memory", enc::ExportKind::Memory, 0);
     exports.export(
@@ -160,9 +183,18 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         .section(&memory)
         .section(&tags)
         .section(&globals)
-        .section(&exports)
-        .section(&elements)
-        .section(&code);
+        .section(&exports);
+    if let Some(start) = start {
+        module.section(&start);
+    }
+    module.section(&elements);
+    if !data.is_empty() {
+        module.section(&enc::DataCountSection { count: data.len() });
+    }
+    module.section(&code);
+    if !data.is_empty() {
+        module.section(&data);
+    }
     Ok(module.finish())
 }
 
@@ -171,6 +203,7 @@ fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, E
 }
 
 struct Indices {
+    constants: BTreeMap<ConstantRef, u32>,
     columns: BTreeMap<TypeRef, Vec<(u32, bool)>>,
     heap: BTreeMap<TypeRef, u32>,
     functions: BTreeMap<BodyRef, u32>,

@@ -320,6 +320,11 @@ impl WireEncode for Fragment {
                 target.encode(e)?;
                 e.unsigned((*local).into())
             }
+            Self::Constant(id) => {
+                e.array(2)?;
+                e.unsigned(18)?;
+                id.encode(e)
+            }
             Self::Bytes(bytes) => {
                 e.array(2)?;
                 e.unsigned(1)?;
@@ -377,6 +382,7 @@ impl WireEncode for Fragment {
 impl WireDecode for Fragment {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
         Ok(match (d.array()?, d.unsigned()?) {
+            (2, 18) => Self::Constant(ConstantRef::decode(d)?),
             (2, 1) => Self::Bytes(d.owned_bytes()?),
             (2, 16) => Self::Throw(TypeRef::decode(d)?),
             (2, 17) => Self::Catch(TypeRef::decode(d)?),
@@ -419,7 +425,28 @@ impl WireDecode for Fragment {
 
 impl WireEncode for Code {
     fn encode(&self, e: &mut Encoder) -> Written {
-        table(e, &self.0, |e, function| {
+        e.array(2)?;
+        table(e, &self.constants, |e, constant| {
+            e.array(3)?;
+            constant.owner.encode(e)?;
+            match &constant.data {
+                ConstantData::Bytes(bytes) => {
+                    e.unsigned(1)?;
+                    e.bytes(bytes)
+                }
+                ConstantData::Files(files) => {
+                    e.unsigned(2)?;
+                    e.array(files.len() as u64)?;
+                    for (path, bytes) in files {
+                        e.array(2)?;
+                        path.encode(e)?;
+                        bytes.encode(e)?;
+                    }
+                    Ok(())
+                }
+            }
+        })?;
+        table(e, &self.functions, |e, function| {
             e.array(2)?;
             sequence(e, &function.locals)?;
             sequence(e, &function.code)
@@ -429,12 +456,29 @@ impl WireEncode for Code {
 
 impl WireDecode for Code {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        read_table(d, |d| {
+        tuple(d, 2)?;
+        let constants = read_table(d, |d| {
+            tuple(d, 3)?;
+            let owner = TypeRef::decode(d)?;
+            let data = match d.unsigned()? {
+                1 => ConstantData::Bytes(d.owned_bytes()?),
+                2 => ConstantData::Files(d.decode_array(|d, _| {
+                    tuple(d, 2)?;
+                    Ok((ConstantRef::decode(d)?, ConstantRef::decode(d)?))
+                })?),
+                tag => return Err(unknown(d, tag)),
+            };
+            Ok(Constant { owner, data })
+        })?;
+        let functions = read_table(d, |d| {
             tuple(d, 2)?;
             let locals = types(d)?;
             let code = d.decode_array(|d, _| Fragment::decode(d))?;
             Ok(FunctionMember { locals, code })
+        })?;
+        Ok(Self {
+            functions,
+            constants,
         })
-        .map(Self)
     }
 }

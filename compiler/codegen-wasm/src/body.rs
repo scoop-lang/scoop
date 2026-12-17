@@ -49,9 +49,12 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
             return Err(Error::DuplicateFunction(body.into()));
         }
     }
-    let mut code = Code::default();
+    let mut code = Code {
+        constants: info.constants.clone(),
+        ..Code::default()
+    };
     for function in &module.functions {
-        code.0.insert(
+        code.functions.insert(
             function.execution.body.into(),
             Writer::emit(info, function, &interface)?,
         );
@@ -223,6 +226,10 @@ impl<'a> Writer<'a> {
 
     fn operation(&mut self, op: &Operation) -> Result<(), Error> {
         match *op {
+            Operation::Constant { out, id } => {
+                self.code.push(Fragment::Constant(id));
+                self.save(out);
+            }
             Operation::Raise { exception, tag } => {
                 self.value(exception)?;
                 self.code

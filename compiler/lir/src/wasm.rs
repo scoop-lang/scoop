@@ -137,6 +137,7 @@ pub struct Execution {
 }
 
 pub struct ModuleInfo {
+    pub constants: std::collections::BTreeMap<ConstantRef, Constant>,
     pub identity: std::collections::BTreeMap<PersistentCallableBodyId, BodyIdentity>,
     pub imports: std::collections::BTreeMap<BodyRef, Callable>,
     pub target: GcTarget,
@@ -154,6 +155,10 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    Constant {
+        out: TempId,
+        id: ConstantRef,
+    },
     Raise {
         exception: Value,
         tag: HeapTypeId,

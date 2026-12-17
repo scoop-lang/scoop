@@ -113,6 +113,7 @@ mod arrays;
 mod exceptions;
 mod imports;
 mod numeric;
+mod strings;
 mod values;
 
 fn compile(builder: Builder, run: mir::FunctionId) -> Vec<u8> {
@@ -146,7 +147,7 @@ fn typed_counter_uses_engine_fields_and_a_linear_alias() {
     );
     assert_eq!(entry.execution.frame_size, 16);
     let members = codegen::emit(&output).unwrap();
-    let root = &members.code.0[&entry_id.into()];
+    let root = &members.code.functions[&entry_id.into()];
     assert!(
         root.code
             .iter()
@@ -163,7 +164,7 @@ fn typed_counter_uses_engine_fields_and_a_linear_alias() {
             }
         })
         .unwrap();
-    let get = &members.code.0[&callee];
+    let get = &members.code.functions[&callee];
     assert!(
         matches!(members.interface.definitions[&callee].callable.abi.parameters[0].components.as_slice(),[MemberType::Ref(r)] if !r.nullable)
     );

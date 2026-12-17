@@ -184,7 +184,7 @@ impl DecodedSlibEnvelope<'_, GcTarget> {
             .ok_or(WasmArtifactError::CodeDirectory)?;
         let code: scoop_lir::wasm::Code =
             decode_canonical(&code).map_err(WasmArtifactError::Code)?;
-        if code.0.keys().ne(interface.definitions.keys()) {
+        if code.functions.keys().ne(interface.definitions.keys()) {
             return Err(WasmArtifactError::CodeDirectory);
         }
         Ok(Members {

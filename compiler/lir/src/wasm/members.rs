@@ -9,6 +9,19 @@ use std::collections::BTreeMap;
 pub type BodyRef = DecodedPersistentId<PersistentCallableBodyId>;
 pub type TypeRef = DecodedPersistentId<PersistentExactTypeId>;
 pub type MemberType = Component<TypeRef>;
+pub type ConstantRef = DecodedPersistentId<scoop_identity::PersistentImmortalObjectId>;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Constant {
+    pub owner: TypeRef,
+    pub data: ConstantData,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ConstantData {
+    Bytes(Vec<u8>),
+    Files(Vec<(ConstantRef, ConstantRef)>),
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Linkage {
@@ -55,6 +68,7 @@ pub struct Interface {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Fragment {
     Bytes(Vec<u8>),
+    Constant(ConstantRef),
     Throw(TypeRef),
     Catch(TypeRef),
     StructNew(TypeRef),
@@ -87,7 +101,10 @@ pub struct FunctionMember {
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Code(pub BTreeMap<BodyRef, FunctionMember>);
+pub struct Code {
+    pub functions: BTreeMap<BodyRef, FunctionMember>,
+    pub constants: BTreeMap<ConstantRef, Constant>,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Members {

@@ -6,6 +6,7 @@ use dispatch::Dispatch;
 pub(super) struct Selected<'a> {
     pub dispatch: Dispatch,
     pub tag: Option<TypeRef>,
+    pub constants: BTreeMap<ConstantRef, &'a Constant>,
     pub heap: BTreeMap<TypeRef, &'a HeapLayout>,
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
 }
@@ -13,11 +14,20 @@ pub(super) struct Selected<'a> {
 pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>, Error> {
     let mut providers = BTreeMap::new();
     let mut layouts = BTreeMap::new();
+    let mut all_constants = BTreeMap::new();
+    let mut constants = BTreeMap::new();
     let mut ordered = objects.iter().collect::<Vec<_>>();
     ordered.sort_by_key(|object| object.cone);
     for object in ordered {
         if object.target != objects[0].target {
             return Err(Error::TargetMismatch);
+        }
+        for (&id, value) in &object.code.constants {
+            if let Some(previous) = all_constants.insert(id, value)
+                && previous != value
+            {
+                return Err(Error::ConflictingConstant(id));
+            }
         }
         for (&id, fields) in &object.interface.heap {
             if let Some(previous) = layouts.insert(id, fields)
@@ -54,7 +64,11 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         }
         let provider = providers.get(&id).ok_or(Error::MissingFunction(id))?;
         let definition = &provider.interface.definitions[&id];
-        let member = provider.code.0.get(&id).ok_or(Error::MissingFunction(id))?;
+        let member = provider
+            .code
+            .functions
+            .get(&id)
+            .ok_or(Error::MissingFunction(id))?;
         functions.insert(id, (definition, member));
         let abi = &definition.callable.abi;
         references(
@@ -68,6 +82,23 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         for part in &member.code {
             match *part {
                 Fragment::Bytes(_) => {}
+                Fragment::Constant(symbol) => {
+                    let mut pending = vec![symbol];
+                    while let Some(id) = pending.pop() {
+                        if constants.contains_key(&id) {
+                            continue;
+                        }
+                        let &constant = all_constants.get(&id).ok_or(Error::MissingConstant(id))?;
+                        constants.insert(id, constant);
+                        types.push(constant.owner);
+                        dispatch.allocate(constant.owner, &layouts, &mut queue)?;
+                        if let ConstantData::Files(files) = &constant.data {
+                            for &(path, bytes) in files {
+                                pending.extend([path, bytes]);
+                            }
+                        }
+                    }
+                }
                 Fragment::Throw(ty) | Fragment::Catch(ty) => {
                     if tag.replace(ty).is_some_and(|old| old != ty) {
                         return Err(Error::ConflictingHeapType(ty));
@@ -151,6 +182,7 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
         functions,
         dispatch,
         tag,
+        constants,
     })
 }
 
