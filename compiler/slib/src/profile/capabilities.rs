@@ -20,7 +20,8 @@ pub fn lir_identity_foundation_capability() -> CapabilityId {
 }
 
 pub fn manifest_test_directory_capability() -> CapabilityId {
-    known_capability("org.scoop-lang.manifest", "test-directory")
+    CapabilityId::new("org.scoop-lang.manifest", "test-directory", 2)
+        .expect("test directory capability")
 }
 
 pub fn hir_core_bootstrap_interface_capability() -> CapabilityId {

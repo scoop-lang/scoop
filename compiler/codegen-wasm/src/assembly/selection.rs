@@ -2,6 +2,41 @@
 //! definition. The traversal visits only bodies needed by the entry.
 use super::*;
 use dispatch::Dispatch;
+use std::borrow::Cow;
+
+/// Boxes and shared specializations can contribute different interface
+/// views in each Cone. Unify views without weakening physical layout or
+/// allowing conflicting implementations of a single view.
+pub(super) fn layouts(
+    objects: &[Members],
+) -> Result<BTreeMap<TypeRef, Cow<'_, HeapLayout>>, Error> {
+    let mut all: BTreeMap<TypeRef, Cow<'_, HeapLayout>> = BTreeMap::new();
+    for object in objects {
+        for (&id, layout) in &object.interface.heap {
+            let Some(previous) = all.get_mut(&id) else {
+                all.insert(id, Cow::Borrowed(layout));
+                continue;
+            };
+            if previous.base != layout.base
+                || previous.fields != layout.fields
+                || previous.columns != layout.columns
+                || previous.diagnostic_name != layout.diagnostic_name
+            {
+                return Err(Error::ConflictingHeapType(id));
+            }
+            for (&view, methods) in &layout.dispatch {
+                if let Some(old) = previous.dispatch.get(&view) {
+                    if old != methods {
+                        return Err(Error::ConflictingHeapType(id));
+                    }
+                } else {
+                    previous.to_mut().dispatch.insert(view, methods.clone());
+                }
+            }
+        }
+    }
+    Ok(all)
+}
 
 pub(super) struct Selected<'a> {
     pub globals: BTreeMap<StaticRef, (&'a StaticLayout, &'a StaticImage)>,
@@ -16,9 +51,16 @@ pub(super) struct Selected<'a> {
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
 }
 
-pub(super) fn select(objects: &[Members], mut queue: Vec<BodyRef>) -> Result<Selected<'_>, Error> {
+pub(super) fn select<'a>(
+    objects: &'a [Members],
+    heap: &'a BTreeMap<TypeRef, Cow<'a, HeapLayout>>,
+    mut queue: Vec<BodyRef>,
+) -> Result<Selected<'a>, Error> {
     let mut providers = BTreeMap::new();
-    let mut layouts = BTreeMap::new();
+    let layouts = heap
+        .iter()
+        .map(|(&id, l)| (id, l.as_ref()))
+        .collect::<BTreeMap<_, _>>();
     let mut globals = BTreeMap::new();
     let mut all_globals = BTreeMap::new();
     let mut pending = vec![];
@@ -47,13 +89,6 @@ pub(super) fn select(objects: &[Members], mut queue: Vec<BodyRef>) -> Result<Sel
                 && previous != value
             {
                 return Err(Error::ConflictingConstant(id));
-            }
-        }
-        for (&id, fields) in &object.interface.heap {
-            if let Some(previous) = layouts.insert(id, fields)
-                && previous != fields
-            {
-                return Err(Error::ConflictingHeapType(id));
             }
         }
         for (&id, definition) in &object.interface.definitions {

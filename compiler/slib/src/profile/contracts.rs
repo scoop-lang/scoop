@@ -126,7 +126,7 @@ impl CapabilityContractRegistry {
             capability.name(),
             capability.major_version(),
         ) {
-            ("org.scoop-lang.manifest", "test-directory", 1) => (
+            ("org.scoop-lang.manifest", "test-directory", 2) => (
                 SectionLocation::Manifest,
                 MemberPurposeSet::NONE,
                 FingerprintSinkSet::ENVELOPE_ONLY,

@@ -9,10 +9,13 @@ with CATALOG_PATH.open("rb") as source:
     _catalog = tomllib.load(source)
 
 TARGETS = {target["canonical"]: target for target in _catalog["targets"]}
+WASM_GC = _catalog["wasm_gc"]["canonical"]
+COMPILATION_TARGETS = {**TARGETS, WASM_GC: _catalog["wasm_gc"]}
 HOSTS = _catalog["hosts"]
 HOST_NAMES = tuple(host["rust_target"] for host in HOSTS)
 TARGET_FACTS = {
-    name: {key: target[key] for key in ("os", "arch", "env")} for name, target in TARGETS.items()
+    name: {key: target[key] for key in ("os", "arch", "env")}
+    for name, target in COMPILATION_TARGETS.items()
 }
 _NATIVE_RECIPE_TOOLS = {
     "Darwin": ("Darwin", "clang"),

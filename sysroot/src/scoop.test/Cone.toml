@@ -6,14 +6,29 @@ name = "scoop.test"
 version = "0.1.0"
 kind = "library"
 
+[[sources]]
+path = "src"
+
+[[sources]]
+path = "platform/native"
+when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
+
+[[sources]]
+path = "platform/wasmgc"
+when = { env = "wasmgc" }
+
 [[native.sources]]
 path = "native/events.c"
+when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
 [[native.sources]]
 path = "native/capture.c"
+when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
 [[native.sources]]
 path = "native/process.c"
+when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
 [[native.sources]]
 path = "native/process_result.c"
+when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
 [[native.sources]]
 path = "native/process_posix.c"
 when = { os = ["darwin", "linux", "ios", "hmos"] }

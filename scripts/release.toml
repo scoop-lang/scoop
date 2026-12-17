@@ -15,6 +15,7 @@ brotli = "1.2.0"
 skia = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 
 [system_cones]
+none = ["scoop.core", "scoop.test"]
 hmos = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",
     "scoop.core", "scoop.crypto", "scoop.http", "scoop.http.asyncio", "scoop.http.client",

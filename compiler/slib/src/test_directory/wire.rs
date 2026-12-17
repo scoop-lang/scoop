@@ -14,7 +14,7 @@ impl WireEncode for TestDirectory {
             e.field(3)?;
             e.array(container.cases.len() as u64)?;
             for case in &container.cases {
-                e.map(4)?;
+                e.map(5)?;
                 e.field(1)?;
                 e.text(&case.name)?;
                 e.field(2)?;
@@ -26,6 +26,8 @@ impl WireEncode for TestDirectory {
                 if let Some(reason) = &case.ignore_reason {
                     e.text(reason)?;
                 }
+                e.field(5)?;
+                e.unsigned(u64::from(case.use_process))?;
             }
         }
         Ok(())
@@ -53,7 +55,7 @@ impl WireDecode for TestDirectory {
                 location: d.field(2, TestSourceLocation::decode)?,
                 cases: d.field(3, |d| {
                     d.decode_array(|d, _| {
-                        d.expect_map(4)?;
+                        d.expect_map(5)?;
                         Ok(TestCaseListing {
                             name: d.field(1, Decoder::owned_text)?,
                             display_name: d.field(2, Decoder::owned_text)?,
@@ -66,6 +68,15 @@ impl WireDecode for TestDirectory {
                                         expected: 1,
                                         actual,
                                     },
+                                    d.path().clone(),
+                                    Some(d.position()),
+                                )),
+                            })?,
+                            use_process: d.field(5, |d| match d.unsigned()? {
+                                0 => Ok(false),
+                                1 => Ok(true),
+                                n => Err(WireError::new(
+                                    WireErrorKind::UnknownTag { tag: n },
                                     d.path().clone(),
                                     Some(d.position()),
                                 )),

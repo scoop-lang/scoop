@@ -17,7 +17,8 @@ use std::collections::BTreeMap;
 /// Supply the members in the graph's canonical dependency-first order.
 pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, Error> {
     let startup = startup::Startup::new(objects, entry);
-    let mut selected = select(objects, startup.roots())?;
+    let layouts = selection::layouts(objects)?;
+    let mut selected = select(objects, &layouts, startup.roots())?;
     let gateway = startup.gateway(&mut selected)?;
     let Selected {
         scratch,

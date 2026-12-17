@@ -51,6 +51,7 @@ fn human_report_keeps_failures_locations_ignored_reasons_and_raw_output() {
         display_name: format!("demo::Cases::{name}"),
         location: location.clone(),
         ignore_reason,
+        use_process: false,
     };
     let directory = TestDirectory {
         containers: vec![TestContainerListing {

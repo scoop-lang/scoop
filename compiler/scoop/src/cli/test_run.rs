@@ -35,7 +35,7 @@ pub(super) fn program(
             .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
         return Ok(None);
     }
-    let (result, status) = run_cases(executable, output, &selected.case_indices, &options, cwd)?;
+    let (result, status) = run_cases(executable, output, selected, &options, cwd)?;
     reporter
         .test_report(target, selected, &result, Some(status))
         .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
@@ -51,7 +51,7 @@ pub(super) fn program(
 fn run_cases(
     executable: &Path,
     output: &Path,
-    keys: &[usize],
+    selected: &SelectedTests<'_>,
     options: &Options,
     cwd: &Path,
 ) -> BuildResult<(RunResult, ExitStatus)> {
@@ -68,14 +68,45 @@ fn run_cases(
         .prefix(".test-run-")
         .tempdir_in(parent)
         .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
-    let keys: Vec<_> = keys.iter().map(usize::to_string).collect();
-    let mut command = Command::new(executable);
-    if options.isolate {
-        command.arg("--scoop-test-isolate-all");
-    }
+    let keys: Vec<_> = selected.case_indices.iter().map(usize::to_string).collect();
+    let mut command = if options.triple == scoop_target_data::WASM32_GC.canonical {
+        let mut command = Command::new("node");
+        const RUNNER: &str = concat!(
+            include_str!("../../../../runtime/wasm/host.mjs"),
+            "\n",
+            include_str!("../../../../runtime/wasm/test.mjs")
+        );
+        command
+            .args(["--input-type=module", "--eval", RUNNER, "--"])
+            .arg(executable)
+            .arg(output);
+        let cases = selected
+            .containers
+            .iter()
+            .flat_map(|c| &c.cases)
+            .filter(|case| case.ignore_reason.is_some() == selected.run_ignored);
+        for (key, case) in keys.iter().zip(cases) {
+            command.arg(if options.isolate || case.use_process {
+                format!("p{key}")
+            } else {
+                key.clone()
+            });
+        }
+        command
+    } else {
+        let mut command = Command::new(executable);
+        if options.isolate {
+            command.arg("--scoop-test-isolate-all");
+        }
+        command.arg("--scoop-test-cases").args(&keys);
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.arg0(output);
+        }
+        command
+    };
     command
-        .arg("--scoop-test-cases")
-        .args(&keys)
         .current_dir(cwd)
         .stdin(Stdio::inherit())
         .env("SCOOP_TEST_RUN_DIR", run.path())
@@ -96,11 +127,6 @@ fn run_cases(
                 File::create(run.path().join("target.stderr"))
                     .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?,
             );
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.arg0(output);
     }
     let mut child = command.scoop_spawn().map_err(|error| {
         failure(
