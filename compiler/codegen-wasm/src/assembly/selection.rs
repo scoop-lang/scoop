@@ -9,7 +9,7 @@ pub(super) struct Selected<'a> {
     pub tag: Option<TypeRef>,
     pub task: Option<TypeRef>,
     pub keys: std::collections::BTreeSet<TypeRef>,
-    pub host: std::collections::BTreeSet<host::Import>,
+    pub host: std::collections::BTreeSet<HostImport>,
     pub constants: BTreeMap<ConstantRef, &'a Constant>,
     pub heap: BTreeMap<TypeRef, &'a HeapLayout>,
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
@@ -113,9 +113,12 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
                     }
                     types.push(ty);
                 }
+                Fragment::Host(import) => {
+                    host.insert(import);
+                }
                 Fragment::PrintTrace { owner, .. } => {
                     types.push(owner);
-                    host.insert(host::Import::Write);
+                    host.insert(HostImport::Write);
                 }
                 Fragment::StaticGet(id)
                 | Fragment::StaticSet(id)

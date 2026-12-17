@@ -1,4 +1,3 @@
-// Borrowed bytes remain pinned while ordinary C calls may block in stdio.
 /**
  * Writes UTF-8 text to standard output without adding a line terminator.
  */
@@ -22,19 +21,10 @@ public fun writeError(message: String) {
 }
 
 /**
- * Flushes the standard-output stdio buffer. It does not flush standard error or promise line-level
+ * Flushes the standard output stream. It does not flush standard error or promise line-level
  * atomicity.
  */
 public fun flushOutput() { @Unsafe { coreFlushStdout() } }
-
-@Extern(name = "scoop_rt_flush_stdout")
-internal fun coreFlushStdout()
-
-@Extern(name = "scoop_rt_stdout_write")
-internal fun coreStdoutWrite(pointer: Ptr<UInt8>, length: Long)
-
-@Extern(name = "scoop_rt_stderr_write")
-internal fun coreStderrWrite(pointer: Ptr<UInt8>, length: Long)
 
 /**
  * Writes the value's ToString result to standard output without a line terminator.

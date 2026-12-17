@@ -129,7 +129,10 @@ pub fn visit_instruction_uses(
                 visit(*receiver);
                 arguments.iter().copied().for_each(visit)
             }
-            wasm::Operation::Call { arguments, .. } => arguments.iter().copied().for_each(visit),
+            wasm::Operation::AllocationOverflow => {}
+            wasm::Operation::Host { arguments, .. } | wasm::Operation::Call { arguments, .. } => {
+                arguments.iter().copied().for_each(visit)
+            }
         },
         Instruction::AtomicLoad { location, .. } => {
             visit(location.object);
@@ -401,7 +404,10 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             | wasm::Operation::StructNew { out, .. }
             | wasm::Operation::StructGet { out, .. } => Some(*out),
             wasm::Operation::Raise { .. } | wasm::Operation::StructSet { .. } => None,
-            wasm::Operation::Call { out, .. } | wasm::Operation::Dispatch { out, .. } => *out,
+            wasm::Operation::AllocationOverflow => None,
+            wasm::Operation::Host { out, .. }
+            | wasm::Operation::Call { out, .. }
+            | wasm::Operation::Dispatch { out, .. } => *out,
         },
         Instruction::UnboxValue { result, .. } => {
             return match result {

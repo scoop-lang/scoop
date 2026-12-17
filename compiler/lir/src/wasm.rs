@@ -17,6 +17,8 @@ pub struct GcTargetProfile {
     pub layout: &'static TargetDataLayout,
 }
 
+pub use scoop_identity::WasmHostImport as HostImport;
+
 pub type GcTarget = &'static GcTargetProfile;
 
 pub type HeapTypeId = Idx<HeapType>;
@@ -157,6 +159,12 @@ impl ModuleData for ModuleInfo {
 
 #[derive(Debug)]
 pub enum Operation {
+    AllocationOverflow,
+    Host {
+        out: Option<TempId>,
+        import: HostImport,
+        arguments: Vec<Value>,
+    },
     StaticGet {
         out: TempId,
         id: StaticRef,

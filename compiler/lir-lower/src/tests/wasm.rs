@@ -114,6 +114,7 @@ mod atomics;
 mod context;
 mod exceptions;
 mod globals;
+mod host;
 mod imports;
 mod numeric;
 mod strings;

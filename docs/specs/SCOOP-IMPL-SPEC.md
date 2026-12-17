@@ -684,6 +684,8 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 
 ### 2.5 Codegen 与对象合同
 
+Wasm 目标的内置库以 `@Extern(abi = "scoop")` 绑定[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)的封闭入口。`scoop_host_` 加导入名对应同名的模块导入，线性区间参数使用 `Ptr<UInt8>` 与 `UInt`，流、下标、退出码及参数数量使用 `Int`。`scoop_wasm_allocation_overflow` 与数组后备分配溢出共用不可恢复的 trap，不产生宿主导入。签名在声明处确定，目标不接受任意外部符号、原生库或 C 调用。
+
 Wasm 发射器只消费完整 LIR，将普通和异常后继一起结构化，生成可重定位的类型、函数与数据成员。§2.6～2.8 的目标专用 `.slib` 共享身份、布局与签名导出、实际引用、初始化、Strong／ODR 和定义选择。Wasm 成员引用以持久身份记录，链接时按入选闭包统一分配模块编号、递归类型组、表、数据段和异常 tag。普通库正文只由定义 Cone 发射，链接不重新 lowering。无需原生对象、image、runtime archive 或 SDK。
 
 `scoop build` 对该目标输出单个 `.wasm`。`run` 和 `test` 在执行时使用配套宿主适配器，按运行时规范 §1.1 传递参数、退出码、流和测试事件。每个用例创建新实例，要求进程隔离的用例使用独立宿主进程。所需引擎仅在执行时选择。构建命中不探测引擎或原生工具。不支持的原生链接、调试、GC stress 与 PGO 请求在选项处理时诊断。

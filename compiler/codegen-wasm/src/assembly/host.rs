@@ -1,11 +1,6 @@
 //! Only retained host uses contribute an import or a function index.
 use super::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Import {
-    Write,
-}
-
 pub(super) fn reserve(next: &mut u32) -> Result<u32, Error> {
     let value = *next;
     *next = next.checked_add(1).ok_or(Error::IndexOverflow)?;
@@ -25,12 +20,11 @@ impl Indices {
     ) -> Result<enc::ImportSection, Error> {
         let mut section = enc::ImportSection::new();
         for &import in self.imports.keys() {
-            let name = match import {
-                Import::Write => {
-                    types.ty().function([ValType::I32; 3], []);
-                    "write"
-                }
-            };
+            types.ty().function(
+                std::iter::repeat_n(ValType::I32, import.parameter_count()),
+                import.returns_i32().then_some(ValType::I32),
+            );
+            let name = import.name();
             section.import(
                 "scoop_host",
                 name,
@@ -104,7 +98,7 @@ impl Diagnostics {
                 .instruction(&Op::I32Const(2));
             body.instruction(&Op::I32Const(offset as i32))
                 .instruction(&Op::I32Const(length as i32));
-            body.instruction(&Op::Call(indices.imports[&Import::Write]))
+            body.instruction(&Op::Call(indices.imports[&HostImport::Write]))
                 .instruction(&Op::Br(1))
                 .instruction(&Op::End);
         }

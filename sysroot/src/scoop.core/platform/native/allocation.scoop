@@ -1,0 +1,3 @@
+@NoGC
+@Extern(name = "scoop_rt_allocation_overflow", abi = "scoop")
+internal fun coreAllocationOverflow()

@@ -1,0 +1,16 @@
+@Extern(name = "scoop_host_write", abi = "scoop")
+private fun hostWrite(stream: Int, pointer: Ptr<UInt8>, length: UInt)
+
+@Extern(name = "scoop_host_flush", abi = "scoop")
+private fun hostFlush(stream: Int)
+
+internal fun coreFlushStdout() = hostFlush(1)
+
+// The scoped borrow has already checked the full byte range against memory32.
+internal fun coreStdoutWrite(pointer: Ptr<UInt8>, length: Long) {
+    hostWrite(1, pointer, length.toUInt())
+}
+
+internal fun coreStderrWrite(pointer: Ptr<UInt8>, length: Long) {
+    hostWrite(2, pointer, length.toUInt())
+}

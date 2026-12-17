@@ -438,6 +438,39 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 };
                 return self.lower_expr(exception);
             }
+            mir::CallTarget::Direct(mir::Callee::Extern(id)) => {
+                let ext = &self.module.extern_functions[id];
+                if !matches!(ext.abi, mir::ExternAbi::Scoop) || !ext.library.is_empty() {
+                    return Err(Invalid("native call on WebAssembly GC"));
+                }
+                if ext.native_symbol == "scoop_wasm_allocation_overflow"
+                    && call.args.is_empty()
+                    && *ty == mir::Type::Unit
+                {
+                    self.emit(Operation::AllocationOverflow);
+                    return Ok(self.unit_value());
+                }
+                let import = lir::wasm::HostImport::from_symbol(&ext.native_symbol)
+                    .ok_or(Invalid("unknown WebAssembly host function"))?;
+                if import.parameter_count() != call.args.len()
+                    || (import != lir::wasm::HostImport::Exit
+                        && import.returns_i32() == (*ty == mir::Type::Unit))
+                {
+                    return Err(Invalid("invalid WebAssembly host signature"));
+                }
+                let arguments = call
+                    .operands()
+                    .map(|arg| self.lower_expr(arg))
+                    .collect::<StorageResult<_>>()?;
+                let result = self.value_type(ty);
+                let out = (*ty != mir::Type::Unit).then(|| self.new_temp(result));
+                self.emit(Operation::Host {
+                    out,
+                    import,
+                    arguments,
+                });
+                return Ok(out.map_or_else(|| self.unit_value(), lir::Value::Temp));
+            }
             mir::CallTarget::Direct(mir::Callee::User(id)) => self.target.projection.bodies[&id],
             mir::CallTarget::Direct(mir::Callee::Monomorphized(id)) => {
                 self.target.projection.bodies[&self.module.meta.instances[id].function]

@@ -1,0 +1,29 @@
+@Extern(name = "scoop_host_arg_count", abi = "scoop")
+private fun hostArgCount(): Int
+
+@Extern(name = "scoop_host_arg_size", abi = "scoop")
+private fun hostArgSize(index: Int): UInt
+
+@Extern(name = "scoop_host_arg_read", abi = "scoop")
+private fun hostArgRead(index: Int, pointer: Ptr<UInt8>, size: UInt)
+
+internal fun __scoopProgramArguments(): Array<String> {
+    return Array<String>(hostArgCount().toLong(), fun(index: Long): String {
+        val size = hostArgSize(index.toInt())
+        if (size == 0u) { return "" }
+        val bytes = MutableArray<UInt8>(size.toLong()) { 0u }
+        @Unsafe {
+            return bytes.withDataPointer<UInt8, String>(fun(pointer: Ptr<UInt8>, length: Long): String {
+                @Unsafe {
+                    hostArgRead(index.toInt(), pointer, size)
+                    try {
+                        return String.fromUtf8(pointer, length)
+                    } catch (failure: CharacterCodingException) {
+                        eprintln("invalid UTF-8 in argv[" + index.toString() + "]")
+                        throw failure
+                    }
+                }
+            })
+        }
+    })
+}

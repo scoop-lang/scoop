@@ -12,6 +12,9 @@
 //! let _: PersistentTypeId = cone;
 //! ```
 
+mod wasm;
+pub use wasm::WasmHostImport;
+
 mod abi_carrier;
 pub use abi_carrier::{
     AbiArrayElement, AbiCarrier, AbiCoercion, AbiCoercionError, AbiPart, IndirectPassing,

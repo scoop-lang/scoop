@@ -272,6 +272,23 @@ impl<'a> Writer<'a> {
                 self.code.push(Fragment::StaticSet(id));
             }
             Operation::Finish { id, failed } => self.code.push(Fragment::Finish(id, failed)),
+            Operation::AllocationOverflow => self.op(Op::Unreachable),
+            Operation::Host {
+                out,
+                import,
+                ref arguments,
+            } => {
+                for &arg in arguments {
+                    self.value(arg)?;
+                }
+                self.code.push(Fragment::Host(import));
+                if import == HostImport::Exit {
+                    self.op(Op::Unreachable);
+                }
+                if let Some(out) = out {
+                    self.save(out);
+                }
+            }
             Operation::ForkTask { out, root, task } => {
                 self.value(root)?;
                 self.op(Op::RefIsNull);

@@ -149,7 +149,9 @@ impl BlockConstants {
                 instruction,
                 lir::Instruction::Call { .. }
                     | lir::Instruction::Wasm(
-                        lir::wasm::Operation::Call { .. } | lir::wasm::Operation::Dispatch { .. }
+                        lir::wasm::Operation::Host { .. }
+                            | lir::wasm::Operation::Call { .. }
+                            | lir::wasm::Operation::Dispatch { .. }
                     )
             );
         match instruction {

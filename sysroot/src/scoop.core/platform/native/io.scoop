@@ -1,0 +1,8 @@
+@Extern(name = "scoop_rt_flush_stdout")
+internal fun coreFlushStdout()
+
+@Extern(name = "scoop_rt_stdout_write")
+internal fun coreStdoutWrite(pointer: Ptr<UInt8>, length: Long)
+
+@Extern(name = "scoop_rt_stderr_write")
+internal fun coreStderrWrite(pointer: Ptr<UInt8>, length: Long)

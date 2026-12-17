@@ -111,6 +111,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         let mut body = enc::Function::new_with_locals_types(indices.types(&member.locals)?);
         for part in &member.code {
             match part {
+                Fragment::Host(import) => body.instruction(&Op::Call(indices.imports[import])),
                 Fragment::PrintTrace { owner, local } => {
                     diagnostics.print(&mut body, &mut data, &indices, &heap, *owner, *local)?
                 }
@@ -261,7 +262,7 @@ fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, E
 }
 
 struct Indices {
-    imports: BTreeMap<host::Import, u32>,
+    imports: BTreeMap<HostImport, u32>,
     constants: BTreeMap<ConstantRef, u32>,
     columns: BTreeMap<TypeRef, Vec<(u32, bool)>>,
     heap: BTreeMap<TypeRef, u32>,

@@ -406,6 +406,19 @@ impl WireEncode for Fragment {
                 })?;
                 id.encode(e)
             }
+            Self::Host(import) => {
+                e.array(2)?;
+                e.unsigned(30)?;
+                e.unsigned(match import {
+                    HostImport::Write => 1,
+                    HostImport::Flush => 2,
+                    HostImport::ArgCount => 3,
+                    HostImport::ArgSize => 4,
+                    HostImport::ArgRead => 5,
+                    HostImport::Exit => 6,
+                    HostImport::TestEvent => 7,
+                })
+            }
             Self::TaskLoad(id) | Self::TaskStore(id) | Self::ContextKey(id) => {
                 e.array(2)?;
                 e.unsigned(match self {
@@ -464,6 +477,16 @@ impl WireDecode for Fragment {
             (2, 27) => Self::Finish(StaticRef::decode(d)?, false),
             (2, 28) => Self::Finish(StaticRef::decode(d)?, true),
             (2, 29) => Self::Cycle(StaticRef::decode(d)?),
+            (2, 30) => Self::Host(match d.unsigned()? {
+                1 => HostImport::Write,
+                2 => HostImport::Flush,
+                3 => HostImport::ArgCount,
+                4 => HostImport::ArgSize,
+                5 => HostImport::ArgRead,
+                6 => HostImport::Exit,
+                7 => HostImport::TestEvent,
+                tag => return Err(unknown(d, tag)),
+            }),
             (2, 21) => Self::TaskLoad(TypeRef::decode(d)?),
             (2, 22) => Self::TaskStore(TypeRef::decode(d)?),
             (2, 23) => Self::ContextKey(TypeRef::decode(d)?),
