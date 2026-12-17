@@ -1,0 +1,47 @@
+schema = 1
+name = "wasm-gc-test"
+inputs = ["program"]
+tools = ["scoop", "scoopc"]
+tags = ["wasm", "driver", "test", "lifecycle"]
+
+[vars]
+options = ["--target", "wasm32-unknown-wasmgc", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--lockfile", "${work}/Cone.lock", "--message-format", "json"]
+
+[[steps]]
+name = "suite"
+argv = ["${scoop}", "test", "${fixture}/program", {each = "${options}"}]
+env = {SCOOP_TEST_TIMEOUT_MS = "3000"}
+exit = 1
+stdout = ""
+stderr = ""
+json = "test-stderr"
+diagnostics = []
+checks = [
+    {actual = "${suite.test_result.complete}", equals = true},
+    {actual = "${suite.test_result.status}", equals = "failed"},
+    {actual = "${suite.test_result.counts.passed}", equals = 3},
+    {actual = "${suite.test_result.counts.failed}", equals = 3},
+    {actual = "${suite.test_result.counts.ignored}", equals = 1},
+    {actual = "${suite.test_result.containers.0.cases.0.status}", equals = "passed"},
+    {actual = "${suite.test_result.containers.0.cases.2.output.stdout.text}", equals = "captured output\n"},
+    {actual = "${suite.test_result.containers.0.cases.2.failures.0.phase}", equals = "body"},
+    {actual = "${suite.test_result.containers.0.cases.2.failures.1.phase}", equals = "after-test"},
+    {actual = "${suite.test_result.containers.0.cases.2.failures.1.message}", equals = "cleanup failed"},
+    {actual = "${suite.test_result.containers.0.cases.3.interruption}", equals = "test instance exited with status 9"},
+    {actual = "${suite.test_result.containers.0.cases.4.interruption}", equals = "test timed out after 3000 ms"},
+    {actual = "${suite.test_result.containers.0.cases.6.status}", equals = "passed"},
+]
+
+[[steps]]
+name = "filtered"
+argv = ["${scoop}", "test", "${fixture}/program", {each = "${options}"}, "--ignored", "--filter", "skipped"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "test-stderr"
+diagnostics = []
+checks = [
+    {actual = "${filtered.result.observations.child_invocations}", equals = []},
+    {actual = "${filtered.test_result.counts.passed}", equals = 1},
+    {actual = "${filtered.test_result.counts.ignored}", equals = 0},
+]

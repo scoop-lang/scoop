@@ -1,0 +1,68 @@
+package demo.app
+
+import demo.data.*
+import demo.mid.*
+
+private class Task : Continuation<Unit> {
+    var suspended: Continuation<Unit>? = None
+    var owner: Job? = None
+    var cleaned = false
+    var cancelled = false
+
+    public override fun resume(value: Unit) { throw IllegalStateException() }
+    public override fun resumeWithException(error: Throwable) { cancelled = error is CancellationException }
+    fun run() {
+        val state = this
+        startCoroutine<Unit>(
+            suspend {
+                coroutineScope {
+                    state.owner = Some(job)
+                    try {
+                        suspendCoroutine<Unit> { c -> state.suspended = Some(c) }
+                    } finally {
+                        state.cleaned = true
+                    }
+                }
+            }, this
+        )
+        owner!!.cancel()
+        suspended!!.resume(Unit)
+    }
+}
+
+private fun borrow(): Int {
+    val a = MutableArray<Int>(3L) { _ -> 0 }
+    @Unsafe {
+        a.withDataPointer<Int, Unit> { p, _ ->
+            @Unsafe {
+                p.store(7)
+                if (a[0L] != 7) { throw IllegalStateException() }
+                a[0L] = 9
+                a[1L] = p.load()
+            }
+        }
+    }
+    return a[1L]
+}
+
+fun main(args: Array<String>): Int {
+    val data = source(args[1L])
+    val row = data.get()
+    val view: Any = data
+    if (!(view is Parent) || view is Other || !(view is Rows)) { return 8 }
+    val ex = IllegalArgumentException()
+    try {
+        raiseThrough(data, ex)
+        return 2
+    } catch (caught: Throwable) {
+        if (caught !== ex) { return 3 }
+    }
+    val task = Task()
+    task.run()
+    if (!task.cleaned || !task.cancelled) { return 4 }
+    println(row.label)
+    println(total(data))
+    println(through<Sample>(row) { item -> item.amount })
+    println(borrow())
+    return 0
+}

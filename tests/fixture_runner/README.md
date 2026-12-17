@@ -11,6 +11,12 @@ runner 本身使用 Python 3.11+ 标准库；Python peer 和辅助进程统一�
 `${sysroot}` 依次采用 `--sysroot`、`SCOOP_SYSROOT`、仓库 `sysroot`，直接读取已准备的资源，
 不复制完整 sysroot，也不自动调用准备、LLVM 构建或打包脚本。
 
+运行 `--all` 或 `--filter 'wasm-gc*'` 前还需在同一 sysroot 中准备 Wasm GC 预编译库，并让 `node` 在 PATH 中可用。CI 使用 Node 26。测试中的 `scoop run` 和 `scoop test` 自行调用 Node，runner 的 `--target` 仍选宿主的原生目标。
+
+```sh
+python3 scripts/prepare_sysroot.py --target wasm32-unknown-wasmgc --part system --scoop target/debug/scoop
+```
+
 PM 先查目标工具链中的匹配产物，再用 registry 解析裸依赖。需要验证 registry 下载时，使用仅准备了发行库的目标目录。预编译库源码导航用例还需要显式准备所用开发库和对应源码。例如 `companion-json` 需要 `scoop:scoop.json:0.1.0`。默认使用官方 registry。在验证尚未发布的固定版本时，先按[本地库 registry 的准备步骤](../../tooling/registry/README.md#使用固定版本的库运行本地-fixture)准备测试站点，并把测试环境的 `[registry].default` 指向它。涉及第三方原生库的用例还需要目标开发 sysroot 的对应资源。
 
 `${cache}` 依次采用 `--cache-dir`、`SCOOP_CACHE_DIR`、仓库 `target/fixture-cache`，

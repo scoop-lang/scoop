@@ -1,0 +1,10 @@
+schema = 1
+
+[cone]
+group = "test.platform"
+name = "host"
+version = "0.1.0"
+kind = "library"
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"

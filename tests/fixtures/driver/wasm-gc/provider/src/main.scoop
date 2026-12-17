@@ -1,0 +1,24 @@
+package demo.data
+
+public struct Sample(val label: String, val amount: Long)
+
+public interface Source {
+    public fun get(): Sample
+    public fun raise(error: Throwable): Unit
+}
+
+public open class Parent public constructor()
+
+public class Rows public constructor(private val items: MutableArray<Sample>) : Parent(), Source {
+    public override fun get(): Sample = items[0L]
+    public override fun raise(error: Throwable) { throw error }
+}
+
+public class Other public constructor(private val items: MutableArray<Sample>) : Parent()
+
+public fun source(label: String): Source = Rows(MutableArray<Sample>(1L) { _ -> Sample(label, 42L) })
+
+public fun <T> through(value: T, transform: (T) -> Long): Long = transform(value)
+
+public fun <T : value> width(): ULong = sizeOf<T>()
+public fun <T : value> alignment(n: ULong = alignOf<T>()): ULong = n
