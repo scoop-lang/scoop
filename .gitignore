@@ -8,8 +8,6 @@
 /tooling/scoop-bundle/target
 /tooling/scoop-bundle/examples/*/target
 /tooling/scoop-bundle/examples/*/Cone.lock
-/sysroot/vendor/llvm-project/*/*.src/
-/sysroot/vendor/llvm-project/*/*.src.tar.xz
 /tmp
 .env*
 /.venv

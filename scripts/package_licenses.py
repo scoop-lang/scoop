@@ -127,16 +127,19 @@ def collect_bin(root, repository, host):
     collector.finish()
 
 
-def collect_llvm(root, source, host, native, python_license=None):
+def collect_llvm(root, llvm, debugger, host, native, python_license=None):
     """Licenses of the LLVM/LLDB toolchain package, including its Python runtime."""
     collector = Collector(root / "share/licenses/llvm")
-    collector.add("LLVM", "Apache-2.0 WITH LLVM-exception", [source / "llvm/LICENSE.TXT"])
+    components = ["llvm", "clang", "lld", "lldb"]
     if host_definition(host)["system"] == "Windows":
-        for component in ("libcxx", "libcxxabi", "libunwind", "compiler-rt"):
-            collector.add(component, "See included documents", [source / component / "LICENSE.TXT"])
+        components.extend(["libcxx", "libcxxabi", "libunwind", "compiler-rt"])
     elif (root / "libexec/scoop/include/unwind").is_dir():
+        components.append("libunwind")
+    for component in components:
+        sdk = debugger if component == "lldb" else llvm
+        notice = sdk / "share/licenses" / component / "LICENSE.TXT"
         collector.add(
-            "libunwind", "Apache-2.0 WITH LLVM-exception", [source / "libunwind/LICENSE.TXT"]
+            "LLVM" if component == "llvm" else component, "Apache-2.0 WITH LLVM-exception", [notice]
         )
     if python_license is not None:
         collector.add("Python", "PSF-2.0 and included notices", [python_license])

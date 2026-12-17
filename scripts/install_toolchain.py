@@ -8,7 +8,6 @@ import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
-import package_llvm
 from build_support import ROOT
 from download_support import download_directory
 from package_toolchain import argument_parser, build_package
@@ -58,23 +57,7 @@ def local_dependencies(args):
     if args.download_dir is None and not os.environ.get("SCOOP_DOWNLOAD_DIR"):
         args.download_dir = default_downloads if default_downloads.is_dir() else None
     dependencies = download_directory(args.download_dir).parent
-    host = current_host()
-    if host is None:
-        return
-    legacy = dependencies / "build" / f"package-{host['rust_target']}"
     args.work_dir = args.work_dir or dependencies / "build/components"
-    suffix = ".exe" if host["system"] == "Windows" else ""
-    for prepared in (args.work_dir / "host" / host["rust_target"], legacy):
-        llvm = prepared / "llvm/installed"
-        if (
-            args.llvm_prefix is None
-            and (llvm / "bin" / ("llvm-config" + suffix)).is_file()
-            and all(tool.is_file() for tool in package_llvm.tool_paths(llvm, host["system"]))
-        ):
-            args.llvm_prefix = llvm
-        lldb = prepared / "lldb/installed"
-        if args.debugger_prefix is None and (lldb / "bin" / ("lldb" + suffix)).is_file():
-            args.debugger_prefix = lldb
 
 
 def main(argv=None):

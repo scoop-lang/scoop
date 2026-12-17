@@ -26,41 +26,50 @@ OpenSSL 的 Darwin/AArch64 构建也保留 Apple Clang 的平台特性，不传 
 
 Windows 安装包将主驱动命名为 `sco.exe`，其版本信息使用 `sco`；其他可执行程序保持原名，macOS／Linux 仍用 `scoop`。Cargo package 和内部输出名继续为 `scoop`／`scoop.exe`，`package_toolchain.py` 组装时只重命名 Windows 主驱动。维护脚本的 `--scoop` 接受实际路径：开发构建可传 `.../release/scoop.exe`，安装包验证传 `.../bin/sco.exe`；外部命令仍以 `scoop-` 开头。
 
-`build_llvm.py` 从[对应版本的 LLVM 上游源码与补丁](../sysroot/vendor/llvm-project) 构建宿主 LLVM／Clang 动态库，仅启用 AArch64／X86 后端，并安装 Rust／LLDB 构建所需的 llvm-config、头文件、Clang resources 和 CMake 资料，以及 Clang／Clang++／clang-cl、LLD、LLVM 归档／资源工具和 dsymutil、llvm-objcopy、llvm-strip、llvm-symbolizer、llvm-nm、llvm-readobj。安装的 llc 供后端正确性 fixture 使用，确保测试与编译器使用同一套 LLVM 补丁。版本信息使用固定的上游版本，不附加源码解包目录上层仓库的 Git revision。关闭未使用的压缩、XML、编辑器、HTTP 和插件依赖，不移除 GC／EH 或 statepoint 后端。默认工作位置为 `tmp/llvm/<host>`，可用 `--source`、`--build-dir`、`--prefix` 选择其他位置。
+## 预编译原生依赖
 
-Windows RC 构建使用 LLVM 22.1 的 `llvm-windres` 和 `llvm-cvtres`；前者是 LLVM RC 的 windres 入口，用于明确选择目标 Clang 预处理器并取得头文件依赖。默认从已选 Clang 的相邻目录查找，再检查所选 native prefix 的 `bin` 和 PATH，只有实际声明 RC 且需要更新时才调用。`build_llvm.py` 安装这两个工具，外部工具也必须可在宿主执行。
+[**scoop-support**](https://github.com/scoop-lang/scoop-support) 维护 LLVM、Clang、LLD、LLDB、libunwind 和 compiler-rt 的[补丁与构建脚本](https://github.com/scoop-lang/scoop-support/tree/main/patches)。Scoop 的 CI、本地打包和标签发行共用 [`release.toml`](release.toml) 的 `support_tag`，LLVM 上游版本由 `llvm` 指定。更新补丁时先发布新支持包，再改 Scoop 的标签。原生依赖发版与 Scoop 工具链发版分开执行。
 
-在 Darwin／Linux 开发树中使用此 SDK 时，将 `LLVM_SYS_221_PREFIX` 指向安装根，并为 Cargo 设置同一目录的动态库搜索路径，例如 `RUSTFLAGS="-C link-arg=-Wl,-rpath,${LLVM_SYS_221_PREFIX}/lib"`。发行脚本已使用相同配置；仅设置编译期 prefix 不能保证运行时加载该 LLVM。更新 LLVM 后重新构建 Scoop 命令并准备系统库，fixture 的 `--llc` 也选择此 SDK 的工具。
+在 macOS／Linux 开发树中，以下命令取得宿主 SDK 并让 Rust 命令在构建和运行时使用同一套 LLVM。
+
+```sh
+LLVM_SYS_221_PREFIX=$(python3 scripts/prepare_support.py)
+export LLVM_SYS_221_PREFIX
+export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"
+```
+
+Windows x64 在 PowerShell 中用 `$env:LLVM_SYS_221_PREFIX = python scripts/prepare_support.py`，并将该目录的 `bin` 加入当前会话的 PATH。宿主使用 `x86_64-pc-windows-gnullvm`。Windows SDK 含宿主 DLL、import library、clang-cl、llvm-rc、llvm-windres 和 llvm-cvtres。
+
+| 归档 | 何时使用 |
+| --- | --- |
+| `llvm-<host>.tar.xz` | Cargo 需要 llvm-config、开发头和动态库。Clang、LLD、llc、llvm-profdata 和配套工具来自同一 SDK，Linux 还带 llvm-profgen |
+| `lldb-<host>.tar.xz` | 宿主打包自动取用。单独准备时运行 `python3 scripts/prepare_support.py --debugger` |
+| `target-<triple>.tar.xz` | 按需取用静态 libunwind、AArch64 musl builtins 和支持 PGO 目标的 profile.a。单独查看路径时运行 `python3 scripts/prepare_support.py --target <triple>` |
+
+默认从 [GitHub Releases](https://github.com/scoop-lang/scoop-support/releases) 下载到 `<download-dir>/scoop-support/<tag>/`，首次下载按同版 `SHA256SUMS` 校验。下载根依次由 `--download-dir`、`SCOOP_DOWNLOAD_DIR`、`tmp/downloads` 选择。解包结果保存在 `<work-dir>/support/<tag>/`。归档未变化且所需文件存在时直接复用。
+
+离线或测试本地新包时，将 `--support-dir ../scoop-support/dist` 传给准备、安装或打包入口，也可设置 `SCOOP_SUPPORT_DIR`。该目录直接包含上述归档，缺包即报错。显式 `--llvm-prefix` 和 `--debugger-prefix` 分别选择解包后的完整 SDK，需保留随包许可、公共头及 Python 版本文件。仅修改 Scoop 代码无需重编 LLVM 或 LLDB。
 
 Darwin 的 `scoop` 与 `scoop-link` 最终链接使用已打包的 `libexec/llvm/bin/lld -flavor darwin`，包含 C++ 依赖时同样直接调用 LLD；无需新增 `ld64.lld` 别名。开发树没有随包 LLD 时，依次使用 `LLVM_SYS_221_PREFIX/bin/lld` 或 PATH 中的 `lld`，也可通过 `--linker /path/to/lld` 显式选择。Apple Clang 继续承担 native 编译及 SDK 选择；最终链接不回退到系统 ld。更换链接器不消除 compact unwind 的 personality 数量限制。
 
 Linux／macOS 交叉编译 Microsoft target 使用配套宿主 Clang 和显式 `msvc.toml` 开发资源，布局见 [Windows 设计](../docs/windows-targets/DESIGN.md#22-安装布局与选择)。大小写敏感文件系统需要 SDK 文件可按源码的实际 include 拼写和链接库名定位；可在维护准备时为 `Windows.h`／`windows.h` 等差异补齐符号链接。Windows 上准备的 runtime schema 7 索引及相邻对象可直接传到其他宿主，配套 `.slib` 无需重编。
 
-Windows x64 宿主使用 LLVM-MinGW `20260616` 的 UCRT 环境与支持 UTF-8 build file 的 Ninja（1.11+，`ninja -t wincodepage` 输出 UTF-8），以 `--cc`、`--cxx` 分别选择该 prefix 中的 `clang.exe`、`clang++.exe`。脚本安装 `.exe`、LLVM／Clang DLL 与 import library，并将其 C++／unwind DLL 放在同一 `bin`；Rust 编译使用 `x86_64-pc-windows-gnullvm` 与安装根的 `LLVM_SYS_221_PREFIX`。这些是宿主开发工具，与应用 target 的 Microsoft／MinGW、MSVCRT／UCRT 选择独立。首次完整构建包括 Clang／LLD；重复执行只在输入更新或所需输出缺失时构建。
+补丁修复了 WinEH statepoint 返回地址、异常入口的调试记录顺序、byval 参数调试信息、dsymutil 重定位、AArch64 TLS 和静态 musl 链接脚本。开发测试也应选择配套的 `llc`。
 
-Linux ARM64 的线程局部变量使用 DWARF TLS 地址操作。配套 SDK 回移了 LLVM 与 LLD 的 AArch64 TLS 调试修复，在最终链接时写入符号在模块 TLS 模板中的偏移。使用仓库打包的工具或把 `LLVM_SYS_221_PREFIX` 指向这一 SDK。
-
-完整调试信息会为合并到异常处理分支的局部变量生成位置记录。异常入口补丁确保异常跳转先执行保留这些值所需的指令。未应用补丁的上游 LLVM 可以成功构建程序，但 `catch` 可能读到错误的局部值。脚本也应用 byval 参数调试修正与 dsymutil 重定位修正。
-
-macOS 开发环境中，将 `LLVM_SYS_221_PREFIX` 指向脚本生成的安装目录。SDK 使用 `@rpath` 时，可在构建配套命令前设置 `export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"`。用 `otool -L target/release/scoopc` 检查依赖路径，使用 `@rpath` 时再用 `otool -l target/release/scoopc` 查看 `LC_RPATH`。构建驱动启动编译子进程时会重建环境，仅在终端设置 `DYLD_LIBRARY_PATH` 无法指定该子进程加载的 LLVM。
-
-发射 Windows target 的宿主 LLVM 必须包含 statepoint 返回地址修正。`build_llvm.py` 在需要构建时通过 Git 将补丁应用到所选外部 source tree，已应用时保留原文件；未变化命中不读取补丁或源码内容。补丁将 stackmap 标签放在 WinEH NOP 之前，保留必要的 EH padding。更新宿主 LLVM 后重新构建配套 Scoop 命令和 Windows 系统库；不复用此前发射的错误 stackmap。
-
-构建期间仅在子进程环境中将显式选择的 compiler 目录放到 PATH 前面，不修改用户全局环境。安装必须包含实际依赖的 `libclang-cpp.dll`，否则 PATH 上的 ESP32 等另一套 Clang DLL 可能被 Windows 加载并导致入口点错误。新构建完成后运行安装目录中的 llvm-config 与 Clang；命中缓存时不重复运行。需要排查当前会话的工具选择时，检查 PATH、`CC`／`CXX`、`CFLAGS`／`CXXFLAGS`、`CPATH`／`LIBRARY_PATH` 和 `LLVM_SYS_221_PREFIX`，不以清空全局配置代替正确安装依赖。
+Linux 在准备开发 sysroot 前，按目标安装 libunwind 和配套头。以下示例针对 x86_64，ARM64 将架构改为 `aarch64`。安装 musl-tools 后可运行实际展开测试。
 
 ```sh
-python3 scripts/build_llvm.py --jobs 6
-python3 scripts/build_llvm_unwind.py --target x86_64-unknown-linux-gnu \
-  --cc clang-22 --cxx clang++-22
-python3 scripts/build_llvm_unwind.py --target x86_64-unknown-linux-musl \
-  --cc clang-22 --cxx clang++-22 --musl-include /usr/include/x86_64-linux-musl
+for target in x86_64-unknown-linux-gnu x86_64-unknown-linux-musl; do
+  python3 scripts/build_target.py --part target-native --sysroot sysroot --target "$target"
+done
+python3 scripts/check_linux_unwind.py
 ```
 
-两个 LLVM 准备脚本在复制输入、补丁、工具探测和 CMake 之前检查输入 metadata 与所需输出；构建后从实际 Make depfile 或 Ninja 依赖记录保存头文件输入，更新时仍由 CMake 的普通增量构建处理。命中只检查保存的输入 metadata 和输出存在，不执行 Ninja 或读回 archive、对象或 LLVM 动态库。libunwind 的三个 Linux 链接模式可按 [M28 说明](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone28/BUILDING.md) 单独验证。
+Windows 同样按完整 triple 运行 `build_target.py --part target-native --sysroot sysroot --target <triple>`。两个 MinGW 目标另传 `--mingw-ucrt` 或 `--mingw-msvcrt`，用于准备各自的 CRT 和目标 SDK。三个 Windows 环境的 libunwind 分别发布，使用对应的头和 `lib/libunwind.a`。Darwin 和鸿蒙使用各自系统 SDK 的展开库。
 
-Windows 使用 `build_windows_unwind.py --target <完整目标> --source <LLVM-source> --cc <目标-Clang> --build-dir E:/scoop-work/unwind/<target>` 准备静态 LLVM libunwind。Microsoft 在 x64 SDK／MSVC 开发环境中使用同目录的 clang-cl 和 `/MD`；两个 LLVM-MinGW 目标使用各自 CRT prefix 的 Clang。脚本在工作目录中复制所需上游源码，Microsoft 配置应用限定为 Clang x64／静态 Level-I SEH 的 CMake 补丁，并保留 C unwind 函数的异常标记，关闭库自身的 C++ 异常／RTTI。头文件与 canonical `lib/libunwind.a` 发布到 `sysroot/lib/<target>/unwind`，可用 `--prefix` 覆盖；普通编译直接使用这些资源。命中更新记录时不复制源码、启动 CMake／Ninja或检查 archive 内容。
+## 开发 sysroot
 
-先构建配套的 `scoop`、`scoopc`、`scoop-link` 和依赖解析使用的 `scoop-pm`，并用以下维护脚本准备所需目标的 OpenSSL、URL 和压缩后端。ABI 或产物格式更新时，这些命令须使用同一份当前源码构建；仅更新编译器会使旧 package manager 拒绝新产物。Linux 还需要按 `build_llvm_unwind.py --help` 准备同目标的 unwind。然后准备开发 sysroot，例如：
+先构建配套的 `scoop`、`scoopc`、`scoop-link` 和 `scoop-pm`。只准备随工具链交付的系统库时用 `prepare_sysroot.py --part system`。开发基础库和 UI 时按所选 Cone 的需求另外准备原生后端。
 
 ```sh
 python3 scripts/build_skia.py --target aarch64-apple-darwin --build-dir ../scoop-work/skia/aarch64-apple-darwin --gn /path/to/gn
@@ -76,7 +85,7 @@ ARM64 Linux 宿主默认编译 `aarch64-unknown-linux-gnu`，显式传入 `--tar
 
 图形目标的 Skia 构建使用仓库固定的 Wuffs 源码提供 GIF 解码，其源码和许可随 Skia vendor 分发。
 
-Windows graphics／GUI 使用相同的 `build_skia.py` 入口。对 Microsoft UCRT、LLVM-MinGW UCRT 和 LLVM-MinGW MSVCRT 分别指定完整 `--target`、独立 `--build-dir`、`--gn` 与对应 `--cc`；Microsoft 使用 clang-cl 及当前 x64 SDK／MSVC 开发环境，toolset 与 SDK 版本取自该环境的 `VCToolsVersion`／`WindowsSDKVersion`，不在发行配置中固定，MinGW 使用所选 CRT prefix 的 clang。输出为 Ganesh D3D12、DirectWrite、段落和内嵌 ICU 数据的静态资源，不需要应用分发旁置 ICU 数据文件。完整 Windows 打包会按同一配置准备并收集这三套 Skia 资源。
+Windows graphics／GUI 使用相同的 `build_skia.py` 入口。对 Microsoft UCRT、LLVM-MinGW UCRT 和 LLVM-MinGW MSVCRT 分别指定完整 `--target`、独立 `--build-dir`、`--gn` 与对应 `--cc`；Microsoft 使用 clang-cl 及当前 x64 SDK／MSVC 开发环境，toolset 与 SDK 版本取自该环境的 `VCToolsVersion`／`WindowsSDKVersion`，不在发行配置中固定，MinGW 使用所选 CRT prefix 的 clang。输出为 Ganesh D3D12、DirectWrite、段落和内嵌 ICU 数据的静态资源，不需要应用分发旁置 ICU 数据文件。三种 Skia 资源由使用它们的 UI 库按目标交付。
 
 Linux GNU 的 GUI 使用 GTK 4／libadwaita，支持 Wayland 和 X11；窗口标题栏、圆角和阴影由 GTK／libadwaita 绘制，内容仍使用 Skia Ganesh GLES，字体使用 Fontconfig／FreeType。需要 GTK 4.18 以上、libadwaita 1.4 以上，以及 EGL、GLES、Fontconfig、FreeType、zlib、X11 和 xkbcommon 开发包。Skia 构建还需要已有的 GN、Ninja、Clang／Clang++、llvm-ar 和 pkg-config。先准备 GTK 开发资源，再使用固定 vendor 源码构建 Skia：
 
@@ -92,7 +101,7 @@ python3 scripts/build_skia.py --target "$target" \
 
 独立的 `scoop.tray` 通过 StatusNotifierItem／DBusMenu 提供 Linux 托盘，额外使用发行版维护的 libdbusmenu-glib 0.4 开发包（Debian／Ubuntu：`libdbusmenu-glib-dev`），不依赖 GTK3。单独执行 `python3 scripts/prepare_tray.py --target "$target" --build-dir "../scoop-work/tray/$target"`；`--development-prefix /path/to/usr` 同样支持解压的开发包。它只准备 `include/tray`、libdbusmenu 链接输入和许可，不改变 `scoop.window` 的依赖。完整打包由 `package_toolchain.py --tray-prefix /path/to/usr` 选择来源。消费托盘的程序运行时需要系统 `libdbusmenu-glib.so.4` 和支持该协议的桌面宿主；未使用托盘的 window／UI 应用无需此额外运行库。注册成功不保证宿主显示了图标，Linux 不提供原生托盘矩形查询。
 
-随后按普通 `prepare_sysroot.py` 流程构建 GUI Cones。Linux 完整打包使用 `--llvm-prefix` 的 Clang 准备 GNU Skia，发行只收集静态库，头文件留在维护 sysroot；运行时动态使用以上系统图形库，musl 目标不包含 GUI。显示后端由 `SCOOP_WINDOW_BACKEND=wayland`／`x11` 选择，默认优先环境中的 Wayland。测试和运行限制见 [Linux GUI 记录](../docs/linux-gui/PROGRESS.md)。
+随后按普通 `prepare_sysroot.py` 流程构建 GUI Cones。Linux 的 `vendor-gui` 步骤使用 `--llvm-prefix` 的 Clang 准备 GNU Skia，头文件留在维护 sysroot；运行时动态使用以上系统图形库，musl 目标不包含 GUI。显示后端由 `SCOOP_WINDOW_BACKEND=wayland`／`x11` 选择，默认优先环境中的 Wayland。测试和运行限制见 [Linux GUI 记录](../docs/linux-gui/PROGRESS.md)。
 
 `--sysroot` 默认为仓库的 `sysroot`，`--runtime-root` 默认为仓库的 `runtime`；可显式选择 `--cache-dir`、`--scoopc` 和现有 native 工具参数。维护脚本默认将工作目录放在仓库已忽略的 `tmp` 下，避免占用 HOME 所在磁盘；也可显式指定其他磁盘。构建缓存、中间产物和辅助程序的 Rust target 目录保存在工作目录或显式 `CARGO_TARGET_DIR`，不要选择绝对路径 `/tmp`。目标输出为 `sysroot/lib/<triple>`，公开头文件为 `sysroot/include`。
 
@@ -139,7 +148,7 @@ HTTP/1／HTTP/2 协议后端使用 Scoop，标准 Huffman 表的再生成见 [HT
 
 `build_pcre2.py` 从固定 PCRE2 10.49 源码准备 `libpcre2-8.a` 和 `include/pcre2.h`，启用 Unicode，只构建 8-bit 静态引擎；桌面启用 JIT，iOS 与 HMOS 显式关闭 JIT；不构建 POSIX wrapper、工具、上游测试或 benchmark。必须显式指定仓库外 `--build-dir`，目标和 C 编译器参数同上。输入未变化且输出存在时直接复用；PCRE2 和 SLJIT 许可随现有 vendor／发行流程收集。该 C 库独立于 Rust 文本后端。 HMOS 使用 `--target aarch64-unknown-linux-ohos`；通过 `--cc` 或 `LLVM_SYS_221_PREFIX` 选择宿主 LLVM 22，`--native-sysroot` 指向 OHOS SDK 的 `sysroot`，缺省为目标 prefix 内的 `native/sysroot`。macOS、Linux 和 Windows 均可使用这一交叉构建入口；Windows 需要 Ninja。
 
-`build_skia.py` 为两个 Darwin 目标准备 `libscoop_skia.a` 和 `include/skia`，使用固定 Skia 及配套 HarfBuzz、Apple Unicode 后端、ICU Bidi 子集与 PNG／JPEG 依赖。需要 GN、Ninja、Xcode 和 Apple Clang；`--gn` 选择已有 GN，`--sdk` 可指定 Xcode SDK 名称，默认 macosx。CPU 与最低部署系统来自发行配置；工作目录和目标资源按其他 native 准备脚本的方式显式选择。发行目标使用 `release.toml` 中的最低部署版本。源码、选项及必要部署补丁见 [vendor 说明](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/README.md)。普通应用只消费预编译 Cone 和资源；完整 Darwin 发行准备同样接受 `package_toolchain.py --gn ...`，发行包含所需静态库及许可，头文件保留在维护 sysroot。
+`build_skia.py` 为两个 Darwin 目标准备 `libscoop_skia.a` 和 `include/skia`，使用固定 Skia 及配套 HarfBuzz、Apple Unicode 后端、ICU Bidi 子集与 PNG／JPEG 依赖。需要 GN、Ninja、Xcode 和 Apple Clang；`--gn` 选择已有 GN，`--sdk` 可指定 Xcode SDK 名称，默认 macosx。CPU 与最低部署系统来自发行配置；工作目录和目标资源按其他 native 准备脚本的方式显式选择。发行目标使用 `release.toml` 中的最低部署版本。源码、选项及必要部署补丁见 [vendor 说明](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/README.md)。普通应用通过对应的 registry Cone 消费预编译资源。
 
 PCRE2 的三个 Windows target 在 Windows 构建，使用原生 Ninja；Microsoft 环境以 `--cc` 选择 clang-cl 或 cl，并在所选 x64 SDK／MSVC 开发环境运行，使用 `/MD`。两个 MinGW target 分别传入对应 CRT 的 LLVM-MinGW `bin/clang.exe`，不能共用另一 CRT 的 prefix。构建目录可放到其他盘，例如 `--build-dir E:/scoop-work/pcre2-msvc`。PCRE2 的生成头和静态 archive 发布到完整 target 的 sysroot 目录，普通 Cone 不执行准备脚本。Windows 构建与脚本测试使用支持 UTF-8 build file 的 Ninja；可用 `ninja -t wincodepage` 确认。
 
@@ -167,12 +176,13 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 将目标对应的 LLVM 22.1 compiler-rt profile archive 传给开发 sysroot 准备脚本。
 
 ```sh
-python3 scripts/prepare_sysroot.py \
+support=$(python3 scripts/prepare_support.py --target aarch64-apple-darwin)
+python3 scripts/prepare_sysroot.py --part system \
   --target aarch64-apple-darwin --scoop target/debug/scoop \
-  --profiling --profile-runtime /path/to/llvm/lib/clang/22/lib/darwin/libclang_rt.profile_osx.a
+  --profiling --profile-runtime "$support/profile/profile.a"
 ```
 
-该模式在 `lib/<target>/profiling/instrumented/` 生成 Profiling/full 库，在 `profiling/release/` 生成 Release/full 库；覆盖目标支持的全部系统 Cone，包括 GUI。另在 `profiling/` 下准备四种 runtime 配置及其 `profile.a`。`--runtime-only` 可只准备所选普通或 profiling runtime。native、base、GUI 的第三方资源沿原准备步骤复用，脚本不下载工具或自动生产缺失的 native 依赖。
+该模式在 `lib/<target>/profiling/instrumented/` 生成 Profiling/full 库，在 `profiling/release/` 生成 Release/full 库；上例只构建随工具链发布的系统 Cone。另在 `profiling/` 下准备四种 runtime 配置及其 `profile.a`。`--runtime-only` 可只准备所选普通或 profiling runtime。native、base、GUI 的第三方资源沿原准备步骤复用，脚本不下载工具或自动生产缺失的 native 依赖。
 
 ## 独立构建与打包发行组件
 
@@ -184,9 +194,9 @@ python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.0-alpha.7 --work-dir 
 
 `--scope host` 构建当前 host 的二进制、扩展命令、生成器、公共头及示例，然后为负责的每个 triple 生产一个完整的 `target-<triple>`。示例模板取自固定的库仓库。各目标的日常与 profiling 库构建只使用 Scoop 仓库的两个系统 Cone。维护者准备其他库时仍可显式使用 `build_target.py --part vendor-base/base/vendor-gui/gui` 对应的单个步骤。
 
-`build_target.py --part target-native` 准备目标原生资源；`--part system` 和支持平台的 `--part profiling` 准备 runtime、四库及变体。鸿蒙传 `--hmos-native-sdk`，MinGW 传对应 CRT 的 SDK，Linux musl 传 `--musl-cc` 与 `--musl-include`。Windows 作业使用一个 gnullvm Rust 宿主。MSVC C++ 与 Windows SDK、两套 LLVM-MinGW 前缀分别服务三个目标。
+`build_target.py --part target-native` 准备目标原生资源；`--part system` 和支持平台的 `--part profiling` 准备 runtime、随附库及变体。鸿蒙传 `--hmos-native-sdk`，MinGW 传对应 CRT 的 SDK，Linux musl 可用 `--musl-cc` 选择驱动。Windows 作业使用一个 gnullvm Rust 宿主。MSVC C++ 与 Windows SDK、两套 LLVM-MinGW 前缀分别服务三个目标。
 
-各入口共享 `--version`、`--revision`、`--work-dir`、`--output-dir`。可用 `--llvm-prefix`、`--llvm-source` 和 `--debugger-prefix` 复用既有构建。用 `--prepared-sysroot` 时目标目录须已有全部必需变体；打包入口使用所选目标与四库生成 API 站点。`package_component.py target --target T --prepared-sysroot PATH` 可单独归档已经准备好文档和库的目标。
+各入口共享 `--version`、`--revision`、`--work-dir`、`--output-dir`。支持包与 SDK 的选择见[预编译原生依赖](#预编译原生依赖)。用 `--prepared-sysroot` 时目标目录须已有全部必需变体；打包入口使用所选目标与随附库生成 API 站点。`package_component.py target --target T --prepared-sysroot PATH` 可单独归档已经准备好文档和库的目标。
 
 正式发行的所有生产作业和合并步骤都传入同一组 `--release-host`。每个作业只构建本机负责的组件，宿主包内的目标说明覆盖本次完整计划。三宿主示例可在每台机器上分别执行打包命令，将各自 `packages-<host>.list` 所列文件 收集到 `DIST` 后再合并。
 
@@ -211,7 +221,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 默认安装根为 `~/.scoop`。使用 `scoop-install 0.6.0` 或更新版本。默认安装宿主和默认目标，更新时保留所选目标。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
 
-`--work-dir`、`--download-dir`、`--llvm-prefix` 和 `--debugger-prefix` 可显式选择资源。未指定时，本地入口复用相邻的 `scoop-dep/downloads`和已准备的 LLVM／LLDB。自动发现的 LLVM SDK 要包含当前宿主打包所需的工具。若候选 SDK 都缺少工具（如 `llvm-profdata`），安装脚本会在所选工作目录构建 LLVM，可复用其中已有的 CMake 对象。Cargo 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓离线文档入口索引生成，之后用 `scoop-install docs` 补齐。
+本地入口默认复用相邻的 `scoop-dep/downloads`（如果存在），按标签选择支持包。可用 `--work-dir`、`--download-dir` 和 `--support-dir` 指定其他位置。打包使用与 LLDB 匹配的 Python，可通过 `--debugger-python` 指定。Cargo 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓离线文档入口索引生成，之后用 `scoop-install docs` 补齐。
 
 ## GitHub Actions
 
@@ -250,13 +260,11 @@ macOS 上运行 `python3 scripts/build_external_command.py scoop-ios` 可将 iOS
 
 ## 调试器发行资源
 
-`package_toolchain.py` 在 LLVM／Clang SDK 后调用 `build_lldb.py`，两者使用发行配置指定的同一 LLVM 版本，
-启用 Python，构建 lldb、lldb-dap、lldb-argdumper 和 debugserver／lldb-server。
-Darwin 开发安装在 CMake 调整加载路径后重新签名 debugserver，并保留调试 entitlements。
-源码兼容修补保留 Scoop 的 DW_AT_name 与精确 linkage identity，将同源文件的独立编译单元全局量放回当前栈帧，并支持在 Linux amd64 和 ARM64 静态程序中定位当前线程的 TLS。llvm-sources 包内附有此补丁。
-可用 `--debugger-prefix` 复用匹配的已构建调试器，`--debugger-python` 指定构建时所用 Python；
-只有 LLVM SDK 时仍正常构建 LLDB，要求 SDK 包含 Clang headers／CMake targets／clang-cpp、构建用 `llvm-tblgen` 以及 TableGen／Support／Demangle／Debuginfod 静态库；`build_llvm.py` 会安装这些资源。
-Linux 构建的 LLDB 安装 RUNPATH 同时包含所选 Python 的 `LIBDIR`；复用既有 LLDB 时，打包也会从选定 Python 查询该目录以收集 libpython。共享库复制后改写为相对路径，附带解释器与其他 ELF 命令统一使用 Scoop 宿主命令的系统 loader，不保留 Homebrew 的绝对 interpreter 路径。
+`package_toolchain.py` 取用同一版的宿主 LLVM 和 LLDB 归档。LLDB 启用 Python，包含 lldb、lldb-dap、lldb-argdumper 和 debugserver／lldb-server。打包使用 `--debugger-python` 指定的解释器或当前 Python，主次版本须与 `python-version.txt` 一致。正式支持包使用 CPython 3.13，本地制作的支持包可以使用其他配套版本。Scoop 维护入口不需要 SWIG 或 LLDB 构建目录。
+
+macOS 打包将 LLDB 的 Python 依赖重定位到选定解释器对应的 Python.framework 或 libpython 动态库。可用 `--debugger-python "$(uv python find 3.13)"` 选择本机已安装的 CPython 3.13。
+
+Linux 构建的 LLDB 安装 RUNPATH 同时包含所选 Python 的 `LIBDIR`。复用既有 LLDB 时，打包也会从选定 Python 查询该目录以收集 libpython。共享库复制后改写为相对路径，附带解释器与其他 ELF 命令统一使用 Scoop 宿主命令的系统 loader，不保留 Homebrew 的绝对 interpreter 路径。
 
 `package_debugger.py` 收集匹配的 Python 标准库、原生模块和解释器，排除用户 site-packages、
 测试、Tk／IDLE 与 pip；包中不依赖用户 Python。Python 许可证随包保留，安装中缺失时可用
@@ -264,9 +272,9 @@ Linux 构建的 LLDB 安装 RUNPATH 同时包含所选 Python 的 `LIBDIR`；复
 Darwin 对最终文件重新签名，保留 debugserver 的 entitlements。
 发行包公开 `bin` 中的 LLVM／LLDB 命令统一带 `scoop-` 前缀，不保留无前缀别名；例如 `scoop-lldb`、`scoop-lldb-dap`、`scoop-dsymutil` 与 `scoop-llvm-symbolizer`。构建 SDK 和安装根内私有 `libexec` 目录保留上游命名。
 `bin/scoop-lldb` 和 `bin/scoop-lldb-dap` 通过相对安装根设置 Python 与 helper 路径，`scoop-lldb` 自动加载 formatter。
-Windows 对应的入口是 `bin/scoop-lldb.exe` 和 `bin/scoop-lldb-dap.exe`，由原生启动程序设置随包 Python 路径，保留 Unicode 参数、标准流与子进程退出码；无需 POSIX shell。Windows LLDB 与宿主 LLVM 使用同一个 LLVM-MinGW UCRT C/C++ 工具链，独立运行 `build_lldb.py` 时以 `--cc`／`--cxx` 指定它。维护构建需 SWIG 4、Python 开发文件和 Ninja；应用使用发行包无需这些构建工具。
+Windows 对应的入口是 `bin/scoop-lldb.exe` 和 `bin/scoop-lldb-dap.exe`，由原生启动程序设置随包 Python 路径，保留 Unicode 参数、标准流与子进程退出码；无需 POSIX shell。Windows LLDB 与宿主 LLVM 使用同一个 LLVM-MinGW UCRT C/C++ 工具链。
 
-随包 LLDB 优先使用 PE 的匹配 PDB，避免 LLVM-MinGW CRT 的 DWARF 遮蔽 Scoop 程序的调试信息；没有匹配 PDB 时保留 DWARF 回退。相关修正在 `patches/lldb-scoop-source-names.patch`，与源码名称、类型布局和线程 TLS 修正一起应用。
+随包 LLDB 优先使用 PE 的匹配 PDB，避免 LLVM-MinGW CRT 的 DWARF 遮蔽 Scoop 程序的调试信息；没有匹配 PDB 时保留 DWARF 回退。相关修正在 [LLDB 补丁](https://github.com/scoop-lang/scoop-support/blob/main/patches/lldb-scoop-source-names.patch)，与源码名称、类型布局和线程 TLS 修正一起应用。
 
 Linux ARM64 glibc 的动态 TLS 查找从当前线程的 TPIDR_EL0 取得 DTV 指针，再按模块 ID 查表。配套调试器采用了 [LLVM 的 ARM TLS 修复](https://github.com/llvm/llvm-project/commit/a4d786630c4757ce91aef65fc2744fbde650632d) 在 AArch64 上的取址规则。
 
@@ -277,6 +285,6 @@ Linux 的同类检查还包括 ELF loader 记录、GNU／musl 实际 DAP 会话�
 
 发行完成后输出 `packages-<host>.list`，只列出本次成功生成的组件文件名。Release workflow 据此准备上传目录，避免重复构建时把已退役的旧组件重新发布。
 
-发行 base／GUI 包不复制第三方开发头、源码或完整工具链；runtime 的 index.cbor 和 objects/*.o 必须成组保留，Linux GUI 继续包含实际链接用共享库。最终链接默认从 bin 读取公共 unwind 头，从所选 sysroot 读取目标 libunwind.a；显式 --unwind-prefix 和 runtime 源码准备仍使用各自完整维护 prefix。
+发行 base／GUI 包不复制第三方开发头、源码或完整工具链；runtime 的 index.cbor 和 objects/*.o 必须成组保留，Linux GUI 继续包含实际链接用共享库。最终链接从所选 sysroot 或显式 `--unwind-prefix` 读取 libunwind.a。runtime 源码构建还需要配套头文件。
 
 发行目录同时包含 `manifest.toml`、本宿主 `manifest-<host>.toml` 与 `manifest-shared.toml`。本地 manifest 只选择本次实际生产的目标；非 HMOS 生产者须与同一发行的生产者片段及归档合并，才能安装 HMOS。CI 合并各宿主片段及一份全局片段后，将同一 HMOS base / GUI / native 组件登记到全部已收集宿主；缺少公共目标资源时报错。格式与发布规则见 [发行索引 schema 1](../docs/distribution/MANIFEST.md)。

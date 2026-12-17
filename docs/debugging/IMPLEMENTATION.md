@@ -48,7 +48,7 @@ Throwable 是可继承的 intrinsic FixedObject，保留公共零参数构造；
 
 VS Code 扩展 0.3.0 注册 Scoop debug type 和源码断点。构建／launch 从 JSON executable 记录取得真实路径；支持 attach、参数、cwd、环境、终端、sourceMap，以及 `scoop test --no-run` 与测试过滤。只读 formatter 显示 UTF-8／内嵌 NUL String、分页数组、tagged／niche enum、class／interface 和 raw 字段，不执行 getter／toString 或写入 managed 对象。使用方式见[扩展说明](https://github.com/scoop-lang/scoop-vscode-extension#原生调试)。
 
-完整打包入口调用 LLVM／Clang SDK 与 LLDB 构建，并收集 lldb、lldb-dap、LLDB library、argdumper、debugserver／lldb-server、匹配 Python、标准库／原生模块、Clang resources、formatter 和实际非系统动态依赖。依赖改为安装根内相对加载；Darwin 最后签名并保留 debugserver entitlements。源码兼容修补随 llvm-sources 分发。维护与复用方法见[脚本说明](../../scripts/README.md#调试器发行资源)。
+完整打包入口使用 scoop-support 预编译的 LLVM／Clang SDK 与 LLDB，并收集 lldb、lldb-dap、LLDB library、argdumper、debugserver／lldb-server、匹配 Python、标准库／原生模块、Clang resources、formatter 和实际非系统动态依赖。依赖改为安装根内相对加载；Darwin 最后签名并保留 debugserver entitlements。[LLDB 兼容补丁](https://github.com/scoop-lang/scoop-support/blob/main/patches/lldb-scoop-source-names.patch)在 scoop-support 维护。维护与复用方法见[脚本说明](../../scripts/README.md#调试器发行资源)。
 
 发行包公开 `bin` 中的 LLVM／LLDB 命令统一带 `scoop-` 前缀，例如 `scoop-lldb`、`scoop-lldb-dap` 和 `scoop-llvm-symbolizer`，Windows 附加 `.exe`。编译器相邻工具查找、VS Code 默认 adapter 与性能分析脚本同步使用发行名称；私有 helper 和显式外部 LLVM 保留上游命名。
 

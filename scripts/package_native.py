@@ -44,7 +44,9 @@ def install_relpath(private, destination, bin_root, llvm_root):
     return os.path.relpath(private.relative_to(llvm_root), destination_rel)
 
 
-def darwin(bin_root, llvm_root, binaries, llvm_lib, additional=None, *, architecture):
+def darwin(
+    bin_root, llvm_root, binaries, llvm_lib, additional=None, *, architecture, python_library=None
+):
     # Universal Python libraries have separate headers and load commands for each slice.
     otool = ("otool", "-arch", architecture)
     private = llvm_root / "libexec/llvm/lib"
@@ -67,7 +69,14 @@ def darwin(bin_root, llvm_root, binaries, llvm_lib, additional=None, *, architec
             name = line.strip().rsplit(" (compatibility version ", 1)[0]
             if name == own_name or name.startswith(("/usr/lib/", "/System/Library/")):
                 continue
-            if name.startswith("@rpath/"):
+            # The SDK builder and packager can use different CPython distributions.
+            if python_library and (
+                ("/Python.framework/" in name and name.endswith("/Python"))
+                or name == "@rpath/Python"
+                or re.fullmatch(r"libpython\d+\.\d+\.dylib", Path(name).name)
+            ):
+                candidates = [Path(python_library)]
+            elif name.startswith("@rpath/"):
                 candidates = [path / name[7:] for path in [*search, llvm_lib]]
             else:
                 candidates = [loader_path(name, source, executable)]

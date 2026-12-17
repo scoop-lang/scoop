@@ -10,9 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import install_toolchain
-import package_llvm
 import package_manifest
-from target_catalog import host_definition
 
 
 class LocalDependenciesTests(unittest.TestCase):
@@ -22,13 +20,6 @@ class LocalDependenciesTests(unittest.TestCase):
         self.prepared = self.dependencies / "build/package-aarch64-apple-darwin"
         self.prepared.mkdir(parents=True)
         self.enterContext(patch.object(install_toolchain, "ROOT", work / "scoop"))
-        self.host = self.enterContext(
-            patch.object(
-                install_toolchain,
-                "current_host",
-                return_value=host_definition("aarch64-apple-darwin"),
-            )
-        )
         self.enterContext(patch.dict(os.environ, {}, clear=True))
 
     def arguments(self, *extra):
@@ -61,60 +52,24 @@ class LocalDependenciesTests(unittest.TestCase):
 
         install_toolchain.local_dependencies(args)
 
-        self.assertIsNone(args.llvm_source)
+        self.assertIsNone(args.support_dir)
         self.assertIsNone(args.llvm_prefix)
         self.assertIsNone(args.debugger_prefix)
 
-    def prepare_llvm(self, work, *, missing=()):
-        prefix = work / "llvm/installed"
-        system = self.host.return_value["system"]
-        config = "llvm-config.exe" if system == "Windows" else "llvm-config"
-        (prefix / "bin").mkdir(parents=True)
-        for tool in (prefix / "bin" / config, *package_llvm.tool_paths(prefix, system)):
-            if tool.name not in missing:
-                tool.touch()
-        return prefix
-
-    def test_reuses_resources_in_the_selected_work_directory(self):
-        work = self.dependencies / "custom-work"
-        host = work / "host/aarch64-apple-darwin"
-        llvm = self.prepare_llvm(host)
-        lldb = host / "lldb/installed/bin/lldb"
-        lldb.parent.mkdir(parents=True)
-        lldb.touch()
-        args = self.arguments("--work-dir", str(work))
-
+    def test_explicit_support_archives_and_prefixes_are_preserved(self):
+        args = self.arguments(
+            "--support-dir", "archives", "--llvm-prefix", "sdk", "--debugger-prefix", "debugger"
+        )
         install_toolchain.local_dependencies(args)
+        self.assertEqual(args.support_dir, Path("archives"))
+        self.assertEqual(args.llvm_prefix, Path("sdk"))
+        self.assertEqual(args.debugger_prefix, Path("debugger"))
 
-        self.assertEqual(args.work_dir, work)
-        self.assertEqual(args.llvm_prefix, llvm)
-        self.assertEqual(args.debugger_prefix, work / "host/aarch64-apple-darwin/lldb/installed")
-
-    def test_missing_distribution_tool_uses_normal_llvm_build(self):
-        for host, missing in (
-            ("aarch64-apple-darwin", "llvm-profdata"),
-            ("x86_64-unknown-linux-gnu", "llvm-profgen"),
-            ("x86_64-pc-windows-gnullvm", "llvm-cvtres.exe"),
-        ):
-            with self.subTest(host=host):
-                self.host.return_value = host_definition(host)
-                args = self.arguments()
-                self.prepare_llvm(args.work_dir / "host" / host, missing=(missing,))
-                install_toolchain.local_dependencies(args)
-                self.assertIsNone(args.llvm_prefix)
-
-    def test_incomplete_sdk_does_not_hide_complete_legacy_sdk_or_explicit_prefix(self):
-        host = self.prepared / "host/aarch64-apple-darwin"
-        self.prepare_llvm(host, missing=("llvm-profdata",))
-        legacy = self.prepare_llvm(self.prepared)
-        args = self.arguments()
-        install_toolchain.local_dependencies(args)
-        self.assertEqual(args.llvm_prefix, legacy)
-
-        explicit = self.dependencies / "external-llvm"
-        args = self.arguments("--llvm-prefix", str(explicit))
-        install_toolchain.local_dependencies(args)
-        self.assertEqual(args.llvm_prefix, explicit)
+    def test_local_archive_directory_can_be_selected_for_all_commands(self):
+        local = self.dependencies / "local archives"
+        with patch.dict(os.environ, SCOOP_SUPPORT_DIR=str(local)):
+            self.assertEqual(self.arguments().support_dir, local)
+            self.assertEqual(self.arguments("--support-dir", "other").support_dir, Path("other"))
 
 
 class InstallToolchainTests(unittest.TestCase):

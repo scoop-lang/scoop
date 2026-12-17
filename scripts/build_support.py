@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -13,6 +14,10 @@ from target_catalog import HMOS_TARGET, native_configuration
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_CONFIG = ROOT / "scripts/release.toml"
+with RELEASE_CONFIG.open("rb") as source:
+    _release = tomllib.load(source)
+LLVM_VERSION = _release["llvm"]
+SUPPORT_TAG = _release["support_tag"]
 
 
 def cpu_flag(architecture, cpu):

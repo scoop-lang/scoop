@@ -1,3 +1,4 @@
+support_tag = "v22.1.8-2"
 llvm = "22.1.8"
 macos_host_minimum = "27.0.1"
 llvm_mingw = "20260616"

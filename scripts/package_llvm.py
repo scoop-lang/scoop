@@ -1,16 +1,10 @@
-"""Prepare LLVM source inputs and stage the tools needed by installed Scoop."""
+"""Stage the tools needed by installed Scoop."""
 
 import filecmp
-import json
 import os
 import shutil
-import tarfile
-import tempfile
-from pathlib import Path
 
-from build_llvm import VERSION
-from build_support import ROOT, metadata
-from download_support import download_directory, obtain
+from build_support import LLVM_VERSION as VERSION
 
 TOOLS = (
     "clang",
@@ -74,7 +68,7 @@ def stage_unwind_headers(root, source):
     """Share LLVM's public unwind declarations between target link probes."""
     destination = root / "libexec/scoop/include/unwind"
     destination.mkdir(parents=True)
-    for path in (source / "libunwind/include").iterdir():
+    for path in (source / "share/libunwind/include").iterdir():
         if path.is_file() and path.suffix == ".h":
             shutil.copy2(path, destination / path.name)
 
@@ -108,44 +102,3 @@ def share_windows_aliases(root, public_tools):
                 if filecmp.cmp(source, destination, shallow=False):
                     share_file(source, destination, windows=True)
                     remaining.remove(destination)
-
-
-def source_archive(archive, download_dir=None):
-    filename = f"llvm-project-{VERSION}.src.tar.xz"
-    if archive is not None:
-        return archive.resolve(strict=True)
-    return obtain(
-        download_directory(download_dir) / filename,
-        f"https://github.com/llvm/llvm-project/releases/download/llvmorg-{VERSION}/{filename}",
-        local=ROOT / "sysroot/vendor/llvm-project" / VERSION / filename,
-    ).resolve(strict=True)
-
-
-def prepare(work_dir, source, archive, download_dir=None):
-    if source is not None:
-        source = source.resolve(strict=True)
-    name = f"llvm-project-{VERSION}.src"
-    vendor = ROOT / "sysroot/vendor/llvm-project" / VERSION
-    inputs = work_dir / "inputs"
-    inputs.mkdir(parents=True, exist_ok=True)
-    default_archive = archive is None
-    archive = source_archive(archive, download_dir)
-    if source is None:
-        if default_archive and (vendor / name).is_dir():
-            return (vendor / name).resolve(), archive
-        source = inputs / name
-        record = inputs / "llvm-source.json"
-        current = metadata(archive)
-        if not (source.is_dir() and record.is_file() and json.loads(record.read_text()) == current):
-            print(f"Extracting {archive}", flush=True)
-            with tempfile.TemporaryDirectory(prefix="llvm-source-", dir=inputs) as temporary:
-                with tarfile.open(archive) as package:
-                    package.extractall(temporary, filter="data")
-                extracted = Path(temporary) / name
-                if not extracted.is_dir():
-                    raise ValueError(f"LLVM archive does not contain {name}")
-                if source.exists():
-                    shutil.rmtree(source)
-                extracted.replace(source)
-            record.write_text(json.dumps(current) + "\n")
-    return source.resolve(strict=True), archive

@@ -139,6 +139,7 @@ class SharedTargets(unittest.TestCase):
             self.assertEqual(targets[0], "x86_64-pc-windows-msvc-ucrt")
             self.assertNotIn("vscode_extension", info)
             self.assertNotIn("programming_skill", info)
+            self.assertEqual(info["support_tag"], self.release["support_tag"])
             self.assertEqual(info["default_target"], targets[0])
             self.assertEqual(list(info["targets"]), targets)
             self.assertEqual(set(targets), set(release_plan(jobs)))

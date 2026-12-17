@@ -2,18 +2,17 @@
 """Prepare one target's native inputs, base libraries or GUI libraries."""
 
 import os
-import shutil
 import subprocess
 import tomllib
 from pathlib import Path
 
-import package_llvm
 import package_windows
 import prepare_hmos
+import prepare_support
 import release_build
 from build_support import RELEASE_CONFIG, ROOT, build_lock
 from library_sources import BUNDLED_CONES
-from prepare_sysroot import cone_plan
+from prepare_sysroot import cone_plan, publish_files
 from target_catalog import HMOS_TARGET, LINUX_GNU_TARGETS, PROFILING_TARGETS, TARGETS
 
 PARTS = ("target-native", "system", "vendor-base", "base", "vendor-gui", "gui", "profiling")
@@ -23,9 +22,6 @@ def arguments(parser, *, development=False):
     parser.add_argument("--sysroot", type=Path, help="Destination development sysroot")
     parser.add_argument("--gnu-cc")
     parser.add_argument("--musl-cc", default="musl-gcc")
-    parser.add_argument("--unwind-cc", default="clang")
-    parser.add_argument("--unwind-cxx", default="clang++")
-    parser.add_argument("--musl-include", type=Path)
     if development:
         parser.add_argument("--gn", default="gn")
         parser.add_argument("--gtk-prefix", type=Path, default=Path("/usr"))
@@ -124,31 +120,22 @@ def prepare(args, target, part, work, sysroot):
             dependency(script, name, prefix, options)
     if part in ("target-native", "vendor-base"):
         if facts["os"] in ("linux", "windows"):
-            source = args.llvm_source
-            if source is None:
-                host.mkdir(parents=True, exist_ok=True)
-                with build_lock(host / "build.lock"):
-                    source, _ = package_llvm.prepare(
-                        host, None, args.llvm_archive, args.download_dir
-                    )
-            options = ["--source", source]
-            if facts["os"] == "windows":
-                dependency(
-                    "build_windows_unwind.py", "unwind", lib / "unwind", [*options, *compiler]
-                )
-                if sdk:
-                    package_windows.stage_target_sdk(sysroot, target, sdk)
-                    if not saved_sdk.is_file() or saved_sdk.read_text(encoding="utf-8") != str(sdk):
-                        staged = saved_sdk.with_suffix(".new")
-                        staged.write_text(str(sdk), encoding="utf-8")
-                        staged.replace(saved_sdk)
-            else:
-                options += ["--cc", args.unwind_cc, "--cxx", args.unwind_cxx]
-                if facts["env"] == "musl":
-                    if not args.musl_include:
-                        raise ValueError(f"{target} requires --musl-include for the unwind build")
-                    options += ["--musl-include", args.musl_include]
-                dependency("build_llvm_unwind.py", "unwind", lib / "unwind", options)
+            unwind = prepare_support.prepare(args, "target", target) / "unwind"
+            publish_files(
+                lib / "unwind",
+                [
+                    (path, path.relative_to(unwind))
+                    for path in sorted(unwind.rglob("*"))
+                    if path.is_file()
+                ],
+                lib / ".unwind-inputs.json",
+            )
+            if sdk:
+                package_windows.stage_target_sdk(sysroot, target, sdk)
+                if not saved_sdk.is_file() or saved_sdk.read_text(encoding="utf-8") != str(sdk):
+                    staged = saved_sdk.with_suffix(".new")
+                    staged.write_text(str(sdk), encoding="utf-8")
+                    staged.replace(saved_sdk)
         return
 
     if part == "vendor-gui":
@@ -183,25 +170,13 @@ def prepare(args, target, part, work, sysroot):
     if facts["os"] in ("windows", "linux"):
         native += ["--unwind-prefix", lib / "unwind"]
     if part == "profiling":
-        source = args.llvm_source
-        if source is None:
-            with build_lock(host / "build.lock"):
-                source, _ = package_llvm.prepare(host, None, args.llvm_archive, args.download_dir)
-        profile_dir = work / "profile-runtime"
-        archive = profile_dir / "profile.a"
-        profile_cc = args.unwind_cc if facts["os"] == "linux" else cc or llvm / "bin/clang"
-        flags = ["--cc", profile_cc]
-        if facts["env"] == "musl":
-            flags += ["--musl-include", args.musl_include]
-        release_build.script(
-            "build_profile_runtime.py",
-            [*common, "--source", source, "--build-dir", profile_dir, "--output", archive, *flags],
-            env,
+        profile = prepare_support.prepare(args, "target", target) / "profile"
+        options = ["--part", "system", "--profiling", "--profile-runtime", profile / "profile.a"]
+        publish_files(
+            lib / "profiling/compiler-rt",
+            [(profile / "LICENSE.TXT", Path("LICENSE.TXT"))],
+            lib / ".profile-license.json",
         )
-        options = ["--part", "system", "--profiling", "--profile-runtime", archive]
-        notice = lib / "profiling/compiler-rt"
-        notice.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source / "compiler-rt/LICENSE.TXT", notice)
     else:
         options = ["--part", part]
     release_build.script(
@@ -286,8 +261,7 @@ def main():
     parser = release_build.parser(__doc__)
     parser.add_argument("--target", required=True, choices=TARGETS)
     parser.add_argument("--part", required=True, choices=PARTS)
-    parser.add_argument("--llvm-source", type=Path)
-    parser.add_argument("--llvm-archive", type=Path)
+    prepare_support.arguments(parser)
     parser.add_argument("--llvm-prefix", type=Path)
     package_windows.arguments(parser, development=True)
     arguments(parser, development=True)

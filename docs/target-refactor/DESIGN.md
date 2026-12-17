@@ -456,4 +456,4 @@ Windows TTY 测试按 [asyncio 原生测试辅助库](https://github.com/scoop-l
 [windows-environment]: ../../compiler/toolchain/src/windows_c/environment.rs
 [windows-crypto]: https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.crypto/Cone.toml
 [windows-crypto-target]: https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.crypto/native/include/scoop_crypto_common.h
-[windows-statepoint-patch]: ../../sysroot/vendor/llvm-project/22.1.8/patches/llvm-windows-statepoint-return-pc.patch
+[windows-statepoint-patch]: https://github.com/scoop-lang/scoop-support/blob/main/patches/llvm-windows-statepoint-return-pc.patch

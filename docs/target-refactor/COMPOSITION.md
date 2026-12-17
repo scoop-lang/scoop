@@ -476,7 +476,7 @@ Windows ARM64 要复用现有 MSVC／LLVM-MinGW 流程，当前 Windows 路径�
 
 ### 7.4 LLVM 构建与 Python recipe 消费同一事实
 
-`scripts/build_llvm.py` 的 `LLVM_TARGETS_TO_BUILD` 不再手写 AArch64／X86 常量，而从当前 target catalog 实际引用的 LLVM architectures 去重生成；catalog reader 内的 architecture→LLVM component 映射只列当前实现。
+scoop-support 的 [LLVM 构建脚本](https://github.com/scoop-lang/scoop-support/blob/main/scripts/build_llvm.py)的 `LLVM_TARGETS_TO_BUILD` 不再手写 AArch64／X86 常量，而从当前 target catalog 实际引用的 LLVM architectures 去重生成；catalog reader 内的 architecture→LLVM component 映射只列当前实现。
 
 `scripts/target_catalog.py` 继续是 `targets.toml` 的薄 reader。公共 helper 可以提供 canonical OS／arch／env 和被多个当前 recipe 实际使用的 CPU flag 拼写；各第三方 recipe 保留上游要求的局部 target mapping，例如某个库的 Configure 名称，不建立“所有工具统一 target”框架。
 

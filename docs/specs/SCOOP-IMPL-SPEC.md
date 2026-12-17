@@ -8,13 +8,15 @@
 
 Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT 与 LLVM-MinGW＋UCRT，提供 Win64、SEH／statepoint 和 C++。构建与系统库入口见 [Windows 支持范围](../windows-targets/README.md)。项目仍处于未发布阶段；目标实现须满足本规范的编译／链接、运行时规范的 GC／异常合同及对应功能验收，不提供关闭异常或缺少精确根的临时 target。
 
-宿主 LLVM 准备同时安装 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
+[scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
 发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头及许可。示例阅读器及其离线材料由独立的可执行 Cone `scoop:scoop-example` 提供，通过 `scoop install` 安装。目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
 标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`。两步都成功后，稳定版本和预发布版本均更新根目录的 `latest.toml`。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
 
-本地安装仅在找到 `llvm-config` 及该宿主发行所需的全部 LLVM 工具时复用自动发现的 SDK。各宿主都需要 `llvm-profdata`，Linux 还需要 `llvm-profgen`。若没有合适的候选目录，宿主构建步骤负责准备 LLVM。
+工具链构建和 CI 按 `scripts/release.toml` 的 `support_tag` 选用固定的 scoop-support release。LLVM 与启用 Python 的 LLDB 按宿主 Rust triple 分别打包。LLVM 包含开发头、CMake 资料、`llvm-config`、`llc`、宿主所需工具、配套许可与适用的公共 unwind 头。各宿主都需要 `llvm-profdata`，Linux 还需要 `llvm-profgen`。LLDB 包含调试器、辅助程序、库及 Python 绑定，组装使用匹配主次版本的 Python。目标支持包按 canonical triple 提供 Linux／Windows 的静态 libunwind 与头文件、Linux AArch64 musl 的 compiler-rt builtins、支持 profiling 的目标的 compiler-rt profile 归档及相应许可。Darwin 和鸿蒙沿用各自 SDK 的 unwind。
+
+显式本地支持包目录或宿主 SDK prefix 优先。缺少所需资源时报告实际输入错误。Scoop 维护脚本不获取 LLVM 源码或调用其构建系统。Scoop 自身的 runtime 对象、系统 Cone 与最终发行布局仍由本仓库构建。
 
 原生依赖需要重新配置时，若同一 CMake 构建目录改用另一份源码，构建脚本应使用新源码和本次配置选项重新生成构建文件。
 
@@ -1145,7 +1147,7 @@ Windows 默认工具选择分别保存实际宿主安装根与所选 Scoop sysro
 
 宿主组装使用完整计划写出 `targets.list` 和 `toolchain.toml`，计划变化可复用已有命令。本地子集只列实际打包的目标，缺少默认目标时以首个入选目标作为初装项。源码安装继承已选的目标。超出本机生产范围时需要显式提供含全部选定资源的 `--prepared-sysroot`，缺失时在构建前报告并保留现有安装。该目录可以是构建阶段准备的 sysroot，也可以由配套目标归档解压而成。组包时分别从构建目录或 `share/licenses/target-<triple>/` 取得 LLVM 组件许可。
 
-维护下载目录由 `--download-dir`、`SCOOP_DOWNLOAD_DIR`、仓库 `tmp/downloads` 依次选择，相对路径按调用 cwd 解析。原文件按依赖、固定版本／revision 和文件名保存，与工作目录及 Scoop 版本无关。显式本地输入优先；自动获取先复用下载目录，再用已有 vendor 输入，均缺失才请求声明的固定 URL。命中只判断输入配置／元信息和文件存在，不读内容、重算摘要或发送网络请求；普通构建复用先于下载和输入准备。首次下载使用单文件锁、同目录临时文件和原子替换；失败不发布。已有固定摘要只在首次下载流检查，解包和补丁工作在独立 work-dir。LLVM 源码归档、LLVM-MinGW ZIP 和所选 CPython LICENSE 使用此入口；其余本地 vendor 输入和 Cargo 缓存沿用原有机制。详见[源码与下载设计](../distribution/PACKAGING-DESIGN.md)。
+维护下载目录由 `--download-dir`、`SCOOP_DOWNLOAD_DIR`、仓库 `tmp/downloads` 依次选择，相对路径按调用 cwd 解析。原文件按依赖、固定版本／revision 和文件名保存，与工作目录及 Scoop 版本无关。显式本地输入优先；自动获取先复用下载目录，再用已有 vendor 输入，均缺失才请求声明的固定 URL。命中只判断输入配置／元信息和文件存在，不读内容、重算摘要或发送网络请求；普通构建复用先于下载和输入准备。首次下载使用单文件锁、同目录临时文件和原子替换；失败不发布。已有固定摘要只在首次下载流检查，解包在独立 work-dir。scoop-support 归档按标签与宿主／目标分别复用，首次下载按同版 SHA256SUMS 校验。支持包、LLVM-MinGW ZIP 和所选 CPython LICENSE 使用此入口；其余本地 vendor 输入和 Cargo 缓存沿用原有机制。详见[预编译原生依赖](../../scripts/README.md#预编译原生依赖)。
 
 宿主的 `share/scoop/install/targets.list` 按顺序记录可安装的目标，首行为默认目标。`post-install.sh` 和 `post-install.ps1` 使用随目标交付的 `docs/<triple>/index.html` 更新顶层入口。可用 `--target` 指定已安装的目标，或用 `--all-targets` 枚举已安装的目标。离线 API 由发行构建生成，安装端只需 POSIX shell 或 PowerShell。
 

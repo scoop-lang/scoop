@@ -50,7 +50,7 @@ MinGW 环境采用 [LLVM-MinGW 构建配方](https://github.com/mstorsjo/llvm-mi
 
 首个正式实现固定 LLVM 22.1.8，沿用仓库 backend 版本；发行准备同时记录验证过的 MSVC toolset／SDK 版本和 llvm-mingw／mingw-w64 revision。用户的受支持 toolset 通过普通编译／链接使用，不要求与发行准备工具路径或完整版本文本相同。上游构建配方与必要补丁沿用现有 vendor 管理；准备阶段先验证完整原生环境，再纳入发行脚本。
 
-`build_windows_unwind.py` 为三个 Windows target 构建独立的静态 LLVM libunwind，并按现有布局发布 headers 与 `lib/libunwind.a`。Microsoft 配置使用作用域限定的上游 CMake 补丁，显式启用 clang-cl x64／静态 Level-I SEH 与 `/MD`；保留 C unwind 函数的异常标记，关闭库自身的 C++ 异常／RTTI，不启用 Itanium C++ ABI，也不替代 MSVC C++ 异常处理。MinGW 配置使用所选 CRT prefix 的 Clang。准备脚本在外部工作目录复制所需源码、应用补丁并构建；输入未变化时直接复用已发布结果。
+scoop-support 的 [Windows 构建脚本](https://github.com/scoop-lang/scoop-support/blob/main/scripts/build_windows_unwind.py)为三个 Windows target 构建独立的静态 LLVM libunwind，并按现有布局发布 headers 与 `lib/libunwind.a`。Microsoft 配置使用作用域限定的上游 CMake 补丁，显式启用 clang-cl x64／静态 Level-I SEH 与 `/MD`；保留 C unwind 函数的异常标记，关闭库自身的 C++ 异常／RTTI，不启用 Itanium C++ ABI，也不替代 MSVC C++ 异常处理。MinGW 配置使用所选 CRT prefix 的 Clang。准备脚本在外部工作目录复制所需源码、应用补丁并构建；输入未变化时直接复用已发布结果。
 
 ### 2.2 安装布局与选择
 
@@ -113,7 +113,7 @@ MinGW 环境使用 GNU triple、compiler-rt、LLVM libunwind 和 `-stdlib=libc++
 
 Windows 版 Scoop 自身可沿用 UCRT 的 Rust `x86_64-pc-windows-gnullvm` 与相容的宿主 LLVM；这是宿主程序的构建选择，不改变它能生成的三个 Scoop target，也不改变 Windows 默认选择 MSVC＋UCRT。[Rust 官方平台说明](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html)明确 gnullvm 使用 UCRT／LLVM，并支持 native 与 cross 构建。发行 CI 使用 stable 工具链。
 
-当前 `build_llvm.py` 只构建宿主 LLVM library，需要扩展为安装所需 Clang／LLD 工具；Windows 构建保留 MinGW 的 LLVM DLL 路径，不能把当前 Darwin rpath／Linux `.so` 规则照搬。LLVM 22.1.8 的 [llvm-shlib 构建文件](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/tools/llvm-shlib/CMakeLists.txt)已有 MinGW DLL 分支。Windows 启动时必需的宿主 DLL 放到实际引用它的 executable 相邻目录；不能等程序启动后再修补尚未满足的加载依赖。
+scoop-support 的宿主 SDK 同时提供 LLVM library 和所需的 Clang／LLD 工具。Windows 构建保留 MinGW 的 LLVM DLL 路径，不能把当前 Darwin rpath／Linux `.so` 规则照搬。LLVM 22.1.8 的 [llvm-shlib 构建文件](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/tools/llvm-shlib/CMakeLists.txt)已有 MinGW DLL 分支。Windows 启动时必需的宿主 DLL 放到实际引用它的 executable 相邻目录；不能等程序启动后再修补尚未满足的加载依赖。
 
 维护脚本还需处理真实的宿主差异，例如当前 Rust 文本后端准备脚本的 `fcntl.flock`、POSIX archive 权限、程序后缀与文件替换；使用平台原有锁／文件 API 保留普通并发协调。Rust 主命令的取消／进程退出和外部子命令查找也须有 Windows 实现，不能仅增加 Cargo target 就宣布原生宿主完成。
 
@@ -277,7 +277,7 @@ W0 已验证 Rust `1.99.1`、LLVM-MinGW `20260616`／LLVM `22.1.8`：三种 Rust
 
 W0 先验证默认 MSVC＋UCRT 的 C++ 库消费及 Scoop SEH 组合，同时以 LLVM-MinGW＋UCRT 验证另一套 native 环境，再验证 MSVCRT 配套；不等完整移植后才检查环境差异。W1、W2 是同一最小可用编译器闭环的连续步骤，不把缺少异常或 GC 的半成品作为正式支持发布。系统库尚未移植时不把全部系统库标成 Windows 可用。
 
-工具链实现沿用当前有限 target registry 和对应投影；新增 Windows 配置分支，不引入任意 target 文件、provider 插件或能力资格凭据。`scripts/build_llvm.py` 扩展宿主工具构建；增加职责单一的 Windows 目标资源准备脚本，并接入 `prepare_sysroot.py`、各真实 native 准备脚本和 `package_toolchain.py`。按现有格式把固定输入、版本、CPU／OS 基线与实际组件许可证写入发行资料。
+工具链实现沿用当前有限 target registry 和对应投影；新增 Windows 配置分支，不引入任意 target 文件、provider 插件或能力资格凭据。`scripts/prepare_support.py` 负责取用宿主工具和目标展开库，Windows 目标资源准备接入 `prepare_sysroot.py`、各真实 native 准备脚本和 `package_toolchain.py`。按现有格式把固定输入、版本、CPU／OS 基线与实际组件许可证写入发行资料。
 
 三个新增 target identity 各自带版本。`native.cxx` 的布尔 manifest／产物表示不因本设计升级。增加 COFF／Windows 数据表示若确实改变 wire 格式，按既有格式升级规则处理；不因写下设计就提前修改 runtime ABI 或全局 schema，也不改变现有三个目标的缓存身份。
 
