@@ -20,7 +20,7 @@ impl FunctionLowerer<'_> {
             mir::Type::Interface(id) => Some(*id),
             mir::Type::Enum(id, _)
                 if matches!(
-                    self.target.enums[enum_def_id(*id)].repr,
+                    self.target.projection.enums[enum_def_id(*id)].repr,
                     lir::EnumRepr::Niche {
                         kind: lir::NullNicheKind::Interface,
                         ..
@@ -81,6 +81,7 @@ impl FunctionLowerer<'_> {
         let projection = match operand.ty {
             mir::Type::Interface(child) => self
                 .target
+                .projection
                 .type_descriptors
                 .interface_layouts
                 .projection(child, interface),
@@ -140,14 +141,21 @@ impl FunctionLowerer<'_> {
             return Ok(lir::Value::NullPointer(lir::PointerKind::Metadata));
         }
         if let Some(class) = known_class {
-            let index = self.target.type_descriptors.interface_table_index(
-                class,
-                exact_type_record(self.module, &mir::Type::Interface(interface)).id(),
-            );
+            let index = self
+                .target
+                .projection
+                .type_descriptors
+                .interface_table_index(
+                    class,
+                    exact_type_record(self.module, &mir::Type::Interface(interface)).id(),
+                );
             let descriptor = self.td_ref(&self.module.classes[class].physical_type(class));
             let directory = self.load_at_offset(
                 descriptor,
-                self.target.context.type_descriptor_itables_offset(),
+                self.target
+                    .projection
+                    .context
+                    .type_descriptor_itables_offset(),
                 lir::METADATA_PTR,
             );
             let table = self.load_at_offset(
@@ -159,7 +167,10 @@ impl FunctionLowerer<'_> {
         }
         let descriptor = self.load_at_offset(
             object,
-            self.target.context.object_type_descriptor_offset(),
+            self.target
+                .projection
+                .context
+                .object_type_descriptor_offset(),
             lir::METADATA_PTR,
         );
         self.emit_plain_call(

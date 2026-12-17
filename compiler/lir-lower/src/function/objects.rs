@@ -15,9 +15,12 @@ impl FunctionLowerer<'_> {
             .ok_or(StorageLoweringError::MissingClass(*class_id))?
             .representation
         {
-            mir::ClassRepresentation::Declared(_) => self.target.class_layouts.get(*class_id)?.size,
+            mir::ClassRepresentation::Declared(_) => {
+                self.target.projection.class_layouts.get(*class_id)?.size
+            }
             mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::Throwable) => {
-                lir::throwable_instance_shape(self.target.context.target_profile())?.minimum_size()
+                lir::throwable_instance_shape(self.target.projection.context.target_profile())?
+                    .minimum_size()
             }
             mir::ClassRepresentation::Intrinsic(_) => {
                 return Err(StorageLoweringError::InvalidRepresentation(
@@ -33,7 +36,12 @@ impl FunctionLowerer<'_> {
                 lir::Value::MachineScalar(lir::MachineScalarValue::ByteSize(size)),
             ],
         )?;
-        if self.target.class_layouts.needs_stable_address(*class_id) {
+        if self
+            .target
+            .projection
+            .class_layouts
+            .needs_stable_address(*class_id)
+        {
             self.emit_plain_call(
                 LoweredCallDestination::no_gc_runtime(lir::NoGcRuntimeFunction::StabilizeFrame),
                 vec![object],
@@ -48,14 +56,19 @@ impl FunctionLowerer<'_> {
         captures: &[mir::ClosureCaptureInit],
     ) -> StorageResult<lir::Value> {
         let def = &self.module.closure_classes[*class];
-        let (capture_offsets, size, _, _) =
-            closure_shape(self.target.context, self.module, self.target.enums, def)?;
+        let (capture_offsets, size, _, _) = closure_shape(
+            self.target.projection.context,
+            self.module,
+            self.target.projection.enums,
+            def,
+        )?;
         assert_eq!(
             captures.len(),
             def.captures.len(),
             "ClosureAlloc initializes every capture field"
         );
-        let td = lir::Value::TypeDescriptor(self.target.type_descriptors.for_closure(*class));
+        let td =
+            lir::Value::TypeDescriptor(self.target.projection.type_descriptors.for_closure(*class));
         let object = self.emit_plain_call(
             LoweredCallDestination::managed_runtime(lir::ManagedRuntimeFunction::Alloc),
             vec![
@@ -68,10 +81,10 @@ impl FunctionLowerer<'_> {
         self.push(lir::Instruction::FunctionAddress {
             out: invoke,
             target: lir::FunctionAddressTarget::Local(
-                self.target.local_function_map[&invoke_function],
+                self.target.projection.local_function_map[&invoke_function],
             ),
         });
-        let (invoke_offset, _) = self.target.context.closure_prefix();
+        let (invoke_offset, _) = self.target.projection.context.closure_prefix();
         self.store_at_offset(
             object,
             invoke_offset,
@@ -119,8 +132,12 @@ impl FunctionLowerer<'_> {
             ty, capture_ty,
             "a closure capture read has its declared storage type"
         );
-        let (capture_offsets, _, _, _) =
-            closure_shape(self.target.context, self.module, self.target.enums, def)?;
+        let (capture_offsets, _, _, _) = closure_shape(
+            self.target.projection.context,
+            self.module,
+            self.target.projection.enums,
+            def,
+        )?;
         let closure = self.lower_expr(closure)?;
         let value = self.load_heap_value(closure, capture_offsets[*index as usize], ty)?;
         if let lir::Value::Temp(temporary) = value
@@ -131,7 +148,7 @@ impl FunctionLowerer<'_> {
                 .closure_environments
                 .iter()
                 .find(|environment| environment.class() == *class)
-            && let Some(declaration) = self.target.debug_declarations.get(
+            && let Some(declaration) = self.target.projection.debug_declarations.get(
                 &environment.identity().fields()[*index as usize]
                     .value_record()
                     .id(),
@@ -142,8 +159,14 @@ impl FunctionLowerer<'_> {
                 location: location.clone(),
                 ty: exact_type_record(self.module, ty).id(),
                 storage: lir::DebugStorage::Temporary(temporary),
-                managed: ref_scan(self.target.context, self.module, self.target.enums, ty, 0)?
-                    .contains_reference(),
+                managed: ref_scan(
+                    self.target.projection.context,
+                    self.module,
+                    self.target.projection.enums,
+                    ty,
+                    0,
+                )?
+                .contains_reference(),
                 parameter: None,
             });
         }
@@ -161,12 +184,13 @@ impl FunctionLowerer<'_> {
         if let mir::Type::Class(class_id) = receiver_ty {
             let offset = self
                 .target
+                .projection
                 .class_layouts
                 .field_offset(class_id, *index, ty)?;
             self.load_heap_value(receiver, offset, ty)
         } else {
             let c_layout = matches!(receiver_ty, mir::Type::Struct(id)
-                if self.target.structs[struct_def_id(id)].is_c_layout());
+                if self.target.projection.structs[struct_def_id(id)].is_c_layout());
             let out_ty = if c_layout {
                 self.c_storage_type(ty)
             } else {
@@ -204,7 +228,7 @@ impl FunctionLowerer<'_> {
                 "only coroutine state has atomic class storage",
             ));
         }
-        let offset = self.target.class_layouts.field_offset(
+        let offset = self.target.projection.class_layouts.field_offset(
             *class_id,
             *index,
             &mir::Type::MachineScalar(*kind),
@@ -248,7 +272,7 @@ impl FunctionLowerer<'_> {
                 index: *index,
             });
         }
-        let offset = self.target.class_layouts.field_offset(
+        let offset = self.target.projection.class_layouts.field_offset(
             *class_id,
             *index,
             &mir::Type::MachineScalar(*kind),

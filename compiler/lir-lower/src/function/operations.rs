@@ -120,13 +120,13 @@ impl<'a> Operations<'a> for FunctionLowerer<'a> {
                 mir::BorrowDataSource::String => lir::Instruction::StringDataPointer {
                     out,
                     object,
-                    byte_offset: self.target.context.string_layout().size,
+                    byte_offset: self.target.projection.context.string_layout().size,
                 },
             },
             A::Length(out) => lir::Instruction::BorrowDataLength {
                 out,
                 object,
-                byte_offset: self.target.context.object_header_layout().size,
+                byte_offset: self.target.projection.context.object_header_layout().size,
             },
         };
         self.push(instruction);
@@ -155,9 +155,9 @@ impl<'a> Operations<'a> for FunctionLowerer<'a> {
         result: &mir::Type,
     ) {
         let target = match result {
-            mir::Type::String => {
-                lir::StringCopyTarget::String(self.target.type_descriptors.for_type(result))
-            }
+            mir::Type::String => lir::StringCopyTarget::String(
+                self.target.projection.type_descriptors.for_type(result),
+            ),
             mir::Type::Class(class) => lir::StringCopyTarget::Bytes(self.array_type_id(*class)),
             _ => unreachable!("String byte copies produce a String or exact byte array"),
         };
@@ -181,7 +181,11 @@ impl<'a> Operations<'a> for FunctionLowerer<'a> {
             out,
             parts,
             overflow_message,
-            descriptor: self.target.type_descriptors.for_type(&mir::Type::String),
+            descriptor: self
+                .target
+                .projection
+                .type_descriptors
+                .for_type(&mir::Type::String),
             safepoint,
             live: lir::StatepointLiveSet::default(),
         });

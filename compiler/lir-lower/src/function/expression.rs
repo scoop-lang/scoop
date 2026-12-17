@@ -205,7 +205,7 @@ impl FunctionLowerer<'_> {
                 self.lower_release_field(*class, *index, ty)?
             }
             mir::ExprKind::StringConst(id) | mir::ExprKind::ArrayConst(id) => {
-                lir::Value::Global(self.target.global_map[id])
+                lir::Value::Global(self.target.projection.global_map[id])
             }
             mir::ExprKind::CaughtException { state } => {
                 lir::Value::Local(self.target.exception_states[state].caught)
@@ -231,7 +231,7 @@ impl FunctionLowerer<'_> {
                 self.push(lir::Instruction::FunctionAddress {
                     out,
                     target: lir::FunctionAddressTarget::CallbackTrampoline(
-                        self.target.callback_map[callback],
+                        self.target.projection.callback_map[callback],
                     ),
                 });
                 lir::Value::Temp(out)
@@ -374,7 +374,10 @@ impl FunctionLowerer<'_> {
                 let object = self.reference_object(value, &operand.ty);
                 let descriptor = self.load_at_offset(
                     object,
-                    self.target.context.object_type_descriptor_offset(),
+                    self.target
+                        .projection
+                        .context
+                        .object_type_descriptor_offset(),
                     lir::METADATA_PTR,
                 );
                 match *operation {
@@ -393,7 +396,7 @@ impl FunctionLowerer<'_> {
                                 self.td_ref(&mir::Type::Class(class))
                             }
                             mir::GuardedClass::Closure(class) => lir::Value::TypeDescriptor(
-                                self.target.type_descriptors.for_closure(class),
+                                self.target.projection.type_descriptors.for_closure(class),
                             ),
                         };
                         let out = self.new_temp(lir::LirType::I1);
@@ -452,7 +455,7 @@ impl FunctionLowerer<'_> {
                 let out = self.new_temp(out_ty);
                 self.push(lir::Instruction::EnumWrap {
                     out,
-                    variant: variant_ref(self.target.enums, *variant),
+                    variant: variant_ref(self.target.projection.enums, *variant),
                     fields,
                 });
                 lir::Value::Temp(out)
@@ -506,7 +509,7 @@ impl FunctionLowerer<'_> {
                     "a representation-independent variant test produces Boolean"
                 );
                 let operand = self.lower_expr(operand)?;
-                let variant = variant_ref(self.target.enums, *variant);
+                let variant = variant_ref(self.target.projection.enums, *variant);
                 let out = self.new_temp(lir::LirType::I1);
                 self.push(lir::Instruction::VariantTest {
                     out,
@@ -517,10 +520,10 @@ impl FunctionLowerer<'_> {
             }
             mir::ExprKind::VariantPayloadProject { operand, field } => {
                 let operand = self.lower_expr(operand)?;
-                let field = variant_field_ref(self.target.enums, *field);
+                let field = variant_field_ref(self.target.projection.enums, *field);
                 let out_ty = self.value_type(ty);
                 assert_eq!(
-                    self.target.enums.variant_field_type(field),
+                    self.target.projection.enums.variant_field_type(field),
                     Some(out_ty.clone()),
                     "a representation-independent payload projection keeps its exact field type"
                 );

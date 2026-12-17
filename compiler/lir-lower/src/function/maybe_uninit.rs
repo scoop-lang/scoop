@@ -18,10 +18,10 @@ impl FunctionLowerer<'_> {
         };
         let ty = self.value_type(result);
         let storage = match storage::native(
-            self.target.context,
+            self.target.projection.context,
             ty,
-            self.target.structs,
-            self.target.enums,
+            self.target.projection.structs,
+            self.target.projection.enums,
         )? {
             lir::StorageLayout::NonZero(value) => lir::LocalStorage::NonZero(value),
             lir::StorageLayout::ZeroSized(representation) => {

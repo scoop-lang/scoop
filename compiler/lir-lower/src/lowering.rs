@@ -225,60 +225,40 @@ pub(super) fn lower_graph(
     let initialization_units =
         lower_initialization_units(module, &storage_globals, &local_function_map);
     let debug_declarations = debug::declarations(module);
-    let mut lower_body =
-        |body_identity, body, signature, known_receiver, loop_latches, frame_places| {
-            lower_function(
-                &context,
-                optimization,
-                module.cone,
-                module,
-                &debug_declarations,
-                loop_latches,
-                body_identity,
-                body,
-                frame_places,
-                signature,
-                known_receiver,
-                &immortal_global_map,
-                &storage_globals,
-                &mut globals,
-                &structs,
-                &enums,
-                &class_layouts,
-                &array_type_map,
-                &type_descriptor_refs,
-                &local_function_map,
-                &function_signatures,
-                &external_callables,
-                &external_callable_map,
-                &callback_map,
-                &extern_functions,
-                &extern_function_refs,
-                &bridge_signatures,
-                &signatures,
-            )
-        };
+    let projection = function::native::Projection {
+        module,
+        optimization,
+        debug_declarations: &debug_declarations,
+        context: &context,
+        global_map: &immortal_global_map,
+        storage_globals: &storage_globals,
+        structs: &structs,
+        enums: &enums,
+        class_layouts: &class_layouts,
+        array_types: &array_type_map,
+        type_descriptors: &type_descriptor_refs,
+        local_function_map: &local_function_map,
+        function_signatures: &function_signatures,
+        external_callables: &external_callables,
+        external_callable_map: &external_callable_map,
+        callback_map: &callback_map,
+        extern_functions: &extern_functions,
+        extern_function_refs: &extern_function_refs,
+        bridge_signatures: &bridge_signatures,
+        signatures: &signatures,
+    };
     let mut lowered_functions = module
         .top_level
         .iter()
         .filter(|&&id| identity_roots.emits_function(id))
         .map(|id| {
-            lower_body(
+            projection.lower(
+                &mut globals,
                 callable_bodies[id].clone(),
-                &module.functions[*id],
-                &function_signatures[id],
-                module
-                    .meta
-                    .interface_adjusts
-                    .iter()
-                    .find(|adjust| adjust.function() == *id)
-                    .map(|adjust| adjust.class()),
-                module.meta.profiling.loop_latches.get(id),
-                class_layouts.frame_places(*id),
+                function::native::Body::Function(*id),
             )
         })
         .collect::<StorageResult<Vec<_>>>()?;
-    let release_signature = signatures.plans.scoop(signatures.requests.release);
     let mut release_hooks = Arena::new();
     for (_, hook) in module.release_hooks.iter() {
         let owner_type = mir::Type::Class(hook.owner);
@@ -290,7 +270,11 @@ pub(super) fn lower_graph(
             &identity_roots.for_type(&owner_type),
         )
         .expect("an exact release owner derives its machine body identity");
-        let body = lower_body(identity, &hook.code, release_signature, None, None, None)?;
+        let body = projection.lower(
+            &mut globals,
+            identity,
+            function::native::Body::ReleaseHook(hook),
+        )?;
         let code = safepoints::complete_function(
             &context,
             body,

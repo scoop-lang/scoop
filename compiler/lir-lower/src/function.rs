@@ -4,6 +4,7 @@ use std::collections::HashSet;
 mod arrays;
 mod atomics;
 pub(crate) use atomics::atomic_payload;
+mod bindings;
 mod boxing;
 mod c_storage;
 mod call;
@@ -17,6 +18,7 @@ mod interface_queries;
 mod interface_tables;
 mod interfaces;
 mod maybe_uninit;
+pub(crate) mod native;
 mod objects;
 mod operations;
 use operations::Operations;
@@ -109,296 +111,9 @@ fn integer_shift_op(operation: mir::IntegerShiftOperation) -> lir::IntegerShiftO
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn lower_function<'a>(
-    context: &'a LoweringContext,
-    optimization: lir::OptimizationMode,
-    producer: scoop_identity::ConeIdentity,
-    module: &'a mir::Module,
-    debug_declarations: &'a debug::Declarations,
-    loop_latches: Option<&std::collections::BTreeMap<mir::BlockId, scoop_profile::LoopUnroll>>,
-    callable_body: lir::CallableBodyIdentity,
-    function: &'a mir::Function,
-    frame_places: Option<&HashMap<mir::LocalId, mir::CoroutineSavedValueId>>,
-    signature: &'a lir::ScoopAbiSignature,
-    known_receiver_class: Option<mir::ClassId>,
-    global_map: &HashMap<mir::ImmortalConstId, lir::GlobalId>,
-    storage_globals: &HashMap<mir::GlobalId, StorageGlobal>,
-    globals: &mut Arena<lir::Global>,
-    structs: &lir::StructDefs,
-    enums: &lir::EnumDefs,
-    class_layouts: &ClassLayouts<'_>,
-    array_types: &'a HashMap<mir::ClassId, lir::ArrayTypeId>,
-    type_descriptors: &'a TypeDescriptorRefs,
-    local_function_map: &'a HashMap<mir::FunctionId, lir::LocalFunctionRef>,
-    function_signatures: &'a HashMap<mir::FunctionId, lir::ScoopAbiSignature>,
-    external_callables: &'a Arena<lir::ExternalCallable>,
-    external_callable_map: &'a HashMap<mir::ExternalCallableUseId, lir::ExternalCallableId>,
-    callback_map: &'a HashMap<mir::CallbackBridgeId, lir::CallbackBridgeId>,
-    extern_functions: &'a lir::ExternFunctions,
-    extern_function_refs: &'a HashMap<mir::ExternFunctionId, LoweredExternFunctionRef>,
-    bridge_signatures: &'a HashMap<lir::ExternFunctionId, lir::ScoopAbiSignature>,
-    signatures: &'a abi::plans::Signatures,
-) -> StorageResult<LoweredFunction> {
-    // Parameters stay SSA values unless `addressOf` requires stable storage.
-    // Address-taken parameters are copied once into a method-local slot.
-    let mir::LocalAddresses {
-        required: mut address_taken,
-        observable: mut observable_addresses,
-    } = function.body.local_addresses();
-    if let Some(places) = frame_places {
-        address_taken.extend(places.keys().copied());
-        observable_addresses.extend(places.keys().copied());
-    }
-    let storage_plan =
-        value_slots::Plan::new(function, signature, &observable_addresses, &address_taken);
-    let mut local_map = HashMap::new();
-    assert_eq!(
-        function.params.len() + usize::from(callable_body.release_owner().is_some()),
-        signature.logical_argument_count(),
-        "preclassified function signature preserves logical arity"
-    );
-    for (index, (param, abi_argument)) in function
-        .params
-        .iter()
-        .zip(signature.arguments())
-        .enumerate()
-    {
-        assert_eq!(
-            &lir_type(module, &param.ty),
-            abi_argument.logical_storage_type(),
-            "preclassified function parameter preserves its LIR storage type"
-        );
-        if !address_taken.contains(&param.local) {
-            local_map.insert(param.local, LocalSlot::Param(index as u32));
-        }
-    }
-
-    // Address-observed coroutine locals bind directly to the hidden
-    // frame parameter, including on resumption through the failure edge.
-    let mut locals = Arena::new();
-    let mut temps = Arena::new();
-    for (mir_id, local) in function.body.locals.iter() {
-        if local_map.contains_key(&mir_id) || storage_plan.root(mir_id) != mir_id {
-            continue;
-        }
-        if storage_plan.in_register(mir_id) {
-            let temp = temps.alloc(lir::Temp {
-                ty: lir_type(module, &local.ty),
-            });
-            local_map.insert(mir_id, LocalSlot::Register(temp));
-            continue;
-        }
-        let place = if storage_plan.is_incoming(mir_id) {
-            let lir::AbiReturn::Indirect(value) = signature.result() else {
-                unreachable!("sret plan requires an indirect result");
-            };
-            lir::Local::new(
-                &local.name,
-                lir::LocalStorage::IncomingResult(value.clone()),
-            )
-        } else {
-            places::source_local(
-                context,
-                module,
-                local,
-                address_taken.contains(&mir_id),
-                structs,
-                enums,
-            )?
-        };
-        let place = if let Some(&saved) = frame_places.and_then(|places| places.get(&mir_id)) {
-            let owner = module.meta.coroutine_saved_values[saved].field().class();
-            debug_assert_eq!(function.params[0].ty, mir::Type::Class(owner));
-            place.in_coroutine_frame(0, class_layouts.place_offset(saved)?)
-        } else {
-            place
-        };
-        local_map.insert(mir_id, LocalSlot::Slot(locals.alloc(place)));
-    }
-    for (id, _) in function.body.locals.iter() {
-        let root = storage_plan.root(id);
-        if root != id {
-            local_map.insert(id, local_map[&root]);
-        }
-    }
-    let (fresh_results, argument_slots) = storage_plan.lower(&local_map);
-
-    // Unit-returning functions are void at the LLVM level (DESIGN 2.4).
-    let returns_void = matches!(signature.result(), lir::AbiReturn::UnitVoid);
-    assert_eq!(returns_void, function.return_ty == mir::Type::Unit);
-    if let Some(storage_type) = signature.result().logical_storage_type() {
-        assert_eq!(
-            storage_type,
-            &lir_type(module, &function.return_ty),
-            "preclassified function result preserves its LIR storage type"
-        );
-    }
-
-    let (blocks, block_map, mut entry) = block_skeleton(function);
-    let debug_variables: Vec<_> = function
-        .body
-        .locals
-        .iter()
-        .filter_map(|(local, definition)| {
-            let mir::DebugVariable::Source {
-                declaration,
-                location,
-                parameter,
-            } = &definition.debug_variable
-            else {
-                return None;
-            };
-            Some(lir::DebugBinding {
-                declaration: declaration.clone(),
-                location: location.clone(),
-                ty: exact_type_record(module, &definition.ty).id(),
-                storage: match local_map[&local] {
-                    LocalSlot::Param(index) => lir::DebugStorage::Parameter(index),
-                    LocalSlot::Slot(id) => lir::DebugStorage::Local(id),
-                    LocalSlot::Register(id) => lir::DebugStorage::Temporary(id),
-                },
-                managed: match local_map[&local] {
-                    LocalSlot::Register(_) => false,
-                    LocalSlot::Param(index) => signature.arguments()[index as usize]
-                        .scan()
-                        .contains_reference(),
-                    LocalSlot::Slot(id) => match locals[id].storage() {
-                        lir::LocalStorage::Wasm { .. } => unreachable!(
-                            "native debug storage is bound by the native place planner"
-                        ),
-                        lir::LocalStorage::NonZero(value)
-                        | lir::LocalStorage::IncomingResult(value) => {
-                            value.scan().contains_reference()
-                        }
-                        lir::LocalStorage::LogicalZst(_) | lir::LocalStorage::AddressableZst(_) => {
-                            false
-                        }
-                    },
-                },
-                parameter: parameter.or_else(|| {
-                    function
-                        .params
-                        .iter()
-                        .position(|param| param.local == local)
-                        .map(|index| std::num::NonZeroU32::new(index as u32 + 1).unwrap())
-                }),
-            })
-        })
-        .collect();
-    let debug_signature = debug_signature(module, function);
-    let loop_header_polls = function
-        .body
-        .loop_headers
-        .iter()
-        .map(|target| MappedLoopHeaderPollTarget::new(block_map[&target.native_poll()]))
-        .collect();
-    let mut pending_safepoints = safepoints::PendingSafepointSites::default();
-    let mut lowerer = FunctionLowerer {
-        target: Native {
-            debug_declarations,
-            context,
-            producer,
-            callable_body: &callable_body,
-            gc_effect: function.gc_effect,
-            known_receiver: known_receiver_class.map(|class| (function.params[0].local, class)),
-            interface_tables: interface_tables::TableCache::new(
-                optimization,
-                address_taken.clone(),
-            ),
-            interface_queries: interface_queries::QueryCache::default(),
-            loop_boxes: boxing::LoopBoxes::default(),
-            global_map,
-            storage_globals,
-            globals,
-            cstr_count: 0,
-            structs,
-            enums,
-            class_layouts,
-            array_types,
-            type_descriptors,
-            local_function_map,
-            function_signatures,
-            external_callables,
-            external_callable_map,
-            callback_map,
-            extern_functions,
-            extern_function_refs,
-            bridge_signatures,
-            signatures,
-            pending_safepoints: &mut pending_safepoints,
-            fresh_results,
-            argument_slots,
-            hidden_count: 0,
-            trap_blocks: HashMap::new(),
-            trap_messages: HashMap::new(),
-            exception_states: HashMap::new(),
-            checks: Default::default(),
-        },
-        current_origin: mir::DebugOrigin::Generated,
-        debug_variables,
-        module,
-        mir_locals: &function.body.locals,
-        local_map,
-        locals,
-        temps,
-        blocks,
-        current: entry,
-        block_map,
-        current_unwind: None,
-        block_count: 0,
-        returns_void,
-        call_targets: lir::CallTargets::default(),
-        current_sealed: false,
-    };
-    for (state, _) in function.body.exception_states.iter() {
-        let slots = ExceptionSlots {
-            record: lowerer.new_hidden_local(lir::LirType::ExceptionRecord)?,
-            raw: lowerer.new_hidden_local(lir::RAW_PTR)?,
-            caught: lowerer.new_hidden_local(lir::MANAGED_PTR)?,
-        };
-        lowerer.target.exception_states.insert(state, slots);
-    }
-    if optimization == lir::OptimizationMode::Release {
-        entry = lowerer.prepare_interface_queries(function, &address_taken, entry)?;
-        entry = lowerer.prepare_loop_boxes(function, &address_taken, entry)?;
-    }
-    lowerer.copy_addressed_parameters(function, &address_taken, entry);
-    if optimization == lir::OptimizationMode::Release {
-        lowerer.target.checks =
-            interface_checks::Plan::new(module, &function.body, &address_taken, &mut lowerer)?;
-    }
-    lowerer.lower_blocks(function, loop_latches)?;
-    Ok(LoweredFunction {
-        function: lir::Function {
-            debug_origin: function.debug_origin.clone(),
-            debug_name: function.name.clone(),
-            debug_variables: lowerer.debug_variables,
-            debug_signature,
-            gc_effect: match function.gc_effect {
-                mir::GcEffect::Managed => lir::GcEffect::Managed,
-                mir::GcEffect::NoGc => lir::GcEffect::NoGc,
-            },
-            call_targets: lowerer.call_targets,
-            locals: lowerer.locals,
-            temps: lowerer.temps,
-            blocks: lowerer.blocks,
-            entry,
-            execution: scoop_lir::NativeExecution {
-                callable_body,
-                signature: signature.clone(),
-                safepoints: lir::SafepointIdentities::default(),
-            },
-        },
-        loop_header_polls,
-        pending_safepoints,
-    })
-}
-
 // Safepoint placement and liveness live in safepoints.rs.
 
-/// Where a MIR local lives in LIR: parameters are SSA values, all
-/// other locals get stack slots.
+/// The LIR binding of a MIR local, independent of the slot's storage.
 #[derive(Clone, Copy)]
 enum LocalSlot {
     Register(lir::TempId),
@@ -435,40 +150,17 @@ struct FunctionLowerer<'a, T = Native<'a>> {
 }
 
 struct Native<'a> {
-    debug_declarations: &'a debug::Declarations,
-    context: &'a LoweringContext,
-    producer: scoop_identity::ConeIdentity,
-    callable_body: &'a lir::CallableBodyIdentity,
+    projection: &'a native::Projection<'a>,
+    callable_body: lir::CallableBodyIdentity,
     gc_effect: mir::GcEffect,
     /// An itable adapter belongs to one concrete receiver class.
     known_receiver: Option<(mir::LocalId, mir::ClassId)>,
     interface_tables: interface_tables::TableCache,
     interface_queries: interface_queries::QueryCache,
     loop_boxes: boxing::LoopBoxes,
-    global_map: &'a HashMap<mir::ImmortalConstId, lir::GlobalId>,
-    storage_globals: &'a HashMap<mir::GlobalId, StorageGlobal>,
     /// Sink for ordinary globals such as trap-message C strings.
     globals: &'a mut Arena<lir::Global>,
     cstr_count: u32,
-    /// Complete value layouts used to classify return conventions and scans.
-    structs: &'a lir::StructDefs,
-    /// Enum definitions with complete fixed value representations.
-    enums: &'a lir::EnumDefs,
-    class_layouts: &'a ClassLayouts<'a>,
-    /// Complete class-application to array-metadata mapping produced before
-    /// any function is lowered.
-    array_types: &'a HashMap<mir::ClassId, lir::ArrayTypeId>,
-    /// Complete typed TypeDescriptor graph built before body lowering.
-    type_descriptors: &'a TypeDescriptorRefs,
-    local_function_map: &'a HashMap<mir::FunctionId, lir::LocalFunctionRef>,
-    function_signatures: &'a HashMap<mir::FunctionId, lir::ScoopAbiSignature>,
-    external_callables: &'a Arena<lir::ExternalCallable>,
-    external_callable_map: &'a HashMap<mir::ExternalCallableUseId, lir::ExternalCallableId>,
-    callback_map: &'a HashMap<mir::CallbackBridgeId, lir::CallbackBridgeId>,
-    extern_functions: &'a lir::ExternFunctions,
-    extern_function_refs: &'a HashMap<mir::ExternFunctionId, LoweredExternFunctionRef>,
-    bridge_signatures: &'a HashMap<lir::ExternFunctionId, lir::ScoopAbiSignature>,
-    signatures: &'a abi::plans::Signatures,
     pending_safepoints: &'a mut safepoints::PendingSafepointSites,
     fresh_results: HashSet<lir::LocalId>,
     argument_slots: value_slots::ArgumentSlots,
@@ -490,17 +182,17 @@ struct ExceptionSlots {
 
 impl<'a> FunctionLowerer<'a> {
     fn array_type_id(&self, class: mir::ClassId) -> lir::ArrayTypeId {
-        self.target.array_types[&class]
+        self.target.projection.array_types[&class]
     }
 
     fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)> {
         let enum_shape = |id: mir::EnumId| {
             Ok(repr_shape(
-                self.target.context,
-                &self.target.enums[enum_def_id(id)].repr,
+                self.target.projection.context,
+                &self.target.projection.enums[enum_def_id(id)].repr,
             ))
         };
-        size_align(self.target.context, self.module, &enum_shape, ty)
+        size_align(self.target.projection.context, self.module, &enum_shape, ty)
     }
 
     /// Make `block` the current (unsealed) block.
@@ -519,10 +211,10 @@ impl<'a> FunctionLowerer<'a> {
     fn new_hidden_local(&mut self, ty: lir::LirType) -> StorageResult<lir::LocalId> {
         self.target.hidden_count += 1;
         let value = match storage::native(
-            self.target.context,
+            self.target.projection.context,
             ty,
-            self.target.structs,
-            self.target.enums,
+            self.target.projection.structs,
+            self.target.projection.enums,
         )? {
             lir::StorageLayout::NonZero(value) => value,
             lir::StorageLayout::ZeroSized(_) => {
@@ -538,45 +230,6 @@ impl<'a> FunctionLowerer<'a> {
     /// The transient physical LIR shape of a MIR value type.
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
         lir_type(self.module, ty)
-    }
-}
-
-fn block_skeleton(
-    function: &mir::Function,
-) -> (
-    Arena<lir::BasicBlock>,
-    HashMap<mir::BlockId, lir::BlockId>,
-    lir::BlockId,
-) {
-    let mut blocks = Arena::new();
-    let mut block_map = HashMap::new();
-    for (mir_id, block) in function.body.blocks.iter() {
-        let lir_id = blocks.alloc(lir::BasicBlock {
-            name: block.name.clone(),
-            instructions: Default::default(),
-            terminator: lir::Terminator::Unreachable,
-            terminator_origin: mir::DebugOrigin::Generated,
-        });
-        block_map.insert(mir_id, lir_id);
-    }
-    let entry = block_map[&function.body.entry];
-
-    (blocks, block_map, entry)
-}
-
-fn debug_signature(module: &mir::Module, function: &mir::Function) -> lir::DebugSignature {
-    if matches!(function.debug_origin, mir::DebugOrigin::Generated) {
-        lir::DebugSignature::Generated
-    } else {
-        lir::DebugSignature::Source {
-            parameters: function
-                .params
-                .iter()
-                .map(|param| exact_type_record(module, &param.ty).id())
-                .collect(),
-            result: (function.return_ty != mir::Type::Unit)
-                .then(|| exact_type_record(module, &function.return_ty).id()),
-        }
     }
 }
 

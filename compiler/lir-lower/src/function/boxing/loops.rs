@@ -98,7 +98,11 @@ impl FunctionLowerer<'_> {
                     if let mir::ExprKind::Box(operand) = &expr.kind
                         && let Some(key) = Source::key(
                             operand,
-                            &self.target.type_descriptors.for_boxed_type(&operand.ty),
+                            &self
+                                .target
+                                .projection
+                                .type_descriptors
+                                .for_boxed_type(&operand.ty),
                         )
                     {
                         keys.insert(key);

@@ -16,11 +16,12 @@ impl FunctionLowerer<'_> {
             let value = self.lower_expr(argument)?;
             args.push(self.project_c_value(ty, value));
         }
-        let plan = self
+        let plan = self.target.projection.signatures.plans.c(self
             .target
+            .projection
             .signatures
-            .plans
-            .c(self.target.signatures.requests.native_pointers[&function_type]);
+            .requests
+            .native_pointers[&function_type]);
         let signature = plan.abi_signature();
         let plan = self
             .call_targets
@@ -56,7 +57,7 @@ impl FunctionLowerer<'_> {
             call_mode,
             call_plan,
             ..
-        } = &self.target.extern_functions[function.declaration()].kind
+        } = &self.target.projection.extern_functions[function.declaration()].kind
         else {
             unreachable!("C extern reference names a C declaration")
         };
@@ -98,7 +99,8 @@ impl FunctionLowerer<'_> {
                 let scoop_identity::ExternResult::CaptureErrno { native, scoop } = result else {
                     unreachable!("only errno-adapting externs use a generated storage bridge")
                 };
-                let signature = self.target.bridge_signatures[&function.declaration()].clone();
+                let signature =
+                    self.target.projection.bridge_signatures[&function.declaration()].clone();
                 self.emit_errno_call(destination, native, scoop, &signature, bridge_args)
             }
         }

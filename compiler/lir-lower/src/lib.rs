@@ -96,7 +96,6 @@ pub use production::lower_entry_production_source;
 use production::{lower_initialization_startup_gateway, lower_root_artifacts};
 
 mod function;
-use function::lower_function;
 
 #[cfg(test)]
 mod tests;

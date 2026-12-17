@@ -10,7 +10,11 @@ impl FunctionLowerer<'_> {
         result_type: &mir::Type,
     ) -> StorageResult<lir::Value> {
         let value = self.lower_expr(operand)?;
-        let descriptor = self.target.type_descriptors.for_boxed_type(&operand.ty);
+        let descriptor = self
+            .target
+            .projection
+            .type_descriptors
+            .for_boxed_type(&operand.ty);
         let object = if let Some(slot) = self.target.loop_boxes.get(operand, &descriptor) {
             let missing = self.new_temp(lir::LirType::I1);
             self.push(lir::Instruction::BinOp {
@@ -89,7 +93,7 @@ impl FunctionLowerer<'_> {
     ) -> StorageResult<lir::Value> {
         let object = self.lower_expr(operand)?;
         let object = self.reference_object(object, &operand.ty);
-        let descriptor = self.target.type_descriptors.for_boxed_type(ty);
+        let descriptor = self.target.projection.type_descriptors.for_boxed_type(ty);
         let (result, value) = match descriptor {
             lir::BoxedValueDescriptor::ZeroSized(descriptor) => {
                 let out = self.new_temp(descriptor.value().representation().storage_type().clone());

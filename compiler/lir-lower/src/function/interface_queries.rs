@@ -101,7 +101,10 @@ impl FunctionLowerer<'_> {
         let object = self.reference_object(value, &operand.ty);
         let descriptor = self.load_at_offset(
             object,
-            self.target.context.object_type_descriptor_offset(),
+            self.target
+                .projection
+                .context
+                .object_type_descriptor_offset(),
             lir::METADATA_PTR,
         );
         self.emit_plain_call(

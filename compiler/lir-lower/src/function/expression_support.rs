@@ -17,12 +17,9 @@ impl FunctionLowerer<'_> {
             .cstr_count
             .checked_add(1)
             .expect("one callable cannot contain more than u32::MAX trap strings");
-        let identity = lir::CallableCStringIdentity::new(
-            self.target.producer,
-            self.target.callable_body,
-            path,
-        )
-        .expect("a callable trap string has a canonical associated-atom identity");
+        let identity =
+            lir::CallableCStringIdentity::new(self.module.cone, &self.target.callable_body, path)
+                .expect("a callable trap string has a canonical associated-atom identity");
         let global = self.target.globals.alloc(lir::Global {
             address_kind: lir::PointerKind::Raw,
             scan: lir::RefScan::None,
@@ -71,7 +68,7 @@ impl FunctionLowerer<'_> {
     }
 
     pub(super) fn td_ref(&self, ty: &mir::Type) -> lir::Value {
-        lir::Value::TypeDescriptor(self.target.type_descriptors.for_type(ty))
+        lir::Value::TypeDescriptor(self.target.projection.type_descriptors.for_type(ty))
     }
 
     /// Struct / tuple construction: an aggregate of the mapped field

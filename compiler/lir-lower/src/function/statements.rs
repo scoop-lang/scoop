@@ -41,6 +41,7 @@ impl<'a> FunctionLowerer<'a> {
                 let field_ty = &value.ty;
                 let offset = self
                     .target
+                    .projection
                     .class_layouts
                     .field_offset(*class_id, *index, field_ty)?;
                 let object = self.lower_expr(object)?;
@@ -72,6 +73,7 @@ impl<'a> FunctionLowerer<'a> {
                 }
                 let offset = self
                     .target
+                    .projection
                     .class_layouts
                     .field_offset(*class_id, *index, &value.ty)?;
                 let object = self.lower_expr(object)?;

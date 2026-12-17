@@ -64,10 +64,10 @@ impl FunctionLowerer<'_> {
     ) -> StorageResult<lir::StorageLayout> {
         let storage = self.value_type(pointee);
         crate::storage::bytes(
-            self.target.context,
+            self.target.projection.context,
             storage,
-            self.target.structs,
-            self.target.enums,
+            self.target.projection.structs,
+            self.target.projection.enums,
         )
     }
 }

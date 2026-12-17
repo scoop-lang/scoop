@@ -37,7 +37,7 @@ impl FunctionLowerer<'_> {
                 let task = self.context_field(mark, 0);
                 let root = self.context_field(mark, 1);
                 let storage = self.context_storage(mir::ContextStorageRole::Task);
-                let (fields, _, _) = context_object_shape(self.target.context, storage);
+                let (fields, _, _) = context_object_shape(self.target.projection.context, storage);
                 self.store_at_offset(task, fields[0].offset, root, lir::MANAGED_PTR);
                 Ok(self.unit_value())
             }
@@ -47,7 +47,7 @@ impl FunctionLowerer<'_> {
             Op::Execution { task } => {
                 let task = self.lower_expr(task)?;
                 let storage = self.context_storage(mir::ContextStorageRole::Task);
-                let (fields, _, _) = context_object_shape(self.target.context, storage);
+                let (fields, _, _) = context_object_shape(self.target.projection.context, storage);
                 let value = self.load_at_offset(task, fields[1].offset, lir::MANAGED_PTR);
                 Ok(lir::Value::Temp(value))
             }
@@ -100,7 +100,7 @@ impl FunctionLowerer<'_> {
         execution: lir::Value,
     ) -> StorageResult<lir::Value> {
         let storage = self.context_storage(mir::ContextStorageRole::Task);
-        let (fields, size, _) = context_object_shape(self.target.context, storage);
+        let (fields, size, _) = context_object_shape(self.target.projection.context, storage);
         let task = self.emit_plain_call(
             LoweredCallDestination::managed_runtime(lir::ManagedRuntimeFunction::Alloc),
             vec![
@@ -119,7 +119,7 @@ impl FunctionLowerer<'_> {
         let task = self.context_current();
         self.context_if(task, lir::BinOp::Ne, NULL_CONTEXT, |this| {
             let storage = this.context_storage(mir::ContextStorageRole::Task);
-            let (fields, _, _) = context_object_shape(this.target.context, storage);
+            let (fields, _, _) = context_object_shape(this.target.projection.context, storage);
             let value = this.load_at_offset(task, fields[index].offset, lir::MANAGED_PTR);
             Ok(lir::Value::Temp(value))
         })

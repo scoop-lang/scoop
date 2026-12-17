@@ -156,7 +156,7 @@ impl<'a> FunctionLowerer<'a> {
         function: lir::RuntimeFunction,
         args: Vec<lir::Value>,
     ) -> StorageResult<(PendingTypedCall, Option<lir::Value>)> {
-        let signature = self.target.signatures.runtime(function).clone();
+        let signature = self.target.projection.signatures.runtime(function).clone();
         self.typed_call_with_signature(&signature, args, None)
     }
 
