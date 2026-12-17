@@ -8,7 +8,7 @@ impl Projection<'_> {
         if let Some(value) = self.values.get(&exact) {
             return Ok(value.clone());
         }
-        let target = self.output.module().meta.target_profile;
+        let target = self.output.module().target.meta.target_profile;
         let key = self.identities.canonical_record::<_, ExactTypeKey>(exact)?;
         let storage = match key.key() {
             ExactTypeKey::Nominal(_) | ExactTypeKey::NominalApplication { .. } => {

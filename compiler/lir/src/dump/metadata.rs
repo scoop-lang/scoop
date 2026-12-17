@@ -1,10 +1,11 @@
 use super::*;
 
 pub(super) fn dump_metadata(module: &Module, out: &mut String) {
-    for (id, td) in module.meta.type_descriptors.iter() {
+    for (id, td) in module.target.meta.type_descriptors.iter() {
         let reference = TypeDescriptorRef::Local(id);
-        if reference == module.meta.well_known_type_descriptors.string
+        if reference == module.target.meta.well_known_type_descriptors.string
             || module
+                .target
                 .meta
                 .arrays
                 .iter()
@@ -82,11 +83,11 @@ pub(super) fn dump_metadata(module: &Module, out: &mut String) {
             itables,
         ));
     }
-    for (id, array) in module.meta.arrays.iter() {
+    for (id, array) in module.target.meta.arrays.iter() {
         let TypeDescriptorRef::Local(descriptor_id) = array.type_descriptor else {
             unreachable!("a local array application owns a local descriptor")
         };
-        let descriptor = &module.meta.type_descriptors[descriptor_id];
+        let descriptor = &module.target.meta.type_descriptors[descriptor_id];
         out.push_str(&format!(
             "  array-type array{} {} kind={} element={} size={} align={} scan={} td={}\n",
             id.into_raw(),
@@ -105,6 +106,7 @@ pub(super) fn dump_metadata(module: &Module, out: &mut String) {
     // String remains first, followed by every exact source integer layout in
     // arena order, Boolean, and ordinary layouts.
     for (_layout_id, layout) in module
+        .target
         .meta
         .layouts
         .iter()
@@ -114,19 +116,19 @@ pub(super) fn dump_metadata(module: &Module, out: &mut String) {
                 LayoutKind::Intrinsic(IntrinsicTypeRepresentation::String)
             )
         })
-        .chain(module.meta.layouts.iter().filter(|(_, layout)| {
+        .chain(module.target.meta.layouts.iter().filter(|(_, layout)| {
             matches!(
                 layout.kind,
                 LayoutKind::Intrinsic(IntrinsicTypeRepresentation::Integer(_))
             )
         }))
-        .chain(module.meta.layouts.iter().filter(|(_, layout)| {
+        .chain(module.target.meta.layouts.iter().filter(|(_, layout)| {
             matches!(
                 layout.kind,
                 LayoutKind::Intrinsic(IntrinsicTypeRepresentation::Boolean)
             )
         }))
-        .chain(module.meta.layouts.iter().filter(|(_, layout)| {
+        .chain(module.target.meta.layouts.iter().filter(|(_, layout)| {
             !matches!(
                 layout.kind,
                 LayoutKind::Intrinsic(

@@ -15,19 +15,19 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
         let target = definition.selection.target().id();
         for odr in [false, true] {
             let mut module = for_target(exceptions_module(), target);
-            module.output = scoop_lir::LirOutput::Library;
+            module.target.output = scoop_lir::LirOutput::Library;
             if odr {
-                module.functions[2].callable_body = odr_callable_body("elfExceptions");
+                module.functions[2].execution.callable_body = odr_callable_body("elfExceptions");
                 refresh_test_safepoints(&mut module.functions[2]);
             }
-            let odr_body = module.functions[2].callable_body.id();
+            let odr_body = module.functions[2].execution.callable_body.id();
             #[cfg(target_os = "linux")]
             let odr_symbol = module.functions[2].symbol().to_string();
             let mut tls_symbols = Vec::new();
             for (name, initial) in [("elfTlsData", 17), ("elfTlsZero", 0)] {
                 let identity = static_storage_identity(name);
                 tls_symbols.push(identity.symbol().to_string());
-                module.globals.alloc(Global {
+                module.target.globals.alloc(Global {
                     address_kind: PointerKind::Raw,
                     scan: RefScan::None,
                     init: GlobalInit::RawStorage {
@@ -60,7 +60,7 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
             for member in &emitted.members {
                 let bytes = member.bytes.clone();
                 let envelope = scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
-                    input.module().meta.target_profile,
+                    input.module().target.meta.target_profile,
                     &bytes,
                 )
                 .expect("shared slib ELF envelope");

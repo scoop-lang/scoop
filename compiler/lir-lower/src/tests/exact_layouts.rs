@@ -28,29 +28,30 @@ fn equal_physical_nominals_keep_their_distinct_exact_identities() {
     let fixture = Fixture::new(builder);
     let input = fixture.input.module();
     let output = fixture.output.module();
-    let first = &output.structs[struct_def_id(first)];
-    let second = &output.structs[struct_def_id(second)];
+    let first = &output.target.structs[struct_def_id(first)];
+    let second = &output.target.structs[struct_def_id(second)];
     assert_eq!(
         (first.name.as_str(), first.size, first.align),
         (second.name.as_str(), second.size, second.align)
     );
     assert_ne!(first.exact_type, second.exact_type);
     for (id, definition) in input.structs.iter() {
-        let actual = &output.structs[struct_def_id(id)];
+        let actual = &output.target.structs[struct_def_id(id)];
         assert_eq!(
             actual.exact_type,
             exact(input, &definition.physical_type(id))
         );
         assert!(
             output
+                .target
                 .meta
                 .exact_types
                 .iter()
                 .any(|record| record.id() == actual.exact_type)
         );
     }
-    let first = &output.enums[enum_def_id(first_enum)];
-    let second = &output.enums[enum_def_id(second_enum)];
+    let first = &output.target.enums[enum_def_id(first_enum)];
+    let second = &output.target.enums[enum_def_id(second_enum)];
     assert_eq!(first.name, second.name);
     let lir::EnumRepr::Tagged {
         tag, size, align, ..
@@ -71,7 +72,7 @@ fn equal_physical_nominals_keep_their_distinct_exact_identities() {
     assert_eq!((*tag, *size, *align), (lir::IntegerWidth::W8, 1, 1));
     assert_ne!(first.exact_type, second.exact_type);
     for (id, definition) in input.enums.iter() {
-        let actual = &output.enums[enum_def_id(id)];
+        let actual = &output.target.enums[enum_def_id(id)];
         assert_eq!(
             actual.exact_type,
             exact(
@@ -81,6 +82,7 @@ fn equal_physical_nominals_keep_their_distinct_exact_identities() {
         );
         assert!(
             output
+                .target
                 .meta
                 .exact_types
                 .iter()
@@ -121,6 +123,7 @@ fn exact_layout_producer_replays_all_physical_roots_and_zst_descriptor() {
     let expected: std::collections::BTreeSet<_> = fixture
         .output
         .module()
+        .target
         .meta
         .layouts
         .iter()
@@ -135,6 +138,7 @@ fn exact_layout_producer_replays_all_physical_roots_and_zst_descriptor() {
             fixture
                 .output
                 .module()
+                .target
                 .meta
                 .type_descriptors
                 .iter()

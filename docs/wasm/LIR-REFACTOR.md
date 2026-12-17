@@ -1,6 +1,8 @@
 # LIR 与目标相关模块的职责重构
 
-本提案服务于[共享 LIR 与 wasm32 GC 目标设计](DESIGN.md)。现状以主线 `eb7e7685c` 为基线。文内新增的数据类型和模块名用于描述落点，实施顺序及验收见[分阶段实施计划](IMPLEMENTATION-PLAN.md)。每次迁移都要移除对应的旧决策点。
+本文服务于[共享 LIR 与 wasm32 GC 目标设计](DESIGN.md)。重构前的描述以主线 `eb7e7685c` 为基线。文内新增的数据类型和模块名用于描述落点，实施顺序及验收见[分阶段实施计划](IMPLEMENTATION-PLAN.md)。每次迁移都要移除对应的旧决策点。
+
+已经落地的入口包括 [ValueShape](../../compiler/lir/src/value_shape.rs)、[存储规划](../../compiler/lir-lower/src/storage/mod.rs)、[字节几何](../../compiler/lir/src/value_layout/geometry.rs)和[共享控制流整理](../../compiler/lir-lower/src/control_flow/mod.rs)。[ModuleData](../../compiler/lir/src/module.rs) 只关联完整模块的函数载荷与导出记录。原生签名、符号与站点属于 [NativeExecution](../../compiler/lir/src/function.rs)。下文按迁移前的问题解释各项设计。
 
 ## 1. 边界与取舍
 
@@ -41,7 +43,7 @@
 | [MIR 优化](../../compiler/mir-lower/src/optimization.rs) | 公共循环识别、融合、检查消除与合法性分析 | 原生 poll 引起的计数器、分块和位置调整仅由有此需求的目标启用 |
 | [依赖选择](../../compiler/driver/src/request/preflight/production/layout_selection.rs)与[全局存储](../../compiler/lir-lower/src/globals.rs) | `lir-lower` 从 MIR 产生依赖需求，driver 调用 slib 读取并选取，prepare 消费已选结果 | 删除 driver 中的布局角色分类和 TD／registration 推导，见 §7.1 |
 | [LIR 准备](../../compiler/lir-lower/src/lowering/prepared.rs)与[完成](../../compiler/lir-lower/src/lowering.rs) | 统一安排身份、值、位置、签名请求、主体和目标收尾 | 拆出原生专属的 ABI 预处理、TD、C bridge、root gateway 与 image 数据构造 |
-| [局部位置](../../compiler/lir/src/function/place.rs)、[存储分类](../../compiler/lir-lower/src/abi.rs)与[装箱](../../compiler/lir/src/boxing.rs) | 普通值和内存操作消费存储投影。ABI 和原生根处理分别读取规划结果 | 删除普通路径经 `AbiValue` 向 `safepoints` 请求尺寸和 scan 的反向依赖 |
+| [局部位置](../../compiler/lir/src/function/place.rs)、[存储分类](../../compiler/lir-lower/src/storage/mod.rs)与[装箱](../../compiler/lir/src/boxing.rs) | 普通值和内存操作消费存储投影。ABI 和原生根处理分别读取规划结果 | 删除普通路径经 `AbiValue` 向 `safepoints` 请求尺寸和 scan 的反向依赖 |
 | [ABI 规划 crate](../../compiler/codegen/abi-plan/src/lib.rs)与[驱动编排](../../compiler/driver/src/lir_pipeline.rs) | 保留当前 Native 分类器及请求／结果关联。Wasm 分类器消费相同的逻辑请求顺序 | 避免所有请求先取得原生 `ProcedureAbi` 或都生成 C 签名 |
 | [完整 LIR 输出](../../compiler/lir/src/cone_output.rs)、[定义投影](../../compiler/lir/src/foundation/projection/definitions.rs) | 先产生共享身份、定义、使用边和初始化，再按目标产生专属记录 | 公共定义不要求原生 scan、registration、对象符号或 stackmap，见 §7.1 |
 | [现有发射器](../../compiler/codegen/src/lib.rs)与[生产编排](../../compiler/driver/src/request/preflight/production/layout.rs) | `scoop-codegen` 保留 LLVM 发射。新增独立 `scoop-codegen-wasm` 消费 LIR 并产生 Wasm 目标成员 | driver 在完整 LIR 上选择 emitter，Wasm 路径不构造 LLVM module、generated-C producer 或原生机器配置 |
@@ -73,7 +75,7 @@ stage 间继续通过数据 crate 通信。`scoop-lir` 定义 LIR、规划请求
 
 ## 3. 分开值、存储与调用
 
-[abi::classify_storage](../../compiler/lir-lower/src/abi.rs) 当前先调用 `safepoints::lir_size_align` 和 `safepoints::root_scan`，再创建 `AbiValue / AbiZst`。[局部变量](../../compiler/lir-lower/src/function/places.rs)、[字段读写](../../compiler/lir-lower/src/function/objects/storage.rs)、[指针](../../compiler/lir-lower/src/function/pointers/storage.rs)、[MaybeUninit](../../compiler/lir-lower/src/function/maybe_uninit.rs) 和 [box](../../compiler/lir-lower/src/function/boxing.rs) 都直接或间接依赖这条路径。只把两个函数移出 safepoints，普通存储仍会要求字节数、ABI 和扫描描述。
+改造前，`abi::classify_storage` 先调用 `safepoints::lir_size_align` 和 `safepoints::root_scan`，再创建 `AbiValue / AbiZst`。[局部变量](../../compiler/lir-lower/src/function/places.rs)、[字段读写](../../compiler/lir-lower/src/function/objects/storage.rs)、[指针](../../compiler/lir-lower/src/function/pointers/storage.rs)、[MaybeUninit](../../compiler/lir-lower/src/function/maybe_uninit.rs) 和 [box](../../compiler/lir-lower/src/function/boxing.rs) 都直接或间接依赖这条路径。只把两个函数移出 safepoints，普通存储仍会要求字节数、ABI 和扫描描述。
 
 新的数据流如下。图中的名称代表同一份 LIR 内的不同用途，无需新增 stage。
 
@@ -253,7 +255,7 @@ projection
 
 需要成组移除的重复决策有以下几组。
 
-- [metadata/layouts](../../compiler/lir-lower/src/metadata/layouts.rs)、[字段几何](../../compiler/lir-lower/src/metadata/layouts/shapes.rs)、[根布局](../../compiler/lir-lower/src/safepoints/layout.rs)、[niche](../../compiler/lir/src/types.rs)、[exact layout](../../compiler/lir/src/exact_layout/replay/scalar.rs)、[静态存储](../../compiler/lir/src/production/static_storage_registrations.rs)都取得同一计划，去掉各自的 `16 / 8`。导入的已确定布局直接复用。
+- [metadata/layouts](../../compiler/lir-lower/src/metadata/layouts.rs)、[字段几何](../../compiler/lir-lower/src/metadata/layouts/shapes.rs)、[根布局](../../compiler/lir-lower/src/storage/layout.rs)、[niche](../../compiler/lir/src/types.rs)、[exact layout](../../compiler/lir/src/exact_layout/replay/scalar.rs)、[静态存储](../../compiler/lir/src/production/static_storage_registrations.rs)都取得同一计划，去掉各自的 `16 / 8`。导入的已确定布局直接复用。
 - [AbiDirectParts::interface](../../compiler/lir/src/abi/direct.rs) 和 [AbiCoercion](../../compiler/identity/src/abi_carrier.rs) 不再以固定的两个八字节分组定义语言接口。Native 按已排布的两个分量产生物理参数和身份，Wasm 不使用原生 coercion。
 - [接口转换与父表投影](../../compiler/lir-lower/src/function/interfaces.rs) 中命中 entry 后取 slots 的偏移 8 来自目录项的字段布局，父表投影的步长 8 来自表内槽布局。分别绑定这两种投影。[原生 dispatch 发射](../../compiler/codegen/src/shape_definitions/dispatch.rs) 的 `offset() * 8` 也要消费同一张表的物理偏移或以真实槽类型索引。Wasm 的父表视图没有相应的字节乘法。slot 的逻辑次序、实现选择和调用签名继续共享。
 
@@ -284,7 +286,7 @@ projection
 
 临时待决信息只存在 `lir-lower` 内部。以函数收尾作为生成完整 LIR 的边界。不要让已完成的 native 调用带可空根计划，也不要给 Wasm 构造虚假 site、空 stackmap、无意义的 `RefScan::None` 或 `NoGc` 调用。引擎上的普通调用可以分配。真正的 `@NoGC` 仍按语言规则检查。
 
-迁移时还要拆出[常量传播](../../compiler/lir-lower/src/safepoints/constants.rs)中的内存影响判断。今天 `BlockConstants::apply` 使用 `instruction.safepoint().is_some()` 和调用来决定何时忘掉已取址局部的已知内容。公共折叠应依据操作真正可能改写的存储。已知唯一目标的直接写更新相应事实，未知别名写、可能回调的操作、写入结果槽和可能触及借用区的批量操作要使受影响的事实失效。保守处理无法区分的地址。用 `@NoGC` 函数通过裸指针改写局部后再分支，以及借用中同时经数组别名和指针读写，验证即便没有原生 safepoint 也不能折叠成旧值。
+迁移时还要拆出[常量传播](../../compiler/lir-lower/src/control_flow/constants.rs)中的内存影响判断。今天 `BlockConstants::apply` 使用 `instruction.safepoint().is_some()` 和调用来决定何时忘掉已取址局部的已知内容。公共折叠应依据操作真正可能改写的存储。已知唯一目标的直接写更新相应事实，未知别名写、可能回调的操作、写入结果槽和可能触及借用区的批量操作要使受影响的事实失效。保守处理无法区分的地址。用 `@NoGC` 函数通过裸指针改写局部后再分支，以及借用中同时经数组别名和指针读写，验证即便没有原生 safepoint 也不能折叠成旧值。
 
 ### 6.2 原生扫描宽度与长度宽度
 

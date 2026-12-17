@@ -177,11 +177,14 @@ fn gateway(
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body,
+            execution: scoop_lir::NativeExecution {
+                callable_body,
+                signature: gateway_signature.clone(),
+                safepoints: scoop_lir::SafepointIdentities::default(),
+            },
             gc_effect: scoop_lir::GcEffect::Managed,
-            signature: gateway_signature.clone(),
             call_targets,
-            safepoints: scoop_lir::SafepointIdentities::default(),
+
             locals: Arena::new(),
             temps,
             blocks,

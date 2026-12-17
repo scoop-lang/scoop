@@ -26,10 +26,10 @@ pub fn lower_exact_callable_abi_export(
         return Err(ExactCallableAbiLoweringError::GcEffect);
     }
     let abi = materialized
-        .canonical_signature(&output.module().enums)
+        .canonical_signature(&output.module().target.enums)
         .map_err(ExactCallableAbiLoweringError::Materialization)?;
     lir::ExactCallableAbiExportV1::from_signature(
-        output.module().meta.target_profile,
+        output.module().target.meta.target_profile,
         target,
         abi,
         output.foundation(),

@@ -71,7 +71,7 @@ pub(crate) fn inputs() -> SemanticInputs {
         &static_storage,
     );
     let registration_production = StrongRegistrationProductionSurfaceV1::from_semantics(
-        module.meta.target_profile,
+        module.target.meta.target_profile,
         &foundation,
         &digest_plan,
         scoop_lir::RegistrationIdentitySurfaceV1::from_foundation(&foundation).unwrap(),

@@ -41,8 +41,8 @@ pub(crate) fn encode_type(
             }
             Ok(())
         }
-        LirType::Struct(id) => module.structs[*id].exact_type.encode(e),
-        LirType::Enum(id) => module.enums[*id].exact_type.encode(e),
+        LirType::Struct(id) => module.target.structs[*id].exact_type.encode(e),
+        LirType::Enum(id) => module.target.enums[*id].exact_type.encode(e),
         LirType::Void
         | LirType::I1
         | LirType::I8

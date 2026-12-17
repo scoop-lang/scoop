@@ -23,8 +23,14 @@ pub(in super::super) fn check(
     };
     let empty = shape(producer, layout, "SharedShapeEmpty");
     let value = shape(producer, layout, "SharedShapeValue");
-    let string = match producer.module().meta.well_known_type_descriptors.string {
-        lir::TypeDescriptorRef::Local(id) => producer.module().meta.type_descriptors[id]
+    let string = match producer
+        .module()
+        .target
+        .meta
+        .well_known_type_descriptors
+        .string
+    {
+        lir::TypeDescriptorRef::Local(id) => producer.module().target.meta.type_descriptors[id]
             .identity
             .exact_type(),
         lir::TypeDescriptorRef::External(_) => panic!("provider must define String"),
@@ -54,31 +60,32 @@ pub(in super::super) fn check(
     let imports = source.imports(&provider, module.cone);
     let selected = lir::StrongProductionDependencySelectionV2::try_new(
         module.cone,
-        module.meta.target_profile,
+        module.target.meta.target_profile,
         &[layout.exports()],
         imports.clone(),
         &source.roots,
     )
     .unwrap();
     let complete = lir::CrossConeLayoutAbiSectionV1::try_new(
-        selection::empty_exports(&foundation, module.meta.target_profile),
+        selection::empty_exports(&foundation, module.target.meta.target_profile),
         &[layout.exports()],
         imports,
         &source.roots,
     )
     .unwrap();
-    module.meta.external_type_descriptors = Arena::new();
-    let string_id = module.meta.external_type_descriptors.alloc(
+    module.target.meta.external_type_descriptors = Arena::new();
+    let string_id = module.target.meta.external_type_descriptors.alloc(
         selected
             .materialize_type_descriptor(layout.provider(), string)
             .unwrap(),
     );
-    module.meta.well_known_type_descriptors.string = lir::TypeDescriptorRef::External(string_id);
+    module.target.meta.well_known_type_descriptors.string =
+        lir::TypeDescriptorRef::External(string_id);
     rejections::reference_shape(
         module.cone,
         layout,
         shape(producer, layout, "SharedShapeReference"),
-        &module.meta.external_type_descriptors,
+        &module.target.meta.external_type_descriptors,
         string_id,
     );
     let mut cases = Vec::new();
@@ -95,7 +102,7 @@ pub(in super::super) fn check(
         ),
     ] {
         let exact = boxed_exact(shape);
-        let id = module.meta.external_type_descriptors.alloc(
+        let id = module.target.meta.external_type_descriptors.alloc(
             selected
                 .materialize_type_descriptor(layout.provider(), exact)
                 .unwrap(),
@@ -104,7 +111,7 @@ pub(in super::super) fn check(
             .materialize_boxed_value_descriptor(
                 layout.provider(),
                 shape.source_nominal(),
-                &module.meta.external_type_descriptors,
+                &module.target.meta.external_type_descriptors,
                 id,
                 ty.clone(),
             )
@@ -116,7 +123,7 @@ pub(in super::super) fn check(
                 .materialize_boxed_value_descriptor(
                     layout.provider(),
                     shape.source_nominal(),
-                    &module.meta.external_type_descriptors,
+                    &module.target.meta.external_type_descriptors,
                     id,
                     ty,
                 )
@@ -127,14 +134,14 @@ pub(in super::super) fn check(
             &source,
             layout,
             shape,
-            &module.meta.external_type_descriptors,
+            &module.target.meta.external_type_descriptors,
             id,
         );
         let function = consumer::roundtrip(module.cone, descriptor, &offsets);
-        cases.push((function.callable_body.id(), id, offsets));
+        cases.push((function.execution.callable_body.id(), id, offsets));
         module.functions.push(function);
     }
-    assert!(module.meta.type_descriptors.is_empty());
+    assert!(module.target.meta.type_descriptors.is_empty());
     consumer::snapshot(&module, references);
     let output = lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
     let profile = scoop_codegen::ValidatedBackendProfile::from_selection(

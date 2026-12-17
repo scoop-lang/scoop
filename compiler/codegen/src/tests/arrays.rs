@@ -215,37 +215,41 @@ pub(super) fn arrays_module() -> Module {
     });
 
     Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals,
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta,
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals,
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: vec![Function {
             debug_name: Default::default(),
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body,
-            safepoints: test_safepoints("scoop_main", &blocks, entry),
+            execution: scoop_lir::NativeExecution {
+                callable_body,
+                signature: plain_scoop_signature(vec![], LirType::Void),
+                safepoints: test_safepoints("scoop_main", &blocks, entry),
+            },
             gc_effect: GcEffect::Managed,
-            signature: plain_scoop_signature(vec![], LirType::Void),
             call_targets: CallTargets::default(),
             locals,
             temps,
             blocks,
             entry,
         }],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
-        },
-        meta,
     }
 }
 

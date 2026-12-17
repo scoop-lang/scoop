@@ -32,8 +32,8 @@ fn check(kind: scoop_lir::ManagedPollKind) {
             },
         };
         function.blocks[function.entry].instructions.push(second);
-        function.safepoints = test_safepoints_for_owner(
-            function.callable_body.id(),
+        function.execution.safepoints = test_safepoints_for_owner(
+            function.execution.callable_body.id(),
             &function.blocks,
             function.entry,
         );
@@ -43,7 +43,7 @@ fn check(kind: scoop_lir::ManagedPollKind) {
         scoop_target_data::LINUX_X86_64_GNU_ID,
         scoop_target_data::LINUX_X86_64_MUSL_ID,
     ] {
-        module.meta = string_metadata_for(
+        module.target.meta = string_metadata_for(
             scoop_target_data::layout(target)
                 .expect("implemented target selected by this consumer"),
         );

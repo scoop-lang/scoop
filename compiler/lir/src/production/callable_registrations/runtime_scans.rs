@@ -141,10 +141,14 @@ fn callable_plan(
     producer: scoop_identity::ConeIdentity,
     function: &Function,
 ) -> Result<StrongCallableRuntimeScanPlanV1, StrongCallableRuntimeScanPlanError> {
-    let body = function.callable_body.id();
-    let plan =
-        ObjectDefinitionPlanId::from_key(&function.callable_body.definition_plan_key(producer))
-            .map_err(StrongCallableRuntimeScanPlanError::Hash)?;
+    let body = function.execution.callable_body.id();
+    let plan = ObjectDefinitionPlanId::from_key(
+        &function
+            .execution
+            .callable_body
+            .definition_plan_key(producer),
+    )
+    .map_err(StrongCallableRuntimeScanPlanError::Hash)?;
     let mut scans = Vec::new();
     for (_, scan) in function.call_targets.root_scans.iter() {
         append_scan_tree(scan, body, &mut scans)?;

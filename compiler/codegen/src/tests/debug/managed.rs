@@ -6,7 +6,7 @@ use scoop_lir::{DebugStorage, DebugType, DebugTypeKind, DebugTypeRef};
 fn managed_observations_end_at_safepoints_without_adding_roots() {
     let mut module = values_module();
     let exact = test_exact_type("debug.Object");
-    module.meta.debug_types.insert(
+    module.target.meta.debug_types.insert(
         exact,
         DebugType {
             name: "Object".into(),
@@ -22,7 +22,7 @@ fn managed_observations_end_at_safepoints_without_adding_roots() {
     );
     let function = &mut module.functions[0];
     function.debug_origin = origin(1);
-    function.signature = plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR);
+    function.execution.signature = plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR);
     function.locals = Arena::default();
     function.temps = Arena::default();
     function.call_targets = CallTargets::default();
@@ -99,7 +99,7 @@ fn managed_observations_end_at_safepoints_without_adding_roots() {
         },
         terminator_origin: origin(8),
     });
-    function.safepoints = test_safepoints("scoop_main", &function.blocks, function.entry);
+    function.execution.safepoints = test_safepoints("scoop_main", &function.blocks, function.entry);
     let mut plain_counts = None;
     for level in [
         scoop_lir::DebugInfoLevel::None,

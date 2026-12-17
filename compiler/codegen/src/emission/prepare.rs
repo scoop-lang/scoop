@@ -72,7 +72,7 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
     function: &Function,
     declarations: &ConeDeclarations,
 ) -> Result<PreparedCallableModule<'ctx>, CodegenError> {
-    let body = function.callable_body.id();
+    let body = function.execution.callable_body.id();
     let references = GlobalReferences::for_function(module, function, declarations);
     let (llvm, ()) = emit_llvm_module_with_surface(
         context,
@@ -101,7 +101,7 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
             ))
         },
     )?;
-    if !module.meta.profile_bodies.is_empty() {
+    if !module.target.meta.profile_bodies.is_empty() {
         crate::profiling::lower_counters(&llvm, machine);
     }
     statepoint::optimize(&llvm, machine, expected, profile)?;
@@ -123,7 +123,7 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
     }
     if profile.lir_target_profile().native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
         symbol_plans.prepare_callable(&llvm, machine)?;
-        if !module.meta.profile_bodies.is_empty() {
+        if !module.target.meta.profile_bodies.is_empty() {
             crate::profiling::associate_elf_callable_record(&llvm, function.symbol())?;
         }
     }

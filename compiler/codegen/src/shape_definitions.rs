@@ -145,13 +145,22 @@ pub(super) fn emit_strong_shape_definitions_v1<'ctx>(
 fn collect_layouts(module: &Module) -> BTreeSet<PersistentLayoutId> {
     let mut layouts = BTreeSet::new();
     for identity in module
+        .target
         .meta
         .layouts
         .iter()
         .map(|(_, layout)| &layout.identity)
-        .chain(module.meta.arrays.iter().map(|(_, array)| &array.identity))
         .chain(
             module
+                .target
+                .meta
+                .arrays
+                .iter()
+                .map(|(_, array)| &array.identity),
+        )
+        .chain(
+            module
+                .target
                 .meta
                 .type_descriptors
                 .iter()
@@ -159,6 +168,7 @@ fn collect_layouts(module: &Module) -> BTreeSet<PersistentLayoutId> {
         )
         .chain(
             module
+                .target
                 .globals
                 .iter()
                 .filter_map(|(_, global)| match &global.init {
@@ -180,28 +190,28 @@ fn collect_layouts(module: &Module) -> BTreeSet<PersistentLayoutId> {
 
 fn collect_scans(module: &Module) -> BTreeMap<PersistentScanId, RefScan> {
     let mut scans = BTreeMap::new();
-    for (_, layout) in module.meta.layouts.iter() {
+    for (_, layout) in module.target.meta.layouts.iter() {
         let payload = match &layout.kind {
             LayoutKind::Plain { scan } | LayoutKind::Enum { scan } => scan.clone(),
             LayoutKind::Intrinsic(_) => RefScan::None,
         };
         insert_scan(&mut scans, layout.identity.scan_record().id(), payload);
     }
-    for (_, array) in module.meta.arrays.iter() {
+    for (_, array) in module.target.meta.arrays.iter() {
         insert_scan(
             &mut scans,
             array.identity.scan_record().id(),
             array.layout.instance().inline_scan().clone(),
         );
     }
-    for (_, descriptor) in module.meta.type_descriptors.iter() {
+    for (_, descriptor) in module.target.meta.type_descriptors.iter() {
         insert_scan(
             &mut scans,
             descriptor.instance_layout.scan_record().id(),
             descriptor.instance_shape.object_scan().clone(),
         );
     }
-    for (_, global) in module.globals.iter() {
+    for (_, global) in module.target.globals.iter() {
         if let scoop_lir::GlobalInit::Storage {
             layout: scoop_lir::StaticStorageLayout::Local(layout),
             ..

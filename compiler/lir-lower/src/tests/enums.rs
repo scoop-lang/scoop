@@ -3,7 +3,7 @@ use super::*;
 /// The LIR enum definition transposed from a MIR enum (the arenas
 /// align 1:1).
 fn edef(module: &lir::Module, id: mir::EnumId) -> &lir::EnumDef {
-    &module.enums[lir::EnumDefId::from_raw(id.into_raw())]
+    &module.target.enums[lir::EnumDefId::from_raw(id.into_raw())]
 }
 
 /// main holding `o: Option<T>` through a None / tag / field /

@@ -180,6 +180,7 @@ pub(crate) fn expectations(module: &scoop_lir::Module) -> Result<ExpectedSafepoi
                 .map(|(_, site)| (site, ExpectedStatepoint::ZeroLiveInvoke));
             for (safepoint, expectation) in instruction_sites.chain(invoke_site) {
                 let safepoint = function
+                    .execution
                     .safepoints
                     .get(safepoint)
                     .ok_or_else(|| {

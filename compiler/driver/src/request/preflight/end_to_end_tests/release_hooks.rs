@@ -23,9 +23,10 @@ fn actual_release_hooks_keep_raw_nounwind_machine_bodies() {
         let (coordinate, output) = source::lower(sysroot.path(), &target, case);
         let hooks = output
             .module()
+            .target
             .release_hooks
             .iter()
-            .map(|(_, hook)| hook.code.callable_body.id())
+            .map(|(_, hook)| hook.code.execution.callable_body.id())
             .collect::<std::collections::BTreeSet<_>>();
         assert!(!hooks.is_empty(), "{case}");
         let rendered = scoop_codegen::render_llvm_ir_members(

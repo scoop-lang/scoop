@@ -95,9 +95,9 @@ fn entry_projection_prefix(function: &lir::Function) -> usize {
                 out,
                 ..
             } if matches!(
-                function.signature.arguments()[*id as usize].logical_storage_type(),
+                function.execution.signature.arguments()[*id as usize].logical_storage_type(),
                 lir::LirType::Struct(_) | lir::LirType::Aggregate(_) | lir::LirType::Enum(_)
-            ) && function.signature.arguments()[*id as usize]
+            ) && function.execution.signature.arguments()[*id as usize]
                 .scan()
                 .contains_reference() =>
             {

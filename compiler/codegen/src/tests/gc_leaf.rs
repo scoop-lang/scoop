@@ -49,21 +49,23 @@ fn check_gc_leaf(
     mode: scoop_lir::OptimizationMode,
 ) {
     let mut module = Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: Default::default(),
+            enums: Default::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Library,
+            meta: string_metadata(),
+        },
         cone: ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: Default::default(),
-        enums: Default::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: Vec::new(),
-        output: scoop_lir::LirOutput::Library,
-        meta: string_metadata(),
     };
     let mut bridge = outbound_bridge(1);
     let result_adaptation = if capture_errno {
@@ -100,20 +102,23 @@ fn check_gc_leaf(
             result: result_adaptation,
         }
     };
-    let native = module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-        identity: scoop_lir::ExternFunctionIdentity {
-            source_name: "leaf".into(),
-            native_symbol: external_name.into(),
-            library: "fixture".into(),
-            calling_convention: scoop_lir::CallingConvention::Cdecl,
-        },
-        call_mode: scoop_lir::CAbiCallMode::GcLeaf,
-        call_plan,
-        signature: scoop_lir::CFunctionType {
-            params: Vec::new(),
-            return_type: scoop_lir::CReturnType::Void,
-        },
-    });
+    let native = module
+        .target
+        .extern_functions
+        .alloc_c(scoop_lir::CExternFunction {
+            identity: scoop_lir::ExternFunctionIdentity {
+                source_name: "leaf".into(),
+                native_symbol: external_name.into(),
+                library: "fixture".into(),
+                calling_convention: scoop_lir::CallingConvention::Cdecl,
+            },
+            call_mode: scoop_lir::CAbiCallMode::GcLeaf,
+            call_plan,
+            signature: scoop_lir::CFunctionType {
+                params: Vec::new(),
+                return_type: scoop_lir::CReturnType::Void,
+            },
+        });
     let mut targets = CallTargets::default();
     let mut temps = Arena::default();
     let call = if capture_errno {
@@ -164,10 +169,12 @@ fn check_gc_leaf(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: Default::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
+            safepoints: Default::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
         call_targets: targets,
         locals: Arena::default(),
         temps,
@@ -176,7 +183,7 @@ fn check_gc_leaf(
     };
     let symbol = function.symbol().to_owned();
     module.functions = vec![function];
-    module.output = scoop_lir::LirOutput::Executable {
+    module.target.output = scoop_lir::LirOutput::Executable {
         entry: managed_function_ref(0),
     };
     install_test_native_function_contract(&mut module, 1);

@@ -47,19 +47,26 @@ fn module() -> lir::Module {
 }
 
 fn hook(module: &mut lir::Module) -> &mut lir::Function {
-    &mut module.release_hooks.iter_mut().next().unwrap().1.code
+    &mut module
+        .target
+        .release_hooks
+        .iter_mut()
+        .next()
+        .unwrap()
+        .1
+        .code
 }
 
 #[test]
 fn release_body_has_private_raw_abi_and_no_safepoints() {
     let module = module();
-    let (_, hook) = module.release_hooks.iter().next().unwrap();
+    let (_, hook) = module.target.release_hooks.iter().next().unwrap();
     assert_eq!(
-        hook.code.signature.arguments()[0].logical_storage_type(),
+        hook.code.execution.signature.arguments()[0].logical_storage_type(),
         &lir::RAW_PTR
     );
     assert_eq!(hook.code.gc_effect, lir::GcEffect::NoGc);
-    assert!(hook.code.safepoints.is_empty());
+    assert!(hook.code.execution.safepoints.is_empty());
     assert!(matches!(
         hook.code.blocks[hook.code.entry].instructions[0],
         lir::Instruction::ReleaseFieldLoad { offset: 16, .. }
@@ -68,9 +75,9 @@ fn release_body_has_private_raw_abi_and_no_safepoints() {
         panic!("the source owner is local");
     };
     assert_eq!(
-        module.meta.type_descriptors[owner].release_policy,
+        module.target.meta.type_descriptors[owner].release_policy,
         lir::ReleasePolicy::SynchronousGcFree {
-            hook: hook.code.callable_body.id()
+            hook: hook.code.execution.callable_body.id()
         }
     );
 }

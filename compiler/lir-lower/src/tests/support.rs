@@ -111,13 +111,14 @@ pub(super) fn plain_refs(layout: &lir::Layout) -> &[u64] {
 }
 
 pub(super) fn layout_values(module: &lir::Module) -> impl Iterator<Item = &lir::Layout> {
-    module.meta.layouts.iter().map(|(_, layout)| layout)
+    module.target.meta.layouts.iter().map(|(_, layout)| layout)
 }
 
 pub(super) fn descriptor_values(
     module: &lir::Module,
 ) -> impl Iterator<Item = &lir::TypeDescriptor> {
     module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -131,7 +132,7 @@ pub(super) fn descriptor(
     let lir::TypeDescriptorRef::Local(id) = reference else {
         panic!("tests expect a local descriptor")
     };
-    &module.meta.type_descriptors[id]
+    &module.target.meta.type_descriptors[id]
 }
 
 pub(super) fn fixed_scan(descriptor: &lir::TypeDescriptor) -> &lir::RefScan {
@@ -150,6 +151,7 @@ pub(super) fn array_scan(descriptor: &lir::TypeDescriptor) -> &lir::RefScan {
 
 pub(super) fn array_metadata<'a>(module: &'a lir::Module, name: &str) -> &'a lir::ArrayType {
     module
+        .target
         .meta
         .arrays
         .iter()
@@ -248,12 +250,14 @@ pub(super) fn call_symbol(module: &lir::Module, destination: lir::CallDestinatio
             [id.into_u32() as usize]
             .symbol()
             .to_string(),
-        lir::CallDestination::External(id) => module.meta.external_callables[id]
+        lir::CallDestination::External(id) => module.target.meta.external_callables[id]
             .expected_symbol()
             .symbol()
             .to_string(),
         lir::CallDestination::Runtime(runtime) => runtime.symbol().to_string(),
-        lir::CallDestination::Extern(id) => module.extern_functions[id].native_symbol.clone(),
+        lir::CallDestination::Extern(id) => {
+            module.target.extern_functions[id].native_symbol.clone()
+        }
         lir::CallDestination::Dispatch { .. } | lir::CallDestination::NativePointer { .. } => {
             panic!("indirect calls have no symbol")
         }

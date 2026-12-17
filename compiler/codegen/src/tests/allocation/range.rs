@@ -37,6 +37,7 @@ fn general_allocations_keep_alignment_presence_and_limit_checks() {
 
     let (mut module, _) = initialization::fixture(32, RefScan::None);
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter_mut()
@@ -44,7 +45,7 @@ fn general_allocations_keep_alignment_presence_and_limit_checks() {
         .unwrap()
         .1;
     descriptor.instance_shape =
-        TypeInstanceShapeV1::fixed_object(module.meta.target_profile, 32, 16, RefScan::None)
+        TypeInstanceShapeV1::fixed_object(module.target.meta.target_profile, 32, 16, RefScan::None)
             .unwrap();
     refresh_module_safepoints(&mut module);
     let context = Context::create();

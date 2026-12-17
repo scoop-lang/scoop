@@ -4,10 +4,10 @@ use super::*;
 fn embedded_bytes_emit_readonly_objects_with_exact_array_descriptors() {
     let mut module = values_module();
     module.functions.clear();
-    module.globals = Arena::new();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.globals = Arena::new();
+    module.target.output = scoop_lir::LirOutput::Library;
     let array = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "Array<Byte>",
         scoop_lir::ArrayKind::Immutable,
         LirType::I8,
@@ -41,7 +41,7 @@ fn embedded_bytes_emit_readonly_objects_with_exact_array_descriptors() {
             scoop_lir::MaterializationRoot::cone_owned(),
         )
         .unwrap();
-        module.globals.alloc(Global {
+        module.target.globals.alloc(Global {
             address_kind: PointerKind::Managed,
             scan: RefScan::None,
             init: GlobalInit::ByteArrayConst {
@@ -83,10 +83,15 @@ fn embedded_bytes_emit_readonly_objects_with_exact_array_descriptors() {
 fn embedded_files_emit_struct_elements_with_static_child_relocations() {
     let mut module = values_module();
     module.functions.clear();
-    module.output = scoop_lir::LirOutput::Library;
-    let paths = module.globals.iter().map(|(id, _)| id).collect::<Vec<_>>();
+    module.target.output = scoop_lir::LirOutput::Library;
+    let paths = module
+        .target
+        .globals
+        .iter()
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
     let byte_array = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "Array<Byte>",
         scoop_lir::ArrayKind::Immutable,
         LirType::I8,
@@ -95,6 +100,7 @@ fn embedded_files_emit_struct_elements_with_static_child_relocations() {
         RefScan::None,
     );
     let file_type = module
+        .target
         .structs
         .alloc_scoop(
             test_physical_exact("EmbeddedFile", scoop_identity::SourceNominalKind::Struct),
@@ -114,7 +120,7 @@ fn embedded_files_emit_struct_elements_with_static_child_relocations() {
         )
         .definition();
     let file_array = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "Array<EmbeddedFile>",
         scoop_lir::ArrayKind::Immutable,
         LirType::Struct(file_type),
@@ -122,7 +128,7 @@ fn embedded_files_emit_struct_elements_with_static_child_relocations() {
         8,
         RefScan::References(vec![0, 8]),
     );
-    let bytes = module.globals.alloc(Global {
+    let bytes = module.target.globals.alloc(Global {
         address_kind: PointerKind::Managed,
         scan: RefScan::None,
         init: GlobalInit::ByteArrayConst {
@@ -131,10 +137,10 @@ fn embedded_files_emit_struct_elements_with_static_child_relocations() {
             bytes: vec![0, 255],
         },
     });
-    let bytes_symbol = module.globals[bytes].symbol().to_owned();
+    let bytes_symbol = module.target.globals[bytes].symbol().to_owned();
     let path_symbols = paths
         .iter()
-        .map(|id| module.globals[*id].symbol().to_owned())
+        .map(|id| module.target.globals[*id].symbol().to_owned())
         .collect::<Vec<_>>();
     for (ordinal, files) in [
         vec![],
@@ -146,7 +152,7 @@ fn embedded_files_emit_struct_elements_with_static_child_relocations() {
     .into_iter()
     .enumerate()
     {
-        module.globals.alloc(Global {
+        module.target.globals.alloc(Global {
             address_kind: PointerKind::Managed,
             scan: RefScan::None,
             init: GlobalInit::EmbeddedFileArrayConst {

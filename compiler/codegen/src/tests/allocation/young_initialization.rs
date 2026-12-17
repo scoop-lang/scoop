@@ -2,9 +2,9 @@ use super::*;
 
 fn fixture(size: u64, references: Vec<u64>) -> (Module, TempId) {
     let (mut module, out) = super::initialization::fixture(size, RefScan::References(references));
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let function = &mut module.functions[1];
-    function.signature = plain_scoop_signature(vec![MANAGED_PTR], LirType::Void);
+    function.execution.signature = plain_scoop_signature(vec![MANAGED_PTR], LirType::Void);
     let Instruction::Call { site } = &mut function.blocks[function.entry].instructions[0] else {
         unreachable!()
     };
@@ -185,7 +185,7 @@ fn reference_initialization_crosses_unique_edges_but_not_joins() {
         });
         function.blocks[function.entry].terminator = Terminator::Br(next);
         if shared {
-            function.signature =
+            function.execution.signature =
                 plain_scoop_signature(vec![MANAGED_PTR, LirType::I1], LirType::Void);
             let existing = function.blocks.alloc(BasicBlock {
                 terminator_origin: Default::default(),

@@ -2,9 +2,9 @@ use super::*;
 
 fn constructed_projection() -> (Module, usize, scoop_lir::LocalId) {
     let mut module = enum_module();
-    let shape = module.enums.iter().next().unwrap().0;
-    let variant = module.enums.variant_ref(shape, 1).unwrap();
-    let field = module.enums.variant_field_ref(variant, 0).unwrap();
+    let shape = module.target.enums.iter().next().unwrap().0;
+    let variant = module.target.enums.variant_ref(shape, 1).unwrap();
+    let field = module.target.enums.variant_field_ref(variant, 0).unwrap();
     let index = append_variant_projection_function(
         &mut module,
         "known.variant.copy",
@@ -13,14 +13,14 @@ fn constructed_projection() -> (Module, usize, scoop_lir::LocalId) {
         LirType::I64,
     );
     let first = test_local_with_types(
-        &module.structs,
-        &module.enums,
+        &module.target.structs,
+        &module.target.enums,
         "first",
         LirType::Enum(shape),
     );
     let second = test_local_with_types(
-        &module.structs,
-        &module.enums,
+        &module.target.structs,
+        &module.target.enums,
         "second",
         LirType::Enum(shape),
     );
@@ -75,7 +75,7 @@ fn known_constructor_and_copies_allow_projection_after_dead_edge_removal() {
 fn sysv_wide_enum_packs_only_the_scalar_prefix_at_its_actual_alignment() {
     let (mut module, _, _) = constructed_projection();
     let target = scoop_target_data::LINUX_X86_64_GNU_ID;
-    module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+    module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
     let profile =
         ValidatedBackendProfile::for_selection(scoop_target_data::selection(target).unwrap())
             .unwrap()

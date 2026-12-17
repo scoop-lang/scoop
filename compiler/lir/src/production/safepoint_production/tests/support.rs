@@ -118,27 +118,30 @@ fn semantic_module(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: body.clone(),
+        execution: crate::NativeExecution {
+            callable_body: body.clone(),
+            signature: ScoopAbiSignature::new(
+                vec![crate::AbiArgument::Direct(
+                    crate::NativeValue::new(
+                        crate::LirType::Aggregate(vec![crate::MANAGED_PTR; 2]),
+                        crate::NonZeroLayout::new(16, 8).unwrap(),
+                        crate::RefScan::References(vec![0, 8]),
+                    )
+                    .unwrap()
+                    .into(),
+                )],
+                AbiReturn::UnitVoid,
+                crate::CallingConvention::Cdecl,
+            ),
+            safepoints: SafepointIdentities::checked(vec![
+                (SafepointSiteRef::from_u32(0), safepoints[0].clone()),
+                (SafepointSiteRef::from_u32(1), safepoints[1].clone()),
+            ])
+            .unwrap(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: ScoopAbiSignature::new(
-            vec![crate::AbiArgument::Direct(
-                crate::NativeValue::new(
-                    crate::LirType::Aggregate(vec![crate::MANAGED_PTR; 2]),
-                    crate::NonZeroLayout::new(16, 8).unwrap(),
-                    crate::RefScan::References(vec![0, 8]),
-                )
-                .unwrap()
-                .into(),
-            )],
-            AbiReturn::UnitVoid,
-            crate::CallingConvention::Cdecl,
-        ),
         call_targets,
-        safepoints: SafepointIdentities::checked(vec![
-            (SafepointSiteRef::from_u32(0), safepoints[0].clone()),
-            (SafepointSiteRef::from_u32(1), safepoints[1].clone()),
-        ])
-        .unwrap(),
+
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
@@ -147,21 +150,23 @@ fn semantic_module(
     let mut local_functions = LocalFunctionIdentities::default();
     let entry = LocalFunctionRef::Managed(local_functions.alloc_managed());
     let module = Module {
-        release_hooks: Arena::new(),
+        target: crate::NativeModule {
+            release_hooks: Arena::new(),
+            globals: Arena::new(),
+            initialization_units: Arena::new(),
+            structs: StructDefs::default(),
+            enums: EnumDefs::default(),
+            extern_functions: ExternFunctions::default(),
+            native_globals: Arena::new(),
+            native_global_bridges: NativeGlobalBridges::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: crate::LirOutput::Executable { entry },
+            meta: metadata(),
+        },
         cone: producer,
-        globals: Arena::new(),
-        initialization_units: Arena::new(),
-        structs: StructDefs::default(),
-        enums: EnumDefs::default(),
         functions: vec![function],
-        extern_functions: ExternFunctions::default(),
-        native_globals: Arena::new(),
-        native_global_bridges: NativeGlobalBridges::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        output: crate::LirOutput::Executable { entry },
-        meta: metadata(),
     };
     (module, body, safepoints)
 }

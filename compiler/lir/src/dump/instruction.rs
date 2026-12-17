@@ -148,7 +148,7 @@ pub(super) fn dump_instruction(
             buf.push_str(&format!(
                 "    local{} = maybe_uninit.{kind} {}{operand} : {}\n",
                 out.into_raw(),
-                module.structs[*wrapper].name,
+                module.target.structs[*wrapper].name,
                 function.locals[*out].ty().dump()
             ));
         }
@@ -527,8 +527,11 @@ pub(super) fn dump_instruction(
             match target {
                 FunctionAddressTarget::Local(reference) =>
                     module.functions[reference.declaration().into_u32() as usize].symbol(),
-                FunctionAddressTarget::CallbackTrampoline(bridge) =>
-                    module.callback_bridges[*bridge].trampoline.entry().symbol(),
+                FunctionAddressTarget::CallbackTrampoline(bridge) => module.target.callback_bridges
+                    [*bridge]
+                    .trampoline
+                    .entry()
+                    .symbol(),
             }
         )),
         Instruction::ForeignCallbackRegister {

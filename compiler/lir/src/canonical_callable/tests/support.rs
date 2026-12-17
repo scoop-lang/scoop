@@ -95,11 +95,13 @@ pub(super) fn function(name: &str, arguments: Vec<AbiArgument>, result: AbiRetur
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: crate::tests::callable_body(name),
+        execution: crate::NativeExecution {
+            callable_body: crate::tests::callable_body(name),
+            signature: ScoopAbiSignature::new(arguments, result, CallingConvention::Cdecl),
+            safepoints: SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: ScoopAbiSignature::new(arguments, result, CallingConvention::Cdecl),
         call_targets: CallTargets::default(),
-        safepoints: SafepointIdentities::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
@@ -143,7 +145,7 @@ pub(super) fn foundation(module: &Module) -> ConeLirFoundation {
             module
                 .functions
                 .iter()
-                .map(|function| function.callable_body.identity_record().clone())
+                .map(|function| function.execution.callable_body.identity_record().clone())
                 .collect(),
         )
         .unwrap();
@@ -173,6 +175,7 @@ pub(super) fn odr_foundation(
         .unwrap(),
     )
     .unwrap();
-    module.functions[0].callable_body = CallableBodyIdentity::for_odr_member(member.key()).unwrap();
+    module.functions[0].execution.callable_body =
+        CallableBodyIdentity::for_odr_member(member.key()).unwrap();
     foundation(module)
 }

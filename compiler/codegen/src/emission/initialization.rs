@@ -30,6 +30,7 @@ pub(super) fn initialization_unit_requests<D, C, I>(
         .map(|plan| (plan.semantic().unit(), plan.registration_symbol()))
         .collect::<BTreeMap<_, _>>();
     let requests = module
+        .target
         .initialization_units
         .iter()
         .map(|(id, unit)| {
@@ -96,6 +97,7 @@ pub(crate) fn initialization_unit_globals_from_pairs<'ctx>(
         }
     }
     let globals = module
+        .target
         .initialization_units
         .iter()
         .map(|(id, unit)| {

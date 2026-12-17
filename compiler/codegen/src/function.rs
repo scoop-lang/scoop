@@ -116,7 +116,7 @@ struct ReloadedRootLeaf<'ctx> {
 
 impl FnEmitter<'_, '_> {
     fn safepoint_id(&self, site: scoop_lir::SafepointSiteRef) -> scoop_lir::SafepointId {
-        self.function.safepoints[site].runtime_id()
+        self.function.execution.safepoints[site].runtime_id()
     }
 }
 
@@ -296,7 +296,7 @@ pub(super) fn emit_function<'ctx>(
         .map(|block| block.expect("every LIR block is created"))
         .collect();
 
-    let return_slot = match function.signature.result() {
+    let return_slot = match function.execution.signature.result() {
         scoop_lir::AbiReturn::Indirect(_) => Some(
             llvm_function
                 .get_nth_param(0)
@@ -549,7 +549,8 @@ pub(super) fn emit_function<'ctx>(
                 }
             }
             Terminator::Return { value } => {
-                let logical_result_ty = function.signature.result().logical_storage_type();
+                let logical_result_ty =
+                    function.execution.signature.result().logical_storage_type();
                 match (value, logical_result_ty) {
                     (Some(value), Some(expected)) => {
                         let actual = function.value_ty(module_ctx.globals_arena, *value);
@@ -578,7 +579,7 @@ pub(super) fn emit_function<'ctx>(
                     (None, None) => {}
                 }
 
-                match function.signature.result() {
+                match function.execution.signature.result() {
                     scoop_lir::AbiReturn::UnitVoid | scoop_lir::AbiReturn::ElidedZst(_) => {
                         builder.build_return(None).map_err(|e| {
                             CodegenError::backend(format!("ret @{}: {e}", function.symbol()), e)

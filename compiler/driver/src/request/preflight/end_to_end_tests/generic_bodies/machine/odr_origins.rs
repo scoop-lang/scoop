@@ -14,7 +14,7 @@ pub(super) fn core_bodies(
         .functions
         .iter()
         .filter_map(|function| {
-            let body = &function.callable_body;
+            let body = &function.execution.callable_body;
             let ObjectDefinitionPlanOwner::Odr { member } =
                 body.definition_plan_key(lir.module().cone).owner()
             else {

@@ -113,6 +113,7 @@ fn finish(
     let entry_kind = if matches!(
         lowered
             .function
+            .execution
             .callable_body
             .identity_record()
             .key()

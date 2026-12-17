@@ -128,6 +128,7 @@ pub(super) fn check(
     assert_eq!(
         output
             .module()
+            .target
             .meta
             .type_descriptors
             .values()
@@ -141,6 +142,7 @@ pub(super) fn check(
     assert_eq!(
         output
             .module()
+            .target
             .meta
             .layouts
             .values()
@@ -149,7 +151,7 @@ pub(super) fn check(
         exact
     );
     assert_eq!(
-        output.module().meta.external_type_descriptors.len(),
+        output.module().target.meta.external_type_descriptors.len(),
         source
             .physical
             .iter()
@@ -224,7 +226,7 @@ fn emit(
         assert!(!ir.contains("@scoop_rt_box_zst"), "{ir}");
         assert!(ir.contains("@scoop_rt_unbox_value"), "{ir}");
     }
-    for (_, descriptor) in output.module().meta.external_type_descriptors.iter() {
+    for (_, descriptor) in output.module().target.meta.external_type_descriptors.iter() {
         let symbol = descriptor.expected_symbol().symbol();
         let prefixes = [format!("@\"{symbol}\" = "), format!("@{symbol} = ")];
         for declaration in ir

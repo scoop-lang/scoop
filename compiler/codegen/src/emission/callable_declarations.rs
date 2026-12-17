@@ -22,13 +22,20 @@ impl<'a> CallableDeclarations<'a> {
             return Self {
                 functions: module.callable_bodies().collect(),
                 external: module
+                    .target
                     .meta
                     .external_callables
                     .iter()
                     .map(|(id, _)| id)
                     .collect(),
-                callbacks: module.callback_bridges.iter().map(|(id, _)| id).collect(),
+                callbacks: module
+                    .target
+                    .callback_bridges
+                    .iter()
+                    .map(|(id, _)| id)
+                    .collect(),
                 foreign_callbacks: module
+                    .target
                     .foreign_callback_bridges
                     .iter()
                     .map(|(id, _)| id)
@@ -67,7 +74,7 @@ impl<'a> CallableDeclarations<'a> {
                 Instruction::ForeignCallbackRegister { bridge, .. } => {
                     references.foreign_callbacks.insert(*bridge);
                     references.local.push(
-                        module.foreign_callback_bridges[*bridge]
+                        module.target.foreign_callback_bridges[*bridge]
                             .adapter
                             .declaration(),
                     );
@@ -83,7 +90,9 @@ impl<'a> CallableDeclarations<'a> {
                     .local
                     .into_iter()
                     .map(|id| &module.functions[id.into_u32() as usize])
-                    .filter(|target| target.callable_body.id() != function.callable_body.id()),
+                    .filter(|target| {
+                        target.execution.callable_body.id() != function.execution.callable_body.id()
+                    }),
             )
             .collect();
         Self {

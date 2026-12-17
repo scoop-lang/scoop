@@ -4,9 +4,9 @@ use scoop_lir::OptimizationMode;
 
 fn fixture(element: LirType, size: u64, scan: RefScan) -> Module {
     let mut module = arrays::arrays_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let array_type = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "MutableArray<Entry>",
         scoop_lir::ArrayKind::Mutable,
         element.clone(),
@@ -15,7 +15,7 @@ fn fixture(element: LirType, size: u64, scan: RefScan) -> Module {
         scan,
     );
     let function = &mut module.functions[0];
-    function.signature =
+    function.execution.signature =
         plain_scoop_signature(vec![MANAGED_PTR, LirType::I64, element], LirType::Void);
     function.call_targets = CallTargets::default();
     function.locals = Arena::default();

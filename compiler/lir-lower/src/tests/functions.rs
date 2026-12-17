@@ -29,6 +29,7 @@ fn reachable_structural_function_descriptor_keeps_its_signature() {
     register_test_source_exact_type(&mut source, mir::Type::Function(function_type));
     let module = lower(source);
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -94,6 +95,7 @@ fn function_signatures_params_and_calls() {
     let add_fn = &module.functions[0];
     assert_eq!(
         add_fn
+            .execution
             .signature
             .arguments()
             .iter()
@@ -102,7 +104,7 @@ fn function_signatures_params_and_calls() {
         [&lir::LirType::I32, &lir::LirType::I32]
     );
     assert_eq!(
-        add_fn.signature.result().logical_storage_type(),
+        add_fn.execution.signature.result().logical_storage_type(),
         Some(&lir::LirType::I32)
     );
     assert_eq!(add_fn.locals.len(), 0);

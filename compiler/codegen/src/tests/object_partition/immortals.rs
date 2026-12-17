@@ -8,8 +8,8 @@ fn immortal_members_define_only_their_own_object_and_registration() {
     for target in scoop_target_data::TARGETS {
         for mode in [OptimizationMode::Debug, OptimizationMode::Release] {
             let mut module = values_module();
-            module.meta = string_metadata_for(target.selection.target());
-            module.output = scoop_lir::LirOutput::Library;
+            module.target.meta = string_metadata_for(target.selection.target());
+            module.target.output = scoop_lir::LirOutput::Library;
             for ordinal in 0..2 {
                 let value = format!("independent-odr-resource-{ordinal}");
                 let identity = immortal_string_identity(&value);
@@ -19,13 +19,13 @@ fn immortal_members_define_only_their_own_object_and_registration() {
                         .unwrap(),
                 )
                 .unwrap();
-                module.globals.alloc(Global {
+                module.target.globals.alloc(Global {
                     address_kind: PointerKind::Managed,
                     scan: RefScan::None,
                     init: GlobalInit::StringConst { identity, value },
                 });
             }
-            let object_count = module.globals.len();
+            let object_count = module.target.globals.len();
             let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
             let emitted = emit_object_set(
                 &input,

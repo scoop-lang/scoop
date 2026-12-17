@@ -45,10 +45,12 @@ pub(in crate::tests) fn stackmap_qualification_module() -> Module {
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body: callable_body(symbol),
-            safepoints: test_safepoints(symbol, &blocks, entry),
+            execution: scoop_lir::NativeExecution {
+                callable_body: callable_body(symbol),
+                signature: plain_scoop_signature(params, return_ty),
+                safepoints: test_safepoints(symbol, &blocks, entry),
+            },
             gc_effect: GcEffect::Managed,
-            signature: plain_scoop_signature(params, return_ty),
             call_targets,
             locals: Arena::default(),
             temps: Arena::default(),
@@ -59,18 +61,24 @@ pub(in crate::tests) fn stackmap_qualification_module() -> Module {
 
     let pair = LirType::Aggregate(vec![MANAGED_PTR, MANAGED_PTR]);
     Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta: string_metadata(),
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: vec![
             poll_function(
                 "scoop_qualification_zero",
@@ -103,9 +111,5 @@ pub(in crate::tests) fn stackmap_qualification_module() -> Module {
                 Some(Value::Param(0)),
             ),
         ],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
-        },
-        meta: string_metadata(),
     }
 }

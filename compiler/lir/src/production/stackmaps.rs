@@ -85,7 +85,7 @@ impl StrongSafepointSemanticPlanSetV1 {
         let mut sites = BTreeMap::new();
         let mut runtime_ids = BTreeMap::new();
         for (function_index, function) in functions.into_iter().enumerate() {
-            let owner = function.callable_body.id();
+            let owner = function.execution.callable_body.id();
             if !function_owners.insert(owner) {
                 return Err(StrongSafepointSemanticPlanError::DuplicateCallableBody {
                     function: function_index,
@@ -115,7 +115,7 @@ fn collect_function_sites(
     sites: &mut BTreeMap<PersistentSafepointSiteId, StrongSafepointSemanticPlanV1>,
     runtime_ids: &mut BTreeMap<SafepointId, PersistentSafepointSiteId>,
 ) -> Result<(), StrongSafepointSemanticPlanError> {
-    let owner = function.callable_body.id();
+    let owner = function.execution.callable_body.id();
     let mut references = BTreeSet::new();
     let mut function_sites = BTreeSet::new();
     for (_, block) in function.blocks.iter() {
@@ -140,7 +140,7 @@ fn collect_function_sites(
                     reference,
                 });
             }
-            let identity = function.safepoints.get(reference).ok_or(
+            let identity = function.execution.safepoints.get(reference).ok_or(
                 StrongSafepointSemanticPlanError::MissingIdentity {
                     function: function_index,
                     reference,
@@ -183,6 +183,7 @@ fn collect_function_sites(
         }
     }
     if let Some(identity) = function
+        .execution
         .safepoints
         .iter()
         .find(|identity| !function_sites.contains(&identity.site_id()))

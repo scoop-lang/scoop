@@ -62,7 +62,7 @@ fn c_layout_keeps_packing_alignment_offsets_and_identity() {
         .id();
     let module = lower(source);
 
-    let inner_def = &module.structs[struct_def_id(inner)];
+    let inner_def = &module.target.structs[struct_def_id(inner)];
     assert_eq!((inner_def.size, inner_def.align), (8, 8));
     assert_eq!(
         inner_def
@@ -95,7 +95,7 @@ fn c_layout_keeps_packing_alignment_offsets_and_identity() {
         ]
     );
 
-    let outer_def = &module.structs[struct_def_id(outer)];
+    let outer_def = &module.target.structs[struct_def_id(outer)];
     assert_eq!(
         outer_def.c_fields().expect("Outer is a C-layout struct")[1]
             .ty

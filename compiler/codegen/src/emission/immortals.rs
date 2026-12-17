@@ -22,13 +22,13 @@ impl<'ctx> ImmortalEmitter<'_, 'ctx> {
                 let (bytes, descriptor) = match &global.init {
                     GlobalInit::StringConst { value, .. } => (
                         value.as_bytes(),
-                        self.module.meta.well_known_type_descriptors.string,
+                        self.module.target.meta.well_known_type_descriptors.string,
                     ),
                     GlobalInit::ByteArrayConst {
                         array_type, bytes, ..
                     } => (
                         bytes.as_slice(),
-                        self.module.meta.arrays[*array_type].type_descriptor,
+                        self.module.target.meta.arrays[*array_type].type_descriptor,
                     ),
                     _ => unreachable!("only immutable byte payloads enter this branch"),
                 };
@@ -46,7 +46,7 @@ impl<'ctx> ImmortalEmitter<'_, 'ctx> {
                 array_type,
                 files,
             } => {
-                let array = &self.module.meta.arrays[*array_type];
+                let array = &self.module.target.meta.arrays[*array_type];
                 let LirType::Struct(struct_id) = array.element else {
                     return Err(CodegenError::internal(
                         "embedded file arrays require ordinary struct elements".into(),
@@ -54,8 +54,8 @@ impl<'ctx> ImmortalEmitter<'_, 'ctx> {
                 };
                 let element_type = basic_ty(
                     context,
-                    &self.module.structs,
-                    &self.module.enums,
+                    &self.module.target.structs,
+                    &self.module.target.enums,
                     self.managed_address_space,
                     &array.element,
                 )?
@@ -73,8 +73,8 @@ impl<'ctx> ImmortalEmitter<'_, 'ctx> {
                             });
                             llvm_constant(
                                 context,
-                                &self.module.structs,
-                                &self.module.enums,
+                                &self.module.target.structs,
+                                &self.module.target.enums,
                                 self.globals,
                                 self.managed_address_space,
                                 self.target_data,

@@ -23,11 +23,12 @@ pub(super) fn summary(
         return Ok(None);
     };
     let types = function
+        .execution
         .signature
         .arguments()
         .iter()
         .map(|argument| argument.logical_storage_type())
-        .chain(function.signature.result().logical_storage_type())
+        .chain(function.execution.signature.result().logical_storage_type())
         .chain(function.locals.values().map(|local| local.ty()))
         .chain(function.temps.values().map(|temp| &temp.ty));
     for ty in types {

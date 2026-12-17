@@ -16,7 +16,7 @@ fn windows_caller_copies_keep_sret_without_byval_through_statepoints() {
             alignment: std::num::NonZeroU64::new(16).unwrap(),
         };
         let mut module = aggregate_abi_module(passing);
-        module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+        module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
         let llvm = emit_llvm_module(&context, &module, &machine, profile).unwrap();
         llvm.verify().unwrap();
         let ir = llvm.print_to_string().to_string();

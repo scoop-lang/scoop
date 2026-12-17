@@ -281,11 +281,12 @@ impl ShapeProjection<'_> {
 
     fn descriptor_reference(&self, reference: TypeDescriptorRef, e: &mut Encoder) -> Result {
         match reference {
-            TypeDescriptorRef::Local(id) => self.module.meta.type_descriptors[id]
+            TypeDescriptorRef::Local(id) => self.module.target.meta.type_descriptors[id]
                 .identity
                 .exact_type()
                 .encode(e),
-            TypeDescriptorRef::External(id) => self.module.meta.external_type_descriptors[id]
+            TypeDescriptorRef::External(id) => self.module.target.meta.external_type_descriptors
+                [id]
                 .target()
                 .encode(e),
         }
@@ -297,6 +298,7 @@ impl ShapeProjection<'_> {
                 tagged(e, 1, 2)?;
                 e.field(1)?;
                 self.module.functions[id.into_u32() as usize]
+                    .execution
                     .callable_body
                     .id()
                     .encode(e)
@@ -304,7 +306,9 @@ impl ShapeProjection<'_> {
             CallableRef::External(id) => {
                 tagged(e, 1, 2)?;
                 e.field(1)?;
-                self.module.meta.external_callables[id].body().encode(e)
+                self.module.target.meta.external_callables[id]
+                    .body()
+                    .encode(e)
             }
             CallableRef::Runtime(function) => {
                 tagged(e, 2, 3)?;

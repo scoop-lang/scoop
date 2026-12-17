@@ -17,7 +17,7 @@ enum KnownValue {
 
 /// Propagate already evaluated constants along straight CFG chains before
 /// assigning roots and sites. Joins and backedges begin with unknown facts.
-pub(super) fn fold_constant_branches(function: &mut lir::Function) {
+pub(super) fn fold_constant_branches<E>(function: &mut lir::Function<E>) {
     if !function.blocks.values().any(|block| {
         matches!(
             block.terminator,

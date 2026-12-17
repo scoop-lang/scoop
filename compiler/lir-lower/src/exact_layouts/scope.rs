@@ -28,7 +28,7 @@ impl Projection<'_> {
                 _ => None,
             })
             .collect();
-        for (_, layout) in self.output.module().meta.layouts.iter() {
+        for (_, layout) in self.output.module().target.meta.layouts.iter() {
             let record = layout.identity.layout_record();
             if self.exported(record.key().exact_type())
                 || (record.key().representation() == RepresentationRole::ManagedValue
@@ -37,7 +37,7 @@ impl Projection<'_> {
                 self.add_root(record)?;
             }
         }
-        for (_, descriptor) in self.output.module().meta.type_descriptors.iter() {
+        for (_, descriptor) in self.output.module().target.meta.type_descriptors.iter() {
             if self.exported(descriptor.identity.exact_type()) {
                 self.add_root(descriptor.instance_layout.layout_record())?;
             }

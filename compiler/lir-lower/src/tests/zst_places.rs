@@ -65,8 +65,8 @@ fn zst_local_parameter_and_value_this_have_explicit_independent_place_plans() {
     assert_ne!(first_exact, second_exact);
     let lowered = lower(source);
     let function = &lowered.functions[function.into_raw().into_u32() as usize];
-    assert_eq!(function.signature.logical_argument_count(), 3);
-    assert_eq!(function.signature.physical_parameter_count(), 0);
+    assert_eq!(function.execution.signature.logical_argument_count(), 3);
+    assert_eq!(function.execution.signature.physical_parameter_count(), 0);
     let places: Vec<_> = function.locals.iter().collect();
     assert_eq!(
         places.len(),
@@ -145,7 +145,9 @@ fn mixed_zst_signature_preserves_logical_indexes_around_sret() {
     );
     let main = builder.main(Arena::new(), Vec::new());
     let lowered = lower(builder.finish(main));
-    let signature = &lowered.functions[function.into_raw().into_u32() as usize].signature;
+    let signature = &lowered.functions[function.into_raw().into_u32() as usize]
+        .execution
+        .signature;
     assert!(matches!(signature.result(), lir::AbiReturn::Indirect(_)));
     assert_eq!(signature.logical_argument_count(), 4);
     assert_eq!(signature.physical_parameter_count(), 3);

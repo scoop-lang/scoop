@@ -112,8 +112,8 @@ fn initialization_display_name_survives_lir_lowering() {
     let expected_unit_identity = source.initialization_units[unit].identity.clone();
 
     let module = lower(source);
-    let lowered_unit =
-        &module.initialization_units[lir::InitializationUnitId::from_raw(unit_id.into_raw())];
+    let lowered_unit = &module.target.initialization_units
+        [lir::InitializationUnitId::from_raw(unit_id.into_raw())];
     assert_eq!(lowered_unit.display_name, "top-level:value");
     assert_eq!(lowered_unit.identity, expected_unit_identity);
     assert_ne!(
@@ -124,7 +124,7 @@ fn initialization_display_name_survives_lir_lowering() {
         identity: storage_identity,
         layout: storage_layout,
         ..
-    } = &module.globals[lowered_unit.kind.storage()].init
+    } = &module.target.globals[lowered_unit.kind.storage()].init
     else {
         panic!("initialization storage must remain a storage global")
     };
@@ -152,7 +152,7 @@ fn initialization_display_name_survives_lir_lowering() {
         identity: failure_identity,
         layout: failure_layout,
         ..
-    } = &module.globals[lowered_unit.failure_root].init
+    } = &module.target.globals[lowered_unit.failure_root].init
     else {
         panic!("initialization failure root must remain a storage global")
     };
@@ -183,7 +183,7 @@ fn initialization_display_name_survives_lir_lowering() {
     let gateway = module
         .functions
         .iter()
-        .find(|function| function.callable_body.id() == gateway_body)
+        .find(|function| function.execution.callable_body.id() == gateway_body)
         .expect("an eager initialization unit emits one startup gateway");
     assert_eq!(gateway.gc_effect, lir::GcEffect::Managed);
     assert!(matches!(
@@ -192,7 +192,7 @@ fn initialization_display_name_survives_lir_lowering() {
             if site.kind == lir::ManagedPollKind::Gateway
     ));
     assert!(matches!(
-        gateway.signature.result(),
+        gateway.execution.signature.result(),
         lir::AbiReturn::Direct(_)
     ));
     let lir::Terminator::Invoke { site } = &gateway.blocks[gateway.entry].terminator else {

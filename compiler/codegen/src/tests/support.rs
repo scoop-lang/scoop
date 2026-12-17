@@ -247,6 +247,7 @@ pub(super) fn install_test_native_contract(
     record: scoop_identity::NativeExternalContractRecord,
 ) {
     if module
+        .target
         .meta
         .native_externals
         .contracts()
@@ -255,11 +256,16 @@ pub(super) fn install_test_native_contract(
     {
         return;
     }
-    let mut contracts = module.meta.native_externals.contracts().to_vec();
+    let mut contracts = module.target.meta.native_externals.contracts().to_vec();
     contracts.push(record);
-    module.meta.native_externals = scoop_lir::NativeExternalMetadata::checked(
+    module.target.meta.native_externals = scoop_lir::NativeExternalMetadata::checked(
         contracts,
-        module.meta.native_externals.link_requirements().to_vec(),
+        module
+            .target
+            .meta
+            .native_externals
+            .link_requirements()
+            .to_vec(),
     )
     .unwrap();
 }
@@ -272,11 +278,11 @@ pub(super) fn install_test_c_signature_record(
     module: &mut Module,
     signature: scoop_identity::CanonicalCAbiSignatureFingerprintRecord,
 ) {
-    let mut signatures = module.meta.canonical_c_abi.signatures().to_vec();
+    let mut signatures = module.target.meta.canonical_c_abi.signatures().to_vec();
     signatures.push(signature);
-    module.meta.canonical_c_abi = scoop_lir::CanonicalCAbiMetadata::checked(
+    module.target.meta.canonical_c_abi = scoop_lir::CanonicalCAbiMetadata::checked(
         signatures,
-        module.meta.canonical_c_abi.layouts().to_vec(),
+        module.target.meta.canonical_c_abi.layouts().to_vec(),
     )
     .unwrap();
 }
@@ -367,17 +373,19 @@ pub(super) fn append_executable_entry(module: &mut Module, identity_seed: &str) 
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(identity_seed),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body(identity_seed),
+            signature: plain_scoop_signature(Vec::new(), LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(Vec::new(), LirType::Void),
         call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks,
         entry,
     });
-    module.output = scoop_lir::LirOutput::Executable {
+    module.target.output = scoop_lir::LirOutput::Executable {
         entry: managed_function_ref(index),
     };
 }
@@ -404,6 +412,7 @@ pub(super) fn type_descriptor_identity(name: &str) -> scoop_lir::TypeDescriptorI
 
 pub(super) fn type_descriptor<'a>(module: &'a Module, name: &str) -> &'a TypeDescriptor {
     module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -671,8 +680,8 @@ pub(super) fn test_safepoints_for_owner(
 }
 
 pub(super) fn refresh_test_safepoints(function: &mut Function) {
-    function.safepoints = test_safepoints_for_owner(
-        function.callable_body.id(),
+    function.execution.safepoints = test_safepoints_for_owner(
+        function.execution.callable_body.id(),
         &function.blocks,
         function.entry,
     );
@@ -1183,37 +1192,41 @@ pub(super) fn values_module() -> Module {
     };
 
     Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals,
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta: string_metadata(),
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals,
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: vec![Function {
             debug_name: Default::default(),
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body: callable_body("scoop_main"),
-            safepoints: test_safepoints("scoop_main", &blocks, entry),
+            execution: scoop_lir::NativeExecution {
+                callable_body: callable_body("scoop_main"),
+                signature: plain_scoop_signature(vec![], LirType::Void),
+                safepoints: test_safepoints("scoop_main", &blocks, entry),
+            },
             gc_effect: GcEffect::Managed,
-            signature: plain_scoop_signature(vec![], LirType::Void),
             call_targets,
             locals,
             temps,
             blocks,
             entry,
         }],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
-        },
-        meta: string_metadata(),
     }
 }
 
@@ -1261,6 +1274,7 @@ pub(super) fn try_strong_shape_ir_of(module: &Module) -> Result<String, CodegenE
     let descriptor_type =
         runtime_metadata_v1::RuntimeMetadataV1Types::new(&context).type_descriptor();
     let type_globals = module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -1272,6 +1286,7 @@ pub(super) fn try_strong_shape_ir_of(module: &Module) -> Result<String, CodegenE
         })
         .collect::<BTreeMap<_, _>>();
     let external_type_globals = module
+        .target
         .meta
         .external_type_descriptors
         .iter()
@@ -1290,7 +1305,7 @@ pub(super) fn try_strong_shape_ir_of(module: &Module) -> Result<String, CodegenE
         let function = llvm.add_function(function.symbol(), placeholder_function_type, None);
         function.set_linkage(inkwell::module::Linkage::External);
     }
-    for (_, callable) in module.meta.external_callables.iter() {
+    for (_, callable) in module.target.meta.external_callables.iter() {
         let function = llvm.add_function(
             callable.expected_symbol().symbol().as_str(),
             placeholder_function_type,

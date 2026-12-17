@@ -40,10 +40,13 @@ fn aggregate_identity(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(symbol),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body(symbol),
+            signature: aggregate_signature(passing),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect,
-        signature: aggregate_signature(passing),
+
         call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
@@ -139,10 +142,13 @@ fn ordinary_caller(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(symbol),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body(symbol),
+            signature: plain_scoop_signature(Vec::new(), LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect,
-        signature: plain_scoop_signature(Vec::new(), LirType::Void),
+
         call_targets,
         locals,
         temps,
@@ -219,10 +225,12 @@ fn invoke_caller(passing: scoop_lir::IndirectPassing) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("scoop.aggregate_invoke_caller"),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body("scoop.aggregate_invoke_caller"),
+            signature: plain_scoop_signature(Vec::new(), LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(Vec::new(), LirType::Void),
         call_targets,
         locals,
         temps,
@@ -268,10 +276,12 @@ fn aggregate_dispatch_caller(passing: scoop_lir::IndirectPassing) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("scoop.aggregate_dispatch_caller"),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body("scoop.aggregate_dispatch_caller"),
+            signature: plain_scoop_signature(vec![METADATA_PTR], LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![METADATA_PTR], LirType::Void),
         call_targets,
         locals,
         temps,
@@ -282,18 +292,24 @@ fn aggregate_dispatch_caller(passing: scoop_lir::IndirectPassing) -> Function {
 
 fn aggregate_abi_module(passing: scoop_lir::IndirectPassing) -> Module {
     let mut module = Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::new(),
+            initialization_units: Arena::new(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::new(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(4),
+            },
+            meta: string_metadata(),
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::new(),
-        initialization_units: Arena::new(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::new(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
         functions: vec![
             aggregate_identity(passing, "scoop.aggregate_no_gc", GcEffect::NoGc),
             ordinary_caller(
@@ -317,10 +333,6 @@ fn aggregate_abi_module(passing: scoop_lir::IndirectPassing) -> Module {
             invoke_caller(passing),
             aggregate_dispatch_caller(passing),
         ],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(4),
-        },
-        meta: string_metadata(),
     };
     refresh_module_safepoints(&mut module);
     module
@@ -448,10 +460,12 @@ fn native_aggregate_module() -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("scoop.native_aggregate_caller"),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body("scoop.native_aggregate_caller"),
+            signature: plain_scoop_signature(vec![MANAGED_PTR], LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![MANAGED_PTR], LirType::Void),
         call_targets,
         locals,
         temps,
@@ -460,23 +474,25 @@ fn native_aggregate_module() -> Module {
     };
 
     let mut module = Module {
-        release_hooks: Default::default(),
-        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::new(),
-        initialization_units: Arena::new(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions,
-        native_globals: Arena::new(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        functions: vec![caller],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::new(),
+            initialization_units: Arena::new(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions,
+            native_globals: Arena::new(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta: string_metadata(),
         },
-        meta: string_metadata(),
+        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
+        functions: vec![caller],
     };
     refresh_module_safepoints(&mut module);
     module

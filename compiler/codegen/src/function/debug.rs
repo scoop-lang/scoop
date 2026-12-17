@@ -39,9 +39,10 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         debug.declare(binding.storage, storage.pointer, block);
                         continue;
                     }
-                    let argument = &self.function.signature.arguments()[index as usize];
+                    let argument = &self.function.execution.signature.arguments()[index as usize];
                     let location = self
                         .function
+                        .execution
                         .signature
                         .argument_location(index as usize)
                         .expect("the logical argument has its ABI location");

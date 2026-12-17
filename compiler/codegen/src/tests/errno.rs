@@ -80,29 +80,32 @@ fn errno_module(has_result: bool) -> Module {
             GeneratedBridgeUnitKey::OutboundFunction(contract, result),
         )
         .unwrap();
-        module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-            call_mode: scoop_lir::CAbiCallMode::GcLeaf,
-            identity: scoop_lir::ExternFunctionIdentity {
-                source_name: format!("errno{result:?}"),
-                native_symbol: "test_bridge_31".into(),
-                library: String::new(),
-                calling_convention: scoop_lir::CallingConvention::Cdecl,
-            },
-            call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
-                entry: Box::new(entry),
-                result,
-            },
-            signature: scoop_lir::CFunctionType {
-                params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_32)],
-                return_type: if has_result {
-                    scoop_lir::CReturnType::Value(Box::new(scoop_lir::CType::Integer(
-                        IntegerKind::SIGNED_32,
-                    )))
-                } else {
-                    scoop_lir::CReturnType::Void
+        module
+            .target
+            .extern_functions
+            .alloc_c(scoop_lir::CExternFunction {
+                call_mode: scoop_lir::CAbiCallMode::GcLeaf,
+                identity: scoop_lir::ExternFunctionIdentity {
+                    source_name: format!("errno{result:?}"),
+                    native_symbol: "test_bridge_31".into(),
+                    library: String::new(),
+                    calling_convention: scoop_lir::CallingConvention::Cdecl,
                 },
-            },
-        });
+                call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
+                    entry: Box::new(entry),
+                    result,
+                },
+                signature: scoop_lir::CFunctionType {
+                    params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_32)],
+                    return_type: if has_result {
+                        scoop_lir::CReturnType::Value(Box::new(scoop_lir::CType::Integer(
+                            IntegerKind::SIGNED_32,
+                        )))
+                    } else {
+                        scoop_lir::CReturnType::Void
+                    },
+                },
+            });
     }
     module
 }

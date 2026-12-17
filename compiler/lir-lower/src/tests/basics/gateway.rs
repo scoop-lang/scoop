@@ -28,7 +28,7 @@ fn root_failure_publishes_the_original_exception_before_ending_the_catch() {
     assert_eq!(*value, lir::Value::Temp(*payload));
     assert_eq!(gateway.temps[*payload].ty, lir::MANAGED_PTR);
     assert_eq!(
-        module.globals[*global].scan,
+        module.target.globals[*global].scan,
         lir::RefScan::References(vec![0])
     );
     assert!(matches!(

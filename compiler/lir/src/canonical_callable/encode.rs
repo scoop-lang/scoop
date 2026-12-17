@@ -30,7 +30,7 @@ impl WireEncode for CallableAbiProjection<'_> {
             GcEffect::NoGc => 2,
         })?;
         e.field(2)?;
-        let signature = &self.function.signature;
+        let signature = &self.function.execution.signature;
         tagged(e, 1, 3)?;
         e.field(1)?;
         signature.calling_convention().encode(e)?;

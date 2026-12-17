@@ -36,6 +36,7 @@ impl<'a> RootSources<'a> {
         match value {
             LiveValue::Param(index) => Ok(self
                 .function
+                .execution
                 .signature
                 .arguments()
                 .get(index as usize)

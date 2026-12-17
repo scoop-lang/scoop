@@ -86,14 +86,16 @@ fn odr_trap_support_keeps_its_body_owner_across_producers() {
         let module = output.module();
         assert!(
             module
+                .target
                 .globals
                 .iter()
                 .all(|(_, global)| { !matches!(global.init, lir::GlobalInit::StringConst { .. }) })
         );
-        let owner = &module.functions[0].callable_body;
+        let owner = &module.functions[0].execution.callable_body;
         assert_eq!(owner.symbol_request().linkage(), LinkageClass::OdrWeak);
         let plan = ObjectDefinitionPlanId::from_key(&owner.definition_plan_key(producer)).unwrap();
         let (_, global) = module
+            .target
             .globals
             .iter()
             .find(|(_, global)| matches!(global.init, lir::GlobalInit::CString { .. }))

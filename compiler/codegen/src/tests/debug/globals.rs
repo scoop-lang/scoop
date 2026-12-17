@@ -13,9 +13,9 @@ fn global_only_debug_unit_describes_existing_static_and_tls_storage() {
 
 fn check_global_debug_storage(profile: ValidatedBackendProfile) {
     let mut module = values_module();
-    module.meta = string_metadata_for(profile.lir_target_profile());
+    module.target.meta = string_metadata_for(profile.lir_target_profile());
     let ty = test_exact_type("debug.global.Long");
-    module.meta.debug_types.insert(
+    module.target.meta.debug_types.insert(
         ty,
         scoop_lir::DebugType {
             name: "Long".into(),
@@ -31,7 +31,7 @@ fn check_global_debug_storage(profile: ValidatedBackendProfile) {
     for (name, thread_local) in [("counter", false), ("threadCounter", true)] {
         let identity = static_storage_identity(name);
         symbols.push(identity.symbol().to_owned());
-        let global = module.globals.alloc(Global {
+        let global = module.target.globals.alloc(Global {
             address_kind: PointerKind::Raw,
             scan: RefScan::None,
             init: GlobalInit::RawStorage {
@@ -43,7 +43,7 @@ fn check_global_debug_storage(profile: ValidatedBackendProfile) {
                 thread_local,
             },
         });
-        module.meta.debug_globals.insert(
+        module.target.meta.debug_globals.insert(
             global,
             scoop_lir::DebugGlobal {
                 name: name.into(),

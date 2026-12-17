@@ -198,10 +198,10 @@ impl StrongStaticStorageSemanticPlanSetV1 {
     ) -> Result<Self, StrongStaticStorageSemanticPlanBuildError> {
         Self::from_parts(
             module.cone,
-            module.meta.target_profile,
-            &module.globals,
-            &module.structs,
-            &module.enums,
+            module.target.meta.target_profile,
+            &module.target.globals,
+            &module.target.structs,
+            &module.target.enums,
         )
     }
 

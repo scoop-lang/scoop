@@ -55,14 +55,14 @@ pub(super) fn initialization_plan(lazy: bool) -> StrongInitializationUnitRegistr
         .functions
         .iter()
         .map(|function| CallableArtifacts {
-            body: function.callable_body.id(),
-            body_record: function.callable_body.identity_record().clone(),
+            body: function.execution.callable_body.id(),
+            body_record: function.execution.callable_body.identity_record().clone(),
             body_definition: definition_artifacts(
-                StrongDefinitionEntity::callable_body(function.callable_body.id()),
+                StrongDefinitionEntity::callable_body(function.execution.callable_body.id()),
                 StrongDefinitionRole::CallableBody,
             ),
             registration: definition_artifacts(
-                StrongDefinitionEntity::callable_body(function.callable_body.id()),
+                StrongDefinitionEntity::callable_body(function.execution.callable_body.id()),
                 StrongDefinitionRole::CallableRegistration,
             ),
         })
@@ -72,6 +72,7 @@ pub(super) fn initialization_plan(lazy: bool) -> StrongInitializationUnitRegistr
     canonical
         .set_static_storages(
             module
+                .target
                 .globals
                 .iter()
                 .map(|(_, global)| match &global.init {

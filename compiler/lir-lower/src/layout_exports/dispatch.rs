@@ -10,7 +10,7 @@ pub(super) fn lower(
     dependencies: LayoutAbiExportDependenciesV1<'_>,
 ) -> Result<lir::CanonicalExactDispatchExportsV1, Error> {
     let output = input.lir;
-    let descriptors = &output.module().meta.type_descriptors;
+    let descriptors = &output.module().target.meta.type_descriptors;
 
     let count = descriptors
         .iter()
@@ -19,7 +19,7 @@ pub(super) fn lower(
         })
         .ok_or(Error::CountOverflow)?;
     let mut records = reserve(count)?;
-    for (_, descriptor) in output.module().meta.type_descriptors.iter() {
+    for (_, descriptor) in output.module().target.meta.type_descriptors.iter() {
         let owner = descriptor.identity.exact_type();
 
         if input.bridge.types().get(owner).is_none() {
@@ -56,7 +56,7 @@ pub(super) fn lower(
         }
     }
     Ok(lir::CanonicalExactDispatchExportsV1::try_new(
-        output.module().meta.target_profile,
+        output.module().target.meta.target_profile,
         output.foundation(),
         records,
     )?)
@@ -75,13 +75,15 @@ fn replay(
                     .functions
                     .get(id.into_u32() as usize)
                     .map(|function| {
-                        lir::StrongTypeDispatchCallableRefV2::Local(function.callable_body.id())
+                        lir::StrongTypeDispatchCallableRefV2::Local(
+                            function.execution.callable_body.id(),
+                        )
                     })
             }
             lir::CallableRef::External(id) => ((id.into_raw().into_u32() as usize)
-                < module.meta.external_callables.len())
+                < module.target.meta.external_callables.len())
             .then(|| {
-                let callable = &module.meta.external_callables[id];
+                let callable = &module.target.meta.external_callables[id];
                 lir::StrongTypeDispatchCallableRefV2::DependencyExternal {
                     provider: callable.provider(),
                     body: callable.body(),
@@ -93,7 +95,7 @@ fn replay(
         })
     };
     Ok(lir::ExactDispatchExportV1::replay(
-        module.meta.target_profile,
+        module.target.meta.target_profile,
         physical,
         entries,
         input.lir.foundation(),

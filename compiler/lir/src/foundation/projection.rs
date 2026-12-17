@@ -14,6 +14,7 @@ impl CanonicalLirFoundation {
         let mut foundation = Self::from_functions(module.callable_bodies())?;
         foundation.set_materialized_exact_types(
             module
+                .target
                 .meta
                 .exact_types
                 .iter()
@@ -22,20 +23,37 @@ impl CanonicalLirFoundation {
         )?;
         validate_unique_layout_definitions(
             module
+                .target
                 .meta
                 .layouts
                 .iter()
                 .map(|(_, layout)| &layout.identity)
-                .chain(module.meta.arrays.iter().map(|(_, array)| &array.identity)),
+                .chain(
+                    module
+                        .target
+                        .meta
+                        .arrays
+                        .iter()
+                        .map(|(_, array)| &array.identity),
+                ),
         )?;
         let layout_identities = module
+            .target
             .meta
             .layouts
             .iter()
             .map(|(_, layout)| &layout.identity)
-            .chain(module.meta.arrays.iter().map(|(_, array)| &array.identity))
             .chain(
                 module
+                    .target
+                    .meta
+                    .arrays
+                    .iter()
+                    .map(|(_, array)| &array.identity),
+            )
+            .chain(
+                module
+                    .target
                     .meta
                     .type_descriptors
                     .iter()
@@ -43,6 +61,7 @@ impl CanonicalLirFoundation {
             )
             .chain(
                 module
+                    .target
                     .globals
                     .iter()
                     .filter_map(|(_, global)| match &global.init {
@@ -76,16 +95,18 @@ impl CanonicalLirFoundation {
         foundation.project_materializations(
             layout_identities,
             module
+                .target
                 .meta
                 .type_descriptors
                 .iter()
                 .map(|(_, descriptor)| descriptor),
-            module.globals.iter().map(|(_, global)| global),
+            module.target.globals.iter().map(|(_, global)| global),
         )?;
-        foundation.project_global_identities(&module.globals)?;
-        foundation.project_symbols(&module.meta.type_descriptors, &module.globals)?;
+        foundation.project_global_identities(&module.target.globals)?;
+        foundation.project_symbols(&module.target.meta.type_descriptors, &module.target.globals)?;
         foundation.set_dispatch_tables(
             module
+                .target
                 .meta
                 .type_descriptors
                 .iter()
@@ -101,17 +122,25 @@ impl CanonicalLirFoundation {
         )?;
         foundation.set_runtime_types(
             module
+                .target
                 .meta
                 .type_descriptors
                 .iter()
                 .map(|(_, descriptor)| descriptor.identity.runtime_type())
                 .collect(),
         )?;
-        foundation.set_c_abi_signatures(module.meta.canonical_c_abi.signatures().to_vec())?;
-        foundation.set_c_abi_layouts(module.meta.canonical_c_abi.layouts().to_vec())?;
-        foundation.set_native_contracts(module.meta.native_externals.contracts().to_vec())?;
+        foundation
+            .set_c_abi_signatures(module.target.meta.canonical_c_abi.signatures().to_vec())?;
+        foundation.set_c_abi_layouts(module.target.meta.canonical_c_abi.layouts().to_vec())?;
+        foundation
+            .set_native_contracts(module.target.meta.native_externals.contracts().to_vec())?;
         foundation.set_native_link_requirements(
-            module.meta.native_externals.link_requirements().to_vec(),
+            module
+                .target
+                .meta
+                .native_externals
+                .link_requirements()
+                .to_vec(),
         )?;
         foundation.project_generated_bridges(module)?;
         foundation.project_generated_bridge_symbols(module)?;
@@ -126,7 +155,7 @@ impl CanonicalLirFoundation {
         let mut atoms = BTreeMap::new();
         let mut callbacks = Vec::new();
 
-        for (_, external) in module.extern_functions.iter() {
+        for (_, external) in module.target.extern_functions.iter() {
             if let crate::ExternFunctionKind::C {
                 call_plan: crate::CAbiCallPlan::StorageBridge { entry: bridge, .. },
                 ..
@@ -135,19 +164,19 @@ impl CanonicalLirFoundation {
                 insert_generated_bridge_entry(&mut units, &mut atoms, bridge)?;
             }
         }
-        for (_, bridge) in module.native_global_bridges.gets.iter() {
+        for (_, bridge) in module.target.native_global_bridges.gets.iter() {
             insert_generated_bridge_entry(&mut units, &mut atoms, &bridge.identity)?;
         }
-        for (_, bridge) in module.native_global_bridges.sets.iter() {
+        for (_, bridge) in module.target.native_global_bridges.sets.iter() {
             insert_generated_bridge_entry(&mut units, &mut atoms, &bridge.identity)?;
         }
-        for (_, bridge) in module.native_global_bridges.addresses.iter() {
+        for (_, bridge) in module.target.native_global_bridges.addresses.iter() {
             insert_generated_bridge_entry(&mut units, &mut atoms, &bridge.identity)?;
         }
-        for (_, bridge) in module.callback_bridges.iter() {
+        for (_, bridge) in module.target.callback_bridges.iter() {
             insert_generated_bridge_entry(&mut units, &mut atoms, bridge.trampoline.entry())?;
         }
-        for (_, bridge) in module.foreign_callback_bridges.iter() {
+        for (_, bridge) in module.target.foreign_callback_bridges.iter() {
             insert_generated_bridge_entry(&mut units, &mut atoms, bridge.trampoline.entry())?;
             insert_projected_identity(
                 &mut atoms,
@@ -162,9 +191,9 @@ impl CanonicalLirFoundation {
         }
         let required_layouts = required_generated_bridge_layouts(
             units.iter().map(|(&unit, record)| (unit, *record.key())),
-            module.meta.native_externals.contracts(),
-            module.meta.canonical_c_abi.signatures(),
-            module.meta.canonical_c_abi.layouts(),
+            module.target.meta.native_externals.contracts(),
+            module.target.meta.canonical_c_abi.signatures(),
+            module.target.meta.canonical_c_abi.layouts(),
         )
         .map_err(LirFoundationBuildError::GeneratedBridgeLayouts)?;
         for (unit, layouts) in required_layouts {
@@ -327,6 +356,7 @@ impl CanonicalLirFoundation {
         module: &Module,
     ) -> Result<(), LirFoundationBuildError> {
         let bridge_requests = module
+            .target
             .extern_functions
             .iter()
             .filter_map(|(_, external)| match &external.kind {
@@ -340,6 +370,7 @@ impl CanonicalLirFoundation {
             })
             .chain(
                 module
+                    .target
                     .native_global_bridges
                     .gets
                     .iter()
@@ -347,6 +378,7 @@ impl CanonicalLirFoundation {
             )
             .chain(
                 module
+                    .target
                     .native_global_bridges
                     .sets
                     .iter()
@@ -354,6 +386,7 @@ impl CanonicalLirFoundation {
             )
             .chain(
                 module
+                    .target
                     .native_global_bridges
                     .addresses
                     .iter()
@@ -361,12 +394,14 @@ impl CanonicalLirFoundation {
             )
             .chain(
                 module
+                    .target
                     .callback_bridges
                     .iter()
                     .map(|(_, bridge)| bridge.trampoline.entry().symbol_request()),
             )
             .chain(
                 module
+                    .target
                     .foreign_callback_bridges
                     .iter()
                     .flat_map(|(_, bridge)| {
@@ -399,17 +434,17 @@ impl CanonicalLirFoundation {
         let mut callable_bodies = Vec::with_capacity(functions.len());
         let safepoint_count = functions
             .iter()
-            .map(|function| function.safepoints.len())
+            .map(|function| function.execution.safepoints.len())
             .sum();
         let mut safepoint_sites = Vec::with_capacity(safepoint_count);
         let mut safepoints = Vec::with_capacity(safepoint_count);
         let mut symbol_requests = Vec::with_capacity(functions.len());
 
         for (function_index, function) in functions.iter().enumerate() {
-            let callable_body = function.callable_body.id();
-            callable_bodies.push(function.callable_body.identity_record().clone());
-            symbol_requests.push(function.callable_body.symbol_request());
-            for identity in function.safepoints.iter() {
+            let callable_body = function.execution.callable_body.id();
+            callable_bodies.push(function.execution.callable_body.identity_record().clone());
+            symbol_requests.push(function.execution.callable_body.symbol_request());
+            for identity in function.execution.safepoints.iter() {
                 if identity.owner() != callable_body {
                     return Err(LirFoundationBuildError::SafepointOwnerMismatch {
                         function: function_index,
@@ -1137,15 +1172,17 @@ mod tests {
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body,
+            execution: crate::NativeExecution {
+                callable_body,
+                signature: ScoopAbiSignature::new(
+                    Vec::new(),
+                    AbiReturn::UnitVoid,
+                    CallingConvention::Cdecl,
+                ),
+                safepoints,
+            },
             gc_effect: GcEffect::Managed,
-            signature: ScoopAbiSignature::new(
-                Vec::new(),
-                AbiReturn::UnitVoid,
-                CallingConvention::Cdecl,
-            ),
             call_targets: CallTargets::default(),
-            safepoints,
             locals: Arena::new(),
             temps: Arena::new(),
             blocks,

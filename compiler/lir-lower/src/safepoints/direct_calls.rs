@@ -52,7 +52,12 @@ pub(super) fn specialize(
 
 fn is_strong(function: &lir::Function) -> bool {
     matches!(
-        function.callable_body.identity_record().key().kind(),
+        function
+            .execution
+            .callable_body
+            .identity_record()
+            .key()
+            .kind(),
         scoop_identity::CallableBodyKeyKind::Strong(_)
     )
 }

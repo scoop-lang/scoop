@@ -346,6 +346,7 @@ impl CallerRootSource {
     pub fn storage_type(self, function: &Function) -> Option<&LirType> {
         match self {
             Self::Param(index) => function
+                .execution
                 .signature
                 .arguments()
                 .get(index as usize)

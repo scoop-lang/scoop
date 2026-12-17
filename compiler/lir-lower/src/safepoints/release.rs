@@ -3,7 +3,7 @@ use super::*;
 mod values;
 
 pub(crate) fn validate(module: &lir::Module) -> StorageResult<()> {
-    for (_, hook) in module.release_hooks.iter() {
+    for (_, hook) in module.target.release_hooks.iter() {
         validate_body(module, &hook.code)?;
     }
     Ok(())
@@ -14,13 +14,16 @@ fn invalid(reason: &'static str) -> StorageLoweringError {
 }
 
 fn validate_body(module: &lir::Module, function: &lir::Function) -> StorageResult<()> {
-    if function.callable_body.release_owner().is_none()
+    if function.execution.callable_body.release_owner().is_none()
         || function.gc_effect != lir::GcEffect::NoGc
-        || function.signature.arguments().len() != 1
-        || !matches!(&function.signature.arguments()[0],
+        || function.execution.signature.arguments().len() != 1
+        || !matches!(&function.execution.signature.arguments()[0],
             lir::AbiArgument::Direct(argument) if argument.storage_type() == &lir::RAW_PTR)
-        || !matches!(function.signature.result(), lir::AbiReturn::UnitVoid)
-        || !function.safepoints.is_empty()
+        || !matches!(
+            function.execution.signature.result(),
+            lir::AbiReturn::UnitVoid
+        )
+        || !function.execution.safepoints.is_empty()
     {
         return Err(invalid(
             "release machine body requires its private NoGc void(AS0) ABI",
@@ -91,7 +94,7 @@ fn operand(module: &lir::Module, value: lir::Value) -> bool {
 }
 
 fn global_storage(module: &lir::Module, global: lir::GlobalId) -> bool {
-    let global = &module.globals[global];
+    let global = &module.target.globals[global];
     global.address_kind == lir::PointerKind::Raw
         && global.scan == lir::RefScan::None
         && !matches!(
@@ -134,7 +137,7 @@ fn allowed_instruction(
         | I::NativeGlobalAddress {
             global, protocol, ..
         } => {
-            !module.native_globals[*global].thread_local
+            !module.target.native_globals[*global].thread_local
                 && matches!(protocol, lir::NativeStorageProtocol::NoTransition)
         }
         I::ReleaseFieldLoad { offset, .. } => *offset >= 16,

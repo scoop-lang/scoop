@@ -95,23 +95,25 @@ pub(super) fn semantic_module(lazy: bool) -> Module {
         dependencies: Vec::new(),
     });
     Module {
-        release_hooks: Default::default(),
-        cone: scoop_lir::ConeIdentity::SINGLE_FILE,
-        globals,
-        initialization_units,
-        structs: StructDefs::default(),
-        enums: EnumDefs::default(),
-        functions,
-        extern_functions: ExternFunctions::default(),
-        native_globals: Arena::new(),
-        native_global_bridges: NativeGlobalBridges::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        output: scoop_lir::LirOutput::Executable {
-            entry: LocalFunctionRef::Managed(initializer_ref),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals,
+            initialization_units,
+            structs: StructDefs::default(),
+            enums: EnumDefs::default(),
+            extern_functions: ExternFunctions::default(),
+            native_globals: Arena::new(),
+            native_global_bridges: NativeGlobalBridges::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: LocalFunctionRef::Managed(initializer_ref),
+            },
+            meta: metadata(),
         },
-        meta: metadata(),
+        cone: scoop_lir::ConeIdentity::SINGLE_FILE,
+        functions,
     }
 }
 
@@ -141,15 +143,17 @@ fn function(callable_body: CallableBodyIdentity) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body,
+        execution: scoop_lir::NativeExecution {
+            callable_body,
+            signature: ScoopAbiSignature::new(
+                Vec::new(),
+                AbiReturn::UnitVoid,
+                CallingConvention::Cdecl,
+            ),
+            safepoints: SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: ScoopAbiSignature::new(
-            Vec::new(),
-            AbiReturn::UnitVoid,
-            CallingConvention::Cdecl,
-        ),
         call_targets: CallTargets::default(),
-        safepoints: SafepointIdentities::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

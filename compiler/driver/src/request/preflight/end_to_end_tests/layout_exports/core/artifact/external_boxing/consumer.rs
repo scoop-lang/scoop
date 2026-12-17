@@ -14,37 +14,39 @@ pub(super) fn module(
     let mut external_type_descriptors = Arena::new();
     let string = TypeDescriptorRef::External(external_type_descriptors.alloc(string));
     Module {
-        release_hooks: Default::default(),
-        cone,
-        globals: Arena::new(),
-        initialization_units: Arena::new(),
-        structs: StructDefs::default(),
-        enums: EnumDefs::default(),
-        functions: Vec::new(),
-        extern_functions: ExternFunctions::default(),
-        native_globals: Arena::new(),
-        native_global_bridges: NativeGlobalBridges::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        output: LirOutput::Library,
-        meta: LirMeta {
-            receiver_map: None,
-            profile_bodies: Vec::new(),
-            machine_profile: None,
-            debug_types: Default::default(),
-            debug_globals: Default::default(),
-            exact_types: Vec::new(),
-            target_profile,
-            canonical_c_abi: CanonicalCAbiMetadata::default(),
-            native_externals: NativeExternalMetadata::default(),
-            well_known_type_descriptors: WellKnownTypeDescriptors { string },
-            arrays: Arena::new(),
-            layouts: Arena::new(),
-            type_descriptors: Arena::new(),
-            external_type_descriptors,
-            external_callables: Arena::new(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::new(),
+            initialization_units: Arena::new(),
+            structs: StructDefs::default(),
+            enums: EnumDefs::default(),
+            extern_functions: ExternFunctions::default(),
+            native_globals: Arena::new(),
+            native_global_bridges: NativeGlobalBridges::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: LirOutput::Library,
+            meta: LirMeta {
+                receiver_map: None,
+                profile_bodies: Vec::new(),
+                machine_profile: None,
+                debug_types: Default::default(),
+                debug_globals: Default::default(),
+                exact_types: Vec::new(),
+                target_profile,
+                canonical_c_abi: CanonicalCAbiMetadata::default(),
+                native_externals: NativeExternalMetadata::default(),
+                well_known_type_descriptors: WellKnownTypeDescriptors { string },
+                arrays: Arena::new(),
+                layouts: Arena::new(),
+                type_descriptors: Arena::new(),
+                external_type_descriptors,
+                external_callables: Arena::new(),
+            },
         },
+        cone,
+        functions: Vec::new(),
     }
 }
 
@@ -168,11 +170,13 @@ pub(super) fn roundtrip(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body,
+        execution: scoop_lir::NativeExecution {
+            callable_body,
+            signature: ScoopAbiSignature::new(vec![argument], returned, CallingConvention::Cdecl),
+            safepoints,
+        },
         gc_effect: GcEffect::Managed,
-        signature: ScoopAbiSignature::new(vec![argument], returned, CallingConvention::Cdecl),
         call_targets: CallTargets::default(),
-        safepoints,
         locals,
         temps,
         blocks,
@@ -191,7 +195,7 @@ pub(super) fn check_ir(
             .find(|member| member.units().kind() == ScoopLirObjectKindV1::CallableBody(*body))
             .unwrap();
         let ir = member.llvm_ir();
-        let symbol = module.meta.external_type_descriptors[*descriptor]
+        let symbol = module.target.meta.external_type_descriptors[*descriptor]
             .expected_symbol()
             .symbol();
         let declaration = ir

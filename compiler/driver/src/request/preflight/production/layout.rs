@@ -255,7 +255,12 @@ pub(super) fn assemble(
     drop(diagnostics);
     let mut pending = scoop_identity::PendingIdentityValidation::from_graph(identities);
     if let (Some(profile), Some(summary)) = (&profile, &mut profile_use)
-        && lir.module().meta.target_profile.native_object_format()
+        && lir
+            .module()
+            .target
+            .meta
+            .target_profile
+            .native_object_format()
             == lir::NativeObjectFormat::MachO64
     {
         summary.hot_calls = lir.module().hot_calls(&profile.feedback);

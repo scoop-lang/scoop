@@ -34,7 +34,7 @@ pub(super) fn check(
         .collect::<BTreeSet<_>>();
     let mut coroutine_descriptors = BTreeSet::new();
     let mut applications = BTreeSet::new();
-    for (_, descriptor) in lir.meta.type_descriptors.iter() {
+    for (_, descriptor) in lir.target.meta.type_descriptors.iter() {
         let Some(member) = descriptor.identity.odr_member_record() else {
             continue;
         };
@@ -57,7 +57,8 @@ pub(super) fn check(
             scoop_identity::LinkageClass::OdrWeak
         );
         assert!(
-            lir.meta
+            lir.target
+                .meta
                 .layouts
                 .iter()
                 .any(|(_, layout)| { layout.identity.layout_record().key().exact_type() == exact }),

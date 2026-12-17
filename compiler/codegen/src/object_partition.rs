@@ -63,6 +63,7 @@ impl ScoopLirObjectPartitionV1 {
         let mut storage_and_unit_records = BTreeMap::<_, Vec<_>>::new();
         let table_storage = input
             .module()
+            .target
             .meta
             .type_descriptors
             .iter()

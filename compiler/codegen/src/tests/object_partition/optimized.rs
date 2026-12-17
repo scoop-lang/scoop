@@ -11,8 +11,8 @@ fn profile(target: TargetProfileId, mode: OptimizationMode) -> ValidatedBackendP
 }
 
 fn input_for(mut module: Module, target: TargetProfileId) -> scoop_lir::ConeLirOutput {
-    module.output = scoop_lir::LirOutput::Library;
-    module.meta = string_metadata_for(
+    module.target.output = scoop_lir::LirOutput::Library;
+    module.target.meta = string_metadata_for(
         scoop_target_data::layout(target).expect("implemented target selected by this consumer"),
     );
     scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap()
@@ -22,7 +22,7 @@ fn pair_roots(null: bool) -> Module {
     let mut module = moving_gc::qualification::stackmap_qualification_module();
     let mut function = module.functions.remove(1);
     let pair = LirType::Aggregate(vec![MANAGED_PTR, MANAGED_PTR]);
-    function.signature = plain_scoop_signature(vec![MANAGED_PTR], pair.clone());
+    function.execution.signature = plain_scoop_signature(vec![MANAGED_PTR], pair.clone());
     let result = function.temps.alloc(Temp { ty: pair.clone() });
     let block = &mut function.blocks[function.entry];
     let Instruction::ManagedPoll { site } = &mut block.instructions[0] else {
@@ -104,8 +104,9 @@ fn emitted_registration_and_stackmap_use_final_ssa_root_count() {
 fn dead_invokes_module() -> Module {
     let mut module = exceptions_module();
     let function = &mut module.functions[2];
-    function.callable_body = odr_callable_body("optimizedDeadInvokes");
-    function.signature = plain_scoop_signature(vec![METADATA_PTR, LirType::I64], LirType::I64);
+    function.execution.callable_body = odr_callable_body("optimizedDeadInvokes");
+    function.execution.signature =
+        plain_scoop_signature(vec![METADATA_PTR, LirType::I64], LirType::I64);
     let first = function.temps.alloc(Temp { ty: LirType::I64 });
     let second = function.temps.alloc(Temp { ty: LirType::I64 });
     let condition = function.temps.alloc(Temp { ty: LirType::I1 });
@@ -166,7 +167,7 @@ fn deleted_invokes_leave_no_machine_sites_or_stackmap() {
     ] {
         for mode in [OptimizationMode::Debug, OptimizationMode::Release] {
             let input = input_for(dead_invokes_module(), target);
-            let body = input.module().functions[2].callable_body.id();
+            let body = input.module().functions[2].execution.callable_body.id();
             let emitted = emit_object_set(
                 &input,
                 &scoop_lir::ConeCoordinate::reserved_single_file(),

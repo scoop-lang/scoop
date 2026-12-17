@@ -52,8 +52,8 @@ fn odr_callable_abi_retains_gc_argument_return_and_zst_layout() {
     assert_ne!(original, abi(definition(&module, &foundation)));
     module.functions[0].gc_effect = GcEffect::NoGc;
 
-    let signature = module.functions[0].signature.clone();
-    module.functions[0].signature = ScoopAbiSignature::new(
+    let signature = module.functions[0].execution.signature.clone();
+    module.functions[0].execution.signature = ScoopAbiSignature::new(
         signature.arguments().to_vec(),
         AbiReturn::Indirect(value(LirType::I64, 8, RefScan::None)),
         signature.calling_convention(),
@@ -70,7 +70,7 @@ fn odr_callable_abi_retains_gc_argument_return_and_zst_layout() {
             )
             .unwrap(),
         ));
-        module.functions[0].signature = ScoopAbiSignature::new(
+        module.functions[0].execution.signature = ScoopAbiSignature::new(
             arguments,
             signature.result().clone(),
             signature.calling_convention(),
@@ -85,14 +85,16 @@ fn odr_callable_abi_retains_gc_argument_return_and_zst_layout() {
 fn odr_callable_abi_retains_nominal_identity_and_reference_scan() {
     let mut module = scalar(false);
     let foundation = odr_foundation(&mut module, OdrMemberRole::CallableBody);
-    let signature = module.functions[0].signature.clone();
+    let signature = module.functions[0].execution.signature.clone();
     let mut fingerprints = std::collections::BTreeSet::new();
     for name in ["Left", "Right"] {
         let exact =
             crate::tests::test_physical_exact(name, scoop_identity::SourceNominalKind::Struct);
-        let id = module
-            .structs
-            .alloc_scoop(exact, "same name".to_string(), 16, 8, Vec::new());
+        let id =
+            module
+                .target
+                .structs
+                .alloc_scoop(exact, "same name".to_string(), 16, 8, Vec::new());
         for scan in [
             RefScan::None,
             RefScan::References(vec![0]),
@@ -110,7 +112,7 @@ fn odr_callable_abi_retains_nominal_identity_and_reference_scan() {
                     alignment: std::num::NonZeroU64::new(8).unwrap(),
                 },
             ));
-            module.functions[0].signature = ScoopAbiSignature::new(
+            module.functions[0].execution.signature = ScoopAbiSignature::new(
                 arguments,
                 signature.result().clone(),
                 signature.calling_convention(),

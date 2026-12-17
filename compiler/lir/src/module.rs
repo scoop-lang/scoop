@@ -1,8 +1,25 @@
 use super::*;
 
-pub struct Module {
+/// A target fixes the function payload and the records exported by a whole
+/// Cone together. This is an association of data types, with no stage methods.
+pub trait ModuleData {
+    type Execution;
+    type Exports;
+}
+
+pub struct Module<T: ModuleData = NativeModule> {
     /// Producer Cone used for every generated Strong definition.
     pub cone: scoop_identity::ConeIdentity,
+    pub functions: Vec<Function<T::Execution>>,
+    pub target: T,
+}
+
+impl ModuleData for NativeModule {
+    type Execution = NativeExecution;
+    type Exports = NativeExports;
+}
+
+pub struct NativeModule {
     pub globals: Arena<Global>,
     pub initialization_units: Arena<InitializationUnit>,
     /// Struct definitions with complete physical layouts (indexed by
@@ -11,7 +28,6 @@ pub struct Module {
     /// Enum definitions with fixed representations (indexed by
     /// `EnumDefId`).
     pub enums: EnumDefs,
-    pub functions: Vec<Function>,
     pub release_hooks: Arena<ReleaseHook>,
     /// Native declarations and C-bridge descriptions, transposed from MIR.
     /// ABI-refined references can only be minted while declarations are
@@ -50,7 +66,7 @@ impl Module {
     pub fn callable_bodies(&self) -> impl Iterator<Item = &Function> {
         self.functions
             .iter()
-            .chain(self.release_hooks.values().map(|hook| &hook.code))
+            .chain(self.target.release_hooks.values().map(|hook| &hook.code))
     }
 
     /// Resolve typed, retained direct edges to the link names declared by this Cone.
@@ -59,8 +75,13 @@ impl Module {
         use std::collections::BTreeMap;
         let symbols: BTreeMap<_, _> = self
             .callable_bodies()
-            .map(|f| (BodyId::from(f.callable_body.id()), f.symbol().to_owned()))
-            .chain(self.meta.external_callables.iter().map(|(_, f)| {
+            .map(|f| {
+                (
+                    BodyId::from(f.execution.callable_body.id()),
+                    f.symbol().to_owned(),
+                )
+            })
+            .chain(self.target.meta.external_callables.iter().map(|(_, f)| {
                 (
                     BodyId::from(f.body()),
                     f.expected_symbol().symbol().as_str().to_owned(),
@@ -69,7 +90,7 @@ impl Module {
             .collect();
         let mut edges = Vec::new();
         for function in self.callable_bodies() {
-            let caller_id = BodyId::from(function.callable_body.id());
+            let caller_id = BodyId::from(function.execution.callable_body.id());
             let mut totals = BTreeMap::<BodyId, u128>::new();
             for (site, target) in &function.call_targets.profile_calls {
                 let Some(target) = *target else { continue };
@@ -103,7 +124,7 @@ impl Module {
     }
 
     pub const fn executable_entry(&self) -> Option<LocalFunctionRef> {
-        match self.output {
+        match self.target.output {
             LirOutput::Library | LirOutput::NativeApp { .. } => None,
             LirOutput::Executable { entry } => Some(entry),
         }

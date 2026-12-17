@@ -21,7 +21,9 @@ fn ordinary_initialization_and_layout_publication_share_the_materialized_abi() {
         signature.exact(),
     )
     .unwrap();
-    let record = materialized.abi_record(&output.module().enums).unwrap();
+    let record = materialized
+        .abi_record(&output.module().target.enums)
+        .unwrap();
     assert_eq!(ordinary.exports()[0].callable_abi(), &record);
 
     let layout =
@@ -53,7 +55,9 @@ fn ordinary_initialization_and_layout_publication_share_the_materialized_abi() {
     )
     .unwrap();
     assert_eq!(
-        materialized.abi_record(&output.module().enums).unwrap(),
+        materialized
+            .abi_record(&output.module().target.enums)
+            .unwrap(),
         *cycle
     );
 }
@@ -65,7 +69,7 @@ fn ordinary_and_layout_publication_reject_a_missing_materialized_body_with_the_s
     let body = PersistentCallableBodyId::from_key(&CallableBodyKey::strong(target)).unwrap();
     module
         .functions
-        .retain(|function| function.callable_body.id() != body);
+        .retain(|function| function.execution.callable_body.id() != body);
     let output = lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
     assert!(matches!(
         crate::lower_cross_cone_bridge_section(&input, &mir_bridge(&input, target, signature.exact()), &output),
@@ -105,12 +109,12 @@ fn both_publication_roles_reject_physical_gc_and_argument_drift() {
             let function = module
                 .functions
                 .iter_mut()
-                .find(|function| function.callable_body.id() == body)
+                .find(|function| function.execution.callable_body.id() == body)
                 .unwrap();
             if gc_drift {
                 function.gc_effect = lir::GcEffect::NoGc;
             } else {
-                function.signature = lir::ScoopAbiSignature::new(
+                function.execution.signature = lir::ScoopAbiSignature::new(
                     vec![lir::AbiArgument::ElidedZst(
                         lir::ZeroSizedValue::new(
                             lir::LirType::Aggregate(Vec::new()),
@@ -129,7 +133,7 @@ fn both_publication_roles_reject_physical_gc_and_argument_drift() {
                 &signature,
             )
             .unwrap()
-            .abi_record(&module.enums)
+            .abi_record(&module.target.enums)
             .unwrap_err();
             if gc_drift {
                 assert!(

@@ -95,6 +95,7 @@ impl Provider {
         .unwrap();
         let table = &output
             .module()
+            .target
             .meta
             .type_descriptors
             .iter()

@@ -646,7 +646,7 @@ fn selected_target_profile_is_embedded_in_lir_meta() {
     let module = lower(builder.finish(main));
 
     assert_eq!(
-        module.meta.target_profile,
+        module.target.meta.target_profile,
         scoop_target_data::DARWIN_AARCH64
     );
 }
@@ -700,7 +700,7 @@ fn strong_lowering_retains_complete_materialized_exact_type_records() {
     let c_struct_exact = exact(&mir::Type::Struct(c_struct));
     let output = lower_test_input(&input).unwrap();
 
-    assert_eq!(output.module().meta.exact_types, expected);
+    assert_eq!(output.module().target.meta.exact_types, expected);
     assert_eq!(
         output
             .foundation()
@@ -715,6 +715,7 @@ fn strong_lowering_retains_complete_materialized_exact_type_records() {
         .collect::<std::collections::BTreeSet<_>>();
     let descriptor_ids = output
         .module()
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -723,6 +724,7 @@ fn strong_lowering_retains_complete_materialized_exact_type_records() {
     assert_eq!(descriptor_ids, expected_ids);
     let managed_value_layout_ids = output
         .module()
+        .target
         .meta
         .layouts
         .iter()
@@ -736,6 +738,7 @@ fn strong_lowering_retains_complete_materialized_exact_type_records() {
     let representations = |exact| {
         output
             .module()
+            .target
             .meta
             .layouts
             .iter()
@@ -770,6 +773,7 @@ fn strong_lowering_retains_complete_materialized_exact_type_records() {
     for exact in [class_exact, interface_exact] {
         let layout = output
             .module()
+            .target
             .meta
             .layouts
             .iter()
@@ -913,6 +917,7 @@ fn nominal_descriptor_symbols_use_exact_type_identity() {
     let module = lower(source);
 
     let descriptors = module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -1078,8 +1083,15 @@ fn scoop_extern_produces_one_exact_target_contract() {
     )
     .unwrap();
 
-    assert_eq!(module.meta.native_externals.contracts(), &[expected]);
-    assert!(module.meta.native_externals.link_requirements().is_empty());
+    assert_eq!(module.target.meta.native_externals.contracts(), &[expected]);
+    assert!(
+        module
+            .target
+            .meta
+            .native_externals
+            .link_requirements()
+            .is_empty()
+    );
     let counts = lir::CanonicalLirFoundation::from_module(&module)
         .unwrap()
         .counts();
@@ -1154,6 +1166,7 @@ fn c_abi_preserves_all_eight_exact_integer_kinds() {
         .id();
     let module = lower(mir_module);
     let (_, function) = module
+        .target
         .extern_functions
         .iter()
         .next()
@@ -1253,14 +1266,15 @@ fn c_abi_preserves_all_eight_exact_integer_kinds() {
     )
     .unwrap();
     assert_eq!(
-        module.meta.canonical_c_abi.signatures(),
+        module.target.meta.canonical_c_abi.signatures(),
         &[expected_signature]
     );
-    assert!(module.meta.canonical_c_abi.layouts().is_empty());
-    assert_eq!(module.meta.native_externals.contracts().len(), 2);
+    assert!(module.target.meta.canonical_c_abi.layouts().is_empty());
+    assert_eq!(module.target.meta.native_externals.contracts().len(), 2);
     for source_contract in source_contracts {
         assert!(
             module
+                .target
                 .meta
                 .native_externals
                 .contracts()
@@ -1360,9 +1374,12 @@ fn canonical_c_abi_metadata_handles_struct_function_pointer_recursion() {
     )
     .unwrap();
 
-    assert_eq!(module.meta.canonical_c_abi.layouts(), &[expected_layout]);
     assert_eq!(
-        module.meta.canonical_c_abi.signatures(),
+        module.target.meta.canonical_c_abi.layouts(),
+        &[expected_layout]
+    );
+    assert_eq!(
+        module.target.meta.canonical_c_abi.signatures(),
         &[expected_signature]
     );
     let foundation = lir::CanonicalLirFoundation::from_module(&module).unwrap();
@@ -1420,9 +1437,9 @@ fn canonical_c_abi_metadata_includes_external_global_layouts() {
     });
 
     let module = lower(source);
-    assert!(module.meta.canonical_c_abi.signatures().is_empty());
-    assert_eq!(module.meta.canonical_c_abi.layouts().len(), 1);
-    let native_contracts = module.meta.native_externals.contracts();
+    assert!(module.target.meta.canonical_c_abi.signatures().is_empty());
+    assert_eq!(module.target.meta.canonical_c_abi.layouts().len(), 1);
+    let native_contracts = module.target.meta.native_externals.contracts();
     assert_eq!(native_contracts.len(), 1);
     assert_eq!(native_contracts[0].source(), source_contract_id);
     assert_eq!(
@@ -1433,7 +1450,7 @@ fn canonical_c_abi_metadata_includes_external_global_layouts() {
         b"_native_header"
     );
     assert_eq!(
-        module.meta.native_externals.link_requirements(),
+        module.target.meta.native_externals.link_requirements(),
         &[expected_requirement]
     );
     let counts = lir::CanonicalLirFoundation::from_module(&module)
@@ -1482,7 +1499,12 @@ fn c_abi_nullable_refs_bind_the_exact_lowered_pointee_and_signature() {
     let main = builder.main(Arena::new(), Vec::new());
 
     let module = lower(builder.finish(main));
-    let (_, function) = module.extern_functions.iter().next().expect("one C extern");
+    let (_, function) = module
+        .target
+        .extern_functions
+        .iter()
+        .next()
+        .expect("one C extern");
     let lir::ExternFunctionKind::C { signature, .. } = &function.kind else {
         panic!("C declaration remains a C bridge")
     };
@@ -1496,6 +1518,7 @@ fn c_abi_nullable_refs_bind_the_exact_lowered_pointee_and_signature() {
     assert_eq!(pointee, raw_reference.pointee());
     assert_eq!(
         module
+            .target
             .enums
             .nullable_data_pointer_binding(raw_reference.definition()),
         Some(raw_reference.pointee())
@@ -1510,6 +1533,7 @@ fn c_abi_nullable_refs_bind_the_exact_lowered_pointee_and_signature() {
     assert_eq!(code_signature.as_ref(), code_reference.signature());
     assert_eq!(
         module
+            .target
             .enums
             .nullable_code_pointer_binding(code_reference.definition()),
         Some(code_reference.signature())
@@ -1708,6 +1732,7 @@ fn foreign_callback_bridge_preserves_its_nominal_family() {
 
     let lowered = lower(module);
     let lowered_bridge = lowered
+        .target
         .foreign_callback_bridges
         .iter()
         .next()
@@ -1731,7 +1756,13 @@ fn foreign_callback_bridge_preserves_its_nominal_family() {
         lowered_bridge.trampoline.entry().symbol(),
         lowered_bridge.trampoline.signature_descriptor_symbol()
     );
-    let lowered_family = lowered.foreign_callback_families.iter().next().unwrap().1;
+    let lowered_family = lowered
+        .target
+        .foreign_callback_families
+        .iter()
+        .next()
+        .unwrap()
+        .1;
     assert_eq!(lowered_family.callback.into_raw(), callback.into_raw());
     assert_eq!(
         lowered_family.states.definition().into_raw(),
@@ -1747,6 +1778,7 @@ fn foreign_callback_bridge_preserves_its_nominal_family() {
     );
     assert_eq!(
         lowered
+            .target
             .foreign_callback_bridges
             .iter()
             .next()

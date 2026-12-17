@@ -124,7 +124,7 @@ fn every_integer_kind_reaches_each_typed_lir_instruction_family() {
                 ..
             } => {
                 assert_eq!(
-                    function.value_ty(&module.globals, *normalized_count),
+                    function.value_ty(&module.target.globals, *normalized_count),
                     kind.scalar_type()
                 );
                 Some(*kind)

@@ -65,7 +65,7 @@ pub(super) fn emit_object_set_with_production<
             let mut bytes = metadata_object::emit(machine, &llvm)?;
             atom_boundaries::materialize_global_linkages_v1(
                 &mut bytes,
-                module.meta.target_profile,
+                module.target.meta.target_profile,
                 production.canonical_definitions(),
                 units.definition_plans(),
             )?;

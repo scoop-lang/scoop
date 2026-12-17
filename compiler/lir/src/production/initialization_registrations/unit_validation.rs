@@ -197,23 +197,23 @@ pub(super) fn validate_function_reference(
         return Err(
             StrongInitializationUnitSemanticPlanBuildError::FunctionReferenceEffect {
                 unit,
-                body: function.callable_body.id(),
+                body: function.execution.callable_body.id(),
                 actual: function.gc_effect,
             },
         );
     }
-    if function.callable_body.id() != expected {
+    if function.execution.callable_body.id() != expected {
         return Err(
             StrongInitializationUnitSemanticPlanBuildError::FunctionReferenceIdentity {
                 unit,
                 expected,
-                actual: function.callable_body.id(),
+                actual: function.execution.callable_body.id(),
             },
         );
     }
     let actual = functions
         .iter()
-        .filter(|function| function.callable_body.id() == expected)
+        .filter(|function| function.execution.callable_body.id() == expected)
         .count();
     if actual != 1 {
         return Err(

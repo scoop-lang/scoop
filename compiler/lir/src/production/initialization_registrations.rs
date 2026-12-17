@@ -35,9 +35,9 @@ impl StrongInitializationUnitSemanticPlanSetV1 {
             .map_err(StrongInitializationUnitSemanticPlanBuildError::StaticStorage)?;
         Self::from_parts(
             module.cone,
-            module.meta.target_profile,
-            &module.globals,
-            &module.initialization_units,
+            module.target.meta.target_profile,
+            &module.target.globals,
+            &module.target.initialization_units,
             &module.functions,
             static_storages,
         )
@@ -80,9 +80,13 @@ impl StrongInitializationUnitSemanticPlanSetV1 {
             .collect::<Result<BTreeMap<_, _>, _>>()?;
         let mut actual_gateways = BTreeMap::new();
         for function in functions {
-            let body = function.callable_body.id();
+            let body = function.execution.callable_body.id();
             let key = decode_runtime::<DecodedCallableBodyKey>(
-                function.callable_body.identity_record().key_bytes(),
+                function
+                    .execution
+                    .callable_body
+                    .identity_record()
+                    .key_bytes(),
             )
             .map_err(|error| {
                 StrongInitializationUnitSemanticPlanBuildError::InvalidCallableBodyKey {

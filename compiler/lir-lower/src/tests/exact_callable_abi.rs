@@ -77,7 +77,7 @@ fn callable_abi_producer_binds_real_materialization_and_emitted_unit_signature()
             .module()
             .functions
             .iter()
-            .any(|body| body.callable_body.id() == result.definition().semantic_id())
+            .any(|body| body.execution.callable_body.id() == result.definition().semantic_id())
     );
 }
 

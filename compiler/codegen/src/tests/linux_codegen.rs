@@ -38,7 +38,7 @@ fn native_linux_targets() -> impl Iterator<Item = scoop_lir::LirTargetProfile> {
 }
 
 fn for_target(mut module: Module, target: scoop_lir::TargetProfileId) -> Module {
-    module.meta = string_metadata_for(
+    module.target.meta = string_metadata_for(
         scoop_target_data::layout(target).expect("implemented target selected by this consumer"),
     );
     module
@@ -46,7 +46,7 @@ fn for_target(mut module: Module, target: scoop_lir::TargetProfileId) -> Module 
 
 fn emit(module: &Module, optimization: OptimizationLevel, separate_sections: bool, path: &Path) {
     let profile = ValidatedBackendProfile::for_selection(
-        scoop_target_data::selection(module.meta.target_profile.id())
+        scoop_target_data::selection(module.target.meta.target_profile.id())
             .expect("implemented target selected by this consumer"),
     )
     .expect("Linux backend")
@@ -135,7 +135,7 @@ fn linux_requires_noredzone_on_rewritten_functions() {
             target,
         );
         let profile = ValidatedBackendProfile::for_selection(
-            scoop_target_data::selection(module.meta.target_profile.id())
+            scoop_target_data::selection(module.target.meta.target_profile.id())
                 .expect("implemented target selected by this consumer"),
         )
         .unwrap();

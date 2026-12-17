@@ -19,7 +19,7 @@ fn emits_non_empty_object_file() {
 #[test]
 fn shared_codegen_preserves_odr_callable_linkage() {
     let mut module = values_module();
-    module.functions[0].callable_body = odr_callable_body("shared_function");
+    module.functions[0].execution.callable_body = odr_callable_body("shared_function");
     refresh_test_safepoints(&mut module.functions[0]);
     let machine = host_target_machine().expect("target machine");
     let context = Context::create();
@@ -54,7 +54,7 @@ fn executable_emits_only_the_typed_persistent_entry_body() {
 #[test]
 fn library_does_not_emit_a_fixed_entry_symbol() {
     let mut module = values_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
 
     let ir = ir_of(&module);
 
@@ -518,8 +518,8 @@ fn runtime_call_signature_cannot_relabel_a_machine_result() {
 #[test]
 fn string_compare_runtime_contract_returns_canonical_long_i64() {
     let mut module = values_module();
-    let left = module.globals.iter().next().expect("left string").0;
-    let right = module.globals.iter().nth(1).expect("right string").0;
+    let left = module.target.globals.iter().next().expect("left string").0;
+    let right = module.target.globals.iter().nth(1).expect("right string").0;
     let function = &mut module.functions[0];
     let out = function.temps.alloc(Temp { ty: LirType::I64 });
     let call = direct_site(

@@ -19,10 +19,10 @@ fn assert_dependency_calls(provider: scoop_identity::ConeIdentity) {
     let mut module = values_module();
     let managed = dependency_external(provider, "managedDependency", scoop_lir::GcEffect::Managed);
     let managed_symbol = managed.expected_symbol().symbol().to_string();
-    let managed = module.meta.external_callables.alloc(managed);
+    let managed = module.target.meta.external_callables.alloc(managed);
     let no_gc = dependency_external(provider, "noGcDependency", scoop_lir::GcEffect::NoGc);
     let no_gc_symbol = no_gc.expected_symbol().symbol().to_string();
-    let no_gc = module.meta.external_callables.alloc(no_gc);
+    let no_gc = module.target.meta.external_callables.alloc(no_gc);
 
     let function = &mut module.functions[0];
     let managed_call = void_site(

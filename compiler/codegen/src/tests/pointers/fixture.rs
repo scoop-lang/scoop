@@ -21,17 +21,19 @@ fn module_with_function(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("pointerStorage"),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body("pointerStorage"),
+            signature,
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature,
         call_targets: CallTargets::default(),
-        safepoints: scoop_lir::SafepointIdentities::default(),
         locals: Arena::new(),
         temps,
         blocks,
         entry,
     }];
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     module
 }
 

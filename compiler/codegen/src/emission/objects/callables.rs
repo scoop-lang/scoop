@@ -56,7 +56,7 @@ pub(super) fn emit_callables<D: Sync, C: Sync, I: Sync>(
                 break;
             };
             let result: CallableResult = (|| {
-                let body = function.callable_body.id();
+                let body = function.execution.callable_body.id();
                 let prepared = prepare_callable_strong_llvm_module(
                     &context,
                     module,

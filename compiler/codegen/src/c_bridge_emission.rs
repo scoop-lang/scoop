@@ -84,7 +84,7 @@ pub fn emit_c_bridge_object_set(
         })?;
     let bytes = crate::generated_c_atom_boundaries::materialize_v1(
         bytes,
-        input.module().meta.target_profile,
+        input.module().target.meta.target_profile,
         sources.plan().units(),
         &symbols,
     )?;

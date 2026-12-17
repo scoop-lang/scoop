@@ -16,7 +16,7 @@ impl ConeDeclarations {
         production: &scoop_lir::ConeProductionSection<D, C, I>,
     ) -> Result<Self, CodegenError> {
         let mut cstrings: BTreeMap<_, Vec<_>> = BTreeMap::new();
-        for (id, global) in module.globals.iter() {
+        for (id, global) in module.target.globals.iter() {
             if let GlobalInit::CString { identity, .. } = &global.init {
                 cstrings.entry(identity.owner()).or_default().push(id);
             }
@@ -40,21 +40,24 @@ pub(super) struct GlobalReferences {
 impl GlobalReferences {
     pub fn all(module: &Module) -> Self {
         Self {
-            globals: module.globals.iter().map(|(id, _)| id).collect(),
+            globals: module.target.globals.iter().map(|(id, _)| id).collect(),
             local_descriptors: module
+                .target
                 .meta
                 .type_descriptors
                 .iter()
                 .map(|(id, _)| id)
                 .collect(),
             external_descriptors: module
+                .target
                 .meta
                 .external_type_descriptors
                 .iter()
                 .map(|(id, _)| id)
                 .collect(),
-            arrays: module.meta.arrays.iter().map(|(id, _)| id).collect(),
+            arrays: module.target.meta.arrays.iter().map(|(id, _)| id).collect(),
             initialization_units: module
+                .target
                 .initialization_units
                 .iter()
                 .map(|(id, _)| id)
@@ -66,7 +69,7 @@ impl GlobalReferences {
         let mut references = Self::default();
         // Callable-owned constants remain definitions even when ordinary
         // optimization later removes the instruction that uses them.
-        if let Some(cstrings) = cone.cstrings.get(&function.callable_body.id()) {
+        if let Some(cstrings) = cone.cstrings.get(&function.execution.callable_body.id()) {
             references.globals.extend(cstrings);
         }
         for (_, block) in function.blocks.iter() {
@@ -81,7 +84,7 @@ impl GlobalReferences {
             });
         }
         for id in references.arrays.clone() {
-            references.descriptor(module.meta.arrays[id].type_descriptor);
+            references.descriptor(module.target.meta.arrays[id].type_descriptor);
         }
         references
     }

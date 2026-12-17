@@ -47,6 +47,7 @@ pub(super) fn static_storage_plan() -> StrongStaticStorageRegistrationPlanSetV1 
         .map(|semantic| StorageArtifacts::new(semantic.storage(), semantic.initial_state()))
         .collect::<Vec<_>>();
     let immortal = module
+        .target
         .globals
         .iter()
         .find_map(|(_, global)| match &global.init {
@@ -74,6 +75,7 @@ pub(super) fn static_storage_plan() -> StrongStaticStorageRegistrationPlanSetV1 
     canonical
         .set_static_storages(
             module
+                .target
                 .globals
                 .iter()
                 .filter_map(|(_, global)| match &global.init {
@@ -97,6 +99,7 @@ pub(super) fn static_storage_plan() -> StrongStaticStorageRegistrationPlanSetV1 
     canonical
         .set_layouts(
             module
+                .target
                 .globals
                 .iter()
                 .filter_map(|(_, global)| match &global.init {
@@ -117,6 +120,7 @@ pub(super) fn static_storage_plan() -> StrongStaticStorageRegistrationPlanSetV1 
     canonical
         .set_scans(
             module
+                .target
                 .globals
                 .iter()
                 .filter_map(|(_, global)| match &global.init {
@@ -358,39 +362,41 @@ fn semantic_module() -> Module {
     let mut local_functions = LocalFunctionIdentities::default();
     let entry = LocalFunctionRef::Managed(local_functions.alloc_managed());
     Module {
-        release_hooks: Default::default(),
-        cone: ConeIdentity::SINGLE_FILE,
-        globals,
-        initialization_units: Arena::new(),
-        structs: StructDefs::default(),
-        enums: EnumDefs::default(),
-        functions: Vec::new(),
-        extern_functions: ExternFunctions::default(),
-        native_globals: Arena::new(),
-        native_global_bridges: NativeGlobalBridges::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        output: scoop_lir::LirOutput::Executable { entry },
-        meta: LirMeta {
-            receiver_map: None,
-            profile_bodies: Vec::new(),
-            machine_profile: None,
-            debug_types: Default::default(),
-            debug_globals: Default::default(),
-            exact_types: Vec::new(),
-            target_profile: scoop_target_data::DARWIN_AARCH64,
-            canonical_c_abi: CanonicalCAbiMetadata::default(),
-            native_externals: NativeExternalMetadata::default(),
-            well_known_type_descriptors: WellKnownTypeDescriptors {
-                string: TypeDescriptorRef::External(string_descriptor),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals,
+            initialization_units: Arena::new(),
+            structs: StructDefs::default(),
+            enums: EnumDefs::default(),
+            extern_functions: ExternFunctions::default(),
+            native_globals: Arena::new(),
+            native_global_bridges: NativeGlobalBridges::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: scoop_lir::LirOutput::Executable { entry },
+            meta: LirMeta {
+                receiver_map: None,
+                profile_bodies: Vec::new(),
+                machine_profile: None,
+                debug_types: Default::default(),
+                debug_globals: Default::default(),
+                exact_types: Vec::new(),
+                target_profile: scoop_target_data::DARWIN_AARCH64,
+                canonical_c_abi: CanonicalCAbiMetadata::default(),
+                native_externals: NativeExternalMetadata::default(),
+                well_known_type_descriptors: WellKnownTypeDescriptors {
+                    string: TypeDescriptorRef::External(string_descriptor),
+                },
+                arrays: Arena::new(),
+                layouts,
+                type_descriptors: Arena::new(),
+                external_type_descriptors,
+                external_callables: Arena::new(),
             },
-            arrays: Arena::new(),
-            layouts,
-            type_descriptors: Arena::new(),
-            external_type_descriptors,
-            external_callables: Arena::new(),
         },
+        cone: ConeIdentity::SINGLE_FILE,
+        functions: Vec::new(),
     }
 }
 

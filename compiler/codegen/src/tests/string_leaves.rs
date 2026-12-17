@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn string_reads_keep_as1_and_do_not_enter_native() {
     let mut module = values_module();
-    let text = module.globals.iter().next().unwrap().0;
+    let text = module.target.globals.iter().next().unwrap().0;
     let function = &mut module.functions[0];
     for (operation, ty, indexed) in [
         (

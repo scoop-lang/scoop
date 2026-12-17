@@ -22,7 +22,7 @@ impl<'a> MachineValues<'a> {
                 if let Some(value) = self.structs.get(id) {
                     return *value;
                 }
-                let value = match &self.module.structs[*id].representation {
+                let value = match &self.module.target.structs[*id].representation {
                     lir::StructRepresentation::Scoop { fields, .. } => {
                         fields.iter().all(|field| self.gc_free(&field.ty))
                     }
@@ -32,7 +32,7 @@ impl<'a> MachineValues<'a> {
                 self.structs.insert(*id, value);
                 value
             }
-            T::Enum(id) => self.module.enums[*id].scan == lir::RefScan::None,
+            T::Enum(id) => self.module.target.enums[*id].scan == lir::RefScan::None,
             T::Void
             | T::I1
             | T::I8

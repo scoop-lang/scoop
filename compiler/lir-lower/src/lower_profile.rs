@@ -24,7 +24,7 @@ fn canonicalize(
     module: &mut lir::Module,
     diagnostics: &impl ExactTypeDiagnosticGraph,
 ) -> Result<(), LirLoweringError> {
-    for (_, descriptor) in module.meta.type_descriptors.iter_mut() {
+    for (_, descriptor) in module.target.meta.type_descriptors.iter_mut() {
         descriptor.diagnostic_name = CanonicalExactTypeDiagnosticName::from_validated_graph(
             descriptor.identity.exact_type(),
             diagnostics,

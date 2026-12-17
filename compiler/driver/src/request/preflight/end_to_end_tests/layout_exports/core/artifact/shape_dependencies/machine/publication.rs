@@ -67,7 +67,7 @@ pub(super) fn check<'a, 'p>(
     let production = registration;
     assert_eq!(
         production.type_registrations().registrations().len(),
-        output.module().meta.type_descriptors.len()
+        output.module().target.meta.type_descriptors.len()
     );
     assert_eq!(
         production.callable_registrations().registrations().len(),

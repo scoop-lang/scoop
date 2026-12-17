@@ -4,13 +4,14 @@ use super::*;
 fn zst_arrays_keep_count_checks_without_payload_access() {
     let mut module = arrays::arrays_module();
     let overflow_message = module
+        .target
         .globals
         .iter()
         .find_map(|(id, global)| matches!(global.init, GlobalInit::CString { .. }).then_some(id))
         .expect("the array callable owns its overflow message");
     let zst = LirType::Aggregate(vec![]);
     let source = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "MutableArray<Empty>",
         scoop_lir::ArrayKind::Mutable,
         zst.clone(),
@@ -19,7 +20,7 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
         RefScan::None,
     );
     let target = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "Array<Empty>",
         scoop_lir::ArrayKind::Immutable,
         zst.clone(),
@@ -97,10 +98,12 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("scoop_main"),
-        safepoints: test_safepoints("scoop_main", &blocks, entry),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body("scoop_main"),
+            signature: plain_scoop_signature(vec![], LirType::Void),
+            safepoints: test_safepoints("scoop_main", &blocks, entry),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![], LirType::Void),
         call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,

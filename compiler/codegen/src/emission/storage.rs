@@ -30,8 +30,8 @@ impl<'ctx> StorageEmitter<'_, 'ctx> {
         };
         let logical_ty = basic_ty(
             self.context,
-            &self.module.structs,
-            &self.module.enums,
+            &self.module.target.structs,
+            &self.module.target.enums,
             self.managed_address_space,
             ty,
         )?;
@@ -66,8 +66,8 @@ impl<'ctx> StorageEmitter<'_, 'ctx> {
                     ..
                 } => llvm_constant(
                     self.context,
-                    &self.module.structs,
-                    &self.module.enums,
+                    &self.module.target.structs,
+                    &self.module.target.enums,
                     self.globals,
                     self.managed_address_space,
                     self.target_data,
@@ -119,7 +119,7 @@ impl<'ctx> StorageEmitter<'_, 'ctx> {
                     definition,
                     global.symbol(),
                     size.max(1),
-                    self.module.meta.target_profile,
+                    self.module.target.meta.target_profile,
                 )?;
             } else {
                 atom_boundaries::emit_global_atom_boundaries_v1(

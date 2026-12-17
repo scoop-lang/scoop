@@ -10,10 +10,10 @@ fn field(object: u32, offset: u64) -> Instruction {
 
 fn fixture(instructions: Vec<Instruction>) -> Module {
     let mut module = values_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     module.functions.truncate(1);
     let function = &mut module.functions[0];
-    function.signature = plain_scoop_signature(vec![MANAGED_PTR; 3], LirType::Void);
+    function.execution.signature = plain_scoop_signature(vec![MANAGED_PTR; 3], LirType::Void);
     function.call_targets = CallTargets::default();
     function.locals = Arena::default();
     function.temps = Arena::default();

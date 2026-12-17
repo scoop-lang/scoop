@@ -1,6 +1,6 @@
 # 共享 LIR 与 wasm32 GC 目标设计
 
-2026-12-18 设计提案，尚未实施。配套阅读 [LIR 与模块重构](LIR-REFACTOR.md)和[分阶段实施计划](IMPLEMENTATION-PLAN.md)。当前已交付的行为以[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)和[编译器与产物规范](../specs/SCOOP-IMPL-SPEC.md)为准。实施时按计划先修订受影响的条款，再提交对应实现。
+2026-12-18 设计，实施进度见分阶段计划。配套阅读 [LIR 与模块重构](LIR-REFACTOR.md)和[分阶段实施计划](IMPLEMENTATION-PLAN.md)。当前已交付的行为以[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)和[编译器与产物规范](../specs/SCOOP-IMPL-SPEC.md)为准。实施时按计划先修订受影响的条款，再提交对应实现。
 
 ## 1. 要交付什么
 

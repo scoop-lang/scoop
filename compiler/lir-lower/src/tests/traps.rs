@@ -133,6 +133,7 @@ fn trap_terminators_branch_to_a_shared_trap_block() {
     let module = lower(b.finish(main));
 
     let trap_global = module
+        .target
         .globals
         .iter()
         .find_map(|(_, global)| match &global.init {
@@ -142,7 +143,7 @@ fn trap_terminators_branch_to_a_shared_trap_block() {
         .expect("the trap body owns one C string support atom");
     assert_eq!(
         trap_global.1.owner(),
-        module.functions[0].callable_body.id()
+        module.functions[0].execution.callable_body.id()
     );
     assert_eq!(
         trap_global.1.path().segments(),

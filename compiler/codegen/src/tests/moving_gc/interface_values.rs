@@ -11,11 +11,11 @@ const TARGETS: [TargetProfileId; 3] = [
 
 fn fixture() -> (Module, [LocalId; 4], TempId) {
     let mut module = values_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     module.functions.truncate(1);
     let function = &mut module.functions[0];
     function.gc_effect = GcEffect::Managed;
-    function.signature = plain_scoop_signature(
+    function.execution.signature = plain_scoop_signature(
         vec![MANAGED_PTR, METADATA_PTR, MANAGED_PTR, METADATA_PTR],
         LirType::Interface,
     );
@@ -63,7 +63,7 @@ fn check(
     reloads: usize,
     returned_parameter: Option<u32>,
 ) {
-    module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+    module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
     refresh_module_safepoints(&mut module);
     let profile =
         ValidatedBackendProfile::for_selection(scoop_target_data::selection(target).unwrap())
@@ -81,10 +81,13 @@ fn check(
     );
     let expected = statepoint::expectations(&module).unwrap();
     let plan = statepoint::rewrite(&llvm, &machine, &expected, profile).unwrap();
-    for site in module.functions[0].safepoints.iter() {
+    for site in module.functions[0].execution.safepoints.iter() {
         assert_eq!(plan.root_count(site.runtime_id().get()), Some(1));
     }
-    assert_eq!(plan.site_count(), module.functions[0].safepoints.len());
+    assert_eq!(
+        plan.site_count(),
+        module.functions[0].execution.safepoints.len()
+    );
     llvm.run_passes(
         "function(verify<safepoint-ir>),verify",
         &machine,
@@ -162,7 +165,7 @@ fn overwriting_the_source_keeps_both_parts_of_earlier_interface_copies() {
             block.terminator = Terminator::Return {
                 value: Some(Value::Temp(result)),
             };
-            function.signature = plain_scoop_signature(
+            function.execution.signature = plain_scoop_signature(
                 vec![MANAGED_PTR, METADATA_PTR, MANAGED_PTR, METADATA_PTR],
                 ty,
             );

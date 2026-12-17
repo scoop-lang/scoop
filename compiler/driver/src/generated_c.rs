@@ -11,7 +11,7 @@ pub(crate) fn emit_c_bridge_object_set(
     invocation: &ValidatedCBridgeToolchainInvocation,
 ) -> Result<EmittedGeneratedCBridgeObjectSetV1, CodegenError> {
     invocation
-        .validate_target(input.module().meta.target_profile)
+        .validate_target(input.module().target.meta.target_profile)
         .map_err(|error| {
             CodegenError::internal_cause(
                 format!("invalid generated-C toolchain projection: {error}"),

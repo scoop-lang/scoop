@@ -24,7 +24,7 @@ pub(super) fn check(
             mir::StrongBoxedShapeSupportRoot::ReferenceNominalRequiresNoBox => None,
         })
         .collect::<std::collections::BTreeSet<_>>();
-    for (_, descriptor) in input.lir.module().meta.type_descriptors.iter() {
+    for (_, descriptor) in input.lir.module().target.meta.type_descriptors.iter() {
         let exact = descriptor.identity.exact_type();
         let local = input
             .mir

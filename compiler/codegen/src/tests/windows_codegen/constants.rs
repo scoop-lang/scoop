@@ -44,15 +44,17 @@ pub(super) fn floating_function(name: &str, odr: bool) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: if odr {
-            odr_callable_body(name)
-        } else {
-            callable_body(name)
+        execution: scoop_lir::NativeExecution {
+            callable_body: if odr {
+                odr_callable_body(name)
+            } else {
+                callable_body(name)
+            },
+            signature: plain_scoop_signature(vec![LirType::F64], LirType::F64),
+            safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(vec![LirType::F64], LirType::F64),
         call_targets: CallTargets::default(),
-        safepoints: scoop_lir::SafepointIdentities::default(),
         locals: Arena::new(),
         temps,
         blocks,
@@ -70,9 +72,9 @@ fn windows_constant_pools_follow_callable_selection_and_preserve_alignment() {
         scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_ID,
     ] {
         let mut module = values_module();
-        module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
-        module.output = scoop_lir::LirOutput::Library;
-        module.globals = Arena::new();
+        module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+        module.target.output = scoop_lir::LirOutput::Library;
+        module.target.globals = Arena::new();
         module.functions = vec![
             floating_function("coffFloatStrong", false),
             floating_function("coffFloatOdr", true),
@@ -109,7 +111,7 @@ fn windows_constant_pools_follow_callable_selection_and_preserve_alignment() {
             let bytes = member.bytes.clone();
             let file = object::File::parse(bytes.as_slice()).unwrap();
             scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
-                input.module().meta.target_profile,
+                input.module().target.meta.target_profile,
                 &bytes,
             )
             .unwrap();

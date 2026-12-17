@@ -13,26 +13,17 @@ pub struct Temp {
 }
 
 #[derive(Debug)]
-pub struct Function {
+pub struct Function<E = NativeExecution> {
     pub debug_origin: scoop_source::DebugOrigin,
     pub debug_name: String,
     pub debug_variables: Vec<DebugBinding>,
     pub debug_signature: DebugSignature,
-    /// Persistent identity and canonical runtime key of this emitted Scoop
-    /// machine body. Native/runtime declarations use their own typed targets
-    /// and never fabricate a callable-body identity.
-    pub callable_body: CallableBodyIdentity,
-    /// Whether codegen must attach the GC strategy. Polls are explicit LIR
-    /// instructions with their own typed root plans.
+    /// Source call effect, independent of the target's collector.
     pub gc_effect: GcEffect,
-    /// The sole logical and physical Scoop ABI signature for this definition.
-    /// Arguments remain addressable by logical source index (`Value::Param`).
-    pub signature: ScoopAbiSignature,
+    pub execution: E,
     /// Function-local call entities. Targets may contain local SSA operands
     /// (for dispatch tables), so their ids are scoped to this function.
     pub call_targets: CallTargets,
-    /// Complete identity relation for every safepoint reference in `blocks`.
-    pub safepoints: SafepointIdentities,
     pub locals: Arena<Local>,
     pub temps: Arena<Temp>,
     pub blocks: Arena<BasicBlock>,
@@ -40,7 +31,20 @@ pub struct Function {
     pub entry: BlockId,
 }
 
-impl Function {
+#[derive(Debug)]
+pub struct NativeExecution {
+    /// Persistent identity and canonical runtime key of this emitted Scoop
+    /// machine body. Native/runtime declarations use their own typed targets
+    /// and never fabricate a callable-body identity.
+    pub callable_body: CallableBodyIdentity,
+    /// The sole logical and physical Scoop ABI signature for this definition.
+    /// Arguments remain addressable by logical source index (`Value::Param`).
+    pub signature: ScoopAbiSignature,
+    /// Complete identity relation for every safepoint reference in `blocks`.
+    pub safepoints: SafepointIdentities,
+}
+
+impl<E> Function<E> {
     /// Dominators precede their uses in every reachable block, including invoke continuations.
     pub fn reverse_postorder(&self) -> Vec<BlockId> {
         let mut visited = vec![false; self.blocks.len()];
@@ -61,9 +65,11 @@ impl Function {
         order.reverse();
         order
     }
+}
 
+impl Function {
     pub fn symbol(&self) -> &str {
-        self.callable_body.symbol()
+        self.execution.callable_body.symbol()
     }
 
     /// The type of a value in this function.
@@ -72,7 +78,7 @@ impl Function {
             Value::ContextKeyCell(_) => RAW_PTR,
             Value::Local(id) => self.locals[id].ty().clone(),
             Value::Temp(id) => self.temps[id].ty.clone(),
-            Value::Param(index) => self.signature.arguments()[index as usize]
+            Value::Param(index) => self.execution.signature.arguments()[index as usize]
                 .logical_storage_type()
                 .clone(),
             Value::IntegerConst(value) => value.scalar_type(),

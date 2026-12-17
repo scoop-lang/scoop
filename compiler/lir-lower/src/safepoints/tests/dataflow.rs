@@ -70,25 +70,27 @@ fn variant_primitives_track_their_operand_use_and_temp_definition() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body(),
+            signature: lir::ScoopAbiSignature::new(
+                vec![lir::AbiArgument::Indirect(
+                    lir::NativeValue::new(
+                        lir::LirType::Enum(enum_id),
+                        lir::NonZeroLayout::new(16, 8).expect("test enum has a valid layout"),
+                        lir::RefScan::References(vec![8]),
+                    )
+                    .expect("test enum is a non-void ABI value"),
+                    lir::IndirectPassing::ByValue {
+                        alignment: std::num::NonZeroU64::new(8).unwrap(),
+                    },
+                )],
+                lir::AbiReturn::UnitVoid,
+                lir::CallingConvention::Cdecl,
+            ),
+            safepoints: lir::SafepointIdentities::default(),
+        },
         gc_effect: lir::GcEffect::Managed,
-        signature: lir::ScoopAbiSignature::new(
-            vec![lir::AbiArgument::Indirect(
-                lir::NativeValue::new(
-                    lir::LirType::Enum(enum_id),
-                    lir::NonZeroLayout::new(16, 8).expect("test enum has a valid layout"),
-                    lir::RefScan::References(vec![8]),
-                )
-                .expect("test enum is a non-void ABI value"),
-                lir::IndirectPassing::ByValue {
-                    alignment: std::num::NonZeroU64::new(8).unwrap(),
-                },
-            )],
-            lir::AbiReturn::UnitVoid,
-            lir::CallingConvention::Cdecl,
-        ),
         call_targets: lir::CallTargets::default(),
-        safepoints: lir::SafepointIdentities::default(),
         locals: Arena::default(),
         temps,
         blocks,

@@ -43,7 +43,7 @@ fn typed_intrinsic_string_supplies_the_only_descriptor_definition() {
 fn low_level_codegen_does_not_emit_legacy_image_tables() {
     let mut module = values_module();
     let storage_identity = static_storage_identity("managedGlobal");
-    module.globals.alloc(Global {
+    module.target.globals.alloc(Global {
         address_kind: PointerKind::Raw,
         scan: RefScan::References(vec![0]),
         init: GlobalInit::Storage {
@@ -78,7 +78,8 @@ fn empty_module_does_not_emit_legacy_image_sentinels() {
 #[test]
 fn typed_local_call_signature_cannot_be_replaced_by_a_callsite_guess() {
     let mut module = exceptions_module();
-    module.functions[1].signature = plain_scoop_signature(vec![LirType::I64], LirType::I64);
+    module.functions[1].execution.signature =
+        plain_scoop_signature(vec![LirType::I64], LirType::I64);
     let machine = host_target_machine().expect("target machine");
     let context = Context::create();
     let error = emit_llvm_module(&context, &module, &machine, host_profile())
@@ -174,10 +175,12 @@ fn native_calls_publish_roots_transition_and_reload() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
         call_targets: safe_targets,
         locals: Arena::default(),
         temps: Arena::default(),
@@ -238,10 +241,12 @@ fn native_calls_publish_roots_transition_and_reload() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
         call_targets: borrowed_targets,
         locals: borrowed_locals,
         temps: borrowed_temps,
@@ -250,23 +255,25 @@ fn native_calls_publish_roots_transition_and_reload() {
     };
 
     let mut module = Module {
-        release_hooks: Default::default(),
-        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions,
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
-        functions: vec![safe, borrowed_function],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions,
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta: string_metadata(),
         },
-        meta: string_metadata(),
+        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
+        functions: vec![safe, borrowed_function],
     };
     install_test_native_function_contract(&mut module, 1);
     refresh_module_safepoints(&mut module);
@@ -348,37 +355,41 @@ fn continuation_state_atomics_keep_their_llvm_orderings() {
         },
     });
     let mut module = Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta: string_metadata(),
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: vec![Function {
             debug_name: Default::default(),
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body: callable_body_at(file!(), line!()),
-            safepoints: scoop_lir::SafepointIdentities::default(),
+            execution: scoop_lir::NativeExecution {
+                callable_body: callable_body_at(file!(), line!()),
+                signature: plain_scoop_signature(vec![MANAGED_PTR], state_ty),
+                safepoints: scoop_lir::SafepointIdentities::default(),
+            },
             gc_effect: GcEffect::Managed,
-            signature: plain_scoop_signature(vec![MANAGED_PTR], state_ty),
             call_targets: CallTargets::default(),
             locals: Arena::default(),
             temps,
             blocks,
             entry,
         }],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
-        },
-        meta: string_metadata(),
     };
 
     let ir = ir_of(&module);

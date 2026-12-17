@@ -23,11 +23,13 @@ fn empty_leaf(name: &str) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(name),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body(name),
+            signature: plain_scoop_signature(Vec::new(), empty),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(Vec::new(), empty),
         call_targets: CallTargets::default(),
-        safepoints: scoop_lir::SafepointIdentities::default(),
         locals: Arena::new(),
         temps,
         blocks,
@@ -59,7 +61,7 @@ fn no_gc_calls_with_elided_results_keep_the_planned_compact_unwind_atoms() {
     }
     caller.blocks[caller.entry].instructions.splice(0..0, calls);
     module.functions = vec![leaf, caller];
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
     let emitted = emit_object_set(
         &input,
@@ -113,7 +115,7 @@ fn callable_modules_declare_only_their_targets_and_function_addresses() {
     module.functions = (0..12)
         .map(|index| empty_leaf(&format!("selected{index}")))
         .collect();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let caller = &mut module.functions[0];
     for index in [0, 1, 1] {
         let result = caller.temps.alloc(Temp {
@@ -145,7 +147,12 @@ fn callable_modules_declare_only_their_targets_and_function_addresses() {
     let symbols = module
         .functions
         .iter()
-        .map(|function| (function.callable_body.id(), function.symbol().to_string()))
+        .map(|function| {
+            (
+                function.execution.callable_body.id(),
+                function.symbol().to_string(),
+            )
+        })
         .collect::<Vec<_>>();
     let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
     let rendered = render_llvm_ir_members(

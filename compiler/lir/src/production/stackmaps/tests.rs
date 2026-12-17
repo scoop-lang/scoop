@@ -227,23 +227,26 @@ fn poll_function(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: body,
+        execution: crate::NativeExecution {
+            callable_body: body,
+            signature: ScoopAbiSignature::new(
+                vec![crate::AbiArgument::Direct(
+                    crate::NativeValue::new(
+                        crate::LirType::Aggregate(vec![crate::MANAGED_PTR; 2]),
+                        crate::NonZeroLayout::new(16, 8).unwrap(),
+                        crate::RefScan::References(vec![0, 8]),
+                    )
+                    .unwrap()
+                    .into(),
+                )],
+                AbiReturn::UnitVoid,
+                CallingConvention::Cdecl,
+            ),
+            safepoints,
+        },
         gc_effect: effect,
-        signature: ScoopAbiSignature::new(
-            vec![crate::AbiArgument::Direct(
-                crate::NativeValue::new(
-                    crate::LirType::Aggregate(vec![crate::MANAGED_PTR; 2]),
-                    crate::NonZeroLayout::new(16, 8).unwrap(),
-                    crate::RefScan::References(vec![0, 8]),
-                )
-                .unwrap()
-                .into(),
-            )],
-            AbiReturn::UnitVoid,
-            CallingConvention::Cdecl,
-        ),
         call_targets,
-        safepoints,
+
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
@@ -268,15 +271,17 @@ fn function_with_unused_identity(name: &str) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body,
+        execution: crate::NativeExecution {
+            callable_body,
+            signature: ScoopAbiSignature::new(
+                Vec::new(),
+                AbiReturn::UnitVoid,
+                CallingConvention::Cdecl,
+            ),
+            safepoints: SafepointIdentities::checked(vec![(reference, identity)]).unwrap(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: ScoopAbiSignature::new(
-            Vec::new(),
-            AbiReturn::UnitVoid,
-            CallingConvention::Cdecl,
-        ),
         call_targets: CallTargets::default(),
-        safepoints: SafepointIdentities::checked(vec![(reference, identity)]).unwrap(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

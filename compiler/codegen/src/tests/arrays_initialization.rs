@@ -15,7 +15,7 @@ fn reference_arrays() -> Vec<Module> {
         unreachable!()
     };
     let element = LirType::Aggregate(vec![MANAGED_PTR, LirType::I64]);
-    function.signature = plain_scoop_signature(vec![element.clone()], MANAGED_PTR);
+    function.execution.signature = plain_scoop_signature(vec![element.clone()], MANAGED_PTR);
     function.blocks[function.entry].instructions = vec![Instruction::ArrayAlloc {
         out,
         array_type,
@@ -29,6 +29,7 @@ fn reference_arrays() -> Vec<Module> {
     .into();
     let mut assembly = arrays_clone::reference_clone_module();
     let overflow_message = assembly
+        .target
         .globals
         .iter()
         .find_map(|(id, global)| matches!(global.init, GlobalInit::CString { .. }).then_some(id))
@@ -43,7 +44,8 @@ fn reference_arrays() -> Vec<Module> {
     else {
         unreachable!()
     };
-    function.signature = plain_scoop_signature(vec![MANAGED_PTR, element.clone()], MANAGED_PTR);
+    function.execution.signature =
+        plain_scoop_signature(vec![MANAGED_PTR, element.clone()], MANAGED_PTR);
     function.blocks[function.entry].instructions = vec![Instruction::ArrayAssembly {
         out,
         array_type: source_type,

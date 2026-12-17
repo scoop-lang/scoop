@@ -116,7 +116,7 @@ fn struct_values_keep_named_lir_identity() {
         function.locals[slot].ty(),
         &lir::LirType::Struct(struct_def_id(point))
     );
-    let ty = &module.meta.debug_types[&binding.ty];
+    let ty = &module.target.meta.debug_types[&binding.ty];
     assert_eq!((ty.size, ty.align), (layout.size, layout.align));
     let lir::DebugTypeKind::Record(fields) = &ty.kind else {
         panic!("the source struct describes its physical fields");
@@ -270,11 +270,11 @@ fn compiler_pointer_declaration_shells_keep_target_layout_and_closed_shape() {
         },
     };
     assert_eq!(
-        module.structs[struct_def_id(data_shell)].representation,
+        module.target.structs[struct_def_id(data_shell)].representation,
         lir::StructRepresentation::Intrinsic(data_representation.clone())
     );
     assert_eq!(
-        module.structs[struct_def_id(code_shell)].representation,
+        module.target.structs[struct_def_id(code_shell)].representation,
         lir::StructRepresentation::Intrinsic(code_representation.clone())
     );
 
@@ -431,7 +431,7 @@ fn compiler_pointer_element_offsets_keep_their_domain_and_dedicated_stride() {
     assert_eq!(element_size.get(), 4);
     assert!(!subtract);
     assert_eq!(
-        function.value_ty(&module.globals, *element_offset),
+        function.value_ty(&module.target.globals, *element_offset),
         lir::LirType::MachineScalar(lir::MachineScalarKind::PointerElementOffset)
     );
     let dump = lir::dump(&module);

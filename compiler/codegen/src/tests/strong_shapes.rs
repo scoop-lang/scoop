@@ -9,7 +9,7 @@ use super::*;
 fn reference_array_scan_children_belong_to_their_primary_atom() {
     let mut module = super::objects::classes_module();
     array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "Array<Reference>",
         scoop_lir::ArrayKind::Immutable,
         MANAGED_PTR,
@@ -40,6 +40,7 @@ fn emits_every_canonical_global_shape_atom_and_boundary() {
     let descriptor_type =
         runtime_metadata_v1::RuntimeMetadataV1Types::new(&context).type_descriptor();
     let type_globals = module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -51,6 +52,7 @@ fn emits_every_canonical_global_shape_atom_and_boundary() {
         })
         .collect::<BTreeMap<_, _>>();
     let external_type_globals = module
+        .target
         .meta
         .external_type_descriptors
         .iter()
@@ -142,7 +144,7 @@ fn emits_every_canonical_global_shape_atom_and_boundary() {
 fn rejects_array_descriptor_without_its_exact_element_scan_definition() {
     let mut module = values_module();
     let array = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "ArrayRefShape",
         scoop_lir::ArrayKind::Immutable,
         MANAGED_PTR,
@@ -150,8 +152,8 @@ fn rejects_array_descriptor_without_its_exact_element_scan_definition() {
         8,
         RefScan::References(vec![0]),
     );
-    module.meta.arrays[array].layout = scoop_lir::ArrayLayoutV1::new(
-        module.meta.target_profile,
+    module.target.meta.arrays[array].layout = scoop_lir::ArrayLayoutV1::new(
+        module.target.meta.target_profile,
         scoop_lir::ArrayElementStorageV1::inline(8, 8, RefScan::None).unwrap(),
     )
     .unwrap();

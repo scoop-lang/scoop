@@ -119,45 +119,49 @@ fn closure_abi_module() -> Module {
     });
 
     let mut module = Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta: string_metadata(),
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: vec![Function {
             debug_name: Default::default(),
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body: callable_body_at(file!(), line!()),
-            safepoints: scoop_lir::SafepointIdentities::default(),
+            execution: scoop_lir::NativeExecution {
+                callable_body: callable_body_at(file!(), line!()),
+                signature: plain_scoop_signature(
+                    vec![
+                        MANAGED_PTR,
+                        LirType::I64,
+                        MANAGED_PTR,
+                        aggregate_argument_ty,
+                    ],
+                    LirType::Void,
+                ),
+                safepoints: scoop_lir::SafepointIdentities::default(),
+            },
             gc_effect: GcEffect::Managed,
-            signature: plain_scoop_signature(
-                vec![
-                    MANAGED_PTR,
-                    LirType::I64,
-                    MANAGED_PTR,
-                    aggregate_argument_ty,
-                ],
-                LirType::Void,
-            ),
             call_targets,
             locals,
             temps: Arena::default(),
             blocks,
             entry,
         }],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
-        },
-        meta: string_metadata(),
     };
     refresh_module_safepoints(&mut module);
     module
@@ -279,10 +283,12 @@ fn elided_zst_calls_keep_logical_values_without_physical_abi_slots() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![zst.clone()], zst.clone()),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(vec![zst.clone()], zst.clone()),
         call_targets: CallTargets::default(),
         locals: callee_locals,
         temps: callee_temps,
@@ -323,10 +329,12 @@ fn elided_zst_calls_keep_logical_values_without_physical_abi_slots() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(Vec::new(), LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(Vec::new(), LirType::Void),
         call_targets,
         locals: Arena::default(),
         temps: caller_temps,
@@ -339,23 +347,25 @@ fn elided_zst_calls_keep_logical_values_without_physical_abi_slots() {
         "an elided ZST call still defines its logical result temporary"
     );
     let module = Module {
-        release_hooks: Default::default(),
-        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
-        functions: vec![callee, caller],
-        output: scoop_lir::LirOutput::Executable {
-            entry: no_gc_function_ref(1),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: no_gc_function_ref(1),
+            },
+            meta: string_metadata(),
         },
-        meta: string_metadata(),
+        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
+        functions: vec![callee, caller],
     };
 
     let ir = ir_of(&module);

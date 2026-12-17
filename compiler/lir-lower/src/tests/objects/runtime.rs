@@ -65,6 +65,7 @@ fn box_unbox_and_is_instance_lower_to_runtime_calls() {
     let module = lower(mir_module);
 
     let descriptor_symbols = module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -72,6 +73,7 @@ fn box_unbox_and_is_instance_lower_to_runtime_calls() {
         .collect::<std::collections::BTreeSet<_>>();
     assert!(
         module
+            .target
             .globals
             .iter()
             .all(|(_, global)| !descriptor_symbols.contains(global.symbol())),

@@ -25,7 +25,7 @@ fn mixed_abi_module() -> Module {
     );
     for index in [0, 2] {
         let function = &mut module.functions[index];
-        function.signature = signature.clone();
+        function.execution.signature = signature.clone();
         function.blocks[function.entry].terminator = Terminator::Return {
             value: Some(Value::Param(3)),
         };

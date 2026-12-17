@@ -3,9 +3,14 @@ use super::*;
 #[test]
 fn callable_modules_declare_their_own_data_and_keep_complete_metadata_definitions() {
     let mut module = values_module();
-    module.output = scoop_lir::LirOutput::Library;
-    let ids = module.globals.iter().map(|(id, _)| id).collect::<Vec<_>>();
-    let unused = module.globals.alloc(Global {
+    module.target.output = scoop_lir::LirOutput::Library;
+    let ids = module
+        .target
+        .globals
+        .iter()
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
+    let unused = module.target.globals.alloc(Global {
         address_kind: PointerKind::Managed,
         scan: RefScan::None,
         init: GlobalInit::StringConst {
@@ -13,7 +18,7 @@ fn callable_modules_declare_their_own_data_and_keep_complete_metadata_definition
             value: "unused data remains in the metadata partition".into(),
         },
     });
-    let symbols = [ids[0], ids[1], unused].map(|id| module.globals[id].symbol().to_owned());
+    let symbols = [ids[0], ids[1], unused].map(|id| module.target.globals[id].symbol().to_owned());
     module.functions = ids
         .iter()
         .enumerate()
@@ -32,11 +37,13 @@ fn callable_modules_declare_their_own_data_and_keep_complete_metadata_definition
                 debug_variables: Vec::new(),
                 debug_signature: Default::default(),
                 debug_origin: Default::default(),
-                callable_body: callable_body(&format!("selectData{ordinal}")),
+                execution: scoop_lir::NativeExecution {
+                    callable_body: callable_body(&format!("selectData{ordinal}")),
+                    signature: plain_scoop_signature(Vec::new(), MANAGED_PTR),
+                    safepoints: scoop_lir::SafepointIdentities::default(),
+                },
                 gc_effect: GcEffect::NoGc,
-                signature: plain_scoop_signature(Vec::new(), MANAGED_PTR),
                 call_targets: CallTargets::default(),
-                safepoints: scoop_lir::SafepointIdentities::default(),
                 locals: Arena::default(),
                 temps: Arena::default(),
                 blocks,
@@ -47,9 +54,10 @@ fn callable_modules_declare_their_own_data_and_keep_complete_metadata_definition
     let bodies = module
         .functions
         .iter()
-        .map(|function| function.callable_body.id())
+        .map(|function| function.execution.callable_body.id())
         .collect::<Vec<_>>();
     let descriptors = module
+        .target
         .meta
         .type_descriptors
         .iter()

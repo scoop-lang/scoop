@@ -208,19 +208,21 @@ fn empty_function(callable_body: CallableBodyIdentity) -> Function {
         terminator_origin: scoop_source::DebugOrigin::Generated,
     });
     Function {
-        callable_body,
+        execution: scoop_lir::NativeExecution {
+            callable_body,
+            signature: scoop_lir::ScoopAbiSignature::new(
+                Vec::new(),
+                scoop_lir::AbiReturn::UnitVoid,
+                scoop_lir::CallingConvention::Cdecl,
+            ),
+            safepoints: Default::default(),
+        },
         debug_name: String::new(),
         debug_origin: scoop_source::DebugOrigin::Generated,
         debug_signature: scoop_lir::DebugSignature::Generated,
         debug_variables: Vec::new(),
         gc_effect: GcEffect::Managed,
-        signature: scoop_lir::ScoopAbiSignature::new(
-            Vec::new(),
-            scoop_lir::AbiReturn::UnitVoid,
-            scoop_lir::CallingConvention::Cdecl,
-        ),
         call_targets: CallTargets::default(),
-        safepoints: Default::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

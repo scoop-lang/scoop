@@ -380,59 +380,61 @@ pub(super) fn lower_graph(
     let debug_types = debug::types(&context, module, &structs, &enums, &arrays, &class_layouts)?;
     let module = lir::Module {
         cone: module.cone,
-        globals,
-        initialization_units,
-        structs,
-        enums,
+        target: scoop_lir::NativeModule {
+            globals,
+            initialization_units,
+            structs,
+            enums,
+            release_hooks,
+            extern_functions,
+            native_globals,
+            native_global_bridges,
+            callback_bridges,
+            foreign_callback_families,
+            foreign_callback_bridges,
+            output: match module.output {
+                mir::MirOutput::Library => lir::LirOutput::Library,
+                mir::MirOutput::NativeApp { entry } => lir::LirOutput::NativeApp {
+                    entry: local_function_map[&entry],
+                },
+                mir::MirOutput::Executable { entry, .. } => lir::LirOutput::Executable {
+                    entry: local_function_map[&entry],
+                },
+            },
+            meta: lir::LirMeta {
+                receiver_map: module.meta.profiling.receiver_map.clone(),
+                machine_profile: module.meta.profiling.feedback.as_ref().map(|feedback| {
+                    let profiling = &module.meta.profiling;
+                    lir::MachineProfile {
+                        program: feedback.program.clone(),
+                        entries: feedback.entry_counts(
+                            profiling.plans.iter().map(|p| p.key),
+                            &profiling.inlined_calls,
+                        ),
+                    }
+                }),
+                profile_bodies: if module.meta.profiling.instrumentation
+                    == scoop_profile::Instrumentation::Generate
+                {
+                    module.meta.profiling.plans.clone()
+                } else {
+                    Vec::new()
+                },
+                debug_types,
+                debug_globals,
+                exact_types: materialized_exact_types(input, &external_exact_types),
+                target_profile: context.target_profile(),
+                canonical_c_abi: native_abi.canonical_c_abi,
+                native_externals: native_abi.native_externals,
+                well_known_type_descriptors,
+                arrays,
+                layouts,
+                type_descriptors,
+                external_type_descriptors,
+                external_callables,
+            },
+        },
         functions,
-        release_hooks,
-        extern_functions,
-        native_globals,
-        native_global_bridges,
-        callback_bridges,
-        foreign_callback_families,
-        foreign_callback_bridges,
-        output: match module.output {
-            mir::MirOutput::Library => lir::LirOutput::Library,
-            mir::MirOutput::NativeApp { entry } => lir::LirOutput::NativeApp {
-                entry: local_function_map[&entry],
-            },
-            mir::MirOutput::Executable { entry, .. } => lir::LirOutput::Executable {
-                entry: local_function_map[&entry],
-            },
-        },
-        meta: lir::LirMeta {
-            receiver_map: module.meta.profiling.receiver_map.clone(),
-            machine_profile: module.meta.profiling.feedback.as_ref().map(|feedback| {
-                let profiling = &module.meta.profiling;
-                lir::MachineProfile {
-                    program: feedback.program.clone(),
-                    entries: feedback.entry_counts(
-                        profiling.plans.iter().map(|p| p.key),
-                        &profiling.inlined_calls,
-                    ),
-                }
-            }),
-            profile_bodies: if module.meta.profiling.instrumentation
-                == scoop_profile::Instrumentation::Generate
-            {
-                module.meta.profiling.plans.clone()
-            } else {
-                Vec::new()
-            },
-            debug_types,
-            debug_globals,
-            exact_types: materialized_exact_types(input, &external_exact_types),
-            target_profile: context.target_profile(),
-            canonical_c_abi: native_abi.canonical_c_abi,
-            native_externals: native_abi.native_externals,
-            well_known_type_descriptors,
-            arrays,
-            layouts,
-            type_descriptors,
-            external_type_descriptors,
-            external_callables,
-        },
     };
     safepoints::validate_release_bodies(&module)?;
     Ok(LoweredModule { module })

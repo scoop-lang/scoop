@@ -64,6 +64,7 @@ pub(super) struct StaticStorageArtifacts {
 
 pub(super) fn static_storage_artifacts(module: &Module) -> StaticStorageArtifacts {
     let (identity, layout, initial_state) = module
+        .target
         .globals
         .iter()
         .find_map(|(_, global)| match &global.init {

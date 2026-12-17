@@ -11,7 +11,10 @@ mod constants;
 /// Detached EH or continuation blocks must be removed before assigning
 /// target-specific identities. Remap additional block references only when
 /// the arena has actually changed.
-pub(crate) fn normalize(function: &mut lir::Function, remap: impl FnOnce(&[Option<lir::BlockId>])) {
+pub(crate) fn normalize<E>(
+    function: &mut lir::Function<E>,
+    remap: impl FnOnce(&[Option<lir::BlockId>]),
+) {
     constants::fold_constant_branches(function);
     let mut reachable = vec![false; function.blocks.len()];
     let mut worklist = vec![function.entry];

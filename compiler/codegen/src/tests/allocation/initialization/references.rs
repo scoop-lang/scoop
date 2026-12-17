@@ -13,9 +13,9 @@ fn initialization_covers_complete_reference_and_niche_stores() {
                 24
             };
             let (mut module, out) = fixture(size, RefScan::References(vec![16]));
-            module.output = scoop_lir::LirOutput::Library;
+            module.target.output = scoop_lir::LirOutput::Library;
             let wrapped = variant.map(|variant| {
-                let id = module.enums.alloc(EnumDef {
+                let id = module.target.enums.alloc(EnumDef {
                     exact_type: crate::tests::test_physical_exact(
                         "InitializationOption",
                         scoop_identity::SourceNominalKind::Enum,
@@ -27,10 +27,11 @@ fn initialization_covers_complete_reference_and_niche_stores() {
                     },
                     scan: RefScan::References(vec![0]),
                 });
-                (id, module.enums.variant_ref(id, variant).unwrap())
+                (id, module.target.enums.variant_ref(id, variant).unwrap())
             });
             let function = &mut module.functions[1];
-            function.signature = plain_scoop_signature(vec![kind.storage_type()], LirType::Void);
+            function.execution.signature =
+                plain_scoop_signature(vec![kind.storage_type()], LirType::Void);
             let value = if let Some((id, variant)) = wrapped {
                 let payload = function.temps.alloc(Temp {
                     ty: LirType::Enum(id),
@@ -114,18 +115,19 @@ fn initialization_keeps_unwritten_references_safe_at_a_poll() {
 #[test]
 fn initialization_preserves_tagged_enum_storage() {
     let (mut module, out) = fixture(48, RefScan::References(vec![40]));
-    module.output = scoop_lir::LirOutput::Library;
-    module.enums = crate::tests::enums::enum_module().enums;
+    module.target.output = scoop_lir::LirOutput::Library;
+    module.target.enums = crate::tests::enums::enum_module().target.enums;
     let id = module
+        .target
         .enums
         .iter()
         .find(|(_, def)| matches!(def.repr, EnumRepr::Tagged { .. }))
         .unwrap()
         .0;
     let function = &mut module.functions[1];
-    function.signature = scoop_signature(
-        &module.structs,
-        &module.enums,
+    function.execution.signature = scoop_signature(
+        &module.target.structs,
+        &module.target.enums,
         vec![LirType::Enum(id)],
         LirType::Void,
     );
@@ -143,10 +145,10 @@ fn initialization_preserves_tagged_enum_storage() {
 fn initialization_covers_dense_reference_structs_and_tuples() {
     for named in [false, true] {
         let (mut module, out) = fixture(32, RefScan::References(vec![16]));
-        module.output = scoop_lir::LirOutput::Library;
+        module.target.output = scoop_lir::LirOutput::Library;
         let fields = vec![MANAGED_PTR, LirType::I64];
         let ty = if named {
-            let reference = module.structs.alloc_scoop(
+            let reference = module.target.structs.alloc_scoop(
                 test_exact_type("ReferenceInitializationPair"),
                 "ReferenceInitializationPair".into(),
                 16,
@@ -168,8 +170,12 @@ fn initialization_covers_dense_reference_structs_and_tuples() {
             LirType::Aggregate(fields)
         };
         let function = &mut module.functions[1];
-        function.signature =
-            scoop_signature(&module.structs, &module.enums, vec![ty], LirType::Void);
+        function.execution.signature = scoop_signature(
+            &module.target.structs,
+            &module.target.enums,
+            vec![ty],
+            LirType::Void,
+        );
         function.blocks[function.entry]
             .instructions
             .push(Instruction::HeapStore {

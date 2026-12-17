@@ -45,7 +45,7 @@ impl DefinitionWriter {
             }
         }
         for function in module.callable_bodies() {
-            let body = &function.callable_body;
+            let body = &function.execution.callable_body;
             let root = body.materialization_root();
             if let Some(owner) = body.release_owner() {
                 writer.materialization(&root, R::ReleaseHook, D::ExactType(owner))?;
@@ -61,7 +61,7 @@ impl DefinitionWriter {
             }
             writer.materialization(&root, R::RegistrationRecord, D::CallableBody(body.id()))?;
         }
-        for (_, unit) in module.initialization_units.iter() {
+        for (_, unit) in module.target.initialization_units.iter() {
             if let Some(key) = unit.identity.key().specialization_key() {
                 let group =
                     OdrGroupId::from_key(&key).map_err(LirFoundationBuildError::DefinitionHash)?;

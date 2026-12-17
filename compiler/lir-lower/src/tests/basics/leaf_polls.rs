@@ -75,7 +75,7 @@ fn bounded_leaves_omit_polls_without_changing_their_managed_effect() {
         let module = identity(ty, 0);
         let function = &module.functions[0];
         assert_eq!(function.gc_effect, lir::GcEffect::Managed);
-        assert!(function.safepoints.is_empty());
+        assert!(function.execution.safepoints.is_empty());
         assert!(function.blocks.values().all(|block| {
             block
                 .instructions

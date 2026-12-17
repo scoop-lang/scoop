@@ -308,7 +308,7 @@ pub(super) fn live_set_name(function: &Function, live: &StatepointLiveSet) -> St
 }
 
 pub(super) fn safepoint_name(function: &Function, reference: SafepointSiteRef) -> String {
-    let identity = &function.safepoints[reference];
+    let identity = &function.execution.safepoints[reference];
     let role = match identity.role() {
         SafepointSiteRole::ManagedPoll => "managed-poll",
         SafepointSiteRole::ManagedCall => "managed-call",

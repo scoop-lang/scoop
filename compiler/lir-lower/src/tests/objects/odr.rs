@@ -93,6 +93,7 @@ fn nominal_shape_content_ignores_producer_and_arena_order() {
         }
         let descriptor = output
             .module()
+            .target
             .meta
             .type_descriptors
             .iter()
@@ -118,6 +119,7 @@ fn nominal_shape_fingerprints_include_fields_scans_and_dispatch_order() {
     let mut module = output.into_module();
     let original = shapes(&module, &foundation);
     let layout = module
+        .target
         .meta
         .layouts
         .iter()
@@ -125,22 +127,26 @@ fn nominal_shape_fingerprints_include_fields_scans_and_dispatch_order() {
         .unwrap()
         .0;
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter()
         .find(|(_, descriptor)| descriptor.diagnostic_name == "Box")
         .unwrap()
         .0;
-    module.meta.layouts[layout].name = "diagnostic layout name".into();
+    module.target.meta.layouts[layout].name = "diagnostic layout name".into();
     assert_eq!(original, shapes(&module, &foundation));
 
-    module.meta.layouts[layout].fields.swap(0, 1);
+    module.target.meta.layouts[layout].fields.swap(0, 1);
     let reordered = shapes(&module, &foundation);
     for definition in original.definitions() {
         let current = reordered.get(definition.member()).unwrap();
         if definition.entity()
             == lir::StrongDefinitionEntity::layout(
-                module.meta.layouts[layout].identity.layout_record().id(),
+                module.target.meta.layouts[layout]
+                    .identity
+                    .layout_record()
+                    .id(),
             )
         {
             assert_ne!(definition.abi(), current.abi());
@@ -148,29 +154,29 @@ fn nominal_shape_fingerprints_include_fields_scans_and_dispatch_order() {
             assert_eq!(definition, current);
         }
     }
-    module.meta.layouts[layout].fields.swap(0, 1);
+    module.target.meta.layouts[layout].fields.swap(0, 1);
 
-    module.meta.type_descriptors[descriptor].diagnostic_name = "renamed diagnostic".into();
+    module.target.meta.type_descriptors[descriptor].diagnostic_name = "renamed diagnostic".into();
     let renamed = shapes(&module, &foundation);
     for definition in original.definitions() {
         let current = renamed.get(definition.member()).unwrap();
         assert_eq!(definition.abi(), current.abi());
     }
-    module.meta.type_descriptors[descriptor].diagnostic_name = "Box".into();
+    module.target.meta.type_descriptors[descriptor].diagnostic_name = "Box".into();
 
     let scan = lir::RefScan::References(vec![16]);
     let old_kind = std::mem::replace(
-        &mut module.meta.layouts[layout].kind,
+        &mut module.target.meta.layouts[layout].kind,
         lir::LayoutKind::Plain { scan: scan.clone() },
     );
-    let old_shape = module.meta.type_descriptors[descriptor]
+    let old_shape = module.target.meta.type_descriptors[descriptor]
         .instance_shape
         .clone();
-    module.meta.type_descriptors[descriptor].instance_shape =
+    module.target.meta.type_descriptors[descriptor].instance_shape =
         lir::TypeInstanceShapeV1::fixed_object(
-            module.meta.target_profile,
-            module.meta.layouts[layout].size,
-            module.meta.layouts[layout].align,
+            module.target.meta.target_profile,
+            module.target.meta.layouts[layout].size,
+            module.target.meta.layouts[layout].align,
             scan,
         )
         .unwrap();
@@ -179,15 +185,17 @@ fn nominal_shape_fingerprints_include_fields_scans_and_dispatch_order() {
         definition.role() == OdrMemberRole::ScanProgram
             && definition.abi() != rescanned.get(definition.member()).unwrap().abi()
     }));
-    module.meta.layouts[layout].kind = old_kind;
-    module.meta.type_descriptors[descriptor].instance_shape = old_shape;
+    module.target.meta.layouts[layout].kind = old_kind;
+    module.target.meta.type_descriptors[descriptor].instance_shape = old_shape;
 
-    let slots = module.meta.type_descriptors[descriptor].vtable.slots_mut();
+    let slots = module.target.meta.type_descriptors[descriptor]
+        .vtable
+        .slots_mut();
     slots.extend([0, 1].map(|id| lir::DispatchEntry {
         callable: lir::CallableRef::Local(lir::LocalFunctionId::from_u32(id)),
     }));
     let ordered = shapes(&module, &foundation);
-    module.meta.type_descriptors[descriptor]
+    module.target.meta.type_descriptors[descriptor]
         .vtable
         .slots_mut()
         .reverse();
