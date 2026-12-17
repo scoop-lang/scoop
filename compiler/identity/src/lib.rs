@@ -13,7 +13,7 @@
 //! ```
 
 mod wasm;
-pub use wasm::WasmHostImport;
+pub use wasm::{WASM_ALLOCATION_OVERFLOW, WasmHostImport, WasmHostValue};
 
 mod abi_carrier;
 pub use abi_carrier::{

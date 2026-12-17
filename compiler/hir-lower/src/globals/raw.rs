@@ -58,6 +58,16 @@ impl Lowerer {
             ty
         };
         let checked = self.check_global_annotations(decl);
+        if self.platform == crate::Platform::WasmGc
+            && (checked.storage == Some(true) || checked.extern_.is_some())
+        {
+            self.error(
+                scoop_source::DiagnosticCode::E1209,
+                decl.span,
+                "wasm32 GC does not support thread-local or external global storage".into(),
+            );
+            return None;
+        }
         let storage = if let Some(extern_) = checked.extern_ {
             hir::GlobalStorage::Extern {
                 library: extern_.library,

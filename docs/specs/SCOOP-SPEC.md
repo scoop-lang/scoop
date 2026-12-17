@@ -1386,6 +1386,8 @@ inner 可以使用直接外层 class 的类型参数与实例成员；它自己�
 
 #### 9.1.6 GC-free release block
 
+Wasm GC 目标不提供回收时的同步回调，在声明处拒绝 `release` 块。需要确定性清理时使用显式释放和 `finally`。
+
 普通 final class 可声明至多一个 `release { ... }`，在遗漏显式释放时兜底清理 native resource。
 
 ```scoop
@@ -3501,6 +3503,8 @@ annotation class Safe
 
 ### 13.4 `@Extern` 与 `@CallingConvention`
 
+在 Wasm GC 上，外部调用仅支持[运行时规范 §1](SCOOP-RUNTIME-SPEC.md)列出的同步宿主入口及 core 的分配溢出入口。声明使用 Scoop ABI、空库名、规定的参数与结果类型。非空库名、C ABI、其他外部符号或不匹配的签名在声明处诊断，未使用的声明也适用。
+
 ```
 annotation class Extern(val lib: String = "", val name: String = "", val abi: String = "c", val captureErrno: Boolean = false)
 annotation class CallingConvention(val name: String)
@@ -3594,6 +3598,8 @@ annotation class CLayout(val aligned: Long = 0L, val packed: Long = 0L)
 - 带有此注解的 struct，其每个字段都必须递归具有稳定C表示、且字段的concrete type不能是ZST；因此它不能直接或间接包含任何ref type，也不能以空字段或零尺寸字段依赖C实现扩展。字段类型不依赖type parameter时在声明处检查；generic `@CLayout`字段依赖type parameter时，声明保存逐字段的`C-FFI-safe && NonZst`条件，每个fully concrete application在替换后检查。失败诊断位于该application/concretization点并同时指出原始字段路径；跨Cone导入不得提前接受、删除或重新解释该条件。无字段的`@CLayout`在声明处直接报错。
 
 ### 13.6 `@Global` / `@ThreadLocal`
+
+Wasm GC 仅支持本实例线性内存中的 `@Global`。该目标在声明处拒绝外部全局存储和 `@ThreadLocal`。
 
 ```
 annotation class Global

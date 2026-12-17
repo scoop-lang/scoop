@@ -81,10 +81,15 @@ pub(super) fn assemble(
                         }
                         ValidatedCurrentConeInput::SingleFile { .. } => ReceiverFeedback::Off,
                     };
+                    let mut options = MirOptimizationOptions::release(request.optimizer());
+                    if matches!(machine_dependencies, protocols::Dependencies::Wasm(..)) {
+                        // Only Scoop's native collector requires explicit loop polls.
+                        options.poll_chunking = false;
+                    }
                     MirOptimizationOptions {
                         profile_optimizations: request.profile_optimizations(),
                         receivers,
-                        ..MirOptimizationOptions::release(request.optimizer())
+                        ..options
                     }
                 }
             },

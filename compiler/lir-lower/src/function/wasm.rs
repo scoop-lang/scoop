@@ -584,7 +584,7 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 if !matches!(ext.abi, mir::ExternAbi::Scoop) || !ext.library.is_empty() {
                     return Err(Invalid("native call on WebAssembly GC"));
                 }
-                if ext.native_symbol == "scoop_wasm_allocation_overflow"
+                if ext.native_symbol == scoop_identity::WASM_ALLOCATION_OVERFLOW
                     && call.args.is_empty()
                     && *ty == mir::Type::Unit
                 {

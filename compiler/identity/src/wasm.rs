@@ -36,15 +36,43 @@ impl WasmHostImport {
             Self::TestEvent => "test_event",
         }
     }
-    pub const fn parameter_count(self) -> usize {
+    pub const fn parameters(self) -> &'static [WasmHostValue] {
+        use WasmHostValue::*;
         match self {
-            Self::Write | Self::ArgRead => 3,
-            Self::TestEvent => 2,
-            Self::Exit | Self::Flush | Self::ArgSize => 1,
-            Self::ArgCount => 0,
+            Self::Write | Self::ArgRead => &[Int, Bytes, UInt],
+            Self::TestEvent => &[Bytes, UInt],
+            Self::Exit | Self::Flush | Self::ArgSize => &[Int],
+            Self::ArgCount => &[],
         }
     }
+
+    pub const fn result(self) -> WasmHostValue {
+        use WasmHostValue::*;
+        match self {
+            Self::ArgCount => Int,
+            Self::ArgSize => UInt,
+            Self::Exit => Nothing,
+            Self::Write | Self::Flush | Self::ArgRead | Self::TestEvent => Unit,
+        }
+    }
+
+    pub const fn parameter_count(self) -> usize {
+        self.parameters().len()
+    }
+
     pub const fn returns_i32(self) -> bool {
-        matches!(self, Self::ArgCount | Self::ArgSize)
+        matches!(self.result(), WasmHostValue::Int | WasmHostValue::UInt)
     }
 }
+
+/// The source signature distinguishes values which have the same i32 ABI.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WasmHostValue {
+    Int,
+    UInt,
+    Bytes,
+    Unit,
+    Nothing,
+}
+
+pub const WASM_ALLOCATION_OVERFLOW: &str = "scoop_wasm_allocation_overflow";
