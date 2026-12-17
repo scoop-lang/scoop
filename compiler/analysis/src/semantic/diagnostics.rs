@@ -52,7 +52,7 @@ impl SemanticSession {
                         checked.insert(function);
                     }
                 }
-                analysis.diagnostics()
+                analysis.checked_diagnostics()
             }
             Ok(None) => Vec::new(),
             Err(ProjectAnalysisError::Declarations(DeclarationAnalysisError::Input(errors))) => {

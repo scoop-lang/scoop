@@ -45,6 +45,7 @@ pub struct DeclarationAnalysis {
     pub(crate) body_inputs: std::collections::HashMap<hir::FunctionId, ast::FunctionDecl>,
     pub(crate) body_facts:
         std::collections::HashMap<hir::EditingSourceBodyId, hir::EditingValue<ObservedBody>>,
+    pub(crate) layout_diagnostics: Option<Vec<ast::SourceDiagnostic>>,
     pub(crate) reference_index: Option<hir::EditingReferenceIndex>,
     pub(crate) resolved_import_uses:
         Vec<(hir::SemanticSourceLocation, hir::SemanticSourceLocation)>,
@@ -211,6 +212,26 @@ impl DeclarationAnalysis {
 
     pub fn functions(&self) -> &[hir::EditingFunction] {
         &self.functions
+    }
+
+    /// Resolve target layout constraints over the bodies requested so far. Editing
+    /// keeps incomplete declarations, so never publish inferred requirements back
+    /// into the declaration snapshot used by subsequent body queries.
+    pub fn checked_diagnostics(&mut self) -> Vec<ast::SourceDiagnostic> {
+        let mut diagnostics = self.diagnostics();
+        if self.declarations_ready
+            && self.lowerer.platform == scoop_identity::SourcePlatform::WasmGc
+        {
+            let layouts = self.layout_diagnostics.get_or_insert_with(|| {
+                let mut candidate = self.lowerer.clone();
+                candidate.diagnostics.clear();
+                candidate.validate_gc_free_pointee_requirements();
+                let identities = candidate.diagnostic_source_identities();
+                scoop_source::bind_diagnostics(candidate.diagnostics, &identities)
+            });
+            diagnostics.extend_from_slice(layouts);
+        }
+        diagnostics
     }
 
     pub fn diagnostics(&self) -> Vec<ast::SourceDiagnostic> {

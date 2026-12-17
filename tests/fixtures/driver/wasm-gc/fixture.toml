@@ -1,7 +1,7 @@
 schema = 1
 name = "wasm-gc"
-inputs = ["provider", "second", "app", "layout.scoop", "extern.scoop"]
-tools = ["scoop", "scoopc", "scoop-link"]
+inputs = ["provider", "second", "app", "layout.scoop", "extern.scoop", "lsp_layout.py", "layout.json"]
+tools = ["scoop", "scoopc", "scoop-link", "scoop-lsp", "python"]
 tags = ["wasm", "driver", "link", "cache", "negative"]
 
 [vars]
@@ -115,3 +115,10 @@ stderr = ""
 json = "stderr"
 diagnostics = {file = "layout.json"}
 checks = [{file = "${work}/invalid.wasm", exists = false}]
+
+[[steps]]
+name = "layout-lsp"
+argv = ["${python}", "${fixture}/lsp_layout.py", "${scoop-lsp}", "${work}/app", "${sysroot}"]
+exit = 0
+stdout = ""
+stderr = ""
