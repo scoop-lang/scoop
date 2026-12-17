@@ -22,8 +22,28 @@ private fun sub(x: Int): Int = x - 3
 @Unsafe
 private fun apply(ptr: FunPtr<(Int) -> Int>, x: Int): Int = ptr.invoke(x)
 
+@NoGC
+private fun storeThroughPointer(p: Ptr<Int>) {
+    @Unsafe { p.store(77) }
+}
+
+private fun branchAfterCall(update: FunPtr<(Ptr<Int>) -> Unit>): Int {
+    var word = 5
+    @Unsafe {
+        val address = addressOf(word)
+        update.asGCLeaf().invoke(address)
+    }
+    return if (word == 5) -1 else word
+}
+
 @Test
 private class AddressableValueTests {
+    @Test
+    fun indirectLeafCallCanWriteAnAddressedLocal() {
+        val update: FunPtr<(Ptr<Int>) -> Unit> = ::storeThroughPointer
+        assertEquals(77, branchAfterCall(update))
+    }
+
     @Test
     fun packedFieldsAndObservablePaddingSurviveCopies() {
         assertEquals(15uL, sizeOf<Split>())

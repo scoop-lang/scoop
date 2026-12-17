@@ -144,17 +144,21 @@ impl BlockConstants {
                 .map(|target| (LiveValue::Temp(out), target)),
             _ => None,
         };
-        let mut clobber_addresses = instruction.safepoint().is_some()
-            || matches!(
-                instruction,
-                lir::Instruction::Call { .. }
-                    | lir::Instruction::Wasm(
-                        lir::wasm::Operation::Host { .. }
-                            | lir::wasm::Operation::Call { .. }
-                            | lir::wasm::Operation::Dispatch { .. }
-                    )
-            );
+        let mut clobber_addresses = false;
         match instruction {
+            // The callee can write through an escaped pointer even when it
+            // never allocates or polls. A poll alone cannot change a local.
+            lir::Instruction::Call { .. }
+            | lir::Instruction::NativeGlobalLoad { .. }
+            | lir::Instruction::NativeGlobalStore { .. }
+            | lir::Instruction::NativeGlobalAddress { .. }
+            | lir::Instruction::Wasm(
+                lir::wasm::Operation::Call { .. }
+                | lir::wasm::Operation::Dispatch { .. }
+                | lir::wasm::Operation::Indirect { .. }
+                | lir::wasm::Operation::Host { .. }
+                | lir::wasm::Operation::PrintTrace { .. },
+            ) => clobber_addresses = true,
             lir::Instruction::RawStore {
                 pointer,
                 value,
