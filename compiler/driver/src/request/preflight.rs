@@ -381,7 +381,7 @@ impl std::error::Error for CurrentConeSourceStageError {
 
 #[derive(Debug)]
 pub enum SingleConePreflightError {
-    Profile(String),
+    InvalidOptions(String),
     SingleFile(Box<SingleFileInputError>),
     ExplicitDependencyLoad(Box<ExplicitDependencyLoadError>),
     Dependencies(Box<ExplicitDependencyValidationError>),
@@ -392,7 +392,7 @@ pub enum SingleConePreflightError {
 impl fmt::Display for SingleConePreflightError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Profile(message) => formatter.write_str(message),
+            Self::InvalidOptions(message) => formatter.write_str(message),
             Self::SingleFile(source) => source.fmt(formatter),
             Self::ExplicitDependencyLoad(source) => source.fmt(formatter),
             Self::Dependencies(source) => source.fmt(formatter),
@@ -405,7 +405,7 @@ impl fmt::Display for SingleConePreflightError {
 impl std::error::Error for SingleConePreflightError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Profile(_) => None,
+            Self::InvalidOptions(_) => None,
             Self::SingleFile(source) => Some(source.as_ref()),
             Self::ExplicitDependencyLoad(source) => Some(source.as_ref()),
             Self::Dependencies(source) => Some(source.as_ref()),
@@ -460,7 +460,7 @@ impl SingleConePreflightError {
     pub fn code(&self) -> scoop_source::DiagnosticCode {
         use scoop_source::DiagnosticCode as C;
         match self {
-            Self::Profile(_) => C::E2001,
+            Self::InvalidOptions(_) => C::E2001,
             Self::SingleFile(e) => e.code(),
             Self::ExplicitDependencyLoad(_) => C::E2201,
             Self::Dependencies(e) => e.code(),

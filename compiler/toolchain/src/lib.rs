@@ -36,7 +36,8 @@ mod subprojects;
 pub use subprojects::SubprojectArgs;
 mod windows_machine;
 pub use manifest::{
-    SOURCE_CATALOG_KEY, SOURCE_TARGETS, load_cone_manifest, parse_cone_manifest, source_target,
+    SOURCE_CATALOG_KEY, SOURCE_TARGETS, check_manifest_target, load_cone_manifest,
+    parse_cone_manifest, source_target,
 };
 mod build_record;
 mod native;

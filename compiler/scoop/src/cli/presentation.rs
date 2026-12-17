@@ -224,8 +224,11 @@ impl Reporter {
                     "native_outputs": outcome.native_outputs,
                     "root": artifact(&outcome.root.summary, &outcome.root.path),
                     "dependencies": outcome.dependencies.iter().map(|dependency| artifact(&dependency.summary, &dependency.path)).collect::<Vec<_>>(),
-                    "runtime_index": path_value(&outcome.runtime_index), "link_plan_fingerprint": outcome.link_plan_fingerprint.to_string(),
+                    "link_plan_fingerprint": outcome.link_plan_fingerprint.to_string(),
                 });
+                if let Some(index) = &outcome.runtime_index {
+                    record["runtime_index"] = path_value(index);
+                }
                 if dump_plan {
                     record["link_plan"] = json!(outcome.link_plan);
                 }

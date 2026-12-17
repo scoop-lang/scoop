@@ -56,8 +56,25 @@ pub fn normalize_protocol_build_request(
             SingleConeBuildRequestError::CheckRequiresNoMachineInputs,
         ));
     }
-    let target = if build.target().canonical_triple() == scoop_target_data::WASM32_GC.canonical {
-        target::SelectedTarget::WasmGc(scoop_target_data::WASM32_GC)
+    let target = if let Some(scoop_lir::CompilationTarget::WasmGc(profile)) =
+        scoop_target_data::compilation_target(build.target().canonical_triple())
+    {
+        let tools = build.target();
+        if build.native_build().is_some()
+            || tools.compiler().is_some()
+            || tools.cxx_compiler().is_some()
+            || tools.native_sysroot().is_some()
+            || tools.apple_minimum_os().is_some()
+            || tools.resolved_toolchain().is_some()
+        {
+            return Err(BuildRequestNormalizationError::Target(
+                scoop_toolchain::ToolchainError::new(
+                    scoop_source::DiagnosticCode::E2001,
+                    "Wasm GC does not accept native build inputs".into(),
+                ),
+            ));
+        }
+        target::SelectedTarget::WasmGc(profile)
     } else if output.artifact().is_none() {
         target::SelectedTarget::Frontend(
             scoop_toolchain::select_target(build.target().canonical_triple())

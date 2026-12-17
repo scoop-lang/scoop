@@ -30,7 +30,7 @@ pub enum StorageLayout<T = ByteValue> {
 
 fn checked_alignment(alignment: u64) -> Result<NonZeroU64, ByteLayoutError> {
     let alignment = NonZeroU64::new(alignment).ok_or(ByteLayoutError::ZeroAlignment)?;
-    if alignment.get().is_power_of_two() {
+    if alignment.is_power_of_two() {
         Ok(alignment)
     } else {
         Err(ByteLayoutError::AlignmentNotPowerOfTwo(alignment.get()))

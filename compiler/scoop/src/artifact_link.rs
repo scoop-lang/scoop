@@ -38,23 +38,47 @@ pub struct LinkOutcome {
     pub output: PathBuf,
     pub root: LocatedLinkArtifact,
     pub dependencies: Vec<LocatedLinkArtifact>,
-    pub runtime_index: PathBuf,
+    pub runtime_index: Option<PathBuf>,
     pub link_plan_fingerprint: ResolvedLinkPlanFingerprint,
     pub link_plan: String,
     pub native_outputs: Vec<scoop_toolchain::NativeLibraryOutput>,
 }
 
 pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
-    let target = ResolvedTargetProfile::resolve_with(&request.target, &request.c_toolchain)
+    let selection = scoop_toolchain::select_compilation_target(&request.target)
         .map_err(|error| failure(error.code(), error))?;
-    let selection = target.lir_target_selection();
     let (root, dependencies) = resolve::artifacts(&request, selection)?;
     let inputs = dependencies
         .iter()
         .map(|artifact| &artifact.file)
         .collect::<Vec<_>>();
-    let closure = scoop_slib::read_program_link_closure(&root.file, &inputs, selection)
-        .map_err(|error| read_failure(error, &root, &dependencies))?;
+    if let scoop_lir::CompilationTarget::WasmGc(target) = selection {
+        scoop_linker::check_wasm_link_options(
+            &request.c_toolchain,
+            &request.final_link,
+            request.runtime_index.as_deref(),
+            request.enable_gc_stress,
+            request.enable_startup_stats,
+            &request.library_paths,
+        )
+        .map_err(BuildFailure::link)?;
+        let linked = scoop_linker::link_wasm(&root.file, &inputs, target, &request.output)
+            .map_err(BuildFailure::link)?;
+        return Ok(LinkOutcome {
+            output: linked.path,
+            root,
+            dependencies,
+            runtime_index: None,
+            link_plan_fingerprint: linked.fingerprint,
+            link_plan: linked.plan_dump,
+            native_outputs: Vec::new(),
+        });
+    }
+    let target = ResolvedTargetProfile::resolve_with(&request.target, &request.c_toolchain)
+        .map_err(|error| failure(error.code(), error))?;
+    let closure =
+        scoop_slib::read_program_link_closure(&root.file, &inputs, target.lir_target_selection())
+            .map_err(|error| read_failure(error, &root, &dependencies))?;
     let profile =
         scoop_linker::resolve_program_link_profile(&closure, &target, &request.final_link)
             .map_err(BuildFailure::link)?;
@@ -132,7 +156,7 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
         output: output.path().to_owned(),
         root,
         dependencies,
-        runtime_index,
+        runtime_index: Some(runtime_index),
         link_plan_fingerprint: linked.fingerprint,
         link_plan: linked.plan_dump,
     })

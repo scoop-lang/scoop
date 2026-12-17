@@ -36,6 +36,32 @@ pub const SOURCE_TARGETS: &[SourceTarget<'static>] = &{
     targets
 };
 
+pub fn check_manifest_target(
+    manifest: &ParsedConeManifest,
+    target: scoop_lir::CompilationTarget,
+) -> Result<(), crate::ToolchainError> {
+    let scoop_lir::CompilationTarget::WasmGc(profile) = target else {
+        return Ok(());
+    };
+    let config = manifest.semantic();
+    let reason = if config.requested_kind() == scoop_manifest::RequestedConeKind::NativeApp {
+        "native-app"
+    } else if config.native().has_inputs(profile.id) {
+        "native sources or libraries"
+    } else if !matches!(
+        config.receiver_profile(),
+        scoop_manifest::ReceiverProfile::Off
+    ) {
+        "receiver profiling"
+    } else {
+        return Ok(());
+    };
+    Err(crate::ToolchainError::new(
+        scoop_source::DiagnosticCode::E2001,
+        format!("Wasm GC does not support {reason}"),
+    ))
+}
+
 pub fn parse_cone_manifest(source: &str) -> Result<ParsedConeManifest, ManifestParseError> {
     scoop_manifest::parse_cone_manifest(source, SOURCE_TARGETS)
 }

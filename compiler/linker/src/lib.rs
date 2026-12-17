@@ -28,7 +28,7 @@ pub use native_object::{
     NativeObjectInfo, NativeSymbolBinding, NativeSymbolDefinition, NativeSymbolKind,
 };
 pub use runtime::*;
-pub use wasm::link_wasm;
+pub use wasm::{check_wasm_link_options, link_wasm};
 
 #[derive(Debug)]
 pub struct LinkError(

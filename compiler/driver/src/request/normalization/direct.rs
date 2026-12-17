@@ -108,8 +108,18 @@ fn normalize_direct(
     };
     let sysroot = scoop_toolchain::configured_sysroot_root(options.sysroot)
         .map_err(BuildRequestNormalizationError::Target)?;
-    let target = if triple == scoop_target_data::WASM32_GC.canonical {
-        target::SelectedTarget::WasmGc(scoop_target_data::WASM32_GC)
+    let target = if let Some(scoop_lir::CompilationTarget::WasmGc(profile)) =
+        scoop_target_data::compilation_target(triple)
+    {
+        if options.c_toolchain.has_native_options() {
+            return Err(BuildRequestNormalizationError::Target(
+                scoop_toolchain::ToolchainError::new(
+                    scoop_source::DiagnosticCode::E2001,
+                    "Wasm GC does not accept native compiler or deployment options".into(),
+                ),
+            ));
+        }
+        target::SelectedTarget::WasmGc(profile)
     } else if matches!(output, SingleConeOutput::Check) {
         target::SelectedTarget::Frontend(
             scoop_toolchain::select_target(triple)

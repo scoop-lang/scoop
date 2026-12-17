@@ -1,31 +1,29 @@
 //! Link a Wasm program without loading a C toolchain, native images or a runtime.
-use super::{
-    ArtifactLinkRequest, LinkError, ProgramLinkOutput, ResolvedLinkPlanFingerprint, error,
-};
+use super::{LinkError, ProgramLinkOutput, ResolvedLinkPlanFingerprint, error};
 use scoop_source::DiagnosticCode;
 use std::{io::Write, path::Path};
 
-impl ArtifactLinkRequest {
-    pub(crate) fn check_wasm_options(&self) -> Result<(), LinkError> {
-        let c = &self.c_toolchain;
-        let link = &self.final_link;
-        if c.compiler.is_some()
-            || c.cxx_compiler.is_some()
-            || c.native_sysroot.is_some()
-            || c.deployment.explicit_argument().is_some()
-            || self.runtime_index.is_some()
-            || self.enable_gc_stress
-            || self.enable_startup_stats
-            || !self.library_paths.is_empty()
-            || link.requires_native_linker()
-        {
-            return Err(error(
-                DiagnosticCode::E2001,
-                "Wasm GC does not accept native runtime, link or debug options",
-            ));
-        }
-        Ok(())
+pub fn check_wasm_link_options(
+    compiler: &scoop_toolchain::CToolchainOptions,
+    link: &scoop_toolchain::FinalLinkOptions,
+    runtime_index: Option<&Path>,
+    gc_stress: bool,
+    startup_stats: bool,
+    library_paths: &[std::path::PathBuf],
+) -> Result<(), LinkError> {
+    if compiler.has_native_options()
+        || link.requires_native_linker()
+        || runtime_index.is_some()
+        || gc_stress
+        || startup_stats
+        || !library_paths.is_empty()
+    {
+        return Err(error(
+            DiagnosticCode::E2001,
+            "Wasm GC does not accept native runtime, link or debug options",
+        ));
     }
+    Ok(())
 }
 
 pub fn link_wasm(

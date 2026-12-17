@@ -271,12 +271,10 @@ fn runtime_input(
         failure
     };
     match input {
-        RuntimeInput::Engine => {
-            return Err(failure(
-                scoop_source::DiagnosticCode::E2001,
-                "native link requires runtime objects".into(),
-            ));
-        }
+        RuntimeInput::Engine => Err(failure(
+            scoop_source::DiagnosticCode::E2001,
+            "native link requires runtime objects".into(),
+        )),
         RuntimeInput::ObjectIndex(index) => {
             let objects = RuntimeObjectSet::read_index(
                 index,

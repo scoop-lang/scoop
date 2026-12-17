@@ -31,6 +31,18 @@ pub struct NativeConfig {
 }
 
 impl NativeConfig {
+    pub fn has_inputs(&self, target: TargetProfileId) -> bool {
+        self.sources
+            .iter()
+            .any(|source| source.predicate().matches(target))
+            || self
+                .libraries
+                .iter()
+                .any(|library| library.predicate.matches(target))
+            || self.swift_libraries(target).next().is_some()
+            || self.cxx(target)
+    }
+
     pub fn swift_libraries(&self, target: TargetProfileId) -> impl Iterator<Item = &SwiftLibrary> {
         self.swift
             .iter()

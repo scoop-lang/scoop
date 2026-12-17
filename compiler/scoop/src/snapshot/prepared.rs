@@ -66,6 +66,11 @@ impl Preparer {
         for (identity, node) in self.parts.nodes {
             let prepared = match node {
                 GraphNode::ManifestSource(manifest) => {
+                    scoop_toolchain::check_manifest_target(
+                        manifest.parsed(),
+                        self.parts.context.target.lir_target_selection(),
+                    )
+                    .map_err(PrepareBuildGraphError::Native)?;
                     if !self.frontend {
                         let context = &self.parts.context;
                         for library in manifest

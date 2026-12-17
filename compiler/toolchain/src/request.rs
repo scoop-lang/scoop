@@ -4,6 +4,13 @@ use scoop_protocol::{HostPathCarrier, TargetSelectionRequestV1};
 use crate::{CToolchainOptions, ResolvedTargetProfile, ToolchainError};
 
 impl CToolchainOptions {
+    pub fn has_native_options(&self) -> bool {
+        self.compiler.is_some()
+            || self.cxx_compiler.is_some()
+            || self.native_sysroot.is_some()
+            || self.deployment.explicit_argument().is_some()
+    }
+
     pub fn request(&self, triple: String) -> Result<TargetSelectionRequestV1, ToolchainError> {
         let path = |value: &Option<std::path::PathBuf>| {
             value
@@ -27,11 +34,7 @@ impl CToolchainOptions {
                 self.deployment.minimum_os(selection.target())?
             }
             scoop_lir::CompilationTarget::WasmGc(_) => {
-                if self.compiler.is_some()
-                    || self.cxx_compiler.is_some()
-                    || self.native_sysroot.is_some()
-                    || self.deployment.explicit_argument().is_some()
-                {
+                if self.has_native_options() {
                     return Err(ToolchainError::new(
                         scoop_source::DiagnosticCode::E2001,
                         "Wasm GC does not accept native compiler or deployment options".into(),

@@ -273,6 +273,15 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
             Profile::Debug | Profile::Release => scoop_profile::Instrumentation::Off,
         },
         debug_info: debug_info.unwrap_or(match profile {
+            _ if matches!(
+                target
+                    .as_deref()
+                    .and_then(scoop_target_data::compilation_target),
+                Some(scoop_lir::CompilationTarget::WasmGc(_))
+            ) =>
+            {
+                scoop_lir::DebugInfoLevel::None
+            }
             Profile::Debug => scoop_lir::DebugInfoLevel::Full,
             Profile::Release => scoop_lir::DebugInfoLevel::None,
             Profile::Profiling => scoop_lir::DebugInfoLevel::LineTables,

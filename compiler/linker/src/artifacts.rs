@@ -28,7 +28,14 @@ impl ArtifactLinkRequest {
         if let Some(scoop_lir::CompilationTarget::WasmGc(target)) =
             scoop_target_data::compilation_target(&self.target)
         {
-            self.check_wasm_options()?;
+            crate::check_wasm_link_options(
+                &self.c_toolchain,
+                &self.final_link,
+                self.runtime_index.as_deref(),
+                self.enable_gc_stress,
+                self.enable_startup_stats,
+                &self.library_paths,
+            )?;
             let (root, deps) = open_inputs(&self.root_slib, &self.dependency_slibs, target.into())?;
             return crate::link_wasm(
                 &root,
