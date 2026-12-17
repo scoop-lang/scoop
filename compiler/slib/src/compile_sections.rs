@@ -78,8 +78,19 @@ pub(crate) fn decode_compile_stage<'input>(
     profile: ArtifactCapabilityProfile,
     location: MetadataLocation,
 ) -> Result<DecodedMetadataEnvelope<'input>, CompileSectionDecodeError> {
-    let member = metadata_member_id(graph, location)?;
-    let payload = member_payload(graph, location, member)?;
+    read_metadata(&graph.envelope, profile, location)
+}
+
+pub(crate) fn read_metadata<'input, T: Copy + Into<scoop_lir::CompilationTarget>>(
+    envelope: &'input crate::DecodedSlibEnvelope<'_, T>,
+    profile: ArtifactCapabilityProfile,
+    location: MetadataLocation,
+) -> Result<DecodedMetadataEnvelope<'input>, CompileSectionDecodeError> {
+    let member = metadata_member_id(envelope.manifest(), location)?;
+    let payload = envelope
+        .member(member)
+        .map_err(CompileSectionDecodeError::MemberRead)?
+        .ok_or(CompileSectionDecodeError::MissingMetadataMemberPayload { location, member })?;
     decode_metadata_envelope(profile, location, payload)
 }
 
@@ -89,7 +100,7 @@ pub(crate) fn with_compile_stage<T>(
     location: MetadataLocation,
     decode: impl FnOnce(&DecodedMetadataEnvelope<'_>) -> Result<T, CompileSectionDecodeError>,
 ) -> Result<T, CompileSectionDecodeError> {
-    let member = metadata_member_id(graph, location)?;
+    let member = metadata_member_id(graph.envelope.manifest(), location)?;
     let payload = graph
         .envelope
         .transient_member(member)
@@ -151,12 +162,10 @@ fn decode_metadata_envelope<'input>(
 }
 
 fn metadata_member_id(
-    graph: &ValidatedGraphArtifact<'_>,
+    manifest: &crate::BootstrapManifest,
     location: MetadataLocation,
 ) -> Result<SlibMemberId, CompileSectionDecodeError> {
-    graph
-        .envelope
-        .manifest()
+    manifest
         .members()
         .iter()
         .find(|member| {
@@ -169,18 +178,6 @@ fn metadata_member_id(
         })
         .map(SlibMemberRecord::id)
         .ok_or(CompileSectionDecodeError::MissingMetadataMember { location })
-}
-
-fn member_payload<'input>(
-    graph: &'input ValidatedGraphArtifact<'_>,
-    location: MetadataLocation,
-    member: SlibMemberId,
-) -> Result<&'input [u8], CompileSectionDecodeError> {
-    graph
-        .envelope
-        .member(member)
-        .map_err(CompileSectionDecodeError::MemberRead)?
-        .ok_or(CompileSectionDecodeError::MissingMetadataMemberPayload { location, member })
 }
 
 #[derive(Debug)]

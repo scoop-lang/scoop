@@ -56,6 +56,7 @@ impl DecodedBootstrapManifest {
             .producer
             .validate()
             .map_err(BootstrapManifestValidationError::Producer)?;
+        let selection = selection.into();
         let compatibility = self
             .compatibility
             .validate(selection)
@@ -104,7 +105,7 @@ impl DecodedBootstrapManifest {
 
         let semantic_fingerprints = self
             .semantic_fingerprints
-            .validate()
+            .validate(crate::ArtifactCapabilityProfile::for_target(selection))
             .map_err(BootstrapManifestValidationError::SemanticFingerprints)?;
 
         let mut sections = Vec::new();

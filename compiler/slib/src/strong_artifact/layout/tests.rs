@@ -67,14 +67,16 @@ fn write_artifact_from_fixture(
             empty_mir_type_bridge(provider, &mir_production, &mir_ordinary, &graph);
 
         PreparedCrossConeLayoutMetadataV1::new(CrossConeLayoutMetadataInputV1 {
-            hir_foundation: &hir_foundation,
-            hir_production: &hir_production,
-            hir_cross_cone: empty_hir_interface(),
-            hir_type_semantics: &hir_type_semantics,
-            mir_foundation: &mir_foundation,
-            mir_production: &mir_production,
-            mir_cross_cone: &mir_ordinary,
-            mir_type_bridge: &mir_type_bridge,
+            source: SourceMetadataInput {
+                hir_foundation: &hir_foundation,
+                hir_production: &hir_production,
+                hir_cross_cone: empty_hir_interface(),
+                hir_type_semantics: &hir_type_semantics,
+                mir_foundation: &mir_foundation,
+                mir_production: &mir_production,
+                mir_cross_cone: &mir_ordinary,
+                mir_type_bridge: &mir_type_bridge,
+            },
             lir_cross_cone: lir.ordinary,
             lir_layout_abi: lir.layout,
         })?
@@ -150,4 +152,64 @@ fn open_graph(bytes: &[u8]) -> ValidatedGraphArtifact<'_> {
 
 fn selection() -> ValidatedLirTargetSelection {
     scoop_target_data::DARWIN_AARCH64_LLVM_22_1
+}
+
+#[test]
+fn wasm_library_shares_the_source_sections_and_round_trips_without_a_runtime_image() {
+    let cone = crate::ConeRecord::new(
+        scoop_identity::ConeCoordinate::reserved_core(),
+        crate::ConeKind::Library,
+        crate::ConeSourceForm::Manifest,
+    )
+    .unwrap();
+    let provider = cone.identity();
+    let (hir_foundation, hir_production) = hir_foundation_and_production(&cone);
+    let hir_type_semantics = empty_hir_type_semantics();
+    let (mir_foundation, mir_production, mir_ordinary) = mir_sections(provider);
+    let graph = scoop_identity::PendingIdentityValidation::new()
+        .finish()
+        .unwrap();
+    let mir_type_bridge = empty_mir_type_bridge(provider, &mir_production, &mir_ordinary, &graph);
+
+    let source = SourceMetadataInput {
+        hir_foundation: &hir_foundation,
+        hir_production: &hir_production,
+        hir_cross_cone: empty_hir_interface(),
+        hir_type_semantics: &hir_type_semantics,
+        mir_foundation: &mir_foundation,
+        mir_production: &mir_production,
+        mir_cross_cone: &mir_ordinary,
+        mir_type_bridge: &mir_type_bridge,
+    };
+    let target = scoop_target_data::WASM32_GC;
+    let members = scoop_lir::wasm::Members {
+        target: target.id,
+        cone: provider,
+        interface: Default::default(),
+        code: Default::default(),
+    };
+    let archive = write_wasm_artifact(WasmArtifactInput {
+        producer: crate::ProducerRecord::new("layout-writer-test").unwrap(),
+        cone,
+        dependencies: vec![],
+        source,
+        members: &members,
+        tests: None,
+    })
+    .unwrap();
+    let envelope = DecodedSlibEnvelope::open(archive.as_bytes(), target).unwrap();
+    assert_eq!(envelope.wasm_interface().unwrap(), members.interface);
+    assert_eq!(envelope.wasm_members().unwrap(), members);
+    assert!(matches!(
+        envelope.manifest().semantic_fingerprints().runtime_image(),
+        crate::FingerprintAvailability::Unavailable
+    ));
+    for location in [crate::MetadataLocation::Hir, crate::MetadataLocation::Mir] {
+        crate::compile_sections::read_metadata(
+            &envelope,
+            crate::ArtifactCapabilityProfile::WasmGc,
+            location,
+        )
+        .unwrap();
+    }
 }

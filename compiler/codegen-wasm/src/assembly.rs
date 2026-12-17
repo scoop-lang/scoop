@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 /// Resolve selected definitions in persistent identity order. A relocation
 /// contributes its final LEB width to the newly encoded body and section.
-pub fn assemble(objects: &[Members], entry: BodyId) -> Result<Vec<u8>, Error> {
-    let entry = BodyRef::from(entry);
+pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8>, Error> {
+    let entry = entry.into();
     let Selected { heap, functions } = select(objects, entry)?;
     let main = &functions[&entry].0.callable.abi;
     if !main.parameters.is_empty() || main.result.components != [MemberType::I32] {

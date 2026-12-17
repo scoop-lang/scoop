@@ -11,7 +11,11 @@ use scoop_lir::{ConeLirFoundation, ValidatedLirTargetSelection};
 mod error;
 pub use error::CrossConeLayoutArtifactWriteError;
 mod sections;
-pub use sections::{CrossConeLayoutMetadataInputV1, PreparedCrossConeLayoutMetadataV1};
+mod wasm;
+pub use sections::{
+    CrossConeLayoutMetadataInputV1, PreparedCrossConeLayoutMetadataV1, SourceMetadataInput,
+};
+pub use wasm::*;
 mod odr_reuse;
 pub use odr_reuse::CrossConePublicationDependencies;
 

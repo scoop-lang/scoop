@@ -22,6 +22,12 @@ use crate::{
 };
 
 pub struct CrossConeLayoutMetadataInputV1<'section, 'ir> {
+    pub source: SourceMetadataInput<'section, 'ir>,
+    pub lir_cross_cone: &'section CrossConeLirBridgeSectionV1,
+    pub lir_layout_abi: &'section CrossConeLayoutAbiSectionV1<'ir>,
+}
+
+pub struct SourceMetadataInput<'section, 'ir> {
     pub hir_foundation: &'section scoop_hir::CanonicalHirFoundation,
     pub hir_production: &'section CoreBootstrapInterfaceSectionV1,
     pub hir_cross_cone: CrossConeHirInterfaceSectionV1,
@@ -30,8 +36,6 @@ pub struct CrossConeLayoutMetadataInputV1<'section, 'ir> {
     pub mir_production: &'section CoreBootstrapBridgeSectionV1,
     pub mir_cross_cone: &'section CrossConeMirBridgeSectionV1,
     pub mir_type_bridge: &'section CrossConeMirTypeBridgeSectionV1<'ir>,
-    pub lir_cross_cone: &'section CrossConeLirBridgeSectionV1,
-    pub lir_layout_abi: &'section CrossConeLayoutAbiSectionV1<'ir>,
 }
 
 pub(super) struct LayoutMetadataAssembly {
@@ -52,80 +56,9 @@ pub struct PreparedCrossConeLayoutMetadataV1 {
 
 impl PreparedCrossConeLayoutMetadataV1 {
     pub fn new(
-        mut input: CrossConeLayoutMetadataInputV1<'_, '_>,
+        input: CrossConeLayoutMetadataInputV1<'_, '_>,
     ) -> Result<Self, CrossConeLayoutArtifactWriteError> {
-        let hir_cross_cone = input
-            .hir_cross_cone
-            .index_for_wire()
-            .map_err(CrossConeLayoutArtifactWriteError::HirInterfaceIndex)?;
-        let hir = LayerAssembly::new(
-            MetadataLocation::Hir,
-            vec![
-                build_section(
-                    StrongArtifactSectionV1::HirFoundation,
-                    MetadataLocation::Hir,
-                    hir_identity_foundation_capability(),
-                    MemberPurposeSet::COMPILE_AND_LINK,
-                    input.hir_foundation,
-                )?,
-                build_section(
-                    StrongArtifactSectionV1::HirProduction,
-                    MetadataLocation::Hir,
-                    hir_core_bootstrap_interface_capability(),
-                    MemberPurposeSet::COMPILE,
-                    input.hir_production,
-                )?,
-                build_section(
-                    StrongArtifactSectionV1::HirCrossConeInterface,
-                    MetadataLocation::Hir,
-                    hir_cross_cone_interface_capability(),
-                    MemberPurposeSet::COMPILE,
-                    &hir_cross_cone,
-                )?,
-                build_section(
-                    StrongArtifactSectionV1::HirCrossConeTypeSemantics,
-                    MetadataLocation::Hir,
-                    hir_cross_cone_type_semantics_capability(),
-                    MemberPurposeSet::COMPILE,
-                    input.hir_type_semantics,
-                )?,
-            ],
-        )?;
-        drop(hir_cross_cone);
-        drop(input.hir_cross_cone);
-        let mir = LayerAssembly::new(
-            MetadataLocation::Mir,
-            vec![
-                build_section(
-                    StrongArtifactSectionV1::MirFoundation,
-                    MetadataLocation::Mir,
-                    mir_identity_foundation_capability(),
-                    MemberPurposeSet::COMPILE_AND_LINK,
-                    input.mir_foundation,
-                )?,
-                build_section(
-                    StrongArtifactSectionV1::MirProduction,
-                    MetadataLocation::Mir,
-                    mir_core_bootstrap_bridge_capability(),
-                    MemberPurposeSet::COMPILE,
-                    input.mir_production,
-                )?,
-                build_section(
-                    StrongArtifactSectionV1::MirCrossConeBridge,
-                    MetadataLocation::Mir,
-                    mir_cross_cone_param_free_bridge_capability(),
-                    MemberPurposeSet::COMPILE,
-                    input.mir_cross_cone,
-                )?,
-                build_section(
-                    StrongArtifactSectionV1::MirCrossConeTypeBridge,
-                    MetadataLocation::Mir,
-                    mir_cross_cone_type_bridge_capability(),
-                    MemberPurposeSet::COMPILE,
-                    input.mir_type_bridge,
-                )?,
-            ],
-        )?;
+        let (hir, mir) = input.source.assemble()?;
         let ordinary = build_section(
             StrongArtifactSectionV1::LirCrossConeBridge,
             MetadataLocation::Lir,
@@ -229,5 +162,85 @@ impl PreparedCrossConeLayoutMetadataV1 {
             lir,
             fingerprints,
         })
+    }
+}
+
+impl SourceMetadataInput<'_, '_> {
+    pub(super) fn assemble(
+        mut self,
+    ) -> Result<(LayerAssembly, LayerAssembly), CrossConeLayoutArtifactWriteError> {
+        let hir_cross_cone = self
+            .hir_cross_cone
+            .index_for_wire()
+            .map_err(CrossConeLayoutArtifactWriteError::HirInterfaceIndex)?;
+        let hir = LayerAssembly::new(
+            MetadataLocation::Hir,
+            vec![
+                build_section(
+                    StrongArtifactSectionV1::HirFoundation,
+                    MetadataLocation::Hir,
+                    hir_identity_foundation_capability(),
+                    MemberPurposeSet::COMPILE_AND_LINK,
+                    self.hir_foundation,
+                )?,
+                build_section(
+                    StrongArtifactSectionV1::HirProduction,
+                    MetadataLocation::Hir,
+                    hir_core_bootstrap_interface_capability(),
+                    MemberPurposeSet::COMPILE,
+                    self.hir_production,
+                )?,
+                build_section(
+                    StrongArtifactSectionV1::HirCrossConeInterface,
+                    MetadataLocation::Hir,
+                    hir_cross_cone_interface_capability(),
+                    MemberPurposeSet::COMPILE,
+                    &hir_cross_cone,
+                )?,
+                build_section(
+                    StrongArtifactSectionV1::HirCrossConeTypeSemantics,
+                    MetadataLocation::Hir,
+                    hir_cross_cone_type_semantics_capability(),
+                    MemberPurposeSet::COMPILE,
+                    self.hir_type_semantics,
+                )?,
+            ],
+        )?;
+        drop(hir_cross_cone);
+        drop(self.hir_cross_cone);
+        let mir = LayerAssembly::new(
+            MetadataLocation::Mir,
+            vec![
+                build_section(
+                    StrongArtifactSectionV1::MirFoundation,
+                    MetadataLocation::Mir,
+                    mir_identity_foundation_capability(),
+                    MemberPurposeSet::COMPILE_AND_LINK,
+                    self.mir_foundation,
+                )?,
+                build_section(
+                    StrongArtifactSectionV1::MirProduction,
+                    MetadataLocation::Mir,
+                    mir_core_bootstrap_bridge_capability(),
+                    MemberPurposeSet::COMPILE,
+                    self.mir_production,
+                )?,
+                build_section(
+                    StrongArtifactSectionV1::MirCrossConeBridge,
+                    MetadataLocation::Mir,
+                    mir_cross_cone_param_free_bridge_capability(),
+                    MemberPurposeSet::COMPILE,
+                    self.mir_cross_cone,
+                )?,
+                build_section(
+                    StrongArtifactSectionV1::MirCrossConeTypeBridge,
+                    MetadataLocation::Mir,
+                    mir_cross_cone_type_bridge_capability(),
+                    MemberPurposeSet::COMPILE,
+                    self.mir_type_bridge,
+                )?,
+            ],
+        )?;
+        Ok((hir, mir))
     }
 }

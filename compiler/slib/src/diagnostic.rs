@@ -226,7 +226,7 @@ impl SlibDiagnostic for BootstrapManifestValidationError {
                 DiagnosticCode::E2108,
                 WirePath::root().field(9).field(match error {
                     SemanticFingerprintValidationError::CodeMustBeAvailable => 4,
-                    SemanticFingerprintValidationError::RuntimeImageMustBeAvailable => 5,
+                    SemanticFingerprintValidationError::RuntimeImageMismatch => 5,
                 }),
             )
             .with_origin(manifest),

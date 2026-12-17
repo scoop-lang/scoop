@@ -37,6 +37,7 @@ pub struct Definition {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Interface {
+    pub entry: Option<BodyRef>,
     pub heap: BTreeMap<TypeRef, Vec<MemberType>>,
     pub definitions: BTreeMap<BodyRef, Definition>,
     pub imports: BTreeMap<BodyRef, Callable>,

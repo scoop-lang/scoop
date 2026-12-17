@@ -1,7 +1,6 @@
 //! WebAssembly GC signature planning, definition emission and final assembly.
 //! Only the assembler assigns module indices. This crate has no LLVM or MIR input.
 
-use scoop_identity::PersistentCallableBodyId as BodyId;
 use scoop_lir::{self as lir, wasm::*};
 use wasm_encoder as enc;
 

@@ -48,6 +48,14 @@ fn with_compatibility(
     compatibility: CompatibilityRecord,
     sections: Vec<ManifestSection>,
 ) -> BootstrapManifest {
+    let image =
+        if compatibility.artifact_profile() == &crate::ArtifactCapabilityProfile::Native.id() {
+            crate::FingerprintAvailability::Available(crate::RuntimeImageFingerprint::from_array(
+                [5; 32],
+            ))
+        } else {
+            crate::FingerprintAvailability::Unavailable
+        };
     BootstrapManifest::new(
         ProducerRecord::new("dev").unwrap(),
         compatibility,
@@ -64,9 +72,7 @@ fn with_compatibility(
             MirFingerprint::from_array([2; 32]),
             LirFingerprint::from_array([3; 32]),
             crate::FingerprintAvailability::Available(crate::CodeFingerprint::from_array([4; 32])),
-            crate::FingerprintAvailability::Available(crate::RuntimeImageFingerprint::from_array(
-                [5; 32],
-            )),
+            image,
         ),
         sections,
         Default::default(),

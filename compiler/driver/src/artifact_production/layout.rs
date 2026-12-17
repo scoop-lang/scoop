@@ -50,14 +50,16 @@ impl<'dependencies> CrossConeLayoutArtifactMetadataInputV1<'dependencies> {
             .map_err(Error::LinkSupport)?;
         let metadata =
             slib::PreparedCrossConeLayoutMetadataV1::new(slib::CrossConeLayoutMetadataInputV1 {
-                hir_foundation: ordinary.hir_foundation,
-                hir_production: ordinary.hir_core,
-                hir_cross_cone: ordinary.hir_cross_cone,
-                hir_type_semantics: hir_types,
-                mir_foundation: ordinary.mir_foundation,
-                mir_production: ordinary.mir_core,
-                mir_cross_cone: ordinary.mir_cross_cone,
-                mir_type_bridge: mir_types,
+                source: slib::SourceMetadataInput {
+                    hir_foundation: ordinary.hir_foundation,
+                    hir_production: ordinary.hir_core,
+                    hir_cross_cone: ordinary.hir_cross_cone,
+                    hir_type_semantics: hir_types,
+                    mir_foundation: ordinary.mir_foundation,
+                    mir_production: ordinary.mir_core,
+                    mir_cross_cone: ordinary.mir_cross_cone,
+                    mir_type_bridge: mir_types,
+                },
                 lir_cross_cone: ordinary.lir_cross_cone,
                 lir_layout_abi: lir_layout,
             })

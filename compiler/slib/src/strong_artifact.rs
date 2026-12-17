@@ -22,4 +22,6 @@ pub enum StrongArtifactSectionV1 {
     LirCrossConeBridge,
     LirCrossConeLayoutAbi,
     LinkSupport,
+    WasmInterface,
+    WasmCode,
 }

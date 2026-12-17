@@ -11,6 +11,7 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
     let module = cone.module();
     let info = &module.target;
     let mut interface = Interface {
+        entry: cone.exports().entry.map(Into::into),
         imports: info.imports.clone(),
         ..Default::default()
     };

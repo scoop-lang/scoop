@@ -174,7 +174,11 @@ impl WireDecode for Callable {
 
 impl WireEncode for Interface {
     fn encode(&self, e: &mut Encoder) -> Written {
-        e.array(3)?;
+        e.array(4)?;
+        e.array(u64::from(self.entry.is_some()))?;
+        if let Some(entry) = self.entry {
+            entry.encode(e)?;
+        }
         table(e, &self.heap, |e, fields| sequence(e, fields))?;
         table(e, &self.definitions, |e, def| {
             match def.linkage {
@@ -192,7 +196,12 @@ impl WireEncode for Interface {
 
 impl WireDecode for Interface {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        tuple(d, 3)?;
+        tuple(d, 4)?;
+        let entry = match d.array()? {
+            0 => None,
+            1 => Some(BodyRef::decode(d)?),
+            tag => return Err(unknown(d, tag)),
+        };
         let heap = read_table(d, types)?;
         let definitions = read_table(d, |d| {
             let linkage = match d.array()? {
@@ -207,6 +216,7 @@ impl WireDecode for Interface {
         })?;
         let imports = read_table(d, Callable::decode)?;
         Ok(Self {
+            entry,
             heap,
             definitions,
             imports,
