@@ -26,7 +26,8 @@ pub(super) fn classify(
         for (parameter, value) in params.iter_mut().zip(&request.arguments) {
             match parameter {
                 lir::DirectCArgument::Scalar(_) => {
-                    let lir::AbiPlanningValue::Scalar { carrier, .. } = input.values[value.value]
+                    let lir::NativeAbiStorage::Scalar { carrier, .. } =
+                        input.values[value.value].storage
                     else {
                         unreachable!("C scalar classification retains its scalar layout input");
                     };
@@ -50,8 +51,8 @@ fn classify_value(
     position: lir::AbiValuePosition,
     abi: ProcedureAbi,
 ) -> Result<lir::DirectCArgument, lir::ValueBindingError> {
-    match &input.values[value.value] {
-        lir::AbiPlanningValue::Aggregate { value: storage, .. } => {
+    match &input.values[value.value].storage {
+        lir::NativeAbiStorage::Aggregate { value: storage, .. } => {
             match layout::coercion(input, value.value, position, abi) {
                 Some(coercion) => Ok(lir::DirectCArgument::DirectParts(lir::AbiDirectParts::new(
                     storage.clone(),
@@ -60,7 +61,7 @@ fn classify_value(
                 None => Ok(indirect(abi, storage.clone())),
             }
         }
-        lir::AbiPlanningValue::Scalar { value: storage, .. } => {
+        lir::NativeAbiStorage::Scalar { value: storage, .. } => {
             Ok(lir::DirectCArgument::Scalar(lir::DirectCValue {
                 storage: storage.clone(),
                 extension: c_integer_extension(abi, &value.ty),

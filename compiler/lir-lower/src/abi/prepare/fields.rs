@@ -80,7 +80,7 @@ impl SignatureBuilder<'_> {
                 Ok(lir::AbiAggregateField {
                     offset,
                     access_alignment,
-                    value: self.value(ty)?,
+                    value: self.value(lir::ValueShape::Physical(ty))?,
                 })
             })
             .collect()

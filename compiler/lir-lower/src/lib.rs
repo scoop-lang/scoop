@@ -71,6 +71,8 @@ mod initialization;
 mod metadata;
 mod native_abi;
 mod production;
+mod representation;
+use representation::{lir_type, value_shape};
 mod runtime;
 mod safepoints;
 mod storage;

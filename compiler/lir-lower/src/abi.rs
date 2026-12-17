@@ -1,7 +1,7 @@
 use scoop_lir as lir;
 use scoop_mir as mir;
 
-use crate::{LoweringContext, StorageResult, lir_type, storage};
+use crate::{LoweringContext, StorageResult, storage, value_shape};
 
 mod leaves;
 pub(crate) mod plans;

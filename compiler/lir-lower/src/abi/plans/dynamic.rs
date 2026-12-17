@@ -28,8 +28,8 @@ pub(crate) enum FunctionDispatch {
 pub(crate) struct FunctionExecution {
     dispatch: FunctionDispatch,
     function_type: mir::FunctionTypeId,
-    hidden_parameters: Vec<lir::LirType>,
-    result: lir::LirType,
+    hidden_parameters: Vec<lir::ValueShape>,
+    result: Option<lir::ValueShape>,
 }
 
 impl FunctionExecution {
@@ -47,22 +47,22 @@ impl FunctionExecution {
             hidden_parameters: arguments
                 .iter()
                 .skip(signature.arity())
-                .map(|arg| lir_type(module, &arg.ty))
+                .map(|arg| value_shape(module, &arg.ty))
                 .collect(),
             result: if !signature.is_suspend && signature.return_type == mir::Type::Unit {
-                lir::LirType::Void
+                None
             } else {
-                lir_type(module, result)
+                Some(value_shape(module, result))
             },
         }
     }
 
-    fn parameters(&self, module: &mir::Module) -> Vec<lir::LirType> {
-        std::iter::once(lir::MANAGED_PTR)
+    fn parameters(&self, module: &mir::Module) -> Vec<lir::ValueShape> {
+        std::iter::once(lir::ValueShape::Any)
             .chain(
                 module.function_types[self.function_type]
                     .parameters()
-                    .map(|ty| lir_type(module, ty)),
+                    .map(|ty| value_shape(module, ty)),
             )
             .chain(self.hidden_parameters.iter().cloned())
             .collect()
@@ -130,27 +130,42 @@ pub(super) fn prepare(
                                         function
                                             .params
                                             .iter()
-                                            .map(|p| lir_type(module, &p.ty))
+                                            .map(|p| value_shape(module, &p.ty))
                                             .collect::<Vec<_>>(),
                                         (function.return_ty != mir::Type::Unit)
-                                            .then(|| lir_type(module, &function.return_ty)),
+                                            .then(|| value_shape(module, &function.return_ty)),
                                     )
                                 }
                                 InterfaceCallable::External(id) => {
-                                    let signature = external[external_map[&id]].signature();
+                                    let signature = external[external_map[&id]]
+                                        .canonical_signature()
+                                        .signature();
+                                    let resolve = |exact| {
+                                        let ty = crate::external_callables::physical_type(
+                                            module, exact,
+                                        )
+                                        .expect(
+                                            "external binding resolved the canonical signature",
+                                        );
+                                        value_shape(module, &ty)
+                                    };
+                                    let parameters = signature
+                                        .receiver()
+                                        .into_option()
+                                        .into_iter()
+                                        .chain(signature.parameters().iter().copied())
+                                        .map(resolve)
+                                        .collect();
+                                    let result = resolve(signature.result());
                                     (
-                                        signature
-                                            .arguments()
-                                            .iter()
-                                            .map(|arg| arg.logical_storage_type().clone())
-                                            .collect(),
-                                        signature.result().logical_storage_type().cloned(),
+                                        parameters,
+                                        (result != lir::ValueShape::Unit).then_some(result),
                                     )
                                 }
                             };
                             entry.insert(
-                                builder.scoop(
-                                    std::iter::once(lir::MANAGED_PTR)
+                                builder.logical_scoop(
+                                    std::iter::once(lir::ValueShape::Any)
                                         .chain(parameters.into_iter().skip(1)),
                                     result,
                                 )?,
@@ -170,10 +185,8 @@ pub(super) fn prepare(
                     FunctionExecution::new(module, dispatch, function_type, &call.args, result);
                 if let std::collections::hash_map::Entry::Vacant(entry) = executions.entry(key) {
                     let key = entry.key();
-                    let signature = builder.scoop(
-                        key.parameters(module),
-                        (key.result != lir::LirType::Void).then(|| key.result.clone()),
-                    )?;
+                    let signature =
+                        builder.logical_scoop(key.parameters(module), key.result.clone())?;
                     entry.insert(signature);
                 }
             }

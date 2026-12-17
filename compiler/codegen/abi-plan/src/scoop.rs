@@ -6,8 +6,8 @@ fn value(
     position: lir::AbiValuePosition,
     abi: ProcedureAbi,
 ) -> Result<lir::AbiArgument, lir::ValueBindingError> {
-    use lir::{AbiArgument as A, AbiDirectParts, AbiDirectValue, AbiPlanningValue as V};
-    Ok(match &input.values[id] {
+    use lir::{AbiArgument as A, AbiDirectParts, AbiDirectValue, NativeAbiStorage as V};
+    Ok(match &input.values[id].storage {
         V::ZeroSized(value) => A::ElidedZst(value.clone()),
         V::Scalar { value, .. } => A::Direct(value.clone().into()),
         V::Interface(value)
@@ -68,13 +68,17 @@ pub(super) fn classify(
         for (argument, &id) in arguments.iter_mut().zip(&request.arguments) {
             match argument {
                 lir::AbiArgument::Direct(lir::AbiDirectValue::Scalar(_)) => {
-                    let lir::AbiPlanningValue::Scalar { carrier, .. } = input.values[id] else {
+                    let lir::NativeAbiStorage::Scalar { carrier, .. } = input.values[id].storage
+                    else {
                         unreachable!("scalar classification retains its scalar layout input");
                     };
                     registers.scalar(carrier);
                 }
                 lir::AbiArgument::Direct(lir::AbiDirectValue::DirectParts(parts)) => {
-                    if matches!(input.values[id], lir::AbiPlanningValue::Interface(_)) {
+                    if matches!(
+                        input.values[id].storage,
+                        lir::NativeAbiStorage::Interface(_)
+                    ) {
                         for part in parts.parts() {
                             registers.scalar(part.carrier());
                         }

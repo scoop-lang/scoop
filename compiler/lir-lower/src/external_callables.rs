@@ -130,7 +130,7 @@ pub(super) fn lower_external_callables(
     Ok((callables, mapping))
 }
 
-fn physical_type(
+pub(crate) fn physical_type(
     module: &mir::Module,
     exact: scoop_identity::PersistentExactTypeId,
 ) -> Option<mir::Type> {

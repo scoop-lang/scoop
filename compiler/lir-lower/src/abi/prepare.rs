@@ -11,7 +11,7 @@ pub(crate) struct SignatureBuilder<'a> {
     context: &'a LoweringContext,
     structs: &'a lir::StructDefs,
     enums: &'a lir::EnumDefs,
-    values: HashMap<lir::LirType, lir::AbiPlanningValueId>,
+    values: HashMap<lir::ValueShape, lir::AbiPlanningValueId>,
 }
 
 impl<'a> SignatureBuilder<'a> {
@@ -19,11 +19,13 @@ impl<'a> SignatureBuilder<'a> {
         context: &'a LoweringContext,
         structs: &'a lir::StructDefs,
         enums: &'a lir::EnumDefs,
+        signatures: la_arena::Arena<lir::ValueSignature>,
     ) -> Self {
         Self {
             input: lir::AbiPlanningInput {
                 target: context.target_profile(),
                 values: Default::default(),
+                signatures,
                 scoop: Default::default(),
                 c: Default::default(),
             },
@@ -34,11 +36,12 @@ impl<'a> SignatureBuilder<'a> {
         }
     }
 
-    fn value(&mut self, ty: lir::LirType) -> StorageResult<lir::AbiPlanningValueId> {
-        if let Some(&id) = self.values.get(&ty) {
+    fn value(&mut self, shape: lir::ValueShape) -> StorageResult<lir::AbiPlanningValueId> {
+        if let Some(&id) = self.values.get(&shape) {
             return Ok(id);
         }
-        use lir::AbiPlanningValue as Input;
+        let ty = shape.native_type();
+        use lir::NativeAbiStorage as Input;
         let value = match storage::native(self.context, ty.clone(), self.structs, self.enums)? {
             lir::StorageLayout::ZeroSized(value) => Input::ZeroSized(value),
             lir::StorageLayout::NonZero(value) => {
@@ -62,8 +65,11 @@ impl<'a> SignatureBuilder<'a> {
                 }
             }
         };
-        let id = self.input.values.alloc(value);
-        self.values.insert(ty, id);
+        let id = self.input.values.alloc(lir::AbiPlanningValue {
+            shape: shape.clone(),
+            storage: value,
+        });
+        self.values.insert(shape, id);
         Ok(id)
     }
 
@@ -71,6 +77,17 @@ impl<'a> SignatureBuilder<'a> {
         &mut self,
         parameters: impl IntoIterator<Item = lir::LirType>,
         result: Option<lir::LirType>,
+    ) -> StorageResult<lir::ScoopAbiRequestId> {
+        self.logical_scoop(
+            parameters.into_iter().map(lir::ValueShape::Physical),
+            result.map(lir::ValueShape::Physical),
+        )
+    }
+
+    pub(crate) fn logical_scoop(
+        &mut self,
+        parameters: impl IntoIterator<Item = lir::ValueShape>,
+        result: Option<lir::ValueShape>,
     ) -> StorageResult<lir::ScoopAbiRequestId> {
         let arguments = parameters
             .into_iter()
@@ -92,12 +109,11 @@ impl<'a> SignatureBuilder<'a> {
         parameters: impl IntoIterator<Item = &'ty mir::Type>,
         result: &mir::Type,
     ) -> StorageResult<lir::ScoopAbiRequestId> {
-        let arguments: Vec<_> = parameters
+        let arguments = parameters
             .into_iter()
-            .map(|ty| lir_type(module, ty))
-            .collect();
-        let result = (result != &mir::Type::Unit).then(|| lir_type(module, result));
-        self.scoop(arguments, result)
+            .map(|ty| crate::value_shape(module, ty));
+        let result = (result != &mir::Type::Unit).then(|| crate::value_shape(module, result));
+        self.logical_scoop(arguments, result)
     }
 
     pub(crate) fn c(
@@ -106,7 +122,7 @@ impl<'a> SignatureBuilder<'a> {
     ) -> StorageResult<lir::CAbiRequestId> {
         let mut value = |ty: &lir::CType| -> StorageResult<_> {
             Ok(lir::CAbiValueInput {
-                value: self.value(ty.storage_type())?,
+                value: self.value(lir::ValueShape::Physical(ty.storage_type()))?,
                 ty: ty.clone(),
             })
         };

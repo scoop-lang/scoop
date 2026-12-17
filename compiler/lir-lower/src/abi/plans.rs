@@ -44,7 +44,12 @@ pub(crate) fn prepare(
     external: &la_arena::Arena<lir::ExternalCallable>,
     external_map: &HashMap<mir::ExternalCallableUseId, lir::ExternalCallableId>,
 ) -> StorageResult<(lir::AbiPlanningInput, SignatureRequests)> {
-    let mut builder = SignatureBuilder::new(context, structs, enums);
+    let mut builder = SignatureBuilder::new(
+        context,
+        structs,
+        enums,
+        crate::representation::signatures(module),
+    );
     let functions = module
         .functions
         .iter()

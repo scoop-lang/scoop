@@ -10,7 +10,7 @@ use crate::{
 /// Scalar leaves are meaningful only for reference-free aggregates. A scanned
 /// aggregate remains complete storage input without inventing scalar leaves.
 #[derive(Clone, Debug)]
-pub enum AbiPlanningValue {
+pub enum NativeAbiStorage {
     ZeroSized(ZeroSizedValue),
     Scalar {
         value: NativeValue,
@@ -24,6 +24,13 @@ pub enum AbiPlanningValue {
     ScannedAggregate(NativeValue),
     /// Shared tagged payload storage, whose scalar contents are integer bytes.
     IntegerStorage(NativeValue),
+}
+
+/// The backend receives the logical identity even when carriers coincide.
+#[derive(Clone, Debug)]
+pub struct AbiPlanningValue {
+    pub shape: crate::ValueShape,
+    pub storage: NativeAbiStorage,
 }
 
 pub type AbiPlanningValueId = Idx<AbiPlanningValue>;
@@ -73,6 +80,7 @@ pub type CAbiRequestId = Idx<CAbiRequest>;
 pub struct AbiPlanningInput {
     pub target: LirTargetProfile,
     pub values: Arena<AbiPlanningValue>,
+    pub signatures: Arena<crate::ValueSignature>,
     pub scoop: Arena<ScoopAbiRequest>,
     pub c: Arena<CAbiRequest>,
 }
