@@ -52,6 +52,12 @@ pub fn prepare<'a>(
         fields: HashMap::new(),
         external: HashMap::new(),
     };
+    // A source use of Any or String need not materialize the ClassDef.
+    // When linking core, use its class and method tables even for those uses.
+    let provider_for = |record: &mir::SourceExactTypeIdentity| match record.owner() {
+        mir::SourceExactTypeOwner::Cone(provider) if provider != module.cone => Some(provider),
+        _ => None,
+    };
     // Bind every nominal reference before visiting any recursive field.
     let mut declare = |exact, imported| {
         projection.heap.entry(exact).or_insert_with(|| {
@@ -69,8 +75,12 @@ pub fn prepare<'a>(
     };
     for (id, definition) in module.classes.iter() {
         let ty = definition.physical_type(id);
-        let imported = matches!(module.meta.source_exact_types.get(&ty).map(|record|record.owner()),
-             Some(mir::SourceExactTypeOwner::Cone(provider)) if provider!=module.cone);
+        let imported = module
+            .meta
+            .source_exact_types
+            .get(&ty)
+            .and_then(provider_for)
+            .is_some();
         declare(exact_type_record(module, &ty).id(), imported);
     }
     for record in module.meta.source_exact_types.iter() {
@@ -78,7 +88,12 @@ pub fn prepare<'a>(
             record.ty(),
             mir::Type::Interface(_) | mir::Type::Function(_) | mir::Type::Any | mir::Type::String
         ) {
-            declare(record.identity_record().id(), false);
+            declare(
+                record.identity_record().id(),
+                matches!(record.ty(), mir::Type::Any | mir::Type::String)
+                    && provider_for(record)
+                        .is_some_and(|provider| dependencies.contains_key(&provider)),
+            );
         }
     }
     for record in module.meta.generated_exact_types.iter() {
@@ -118,21 +133,6 @@ pub fn prepare<'a>(
             let owner = projection.heap_id(module, &mir::Type::Class(id));
             let ty = projection.ty(module, &crate::function::atomic_payload(storage));
             info.heap[owner].fields = components(&nullable(ty)).map_err(Invalid)?;
-        } else if matches!(
-            definition.representation,
-            mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::String)
-        ) {
-            let owner = projection.heap_id(module, &mir::Type::String);
-            info.heap[owner]
-                .fields
-                .extend([Component::I64, Component::I32]);
-            info.heap[owner].borrow = Some(BorrowLayout {
-                element: LinearLayout::project(target.layout, &lir::LirType::I8)
-                    .map_err(StorageLoweringError::Shape)?
-                    .expect("byte element"),
-                mutable: false,
-            });
-            info.heap[owner].columns = Some(vec![Column::Byte]);
         } else if let Some((kind, element)) = mir::array_type(module, &mir::Type::Class(id)) {
             let owner = projection.heap_id(module, &mir::Type::Class(id));
             let layout = &mut info.heap[owner];
@@ -150,6 +150,19 @@ pub fn prepare<'a>(
             }
         }
     }
+    if let Some(record) = module.meta.source_exact_types.get(&mir::Type::String) {
+        let owner = projection.heap[&record.identity_record().id()];
+        info.heap[owner]
+            .fields
+            .extend([Component::I64, Component::I32]);
+        info.heap[owner].borrow = Some(BorrowLayout {
+            element: LinearLayout::project(target.layout, &lir::LirType::I8)
+                .map_err(StorageLoweringError::Shape)?
+                .expect("byte element"),
+            mutable: false,
+        });
+        info.heap[owner].columns = Some(vec![Column::Byte]);
+    }
     for (ty, layout) in info.heap.iter().filter(|(_, layout)| layout.imported) {
         let exact = layout.exact;
         let record = module
@@ -157,7 +170,7 @@ pub fn prepare<'a>(
             .source_exact_types
             .get_by_identity(exact)
             .expect("imported source type");
-        let mir::SourceExactTypeOwner::Cone(provider) = record.owner() else {
+        let Some(provider) = provider_for(record) else {
             unreachable!("imported nominal owner")
         };
         let fields = dependencies

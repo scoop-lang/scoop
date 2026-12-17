@@ -44,6 +44,7 @@ tempfile.workspace = true
 mimalloc.workspace = true
 
 [dev-dependencies]
+wasmparser.workspace = true
 insta.workspace = true
 la-arena.workspace = true
 object.workspace = true

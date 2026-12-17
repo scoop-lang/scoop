@@ -1574,6 +1574,7 @@ dependencies = [
  "scoop-wire",
  "serde_json",
  "tempfile",
+ "wasmparser",
 ]
 
 [[package]]
