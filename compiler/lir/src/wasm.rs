@@ -151,8 +151,16 @@ pub struct ModuleInfo {
     pub heap: Arena<HeapType>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Entry<T> {
+    pub main: T,
+    /// Already resolved by MIR. No argument construction for a nullary main.
+    pub arguments: Option<T>,
+}
+
 pub struct Exports {
-    pub entry: Option<PersistentCallableBodyId>,
+    pub entry: Option<Entry<PersistentCallableBodyId>>,
+    pub eager: Vec<PersistentCallableBodyId>,
 }
 
 impl ModuleData for ModuleInfo {

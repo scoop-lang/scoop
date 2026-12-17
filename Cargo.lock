@@ -1239,6 +1239,7 @@ dependencies = [
  "fs4",
  "object 0.37.3",
  "scoop",
+ "scoop-codegen-wasm",
  "scoop-identity",
  "scoop-lir",
  "scoop-manifest",

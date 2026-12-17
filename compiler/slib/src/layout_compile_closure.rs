@@ -398,6 +398,7 @@ pub(crate) fn layout_hir_semantic_closure_for_test<'input>(
 }
 
 impl CrossConeClosureArtifact for DecodedCrossConeLayoutCompileSections<'_> {
+    type Target = ValidatedLirTargetSelection;
     fn coordinate(&self) -> &ConeCoordinate {
         self.coordinate()
     }

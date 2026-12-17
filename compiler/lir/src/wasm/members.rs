@@ -79,7 +79,9 @@ pub struct HeapLayout {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Interface {
     pub globals: BTreeMap<StaticRef, StaticLayout>,
-    pub entry: Option<BodyRef>,
+    pub entry: Option<Entry<BodyRef>>,
+    /// Ensure functions in persistent initialization unit identity order.
+    pub eager: Vec<BodyRef>,
     pub heap: BTreeMap<TypeRef, HeapLayout>,
     pub definitions: BTreeMap<BodyRef, Definition>,
     pub imports: BTreeMap<BodyRef, Callable>,

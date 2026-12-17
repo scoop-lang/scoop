@@ -577,7 +577,18 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
         match term {
             mir::Terminator::Throw { exception, unwind } => {
                 let value = self.lower_expr(exception)?;
-                let value = self.reference_object(value, &exception.ty);
+                let mut value = self.reference_object(value, &exception.ty);
+                // Generated ensure functions carry a failed initialization
+                // through an Any slot. Recover the original tag payload type
+                // before either the direct edge or a cross-function throw.
+                if matches!(exception.ty, mir::Type::Any | mir::Type::Interface(_)) {
+                    let tag = self
+                        .target
+                        .projection
+                        .throwable
+                        .ok_or(Invalid("missing Throwable for throw"))?;
+                    value = self.cast(value, tag);
+                }
                 self.raise(value, *unwind)
             }
             mir::Terminator::Rethrow { state, unwind } => self.raise(

@@ -15,6 +15,7 @@ serde_json.workspace = true
 scoop-identity.workspace = true
 scoop-source.workspace = true
 scoop-lir.workspace = true
+scoop-codegen-wasm.workspace = true
 scoop-slib.workspace = true
 scoop-toolchain.workspace = true
 scoop-wire.workspace = true

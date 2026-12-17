@@ -11,7 +11,7 @@ mod read;
 pub use data::{ProgramLinkData, ProgramLinkMember, ProgramLinkRequirement};
 pub use error::ProgramLinkReadError;
 use error::error;
-pub use read::read_program_link_closure;
+pub use read::{WasmProgram, read_program_link_closure, read_wasm_program};
 
 pub struct ProgramLinkArtifact {
     pub(crate) manifest: BootstrapManifest,

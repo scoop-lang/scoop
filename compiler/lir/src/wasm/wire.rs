@@ -203,7 +203,8 @@ impl WireDecode for Column<TypeRef> {
 }
 impl WireEncode for Interface {
     fn encode(&self, e: &mut Encoder) -> Written {
-        e.array(5)?;
+        e.array(6)?;
+        sequence(e, &self.eager)?;
         table(e, &self.globals, |e, layout| {
             match layout.linkage {
                 Linkage::Strong => e.array(1)?,
@@ -214,9 +215,15 @@ impl WireEncode for Interface {
             }
             sequence(e, &layout.fields)
         })?;
-        e.array(u64::from(self.entry.is_some()))?;
-        if let Some(entry) = self.entry {
-            entry.encode(e)?;
+        match self.entry {
+            None => e.array(0)?,
+            Some(entry) => {
+                e.array(1 + u64::from(entry.arguments.is_some()))?;
+                entry.main.encode(e)?;
+                if let Some(builder) = entry.arguments {
+                    builder.encode(e)?;
+                }
+            }
         }
         table(e, &self.heap, |e, layout| {
             e.array(5)?;
@@ -251,7 +258,8 @@ impl WireEncode for Interface {
 
 impl WireDecode for Interface {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        tuple(d, 5)?;
+        tuple(d, 6)?;
+        let eager = d.decode_array(|d, _| BodyRef::decode(d))?;
         let globals = read_table(d, |d| {
             let linkage = match d.array()? {
                 1 => Linkage::Strong,
@@ -265,7 +273,10 @@ impl WireDecode for Interface {
         })?;
         let entry = match d.array()? {
             0 => None,
-            1 => Some(BodyRef::decode(d)?),
+            count @ (1 | 2) => Some(Entry {
+                main: BodyRef::decode(d)?,
+                arguments: (count == 2).then(|| BodyRef::decode(d)).transpose()?,
+            }),
             tag => return Err(unknown(d, tag)),
         };
         let heap = read_table(d, |d| {
@@ -309,6 +320,7 @@ impl WireDecode for Interface {
         let imports = read_table(d, Callable::decode)?;
         Ok(Self {
             entry,
+            eager,
             globals,
             heap,
             definitions,

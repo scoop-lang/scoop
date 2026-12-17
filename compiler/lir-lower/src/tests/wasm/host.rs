@@ -62,7 +62,7 @@ fn module_imports_only_the_required_host_calls_and_exchanges_byte_ranges() {
             write(i,p,n){events.push(i);output.push(...new Uint8Array(memory.buffer,p,n));},
             flush(i){events.push(i);},arg_count(){return 2;}
         }}).exports;
-        if(scoop_main()!==2||events.join()!=="1,1"||String(input)!==String(output))throw Error("host ABI");
+        if(scoop_main()!==2||events.join()!=="1,1,1,2"||String(input)!==String(output))throw Error("host ABI");
     "#,
     );
 }

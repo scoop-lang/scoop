@@ -40,8 +40,14 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
         r#"
         private class Counter(val count: Long)
         private fun readCount(counter: Counter): Long = counter.count
-        fun main(): Int {
-            val counter = Counter(40L)
+        private fun first(): Long {
+            println("init")
+            return 40L
+        }
+        private val start = first()
+        fun main(args: Array<String>): Int {
+            if (args[0] != "app" || args[1] != "中" || args[2] != "") { return 3 }
+            val counter = Counter(start)
             var delta = 1L
             @Unsafe {
                 val p = addressOf(delta)
@@ -69,34 +75,51 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
     .unwrap()
     .build_and_publish()
     .unwrap_or_else(|error| panic!("{error}"));
-    let file = scoop_slib::ArtifactFile::open(&app, WASM32_GC).unwrap();
-    let app = DecodedSlibEnvelope::from_artifact(&file)
-        .unwrap()
-        .wasm()
-        .unwrap()
-        .wasm_members()
-        .unwrap();
-    let entry = app.interface.entry.unwrap();
-    let bytes = scoop_codegen_wasm::assemble(&[app, members], entry).unwrap();
+    let root = scoop_slib::ArtifactFile::open(&app, WASM32_GC).unwrap();
+    let closure = scoop_slib::read_wasm_program(&root, &[&file], WASM32_GC).unwrap();
+    assert_eq!(closure.members[0].cone, ConeIdentity::CORE);
+    let bytes = scoop_codegen_wasm::assemble(&closure.members, closure.entry).unwrap();
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     run_engines(
         &bytes,
         r#"
         const module_ = new WebAssembly.Module(bytes);
-        let stdout = "", stderr = "";
-        const {exports: {scoop_main, memory}} = new WebAssembly.Instance(module_, {
-            scoop_host: {
-                write(stream, ptr, length) {
-                    const s = String.fromCharCode(...new Uint8Array(memory.buffer, ptr, length));
-                    if (stream === 1) stdout += s;
-                    else stderr += s;
-                },
-                flush() {}
+        function run(invalid) {
+            let stdout = "", stderr = "", flushed = [];
+            const args = [[97,112,112],[228,184,173],[]];
+            if (invalid) args[1] = [255];
+            const {exports: {scoop_main, memory}} = new WebAssembly.Instance(module_, {
+                scoop_host: {
+                    write(stream, ptr, length) {
+                        const s = String.fromCharCode(...new Uint8Array(memory.buffer, ptr, length));
+                        if (stream === 1) stdout += s;
+                        else stderr += s;
+                    },
+                    flush(stream) {flushed.push(stream);},
+                    arg_count() {
+                        if (stdout !== "init\n") throw Error("arguments before initialization");
+                        return args.length;
+                    },
+                    arg_size(index) { return args[index].length; },
+                    arg_read(index, ptr, n) {
+                        if (args[index].length !== n) throw Error("wrong argument length");
+                        new Uint8Array(memory.buffer,ptr,n).set(args[index]);
+                    }
+                }
+            });
+            if (stdout || stderr) throw Error("user code during instantiation");
+            const code = scoop_main();
+            if (flushed.slice(-2).join() !== "1,2") throw Error("missing flush");
+            if (invalid) {
+                if (code !== 1 || stdout !== "init\n" || !stderr.includes("invalid UTF-8 in argv[1]") ||
+                    !stderr.includes("CharacterCodingException")) throw Error("invalid argv: " + code + stderr);
+                return;
             }
-        });
-        const code = scoop_main();
-        if (code !== 42 || stdout !== "42\n" || stderr !== "")
-            throw Error("got " + code + " / " + stdout + " err=" + stderr);
+            if (code !== 42 || stdout !== "init\n42\n" || stderr !== "")
+                throw Error("got " + code + " / " + stdout + " err=" + stderr);
+        }
+        run(false);
+        run(true);
     "#,
     );
 }

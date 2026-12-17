@@ -94,7 +94,7 @@ fn imported_counter_is_linked_from_the_provider_and_keeps_its_type() {
     let (provider, get) = provider();
     let (consumer, run) = consumer(&provider, get);
     let get_id = body(&provider, get).into();
-    let entry = body(&consumer, run);
+    let entry = entry(body(&consumer, run));
     let provider = emit(&provider, &[]);
     let interface = scoop_wire::encode(&provider.interface).unwrap();
     let code = scoop_wire::encode(&provider.code).unwrap();

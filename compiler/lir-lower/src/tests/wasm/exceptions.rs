@@ -118,7 +118,7 @@ fn cross_function_rethrow_preserves_identity_and_restores_linear_stack() {
     run_engines(
         &compile(b, run),
         r#"
-        let {scoop_main}=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+        let {scoop_main}=new WebAssembly.Instance(new WebAssembly.Module(bytes),{scoop_host:{write(){throw Error("escaped exception")},flush(){}}}).exports;
         for(let i=0;i<5000;++i){
            if(scoop_main()!==257)throw Error("wrong exception or cleanup count");
         }
@@ -159,7 +159,7 @@ fn diagnostics_write_the_dynamic_name_and_host_imports_shift_functions() {
         &compile(b, run),
         r#"
         let data="";
-        let imports={scoop_host:{write(stream,offset,size){
+        let imports={scoop_host:{flush(){},write(stream,offset,size){
             if(stream!==2)throw Error("expected stderr");
             data+=String.fromCharCode(...new Uint8Array(memory.buffer,offset,size));
         }}};

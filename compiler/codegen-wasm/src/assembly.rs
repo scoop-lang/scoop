@@ -5,6 +5,7 @@ mod dispatch;
 mod hierarchy;
 mod host;
 mod selection;
+mod startup;
 mod statics;
 use selection::{Selected, select};
 
@@ -13,8 +14,11 @@ use std::collections::BTreeMap;
 
 /// Resolve selected definitions in persistent identity order. A relocation
 /// contributes its final LEB width to the newly encoded body and section.
-pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8>, Error> {
-    let entry = entry.into();
+/// Supply the members in the graph's canonical dependency-first order.
+pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, Error> {
+    let startup = startup::Startup::new(objects, entry);
+    let mut selected = select(objects, startup.roots())?;
+    let gateway = startup.gateway(&mut selected)?;
     let Selected {
         scratch,
         globals: storages,
@@ -26,13 +30,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
         tag,
         host,
         constants,
-    } = select(objects, entry)?;
-    let main = &functions[&entry].0.callable.abi;
-    if !main.parameters.is_empty() || main.result.components != [MemberType::I32] {
-        return Err(Error::InvalidSignature(
-            "scoop_main must take no arguments and return i32",
-        ));
-    }
+    } = selected;
     let task_global = index(constants.len() + 1)?;
     let keys = numbered(keys.into_iter())?;
     let order = hierarchy::order(&heap)?;
@@ -195,6 +193,15 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
 
     let (tables, elements) =
         dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
+    let entry_index = if let Some(gateway) = gateway {
+        let index = indices.function_index(declarations.len())?;
+        types.ty().function([], [ValType::I32]);
+        declarations.function(host::reserve(&mut next_type)?);
+        code.function(&gateway.emit(&startup, &indices, &mut diagnostics, &mut data, &heap)?);
+        index
+    } else {
+        indices.functions[&entry.main]
+    };
     if scratch {
         let base = u32::try_from(diagnostics.pages() << 16).map_err(|_| Error::IndexOverflow)?;
         globals.global(
@@ -240,11 +247,7 @@ pub fn assemble(objects: &[Members], entry: impl Into<BodyRef>) -> Result<Vec<u8
     };
     let mut exports = enc::ExportSection::new();
     exports.export("memory", enc::ExportKind::Memory, 0);
-    exports.export(
-        "scoop_main",
-        enc::ExportKind::Func,
-        indices.functions[&entry],
-    );
+    exports.export("scoop_main", enc::ExportKind::Func, entry_index);
 
     let mut module = enc::Module::new();
     module.section(&types);

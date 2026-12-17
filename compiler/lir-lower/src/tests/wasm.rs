@@ -121,6 +121,13 @@ mod numeric;
 mod strings;
 mod values;
 
+fn entry(body: scoop_identity::PersistentCallableBodyId) -> lir::wasm::Entry<lir::wasm::BodyRef> {
+    lir::wasm::Entry {
+        main: body.into(),
+        arguments: None,
+    }
+}
+
 fn compile(builder: Builder, run: mir::FunctionId) -> Vec<u8> {
     compile_module(builder.finish(run), run)
 }
@@ -130,7 +137,7 @@ fn compile_module(module: mir::Module, run: mir::FunctionId) -> Vec<u8> {
     let plans = codegen::plan(prepared.abi_input()).unwrap();
     let module = prepared.complete(plans).unwrap();
     let members = codegen::emit(&module).unwrap();
-    let bytes = codegen::assemble(&[members], body(&input, run)).unwrap();
+    let bytes = codegen::assemble(&[members], entry(body(&input, run))).unwrap();
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     bytes
 }
@@ -189,7 +196,7 @@ fn typed_counter_uses_engine_fields_and_a_linear_alias() {
             .iter()
             .any(|part| matches!(part, Fragment::StructGet(_, 0)))
     );
-    let bytes = codegen::assemble(&[members], entry_id).unwrap();
+    let bytes = codegen::assemble(&[members], self::entry(entry_id)).unwrap();
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     let mut saw_load = false;
     let mut saw_store = false;

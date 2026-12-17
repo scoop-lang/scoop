@@ -16,7 +16,7 @@ pub(super) struct Selected<'a> {
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
 }
 
-pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>, Error> {
+pub(super) fn select(objects: &[Members], mut queue: Vec<BodyRef>) -> Result<Selected<'_>, Error> {
     let mut providers = BTreeMap::new();
     let mut layouts = BTreeMap::new();
     let mut globals = BTreeMap::new();
@@ -81,7 +81,6 @@ pub(super) fn select(objects: &[Members], entry: BodyRef) -> Result<Selected<'_>
     let mut host = std::collections::BTreeSet::new();
     let mut functions = BTreeMap::new();
     let mut types = Vec::new();
-    let mut queue = vec![entry];
     while let Some(id) = queue.pop() {
         if functions.contains_key(&id) {
             continue;

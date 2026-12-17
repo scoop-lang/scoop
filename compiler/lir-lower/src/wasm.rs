@@ -341,16 +341,35 @@ impl Prepared<'_> {
             control_flow::normalize(&mut function, |_| {});
             functions.push(function);
         }
-        let entry = self
-            .module
-            .executable_entry()
-            .map(|id| self.projection.bodies[&id]);
+        let entry = match self.module.output {
+            mir::MirOutput::Library => None,
+            mir::MirOutput::NativeApp { .. } => {
+                return Err(Invalid("native-app requires a native target"));
+            }
+            mir::MirOutput::Executable { entry, arguments } => Some(Entry {
+                main: self.projection.bodies[&entry],
+                arguments: match arguments {
+                    mir::ProgramArguments::Unused => None,
+                    mir::ProgramArguments::Local(id) => Some(self.projection.bodies[&id]),
+                    mir::ProgramArguments::External(id) => Some(self.projection.external[&id]),
+                },
+            }),
+        };
+        let mut units = crate::initialization::eager_units(self.module).collect::<Vec<_>>();
+        units.sort_unstable_by_key(|unit| unit.identity.id());
+        let eager = units
+            .into_iter()
+            .map(|unit| self.projection.bodies[&unit.ensure])
+            .collect();
         let module = lir::Module {
             cone: self.module.cone,
             functions,
             target: self.info,
         };
-        Ok(lir::ConeLirOutput::wasm_gc(module, Exports { entry }))
+        Ok(lir::ConeLirOutput::wasm_gc(
+            module,
+            Exports { entry, eager },
+        ))
     }
 }
 

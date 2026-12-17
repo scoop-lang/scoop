@@ -123,11 +123,8 @@ pub(super) fn lower_graph(
             Some(local_function_identities.alloc_managed())
         }
     };
-    let startup_gateways = module
-        .initialization_units
-        .iter()
-        .filter(|(_, unit)| matches!(unit.schedule, mir::InitializationSchedule::EagerStartup))
-        .map(|(_, unit)| {
+    let startup_gateways = crate::initialization::eager_units(module)
+        .map(|unit| {
             let lir::LocalFunctionRef::Managed(ensure) = local_function_map[&unit.ensure] else {
                 unreachable!("initialization ensure functions are always managed")
             };

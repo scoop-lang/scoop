@@ -98,7 +98,17 @@ fn cycle_path_and_failed_unit_keep_the_original_object() {
     );
     returns(&mut b, run, load(pointer(&INT, 4096), None));
     let mut module = b.finish(run);
-    super::super::initialization::add_unit(&mut module, main);
+    let unit = super::super::initialization::add_unit(&mut module, main);
+    let ensure = module.initialization_units[unit].ensure;
+    let body = &mut module.functions[ensure].body;
+    body.blocks[body.entry].statements.push(expr_stmt(store(
+        pointer(&INT, 4112),
+        None,
+        int_expr(42),
+    )));
+    body.blocks[body.entry].terminator = mir::Terminator::Return {
+        value: expr(M::Unit, E::UnitLiteral),
+    };
     run_engines(
         &compile_module(module, run),
         r#"
@@ -106,6 +116,7 @@ fn cycle_path_and_failed_unit_keep_the_original_object() {
         for(let i=0;i<2;i++){
             let {scoop_main,memory}=new WebAssembly.Instance(m).exports;
             if(scoop_main()!==0x1010101 || new DataView(memory.buffer).getBigInt64(4104,true)!==0n)throw Error("initialization mismatch");
+            if(new DataView(memory.buffer).getInt32(4112,true)!==42)throw Error("eager not executed");
         }
     "#,
     );

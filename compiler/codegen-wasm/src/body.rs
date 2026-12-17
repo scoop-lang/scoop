@@ -21,7 +21,17 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
             .iter()
             .map(|(&id, (layout, _))| (id, layout.clone()))
             .collect(),
-        entry: cone.exports().entry.map(Into::into),
+        entry: cone.exports().entry.map(|entry| Entry {
+            main: entry.main.into(),
+            arguments: entry.arguments.map(Into::into),
+        }),
+        eager: cone
+            .exports()
+            .eager
+            .iter()
+            .copied()
+            .map(Into::into)
+            .collect(),
         imports: info.imports.clone(),
         ..Default::default()
     };

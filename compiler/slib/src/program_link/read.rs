@@ -6,7 +6,12 @@ pub fn read_program_link_closure(
     dependencies: &[&crate::ArtifactFile],
     selection: lir::ValidatedLirTargetSelection,
 ) -> Result<ProgramLinkClosure, ProgramLinkReadError> {
-    let graph = super::graph::read(root, dependencies, selection)?;
+    let graph = super::graph::read(
+        root,
+        dependencies,
+        selection,
+        crate::DecodedSlibEnvelope::native,
+    )?;
     let mut files = std::collections::BTreeMap::new();
     for file in std::iter::once(root).chain(dependencies.iter().copied()) {
         let identity = file
@@ -113,4 +118,48 @@ fn read_artifact(
         },
         symbols,
     ))
+}
+
+/// The same ordered closure as the native link, with only the Wasm interface
+/// and relocatable members read from each file. No source or MIR decoding.
+pub struct WasmProgram {
+    pub members: Vec<lir::wasm::Members>,
+    pub entry: lir::wasm::Entry<lir::wasm::BodyRef>,
+}
+
+pub fn read_wasm_program(
+    root: &crate::ArtifactFile,
+    dependencies: &[&crate::ArtifactFile],
+    target: lir::wasm::GcTarget,
+) -> Result<WasmProgram, ProgramLinkReadError> {
+    use scoop_source::DiagnosticCode;
+    let graph = super::graph::read(root, dependencies, target, crate::DecodedSlibEnvelope::wasm)?;
+    let mut members = Vec::with_capacity(graph.dependency_first.len());
+    let mut entry = None;
+    for node in graph.dependency_first {
+        let current = node.identity() == graph.current;
+        if current && node.kind() != crate::ConeKind::Executable {
+            return Err(error(
+                DiagnosticCode::E2001,
+                "Wasm GC requires an executable root",
+            ));
+        }
+        let member = node.envelope.wasm_members().map_err(|cause| {
+            error(DiagnosticCode::E2409, cause).context(node.identity(), node.coordinate())
+        })?;
+        if member.interface.entry.is_some() != current {
+            return Err(
+                error(DiagnosticCode::E2409, "Wasm entry disagrees with Cone kind")
+                    .context(node.identity(), node.coordinate()),
+            );
+        }
+        if current {
+            entry = member.interface.entry;
+        }
+        members.push(member);
+    }
+    Ok(WasmProgram {
+        members,
+        entry: entry.ok_or_else(|| error(DiagnosticCode::E2409, "missing Wasm main"))?,
+    })
 }

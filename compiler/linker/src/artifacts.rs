@@ -25,6 +25,18 @@ pub struct ArtifactLinkRequest {
 
 impl ArtifactLinkRequest {
     pub fn link(&self) -> Result<ProgramLinkOutput, LinkError> {
+        if let Some(scoop_lir::CompilationTarget::WasmGc(target)) =
+            scoop_target_data::compilation_target(&self.target)
+        {
+            self.check_wasm_options()?;
+            let (root, deps) = open_inputs(&self.root_slib, &self.dependency_slibs, target.into())?;
+            return crate::link_wasm(
+                &root,
+                &deps.iter().collect::<Vec<_>>(),
+                target,
+                &self.output,
+            );
+        }
         let target = ResolvedTargetProfile::resolve_with(&self.target, &self.c_toolchain)
             .map_err(|cause| error(cause.code(), cause))?;
         let closure = read_program_artifacts(
@@ -82,19 +94,7 @@ pub fn read_program_artifacts(
     dependencies: &[PathBuf],
     target: ValidatedLirTargetSelection,
 ) -> Result<ProgramLinkClosure, LinkError> {
-    let read = |path: &Path| {
-        scoop_slib::ArtifactFile::open(path, target).map_err(|err| {
-            error(
-                scoop_source::DiagnosticCode::E2201,
-                format!("artifact {}: {err}", path.display()),
-            )
-        })
-    };
-    let root_file = read(root)?;
-    let dependency_files = dependencies
-        .iter()
-        .map(|path| read(path))
-        .collect::<Result<Vec<_>, _>>()?;
+    let (root_file, dependency_files) = open_inputs(root, dependencies, target.into())?;
     let dependencies: Vec<_> = dependency_files.iter().collect();
     scoop_slib::read_program_link_closure(&root_file, &dependencies, target).map_err(|err| {
         error(
@@ -145,4 +145,25 @@ pub fn resolve_program_link_profile(
         }
         LinkError::from(err)
     })
+}
+
+fn open_inputs(
+    root: &Path,
+    dependencies: &[PathBuf],
+    target: scoop_lir::CompilationTarget,
+) -> Result<(scoop_slib::ArtifactFile, Vec<scoop_slib::ArtifactFile>), LinkError> {
+    let read = |path: &Path| {
+        scoop_slib::ArtifactFile::open(path, target).map_err(|err| {
+            error(
+                scoop_source::DiagnosticCode::E2201,
+                format!("artifact {}: {err}", path.display()),
+            )
+        })
+    };
+    let root_file = read(root)?;
+    let dependency_files = dependencies
+        .iter()
+        .map(|path| read(path))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((root_file, dependency_files))
 }
