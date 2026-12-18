@@ -68,6 +68,7 @@ pub(super) fn zeroed_odr_only(target: TargetProfileId) -> Module {
     module.functions.clear();
     module.globals.alloc(storage(
         module.meta.target_profile,
+        &module.structs,
         "zeroedOdr",
         odr_static_storage_identity("zeroedOdr"),
         LirType::I64,
@@ -99,6 +100,7 @@ fn add_storage(
 ) -> scoop_lir::GlobalId {
     module.globals.alloc(storage(
         module.meta.target_profile,
+        &module.structs,
         name,
         static_storage_identity(name),
         ty,
@@ -109,6 +111,7 @@ fn add_storage(
 
 fn storage(
     target: scoop_lir::LirTargetProfile,
+    structs: &scoop_lir::StructDefs,
     name: &str,
     identity: StaticStorageIdentity,
     ty: LirType,
@@ -127,6 +130,9 @@ fn storage(
             )
             .unwrap()
             .into(),
+            geometry: target
+                .native_geometry(&ty, structs, &Default::default())
+                .unwrap(),
             ty,
             initial_state,
         },
@@ -152,6 +158,7 @@ fn add_initialization(module: &mut Module, name: &str) {
     let id = identity.id();
     let value = module.globals.alloc(storage(
         module.meta.target_profile,
+        &module.structs,
         name,
         StaticStorageIdentity::singleton_published_root(owner, MaterializationRoot::cone_owned())
             .unwrap(),
@@ -161,6 +168,7 @@ fn add_initialization(module: &mut Module, name: &str) {
     ));
     let failure = module.globals.alloc(storage(
         module.meta.target_profile,
+        &module.structs,
         &format!("{name}Failure"),
         StaticStorageIdentity::initialization_failure_root(id, MaterializationRoot::cone_owned())
             .unwrap(),

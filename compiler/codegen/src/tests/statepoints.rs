@@ -53,6 +53,12 @@ fn low_level_codegen_does_not_emit_legacy_image_tables() {
                 scoop_identity::RepresentationRole::ManagedValue,
             )
             .into(),
+            geometry: module
+                .target
+                .meta
+                .target_profile
+                .native_geometry(&MANAGED_PTR, &Default::default(), &Default::default())
+                .unwrap(),
             ty: MANAGED_PTR,
             initial_state: LirStaticInitialState::EncodedStaticValue {
                 payload: LirConstantImage::NullPointer(PointerKind::Managed),

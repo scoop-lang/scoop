@@ -78,6 +78,13 @@ fn initialization_ready_path_keeps_roots_and_runtime_only_on_the_slow_edge() {
     assert!(rewritten.contains("load atomic i64"), "{rewritten}");
 }
 
+fn geometry(ty: &LirType) -> scoop_lir::StorageGeometryV1 {
+    host_profile()
+        .lir_target_profile()
+        .native_geometry(ty, &Default::default(), &Default::default())
+        .unwrap()
+}
+
 #[test]
 fn storage_codegen_uses_each_definition_owners_linkage() {
     let mut module = values_module();
@@ -97,6 +104,7 @@ fn storage_codegen_uses_each_definition_owners_linkage() {
                     scoop_identity::RepresentationRole::ManagedValue,
                 )
                 .into(),
+                geometry: geometry(&LirType::I64),
                 ty: LirType::I64,
                 initial_state: LirStaticInitialState::EncodedStaticValue {
                     payload: LirConstantImage::Integer(scoop_lir::LirIntegerConstant::Signed64(0)),
@@ -134,6 +142,7 @@ fn zero_sized_storage_uses_one_addressable_byte() {
                 scoop_identity::RepresentationRole::ManagedValue,
             )
             .into(),
+            geometry: geometry(&LirType::Aggregate(Vec::new())),
             ty: LirType::Aggregate(Vec::new()),
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },
@@ -164,6 +173,7 @@ fn encoded_storage_is_forced_out_of_the_common_section() {
                 scoop_identity::RepresentationRole::ManagedValue,
             )
             .into(),
+            geometry: geometry(&LirType::I64),
             ty: LirType::I64,
             initial_state: LirStaticInitialState::EncodedStaticValue {
                 payload: LirConstantImage::Integer(scoop_lir::LirIntegerConstant::Signed64(0)),
@@ -194,6 +204,7 @@ fn unsealed_initialization_units_have_no_codegen_path() {
                 scoop_identity::RepresentationRole::ManagedValue,
             )
             .into(),
+            geometry: geometry(&LirType::I64),
             ty: LirType::I64,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },
@@ -208,6 +219,7 @@ fn unsealed_initialization_units_have_no_codegen_path() {
                 scoop_identity::RepresentationRole::ManagedValue,
             )
             .into(),
+            geometry: geometry(&MANAGED_PTR),
             ty: MANAGED_PTR,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },
@@ -256,6 +268,7 @@ fn initialization_values_follow_typed_unit_ids_in_lir_arena_order() {
                 scoop_identity::RepresentationRole::ManagedValue,
             )
             .into(),
+            geometry: geometry(&LirType::I64),
             ty: LirType::I64,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },
@@ -270,6 +283,7 @@ fn initialization_values_follow_typed_unit_ids_in_lir_arena_order() {
                 scoop_identity::RepresentationRole::ManagedValue,
             )
             .into(),
+            geometry: geometry(&MANAGED_PTR),
             ty: MANAGED_PTR,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },
@@ -324,6 +338,12 @@ fn storage_global_rejects_machine_scalar_type() {
                 scoop_identity::RepresentationRole::ManagedValue,
             )
             .into(),
+            geometry: scoop_lir::StorageGeometryV1::new(
+                module.target.meta.target_profile.data_layout(),
+                8,
+                8,
+            )
+            .unwrap(),
             ty: LirType::MachineScalar(MachineScalarKind::InitializationOutcome),
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },

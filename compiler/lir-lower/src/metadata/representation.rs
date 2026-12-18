@@ -292,12 +292,5 @@ fn reserve<T>(length: usize) -> StorageResult<Vec<T>> {
 /// niche form is a bare pointer; tagged size/alignment are fixed by its
 /// payload storage regions.
 pub(crate) fn repr_shape(context: &LoweringContext, repr: &lir::EnumRepr) -> (u64, u64) {
-    match repr {
-        lir::EnumRepr::Niche { kind, .. } => kind.layout(context.target_profile()),
-        lir::EnumRepr::Tagged { size, align, .. } => (*size, *align),
-        lir::EnumRepr::Integral { kind, .. } => {
-            let layout = context.target_profile().integer_layout(*kind);
-            (layout.size_bytes(), layout.alignment_bytes())
-        }
-    }
+    repr.size_align(context.target_profile())
 }

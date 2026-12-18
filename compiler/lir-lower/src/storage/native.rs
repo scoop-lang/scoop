@@ -42,7 +42,9 @@ pub(super) fn scan_at(
             lir::RefScan::References(vec![0])
         }
         lir::LirType::Aggregate(fields) => {
-            let (offsets, _, _) = layout::lir_aggregate_shape(context, fields, structs, enums)?;
+            let offsets = context
+                .target_profile()
+                .native_field_offsets(fields, structs, enums)?;
             sequence(
                 fields
                     .iter()

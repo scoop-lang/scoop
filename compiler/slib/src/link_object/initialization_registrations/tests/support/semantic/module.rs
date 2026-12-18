@@ -179,6 +179,9 @@ fn storage_global(
             )
             .unwrap()
             .into(),
+            geometry: scoop_target_data::DARWIN_AARCH64
+                .native_geometry(&ty, &Default::default(), &Default::default())
+                .unwrap(),
             ty,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },

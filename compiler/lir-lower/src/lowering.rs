@@ -159,6 +159,10 @@ pub(super) fn lower_graph(
                     &mir::Type::Any,
                     selected_layout,
                 )?,
+                context
+                    .target_profile()
+                    .native_geometry(&lir::MANAGED_PTR, &structs, &enums)
+                    .map_err(StorageLoweringError::from)?,
                 &mut globals,
                 &signatures,
             ))
@@ -201,6 +205,10 @@ pub(super) fn lower_graph(
                     &mir::Type::Any,
                     selected_layout,
                 )?,
+                context
+                    .target_profile()
+                    .native_geometry(&lir::MANAGED_PTR, &structs, &enums)
+                    .map_err(StorageLoweringError::from)?,
                 &mut globals,
                 &signatures,
             ))

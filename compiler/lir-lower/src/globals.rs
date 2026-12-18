@@ -50,15 +50,11 @@ pub(super) fn lower_globals(
                 globals.alloc(imported::lower(&inputs, global, *provider, *storage)?),
             ),
             mir::GlobalStorage::Managed { initial_state } => {
+                let ty = lir_type(module, &global.ty);
+                let (geometry, scan) = storage::native_global(context, &ty, structs, enums)?;
                 let lir_id = globals.alloc(lir::Global {
                     address_kind: lir::PointerKind::Raw,
-                    scan: storage::native_scan(
-                        context,
-                        &lir_type(module, &global.ty),
-                        structs,
-                        enums,
-                        0,
-                    )?,
+                    scan,
                     init: lir::GlobalInit::Storage {
                         identity: static_storage_identity(
                             context,
@@ -74,7 +70,8 @@ pub(super) fn lower_globals(
                             &global.ty,
                             selected_layout,
                         )?,
-                        ty: lir_type(module, &global.ty),
+                        geometry,
+                        ty,
                         initial_state: lower_static_initial_state(
                             initial_state,
                             enums,

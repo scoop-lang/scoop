@@ -315,6 +315,10 @@ impl TypeInstanceShapeV1 {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TypeInstanceShapeError {
+    UnknownStruct,
+    UnknownEnum,
+    NonNativeStorage,
+    MachineScalar,
     ZeroAllocationSize,
     StorageTargetMismatch,
     ZeroInlineSize,

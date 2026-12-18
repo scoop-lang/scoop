@@ -39,10 +39,17 @@ fn aggregate_zst_alignment_and_managed_leaves_share_checked_placement() {
         lir::LirType::Aggregate(Vec::new()),
     ];
     assert_eq!(
-        layout::lir_aggregate_shape(&context(), &fields, &structs, &enums).unwrap(),
-        (vec![0, 0, 8, 0], 16, 16)
+        context()
+            .target_profile()
+            .native_field_offsets(&fields, &structs, &enums)
+            .unwrap(),
+        vec![0, 0, 8, 0]
     );
     let ty = lir::LirType::Aggregate(fields);
+    assert_eq!(
+        lir_size_align(&context(), &ty, &structs, &enums).unwrap(),
+        (16, 16)
+    );
     assert_eq!(
         native_scan(&context(), &ty, &structs, &enums, 16).unwrap(),
         lir::RefScan::References(vec![24])

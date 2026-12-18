@@ -428,6 +428,9 @@ fn storage_global(
             )
             .unwrap()
             .into(),
+            geometry: crate::target_fixtures::DARWIN_AARCH64
+                .native_geometry(&ty, &Default::default(), &Default::default())
+                .unwrap(),
             ty,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },

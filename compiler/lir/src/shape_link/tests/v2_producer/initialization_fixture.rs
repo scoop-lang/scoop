@@ -120,6 +120,9 @@ fn storage_global(identity: StaticStorageIdentity, exact: PersistentExactTypeId)
             layout: LayoutIdentity::managed_value(exact, TARGET, MaterializationRoot::cone_owned())
                 .unwrap()
                 .into(),
+            geometry: TARGET
+                .native_geometry(&MANAGED_PTR, &Default::default(), &Default::default())
+                .unwrap(),
             ty: MANAGED_PTR,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },

@@ -103,6 +103,13 @@ pub(super) fn semantic_module() -> (Module, CallableBodyIdentity, Vec<SafepointI
             )
             .unwrap()
             .into(),
+            geometry: scoop_target_data::DARWIN_AARCH64
+                .native_geometry(
+                    &LirType::Ptr(PointerKind::Managed),
+                    &Default::default(),
+                    &Default::default(),
+                )
+                .unwrap(),
             ty: LirType::Ptr(PointerKind::Managed),
             initial_state,
         },

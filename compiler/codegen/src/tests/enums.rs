@@ -620,6 +620,16 @@ fn exact_raw_and_code_niches_emit_through_all_enum_operations() {
                     scoop_identity::RepresentationRole::ManagedValue,
                 )
                 .into(),
+                geometry: module
+                    .target
+                    .meta
+                    .target_profile
+                    .native_geometry(
+                        &LirType::Enum(option),
+                        &module.target.structs,
+                        &module.target.enums,
+                    )
+                    .unwrap(),
                 ty: LirType::Enum(option),
                 initial_state: LirStaticInitialState::EncodedStaticValue {
                     payload: LirConstantImage::Enum {

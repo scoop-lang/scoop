@@ -3,10 +3,7 @@
 use scoop_lir as lir;
 use std::collections::HashSet;
 
-use crate::{
-    LoweringContext, StorageLoweringError, StorageResult,
-    metadata::{repr_shape, sequence},
-};
+use crate::{LoweringContext, StorageLoweringError, StorageResult, metadata::sequence};
 
 mod layout;
 mod native;
@@ -77,4 +74,25 @@ pub(crate) fn native(
             lir::StorageLayout::NonZero(lir::NativeValue::from_bytes(value, scan))
         }
     })
+}
+
+pub(crate) fn native_global(
+    context: &LoweringContext,
+    ty: &lir::LirType,
+    structs: &lir::StructDefs,
+    enums: &lir::EnumDefs,
+) -> StorageResult<(lir::StorageGeometryV1, lir::RefScan)> {
+    let geometry = context
+        .target_profile()
+        .native_geometry(ty, structs, enums)?;
+    let scan = native::scan_at(
+        context,
+        ty,
+        structs,
+        enums,
+        (geometry.size(), geometry.alignment().get()),
+        0,
+        &mut HashSet::new(),
+    )?;
+    Ok((geometry, scan))
 }

@@ -10,6 +10,7 @@ mod typed;
 pub use typed::*;
 
 mod geometry;
+mod native;
 pub use geometry::*;
 
 mod struct_geometry;
