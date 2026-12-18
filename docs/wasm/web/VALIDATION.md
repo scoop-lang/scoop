@@ -30,3 +30,8 @@
 - 基础库 `a8309f4`、UI 库 `4b5b4f0`。由 graphics 单独携带 28 MiB 的 Wasm Skia 静态归档，graphics.text 和 graphics.svg 共用它。Wasm 图形、文字、SVG 测试分别通过 32、26、14 项，含原生布局命中和带函数指针的选区 visitor。Apple Silicon 相应测试分别通过 104、68、16 项。
 - [离屏程序](https://github.com/scoop-lang/scoop-ui/tree/codex/wasmgc-web/examples/wasm-graphics)从本地 registry 离线消费 std、math、platform 和三个图形包。Node、Chrome HTTP 子目录各开两个实例。两帧中 `Scoop 是` 的末尾字节偏移为 9，选区有一个矩形，红色圆心的绿通道为 0，色块从黑变白。在额外的本地测试中，两帧间创建并关闭 4096 × 4096 的 RasterSurface，原布局及第二帧仍可正常读取。
 - 此程序 GC 模块约 152 KiB，C++ 模块 5.3 MiB，两个 JS 文件合计约 72 KiB，原始字体约 43 KiB。仅将 Roboto 替换为 Variable 后，文字区统计由 80640 变为 48918，JS、两个 Wasm 及资源列表逐字节相同，无编译和链接子进程。[混合构建](../../../tests/wasm/interop/fixture.toml)覆盖两种重链命令与资源增删改。链接器单测覆盖重名、复制失败保留旧输出和恢复发布。
+
+## B5.1　托管回调
+
+- 两个目标重建系统库后通过 HIR 的 25 项协议测试、原生 MIR 适配器单测以及本机适用的 51 组回调相关 fixture。Wasm 专测 5 组、23 个进程通过。
+- [托管回调](../../../tests/wasm/callbacks/fixture.toml)在纯程序中反复建立并释放 100 次 Unit 回调。混合程序在 Node 和 Chrome 各开两实例，均得到 41、−1 和 done。覆盖同一入口的独立闭包、注册快照、重入和退出后的 Context、OneShot 观察者、活动中释放、首次失败与应用主动返回 −1、非首位 context 及 C 记录的正常与全零结果。

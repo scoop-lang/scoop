@@ -4,6 +4,10 @@
 
 状态：第一期共享基础层及 macOS 后端已实现。更新：2026-11-03。本文件规定 window 输入前置、graphics 绘图／文本、Surface 宿主、动画和区域输入的当前合同；各项验证、执行环境和未测边界见 [实施记录](../surface/PROGRESS.md)。架构、平台接入和实施顺序见 [Surface 设计](../surface/DESIGN.md)。
 
+## Web Raster 呈现
+
+通过[窗口规范](SCOOP-WINDOW-SPEC.md)的画布后端复用 SurfaceHost、SurfaceWindow、帧调度器、动画时钟、输入路由和场景完成回调。每个窗口在物理尺寸变化时替换 Skia RasterSurface。每帧只按当前 DPR 缩放一次。绘制完成且画布尺寸仍匹配时，将连续的非预乘 RGBA8 像素交给 Canvas 2D 的 ImageData 和 putImageData。呈现同步结束，不跨帧保存 Wasm 内存视图。提交失败或画布重配时不发布错误的命中区域。静止时不申请帧，帧内失效保留到下一帧。关闭时停止调度并释放绘制目标。
+
 ## 1. 范围与依赖
 
 第一期提供基本 2D 绘图与 Path、动画、文本布局、指定区域的输入响应。它们是后续 component 的基础；本期不提供组件树、声明式 DSL、通用布局容器、完整文本编辑器或手势识别系统。

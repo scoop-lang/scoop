@@ -1060,6 +1060,10 @@ Wasm GC 的 Float／Double 最短数字由 core 以整数运算实现 Ryu，无�
 
 JSON／CLI 保留各自完整 token 语法，随后复用 std 的普通 Scoop 十进制转换。有限十进制直接按 binary32／binary64 最近偶数舍入，合法 subnormal 和带符号零下溢成功，有限输入舍入为无穷则失败。解析不读取或修改 native locale，不调用 strtof_l／strtod_l 或 gdtoa，不需要 NUL 临时副本、平台锁或原生慢路径；普通 Scoop 的实际分配、异常和 GC 遵守既有规则。
 
+### Web 应用实例与事件退出
+
+混合程序的默认入口接受可选的 `canvas`。未挂载窗口时返回原退出码。成功挂载则交给调用者可重复调用的 `close()` 和观察结束的 `done` Promise。主入口只调用一次。DOM、代理和帧事件通过 §4.3 的注册入口同步投递。显式退出正常完成并保留指定退出码。回调返回后检查失败，未处理的语言异常报告为 Scoop 错误。JS 异常、链接失败、引擎 trap 保持原错误类型。退出或失败时停止投递，安全退出活动调用后释放资源和固定区，废弃实例。启动失败不返回半挂载的实例。
+
 ## 7. 程序启动与退出
 
 profiling 构建使用 `SCOOP_ENABLE_PROFILING=1` 的独立 runtime，普通 runtime 为 0，关闭时不编入采集生命周期、指标文件和计时代码。LLVM InstrProf 的 64 位原子计数由生成机器码直接更新，runtime 不在函数调用热点执行回调，不新增托管对象地址、GC roots 或对象头字段。
