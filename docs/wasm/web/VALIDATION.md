@@ -63,3 +63,15 @@
 - 正式 CLI 全量 fixture 共 4334 项，首轮通过 4291 项，本机不适用 31 项。1 项部署测试缺少 cbor2，11 项 profiling 测试使用了旧格式系统库。按开发依赖准备 Python 环境、重建 profiling 系统库后，全部 12 项原用例复跑通过。合计 4303 项适用，未修改期望。独立 Wasm 套件 5 组、23 个进程通过。
 - 核心库 consumer 在 Wasm 与 macOS 分别通过 148 和 161 项。Wasm 的 math 和 regex 各有 40、19 项库测试和各 2 项消费测试。graphics、graphics.text 和 graphics.svg 分别通过 33、26 和 14 项。
 - macOS 原生回归包括 platform 140 项、graphics 105 项、window 54 项、Surface 142 项（另有 1 项忽略）、UI 182 项。iOS 模拟器和鸿蒙 ARM64 完成 `scoop.ui` 检查与 SLIB 生成，未在对应设备运行。
+- 合并两项主线修复后，构建脚本测试共 62 项（跳过 3 项），fixture runner 共 86 项（跳过 4 项），base 脚本测试 13 项，均无失败。Ruff 0.16.10、actionlint 和 JS 语法检查通过。
+
+## 工具链安装与按版本消费
+
+2026-12-18 至 19 日在 Apple Silicon 上按[打包说明](../../../scripts/README.md#独立构建与打包发行组件)制作本地发行。使用独立临时安装目录，保留用户原有的默认工具链。
+
+- `release_smoke.py` 解包后通过原生及 Wasm 检查。用解包工具在工作区外从本机 registry 构建四个应用，四个 `.web` 目录与同次源码的开发构建逐文件相同。三个引擎分别执行了整套测试。
+- 另用发行流程的 `plan` 和 `package` 为 15 个显式声明支持 Wasm 的库分别生成本地候选包。用回环 HTTP registry 复验 `scoop.regex` consumer 和编辑器。两个程序先运行 `check`，随后 `test` 和 `build` 分别获取 PCRE2 与 Skia 目标归档，各一次。再次用 `--frozen` 构建编辑器，未增加 HTTP 请求。使用这两个预编译归档的应用开发者无需准备 GN、Ninja 或 PCRE2 源码。
+- 独立修复了 [宿主缓存遗漏嵌入脚本](https://github.com/scoop-lang/scoop/pull/408) 和 [安装器无法解析数组形式的目标要求](https://github.com/scoop-lang/scoop/pull/409)。两个修复均在各自 PR 的五项 CI 通过后合入主线。Web 分支已基于两项修复重建。使用 `scoop-install 0.6.0` 和本地清单初装 macOS ARM64 工具链，追加 `wasm32-unknown-wasmgc`，成功执行单文件程序和查询离线 API。
+- 本次安装使用主仓库构建提交 `4f0cd5c05`，基础库 `2c0d16f`，UI 库 `6c53b76`。不指定开发 sysroot，使用安装后的命令离线检查、链接和运行 math 与 regex 组合应用，两库消费测试各通过 2 项。从库发布工作流选取的源文件和版本清单构建 PCRE2 10.49 静态库并通过长度转换测试。
+- 用安装后的工具和目标库复跑 5 组 Wasm fixture，全部通过。重新构建计数器、状态示例、编辑器和生命周期测试程序，在三个引擎上通过整套测试，并复验静态页面与触控模拟。发布模式的编辑器应用模块为 5,701,715 字节，C/C++ 模块为 5,357,539 字节，两个 JS 文件共 101,839 字节，字体共 44,140 字节，均按未压缩文件计算。
+- 未向公共 registry 发布。上述两个修复 PR 的 CI 不包含 Web 开发分支。该分支的[跨浏览器作业](../../../.github/workflows/ci.yml)已在本机执行对应步骤，未在远端触发。正式发布需先让配套库提交和支持该目标的工具链发行可用。
