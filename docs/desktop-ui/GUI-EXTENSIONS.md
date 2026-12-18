@@ -126,7 +126,7 @@ OpenType feature（如 liga、kern）继续沿现有 FontFeature 使用，不混
 ```text
 FontCollection.systemFonts(): FontCatalog
 FontCatalog.fromData(bytes: Array<Byte>): FontCatalog
-FontCatalog.load(path: scoop.platform.fs.Path): FontCatalog
+FontCatalog.Companion.load(path: scoop.platform.fs.Path): FontCatalog
 FontCatalog.families(): Array<FontFamilyInfo>
 FontCatalog.faces(family: FontFamilyId): Array<FontFaceInfo>
 FontCatalog.openFace(id: FontFaceId): FontFace

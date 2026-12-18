@@ -142,7 +142,7 @@ width 是有限非负逻辑宽度；无界请求用 layoutUnwrapped，保留显�
 
 ### 4.1 字体目录、字面与可变字体
 
-FontCollection 提供 `systemFonts(): FontCatalog`，显式取得系统字体目录快照；关闭 systemFallback 不影响查询，也不会因查询而启用 fallback。`FontCatalog.fromData(Array<Byte>)` 复制并打开 TTF／OTF／TTC／OTC 数据，`FontCatalog.load(Path)` 复用 `Path.readAllBytes()`。这些入口不安装字体或改变进程外状态。
+原生目标通过扩展为 FontCollection 提供 `systemFonts(): FontCatalog`，显式取得系统字体目录快照；关闭 systemFallback 不影响查询，也不会因查询而启用 fallback。`FontCatalog.fromData(Array<Byte>)` 复制并打开 TTF／OTF／TTC／OTC 数据，`FontCatalog.Companion.load(Path)` 复用 `Path.readAllBytes()`。这些入口不安装字体或改变进程外状态。
 
 ```text
 FontCatalog.families(): Array<FontFamilyInfo>

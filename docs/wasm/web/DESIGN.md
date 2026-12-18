@@ -204,7 +204,7 @@ Cone.toml / Cone.lock ── 目标选源、依赖图、已有构建记录
 | `app.wasm` | Scoop GC 模块，保留 `scoop_main`、类型、初始化、异常和宿主导入 |
 | `native.wasm`、`native.mjs` | Emscripten 一次最终链接生成的 C/C++ 模块与[实例工厂](https://emscripten.org/docs/compiling/Modularized-Output.html)，使用无 main 的库式启动 |
 | `app.mjs` | Scoop 提供的装载入口，按相对 URL 定位资源，返回运行结果或可关闭的实例。记录本次链接计算出的区间尺寸与表项数 |
-| 应用资源 | 按实际使用放入字体、图标及浏览器适配文件。HTML 是示例或应用模板的职责 |
+| `resources.json` 与应用资源 | `--web-resource FILE` 可重复，按文件基名部署，启动时读取列表与字节。字体、图标由应用选择。HTML 是示例或应用模板的职责 |
 
 **链接结果。** 缓存使用固定相对名。扩展 [ProgramLinkOutput](../../../compiler/linker/src/link.rs)、[构建记录](../../../compiler/scoop/src/build/executable/record.rs)、CLI 报告和测试运行器，统一传递产物种类、入口和必需文件列表。[默认输出名](../../../compiler/scoop/src/build.rs)延迟到结果类型已知时确定。混合程序的链接结果覆盖`app.wasm`、`native.wasm`、`native.mjs`、`app.mjs` 及其装载配置，显式输出路径只参与必要的发布。
 

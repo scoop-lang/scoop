@@ -1,6 +1,6 @@
 # Scoop 平台库规范
 
-wasm32 GC 仅选入图形资源及窗口所需的应用实例内归属检查和单调时钟。在单线程实例内归属保持稳定。不同实例各自持有资源，不能互传句柄。该目标不提供阻塞、系统线程和原生内存接口。
+wasm32 GC 仅选入图形资源及窗口所需的应用实例内归属检查和单调时钟。混合应用另提供 `scoop.platform.resources.resourceBytes(name: String): Array<Byte>`，按发布基名复制本实例的外部资源，未声明的名称抛出 IllegalArgumentException。数据在启动阶段装入，后续查询不访问网络或文件系统。在单线程实例内归属保持稳定。不同实例各自持有资源，不能互传句柄。该目标不提供阻塞、系统线程和原生内存接口。
 
 Unix 文件身份和 FIFO、FSEvents、eventfd、Windows 注册表与 UIKit 受保护数据由独立的目标库提供。见[操作系统扩展库规范](SCOOP-OS-SPEC.md)。
 
