@@ -64,6 +64,9 @@ pub(super) fn base(
         command.arg("-fobjc-arc");
     }
     let Some(machine) = compiler.machine() else {
+        command.args(super::emscripten_flags(
+            language == NativeSourceLanguage::Cxx,
+        ));
         return Ok(command);
     };
     if crate::windows_native::is_windows_target(machine) {

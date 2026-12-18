@@ -63,8 +63,9 @@ pub use final_link::{
 pub use linux_c::resolve_linux_c_toolchain;
 pub use native::{
     NativeSourceInput, NativeToolchain, PreparedNativeInputs, PreparedNativeObjects,
-    compile_native_source, native_configuration_key, prepare_native_inputs, prepare_native_objects,
-    prepare_wasm_objects, selected_native_object_sources, strip_native_include_observations,
+    compile_native_source, emscripten_flags, native_configuration_key, prepare_native_inputs,
+    prepare_native_objects, prepare_wasm_objects, selected_native_object_sources,
+    strip_native_include_observations,
 };
 pub use paths::{
     artifact_candidate_path, configured_cache_root, configured_sysroot_root,

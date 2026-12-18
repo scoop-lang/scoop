@@ -163,15 +163,18 @@ pub(super) fn release() -> enc::Function {
 /// The first imported global, if present, is the immutable base of the
 /// aligned allocation made by the C runtime before GC module instantiation.
 #[derive(Clone, Copy, Default)]
-pub(super) struct Base(pub(super) Option<u32>);
+pub(super) struct Base {
+    pub memory: Option<u32>,
+    pub table: Option<u32>,
+}
 
 impl Base {
     pub(super) fn imported(self) -> bool {
-        self.0.is_some()
+        self.memory.is_some()
     }
 
     pub(super) fn absolute(self, body: &mut enc::Function) -> &mut enc::Function {
-        if let Some(base) = self.0 {
+        if let Some(base) = self.memory {
             body.instruction(&GlobalGet(base)).instruction(&I32Add);
         }
         body
@@ -183,7 +186,7 @@ impl Base {
 
     pub(super) fn global(self, defined: u32) -> Result<u32, Error> {
         defined
-            .checked_add(u32::from(self.imported()))
+            .checked_add(u32::from(self.imported()) + u32::from(self.table.is_some()))
             .ok_or(Error::IndexOverflow)
     }
 }

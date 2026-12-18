@@ -16,7 +16,7 @@ pub(super) struct Link<'a> {
 }
 
 impl Link<'_> {
-    pub fn run(&mut self) -> Result<(), LinkError> {
+    pub fn run(&mut self, cxx: bool, share_table: bool) -> Result<(), LinkError> {
         let io = |e| error(DiagnosticCode::E2201, e);
         let scratch = self.directory.parent().expect("link output is staged");
         let driver = if self.driver.components().count() > 1 {
@@ -34,9 +34,18 @@ impl Link<'_> {
             "-sEXPORT_ES6=1",
             "-sALLOW_MEMORY_GROWTH=1",
             "-sABORTING_MALLOC=0",
-            "-sEXPORTED_RUNTIME_METHODS=wasmMemory",
             "-sEXPORTED_FUNCTIONS=@exports.json",
         ]);
+        command.args(scoop_toolchain::emscripten_flags(cxx));
+        if share_table {
+            command.args([
+                "-sALLOW_TABLE_GROWTH=1",
+                "-sEXPORTED_RUNTIME_METHODS=wasmMemory,wasmTable",
+                "-Wl,--export-table",
+            ]);
+        } else {
+            command.arg("-sEXPORTED_RUNTIME_METHODS=wasmMemory");
+        }
         let exports = self
             .imports
             .keys()

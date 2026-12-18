@@ -117,6 +117,7 @@ def prepare(args):
         if not emcmake:
             raise ValueError("Wasm PCRE2 preparation requires emcmake in PATH")
         configure.insert(0, emcmake)
+        options["CMAKE_C_FLAGS"] = "-sSUPPORT_LONGJMP=wasm -sWASM_LEGACY_EXCEPTIONS=0"
         options["PCRE2_SUPPORT_JIT"] = "OFF"
     else:
         release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]

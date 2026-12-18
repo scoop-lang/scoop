@@ -19,6 +19,8 @@ use std::collections::BTreeMap;
 pub struct Assembly {
     pub module: Vec<u8>,
     pub fixed_size: u32,
+    /// Some(0) means this program calls C slots but contributes none.
+    pub table_entries: Option<u32>,
     pub fixed_alignment: u32,
     pub c_imports: BTreeMap<String, CallAbi<TypeRef>>,
 }
@@ -46,7 +48,12 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
         c,
         constants,
     } = selected;
-    let base = linear::Base((!c.is_empty()).then_some(0));
+    let mixed = !c.is_empty();
+    let share_table = mixed && pointers.is_some();
+    let base = linear::Base {
+        memory: mixed.then_some(0),
+        table: share_table.then_some(1),
+    };
     let stack = base.global(0)?;
     let task_global = base.global(index(constants.len() + 1)?)?;
     let allocator = (base.imported() && scratch).then_some(index(host.len())?);
@@ -83,14 +90,27 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
         .map(|id| indices.subtype(heap[id]))
         .collect::<Result<Vec<_>, Error>>()?;
     indices.arrays(&heap, &mut group)?;
-    dispatch.types(&indices, &mut group)?;
+    dispatch.types(&indices, &mut group, usize::from(share_table))?;
     let mut next_type = index(group.len())?;
     type_groups::emit(group, &mut types, &mut indices, &mut dispatch);
     let mut imports = indices.imports(&mut types, &mut next_type)?;
-    if base.imported() {
+    if share_table {
         imports.import(
             "scoop_memory",
-            "base",
+            "table",
+            enc::EntityType::Table(pointer_table_type(None)),
+        );
+    }
+    for name in [
+        base.memory.map(|_| "base"),
+        base.table.map(|_| "table_base"),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        imports.import(
+            "scoop_memory",
+            name,
             enc::EntityType::Global(enc::GlobalType {
                 val_type: ValType::I32,
                 mutable: false,
@@ -160,12 +180,16 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
         .unwrap_or(reserve)
         .checked_add(1)
         .ok_or(Error::IndexOverflow)?;
-    let pointer_table = dispatch.table_count()?;
+    let pointer_table = if share_table {
+        0
+    } else {
+        dispatch.table_count()?
+    };
     let addresses = pointers
         .map(|set| {
             set.into_iter()
                 .enumerate()
-                .map(|(n, id)| Ok((id, index(n + 1)?)))
+                .map(|(n, id)| Ok((id, index(n + usize::from(!share_table))?)))
                 .collect::<Result<BTreeMap<_, _>, Error>>()
         })
         .transpose()?;
@@ -272,9 +296,16 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
                     struct_type_index: indices.heap(*id)?,
                     field_index: field.checked_add(1).ok_or(Error::IndexOverflow)?,
                 }),
-                Fragment::FunctionAddress(id) => body.instruction(&Op::I32Const(
-                    addresses.as_ref().expect("selected address")[id] as i32,
-                )),
+                Fragment::FunctionAddress(id) => {
+                    body.instruction(&Op::I32Const(
+                        addresses.as_ref().expect("selected address")[id] as i32,
+                    ));
+                    if let Some(global) = base.table {
+                        body.instruction(&Op::GlobalGet(global))
+                            .instruction(&Op::I32Add);
+                    }
+                    &mut body
+                }
                 Fragment::Indirect(abi) => body.instruction(&Op::CallIndirect {
                     type_index: function_type(abi)?,
                     table_index: pointer_table,
@@ -309,20 +340,22 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
     };
     let (mut tables, mut elements) =
         dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
+    let mut table_entries = None;
     if let Some(addresses) = addresses {
-        let size = u64::from(index(addresses.len() + 1)?);
-        tables.table(enc::TableType {
-            element_type: enc::RefType::FUNCREF,
-            table64: false,
-            minimum: size,
-            maximum: Some(size),
-            shared: false,
-        });
+        let offset = if let Some(global) = base.table {
+            table_entries = Some(index(addresses.len())?);
+            enc::ConstExpr::global_get(global)
+        } else {
+            tables.table(pointer_table_type(Some(u64::from(index(
+                addresses.len() + 1,
+            )?))));
+            enc::ConstExpr::i32_const(1)
+        };
         let entries: Vec<_> = addresses.keys().map(|id| indices.functions[id]).collect();
         if !entries.is_empty() {
             elements.active(
                 Some(pointer_table),
-                &enc::ConstExpr::i32_const(1),
+                &offset,
                 enc::Elements::Functions(entries.into()),
             );
         }
@@ -419,9 +452,20 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
     Ok(Assembly {
         module: module.finish(),
         fixed_size: diagnostics.reserve(0)?,
+        table_entries,
         fixed_alignment: diagnostics.alignment,
         c_imports,
     })
+}
+
+fn pointer_table_type(size: Option<u64>) -> enc::TableType {
+    enc::TableType {
+        element_type: enc::RefType::FUNCREF,
+        table64: false,
+        minimum: size.unwrap_or(1),
+        maximum: size,
+        shared: false,
+    }
 }
 
 fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, Error> {

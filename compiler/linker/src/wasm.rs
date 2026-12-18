@@ -108,12 +108,14 @@ pub fn link_wasm(
             imports: &assembly.c_imports,
             plan: &mut plan_dump,
         };
-        link.run()?;
+        link.run(cxx, assembly.table_entries.is_some())?;
         let binary = fs::read(application.join("native.wasm")).map_err(io)?;
         exports::check(&binary, &assembly.c_imports)?;
         let loader = format!(
-            "{WEB_LOADER}\nconst fixedSize = {}, fixedAlignment = {};\n",
-            assembly.fixed_size, assembly.fixed_alignment
+            "{WEB_LOADER}\nconst fixedSize = {}, fixedAlignment = {}, tableEntries = {};\n",
+            assembly.fixed_size,
+            assembly.fixed_alignment,
+            serde_json::to_string(&assembly.table_entries).expect("optional u32")
         );
         fs::write(application.join("app.mjs"), &loader).map_err(io)?;
         hash.update_raw(digest(&binary).as_array());

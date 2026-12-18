@@ -22,6 +22,16 @@ export default async function run(options = {}) {
         memory: native.wasmMemory, base,
         memalign: native._memalign, free: native._free,
     };
+    if (tableEntries !== null) {
+        const table = native.wasmTable;
+        scoop_memory.table = table;
+        try {
+            scoop_memory.table_base = tableEntries ? table.grow(tableEntries) : table.length;
+        } catch (error) {
+            native._free(base);
+            throw new RangeError("cannot reserve Scoop function table entries", { cause: error });
+        }
+    }
     const imports = Object.create(null);
     for (const { module, name } of WebAssembly.Module.imports(compiled)) {
         if (module === "scoop_c") imports[name] = native["_" + name];

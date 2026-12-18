@@ -173,7 +173,7 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 ## Wasm GC 开发环境
 
-纯 Scoop 不依赖 Emscripten。使用 C 源和 SDK 数学库时激活 Emscripten 7.0.5，确保 `emcc` 可执行。构建、检查及独立重链都可用 `--cc` 指定驱动。准备以下系统库后，在仓库根运行 `python3 tests/run_fixtures.py --suite tests/wasm` 验证混合构建和增量更新。浏览器加载见[部署说明](distribution/README.md#wasm-web)。
+纯 Scoop 不依赖 Emscripten。使用 C/C++ 源或 SDK 数学库时激活 Emscripten 7.0.5，确保 `emcc` 和需要时的 `em++` 可执行。构建、检查及独立重链都可用 `--cc`、`--cxx` 指定驱动。准备以下系统库后，在仓库根运行 `python3 tests/run_fixtures.py --suite tests/wasm` 验证混合构建和增量更新。浏览器加载见[部署说明](distribution/README.md#wasm-web)。
 
 从仓库根目录构建配套命令。构建宿主编译器仍需上文的 LLVM SDK。生成 Wasm 目标资源仅使用 Scoop 源码和配套工具，无需目标 C 编译器、原生库或 profiling runtime。
 

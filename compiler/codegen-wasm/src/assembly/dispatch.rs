@@ -166,9 +166,14 @@ impl Dispatch {
     // A view contains the nominal number and one typed function reference per
     // reachable slot. Virtual and closure views use a separate struct because
     // their object type also carries mutable fields.
-    pub fn types(&mut self, indices: &Indices, group: &mut Vec<enc::SubType>) -> Result<(), Error> {
+    pub fn types(
+        &mut self,
+        indices: &Indices,
+        group: &mut Vec<enc::SubType>,
+        imported_tables: usize,
+    ) -> Result<(), Error> {
         for (table, (&view, plan)) in self.views.iter_mut().enumerate() {
-            plan.table = index(table)?;
+            plan.table = index(table + imported_tables)?;
             let mut fields = vec![enc::FieldType {
                 element_type: enc::StorageType::Val(ValType::I32),
                 mutable: false,

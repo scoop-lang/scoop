@@ -48,8 +48,6 @@ pub fn check_manifest_target(
         "native-app"
     } else if config.native().swift_libraries(profile.id).next().is_some() {
         "Swift libraries"
-    } else if config.native().cxx(profile.id) {
-        "C++"
     } else if let Some(unsupported) = config
         .native()
         .library_requirements(profile.id)
