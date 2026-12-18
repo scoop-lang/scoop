@@ -10,16 +10,16 @@ impl Writer<'_> {
         let frame = f.execution.frame_size;
         if frame > 0 {
             // Reserve address zero even when the linear stack is full.
-            self.op(Op::GlobalGet(0));
+            self.code.push(Fragment::StackLoad);
             self.op(Op::I32Const(frame as i32));
             self.op(Op::I32LeU);
             self.op(Op::If(Empty));
             self.op(Op::Unreachable);
             self.op(Op::End);
-            self.op(Op::GlobalGet(0));
+            self.code.push(Fragment::StackLoad);
             self.op(Op::I32Const(frame as i32));
             self.op(Op::I32Sub);
-            self.op(Op::GlobalSet(0));
+            self.code.push(Fragment::StackStore);
         }
         if let Some(stable) = f.execution.stable {
             self.enter_stable(stable);
@@ -140,9 +140,9 @@ impl Writer<'_> {
         Ok(())
     }
     fn release_frame(&mut self, frame: u32) {
-        self.op(Op::GlobalGet(0));
+        self.code.push(Fragment::StackLoad);
         self.op(Op::I32Const(frame as i32));
         self.op(Op::I32Add);
-        self.op(Op::GlobalSet(0));
+        self.code.push(Fragment::StackStore);
     }
 }

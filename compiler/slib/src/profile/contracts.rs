@@ -181,7 +181,7 @@ impl CapabilityContractRegistry {
                 MemberPurposeSet::COMPILE,
                 FingerprintSinkSet::MIR,
             ),
-            ("org.scoop-lang.lir", "wasm-gc", 3)
+            ("org.scoop-lang.lir", "wasm-gc", 4)
             | ("org.scoop-lang.lir", "cross-cone-param-free-bridge", 3) => (
                 SectionLocation::Lir,
                 MemberPurposeSet::COMPILE_AND_LINK,

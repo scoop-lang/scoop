@@ -2,7 +2,7 @@
 // argv includes the displayed module name. Byte arguments are decoded by core.
 export function runScoop(module, {
     argv = ["app.wasm"], write, flush, testEvent,
-} = {}, scoop_c = {}) {
+} = {}, imports = {}) {
     const compiled = module instanceof WebAssembly.Module ? module : new WebAssembly.Module(module);
     const termination = {};
     let memory, exitCode;
@@ -43,7 +43,7 @@ export function runScoop(module, {
         },
     };
     if (testEvent) scoop_host.test_event = (ptr, size) => testEvent(view(ptr, size));
-    const instance = new WebAssembly.Instance(compiled, { scoop_host, scoop_c });
+    const instance = new WebAssembly.Instance(compiled, { scoop_host, ...imports });
     memory = instance.exports.memory;
     try {
         return instance.exports.scoop_main();

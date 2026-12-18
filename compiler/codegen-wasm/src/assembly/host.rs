@@ -10,7 +10,7 @@ pub(super) fn reserve(next: &mut u32) -> Result<u32, Error> {
 impl Indices {
     pub(super) fn function_index(&self, defined: u32) -> Result<u32, Error> {
         defined
-            .checked_add(index(self.imports.len() + self.c_imports.len())?)
+            .checked_add(self.function_import_count)
             .ok_or(Error::IndexOverflow)
     }
     pub(super) fn imports(
@@ -40,6 +40,9 @@ impl Indices {
 pub(super) struct Diagnostics {
     names: BTreeMap<TypeRef, (u32, u32)>,
     bytes: u32,
+    pub(super) base: linear::Base,
+    pub(super) alignment: u32,
+    pub(super) segments: Vec<(u32, u32, u32)>,
 }
 impl Diagnostics {
     pub fn reserve(&mut self, length: u32) -> Result<u32, Error> {
@@ -50,6 +53,33 @@ impl Diagnostics {
         self.bytes += length;
         Ok(offset)
     }
+    pub(super) fn bytes_at(
+        &mut self,
+        data: &mut enc::DataSection,
+        offset: u32,
+        bytes: impl ExactSizeIterator<Item = u8>,
+    ) -> Result<(), Error> {
+        if self.base.imported() {
+            self.segments
+                .push((offset, data.len(), index(bytes.len())?));
+            data.passive(bytes);
+        } else {
+            data.active(0, &enc::ConstExpr::i32_const(offset as i32), bytes);
+        }
+        Ok(())
+    }
+
+    pub(super) fn initialize(&self, init: &mut enc::Function) {
+        for &(offset, data_index, size) in &self.segments {
+            self.base
+                .address(init, offset)
+                .instruction(&Op::I32Const(0))
+                .instruction(&Op::I32Const(size as i32))
+                .instruction(&Op::MemoryInit { mem: 0, data_index })
+                .instruction(&Op::DataDrop(data_index));
+        }
+    }
+
     pub fn pages(&self) -> u64 {
         1 + u64::from(self.bytes).div_ceil(65536)
     }
@@ -83,11 +113,7 @@ impl Diagnostics {
                 let message = format!("{name}\n  <stack trace unavailable: disabled>\n");
                 let length = index(message.len())?;
                 let offset = self.reserve(length)?;
-                data.active(
-                    0,
-                    &enc::ConstExpr::i32_const(offset as i32),
-                    message.bytes(),
-                );
+                self.bytes_at(data, offset, message.bytes())?;
                 self.names.insert(id, (offset, length));
                 (offset, length)
             };
@@ -96,7 +122,8 @@ impl Diagnostics {
                 .instruction(&Op::I32Eq);
             body.instruction(&Op::If(enc::BlockType::Empty))
                 .instruction(&Op::I32Const(2));
-            body.instruction(&Op::I32Const(offset as i32))
+            self.base
+                .address(body, offset)
                 .instruction(&Op::I32Const(length as i32));
             body.instruction(&Op::Call(indices.imports[&HostImport::Write]))
                 .instruction(&Op::Br(1))

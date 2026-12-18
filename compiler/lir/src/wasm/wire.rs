@@ -474,6 +474,14 @@ impl WireEncode for Fragment {
                     32
                 })
             }
+            Self::StackLoad | Self::StackStore | Self::StackAddress => {
+                e.array(1)?;
+                e.unsigned(match self {
+                    Self::StackLoad => 41,
+                    Self::StackStore => 42,
+                    _ => 43,
+                })
+            }
             Self::C(symbol) => {
                 e.array(2)?;
                 e.unsigned(40)?;
@@ -554,6 +562,9 @@ impl WireDecode for Fragment {
             (1, 31) => Self::ReserveLinear,
             (1, 32) => Self::ReleaseLinear,
             (2, 40) => Self::C(CRef::decode(d)?),
+            (1, 41) => Self::StackLoad,
+            (1, 42) => Self::StackStore,
+            (1, 43) => Self::StackAddress,
             (2, 30) => Self::Host(match d.unsigned()? {
                 1 => HostImport::Write,
                 2 => HostImport::Flush,

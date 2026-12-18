@@ -101,6 +101,11 @@ pub struct Interface {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Fragment {
+    /// The top is relative to the activation's stack region. Only a
+    /// materialized address includes the base of the instance's storage.
+    StackLoad,
+    StackStore,
+    StackAddress,
     ReserveLinear,
     ReleaseLinear,
     Host(HostImport),

@@ -441,7 +441,7 @@ pub use members::*;
 /// The member encoding is independent of the engine runtime ABI.
 pub fn backend_id() -> scoop_identity::BackendProfileWireId {
     let id =
-        scoop_identity::BackendProfileId::new("wasm-gc", 3).expect("canonical backend profile");
+        scoop_identity::BackendProfileId::new("wasm-gc", 4).expect("canonical backend profile");
     scoop_identity::BackendProfileWireId::new(id)
 }
 

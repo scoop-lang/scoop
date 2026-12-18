@@ -94,10 +94,14 @@ pub fn link_wasm(
         link.run()?;
         let binary = fs::read(application.join("native.wasm")).map_err(io)?;
         exports::check(&binary, &assembly.c_imports)?;
-        fs::write(application.join("app.mjs"), WEB_LOADER).map_err(io)?;
+        let loader = format!(
+            "{WEB_LOADER}\nconst fixedSize = {}, fixedAlignment = {};\n",
+            assembly.fixed_size, assembly.fixed_alignment
+        );
+        fs::write(application.join("app.mjs"), &loader).map_err(io)?;
         hash.update_raw(digest(&binary).as_array());
         hash.update_raw(digest(&fs::read(application.join("native.mjs")).map_err(io)?).as_array());
-        hash.update_raw(digest(WEB_LOADER.as_bytes()).as_array());
+        hash.update_raw(digest(loader.as_bytes()).as_array());
         OutputLayout::WebApplication
     };
     let fingerprint = ResolvedLinkPlanFingerprint::from_array(*hash.finalize().as_array());

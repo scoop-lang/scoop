@@ -29,13 +29,17 @@ impl Link<'_> {
             "-O2",
             "-sMODULARIZE=1",
             "-sEXPORT_ES6=1",
+            "-sALLOW_MEMORY_GROWTH=1",
+            "-sABORTING_MALLOC=0",
+            "-sEXPORTED_RUNTIME_METHODS=wasmMemory",
             "-sEXPORTED_FUNCTIONS=@exports.json",
         ]);
         let exports = self
             .imports
             .keys()
             .map(|symbol| format!("_{symbol}"))
-            .collect::<Vec<_>>();
+            .chain(["_memalign".into(), "_free".into()])
+            .collect::<std::collections::BTreeSet<_>>();
         fs::write(
             scratch.join("exports.json"),
             serde_json::to_vec(&exports).map_err(|e| error(DiagnosticCode::ICE2201, e))?,

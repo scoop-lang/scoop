@@ -18,6 +18,8 @@ use std::collections::BTreeMap;
 #[derive(Debug)]
 pub struct Assembly {
     pub module: Vec<u8>,
+    pub fixed_size: u32,
+    pub fixed_alignment: u32,
     pub c_imports: BTreeMap<String, CallAbi<TypeRef>>,
 }
 
@@ -44,26 +46,31 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
         c,
         constants,
     } = selected;
-    let task_global = index(constants.len() + 1)?;
+    let base = linear::Base((!c.is_empty()).then_some(0));
+    let stack = base.global(0)?;
+    let task_global = base.global(index(constants.len() + 1)?)?;
+    let allocator = (base.imported() && scratch).then_some(index(host.len())?);
+    let c_start = host.len() + if allocator.is_some() { 2 } else { 0 };
     let keys = numbered(keys.into_iter())?;
     let order = hierarchy::order(&heap)?;
     let mut functions_by_id = numbered(functions.keys().copied())?;
-    let import_count = index(host.len() + c.len())?;
+    let import_count = index(c_start + c.len())?;
     for i in functions_by_id.values_mut() {
         *i = i.checked_add(import_count).ok_or(Error::IndexOverflow)?;
     }
     let mut indices = Indices {
+        function_import_count: import_count,
         c_imports: c
             .keys()
             .enumerate()
-            .map(|(n, &id)| Ok((id, index(host.len() + n)?)))
+            .map(|(n, &id)| Ok((id, index(c_start + n)?)))
             .collect::<Result<_, Error>>()?,
         imports: numbered(host.into_iter())?,
         columns: Default::default(),
         constants: constants
             .keys()
             .enumerate()
-            .map(|(i, &id)| Ok((id, index(i + 1)?)))
+            .map(|(i, &id)| Ok((id, base.global(index(i + 1)?)?)))
             .collect::<Result<_, Error>>()?,
         nominal: numbered(heap.keys().copied())?,
         heap: numbered(order.iter().copied())?,
@@ -80,7 +87,36 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
     let mut next_type = index(group.len())?;
     type_groups::emit(group, &mut types, &mut indices, &mut dispatch);
     let mut imports = indices.imports(&mut types, &mut next_type)?;
+    if base.imported() {
+        imports.import(
+            "scoop_memory",
+            "base",
+            enc::EntityType::Global(enc::GlobalType {
+                val_type: ValType::I32,
+                mutable: false,
+                shared: false,
+            }),
+        );
+    }
+    if allocator.is_some() {
+        types
+            .ty()
+            .function([ValType::I32, ValType::I32], [ValType::I32]);
+        imports.import(
+            "scoop_memory",
+            "memalign",
+            enc::EntityType::Function(host::reserve(&mut next_type)?),
+        );
+        types.ty().function([ValType::I32], []);
+        imports.import(
+            "scoop_memory",
+            "free",
+            enc::EntityType::Function(host::reserve(&mut next_type)?),
+        );
+    }
     let mut diagnostics = host::Diagnostics::default();
+    diagnostics.base = base;
+    diagnostics.alignment = 16;
     let mut declarations = enc::FunctionSection::new();
     let mut code = enc::CodeSection::new();
     let mut data = enc::DataSection::new();
@@ -120,6 +156,10 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
     )?;
 
     let reserve = indices.function_index(index(functions.len())?)?;
+    let release = allocator
+        .unwrap_or(reserve)
+        .checked_add(1)
+        .ok_or(Error::IndexOverflow)?;
     let pointer_table = dispatch.table_count()?;
     let addresses = pointers
         .map(|set| {
@@ -195,9 +235,10 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
                 | Fragment::Finish(id, _)
                 | Fragment::Cycle(id) => statics.access(&mut body, *id, part)?,
                 Fragment::ReserveLinear => body.instruction(&Op::Call(reserve)),
-                Fragment::ReleaseLinear => body.instruction(&Op::Call(
-                    reserve.checked_add(1).ok_or(Error::IndexOverflow)?,
-                )),
+                Fragment::ReleaseLinear => body.instruction(&Op::Call(release)),
+                Fragment::StackLoad => body.instruction(&Op::GlobalGet(stack)),
+                Fragment::StackStore => body.instruction(&Op::GlobalSet(stack)),
+                Fragment::StackAddress => base.absolute(body.instruction(&Op::GlobalGet(stack))),
                 Fragment::TaskLoad(_) => body.instruction(&Op::GlobalGet(task_global)),
                 Fragment::TaskStore(_) => body.instruction(&Op::GlobalSet(task_global)),
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
@@ -249,7 +290,12 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
         code.function(&body);
     }
 
-    let sentinel = if scratch {
+    let sentinel = if let Some(memalign) = allocator {
+        types.ty().function([ValType::I64], [ValType::I32]);
+        declarations.function(host::reserve(&mut next_type)?);
+        code.function(&linear::reserve_in_c(memalign));
+        None
+    } else if scratch {
         let sentinel = diagnostics.reserve(16)?;
         types.ty().function([ValType::I64], [ValType::I32]);
         declarations.function(host::reserve(&mut next_type)?);
@@ -302,13 +348,23 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
         );
     }
     let mut memory = enc::MemorySection::new();
-    memory.memory(enc::MemoryType {
+    let memory_type = enc::MemoryType {
         minimum: diagnostics.pages(),
         maximum: None,
         memory64: false,
         shared: false,
         page_size_log2: None,
-    });
+    };
+    if base.imported() {
+        imports.import(
+            "scoop_memory",
+            "memory",
+            enc::EntityType::Memory(memory_type),
+        );
+        diagnostics.initialize(&mut init);
+    } else {
+        memory.memory(memory_type);
+    }
     let mut tags = enc::TagSection::new();
     if let Some(tag) = tag {
         let func_type_idx = host::reserve(&mut next_type)?;
@@ -322,7 +378,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
             func_type_idx,
         });
     }
-    let start = if !constants.is_empty() || statics.needs_init {
+    let start = if !constants.is_empty() || statics.needs_init || !diagnostics.segments.is_empty() {
         let function_index = indices.function_index(declarations.len())?;
         let ty = host::reserve(&mut next_type)?;
         types.ty().function([], []);
@@ -362,6 +418,8 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
     }
     Ok(Assembly {
         module: module.finish(),
+        fixed_size: diagnostics.reserve(0)?,
+        fixed_alignment: diagnostics.alignment,
         c_imports,
     })
 }
@@ -371,6 +429,7 @@ fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, E
 }
 
 struct Indices {
+    function_import_count: u32,
     imports: BTreeMap<HostImport, u32>,
     c_imports: BTreeMap<CRef, u32>,
     constants: BTreeMap<ConstantRef, u32>,

@@ -16,9 +16,15 @@ export default async function run(options = {}) {
         applicationBytes(new URL("./app.wasm", import.meta.url)).then(bytes => WebAssembly.compile(bytes)),
         createNative(),
     ]);
+    const base = native._memalign(fixedAlignment, fixedSize) >>> 0;
+    if (base === 0) throw new RangeError("cannot allocate Scoop stack and static data");
+    const scoop_memory = {
+        memory: native.wasmMemory, base,
+        memalign: native._memalign, free: native._free,
+    };
     const imports = Object.create(null);
     for (const { module, name } of WebAssembly.Module.imports(compiled)) {
         if (module === "scoop_c") imports[name] = native["_" + name];
     }
-    return runScoop(compiled, options, imports);
+    return runScoop(compiled, options, { scoop_memory, scoop_c: imports });
 }
