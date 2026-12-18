@@ -11,10 +11,19 @@ async function applicationBytes(url) {
     return response.arrayBuffer();
 }
 
+async function loadResources() {
+    const list = await applicationBytes(new URL("./resources.json", import.meta.url));
+    const names = JSON.parse(new TextDecoder().decode(list));
+    return new Map(await Promise.all(names.map(async name => {
+        const url = new URL("./" + encodeURIComponent(name), import.meta.url);
+        return [name, new Uint8Array(await applicationBytes(url))];
+    })));
+}
+
 export default async function run(options = {}) {
     const [compiled, native] = await Promise.all([
         applicationBytes(new URL("./app.wasm", import.meta.url)).then(bytes => WebAssembly.compile(bytes)),
-        createNative(),
+        loadResources().then(scoopResources => createNative({ scoopResources })),
     ]);
     const base = native._memalign(fixedAlignment, fixedSize) >>> 0;
     if (base === 0) throw new RangeError("cannot allocate Scoop stack and static data");

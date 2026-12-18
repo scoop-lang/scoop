@@ -54,7 +54,7 @@ const code = runScoop(app, {
 <a name="wasm-web"></a>
 ### 混合应用
 
-在 PATH 中提供配套的 Emscripten，或用 `--cc` 指定 emcc。选中的源码含 C 时，冷构建会调用 C 编译器。只有程序实际调用 C 时才需要再用 SDK 链接。此时默认输出 `<name>.web/`。显式 `-o` 指定整个目录，JSON 的 `entry` 指向装载入口。请把四个文件一起部署，使用 HTTP 为 `.mjs` 提供 JavaScript MIME，为 `.wasm` 提供 `application/wasm`。运行已有应用无需 SDK。
+在 PATH 中提供配套的 Emscripten，或用 `--cc`、`--cxx` 指定 emcc 与 em++。选中的源码含 C 或 C++ 时，冷构建会调用相应编译器。只有程序实际调用 C 时才需要再用 SDK 链接。此时默认输出 `<name>.web/`。显式 `-o` 指定整个目录，JSON 的 `entry` 指向装载入口。用可重复的 `--web-resource FILE` 添加字体等资源。同名输入会冲突。只换资源时可复用链接结果。请保留整个目录，包括 `resources.json` 和列表中的文件。使用 HTTP 为 `.mjs` 提供 JavaScript MIME，为 `.wasm` 提供 `application/wasm`。运行已有应用无需 SDK。
 
 ```js
 import run from "./demo.web/app.mjs"

@@ -66,7 +66,7 @@ pub(super) struct Executable {
 
 pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     let key = key::of(&request)?;
-    let namespace = request.cache.join("final-products-v13");
+    let namespace = request.cache.join("final-products-v14");
     let entry = namespace.join(format!("{key}.json"));
     if let Some(mut executable) = record::load(&entry)? {
         refresh_outputs(&mut executable, request.native_outputs);
@@ -127,8 +127,11 @@ fn link(
                 &dependencies,
                 target,
                 &request.wasm_tools()?,
-                request.libraries,
-                request.native_outputs,
+                scoop_linker::WasmInputs {
+                    library_paths: request.libraries,
+                    outputs: request.native_outputs,
+                    resources: &[],
+                },
                 &directory.path().join("program"),
             )
             .map_err(BuildFailure::link)?;

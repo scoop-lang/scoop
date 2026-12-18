@@ -41,8 +41,11 @@ impl ArtifactLinkRequest {
                 &deps.iter().collect::<Vec<_>>(),
                 target,
                 &self.c_toolchain,
-                &self.library_paths,
-                &[],
+                crate::WasmInputs {
+                    library_paths: &self.library_paths,
+                    outputs: &[],
+                    resources: &self.final_link.web_resources,
+                },
                 &self.output,
             );
         }

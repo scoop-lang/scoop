@@ -46,6 +46,8 @@ pub enum LinkMode {
 
 #[derive(Clone, Debug, Default)]
 pub struct FinalLinkOptions {
+    /// Independent deployment inputs, excluded from the link key.
+    pub web_resources: Vec<PathBuf>,
     /// Final native product selected by the root entry kind.
     pub output_kind: FinalOutputKind,
     /// Override the install name of a Darwin shared library.
@@ -127,6 +129,12 @@ impl ValidatedFinalLinkProfile {
         options: &FinalLinkOptions,
         cxx: Option<crate::ValidatedCxxToolchain>,
     ) -> Result<Self, ToolchainError> {
+        if !options.web_resources.is_empty() {
+            return Err(error(
+                scoop_source::DiagnosticCode::E2001,
+                "--web-resource requires a mixed Wasm application",
+            ));
+        }
         let final_link = selected_final_link(startup.target())?;
         if options.linker.is_some() && final_link == scoop_target_data::FinalLinkProfile::Linux {
             return Err(error(

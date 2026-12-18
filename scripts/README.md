@@ -189,6 +189,13 @@ python3 scripts/prepare_sysroot.py --part system --target "$target" --scoop "$to
 
 `run` 和 `test` 调用 PATH 中的 `node`。使用支持 Wasm GC、类型化函数引用、多值、块内存操作和标准异常处理的版本，例如 Node.js 26。应用依次输出 `共享`、`46`、`42`、`9`。Rust 的定向引擎测试可设置 `SCOOP_TEST_WASM_JS`，用系统路径分隔符列出从标准输入执行脚本的命令。目标的[安装与嵌入](distribution/README.md#wasm-gc)和[验证记录](../docs/wasm/VALIDATION.md)另列。
 
+本地准备 Wasm 图形库需在同一 Emscripten 环境中提供 GN、Ninja 和 vendored Skia 源码。构建工具会准备共享的 Skia 静态归档与配套头文件，供 graphics、graphics.text 和 graphics.svg 的发布流程使用。使用已发布的 Cone 时只需要 SDK。
+
+```sh
+python3 scripts/build_skia.py --target wasm32-unknown-wasmgc \
+  --build-dir /tmp/scoop-web-skia --prefix "$PWD/sysroot/lib/wasm32-unknown-wasmgc"
+```
+
 ## 准备可选 profiling 系统库
 
 将目标对应的 LLVM 22.1 compiler-rt profile archive 传给开发 sysroot 准备脚本。

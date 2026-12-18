@@ -62,6 +62,17 @@ fn prepare(
     };
     let uses_profile = request.graph.profile_use().is_some();
     let graph = request.graph;
+    if !request.final_link.web_resources.is_empty()
+        && (request.emit_slib
+            || graph.root_kind() == RequestedConeKind::Library
+            || target.native_profile().is_some())
+    {
+        return Err(BuildFailure::tool(
+            scoop_source::DiagnosticCode::E2001,
+            BuildFailurePhase::Request,
+            "--web-resource requires a mixed Wasm application",
+        ));
+    }
     if request.require_executable && graph.root_kind() == RequestedConeKind::Library {
         return Err(BuildFailure::tool(
             scoop_source::DiagnosticCode::E2001,
@@ -209,9 +220,14 @@ fn prepare(
             )
             .map_err(output_error)?;
             output
-                .publish_layout(&linked.path, Some(&linked.result_key), linked.layout)
+                .publish_resources(
+                    &linked.path,
+                    Some(&linked.result_key),
+                    linked.layout,
+                    &request.final_link.web_resources,
+                )
                 .map_err(output_error)?;
-            let executable = if deployed.is_empty() {
+            let executable = if deployed.is_empty() && request.final_link.web_resources.is_empty() {
                 linked.path
             } else {
                 output.path().to_owned()

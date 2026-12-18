@@ -73,25 +73,67 @@ checks = [
 ]
 
 [[steps]]
+name = "write_initial"
+files = [{write = {path = "${work}/font.bin", data = "a"}}]
+
+[[steps]]
+name = "initial"
+argv = ["${scoop}", "run", "${work}/app", "--web-resource", "${work}/font.bin", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${initial.result.link_plan_fingerprint}", equals = "${cold.result.link_plan_fingerprint}"},
+    {file = "${cold.result.output}/font.bin", same_as = "${work}/font.bin"},
+    {file = "${cold.result.output}/resources.json", contains = "font.bin"},
+    {actual = "${initial.result.observations.child_invocations.length}", equals = 0},
+    {file = "${work}/calls.log", same_as = "${work}/cold.log"},
+]
+
+[[steps]]
+name = "write_updated"
+files = [{write = {path = "${work}/font.bin", data = "hello"}}]
+
+[[steps]]
+name = "updated"
+argv = ["${scoop}", "run", "${work}/app", "--web-resource", "${work}/font.bin", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${updated.result.link_plan_fingerprint}", equals = "${cold.result.link_plan_fingerprint}"},
+    {file = "${cold.result.output}/font.bin", same_as = "${work}/font.bin"},
+    {file = "${cold.result.output}/resources.json", contains = "font.bin"},
+    {actual = "${updated.result.observations.child_invocations.length}", equals = 0},
+    {file = "${work}/calls.log", same_as = "${work}/cold.log"},
+]
+
+[[steps]]
 name = "relink"
-argv = ["${scoop}", "link", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "-o", "${work}/linked.web", "--message-format", "json"]
+argv = ["${scoop}", "link", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "--web-resource", "${work}/font.bin", "-o", "${work}/linked.web", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
+    {file = "${work}/linked.web/font.bin", same_as = "${work}/font.bin"},
     {file = "${work}/linked.web/app.wasm", same_as = "${cold.result.output}/app.wasm"},
     {file = "${work}/linked.web/native.wasm", same_as = "${cold.result.output}/native.wasm"},
 ]
 
 [[steps]]
 name = "standalone"
-argv = ["${scoop-link}", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dep-slib"}, "-o", "${work}/standalone.web"]
+argv = ["${scoop-link}", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dep-slib"}, "--web-resource", "${work}/font.bin", "-o", "${work}/standalone.web"]
 exit = 0
 stdout = "link-plan ${cold.result.link_plan_fingerprint}\n"
 stderr = ""
 checks = [
+    {file = "${work}/standalone.web/font.bin", same_as = "${work}/font.bin"},
     {file = "${work}/standalone.web/app.wasm", same_as = "${cold.result.output}/app.wasm"},
     {file = "${work}/standalone.web/native.wasm", same_as = "${cold.result.output}/native.wasm"},
 ]
@@ -109,6 +151,7 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
+    {file = "${cold.result.output}/font.bin", exists = false},
     {actual = "${header.result.observations.child_invocations.length}", equals = 1},
     {actual = "${header.result.root.artifact_fingerprint}", equals = "${cold.result.root.artifact_fingerprint}"},
     {actual = "${header.result.link_plan_fingerprint}", not_equals = "${cold.result.link_plan_fingerprint}"},

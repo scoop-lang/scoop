@@ -157,6 +157,10 @@ pub struct NativeOptions {
     #[arg(long)]
     #[serde(with = "paths::optional")]
     pub swift_toolchain: Option<PathBuf>,
+    /// Deploy a file by basename alongside a mixed Wasm application. Repeat for more files.
+    #[arg(long = "web-resource", value_name = "FILE")]
+    #[serde(default, with = "paths::multiple")]
+    pub web_resources: Vec<PathBuf>,
     /// Native C compiler driver for the selected target.
     #[arg(long)]
     #[serde(with = "paths::optional")]

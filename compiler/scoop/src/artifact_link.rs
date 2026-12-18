@@ -67,8 +67,11 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
             &inputs,
             target,
             &request.c_toolchain,
-            &request.library_paths,
-            &[],
+            scoop_linker::WasmInputs {
+                library_paths: &request.library_paths,
+                outputs: &[],
+                resources: &request.final_link.web_resources,
+            },
             &request.output,
         )
         .map_err(BuildFailure::link)?;

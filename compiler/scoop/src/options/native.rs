@@ -22,6 +22,11 @@ impl NativeOptions {
                     .transpose()?,
             },
             FinalLinkOptions {
+                web_resources: self
+                    .web_resources
+                    .into_iter()
+                    .map(|path| absolute(cwd, path))
+                    .collect::<BuildResult<_>>()?,
                 swift_toolchain: self
                     .swift_toolchain
                     .map(|path| absolute(cwd, path))

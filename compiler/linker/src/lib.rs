@@ -30,7 +30,7 @@ pub use native_object::{
     NativeObjectInfo, NativeSymbolBinding, NativeSymbolDefinition, NativeSymbolKind,
 };
 pub use runtime::*;
-pub use wasm::{WEB_LOADER, check_wasm_link_options, link_wasm};
+pub use wasm::{WEB_LOADER, WasmInputs, check_wasm_link_options, link_wasm};
 
 #[derive(Debug)]
 pub struct LinkError(

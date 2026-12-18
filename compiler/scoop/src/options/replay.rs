@@ -56,7 +56,11 @@ impl BuildOptions {
         ] {
             *path = path.take().map(|value| absolute(cwd, value)).transpose()?;
         }
-        for paths in [&mut self.cone_path, &mut self.library_path] {
+        for paths in [
+            &mut self.cone_path,
+            &mut self.library_path,
+            &mut self.native.web_resources,
+        ] {
             *paths = std::mem::take(paths)
                 .into_iter()
                 .map(|path| absolute(cwd, path))
@@ -120,6 +124,9 @@ impl BuildOptions {
         }
         for value in &self.cone_path {
             args.value("--cone-path", value);
+        }
+        for value in &self.native.web_resources {
+            args.value("--web-resource", value);
         }
         for value in &self.library_path {
             args.value("--library-path", value);

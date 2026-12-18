@@ -34,15 +34,25 @@ pub fn check_wasm_link_options(
     Ok(())
 }
 
+pub struct WasmInputs<'a> {
+    pub library_paths: &'a [std::path::PathBuf],
+    pub outputs: &'a [scoop_toolchain::NativeLibraryOutput],
+    pub resources: &'a [std::path::PathBuf],
+}
+
 pub fn link_wasm(
     root: &scoop_slib::ArtifactFile,
     dependencies: &[&scoop_slib::ArtifactFile],
     target: scoop_lir::wasm::GcTarget,
     tools: &scoop_toolchain::CToolchainOptions,
-    library_paths: &[std::path::PathBuf],
-    outputs: &[scoop_toolchain::NativeLibraryOutput],
+    inputs: WasmInputs<'_>,
     output: &Path,
 ) -> Result<ProgramLinkOutput, LinkError> {
+    let WasmInputs {
+        library_paths,
+        outputs,
+        resources,
+    } = inputs;
     let program = scoop_slib::read_wasm_program(root, dependencies, target)
         .map_err(|e| error(e.code(), e))?;
     let (_, libraries) = crate::program::native::declarations::merge(
@@ -129,7 +139,12 @@ pub fn link_wasm(
         layout.entry(output).display()
     ));
     destination
-        .publish_layout(&application, Some(fingerprint.as_array()), layout)
+        .publish_resources(
+            &application,
+            Some(fingerprint.as_array()),
+            layout,
+            resources,
+        )
         .map_err(io)?;
     Ok(ProgramLinkOutput {
         layout,
