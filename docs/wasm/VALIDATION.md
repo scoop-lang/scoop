@@ -2,6 +2,24 @@
 
 2026-12-18，目标 `wasm32-unknown-wasmgc`。范围见[设计](DESIGN.md)、[模块划分](LIR-REFACTOR.md)和[阶段计划](IMPLEMENTATION-PLAN.md)。所有程序均使用实际目标的 `scoop.core`。Wasm 的普通对象、闭包、数组、装箱值和协程帧由执行引擎追踪。
 
+## 复审后的验证
+
+[复审计划 R0～R5](IMPLEMENTATION-PLAN.md#w6-后的复审与实施顺序)的复验使用实现提交 `da5a5f68a`。本轮在 macOS arm64 上使用 LLVM 22.1.8、Node.js 和 JavaScriptCore。下文从「构建与执行环境」开始保留 W0～W6 的基线，本轮没有重复 Linux 构建、发行打包和性能测量。
+
+| 范围 | 本轮结果 |
+| --- | --- |
+| R0、R2 值语义与存储 | [窄整数及取址聚合](../../tests/fixtures/compiler-correctness/wasm-gc/values/program.scoop)中，Byte、Short 的 -1 与 UByte 的 255 均命中正确分支。通过指针改写局部后，数组、对象字段、装箱及闭包都读到新值。debug 和 release 下，原生程序与两个 Wasm 引擎的输出逐字节一致。 |
+| R1 静态存储 | 从 main 单独修复 [#406](https://github.com/scoop-lang/scoop/pull/406)，合并后更新本地 main 并将开发分支变基。PR 和合并提交的 CI 各 5 项均通过。[静态根测试](../../compiler/lir/src/production/static_storage_registrations/tests/enum_constants.rs)确认 `(Label?, String)` 在原生 64 位布局中第二个根位于偏移 16。两目标的 debug 和 release 程序都读出 `42` 和 `ok`。 |
+| R3 调用签名 | 两个引擎的 `WebAssembly.validate` 分别验证参数和结果，1,000 个物理分量通过，1,001 个被拒绝。[规划测试](../../compiler/lir-lower/src/tests/wasm.rs)覆盖零大小参数、边界及结果超限。[闭包调用](../../tests/fixtures/compiler-correctness/wasm-gc/signature-limit/fixture.toml)的显式参数展开为 1,000 个分量，计入环境后为 1,001，编译器在发射前报告 E2205。 |
+| R4 共享操作和控制流 | [原生调用](../../compiler/codegen/src/tests/exceptions.rs)只在正常边定义结果，[Wasm 捕获值](../../compiler/lir/src/dataflow.rs)只在异常边定义，后者还覆盖两条边汇入同一个块的情形。在独立目录重新构建两套系统库及原生 runtime，离线运行 [core 消费测试](../../sysroot/src/scoop.core/consumer-tests/)，原生通过 161 项，Wasm GC 通过 148 项。[三 Cone 应用](../../tests/fixtures/driver/wasm-gc/app)在原生及两个引擎上分别以 debug、release 运行，均输出 `共享`、`46`、`42`、`9`。 |
+| R5 目标差异 | [原生布局测试](../../compiler/lir/src/value_layout/geometry/tests.rs)用 4 字节托管引用和元数据指针配合 8 字节代码地址，核对 12 字节对象头、接口目录和方法槽。另测托管引用与元数据指针宽度不同的布局。[memory64、table32 对照](../../compiler/lir-lower/src/tests/wasm.rs)核对源码地址上限、参数、结果、数组列和线性字段的 i64、i32 分量。两者仅验证布局及其使用者，没有新增发行目标。 |
+
+另用[签名用例](../../tests/fixtures/compiler-correctness/wasm-gc/signature-limit/program.scoop)的变体检查 R3 正向边界。将 999 个 Int 分到两个实参（512 和 487），加上闭包环境恰好 1,000，两引擎在 debug 和 release 下都能读出首尾值。若 999 个 Int 放入单个 `Payload`，该程序还会具体化 `Continuation<Payload>.resume`，其接口接收者占两个分量，编译器对这个入口报告 1,001。将单个聚合缩到 998 后两引擎均通过。
+
+工作区使用同一套补丁版 LLVM。格式检查和 Clippy 通过，保留已有警告。配置 `SCOOP_TEST_WASM_JS` 后，`cargo test --workspace --locked --no-fail-fast` 通过 6,730 项，0 失败。默认忽略的 3 项工具链测试在配置鸿蒙 SDK 和 LLVM 调试工具后单独通过。fixture 规则单测执行 86 项，跳过 4 项。脚本单测执行 60 项，跳过 3 项。
+
+全量 CLI 使用同一提交的 release 工具、开发 sysroot 和独立缓存。`python3 tests/run_fixtures.py --all --jobs 8` 选中 4,333 组，首轮通过 4,301 组，31 组不适用于本机。`deployment` 的检查脚本缺少 `cbor2`。按[开发依赖](../../tests/requirements-dev.txt)配置解释器后，重跑 `--filter deployment --filter 'wasm-gc*'` 的 8 组全部通过。两轮按用例去重，适用的 4,302 组、4,570 个变体均通过。
+
 ## 构建与执行环境
 
 | 环境 | 实际执行 |
