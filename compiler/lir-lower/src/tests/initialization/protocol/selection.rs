@@ -134,17 +134,19 @@ fn an_ordinary_provider_supplies_string_and_initialization_through_shared_record
     .unwrap();
     let output = lower_selected(&fixture, &selected).unwrap();
     let module = output.module();
-    let lir::TypeDescriptorRef::External(id) = module.meta.well_known_type_descriptors.string
+    let lir::TypeDescriptorRef::External(id) =
+        module.target.meta.well_known_type_descriptors.string
     else {
         panic!("the selected String descriptor is external");
     };
     assert_eq!(
-        module.meta.external_type_descriptors[id],
+        module.target.meta.external_type_descriptors[id],
         fixture.runtime_string
     );
     assert_eq!(fixture.runtime_string.provider(), provider);
     assert_eq!(
         module
+            .target
             .meta
             .external_callables
             .iter()

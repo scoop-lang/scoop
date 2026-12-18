@@ -25,7 +25,12 @@ pub(super) fn bind(
 ) {
     let scoop_identity::CallableBodyKeyKind::Strong(
         scoop_identity::StrongCallableDefinitionOwner::Function(owner),
-    ) = function.callable_body.identity_record().key().kind()
+    ) = function
+        .execution
+        .callable_body
+        .identity_record()
+        .key()
+        .kind()
     else {
         panic!("this fixture uses a source function");
     };
@@ -66,7 +71,8 @@ pub(super) fn bind(
                 scoop_lir::LocalStorage::NonZero(value) => value.scan().contains_reference(),
                 _ => false,
             },
-            DebugStorage::Parameter(index) => function.signature.arguments()[index as usize]
+            DebugStorage::Parameter(index) => function.execution.signature.arguments()
+                [index as usize]
                 .scan()
                 .contains_reference(),
             DebugStorage::Temporary(temp) => function.temps[temp].ty == MANAGED_PTR,
@@ -94,7 +100,7 @@ fn full_debug_emits_source_variables_recursive_layouts_and_abi_fragments() {
     let choice = test_exact_type("debug.Choice");
     let callback = test_exact_type("debug.Callback");
     let interface = test_exact_type("debug.Interface");
-    module.meta.debug_types.extend([
+    module.target.meta.debug_types.extend([
         (
             long,
             DebugType {
@@ -187,7 +193,7 @@ fn full_debug_emits_source_variables_recursive_layouts_and_abi_fragments() {
     let function = &mut module.functions[0];
     function.debug_name = "inspect".into();
     function.debug_origin = origin(1);
-    function.signature = plain_scoop_signature(
+    function.execution.signature = plain_scoop_signature(
         vec![MANAGED_PTR, LirType::I8, RAW_PTR, LirType::Interface],
         LirType::Void,
     );

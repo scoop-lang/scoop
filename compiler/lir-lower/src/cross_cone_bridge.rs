@@ -96,7 +96,7 @@ fn lower_export(
         implementation,
         export.signature(),
     )
-    .and_then(|body| body.abi_record(&output.module().enums))
+    .and_then(|body| body.abi_record(&output.module().target.enums))
     .map_err(|source| CrossConeLirBridgeLoweringError::CallableAbi {
         declaration,
         source: Box::new(source),
@@ -115,13 +115,14 @@ fn lower_selected(
 ) -> Result<Vec<lir::SelectedDependencyLirCallableV1>, CrossConeLirBridgeLoweringError> {
     let mut external = Vec::new();
     external
-        .try_reserve_exact(output.module().meta.external_callables.len())
+        .try_reserve_exact(output.module().target.meta.external_callables.len())
         .map_err(|_| CrossConeLirBridgeLoweringError::Allocation {
-            requested_slots: output.module().meta.external_callables.len(),
+            requested_slots: output.module().target.meta.external_callables.len(),
         })?;
     external.extend(
         output
             .module()
+            .target
             .meta
             .external_callables
             .iter()

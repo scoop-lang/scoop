@@ -1,0 +1,20 @@
+/**
+ * An atomic cell for value types on a single-threaded WebAssembly instance.
+ * Copying the value does not run user code or yield to the host.
+ */
+public class Atomic<T: value> public constructor(initial: T) {
+    private var value: T = initial
+
+    /** Returns a copy of the current value. */
+    public fun load(): T = value
+
+    /** Replaces the current value. */
+    public fun store(value: T) { this.value = value }
+
+    /** Replaces the value and returns the previous one. */
+    public fun exchange(value: T): T {
+        val previous = this.value
+        this.value = value
+        return previous
+    }
+}

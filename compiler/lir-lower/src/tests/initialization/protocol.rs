@@ -68,7 +68,10 @@ fn initialization_function_uses_the_ordinary_callable_abi_export() {
     );
     assert_eq!(
         callable.expected_symbol(),
-        output.module().functions[1].callable_body.symbol_request()
+        output.module().functions[1]
+            .execution
+            .callable_body
+            .symbol_request()
     );
 }
 
@@ -107,9 +110,10 @@ fn ordinary_lowering_materializes_and_calls_the_initialization_protocol() {
     )
     .unwrap();
     let module = output.module();
-    assert_eq!(module.meta.external_callables.len(), 1);
-    assert_eq!(module.meta.external_type_descriptors.len(), 1);
+    assert_eq!(module.target.meta.external_callables.len(), 1);
+    assert_eq!(module.target.meta.external_type_descriptors.len(), 1);
     let string_descriptor = &module
+        .target
         .meta
         .external_type_descriptors
         .iter()
@@ -118,22 +122,30 @@ fn ordinary_lowering_materializes_and_calls_the_initialization_protocol() {
         .1;
     assert_eq!(string_descriptor.target(), string_exact);
     assert!(matches!(
-        module.meta.well_known_type_descriptors.string,
+        module.target.meta.well_known_type_descriptors.string,
         lir::TypeDescriptorRef::External(_)
     ));
     assert!(
         module
+            .target
             .meta
             .type_descriptors
             .iter()
             .all(|(_, descriptor)| descriptor.identity.exact_type() != string_exact)
     );
     assert!(
-        module.meta.layouts.iter().all(|(_, layout)| {
+        module.target.meta.layouts.iter().all(|(_, layout)| {
             layout.identity.layout_record().key().exact_type() != string_exact
         })
     );
-    let external = &module.meta.external_callables.iter().next().unwrap().1;
+    let external = &module
+        .target
+        .meta
+        .external_callables
+        .iter()
+        .next()
+        .unwrap()
+        .1;
     assert_eq!(external.signature().logical_argument_count(), 1);
     assert_eq!(external.target(), target);
     assert_eq!(
@@ -149,7 +161,7 @@ fn ordinary_lowering_materializes_and_calls_the_initialization_protocol() {
         })
         .expect("ordinary caller emits the imported core call");
     assert!(matches!(
-        call.destination(&module.functions[0].call_targets),
+        call.destination(&module.functions[0].execution.call_targets),
         lir::CallDestination::External(_)
     ));
     assert_eq!(

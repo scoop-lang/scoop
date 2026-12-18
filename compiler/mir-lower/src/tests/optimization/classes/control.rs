@@ -38,11 +38,9 @@ fn an_outer_iteration_object_keeps_mutable_state_through_an_inner_loop() {
         then_block: inner,
         else_block: outer,
     };
-    body.loop_header_polls
-        .push(mir::LoopHeaderPollTarget::new(outer));
-    body.loop_header_polls
-        .push(mir::LoopHeaderPollTarget::new(inner));
+    body.loop_headers.push(mir::LoopHeader::new(outer));
+    body.loop_headers.push(mir::LoopHeader::new(inner));
     elide(&mut module);
     assert_eq!(counts(&module.functions[id]), (0, 0, 0));
-    assert_eq!(module.functions[id].body.loop_header_polls.len(), 2);
+    assert_eq!(module.functions[id].body.loop_headers.len(), 2);
 }

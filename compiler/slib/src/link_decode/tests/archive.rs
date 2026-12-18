@@ -130,7 +130,7 @@ pub(crate) fn complete_artifact_parts() -> (BootstrapManifest, Vec<SlibMember>) 
     ];
     let compatibility = CompatibilityRecord::new(
         selection(),
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap();

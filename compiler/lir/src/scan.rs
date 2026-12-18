@@ -68,10 +68,15 @@ impl CheckedRefScanV1 {
     /// still require runtime bounds checks against this extent.
     pub fn validate_extent(
         &self,
+        target: crate::LirTargetProfile,
         extent: u64,
         alignment: u64,
     ) -> Result<(), RefScanValidationError> {
-        ranges::validate(&self.scan, extent, alignment)
+        ranges::Fields {
+            reference: target.managed_pointer_layout(),
+            length: target.array_length_layout(),
+        }
+        .validate(&self.scan, extent, alignment)
     }
 
     /// Move object-relative offsets only; an Array child remains relative to

@@ -1,0 +1,18 @@
+package demo.app
+
+import demo.data.*
+import demo.mid.*
+
+struct Nested<T>(val entry: T)
+struct Bad(val value: Nested<String>)
+
+fun main() {
+    println(sizeOf<Bad>())
+    println(alignOf<Bad>())
+    println(width<Bad>())
+    println(bytes<Bad>())
+    println(alignment<Bad>())
+    @Unsafe {
+        println(Ptr<Int>(0x100000000uL).toULong())
+    }
+}

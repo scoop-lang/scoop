@@ -8,7 +8,7 @@ const TARGET: LirTargetProfile = crate::target_fixtures::DARWIN_AARCH64;
 fn storage_wire_has_explicit_closed_variants_and_no_array_size_duplicate() {
     let zst = ValueStorageLayoutV1::zero_sized(16).unwrap();
     assert_eq!(encode(&zst).unwrap(), b"\xa2\x00\x01\x01\x10");
-    let value = ValueStorageLayoutV1::inline(8, 8, RefScan::References(vec![0])).unwrap();
+    let value = ValueStorageLayoutV1::inline(TARGET, 8, 8, RefScan::References(vec![0])).unwrap();
     let expected = b"\xa4\x00\x02\x01\x08\x02\x08\x03\xa2\x00\x02\x01\x81\x00";
     assert_eq!(encode(&value).unwrap(), expected);
     assert_eq!(
@@ -79,13 +79,18 @@ fn decoded_storage_rechecks_target_and_reference_extent() {
         let decoded = decode_canonical::<DecodedValueStorageLayoutV1>(bytes).unwrap();
         assert_eq!(decoded.validate(TARGET), Err(expected));
     }
-    let large = ValueStorageLayoutV1::inline(1_u64 << 63, 8, RefScan::None).unwrap();
-    assert!(
+    let large = ValueStorageLayoutV1::inline(TARGET, 1_u64 << 63, 8, RefScan::None).unwrap();
+    assert_eq!(
         decode_canonical::<DecodedValueStorageLayoutV1>(&encode(&large).unwrap())
             .unwrap()
             .validate(TARGET)
-            .is_err()
+            .unwrap(),
+        large
     );
+    assert!(matches!(
+        crate::TypeInstanceShapeV1::fixed_object(TARGET, large.byte_size(), 8, RefScan::None),
+        Err(TypeInstanceShapeError::ManagedObjectTooLarge { .. })
+    ));
 }
 
 #[test]

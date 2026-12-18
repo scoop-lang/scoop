@@ -36,11 +36,11 @@ fn nested_zst_store_preserves_receiver_offset_and_value_evaluation_order() {
         .iter()
         .filter_map(|instruction| match instruction {
             lir::Instruction::RawLoad { pointee, .. } => {
-                assert_eq!(pointee.storage_type(), &lir::LirType::I64);
+                assert_eq!(pointee.bytes().storage_type(), &lir::LirType::I64);
                 Some("read")
             }
             lir::Instruction::RawStore { pointee, .. } => {
-                assert_eq!(pointee.storage_type(), &lir::LirType::I64);
+                assert_eq!(pointee.bytes().storage_type(), &lir::LirType::I64);
                 Some("write")
             }
             lir::Instruction::MakeZstValue { value, .. } => {

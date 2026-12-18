@@ -30,6 +30,7 @@ mod shape_materialization;
 mod shared_lir_selection;
 mod shared_nominal_declarations;
 mod support;
+mod wasm;
 
 use support::*;
 

@@ -71,27 +71,37 @@ pub struct Body {
     pub exception_states: Arena<ExceptionState>,
     pub blocks: Arena<BasicBlock>,
     pub entry: BlockId,
-    /// Normalized loop headers that require a managed safepoint poll when
-    /// entered. The typed target is body-local and survives CFG rewrites that
-    /// add alternate coroutine resume entries.
-    pub loop_header_polls: Vec<LoopHeaderPollTarget>,
+    /// Logical loop headers survive alternate coroutine resume entries.
+    pub loop_headers: Vec<LoopHeader>,
 }
 
-/// The explicit handshake for a loop, at its header or proven bounded entry.
-/// Consumers must not rediscover
-/// this fact from block names, dominance, or back edges.
+/// The induction header is independent of the cooperative handshake. A
+/// bounded loop can move that handshake to an entry block without changing
+/// which block the back edges reach.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct LoopHeaderPollTarget {
+pub struct LoopHeader {
     header: BlockId,
+    native_poll: BlockId,
 }
 
-impl LoopHeaderPollTarget {
+impl LoopHeader {
     pub fn new(header: BlockId) -> Self {
-        Self { header }
+        Self {
+            header,
+            native_poll: header,
+        }
     }
 
     pub fn header(self) -> BlockId {
         self.header
+    }
+
+    pub fn native_poll(self) -> BlockId {
+        self.native_poll
+    }
+
+    pub fn set_entry_poll(&mut self, entry: BlockId) {
+        self.native_poll = entry;
     }
 }
 
@@ -198,7 +208,7 @@ impl Body {
             exception_states: Arena::new(),
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         }
     }
 }
@@ -347,8 +357,9 @@ pub enum Terminator {
         exception: Expr,
         unwind: Option<BlockId>,
     },
-    /// Rethrow the currently active native catch.
+    /// Rethrow the exception of this catch, even after nested cleanups.
     Rethrow {
+        state: ExceptionStateId,
         unwind: Option<BlockId>,
     },
     /// Continue native unwinding with the exception record captured by the
@@ -366,7 +377,7 @@ pub enum Terminator {
 impl Terminator {
     pub fn successors(&self) -> impl Iterator<Item = BlockId> {
         let unwind = match self {
-            Self::Throw { unwind, .. } | Self::Rethrow { unwind } => *unwind,
+            Self::Throw { unwind, .. } | Self::Rethrow { unwind, .. } => *unwind,
             _ => None,
         };
         self.normal_successors().chain(unwind)

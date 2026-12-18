@@ -65,31 +65,33 @@ impl CanonicalCallableAbisV1 {
         let definitions = module
             .callable_bodies()
             .map(|function| {
-                let owner =
-                    match body_odr_member(function.callable_body.identity_record(), foundation) {
-                        None => CanonicalCallableAbiOwnerV1::Strong,
-                        Some((group, member, role)) => {
-                            let abi = domain_separated_cbor_hash(
-                                "scoop-odr-member-abi-v1",
-                                &encode::CallableAbiProjection {
-                                    module,
-                                    function,
-                                    group,
-                                    member,
-                                    role,
-                                },
-                            )
-                            .map_err(CanonicalCallableAbiError::Hash)?;
-                            CanonicalCallableAbiOwnerV1::Odr {
+                let owner = match body_odr_member(
+                    function.execution.callable_body.identity_record(),
+                    foundation,
+                ) {
+                    None => CanonicalCallableAbiOwnerV1::Strong,
+                    Some((group, member, role)) => {
+                        let abi = domain_separated_cbor_hash(
+                            "scoop-odr-member-abi-v1",
+                            &encode::CallableAbiProjection {
+                                module,
+                                function,
                                 group,
                                 member,
                                 role,
-                                abi,
-                            }
+                            },
+                        )
+                        .map_err(CanonicalCallableAbiError::Hash)?;
+                        CanonicalCallableAbiOwnerV1::Odr {
+                            group,
+                            member,
+                            role,
+                            abi,
                         }
-                    };
+                    }
+                };
                 Ok(CanonicalCallableAbiV1::new(
-                    function.callable_body.id(),
+                    function.execution.callable_body.id(),
                     owner,
                 ))
             })

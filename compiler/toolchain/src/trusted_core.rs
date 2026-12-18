@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 
 const CORE_SOURCE_RELATIVE_PATH: &str = "src/scoop.core";
 const CORE_ARTIFACT_FILE_NAME: &str = "scoop.core.slib";
@@ -14,8 +14,8 @@ pub struct TrustedCoreSlotLayoutV1 {
 }
 
 impl TrustedCoreSlotLayoutV1 {
-    pub fn new(sysroot: &Path, target: ValidatedLirTargetSelection) -> Self {
-        let artifact_root = crate::target_library_root(sysroot, target.target());
+    pub fn new(sysroot: &Path, target: impl Into<CompilationTarget>) -> Self {
+        let artifact_root = crate::paths::library_root(sysroot, target.into().canonical_triple());
         Self {
             source_root: sysroot.join(CORE_SOURCE_RELATIVE_PATH),
             artifact: artifact_root.join(CORE_ARTIFACT_FILE_NAME),

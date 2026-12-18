@@ -225,9 +225,9 @@ wire_protocol_product!(
     FFI_PROTOCOL_COUNT
 );
 wire_protocol_product!(
-    CoreForeignCallbackProtocolV1,
-    DecodedCoreForeignCallbackProtocolV1,
-    FOREIGN_CALLBACK_PROTOCOL_COUNT
+    CoreNativeProtocolV1,
+    DecodedCoreNativeProtocolV1,
+    NATIVE_PROTOCOL_COUNT
 );
 wire_protocol_product!(
     CoreSourceLocationProtocolV1,
@@ -251,7 +251,10 @@ impl WireEncode for CoreCompilerProtocolSurfaceV1 {
         encoder.field(6)?;
         self.ffi_protocol.encode(encoder)?;
         encoder.field(7)?;
-        self.foreign_callback_protocol.encode(encoder)?;
+        encoder.array(u64::from(self.native_protocol.is_some()))?;
+        if let Some(protocol) = &self.native_protocol {
+            protocol.encode(encoder)?;
+        }
         encoder.field(8)?;
         self.source_location_protocol.encode(encoder)?;
         encoder.field(9)?;
@@ -271,7 +274,7 @@ pub struct DecodedCoreCompilerProtocolSurfaceV1 {
     exception_protocol: DecodedCoreExceptionProtocolV1,
     coroutine_protocol: DecodedCoreCoroutineProtocolV1,
     ffi_protocol: DecodedCoreFfiProtocolV1,
-    foreign_callback_protocol: DecodedCoreForeignCallbackProtocolV1,
+    native_protocol: Option<DecodedCoreNativeProtocolV1>,
     source_location_protocol: DecodedCoreSourceLocationProtocolV1,
 }
 
@@ -287,9 +290,10 @@ impl DecodedCoreCompilerProtocolSurfaceV1 {
             exception_protocol: self.exception_protocol.validate_against(foundation)?,
             coroutine_protocol: self.coroutine_protocol.validate_against(foundation)?,
             ffi_protocol: self.ffi_protocol.validate_against(foundation)?,
-            foreign_callback_protocol: self
-                .foreign_callback_protocol
-                .validate_against(foundation)?,
+            native_protocol: self
+                .native_protocol
+                .map(|p| p.validate_against(foundation))
+                .transpose()?,
             source_location_protocol: self.source_location_protocol.validate_against(foundation)?,
             type_reference: self
                 .type_reference
@@ -320,7 +324,10 @@ impl WireEncode for DecodedCoreCompilerProtocolSurfaceV1 {
         encoder.field(6)?;
         self.ffi_protocol.encode(encoder)?;
         encoder.field(7)?;
-        self.foreign_callback_protocol.encode(encoder)?;
+        encoder.array(u64::from(self.native_protocol.is_some()))?;
+        if let Some(protocol) = &self.native_protocol {
+            protocol.encode(encoder)?;
+        }
         encoder.field(8)?;
         self.source_location_protocol.encode(encoder)?;
         encoder.field(9)?;
@@ -340,8 +347,17 @@ impl WireDecode for DecodedCoreCompilerProtocolSurfaceV1 {
             exception_protocol: decoder.field(4, DecodedCoreExceptionProtocolV1::decode)?,
             coroutine_protocol: decoder.field(5, DecodedCoreCoroutineProtocolV1::decode)?,
             ffi_protocol: decoder.field(6, DecodedCoreFfiProtocolV1::decode)?,
-            foreign_callback_protocol: decoder
-                .field(7, DecodedCoreForeignCallbackProtocolV1::decode)?,
+            native_protocol: decoder.field(7, |d| match d.array()? {
+                0 => Ok(None),
+                1 => DecodedCoreNativeProtocolV1::decode(d).map(Some),
+                actual => Err(wire_error(
+                    d,
+                    WireErrorKind::InvalidLength {
+                        expected: 1,
+                        actual,
+                    },
+                )),
+            })?,
             source_location_protocol: decoder
                 .field(8, DecodedCoreSourceLocationProtocolV1::decode)?,
             program_arguments: decoder.field(9, crate::DecodedCoreProtocolCallableV1::decode)?,

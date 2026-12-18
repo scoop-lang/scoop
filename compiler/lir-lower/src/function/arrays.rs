@@ -1,6 +1,25 @@
 use super::*;
 
-impl FunctionLowerer<'_> {
+pub(super) trait Arrays {
+    type ArrayId;
+    fn array_id(&self, id: mir::ClassId) -> Self::ArrayId;
+    fn allocate_array(
+        &mut self,
+        class: mir::ClassId,
+        out: lir::TempId,
+        allocation: lir::ArrayAllocation<Self::ArrayId>,
+    );
+    fn array_access(
+        &mut self,
+        class: mir::ClassId,
+        access: lir::ArrayAccess<lir::ArrayField>,
+    ) -> StorageResult<()>;
+}
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     pub(super) fn lower_array_allocate(
         &mut self,
         ty: &mir::Type,
@@ -10,16 +29,14 @@ impl FunctionLowerer<'_> {
         let count = self.lower_expr(count)?;
         let out_ty = self.value_type(ty);
         let out = self.new_temp(out_ty);
-        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
-        let overflow_message = self.trap_message("array size overflow");
-        self.push(lir::Instruction::ArrayAllocDynamic {
+        self.allocate_array(
+            *array_type,
             out,
-            count,
-            array_type: self.array_type_id(*array_type),
-            overflow_message,
-            safepoint,
-            live: lir::StatepointLiveSet::default(),
-        });
+            lir::ArrayAllocation::Dynamic {
+                count,
+                overflow_message: (),
+            },
+        );
         Ok(lir::Value::Temp(out))
     }
 
@@ -29,20 +46,10 @@ impl FunctionLowerer<'_> {
         array_type: &mir::ClassId,
         elements: &[mir::Expr],
     ) -> StorageResult<lir::Value> {
-        let elements: Vec<lir::Value> = elements
-            .iter()
-            .map(|element| self.lower_expr(element))
-            .collect::<StorageResult<Vec<_>>>()?;
+        let elements = self.lower_operands(elements)?;
         let out_ty = self.value_type(ty);
         let out = self.new_temp(out_ty);
-        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
-        self.push(lir::Instruction::ArrayAlloc {
-            out,
-            elements,
-            array_type: self.array_type_id(*array_type),
-            safepoint,
-            live: lir::StatepointLiveSet::default(),
-        });
+        self.allocate_array(*array_type, out, lir::ArrayAllocation::Literal { elements });
         Ok(lir::Value::Temp(out))
     }
 
@@ -67,16 +74,14 @@ impl FunctionLowerer<'_> {
             .collect::<StorageResult<Vec<_>>>()?;
         let out_ty = self.value_type(ty);
         let out = self.new_temp(out_ty);
-        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
-        let overflow_message = self.trap_message("array size overflow");
-        self.push(lir::Instruction::ArrayAssembly {
+        self.allocate_array(
+            *array_type,
             out,
-            parts,
-            overflow_message,
-            array_type: self.array_type_id(*array_type),
-            safepoint,
-            live: lir::StatepointLiveSet::default(),
-        });
+            lir::ArrayAllocation::Assembly {
+                parts,
+                overflow_message: (),
+            },
+        );
         Ok(lir::Value::Temp(out))
     }
 
@@ -91,12 +96,7 @@ impl FunctionLowerer<'_> {
         let index = self.lower_expr(index)?;
         let out_ty = self.value_type(ty);
         let out = self.new_temp(out_ty);
-        self.push(lir::Instruction::ArrayGet {
-            out,
-            array,
-            index,
-            array_type: self.array_type_id(*array_type),
-        });
+        self.array_access(*array_type, lir::ArrayAccess::Get { out, array, index })?;
         Ok(lir::Value::Temp(out))
     }
 
@@ -113,11 +113,7 @@ impl FunctionLowerer<'_> {
         );
         let operand = self.lower_expr(operand)?;
         let out = self.new_temp(lir::LirType::I64);
-        self.push(lir::Instruction::ArrayLen {
-            out,
-            operand,
-            array_type: self.array_type_id(*array_type),
-        });
+        self.array_access(*array_type, lir::ArrayAccess::Len { out, operand })?;
         Ok(lir::Value::Temp(out))
     }
 
@@ -131,15 +127,66 @@ impl FunctionLowerer<'_> {
         let operand = self.lower_expr(operand)?;
         let out_ty = self.value_type(ty);
         let out = self.new_temp(out_ty);
-        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
-        self.push(lir::Instruction::ArrayClone {
+        self.allocate_array(
+            *target_type,
             out,
-            operand,
-            source_type: self.array_type_id(*source_type),
-            array_type: self.array_type_id(*target_type),
+            lir::ArrayAllocation::Clone {
+                operand,
+                source_type: self.array_id(*source_type),
+            },
+        );
+        Ok(lir::Value::Temp(out))
+    }
+}
+
+impl Arrays for FunctionLowerer<'_> {
+    type ArrayId = lir::ArrayTypeId;
+    fn array_id(&self, id: mir::ClassId) -> Self::ArrayId {
+        self.array_type_id(id)
+    }
+    fn allocate_array(
+        &mut self,
+        class: mir::ClassId,
+        out: lir::TempId,
+        allocation: lir::ArrayAllocation<Self::ArrayId>,
+    ) {
+        use lir::ArrayAllocation as A;
+        let allocation = match allocation {
+            A::Dynamic { count, .. } => A::Dynamic {
+                count,
+                overflow_message: self.trap_message("array size overflow"),
+            },
+            A::Assembly { parts, .. } => A::Assembly {
+                parts,
+                overflow_message: self.trap_message("array size overflow"),
+            },
+            A::Literal { elements } => A::Literal { elements },
+            A::Clone {
+                operand,
+                source_type,
+            } => A::Clone {
+                operand,
+                source_type,
+            },
+        };
+        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
+        self.push(lir::Instruction::ArrayAllocate {
+            out,
+            array_type: self.array_type_id(class),
+            allocation,
             safepoint,
             live: lir::StatepointLiveSet::default(),
         });
-        Ok(lir::Value::Temp(out))
+    }
+    fn array_access(
+        &mut self,
+        class: mir::ClassId,
+        access: lir::ArrayAccess<lir::ArrayField>,
+    ) -> StorageResult<()> {
+        self.push(lir::Instruction::ArrayAccess {
+            array_type: self.array_type_id(class),
+            access,
+        });
+        Ok(())
     }
 }

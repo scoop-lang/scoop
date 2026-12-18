@@ -14,7 +14,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 self.publish_release_ready(object)?;
             }
             Instruction::ReleaseFieldLoad { out, offset } => {
-                if function.callable_body.release_owner().is_none() {
+                if function.execution.callable_body.release_owner().is_none() {
                     return Err(CodegenError::internal(
                         "release field read outside a release hook".into(),
                     ));

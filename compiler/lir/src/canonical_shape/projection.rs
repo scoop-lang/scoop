@@ -29,7 +29,7 @@ impl<'a> ShapeContents<'a> {
             .into_iter()
             .map(|plan| (plan.object(), plan))
             .collect::<BTreeMap<_, _>>();
-        for (_, layout) in module.meta.layouts.iter() {
+        for (_, layout) in module.target.meta.layouts.iter() {
             values.insert(
                 StrongDefinitionEntity::layout(layout.identity.layout_record().id()),
                 ShapeContent::Fixed(layout),
@@ -43,7 +43,7 @@ impl<'a> ShapeContents<'a> {
                 ShapeContent::Scan(scan),
             );
         }
-        for (_, array) in module.meta.arrays.iter() {
+        for (_, array) in module.target.meta.arrays.iter() {
             values.insert(
                 StrongDefinitionEntity::layout(array.identity.layout_record().id()),
                 ShapeContent::Array(array),
@@ -53,7 +53,7 @@ impl<'a> ShapeContents<'a> {
                 ShapeContent::Scan(array.layout.instance().inline_scan()),
             );
         }
-        for (_, descriptor) in module.meta.type_descriptors.iter() {
+        for (_, descriptor) in module.target.meta.type_descriptors.iter() {
             values
                 .entry(StrongDefinitionEntity::layout(
                     descriptor.instance_layout.layout_record().id(),
@@ -79,7 +79,7 @@ impl<'a> ShapeContents<'a> {
                 );
             }
         }
-        for (_, global) in module.globals.iter() {
+        for (_, global) in module.target.globals.iter() {
             if let GlobalInit::StringConst { identity, .. }
             | GlobalInit::ByteArrayConst { identity, .. }
             | GlobalInit::EmbeddedFileArrayConst { identity, .. } = &global.init
@@ -107,7 +107,7 @@ impl<'a> ShapeContents<'a> {
                 ShapeContent::Storage(storage),
             );
         }
-        for (_, unit) in module.initialization_units.iter() {
+        for (_, unit) in module.target.initialization_units.iter() {
             values.insert(
                 StrongDefinitionEntity::initialization_unit(unit.identity.id()),
                 ShapeContent::InitializationCell(unit.identity.id()),

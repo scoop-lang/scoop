@@ -1,0 +1,124 @@
+schema = 1
+name = "wasm-gc"
+inputs = ["provider", "second", "app", "layout.scoop", "extern.scoop", "lsp_layout.py", "layout.json"]
+tools = ["scoop", "scoopc", "scoop-link", "scoop-lsp", "python"]
+tags = ["wasm", "driver", "link", "cache", "negative"]
+
+[vars]
+options = ["--target", "wasm32-unknown-wasmgc", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--target-dir", "${work}/target", "--message-format", "json"]
+
+[[steps]]
+name = "prepare"
+files = [
+    {copy = {from = "${fixture}/app", to = "${work}/app"}},
+    {copy = {from = "${fixture}/provider", to = "${work}/provider"}},
+    {copy = {from = "${fixture}/second", to = "${work}/second"}},
+]
+
+[[steps]]
+name = "cold"
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${cold.result.target}", equals = "wasm32-unknown-wasmgc"},
+    {actual = "${cold.result.observations.child_invocations.length}", equals = 3},
+    {actual = "${cold.result.dependencies.length}", equals = 3},
+    {actual = "${cold.result.native_outputs}", equals = []},
+]
+
+[[steps]]
+name = "run"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}, "--", "共享"]
+exit = 0
+stdout = "共享\n46\n42\n9\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${run.result.observations.child_invocations}", equals = []},
+    {actual = "${run.result.link_plan_fingerprint}", equals = "${cold.result.link_plan_fingerprint}"},
+]
+
+[[steps]]
+name = "relink"
+argv = ["${scoop}", "link", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "-o", "${work}/linked.wasm", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${work}/linked.wasm", same_as = "${cold.result.output}"}]
+
+[[steps]]
+name = "observations"
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, "--emit", "all", "--dump-dir", "${work}/dumps"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${work}/dumps/${cold.result.root.identity}/lir.txt", contains = "wasm32-unknown-wasmgc"},
+    {file = "${work}/dumps/${cold.result.root.identity}/symbols.json", contains = '"name": "main"'},
+    {file = "${work}/dumps/${cold.result.root.identity}/symbols.json", contains = '"name": "mapper"'},
+]
+
+[[steps]]
+name = "edit"
+files = [{replace = {path = "${work}/provider/src/main.scoop", old = "Sample(label, 42L)", new = "Sample(label, 52L)"}}]
+
+[[steps]]
+name = "updated"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}, "--", "共享"]
+exit = 0
+stdout = "共享\n56\n52\n9\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${updated.result.link_plan_fingerprint}", not_equals = "${cold.result.link_plan_fingerprint}"},
+    {file = "${work}/linked.wasm", different_from = "${updated.result.output}"},
+]
+
+[[steps]]
+name = "native-options"
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, "--cc", "clang"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "flag.json"}
+
+[[steps]]
+name = "platform"
+argv = ["${scoop}", "build", "${fixture}/extern.scoop", {each = "${options}"}]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "ext.json"}
+
+[[steps]]
+name = "invalid"
+files = [{copy = {from = "${fixture}/layout.scoop", to = "${work}/app/src/main.scoop"}}]
+
+[[steps]]
+name = "layout"
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, "-o", "${work}/invalid.wasm"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "layout.json"}
+checks = [{file = "${work}/invalid.wasm", exists = false}]
+
+[[steps]]
+name = "layout-lsp"
+argv = ["${python}", "${fixture}/lsp_layout.py", "${scoop-lsp}", "${work}/app", "${sysroot}"]
+exit = 0
+stdout = ""
+stderr = ""

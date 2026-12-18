@@ -1,5 +1,6 @@
 package test.core.tests.consumer.strings_cross_cone.p0
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 import test.core.tests.consumer.strings_cross_cone.p1.*
 
@@ -9,7 +10,7 @@ private fun exerciseConsumer() {
     values.add('雪')
     values.add('🚀')
     val text = encode(values)
-    gcCollect()
+    exerciseHeap()
     if (text != "A雪🚀" || text.charLength != 3L || text.byteLength != 8L ||
         middle(text) != "雪🚀" || walk(text) != 167339L || text.toCharArray()[2L] != '🚀') {
         fail(Some("cross-cone"))

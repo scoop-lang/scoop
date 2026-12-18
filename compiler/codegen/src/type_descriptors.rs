@@ -48,7 +48,7 @@ pub(super) fn emit_strong_type_descriptors_v1<'ctx>(
         module,
         surface,
     };
-    for (id, td) in module.meta.type_descriptors.iter() {
+    for (id, td) in module.target.meta.type_descriptors.iter() {
         let global = type_descriptor_global(TypeDescriptorRef::Local(id), type_globals)?;
         emit_type_descriptor(&emission, global, td, shapes)?;
     }
@@ -116,7 +116,7 @@ fn emit_type_descriptor<'ctx>(
         llvm,
         descriptor.vtable.slots(),
         &module.functions,
-        &module.meta.external_callables,
+        &module.target.meta.external_callables,
     )?;
     let vtable = emit_dispatch_definition_v1(
         context,
@@ -208,7 +208,7 @@ fn emit_type_descriptor<'ctx>(
         scoop_lir::ReleasePolicy::SynchronousGcFree { hook } => {
             let symbol = module
                 .callable_bodies()
-                .find(|body| body.callable_body.id() == hook)
+                .find(|body| body.execution.callable_body.id() == hook)
                 .ok_or_else(|| {
                     CodegenError::internal(format!("TypeDescriptor has no release body {hook}"))
                 })?

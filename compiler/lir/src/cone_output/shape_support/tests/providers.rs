@@ -21,10 +21,10 @@ fn ordinary_source_demands_use_the_same_complete_lir_materialization_checks() {
         Err(StrongLirShapeSupportError::NonCanonicalSources { index: 1, .. })
     ));
     let missing = source_exact(&value);
-    let descriptors = std::mem::take(&mut module.meta.type_descriptors);
+    let descriptors = std::mem::take(&mut module.target.meta.type_descriptors);
     for (_, descriptor) in descriptors {
         if descriptor.identity.exact_type() != missing {
-            module.meta.type_descriptors.alloc(descriptor);
+            module.target.meta.type_descriptors.alloc(descriptor);
         }
     }
     assert!(

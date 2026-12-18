@@ -87,6 +87,7 @@ pub use mir_records::{
     CrossConeLayoutMirReadError, MirRecordsCrossConeLayoutClosure,
     MirRecordsCrossConeLayoutSections, SharedMirReadError,
 };
+pub(crate) use mir_records::{MirTables, resolve_mir_exports};
 
 /// Decoded artifacts visible while compiling one current Cone.
 pub struct DecodedCrossConeLayoutCompileClosure<'input> {
@@ -397,6 +398,7 @@ pub(crate) fn layout_hir_semantic_closure_for_test<'input>(
 }
 
 impl CrossConeClosureArtifact for DecodedCrossConeLayoutCompileSections<'_> {
+    type Target = ValidatedLirTargetSelection;
     fn coordinate(&self) -> &ConeCoordinate {
         self.coordinate()
     }

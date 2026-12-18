@@ -16,12 +16,15 @@ pub(super) struct SlibObjects {
 
 impl SlibObjects {
     pub fn new(mut module: Module, directory: &Path) -> Self {
-        module.output = scoop_lir::LirOutput::Library;
-        let invocation =
-            scoop_toolchain::resolve_linux_c_toolchain(module.meta.target_profile, None, None)
-                .unwrap();
+        module.target.output = scoop_lir::LirOutput::Library;
+        let invocation = scoop_toolchain::resolve_linux_c_toolchain(
+            module.target.meta.target_profile,
+            None,
+            None,
+        )
+        .unwrap();
         let backend = ValidatedBackendProfile::for_selection(
-            scoop_target_data::selection(module.meta.target_profile.id())
+            scoop_target_data::selection(module.target.meta.target_profile.id())
                 .expect("implemented target selected by this consumer"),
         )
         .unwrap();

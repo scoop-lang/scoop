@@ -14,7 +14,7 @@ use records::{DecodedManifestSection, DecodedSemanticFingerprintRecord};
 
 use std::fmt;
 
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_wire::{Decoder, Digest256, Encoder, WireDecode, WireEncode, WireError, WirePath};
 
 use super::{
@@ -44,7 +44,7 @@ pub struct DecodedBootstrapManifest {
 impl DecodedBootstrapManifest {
     pub fn validate(
         self,
-        selection: ValidatedLirTargetSelection,
+        selection: impl Into<CompilationTarget>,
     ) -> Result<BootstrapManifest, BootstrapManifestValidationError> {
         if self.magic != MANIFEST_MAGIC {
             return Err(BootstrapManifestValidationError::BadMagic);
@@ -56,6 +56,7 @@ impl DecodedBootstrapManifest {
             .producer
             .validate()
             .map_err(BootstrapManifestValidationError::Producer)?;
+        let selection = selection.into();
         let compatibility = self
             .compatibility
             .validate(selection)
@@ -104,7 +105,7 @@ impl DecodedBootstrapManifest {
 
         let semantic_fingerprints = self
             .semantic_fingerprints
-            .validate()
+            .validate(crate::ArtifactCapabilityProfile::for_target(selection))
             .map_err(BootstrapManifestValidationError::SemanticFingerprints)?;
 
         let mut sections = Vec::new();

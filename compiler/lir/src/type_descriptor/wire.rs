@@ -45,17 +45,17 @@ impl DecodedTypeInstanceShapeV1 {
         let object_scan = self.object_scan.validate().map_err(link_error)?;
         let inline_scan = self.inline_scan.validate().map_err(link_error)?;
         if instance_kind != Kind::AbstractRef {
-            crate::StorageGeometryV1::new(target, minimum_size, instance_alignment)
+            crate::StorageGeometryV1::new(target.data_layout(), minimum_size, instance_alignment)
                 .map_err(link_error)?;
             super::require_managed_object_size(target, minimum_size).map_err(link_error)?;
             object_scan
-                .validate_extent(minimum_size, instance_alignment)
+                .validate_extent(target, minimum_size, instance_alignment)
                 .map_err(link_error)?;
         }
         if inline_storage_kind != Inline::None {
             crate::NonZeroPow2::new(inline_alignment).map_err(link_error)?;
             inline_scan
-                .validate_extent(inline_size, inline_alignment)
+                .validate_extent(target, inline_size, inline_alignment)
                 .map_err(link_error)?;
         }
         Ok(TypeInstanceShapeV1 {

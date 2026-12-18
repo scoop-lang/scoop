@@ -47,7 +47,11 @@ pub fn walk_expr(expr: &Expr, visitor: &mut impl FnMut(&Expr)) {
                 visit_expr(operand, visitor);
             }
         }
-        ExprKind::DataBorrow(operation) => visit_expr(&operation.operand, visitor),
+        ExprKind::DataBorrow(operation) => {
+            for op in operation.operands() {
+                visit_expr(op, visitor)
+            }
+        }
         ExprKind::Context(operation) => {
             for operand in operation.operands() {
                 visit_expr(operand, visitor);
@@ -228,7 +232,11 @@ pub fn walk_expr_mut(expr: &mut Expr, visitor: &mut impl FnMut(&mut Expr)) {
                 visit_expr_mut(operand, visitor);
             }
         }
-        ExprKind::DataBorrow(operation) => visit_expr_mut(&mut operation.operand, visitor),
+        ExprKind::DataBorrow(operation) => {
+            for op in operation.operands_mut() {
+                visit_expr_mut(op, visitor)
+            }
+        }
         ExprKind::Context(operation) => {
             for operand in operation.operands_mut() {
                 visit_expr_mut(operand, visitor);

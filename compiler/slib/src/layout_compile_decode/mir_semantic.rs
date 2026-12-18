@@ -74,12 +74,13 @@ impl<'input> HirProductionValidatedCrossConeLayoutSections<'input> {
             lir_layout_abi,
         } = self;
         let provider = graph.identity();
-        let mir_core = mir_core_production
-            .validate_against(provider, &mut identities, &foundations.mir)
-            .map_err(CrossConeLayoutMirFrontValidationError::CoreProduction)?;
-        let mir_ordinary = mir_cross_cone_bridge
-            .validate(provider, &mut identities, &foundations.mir)
-            .map_err(CrossConeLayoutMirFrontValidationError::OrdinaryBridge)?;
+        let (mir_core, mir_ordinary) = resolve_mir_bridges(
+            provider,
+            mir_core_production,
+            mir_cross_cone_bridge,
+            &mut identities,
+            &foundations.mir,
+        )?;
         Ok((
             PreparedCrossConeLayoutMirSections {
                 graph,
@@ -161,4 +162,23 @@ impl std::error::Error for CrossConeLayoutMirFrontValidationError {
             Self::OrdinaryBridge(source) => Some(source),
         }
     }
+}
+
+pub(crate) fn resolve_mir_bridges(
+    provider: scoop_identity::ConeIdentity,
+    core: scoop_mir::DecodedCoreBootstrapBridgeSectionV1,
+    ordinary: scoop_mir::DecodedCrossConeMirBridgeSectionV1,
+    identities: &mut ValidatedIdentityGraph,
+    foundation: &scoop_mir::CanonicalMirFoundation,
+) -> Result<
+    (CoreBootstrapBridgeSectionV1, CrossConeMirBridgeSectionV1),
+    CrossConeLayoutMirFrontValidationError,
+> {
+    let core = core
+        .validate_against(provider, identities, foundation)
+        .map_err(CrossConeLayoutMirFrontValidationError::CoreProduction)?;
+    let ordinary = ordinary
+        .validate(provider, identities, foundation)
+        .map_err(CrossConeLayoutMirFrontValidationError::OrdinaryBridge)?;
+    Ok((core, ordinary))
 }

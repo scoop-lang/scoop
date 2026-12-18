@@ -128,10 +128,7 @@ pub(in crate::production::default_templates) fn project_with_origin(
     };
     let predicates = GenericTemplatePredicatesV1::new(
         binder_uses(no_gc.iter().copied(), &binders)?,
-        binder_uses(
-            pointees.iter().map(|requirement| requirement.type_param),
-            &binders,
-        )?,
+        gc_free_conditions(pointees, &binders)?,
     );
     ExportGenericCallableBodyV1::try_new(
         owner,
@@ -150,6 +147,20 @@ pub(in crate::production::default_templates) fn project_with_origin(
     )
     .map(Some)
     .map_err(Error::Record)
+}
+
+pub(in crate::production::default_templates) fn gc_free_conditions(
+    requirements: &[crate::RequiresGcFreePointee],
+    binders: &[HirSignatureBinder],
+) -> Result<crate::GcFreeConditions, Error> {
+    let keys = binder_uses(requirements.iter().map(|r| r.type_param), binders)?;
+    Ok(crate::GcFreeConditions(
+        keys.arguments()
+            .iter()
+            .cloned()
+            .zip(requirements.iter().map(|r| r.reason))
+            .collect(),
+    ))
 }
 
 pub(in crate::production::default_templates) fn binder_uses(

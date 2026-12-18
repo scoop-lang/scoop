@@ -8,7 +8,7 @@ use scoop_mir as mir;
 
 mod source_origin;
 
-pub(super) use source_origin::{SourceExactTypeRegistry, owned_builtin_types};
+pub(super) use source_origin::{SourceExactTypeRegistry, required_builtin_types};
 
 pub(super) fn remap_idx<S, T>(id: la_arena::Idx<S>) -> la_arena::Idx<T> {
     la_arena::Idx::from_raw(id.into_raw())

@@ -30,10 +30,10 @@ pub(super) fn render_c_layout_assertions(
         if !visiting.insert(raw) {
             return Err(CodegenError::internal(format!(
                 "recursive by-value C layout `{}`",
-                module.structs[id].name
+                module.target.structs[id].name
             )));
         }
-        for field in module.structs.c(reference).fields {
+        for field in module.target.structs.c(reference).fields {
             if let scoop_lir::CType::Struct(nested) = field.ty {
                 visit(module, nested, visiting, visited, order)?;
             }
@@ -47,18 +47,18 @@ pub(super) fn render_c_layout_assertions(
     let mut order = Vec::new();
     let mut visiting = HashSet::new();
     let mut visited = HashSet::new();
-    for (reference, _) in module.structs.iter_c() {
+    for (reference, _) in module.target.structs.iter_c() {
         if surface.defines_struct(reference) {
             visit(module, reference, &mut visiting, &mut visited, &mut order)?;
         }
     }
 
-    let mut out = target_profile_assertions(module.meta.target_profile)?;
+    let mut out = target_profile_assertions(module.target.meta.target_profile)?;
     out.push_str(&c_struct_forward_declarations(module, surface));
     out.push_str(&renderer.function_pointer_typedefs()?);
     for reference in order {
         let id = reference.definition();
-        let view = module.structs.c(reference);
+        let view = module.target.structs.c(reference);
         let definition = view.definition;
         let fields = view.fields;
         let name = format!("scoop_c_layout_{}", arena_index(id));
@@ -82,12 +82,16 @@ pub(super) fn render_c_layout_assertions(
                 ));
                 padding_index += 1;
             }
-            let size = c_field_size(&module.structs, &module.enums, &field.ty.storage_type())?;
+            let size = c_field_size(
+                &module.target.structs,
+                &module.target.enums,
+                &field.ty.storage_type(),
+            )?;
             let field_name = format!("_field_{field_index}");
-            let field_declaration = if module.meta.target_profile.procedure_abi()
+            let field_declaration = if module.target.meta.target_profile.procedure_abi()
                 == scoop_lir::ProcedureAbi::Win64
                 && let scoop_lir::CType::Struct(nested) = field.ty
-                && module.structs[nested.definition()].align > field.layout.access_align
+                && module.target.structs[nested.definition()].align > field.layout.access_align
             {
                 // MS record layout can force a nested type's alignment through
                 // pack. Win64 passes a C aggregate by size, and the bridge

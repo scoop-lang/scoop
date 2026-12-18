@@ -16,7 +16,7 @@ impl ConeDeclarations {
         production: &scoop_lir::ConeProductionSection<D, C, I>,
     ) -> Result<Self, CodegenError> {
         let mut cstrings: BTreeMap<_, Vec<_>> = BTreeMap::new();
-        for (id, global) in module.globals.iter() {
+        for (id, global) in module.target.globals.iter() {
             if let GlobalInit::CString { identity, .. } = &global.init {
                 cstrings.entry(identity.owner()).or_default().push(id);
             }
@@ -40,21 +40,24 @@ pub(super) struct GlobalReferences {
 impl GlobalReferences {
     pub fn all(module: &Module) -> Self {
         Self {
-            globals: module.globals.iter().map(|(id, _)| id).collect(),
+            globals: module.target.globals.iter().map(|(id, _)| id).collect(),
             local_descriptors: module
+                .target
                 .meta
                 .type_descriptors
                 .iter()
                 .map(|(id, _)| id)
                 .collect(),
             external_descriptors: module
+                .target
                 .meta
                 .external_type_descriptors
                 .iter()
                 .map(|(id, _)| id)
                 .collect(),
-            arrays: module.meta.arrays.iter().map(|(id, _)| id).collect(),
+            arrays: module.target.meta.arrays.iter().map(|(id, _)| id).collect(),
             initialization_units: module
+                .target
                 .initialization_units
                 .iter()
                 .map(|(id, _)| id)
@@ -66,22 +69,26 @@ impl GlobalReferences {
         let mut references = Self::default();
         // Callable-owned constants remain definitions even when ordinary
         // optimization later removes the instruction that uses them.
-        if let Some(cstrings) = cone.cstrings.get(&function.callable_body.id()) {
+        if let Some(cstrings) = cone.cstrings.get(&function.execution.callable_body.id()) {
             references.globals.extend(cstrings);
         }
         for (_, block) in function.blocks.iter() {
             for instruction in &block.instructions {
-                dataflow::visit_instruction_uses(instruction, &function.call_targets, |value| {
-                    references.value(value)
-                });
+                dataflow::visit_instruction_uses(
+                    instruction,
+                    &function.execution.call_targets,
+                    |value| references.value(value),
+                );
                 references.instruction(instruction);
             }
-            dataflow::visit_terminator_uses(&block.terminator, &function.call_targets, |value| {
-                references.value(value)
-            });
+            dataflow::visit_terminator_uses(
+                &block.terminator,
+                &function.execution.call_targets,
+                |value| references.value(value),
+            );
         }
         for id in references.arrays.clone() {
-            references.descriptor(module.meta.arrays[id].type_descriptor);
+            references.descriptor(module.target.meta.arrays[id].type_descriptor);
         }
         references
     }
@@ -162,33 +169,30 @@ impl GlobalReferences {
             }
             Instruction::BoxValue { payload, .. } => self.descriptor(payload.descriptor()),
             Instruction::UnboxValue { result, .. } => self.descriptor(result.descriptor()),
-            Instruction::ArrayAllocDynamic {
+            Instruction::ArrayAllocate {
                 array_type,
-                overflow_message,
-                ..
-            }
-            | Instruction::ArrayAssembly {
-                array_type,
-                overflow_message,
+                allocation,
                 ..
             } => {
                 self.arrays.insert(*array_type);
-                self.globals.insert(*overflow_message);
+                match allocation {
+                    scoop_lir::ArrayAllocation::Dynamic {
+                        overflow_message, ..
+                    }
+                    | scoop_lir::ArrayAllocation::Assembly {
+                        overflow_message, ..
+                    } => {
+                        self.globals.insert(*overflow_message);
+                    }
+                    scoop_lir::ArrayAllocation::Clone { source_type, .. } => {
+                        self.arrays.insert(*source_type);
+                    }
+                    scoop_lir::ArrayAllocation::Literal { .. } => {}
+                }
             }
-            Instruction::ArrayAlloc { array_type, .. }
-            | Instruction::ArrayLen { array_type, .. }
-            | Instruction::ArrayGet { array_type, .. }
-            | Instruction::ArraySet { array_type, .. }
+            Instruction::ArrayAccess { array_type, .. }
             | Instruction::ArrayDataPointer { array_type, .. } => {
                 self.arrays.insert(*array_type);
-            }
-            Instruction::ArrayClone {
-                array_type,
-                source_type,
-                ..
-            } => {
-                self.arrays.insert(*array_type);
-                self.arrays.insert(*source_type);
             }
             _ => {}
         }

@@ -1251,6 +1251,8 @@ pub enum GlobalInit {
         /// Registration production consumes these identities directly and
         /// never reconstructs them from the lowered type or arena position.
         layout: StaticStorageLayout,
+        /// Geometry chosen alongside the inline scan, before registration.
+        geometry: StorageGeometryV1,
         ty: LirType,
         initial_state: LirStaticInitialState,
     },
@@ -1336,7 +1338,7 @@ pub struct StaticStorageIdentity {
 }
 
 impl StaticStorageIdentity {
-    fn new(
+    pub fn new(
         key: scoop_identity::StaticStorageKey,
         root: MaterializationRoot,
     ) -> Result<Self, scoop_wire::HashError> {

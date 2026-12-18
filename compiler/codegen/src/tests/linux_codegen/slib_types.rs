@@ -45,8 +45,9 @@ fn elf_type_registrations_hash_descriptor_diagnostic_and_itable_data() {
 }
 
 fn odr_point(module: &mut Module) {
-    let target = module.meta.target_profile;
+    let target = module.target.meta.target_profile;
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter_mut()

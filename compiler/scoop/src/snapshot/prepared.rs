@@ -66,6 +66,11 @@ impl Preparer {
         for (identity, node) in self.parts.nodes {
             let prepared = match node {
                 GraphNode::ManifestSource(manifest) => {
+                    scoop_toolchain::check_manifest_target(
+                        manifest.parsed(),
+                        self.parts.context.target.lir_target_selection(),
+                    )
+                    .map_err(PrepareBuildGraphError::Native)?;
                     if !self.frontend {
                         let context = &self.parts.context;
                         for library in manifest
@@ -174,14 +179,20 @@ fn select_manifest_input(
     let test_config = (purpose == scoop_protocol::CompilationPurpose::Test)
         .then(|| manifest.parsed().tests().clone());
     let manifest_semantic = manifest.parsed().semantic().clone();
-    let native_configuration = scoop_toolchain::native_configuration_key(
-        manifest,
-        context.target.lir_target(),
-        context.optimization,
-        context.sysroot.as_path(),
-        purpose,
-    )
-    .map_err(PrepareBuildGraphError::Native)?;
+    let native_configuration = context
+        .target
+        .native_profile()
+        .map(|profile| {
+            scoop_toolchain::native_configuration_key(
+                manifest,
+                profile,
+                context.optimization,
+                context.sysroot.as_path(),
+                purpose,
+            )
+        })
+        .transpose()
+        .map_err(PrepareBuildGraphError::Native)?;
     Ok(ManifestSourceInput {
         identity,
         coordinate,

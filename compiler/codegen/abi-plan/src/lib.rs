@@ -38,11 +38,11 @@ mod tests;
 #[derive(Debug)]
 pub enum AbiPlanError {
     UnsupportedTarget(lir::TargetProfileId),
-    Value(lir::AbiValueError),
+    Value(lir::ValueBindingError),
 }
 
-impl From<lir::AbiValueError> for AbiPlanError {
-    fn from(error: lir::AbiValueError) -> Self {
+impl From<lir::ValueBindingError> for AbiPlanError {
+    fn from(error: lir::ValueBindingError) -> Self {
         Self::Value(error)
     }
 }

@@ -11,6 +11,8 @@ pub enum LayoutProductionError {
     Registration(Box<scoop_lir::ConeProductionWriterError>),
     LayoutExports(scoop_lir_lower::LayoutAbiExportLoweringError),
     LayoutUses(scoop_lir_lower::LayoutAbiDependencyLoweringError),
+    Wasm(scoop_codegen_wasm::Error),
+    WasmArtifact(scoop_slib::WasmArtifactError),
     Codegen(scoop_codegen::CodegenError),
     Artifact(crate::LayoutArtifactProductionError),
 }
@@ -40,6 +42,8 @@ impl std::error::Error for LayoutProductionError {
             Self::Registration(error) => error.as_ref(),
             Self::LayoutExports(error) => error,
             Self::LayoutUses(error) => error,
+            Self::Wasm(error) => error,
+            Self::WasmArtifact(error) => error,
             Self::Codegen(error) => error,
             Self::Artifact(error) => error,
         })
@@ -80,6 +84,8 @@ impl LayoutProductionError {
             | Self::Registration(_)
             | Self::LayoutExports(_)
             | Self::LayoutUses(_) => C::ICE1201,
+            Self::Wasm(scoop_codegen_wasm::Error::SignatureLimit { .. }) => C::E2205,
+            Self::Wasm(_) | Self::WasmArtifact(_) => C::ICE1201,
             Self::Codegen(e) => e.code(),
             Self::Artifact(e) => e.code(),
         }

@@ -42,9 +42,11 @@ impl Lowerer {
             self.ffi_ptr = self.require_core_struct("Ptr", files);
             self.ffi_fun_ptr = self.require_core_struct("FunPtr", files);
             self.ffi_gc_leaf_fun_ptr = self.require_core_struct("GCLeafFunPtr", files);
-            self.ffi_pinned_ptr = self.require_core_struct("PinnedPtr", files);
-            self.ffi_gc_handle = self.require_core_struct("GcHandle", files);
-            self.ffi_foreign_callback = self.require_core_struct("ForeignCallback", files);
+            if self.source_target.platform == scoop_identity::SourcePlatform::Native {
+                self.ffi_pinned_ptr = self.require_core_struct("PinnedPtr", files);
+                self.ffi_gc_handle = self.require_core_struct("GcHandle", files);
+                self.ffi_foreign_callback = self.require_core_struct("ForeignCallback", files);
+            }
             self.validate_option_enum(files);
         }
         self.deferred_type_bounds = Some(Vec::new());
@@ -249,7 +251,9 @@ impl Lowerer {
         if defines_core {
             self.validate_core_operator_intrinsics(files);
             self.validate_array_conversion_intrinsics(files);
-            self.validate_gc_control_intrinsics(files);
+            if self.source_target.platform == scoop_identity::SourcePlatform::Native {
+                self.validate_gc_control_intrinsics(files);
+            }
             self.validate_string_intrinsics(files);
             self.validate_data_borrow_intrinsics();
             self.validate_atomic_intrinsics(files);
@@ -283,12 +287,14 @@ impl Lowerer {
             None
         };
         self.ffi_core = ffi_core;
-        let foreign_callback_core = if defines_core {
-            self.validate_foreign_callback_core(files)
+        let native_core = if defines_core
+            && self.source_target.platform == scoop_identity::SourcePlatform::Native
+        {
+            self.validate_native_core(files)
         } else {
             None
         };
-        self.foreign_callback_core = foreign_callback_core;
+        self.foreign_callback_core = native_core.map(|n| n.callbacks);
         PhaseFailure::check(check)?;
         self.resolve_globals(pending_globals, pending_objects, pending_enums);
         PhaseFailure::check(check)?;
@@ -360,7 +366,7 @@ impl Lowerer {
             iteration_core,
             coroutine_core,
             ffi_core,
-            foreign_callback_core,
+            native_core,
         })
     }
 }

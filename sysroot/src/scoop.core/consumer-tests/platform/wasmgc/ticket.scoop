@@ -1,0 +1,3 @@
+package test.core.tests.executors
+
+internal class QueueTicket(owner: QueueExecutor): QueueTicketState(owner)

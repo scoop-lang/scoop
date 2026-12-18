@@ -10,7 +10,7 @@ pub(super) fn lower(
         .registration_production()
         .types()
         .registrations();
-    let actual = &input.lir.module().meta.type_descriptors;
+    let actual = &input.lir.module().target.meta.type_descriptors;
     if registrations.len() != actual.len() {
         return Err(Error::DescriptorSet);
     }
@@ -36,7 +36,7 @@ pub(super) fn lower(
             return Err(Error::DescriptorProduction(exact));
         }
         records.push(lir::ExactDescriptorExportV1::replay(
-            input.lir.module().meta.target_profile,
+            input.lir.module().target.meta.target_profile,
             layouts,
             registration,
             diagnostics,
@@ -44,7 +44,7 @@ pub(super) fn lower(
         )?);
     }
     Ok(lir::CanonicalExactDescriptorExportsV1::try_new(
-        input.lir.module().meta.target_profile,
+        input.lir.module().target.meta.target_profile,
         input.lir.foundation(),
         records,
     )?)

@@ -16,9 +16,9 @@ impl Plan {
             ));
         }
         let selection =
-            scoop_toolchain::select_target(request.target.canonical_triple()).map_err(|cause| {
-                BuildFailure::tool(cause.code(), BuildFailurePhase::SourceSnapshot, &cause)
-            })?;
+            scoop_toolchain::select_compilation_target(request.target.canonical_triple()).map_err(
+                |cause| BuildFailure::tool(cause.code(), BuildFailurePhase::SourceSnapshot, &cause),
+            )?;
         let root = graph
             .node_coordinate(graph.root_identity())
             .expect("resolved root exists")
@@ -33,12 +33,11 @@ impl Plan {
             if let Some(manifest) = graph.source_manifest(*id) {
                 let selected = match purpose {
                     CompilationPurpose::Production => {
-                        scoop_manifest::select_manifest_sources(manifest, selection.target().id())
+                        scoop_manifest::select_manifest_sources(manifest, selection.id())
                     }
-                    CompilationPurpose::Test => scoop_manifest::select_manifest_sources_for_tests(
-                        manifest,
-                        selection.target().id(),
-                    ),
+                    CompilationPurpose::Test => {
+                        scoop_manifest::select_manifest_sources_for_tests(manifest, selection.id())
+                    }
                 }
                 .map_err(|cause| {
                     BuildFailure::tool(cause.code(), BuildFailurePhase::SourceSnapshot, &cause)

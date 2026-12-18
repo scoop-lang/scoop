@@ -15,7 +15,7 @@ fn shapes() -> Vec<TypeInstanceShapeV1> {
             .unwrap(),
         TypeInstanceShapeV1::boxed_value(
             TARGET,
-            ValueStorageLayoutV1::inline(8, 8, RefScan::References(vec![0])).unwrap(),
+            ValueStorageLayoutV1::inline(TARGET, 8, 8, RefScan::References(vec![0])).unwrap(),
         )
         .unwrap(),
         TypeInstanceShapeV1::inline_bytes(TARGET).unwrap(),
@@ -23,7 +23,7 @@ fn shapes() -> Vec<TypeInstanceShapeV1> {
             .unwrap(),
         TypeInstanceShapeV1::inline_array(
             TARGET,
-            ArrayElementStorageV1::inline(8, 8, RefScan::References(vec![0])).unwrap(),
+            ArrayElementStorageV1::inline(TARGET, 8, 8, RefScan::References(vec![0])).unwrap(),
         )
         .unwrap(),
         TypeInstanceShapeV1::abstract_ref(),

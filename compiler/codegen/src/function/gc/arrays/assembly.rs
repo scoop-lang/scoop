@@ -9,10 +9,13 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let builder = self.builder;
         let function = self.function;
         match instruction {
-            Instruction::ArrayAssembly {
+            Instruction::ArrayAllocate {
+                allocation:
+                    scoop_lir::ArrayAllocation::Assembly {
+                        parts,
+                        overflow_message,
+                    },
                 out,
-                parts,
-                overflow_message,
                 array_type,
                 safepoint,
                 live,

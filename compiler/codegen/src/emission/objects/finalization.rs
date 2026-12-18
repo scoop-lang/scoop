@@ -35,7 +35,7 @@ pub(super) fn finalize_production<'a, D, C, I>(
             counts.insert(registration.safepoint(), count);
         }
     }
-    let object_target = input.module().meta.target_profile.object_target();
+    let object_target = input.module().target.meta.target_profile.object_target();
     let unwind_image = object_target.unwind_image();
     let mut removed_atoms = BTreeSet::new();
     for definition in production

@@ -21,12 +21,12 @@ pub(crate) fn declare_function<'ctx>(
         structs,
         enums,
         managed_address_space,
-        &function.signature,
+        &function.execution.signature,
     )?;
     let llvm_function = llvm.add_function(function.symbol(), fn_ty, None);
     crate::emission::apply_persistent_linkage(
         &llvm_function.as_global_value(),
-        function.callable_body.symbol_request(),
+        function.execution.callable_body.symbol_request(),
         definition,
     )?;
     abi::apply_function_attributes(
@@ -35,10 +35,10 @@ pub(crate) fn declare_function<'ctx>(
         enums,
         profile,
         llvm_function,
-        &function.signature,
+        &function.execution.signature,
     )?;
     statepoint::configure_function(context, llvm_function, function.gc_effect, profile);
-    if function.callable_body.release_owner().is_some() {
+    if function.execution.callable_body.release_owner().is_some() {
         llvm_function.add_attribute(
             AttributeLoc::Function,
             context.create_enum_attribute(Attribute::get_named_enum_kind_id("nounwind"), 0),

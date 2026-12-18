@@ -1,6 +1,9 @@
 use super::*;
 
-impl FunctionLowerer<'_> {
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     pub(super) fn lower_binary(
         &mut self,
         ty: &mir::Type,

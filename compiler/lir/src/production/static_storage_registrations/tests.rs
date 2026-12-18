@@ -109,7 +109,9 @@ fn encoded_integer_templates_preserve_target_bits_and_zero_padding() {
         ],
     );
     let mut globals = Arena::new();
-    globals.alloc(storage_global(
+    globals.alloc(storage_global_with_defs(
+        &structs,
+        &Default::default(),
         "bits",
         LirType::Struct(pair.definition()),
         RefScan::None,
@@ -193,16 +195,12 @@ fn semantic_plans_reject_noncanonical_empty_scans() {
             &crate::StructDefs::default(),
             &crate::EnumDefs::default(),
         ),
-        Err(StrongStaticStorageSemanticPlanBuildError::Scan {
-            storage,
-            actual: RefScan::References(Vec::new()),
-            expected: RefScan::None,
-        })
+        Err(StrongStaticStorageSemanticPlanBuildError::NonCanonicalRecursiveScan(storage))
     );
 }
 
 #[test]
-fn semantic_plans_reject_a_scan_that_disagrees_with_storage_type() {
+fn semantic_plans_reject_a_scan_past_the_bound_storage() {
     let mut globals = Arena::new();
     let wrong_scan = storage_global(
         "wrongScan",
@@ -223,10 +221,10 @@ fn semantic_plans_reject_a_scan_that_disagrees_with_storage_type() {
             &crate::StructDefs::default(),
             &crate::EnumDefs::default(),
         ),
-        Err(StrongStaticStorageSemanticPlanBuildError::Scan {
+        Err(StrongStaticStorageSemanticPlanBuildError::InvalidScanSlot {
             storage,
-            actual: RefScan::References(vec![8]),
-            expected: RefScan::References(vec![0]),
+            offset: 8,
+            byte_size: 8
         })
     );
 }
@@ -275,6 +273,24 @@ fn storage_global(
     scan: RefScan,
     initial_state: LirStaticInitialState,
 ) -> Global {
+    storage_global_with_defs(
+        &Default::default(),
+        &Default::default(),
+        name,
+        ty,
+        scan,
+        initial_state,
+    )
+}
+
+fn storage_global_with_defs(
+    structs: &crate::StructDefs,
+    enums: &crate::EnumDefs,
+    name: &str,
+    ty: LirType,
+    scan: RefScan,
+    initial_state: LirStaticInitialState,
+) -> Global {
     Global {
         address_kind: PointerKind::Raw,
         scan,
@@ -287,6 +303,9 @@ fn storage_global(
             )
             .unwrap()
             .into(),
+            geometry: crate::target_fixtures::DARWIN_AARCH64
+                .native_geometry(&ty, structs, enums)
+                .unwrap(),
             ty,
             initial_state,
         },

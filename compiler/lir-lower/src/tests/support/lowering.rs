@@ -13,7 +13,7 @@ pub(in crate::tests) fn lower_test_input_with_optimization(
     optimization: lir::OptimizationMode,
 ) -> Result<lir::ConeLirOutput, LirLoweringError> {
     let (provider_input, provider, _, _) = crate::tests::exact_callable_abi::fixture();
-    let target = provider.module().meta.target_profile;
+    let target = provider.module().target.meta.target_profile;
     let foundation = provider.foundation();
     let records = [mir::Type::Unit, mir::Type::Any]
         .iter()

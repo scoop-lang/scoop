@@ -67,8 +67,7 @@ pub(crate) fn layouts(
             managed_value_layout_identity(context, identity_roots, module, &ty),
             &def.name,
         );
-        layout.size = 16;
-        layout.align = 8;
+        (layout.size, layout.align) = context.interface_layout();
         layouts.alloc(layout);
     }
     for (id, def) in module.classes.iter() {

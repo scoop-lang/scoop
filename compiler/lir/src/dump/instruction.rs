@@ -7,6 +7,7 @@ pub(super) fn dump_instruction(
     buf: &mut String,
 ) {
     match instruction {
+        Instruction::Wasm(operation) => buf.push_str(&format!("wasm {operation:?}")),
         Instruction::ProfileCounter(observation) => {
             use scoop_profile::Relation;
             let counter = &observation.counter;
@@ -148,7 +149,7 @@ pub(super) fn dump_instruction(
             buf.push_str(&format!(
                 "    local{} = maybe_uninit.{kind} {}{operand} : {}\n",
                 out.into_raw(),
-                module.structs[*wrapper].name,
+                module.target.structs[*wrapper].name,
                 function.locals[*out].ty().dump()
             ));
         }
@@ -527,8 +528,11 @@ pub(super) fn dump_instruction(
             match target {
                 FunctionAddressTarget::Local(reference) =>
                     module.functions[reference.declaration().into_u32() as usize].symbol(),
-                FunctionAddressTarget::CallbackTrampoline(bridge) =>
-                    module.callback_bridges[*bridge].trampoline.entry().symbol(),
+                FunctionAddressTarget::CallbackTrampoline(bridge) => module.target.callback_bridges
+                    [*bridge]
+                    .trampoline
+                    .entry()
+                    .symbol(),
             }
         )),
         Instruction::ForeignCallbackRegister {
@@ -605,7 +609,7 @@ pub(super) fn dump_instruction(
             "    t{} = raw_load {} align {} : {}\n",
             out.into_raw(),
             value_name(*pointer),
-            pointee.layout().alignment(),
+            pointee.bytes().layout().alignment(),
             function.temps[*out].ty.dump()
         )),
         Instruction::RawStore {
@@ -616,7 +620,7 @@ pub(super) fn dump_instruction(
             "    raw_store {} {} align {}\n",
             value_name(*pointer),
             value_name(*value),
-            pointee.layout().alignment()
+            pointee.bytes().layout().alignment()
         )),
         Instruction::PtrOffset {
             out,
@@ -679,13 +683,16 @@ pub(super) fn dump_instruction(
         Instruction::Throw { exception } => {
             buf.push_str(&format!("    throw {}\n", value_name(*exception)))
         }
-        Instruction::ArrayAllocDynamic {
+        Instruction::ArrayAllocate {
+            allocation:
+                crate::ArrayAllocation::Dynamic {
+                    count,
+                    overflow_message,
+                },
             out,
-            count,
             array_type,
             safepoint,
             live,
-            overflow_message,
         } => buf.push_str(&format!(
             "    t{} = array_alloc_dynamic array{} count {} overflow {} sp{} live {} : {}\n",
             out.into_raw(),
@@ -696,9 +703,9 @@ pub(super) fn dump_instruction(
             live_set_name(function, live),
             function.temps[*out].ty.dump()
         )),
-        Instruction::ArrayAlloc {
+        Instruction::ArrayAllocate {
+            allocation: crate::ArrayAllocation::Literal { elements },
             out,
-            elements,
             array_type,
             safepoint,
             live,
@@ -714,10 +721,13 @@ pub(super) fn dump_instruction(
                 function.temps[*out].ty.dump()
             ))
         }
-        Instruction::ArrayAssembly {
+        Instruction::ArrayAllocate {
+            allocation:
+                crate::ArrayAllocation::Assembly {
+                    parts,
+                    overflow_message,
+                },
             out,
-            parts,
-            overflow_message,
             array_type,
             safepoint,
             live,
@@ -744,9 +754,8 @@ pub(super) fn dump_instruction(
                 function.temps[*out].ty.dump()
             ))
         }
-        Instruction::ArrayLen {
-            out,
-            operand,
+        Instruction::ArrayAccess {
+            access: crate::ArrayAccess::Len { out, operand },
             array_type,
         } => buf.push_str(&format!(
             "    t{} = array_len array{} {} : {}\n",
@@ -755,10 +764,8 @@ pub(super) fn dump_instruction(
             value_name(*operand),
             function.temps[*out].ty.dump()
         )),
-        Instruction::ArrayGet {
-            out,
-            array,
-            index,
+        Instruction::ArrayAccess {
+            access: crate::ArrayAccess::Get { out, array, index },
             array_type,
         } => buf.push_str(&format!(
             "    t{} = array_get array{} {} {} : {}\n",
@@ -768,11 +775,14 @@ pub(super) fn dump_instruction(
             value_name(*index),
             function.temps[*out].ty.dump()
         )),
-        Instruction::ArraySet {
-            array,
-            index,
-            field,
-            value,
+        Instruction::ArrayAccess {
+            access:
+                crate::ArrayAccess::Set {
+                    array,
+                    index,
+                    field,
+                    value,
+                },
             array_type,
         } => buf.push_str(&format!(
             "    array_set array{} {} {} {}{}\n",
@@ -780,12 +790,15 @@ pub(super) fn dump_instruction(
             value_name(*array),
             value_name(*index),
             value_name(*value),
-            field.map(|i| format!(" field {i}")).unwrap_or_default()
+            field.map(|i| format!(" field {}", i.0)).unwrap_or_default()
         )),
-        Instruction::ArrayClone {
-            source_type,
+        Instruction::ArrayAllocate {
+            allocation:
+                crate::ArrayAllocation::Clone {
+                    source_type,
+                    operand,
+                },
             out,
-            operand,
             array_type,
             safepoint,
             live,

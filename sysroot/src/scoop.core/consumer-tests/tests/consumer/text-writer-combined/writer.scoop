@@ -1,16 +1,17 @@
 package test.core.tests.consumer.text_writer_combined.p1
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 public fun <W : TextWriter> writeParts(writer: W, parts: Array<String>): Unit {
     for (part in parts) {
-        gcCollect()
+        exerciseHeap()
         writer.write(part)
     }
 }
 
 public fun deferred(writer: TextWriter, text: String): () -> Unit = {
-    gcCollect()
+    exerciseHeap()
     writer.write(text)
 }
 

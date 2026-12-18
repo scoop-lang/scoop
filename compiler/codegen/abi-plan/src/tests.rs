@@ -1,8 +1,23 @@
 use super::*;
 use lir::*;
 
-fn storage(ty: LirType, size: u64) -> AbiValue {
-    AbiValue::new(ty, AbiNonZeroLayout::new(size, 8).unwrap(), RefScan::None).unwrap()
+fn storage(ty: LirType, size: u64) -> NativeValue {
+    NativeValue::new(ty, NonZeroLayout::new(size, 8).unwrap(), RefScan::None).unwrap()
+}
+
+fn planned(storage: NativeAbiStorage) -> AbiPlanningValue {
+    let ty = match &storage {
+        NativeAbiStorage::ZeroSized(value) => value.storage_type(),
+        NativeAbiStorage::Scalar { value, .. }
+        | NativeAbiStorage::Aggregate { value, .. }
+        | NativeAbiStorage::Interface(value)
+        | NativeAbiStorage::ScannedAggregate(value)
+        | NativeAbiStorage::IntegerStorage(value) => value.storage_type(),
+    };
+    AbiPlanningValue {
+        shape: ValueShape::Physical(ty.clone()),
+        storage,
+    }
 }
 
 fn input(target: LirTargetProfile) -> AbiPlanningInput {
@@ -20,14 +35,14 @@ fn aggregate(input: &mut AbiPlanningInput, fields: Vec<LirType>) -> AbiPlanningV
         .iter()
         .enumerate()
         .map(|(i, ty)| {
-            let value = input.values.alloc(AbiPlanningValue::Scalar {
+            let value = input.values.alloc(planned(NativeAbiStorage::Scalar {
                 value: storage(ty.clone(), 8),
                 carrier: if *ty == LirType::F64 {
                     AbiCarrier::Float(FloatKind::F64)
                 } else {
                     AbiCarrier::Integer(64)
                 },
-            });
+            }));
             AbiAggregateField {
                 offset: i as u64 * 8,
                 access_alignment: 8,
@@ -35,10 +50,10 @@ fn aggregate(input: &mut AbiPlanningInput, fields: Vec<LirType>) -> AbiPlanningV
             }
         })
         .collect();
-    input.values.alloc(AbiPlanningValue::Aggregate {
+    input.values.alloc(planned(NativeAbiStorage::Aggregate {
         value: storage(LirType::Aggregate(fields), size),
         fields: planned_fields,
-    })
+    }))
 }
 
 #[test]
@@ -48,10 +63,10 @@ fn whole_signature_accounts_for_sret_and_keeps_spilled_sse_registers_available()
         scoop_target_data::LINUX_X86_64_MUSL,
     ] {
         let mut input = input(target);
-        let integer = input.values.alloc(AbiPlanningValue::Scalar {
+        let integer = input.values.alloc(planned(NativeAbiStorage::Scalar {
             value: storage(LirType::I64, 8),
             carrier: AbiCarrier::Integer(64),
-        });
+        }));
         let mixed = aggregate(&mut input, vec![LirType::F64, LirType::I64]);
         let doubles = aggregate(&mut input, vec![LirType::F64, LirType::F64]);
         let large = aggregate(&mut input, vec![LirType::I64; 3]);
@@ -92,21 +107,19 @@ fn whole_signature_accounts_for_sret_and_keeps_spilled_sse_registers_available()
 #[test]
 fn batch_requests_preserve_zst_and_scanned_storage_without_leaf_classification() {
     let mut input = input(scoop_target_data::DARWIN_AARCH64);
-    let empty = input.values.alloc(AbiPlanningValue::ZeroSized(
-        AbiZst::new(
-            LirType::Aggregate(vec![]),
-            AbiZeroSizedLayout::new(1).unwrap(),
-        )
-        .unwrap(),
-    ));
-    let scanned = input.values.alloc(AbiPlanningValue::ScannedAggregate(
-        AbiValue::new(
-            LirType::Aggregate(vec![MANAGED_PTR, LirType::I64]),
-            AbiNonZeroLayout::new(16, 8).unwrap(),
-            RefScan::References(vec![0]),
-        )
-        .unwrap(),
-    ));
+    let empty = input.values.alloc(planned(NativeAbiStorage::ZeroSized(
+        ZeroSizedValue::new(LirType::Aggregate(vec![]), ZeroSizedLayout::new(1).unwrap()).unwrap(),
+    )));
+    let scanned = input
+        .values
+        .alloc(planned(NativeAbiStorage::ScannedAggregate(
+            NativeValue::new(
+                LirType::Aggregate(vec![MANAGED_PTR, LirType::I64]),
+                NonZeroLayout::new(16, 8).unwrap(),
+                RefScan::References(vec![0]),
+            )
+            .unwrap(),
+        )));
     let request = input.scoop.alloc(ScoopAbiRequest {
         arguments: vec![empty, scanned],
         result: LogicalAbiResult::Value(empty),
@@ -141,15 +154,15 @@ fn canonical_unknown_target_cannot_fall_back_to_a_procedure_abi() {
 #[test]
 fn win64_interface_result_is_scanned_sret_and_arguments_remain_two_pointers() {
     let mut input = input(scoop_target_data::DARWIN_AARCH64);
-    let value = AbiValue::new(
+    let value = NativeValue::new(
         LirType::Interface,
-        AbiNonZeroLayout::new(16, 8).unwrap(),
+        NonZeroLayout::new(16, 8).unwrap(),
         RefScan::References(vec![0]),
     )
     .unwrap();
     let interface = input
         .values
-        .alloc(AbiPlanningValue::Interface(value.clone()));
+        .alloc(planned(NativeAbiStorage::Interface(value.clone())));
     let signature = scoop::classify(
         &input,
         &ScoopAbiRequest {
@@ -169,7 +182,8 @@ fn win64_interface_result_is_scanned_sret_and_arguments_remain_two_pointers() {
         let AbiArgument::Direct(AbiDirectValue::DirectParts(parts)) = argument else {
             panic!("interface arguments keep their explicit pointer carriers");
         };
-        assert_eq!(parts.coercion(), AbiCoercion::interface());
+        assert!(parts.coercion().is_interface(16, 8));
+        assert_eq!(parts.parts()[1].byte_offset(), 8);
     }
     assert_eq!(
         signature.argument_location(2),
@@ -287,10 +301,10 @@ fn large_scoop_hfas_follow_the_target_and_copy_addresses_meet_native_alignment()
 #[test]
 fn both_request_arenas_are_classified_in_order_and_failure_stops_planning() {
     let mut input = input(scoop_target_data::LINUX_X86_64_GNU);
-    let value = input.values.alloc(AbiPlanningValue::Scalar {
+    let value = input.values.alloc(planned(NativeAbiStorage::Scalar {
         value: storage(LirType::F64, 8),
         carrier: AbiCarrier::Float(FloatKind::F64),
-    });
+    }));
     let mut ids = Vec::new();
     for count in [2, 0, 1] {
         let scoop = input.scoop.alloc(ScoopAbiRequest {
@@ -321,11 +335,11 @@ fn both_request_arenas_are_classified_in_order_and_failure_stops_planning() {
         |request| {
             visited.push(request.arguments.len());
             if request.arguments.is_empty() {
-                return Err(AbiValueError::InvalidCoercion);
+                return Err(ValueBindingError::InvalidCoercion);
             }
             c::classify(&input, request, abi)
         },
     );
-    assert!(matches!(result, Err(AbiValueError::InvalidCoercion)));
+    assert!(matches!(result, Err(ValueBindingError::InvalidCoercion)));
     assert_eq!(visited, [2, 0]);
 }

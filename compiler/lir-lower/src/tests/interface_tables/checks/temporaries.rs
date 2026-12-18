@@ -66,7 +66,7 @@ fn stored_boolean_checks_keep_the_original_evaluation_site() {
             assert_eq!(lookup_count(function), 0);
             let instructions = &function.blocks[function.entry].instructions;
             let query = instructions.iter().position(|instruction| matches!(instruction,
-                lir::Instruction::Call { site } if site.destination(&function.call_targets)
+                lir::Instruction::Call { site } if site.destination(&function.execution.call_targets)
                     == lir::CallDestination::Runtime(lir::RuntimeFunction::NoGc(lir::NoGcRuntimeFunction::ITableFind))
             )).unwrap();
             assert!(instructions.iter().skip(query + 1).any(|instruction| matches!(instruction,

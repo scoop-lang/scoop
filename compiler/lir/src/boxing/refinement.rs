@@ -44,14 +44,13 @@ impl BoxedValueDescriptor {
             return Err(BoxDescriptorError::PayloadIdentityMismatch);
         }
 
-        let instance_layout =
-            AbiNonZeroLayout::new(shape.minimum_size(), shape.instance_alignment())
-                .map_err(|_| BoxDescriptorError::InvalidValueLayout)?;
+        let instance_layout = NonZeroLayout::new(shape.minimum_size(), shape.instance_alignment())
+            .map_err(|_| BoxDescriptorError::InvalidValueLayout)?;
         match shape.inline_storage_kind() {
             InlineStorageKindV1::ZeroSized => {
-                let layout = AbiZeroSizedLayout::new(shape.inline_alignment())
+                let layout = ZeroSizedLayout::new(shape.inline_alignment())
                     .map_err(|_| BoxDescriptorError::InvalidValueLayout)?;
-                let representation = AbiZst::new(storage_type, layout)
+                let representation = ZeroSizedValue::new(storage_type, layout)
                     .map_err(|_| BoxDescriptorError::InvalidValueLayout)?;
                 Ok(Self::ZeroSized(BoxedZstDescriptor {
                     descriptor,
@@ -61,9 +60,9 @@ impl BoxedValueDescriptor {
                 }))
             }
             InlineStorageKindV1::Inline => {
-                let layout = AbiNonZeroLayout::new(shape.inline_size(), shape.inline_alignment())
+                let layout = NonZeroLayout::new(shape.inline_size(), shape.inline_alignment())
                     .map_err(|_| BoxDescriptorError::InvalidValueLayout)?;
-                let value = AbiValue::new(storage_type, layout, shape.inline_scan().clone())
+                let value = NativeValue::new(storage_type, layout, shape.inline_scan().clone())
                     .map_err(|_| BoxDescriptorError::InvalidValueLayout)?;
                 Ok(Self::NonZero(BoxedNonZeroDescriptor {
                     descriptor,

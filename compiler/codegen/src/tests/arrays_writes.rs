@@ -4,9 +4,9 @@ use scoop_lir::OptimizationMode;
 
 fn fixture(element: LirType, size: u64, scan: RefScan) -> Module {
     let mut module = arrays::arrays_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let array_type = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "MutableArray<Entry>",
         scoop_lir::ArrayKind::Mutable,
         element.clone(),
@@ -15,20 +15,22 @@ fn fixture(element: LirType, size: u64, scan: RefScan) -> Module {
         scan,
     );
     let function = &mut module.functions[0];
-    function.signature =
+    function.execution.signature =
         plain_scoop_signature(vec![MANAGED_PTR, LirType::I64, element], LirType::Void);
-    function.call_targets = CallTargets::default();
+    function.execution.call_targets = CallTargets::default();
     function.locals = Arena::default();
     function.temps = Arena::default();
     function.blocks = Arena::default();
     function.entry = function.blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
         name: "entry".into(),
-        instructions: vec![Instruction::ArraySet {
-            field: None,
-            array: Value::Param(0),
-            index: Value::Param(1),
-            value: Value::Param(2),
+        instructions: vec![Instruction::ArrayAccess {
+            access: scoop_lir::ArrayAccess::Set {
+                field: None,
+                array: Value::Param(0),
+                index: Value::Param(1),
+                value: Value::Param(2),
+            },
             array_type,
         }]
         .into(),
@@ -123,16 +125,20 @@ fn unchanged_and_null_references_remove_marks_but_keep_scalar_updates() {
         let old = function.temps.alloc(Temp { ty: wide_element() });
         let reference = function.temps.alloc(Temp { ty: MANAGED_PTR });
         let new = function.temps.alloc(Temp { ty: wide_element() });
-        let Instruction::ArraySet { array_type, .. } =
-            function.blocks[function.entry].instructions[0]
+        let Instruction::ArrayAccess {
+            access: scoop_lir::ArrayAccess::Set { .. },
+            array_type,
+        } = function.blocks[function.entry].instructions[0]
         else {
             unreachable!()
         };
         function.blocks[function.entry].instructions = vec![
-            Instruction::ArrayGet {
-                out: old,
-                array: Value::Param(0),
-                index: Value::Param(1),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Get {
+                    out: old,
+                    array: Value::Param(0),
+                    index: Value::Param(1),
+                },
                 array_type,
             },
             Instruction::ExtractValue {
@@ -152,11 +158,13 @@ fn unchanged_and_null_references_remove_marks_but_keep_scalar_updates() {
                     signed64(23),
                 ],
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Param(0),
-                index: Value::Param(1),
-                value: Value::Temp(new),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Param(0),
+                    index: Value::Param(1),
+                    value: Value::Temp(new),
+                },
                 array_type,
             },
         ]

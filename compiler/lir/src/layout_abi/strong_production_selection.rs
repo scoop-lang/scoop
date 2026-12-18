@@ -6,6 +6,12 @@ use super::{
 };
 use crate::{CanonicalExternalShapeLinkImportsV1, ExternalShapeLinkImportV1};
 
+/// Semantic layout uses and corresponding native definitions needed by a Cone.
+pub struct NativeDependencyRequests {
+    pub roots: Vec<LayoutAbiDependencyV1>,
+    pub physical: Vec<(ConeIdentity, crate::ExternalStrongShapeSubjectV1)>,
+}
+
 /// Actual dependency export records selected for the Strong V2 writer.
 ///
 /// This selection is deliberately independent of the consumer's local

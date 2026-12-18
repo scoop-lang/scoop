@@ -64,7 +64,7 @@ fn guarded(negated: bool) -> (mir::Module, mir::FunctionId, mir::BlockId) {
 fn runtime_count(function: &lir::Function, operation: lir::NoGcRuntimeFunction) -> usize {
     function.blocks.iter().flat_map(|(_, block)| &block.instructions).filter(|instruction| {
         matches!(instruction, lir::Instruction::Call { site }
-            if site.destination(&function.call_targets) == lir::CallDestination::Runtime(lir::RuntimeFunction::NoGc(operation)))
+            if site.destination(&function.execution.call_targets) == lir::CallDestination::Runtime(lir::RuntimeFunction::NoGc(operation)))
     }).count()
 }
 

@@ -16,7 +16,7 @@ pub use initialization::dump_initialization_dependencies;
 /// Indented text dump for golden tests (`scoopc build --emit=lir`).
 pub fn dump(module: &Module) -> String {
     let mut out = String::from("Module\n");
-    for (_, global) in module.globals.iter() {
+    for (_, global) in module.target.globals.iter() {
         match &global.init {
             GlobalInit::ImportedImmortal { definition } => out.push_str(&format!(
                 "  imported_immortal @{} provider={}\n",
@@ -69,7 +69,7 @@ pub fn dump(module: &Module) -> String {
             )),
         }
     }
-    for (id, unit) in module.initialization_units.iter() {
+    for (id, unit) in module.target.initialization_units.iter() {
         let initializer =
             module.functions[unit.initializer.declaration().into_u32() as usize].symbol();
         let ensure = module.functions[unit.ensure.declaration().into_u32() as usize].symbol();
@@ -81,8 +81,8 @@ pub fn dump(module: &Module) -> String {
             "  init{} {}{schedule} storage=@{} failure=@{} initializer=@{} ensure=@{} deps=[{}]\n",
             id.into_raw().into_u32(),
             unit.display_name,
-            module.globals[unit.kind.storage()].symbol(),
-            module.globals[unit.failure_root].symbol(),
+            module.target.globals[unit.kind.storage()].symbol(),
+            module.target.globals[unit.failure_root].symbol(),
             initializer,
             ensure,
             unit.dependencies
@@ -92,7 +92,7 @@ pub fn dump(module: &Module) -> String {
                 .join(", ")
         ));
     }
-    for (id, global) in module.native_globals.iter() {
+    for (id, global) in module.target.native_globals.iter() {
         let access = match global.access {
             NativeGlobalAccess::ReadOnly { get, address } => format!(
                 "readonly(get=ng-get{},address=ng-address{})",
@@ -121,7 +121,7 @@ pub fn dump(module: &Module) -> String {
             }
         ));
     }
-    for (id, definition) in module.structs.iter() {
+    for (id, definition) in module.target.structs.iter() {
         let Some(fields) = definition.c_fields() else {
             continue;
         };
@@ -144,7 +144,7 @@ pub fn dump(module: &Module) -> String {
             fields
         ));
     }
-    for (_, def) in module.enums.iter() {
+    for (_, def) in module.target.enums.iter() {
         match &def.repr {
             EnumRepr::Integral { kind, values } => out.push_str(&format!(
                 "  enum {} integral({}) values={values:?}\n",
@@ -190,7 +190,7 @@ pub fn dump(module: &Module) -> String {
             }
         }
     }
-    for (id, extern_) in module.extern_functions.iter() {
+    for (id, extern_) in module.target.extern_functions.iter() {
         let (params, return_type, kind) = match &extern_.kind {
             ExternFunctionKind::C {
                 call_plan,
@@ -266,7 +266,7 @@ pub fn dump(module: &Module) -> String {
             library
         ));
     }
-    for (id, callback) in module.callback_bridges.iter() {
+    for (id, callback) in module.target.callback_bridges.iter() {
         let params = callback
             .params
             .iter()
@@ -282,7 +282,8 @@ pub fn dump(module: &Module) -> String {
                     [bridge.declaration().into_u32() as usize]
                     .symbol()
                     .to_string(),
-                StaticCallbackTarget::External(bridge) => module.meta.external_callables[bridge]
+                StaticCallbackTarget::External(bridge) => module.target.meta.external_callables
+                    [bridge]
                     .expected_symbol()
                     .symbol()
                     .to_string(),
@@ -292,7 +293,7 @@ pub fn dump(module: &Module) -> String {
             callback.return_type.dump(),
         ));
     }
-    for (id, family) in module.foreign_callback_families.iter() {
+    for (id, family) in module.target.foreign_callback_families.iter() {
         out.push_str(&format!(
             "  foreign_callback_family fcf{} callback=struct{} state=enum{} failure=enum{}\n",
             id.into_raw(),
@@ -301,8 +302,8 @@ pub fn dump(module: &Module) -> String {
             family.failure_result.definition().into_raw(),
         ));
     }
-    for (id, bridge) in module.foreign_callback_bridges.iter() {
-        let family = &module.foreign_callback_families[bridge.family];
+    for (id, bridge) in module.target.foreign_callback_bridges.iter() {
+        let family = &module.target.foreign_callback_families[bridge.family];
         let mode = if bridge.mode == family.modes.reusable() {
             "ForeignCallbackMode.Reusable".to_string()
         } else if bridge.mode == family.modes.one_shot() {
@@ -335,6 +336,7 @@ pub fn dump(module: &Module) -> String {
     }
     for function in module.callable_bodies() {
         let params = function
+            .execution
             .signature
             .arguments()
             .iter()
@@ -344,7 +346,7 @@ pub fn dump(module: &Module) -> String {
             "  fun @{}({}) -> {}{}\n",
             function.symbol(),
             params.join(", "),
-            abi_return_name(function.signature.result()),
+            abi_return_name(function.execution.signature.result()),
             if function.gc_effect == GcEffect::NoGc {
                 " <no-gc>"
             } else {
@@ -359,6 +361,7 @@ pub fn dump(module: &Module) -> String {
                 }
             };
             let storage = match local.storage() {
+                LocalStorage::Wasm { place, .. } => format!(" wasm {place:?}"),
                 LocalStorage::LogicalZst(value) => format!(" <logical-zst {}>", value.exact()),
                 LocalStorage::AddressableZst(place) => format!(
                     " <zst-token {} align={} lifetime={lifetime}>",
@@ -445,12 +448,15 @@ pub fn dump(module: &Module) -> String {
                 Terminator::Resume { exception } => {
                     out.push_str(&format!("    resume {}\n", value_name(*exception)))
                 }
+                Terminator::WasmTry { .. } => {
+                    unreachable!("engine-managed exception in native dump")
+                }
                 Terminator::Unreachable => out.push_str("    unreachable\n"),
             }
         }
     }
     metadata::dump_metadata(module, &mut out);
-    match module.output {
+    match module.target.output {
         LirOutput::Library => out.push_str("  output library\n"),
         LirOutput::NativeApp { entry } => out.push_str(&format!(
             "  output native-app @{}\n",

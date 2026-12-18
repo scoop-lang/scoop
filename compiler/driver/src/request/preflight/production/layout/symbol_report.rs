@@ -2,10 +2,10 @@
 
 use scoop_hir::CanonicalHirFoundation;
 use scoop_identity::{
-    CallableBodyKeyKind, CallableTemplateOwner, MangledSymbol, PersistentSymbolKey,
-    ValidatedIdentityGraph,
+    CallableBodyKeyKind, CallableDefinitionOwner, CallableTemplateOwner, ConeIdentity,
+    MangledSymbol, PersistentCallableBodyId, PersistentSymbolKey, ValidatedIdentityGraph,
 };
-use scoop_lir::ConeLirFoundation;
+use scoop_lir::{ConeLirFoundation, wasm};
 use scoop_mir::{CallableSignatureSubject, CanonicalMirFoundation};
 use scoop_slib::PhysicalImportsReplayedCrossConeLayoutSections;
 use serde_json::{Value, json};
@@ -37,12 +37,58 @@ pub(super) fn render(
             &foundations,
         ));
     }
+    report(lir.producer(), sample_functions, symbols)
+}
+
+pub(super) fn wasm(
+    sample_functions: &[scoop_profile::SampleFunction],
+    mir: &CanonicalMirFoundation,
+    members: &wasm::Members,
+    graph: &ValidatedIdentityGraph,
+    foundations: &[&CanonicalHirFoundation],
+    dependencies: &scoop_slib::WasmDependencies,
+) -> String {
+    let mut symbols = Vec::new();
+    for (producer, interface, mir, graph) in
+        std::iter::once((members.cone, &members.interface, mir, graph)).chain(
+            dependencies
+                .symbol_sources()
+                .map(|(library, mir, graph)| (library.provider, &library.interface, mir, graph)),
+        )
+    {
+        for record in mir.callable_signatures() {
+            let Ok(owner) = CallableDefinitionOwner::try_from(record.subject()) else {
+                continue;
+            };
+            let id = PersistentCallableBodyId::from_key(&owner.body_key())
+                .expect("validated definition identity");
+            if interface.definitions.contains_key(&id.into()) {
+                symbols.push(symbol(
+                    producer,
+                    id,
+                    "callable",
+                    Some(record.subject()),
+                    mir,
+                    graph,
+                    foundations,
+                ));
+            }
+        }
+    }
+    report(members.cone, sample_functions, symbols)
+}
+
+fn report(
+    producer: ConeIdentity,
+    sample_functions: &[scoop_profile::SampleFunction],
+    mut symbols: Vec<Value>,
+) -> String {
     symbols.sort_by(|left, right| {
         (left["symbol"].as_str(), left["producer"].as_str())
             .cmp(&(right["symbol"].as_str(), right["producer"].as_str()))
     });
     let mut output = serde_json::to_string_pretty(&json!({
-        "schema": 1, "cone": lir.producer().to_string(), "symbols": symbols, "sample_functions": sample_functions,
+        "schema": 1, "cone": producer.to_string(), "symbols": symbols, "sample_functions": sample_functions,
     }))
     .expect("symbol observations are JSON data");
     output.push('\n');
@@ -59,9 +105,10 @@ fn cone(
         .iter()
         .map(|body| {
             let (role, subject) = match body.key().kind() {
-                CallableBodyKeyKind::Strong(owner) => {
-                    ("callable", Some(CallableSignatureSubject::Strong(owner.callable_owner())))
-                }
+                CallableBodyKeyKind::Strong(owner) => (
+                    "callable",
+                    Some(CallableSignatureSubject::Strong(owner.callable_owner())),
+                ),
                 CallableBodyKeyKind::Odr(member) => {
                     ("callable", Some(CallableSignatureSubject::Odr(member)))
                 }
@@ -72,26 +119,46 @@ fn cone(
                 }
                 CallableBodyKeyKind::ReleaseHook { .. } => ("release-hook", None),
             };
-            let (template, application) = subject
-                .map(|subject| sources::template(subject, graph))
-                .unwrap_or_default();
-            let role = template
-                .and_then(|template| sources::generated_role(template, graph))
-                .unwrap_or(role);
-            let name = template.and_then(|template| callable_name(foundations, template));
-            json!({
-                "symbol": MangledSymbol::from_key(&PersistentSymbolKey::CallableBody(body.id())).as_str(),
-                "body": body.id().to_string(), "producer": lir.producer().to_string(),
-                "role": role, "name": name,
-                "implementation": subject.map(identities::implementation),
-                "template": template.map(identities::template),
-                "application": application.map(|id| id.to_string()),
-                "signature": subject.and_then(|subject| mir.callable_signature(subject))
-                    .map(|record| identities::signature(record.signature())),
-                "declaration": template.and_then(|template| identities::origin(foundations, template)),
-            })
+            symbol(
+                lir.producer(),
+                body.id(),
+                role,
+                subject,
+                mir,
+                graph,
+                foundations,
+            )
         })
         .collect()
+}
+
+fn symbol(
+    producer: ConeIdentity,
+    body: PersistentCallableBodyId,
+    role: &str,
+    subject: Option<CallableSignatureSubject>,
+    mir: &CanonicalMirFoundation,
+    graph: &ValidatedIdentityGraph,
+    foundations: &[&CanonicalHirFoundation],
+) -> Value {
+    let (template, application) = subject
+        .map(|subject| sources::template(subject, graph))
+        .unwrap_or_default();
+    let role = template
+        .and_then(|template| sources::generated_role(template, graph))
+        .unwrap_or(role);
+    let name = template.and_then(|template| callable_name(foundations, template));
+    json!({
+        "symbol": MangledSymbol::from_key(&PersistentSymbolKey::CallableBody(body)).as_str(),
+        "body": body.to_string(), "producer": producer.to_string(),
+        "role": role, "name": name,
+        "implementation": subject.map(identities::implementation),
+        "template": template.map(identities::template),
+        "application": application.map(|id| id.to_string()),
+        "signature": subject.and_then(|subject| mir.callable_signature(subject))
+            .map(|record| identities::signature(record.signature())),
+        "declaration": template.and_then(|template| identities::origin(foundations, template)),
+    })
 }
 
 fn callable_name(

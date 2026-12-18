@@ -35,57 +35,65 @@ impl Concretizer<'_> {
         let missing_constructor = self.request_class_constructor(missing_source, missing_class);
         self.drain_pending_callables();
 
-        let source_callback_core = protocols.foreign_callbacks;
-        let callback_reusable =
-            self.lower_applied_enum_variant_ref(source_callback_core.modes.reusable(), &[]);
-        let callback_one_shot =
-            self.lower_applied_enum_variant_ref(source_callback_core.modes.one_shot(), &[]);
-        let callback_modes = concrete::ForeignCallbackModes::checked(
-            &self.enums,
-            callback_reusable,
-            callback_one_shot,
-        )
-        .expect("the validated foreign callback mode protocol survives concretization");
-        let callback_registered =
-            self.lower_applied_enum_variant_ref(source_callback_core.states.registered(), &[]);
-        let callback_active =
-            self.lower_applied_enum_variant_ref(source_callback_core.states.active(), &[]);
-        let callback_completed =
-            self.lower_applied_enum_variant_ref(source_callback_core.states.completed(), &[]);
-        let callback_failed =
-            self.lower_applied_enum_variant_ref(source_callback_core.states.failed(), &[]);
-        let callback_states = concrete::ForeignCallbackStates::checked(
-            &self.enums,
-            callback_registered,
-            callback_active,
-            callback_completed,
-            callback_failed,
-        )
-        .expect("the validated foreign callback state protocol survives concretization");
-        let callback_failure_some = self.lower_applied_enum_variant_field_ref(
-            source_callback_core.failure_result.some_payload(),
-            &[],
-        );
-        let callback_failure_none =
-            self.lower_applied_enum_variant_ref(source_callback_core.failure_result.none(), &[]);
-        let callback_failure_option = concrete::OptionCore::checked(
-            &self.enums,
-            callback_failure_some,
-            callback_failure_none,
-        )
-        .expect("the validated foreign callback failure protocol survives concretization");
-        let callback_throwable = self.class_by_key[&(
-            self.source.nominal_identities[protocols.exceptions.throwable.class()].declaration_id(),
-            Vec::new(),
-        )];
-        let callback_failure_result = concrete::ForeignCallbackFailureResult::checked(
-            &self.enums,
-            &self.types,
-            callback_failure_option,
-            callback_throwable,
-        )
-        .expect("foreign callback failure remains the exact Option<Throwable> specialization");
+        let foreign_callbacks = protocols.native.map(|native| {
+            let source_callback_core = native.callbacks;
+            let callback_reusable =
+                self.lower_applied_enum_variant_ref(source_callback_core.modes.reusable(), &[]);
+            let callback_one_shot =
+                self.lower_applied_enum_variant_ref(source_callback_core.modes.one_shot(), &[]);
+            let callback_modes = concrete::ForeignCallbackModes::checked(
+                &self.enums,
+                callback_reusable,
+                callback_one_shot,
+            )
+            .expect("the validated foreign callback mode protocol survives concretization");
+            let callback_registered =
+                self.lower_applied_enum_variant_ref(source_callback_core.states.registered(), &[]);
+            let callback_active =
+                self.lower_applied_enum_variant_ref(source_callback_core.states.active(), &[]);
+            let callback_completed =
+                self.lower_applied_enum_variant_ref(source_callback_core.states.completed(), &[]);
+            let callback_failed =
+                self.lower_applied_enum_variant_ref(source_callback_core.states.failed(), &[]);
+            let callback_states = concrete::ForeignCallbackStates::checked(
+                &self.enums,
+                callback_registered,
+                callback_active,
+                callback_completed,
+                callback_failed,
+            )
+            .expect("the validated foreign callback state protocol survives concretization");
+            let callback_failure_some = self.lower_applied_enum_variant_field_ref(
+                source_callback_core.failure_result.some_payload(),
+                &[],
+            );
+            let callback_failure_none = self
+                .lower_applied_enum_variant_ref(source_callback_core.failure_result.none(), &[]);
+            let callback_failure_option = concrete::OptionCore::checked(
+                &self.enums,
+                callback_failure_some,
+                callback_failure_none,
+            )
+            .expect("the validated foreign callback failure protocol survives concretization");
+            let callback_throwable = self.class_by_key[&(
+                self.source.nominal_identities[protocols.exceptions.throwable.class()]
+                    .declaration_id(),
+                Vec::new(),
+            )];
+            let callback_failure_result = concrete::ForeignCallbackFailureResult::checked(
+                &self.enums,
+                &self.types,
+                callback_failure_option,
+                callback_throwable,
+            )
+            .expect("foreign callback failure remains the exact Option<Throwable> specialization");
 
+            concrete::ForeignCallbackCore {
+                modes: callback_modes,
+                states: callback_states,
+                failure_result: callback_failure_result,
+            }
+        });
         let fundamental_types = concrete::IntrinsicTypeCore {
             unit: self.lower_struct_application(
                 self.source.structs[protocols.fundamental_types.unit].self_application,
@@ -194,11 +202,7 @@ impl Concretizer<'_> {
                     Vec::new(),
                 )],
             },
-            foreign_callbacks: concrete::ForeignCallbackCore {
-                modes: callback_modes,
-                states: callback_states,
-                failure_result: callback_failure_result,
-            },
+            foreign_callbacks,
             fundamental_types,
         }))
     }

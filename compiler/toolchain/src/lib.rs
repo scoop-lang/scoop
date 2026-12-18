@@ -36,14 +36,15 @@ mod subprojects;
 pub use subprojects::SubprojectArgs;
 mod windows_machine;
 pub use manifest::{
-    SOURCE_CATALOG_KEY, SOURCE_TARGETS, load_cone_manifest, parse_cone_manifest, source_target,
+    SOURCE_CATALOG_KEY, SOURCE_TARGETS, check_manifest_target, load_cone_manifest,
+    parse_cone_manifest, source_target,
 };
 mod build_record;
 mod native;
 mod native_driver;
 mod native_invocation;
 mod paths;
-pub use paths::{rebuilt_library_lookup_root, system_library_root};
+pub use paths::{library_root, rebuilt_library_lookup_root, system_library_root};
 mod registry;
 mod request;
 mod runtime;
@@ -73,7 +74,9 @@ pub use paths::{
     sysroot_cone_source_paths, sysroot_library_path, target_library_root, valid_tool_name,
     versioned_cache_root,
 };
-pub use registry::{CToolchainOptions, ResolvedTargetProfile, select_target};
+pub use registry::{
+    CToolchainOptions, ResolvedTargetProfile, select_compilation_target, select_target,
+};
 pub use registry::{execution_error, host_target_triple};
 pub use runtime::ValidatedRuntimeBuildProfile;
 pub use system_provider::{

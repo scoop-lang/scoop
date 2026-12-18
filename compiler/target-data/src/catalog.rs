@@ -150,6 +150,31 @@ const fn target_id(name: &str, version: u32) -> TargetProfileId {
 
 include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 
+const WASM_GC_TARGETS: &[scoop_lir::wasm::GcTarget] = &[WASM32_GC];
+
+pub fn wasm_gc_target(id: TargetProfileId) -> Option<scoop_lir::wasm::GcTarget> {
+    WASM_GC_TARGETS
+        .iter()
+        .copied()
+        .find(|target| target.id == id)
+}
+
+pub fn compilation_targets() -> impl Iterator<Item = scoop_lir::CompilationTarget> {
+    TARGETS
+        .iter()
+        .map(|t| t.selection.into())
+        .chain(WASM_GC_TARGETS.iter().copied().map(Into::into))
+}
+
+pub fn compilation_target(name: &str) -> Option<scoop_lir::CompilationTarget> {
+    WASM_GC_TARGETS
+        .iter()
+        .copied()
+        .find(|t| t.canonical == name)
+        .map(Into::into)
+        .or_else(|| named_target(name).map(|t| t.selection.into()))
+}
+
 pub fn named_target(name: &str) -> Option<TargetDefinition> {
     TARGETS.iter().copied().find(|target| {
         target.canonical() == name

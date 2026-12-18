@@ -2,7 +2,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::rc::Rc;
 
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_slib::{
     ArtifactFile, ArtifactManifestSummaryError, ArtifactManifestSummaryV1, SlibReadError,
 };
@@ -15,7 +15,7 @@ impl ArtifactCacheRoot {
     pub(crate) fn load_artifact(
         &self,
         path: &Path,
-        target: ValidatedLirTargetSelection,
+        target: CompilationTarget,
     ) -> Result<Rc<BuildArtifact>, DependencyLocatorError> {
         let inspect = |error| io_error(path, LocatorIoOperation::Inspect, error);
         let metadata = path.metadata().map_err(inspect)?;
@@ -27,13 +27,8 @@ impl ArtifactCacheRoot {
             Ok(elapsed) => (false, elapsed),
             Err(error) => (true, error.duration()),
         };
-        let target_key = target
-            .target()
-            .fingerprint()
-            .map_err(|error| inspect(io::Error::other(error)))?;
-        let backend_key = target
-            .backend()
-            .fingerprint()
+        let (target_key, backend_key) = target
+            .fingerprints()
             .map_err(|error| inspect(io::Error::other(error)))?;
         let input = serde_json::to_vec(&(
             path.as_os_str().as_encoded_bytes(),

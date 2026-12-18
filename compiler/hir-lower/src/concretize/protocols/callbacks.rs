@@ -5,7 +5,9 @@ impl Concretizer<'_> {
         let export::CoreProtocols::Imported(core) = self.core else {
             return;
         };
-        let callback = core.foreign_callbacks();
+        let Some(callback) = core.native() else {
+            return;
+        };
         let throwable =
             export::SourceNominalId::Concrete(core.exceptions().throwable().persistent());
         let mut required = Vec::new();

@@ -4,15 +4,16 @@ use scoop_lir::{StringCopySource, StringCopyTarget, TypeDescriptorRef};
 #[test]
 fn string_copy_reloads_its_only_input_after_allocation() {
     let mut module = arrays::arrays_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter()
         .find(|(_, descriptor)| descriptor.diagnostic_name == "String")
         .unwrap()
         .0;
-    let overflow_message = module.globals.iter().next().unwrap().0;
+    let overflow_message = module.target.globals.iter().next().unwrap().0;
     let mut temps = Arena::default();
     let copy = temps.alloc(Temp { ty: MANAGED_PTR });
     let byte = temps.alloc(Temp { ty: LirType::I8 });
@@ -57,11 +58,13 @@ fn string_copy_reloads_its_only_input_after_allocation() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("scoop_main"),
-        safepoints: test_safepoints("scoop_main", &blocks, entry),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body("scoop_main"),
+            signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
+            safepoints: test_safepoints("scoop_main", &blocks, entry),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,
@@ -96,9 +99,9 @@ fn string_copy_reloads_its_only_input_after_allocation() {
 #[test]
 fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
     let mut module = arrays::arrays_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let buffer = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "MutableArray<UInt8>",
         scoop_lir::ArrayKind::Mutable,
         LirType::I8,
@@ -107,13 +110,14 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
         RefScan::None,
     );
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter()
         .find(|(_, descriptor)| descriptor.diagnostic_name == "String")
         .unwrap()
         .0;
-    let overflow_message = module.globals.iter().next().unwrap().0;
+    let overflow_message = module.target.globals.iter().next().unwrap().0;
     let mut temps = Arena::default();
     let copy = temps.alloc(Temp { ty: MANAGED_PTR });
     let mut blocks = Arena::default();
@@ -194,14 +198,16 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("scoop_main"),
-        safepoints: test_safepoints("scoop_main", &blocks, entry),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body("scoop_main"),
+            signature: plain_scoop_signature(
+                vec![MANAGED_PTR, MANAGED_PTR, RAW_PTR, MANAGED_PTR, LirType::I64],
+                MANAGED_PTR,
+            ),
+            safepoints: test_safepoints("scoop_main", &blocks, entry),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(
-            vec![MANAGED_PTR, MANAGED_PTR, RAW_PTR, MANAGED_PTR, LirType::I64],
-            MANAGED_PTR,
-        ),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,

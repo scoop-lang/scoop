@@ -26,9 +26,9 @@ fn check_parallel_emission(metadata_only: bool) {
         scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_ID,
     ] {
         let mut module = exceptions_module();
-        module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
-        module.output = scoop_lir::LirOutput::Library;
-        module.functions[2].callable_body = odr_callable_body("parallelExceptions");
+        module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+        module.target.output = scoop_lir::LirOutput::Library;
+        module.functions[2].execution.callable_body = odr_callable_body("parallelExceptions");
         refresh_test_safepoints(&mut module.functions[2]);
         let mut records = scoop_source::DebugRecords::default();
         for (index, function) in module.functions.iter_mut().enumerate() {

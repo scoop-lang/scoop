@@ -73,7 +73,7 @@ pub fn emit_object_set(
 ) -> Result<EmittedConeObjectSetV1, CodegenError> {
     let workers = workers.into();
     let preparation_slot = workers.acquire();
-    profile.validate_lir_target_profile(input.module().meta.target_profile)?;
+    profile.validate_lir_target_profile(input.module().target.meta.target_profile)?;
     let production = input
         .build_production_section(coordinate.clone(), direct_dependencies, entry_source)
         .map_err(|error| {
@@ -93,6 +93,6 @@ pub fn emit_object_set_v2(
     profile: ValidatedBackendProfile,
     workers: impl Into<scoop_process::WorkerSlots>,
 ) -> Result<EmittedConeObjectSetV2, CodegenError> {
-    profile.validate_lir_target_profile(input.module().meta.target_profile)?;
+    profile.validate_lir_target_profile(input.module().target.meta.target_profile)?;
     emit_object_set_with_production(input, production, profile, &workers.into())
 }

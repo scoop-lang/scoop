@@ -55,9 +55,9 @@ fn dump_with(module: &Module, write_entry: impl FnOnce(&Module, &mut String)) ->
         if defined_core.is_some_and(|core| {
             id == core.ffi.ptr
                 || id == core.ffi.fun_ptr
-                || id == core.ffi.pinned_ptr
-                || id == core.ffi.gc_handle
-                || id == core.foreign_callbacks.callback
+                || core.native.is_some_and(|n| {
+                    [n.pinned_ptr, n.gc_handle, n.callbacks.callback].contains(&id)
+                })
                 || id == core.source_location.location
         }) {
             continue;
@@ -91,9 +91,8 @@ fn dump_with(module: &Module, write_entry: impl FnOnce(&Module, &mut String)) ->
         }
     }
     for (id, decl) in module.enums.iter() {
-        if defined_core.is_some_and(|core| {
-            id == core.foreign_callbacks.modes.enumeration()
-                || id == core.foreign_callbacks.states.enumeration()
+        if defined_core.and_then(|c| c.native).is_some_and(|n| {
+            id == n.callbacks.modes.enumeration() || id == n.callbacks.states.enumeration()
         }) {
             continue;
         }
@@ -428,18 +427,23 @@ fn dump_with(module: &Module, write_entry: impl FnOnce(&Module, &mut String)) ->
                 core.ffi.address_of,
                 core.ffi.size_of,
                 core.ffi.align_of,
-                core.ffi.gc_pin_raw,
-                core.ffi.gc_unpin_raw,
-                core.ffi.gc_get_handle_raw,
-                core.ffi.gc_release_handle_raw,
-                core.foreign_callbacks.register,
-                core.foreign_callbacks.retain,
-                core.foreign_callbacks.release,
-                core.foreign_callbacks.query_state,
-                core.foreign_callbacks.failure,
                 core.source_location.current,
             ]
             .contains(&id)
+                || core.native.is_some_and(|n| {
+                    [
+                        n.gc_pin_raw,
+                        n.gc_unpin_raw,
+                        n.gc_get_handle_raw,
+                        n.gc_release_handle_raw,
+                        n.callbacks.register,
+                        n.callbacks.retain,
+                        n.callbacks.release,
+                        n.callbacks.query_state,
+                        n.callbacks.failure,
+                    ]
+                    .contains(&id)
+                })
         }) {
             continue;
         }
@@ -448,12 +452,12 @@ fn dump_with(module: &Module, write_entry: impl FnOnce(&Module, &mut String)) ->
     write_entry(module, &mut out);
     for (_, instantiation) in module.instantiations.iter() {
         let function = module.generic_functions[instantiation.generic].function;
-        if defined_core.is_some_and(|core| {
+        if defined_core.and_then(|c| c.native).is_some_and(|n| {
             [
-                core.ffi.gc_pin_raw,
-                core.ffi.gc_unpin_raw,
-                core.ffi.gc_get_handle_raw,
-                core.ffi.gc_release_handle_raw,
+                n.gc_pin_raw,
+                n.gc_unpin_raw,
+                n.gc_get_handle_raw,
+                n.gc_release_handle_raw,
             ]
             .contains(&function)
         }) {

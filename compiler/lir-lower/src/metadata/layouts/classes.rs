@@ -31,20 +31,10 @@ impl<'a> ClassLayouts<'a> {
         enums: &'a lir::EnumDefs,
     ) -> Self {
         let mut stable_frames = HashSet::new();
-        let mut places = HashMap::<_, HashMap<_, _>>::new();
-        for (_, frame) in module.meta.coroutine_frames.iter() {
-            for &id in frame.saved_values() {
-                let saved = &module.meta.coroutine_saved_values[id];
-                if let mir::CoroutineStorage::Place(local) = saved.storage() {
-                    let mir::CoroutineLowering::StateMachine { driver, .. } =
-                        module.meta.coroutine_functions[frame.owner()].lowering
-                    else {
-                        unreachable!("only a state machine owns a coroutine frame")
-                    };
-                    stable_frames.insert(frame.class());
-                    places.entry(driver).or_default().insert(local, id);
-                }
-            }
+        let mut places = HashMap::new();
+        for (driver, frame) in crate::frame_places::addressed_frames(module) {
+            stable_frames.insert(frame.class);
+            places.insert(driver, frame.locals);
         }
         Self {
             context,
@@ -159,8 +149,11 @@ fn class_shape_with_prefix(
     let mut chain = vec![def];
     let mut current = def;
     let header = context.object_header_layout();
-    let mut prefix =
-        lir::StorageGeometryV1::new(context.target_profile(), header.size, header.align)?;
+    let mut prefix = lir::StorageGeometryV1::new(
+        context.target_profile().data_layout(),
+        header.size,
+        header.align,
+    )?;
     let mut prefix_scan = lir::RefScan::None;
     let mut seen = std::collections::HashSet::new();
     while let Some(base) = current.base_class {
@@ -190,7 +183,7 @@ fn class_shape_with_prefix(
             mir::ClassRepresentation::Intrinsic(mir::IntrinsicClassRepresentation::Throwable) => {
                 let shape = lir::throwable_instance_shape(context.target_profile())?;
                 prefix = lir::StorageGeometryV1::new(
-                    context.target_profile(),
+                    context.target_profile().data_layout(),
                     shape.minimum_size(),
                     shape.instance_alignment(),
                 )?;
@@ -224,7 +217,8 @@ fn class_shape_with_prefix(
         let mut cursor = lir::StorageLayoutCursorV1::with_prefix(prefix);
         for field in &fields[inherited_count..] {
             let (size, align) = size_align(context, module, &enum_shape, &field.ty)?;
-            let geometry = lir::StorageGeometryV1::new(context.target_profile(), size, align)?;
+            let geometry =
+                lir::StorageGeometryV1::new(context.target_profile().data_layout(), size, align)?;
             offsets.push(cursor.push(geometry)?.offset());
         }
         prefix = cursor.finish()?;

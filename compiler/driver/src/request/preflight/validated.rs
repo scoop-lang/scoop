@@ -72,7 +72,7 @@ impl<'input> ValidatedSingleConeBuildRequest<'input> {
         self.request.target.production()
     }
 
-    pub fn target_selection(&self) -> scoop_lir::ValidatedLirTargetSelection {
+    pub fn target_selection(&self) -> scoop_lir::CompilationTarget {
         self.request.target.selection()
     }
 
@@ -148,11 +148,9 @@ impl LoadedSingleConeBuildRequest {
         &self,
     ) -> Result<CurrentConeParsedSources, CurrentConeSourceStageError> {
         match &self.current {
-            LoadedCurrentConeInput::Manifest { manifest } => parse_manifest_current(
-                manifest,
-                self.target.selection().target().id(),
-                self.purpose,
-            ),
+            LoadedCurrentConeInput::Manifest { manifest } => {
+                parse_manifest_current(manifest, self.target.selection().id(), self.purpose)
+            }
             LoadedCurrentConeInput::SingleFile { input, .. } => {
                 parse_single_discovered_source(input)
             }

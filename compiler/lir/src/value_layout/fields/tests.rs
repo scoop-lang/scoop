@@ -8,7 +8,7 @@ use super::*;
 
 mod c_layout;
 
-pub(super) const TARGET: LirTargetProfile = crate::target_fixtures::DARWIN_AARCH64;
+pub(super) const TARGET: crate::LirTargetProfile = crate::target_fixtures::DARWIN_AARCH64;
 
 fn source(name: &str) -> SourceDeclarationKey {
     SourceDeclarationKey::nominal(
@@ -52,7 +52,7 @@ pub(super) fn value(
     let storage = if size == 0 {
         ValueStorageLayoutV1::zero_sized(alignment)
     } else {
-        ValueStorageLayoutV1::inline(size, alignment, scan)
+        ValueStorageLayoutV1::inline(TARGET, size, alignment, scan)
     }
     .unwrap();
     ValueLayoutConstituentV1::new(
@@ -220,12 +220,12 @@ fn replay_rejects_duplicate_fields_wrong_role_and_size_overflow() {
         ),
         Err(StorageReplayError::RepresentationRoleMismatch)
     );
-    let huge = value("Huge", i64::MAX as u64, 1, RefScan::None);
+    let huge = value("Huge", u64::MAX, 1, RefScan::None);
     let values = [huge, byte];
     assert!(matches!(
         AggregateStorageLayoutV1::ordinary(TARGET, &input(&values)),
         Err(StorageReplayError::Shape(
-            TypeInstanceShapeError::ManagedObjectTooLarge { .. }
+            TypeInstanceShapeError::SizeOverflow
         ))
     ));
 }

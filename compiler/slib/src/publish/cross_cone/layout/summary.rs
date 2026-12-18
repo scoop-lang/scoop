@@ -4,7 +4,7 @@ use super::*;
 impl CrossConeArtifactSummary {
     pub(crate) fn from_layout(
         manifest: &crate::BootstrapManifest,
-        target: ValidatedLirTargetSelection,
+        target: impl Into<scoop_lir::CompilationTarget>,
         test_directory: Option<crate::TestDirectory>,
     ) -> Self {
         let semantic = manifest.semantic_fingerprints();

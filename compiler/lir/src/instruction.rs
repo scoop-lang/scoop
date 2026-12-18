@@ -1,7 +1,28 @@
 use super::*;
 
+mod arrays;
+pub use arrays::*;
 mod list;
 pub use list::{InstructionList, InstructionRecord};
+
+/// A raw access always carries its byte type and natural alignment. Linear
+/// accesses also carry the ordered fields to transfer to/from Wasm values.
+#[derive(Clone, Debug)]
+pub enum RawPointee {
+    Native(ByteValue),
+    Linear {
+        bytes: ByteValue,
+        fields: Box<[wasm::LinearField]>,
+    },
+}
+
+impl RawPointee {
+    pub fn bytes(&self) -> &ByteValue {
+        match self {
+            Self::Native(bytes) | Self::Linear { bytes, .. } => bytes,
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct BasicBlock {
@@ -60,6 +81,7 @@ pub enum Value {
 
 #[derive(Debug)]
 pub enum Instruction {
+    Wasm(crate::wasm::Operation),
     /// Bind a single-definition register result to its source-level value.
     CopyValue {
         out: TempId,
@@ -67,7 +89,7 @@ pub enum Instruction {
     },
     /// Native atomic counter update; no managed allocation or safepoint.
     ProfileCounter(scoop_profile::Observation),
-    /// Read the active task context from the current thread's native root slot.
+    /// Read the active task context from this execution's traced slot.
     TaskContextLoad {
         out: TempId,
     },
@@ -377,13 +399,13 @@ pub enum Instruction {
     RawLoad {
         out: TempId,
         pointer: Value,
-        pointee: AbiValue,
+        pointee: RawPointee,
     },
     /// Write a payload whose complete storage contract is nonzero.
     RawStore {
         pointer: Value,
         value: Value,
-        pointee: AbiValue,
+        pointee: RawPointee,
     },
     /// Pointer displacement by `element_offset * element_size`.  The offset
     /// remains either a source pointer index or the compiler-owned
@@ -436,37 +458,17 @@ pub enum Instruction {
     Throw {
         exception: Value,
     },
-    /// Array operations. Every instruction names the complete concrete array
-    /// metadata it consumes; no downstream pass recovers it from operand or
-    /// result layouts.
-    /// Allocate an array object and store the elements in order.
-    /// Allocate zeroed storage using a Long count dominated by MIR's nonnegative
-    /// guard. The allocation instruction converts it to the internal u64 count.
-    ArrayAllocDynamic {
+    /// All array allocations own a native collecting site. Accesses never do.
+    ArrayAllocate {
         out: TempId,
-        count: Value,
         array_type: ArrayTypeId,
-        overflow_message: GlobalId,
+        allocation: ArrayAllocation<ArrayTypeId, GlobalId>,
         safepoint: SafepointSiteRef,
         live: StatepointLiveSet,
     },
-    ArrayAlloc {
-        out: TempId,
-        elements: Vec<Value>,
+    ArrayAccess {
         array_type: ArrayTypeId,
-        safepoint: SafepointSiteRef,
-        live: StatepointLiveSet,
-    },
-    /// Allocate one fresh array and fill it from already evaluated element
-    /// values and source arrays. Source arrays are copied in order.
-    ArrayAssembly {
-        out: TempId,
-        parts: Vec<ArrayAssemblyPart>,
-        /// A callable-owned C string for checked allocation-size overflow.
-        overflow_message: GlobalId,
-        array_type: ArrayTypeId,
-        safepoint: SafepointSiteRef,
-        live: StatepointLiveSet,
+        access: ArrayAccess<ArrayField>,
     },
     /// One fresh String, with its inputs rooted across allocation and copied in order.
     StringConcat {
@@ -492,39 +494,6 @@ pub enum Instruction {
         target: Value,
         start: Value,
         array_type: ArrayTypeId,
-    },
-    /// `array.size` (canonical source `Long`, represented by `I64`).
-    ArrayLen {
-        out: TempId,
-        operand: Value,
-        array_type: ArrayTypeId,
-    },
-    /// Element read after MIR's language-level bounds check.
-    ArrayGet {
-        out: TempId,
-        array: Value,
-        index: Value,
-        array_type: ArrayTypeId,
-    },
-    /// Element write after MIR's language-level bounds check.
-    ArraySet {
-        array: Value,
-        index: Value,
-        /// Logical field index for a partial store into an initialized struct.
-        field: Option<u32>,
-        value: Value,
-        array_type: ArrayTypeId,
-    },
-    /// `Array(m)` / `MutableArray(a)` conversion with fresh reference identity.
-    ArrayClone {
-        out: TempId,
-        operand: Value,
-        /// Exact source array application, checked before reading its payload.
-        source_type: ArrayTypeId,
-        /// Target array application (`Array<T>` or `MutableArray<T>`).
-        array_type: ArrayTypeId,
-        safepoint: SafepointSiteRef,
-        live: StatepointLiveSet,
     },
     /// Enum operations. The representation (niche pointer or tagged
     /// union) is fixed by `EnumDef::repr`, so codegen translates these
@@ -626,12 +595,9 @@ impl Instruction {
                 | CallSite::ReleaseNativeLeaf(_) => None,
             },
             Self::ManagedPoll { site } => Some((SafepointSiteRole::ManagedPoll, site.safepoint)),
-            Self::ArrayAllocDynamic { safepoint, .. }
-            | Self::ArrayAlloc { safepoint, .. }
-            | Self::ArrayAssembly { safepoint, .. }
+            Self::ArrayAllocate { safepoint, .. }
             | Self::StringConcat { safepoint, .. }
             | Self::StringCopy { safepoint, .. }
-            | Self::ArrayClone { safepoint, .. }
             | Self::BoxValue { safepoint, .. } => {
                 Some((SafepointSiteRole::ManagedCall, *safepoint))
             }
@@ -715,8 +681,36 @@ pub enum IntegerShiftOperation {
     LogicalRight,
 }
 
+/// Cases are raw bit patterns in the discriminant's domain, independent
+/// of the host or the wider carrier used by a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwitchDomain {
+    Integer(IntegerKind),
+    EnumTag,
+}
+
+impl SwitchDomain {
+    pub const fn width(self) -> IntegerWidth {
+        match self {
+            Self::Integer(kind) => kind.width(),
+            Self::EnumTag => IntegerWidth::W64,
+        }
+    }
+
+    pub const fn raw_bits(self, value: u64) -> u64 {
+        value & (u64::MAX >> (64 - self.width().bits()))
+    }
+}
+
 #[derive(Debug)]
 pub enum Terminator {
+    /// The block's instructions run inside a Wasm try_table. On the
+    /// exceptional edge the tag payload initializes the indicated slot.
+    WasmTry {
+        normal: BlockId,
+        unwind: BlockId,
+        exception: LocalId,
+    },
     /// A throwing call ends the block and transfers to exactly one of its
     /// normal and unwind successors. Its result exists on the normal edge.
     Invoke {
@@ -733,6 +727,7 @@ pub enum Terminator {
         else_block: BlockId,
     },
     Switch {
+        domain: SwitchDomain,
         value: Value,
         weights: Option<Box<scoop_profile::SwitchEdges<u32>>>,
         cases: Vec<(u64, BlockId)>,
@@ -761,22 +756,46 @@ impl Terminator {
     }
 
     pub fn successors(&self) -> impl Iterator<Item = BlockId> {
+        self.successor_edges().map(|(block, _)| block)
+    }
+
+    /// Each edge may define a value on arrival. Keep the two entries distinct
+    /// even when normal and exceptional control flow have the same successor.
+    pub fn successor_edges(&self) -> impl Iterator<Item = (BlockId, Option<dataflow::ValueSlot>)> {
+        let plain = |block| Some((block, None));
         let (fixed, cases): (_, &[(u64, BlockId)]) = match self {
-            Self::Br(target) => ([Some(*target), None], &[]),
+            Self::WasmTry {
+                normal,
+                unwind,
+                exception,
+            } => (
+                [
+                    plain(*normal),
+                    Some((*unwind, Some(dataflow::ValueSlot::Local(*exception)))),
+                ],
+                &[],
+            ),
+            Self::Br(target) => ([plain(*target), None], &[]),
             Self::CondBr {
                 then_block,
                 else_block,
                 ..
-            } => ([Some(*then_block), Some(*else_block)], &[]),
+            } => ([plain(*then_block), plain(*else_block)], &[]),
             Self::Switch {
                 cases, otherwise, ..
-            } => ([Some(*otherwise), None], cases),
-            Self::Invoke { site } => ([Some(site.normal()), Some(site.unwind())], &[]),
+            } => ([plain(*otherwise), None], cases),
+            Self::Invoke { site } => (
+                [
+                    Some((site.normal(), dataflow::call_def(site.result()))),
+                    plain(site.unwind()),
+                ],
+                &[],
+            ),
             Self::Return { .. } | Self::Resume { .. } | Self::Unreachable => ([None, None], &[]),
         };
         cases
             .iter()
-            .map(|(_, target)| *target)
+            .map(|(_, target)| (*target, None))
             .chain(fixed.into_iter().flatten())
     }
 }

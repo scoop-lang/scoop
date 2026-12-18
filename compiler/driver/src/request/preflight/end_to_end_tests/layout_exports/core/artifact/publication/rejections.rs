@@ -14,7 +14,7 @@ pub(super) fn check(
             current,
             &direct,
             providers,
-            artifact.target_selection(),
+            artifact.target_selection().native().unwrap(),
         );
         result.unwrap_err()
     };

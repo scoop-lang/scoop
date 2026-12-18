@@ -8,7 +8,7 @@ impl FieldStorageV1 {
         offset: u64,
         container: StorageGeometryV1,
     ) -> Result<Self, StorageReplayError> {
-        if value.target() != container.target() {
+        if value.target().data_layout() != container.data_layout() {
             return Err(StorageReplayError::TargetMismatch);
         }
         let alignment = value.storage().alignment();

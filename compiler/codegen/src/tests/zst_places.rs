@@ -48,17 +48,19 @@ fn places_module(address_logical: bool) -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("zstPlaces"),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body("zstPlaces"),
+            signature: plain_scoop_signature(vec![LirType::Aggregate(Vec::new())], LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(vec![LirType::Aggregate(Vec::new())], LirType::Void),
-        call_targets: CallTargets::default(),
-        safepoints: scoop_lir::SafepointIdentities::default(),
         locals,
         temps,
         blocks,
         entry,
     }];
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     module
 }
 

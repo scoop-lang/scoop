@@ -17,6 +17,7 @@ pub(super) fn check(
         input
             .lir
             .module()
+            .target
             .meta
             .type_descriptors
             .iter()

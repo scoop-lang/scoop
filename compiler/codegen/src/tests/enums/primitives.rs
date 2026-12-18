@@ -64,8 +64,8 @@ fn append_variant_projection_function(
         },
     };
     let signature = scoop_signature(
-        &module.structs,
-        &module.enums,
+        &module.target.structs,
+        &module.target.enums,
         vec![operand_ty],
         result_ty.clone(),
     );
@@ -89,11 +89,13 @@ fn append_variant_projection_function(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(symbol),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body(symbol),
+            signature,
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,
@@ -110,8 +112,8 @@ fn append_variant_test_function(
     result_ty: LirType,
 ) -> usize {
     let signature = scoop_signature(
-        &module.structs,
-        &module.enums,
+        &module.target.structs,
+        &module.target.enums,
         vec![operand_ty],
         LirType::I1,
     );
@@ -137,11 +139,13 @@ fn append_variant_test_function(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(symbol),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body(symbol),
+            signature,
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,
@@ -153,9 +157,14 @@ fn append_variant_test_function(
 #[test]
 fn variant_primitives_emit_tagged_test_and_dominated_payload_projection() {
     let mut module = enum_module();
-    let shape = module.enums.iter().next().expect("tagged enum").0;
-    let variant = module.enums.variant_ref(shape, 2).expect("Rect variant");
+    let shape = module.target.enums.iter().next().expect("tagged enum").0;
+    let variant = module
+        .target
+        .enums
+        .variant_ref(shape, 2)
+        .expect("Rect variant");
     let field = module
+        .target
         .enums
         .variant_field_ref(variant, 1)
         .expect("Rect managed field");
@@ -201,16 +210,19 @@ fn variant_primitives_emit_managed_raw_and_code_niche_provenance() {
             RefScan::None
         };
         let mut module = enum_module_with(kind, scan, LirType::I64);
-        let option = module.enums.iter().nth(1).expect("niche enum").0;
+        let option = module.target.enums.iter().nth(1).expect("niche enum").0;
         let payload = module
+            .target
             .enums
             .variant_ref(option, 1)
             .expect("niche payload variant");
         let unit = module
+            .target
             .enums
             .variant_ref(option, 0)
             .expect("niche unit variant");
         let field = module
+            .target
             .enums
             .variant_field_ref(payload, 0)
             .expect("niche carrier field");

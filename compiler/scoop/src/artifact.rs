@@ -7,8 +7,8 @@ mod error;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use scoop_identity::{ArtifactCapabilityProfileId, ConeCoordinate, ConeIdentity};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_identity::{ConeCoordinate, ConeIdentity};
+use scoop_lir::CompilationTarget;
 use scoop_slib::{ArtifactFingerprint, ConeKind, ConeSourceForm, DependencyRecord};
 
 pub(crate) use completion::complete_prebuilt_candidates;
@@ -65,7 +65,7 @@ impl PlannedArtifactEdge {
 #[derive(Clone, Debug)]
 pub struct ArtifactClosurePlan {
     root: ConeIdentity,
-    target: ValidatedLirTargetSelection,
+    target: CompilationTarget,
     dependency_first: Vec<ConeIdentity>,
     nodes: BTreeMap<ConeIdentity, PlannedArtifactNode>,
     direct: BTreeMap<ConeIdentity, Vec<PlannedArtifactEdge>>,
@@ -74,7 +74,7 @@ pub struct ArtifactClosurePlan {
 impl ArtifactClosurePlan {
     pub(crate) fn new(
         root: ConeIdentity,
-        target: ValidatedLirTargetSelection,
+        target: CompilationTarget,
         dependency_first: Vec<ConeIdentity>,
         nodes: BTreeMap<ConeIdentity, PlannedArtifactNode>,
         edges: impl IntoIterator<Item = PlannedArtifactEdge>,
@@ -103,7 +103,7 @@ impl ArtifactClosurePlan {
         self.root
     }
 
-    pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub const fn target_selection(&self) -> CompilationTarget {
         self.target
     }
 
@@ -244,7 +244,7 @@ impl ArtifactClosurePlan {
                 actual: actual.target_selection(),
             });
         }
-        let expected_profile = ArtifactCapabilityProfileId::cross_cone_generic();
+        let expected_profile = scoop_slib::ArtifactCapabilityProfile::for_target(self.target).id();
         if actual.profile() != &expected_profile {
             return Err(ArtifactClosureValidationError::ProfileMismatch {
                 identity,

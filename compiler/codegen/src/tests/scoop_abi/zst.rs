@@ -25,7 +25,7 @@ fn mixed_abi_module() -> Module {
     );
     for index in [0, 2] {
         let function = &mut module.functions[index];
-        function.signature = signature.clone();
+        function.execution.signature = signature.clone();
         function.blocks[function.entry].terminator = Terminator::Return {
             value: Some(Value::Param(3)),
         };
@@ -35,7 +35,12 @@ fn mixed_abi_module() -> Module {
         let local = function
             .locals
             .alloc(test_local("elided_argument", zst.clone()));
-        for (_, call_signature) in function.call_targets.indirect_result_signatures.iter_mut() {
+        for (_, call_signature) in function
+            .execution
+            .call_targets
+            .indirect_result_signatures
+            .iter_mut()
+        {
             *call_signature = IndirectResultCallSignature::sret(
                 signature.arguments().to_vec(),
                 aggregate_value(),

@@ -36,7 +36,7 @@ fn natural_loop_depth_merges_latches_and_accounts_for_unwind_nodes() {
         entry: ids[0],
         blocks,
         locals: Arena::new(),
-        loop_header_polls: Vec::new(),
+        loop_headers: Vec::new(),
     };
     let nesting = ControlFlow::new(&body).loop_nesting();
     assert_eq!(

@@ -14,7 +14,7 @@ fn no_gc_effect_is_preserved_in_mir() {
         .gc_effect,
         mir::GcEffect::NoGc
     );
-    assert!(mir::dump(&module).contains("-> Unit <no-gc>"));
+    assert!(mir::dump(&module, scoop_identity::SourcePlatform::Native).contains("-> Unit <no-gc>"));
 }
 
 #[test]

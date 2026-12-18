@@ -32,7 +32,3 @@ public fun <R> String.withCString(block: (Ptr<Int8>) -> R): R {
             }
         )
 }
-
-@GCLeaf
-@Extern(name = "strlen")
-internal fun coreCStringLength(pointer: Ptr<Int8>): ULong

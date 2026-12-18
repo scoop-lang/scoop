@@ -12,9 +12,9 @@ impl StrongTypeDescriptorSemanticPlanSetV2 {
     pub fn from_module(
         module: &Module,
     ) -> Result<Self, StrongTypeDescriptorSemanticPlanBuildError> {
-        let scans = InlineScans::new(&module.meta.layouts, &module.meta.arrays);
+        let scans = InlineScans::new(&module.target.meta.layouts, &module.target.meta.arrays);
         let mut canonical = BTreeMap::new();
-        for (_, descriptor) in module.meta.type_descriptors.iter() {
+        for (_, descriptor) in module.target.meta.type_descriptors.iter() {
             let plan = build_descriptor_v2(module, descriptor, &scans)?;
             if canonical.insert(plan.exact_type, plan).is_some() {
                 return Err(
@@ -26,7 +26,7 @@ impl StrongTypeDescriptorSemanticPlanSetV2 {
         }
         Ok(Self {
             producer: module.cone,
-            target: module.meta.target_profile.wire_id(),
+            target: module.target.meta.target_profile.wire_id(),
             descriptors: canonical.into_values().collect(),
         })
     }
@@ -43,7 +43,7 @@ fn build_descriptor_v2(
     }
     if !descriptor
         .instance_layout
-        .is_managed_instance_of(exact_type, module.meta.target_profile)
+        .is_managed_instance_of(exact_type, module.target.meta.target_profile)
     {
         return Err(StrongTypeDescriptorSemanticPlanBuildError::InstanceLayoutMismatch(exact_type));
     }
@@ -128,22 +128,22 @@ fn descriptor_ref(
     Ok(match reference {
         TypeDescriptorRef::Local(id) => {
             let index = id.into_raw().into_u32();
-            if index as usize >= module.meta.type_descriptors.len() {
+            if index as usize >= module.target.meta.type_descriptors.len() {
                 return Err(
                     StrongTypeDescriptorSemanticPlanBuildError::MissingLocalDescriptor(index),
                 );
             }
-            let descriptor = &module.meta.type_descriptors[id];
+            let descriptor = &module.target.meta.type_descriptors[id];
             StrongTypeDescriptorRefV2::Local(descriptor.identity.exact_type())
         }
         TypeDescriptorRef::External(id) => {
             let index = id.into_raw().into_u32();
-            if index as usize >= module.meta.external_type_descriptors.len() {
+            if index as usize >= module.target.meta.external_type_descriptors.len() {
                 return Err(
                     StrongTypeDescriptorSemanticPlanBuildError::MissingExternalDescriptor(index),
                 );
             }
-            let descriptor = module.meta.external_type_descriptors[id];
+            let descriptor = module.target.meta.external_type_descriptors[id];
             StrongTypeDescriptorRefV2::DependencyExternal {
                 provider: descriptor.provider(),
                 exact: descriptor.target(),
@@ -168,14 +168,14 @@ fn slots(
                             index: id.into_u32(),
                         },
                     )?;
-                    StrongTypeDispatchCallableRefV2::Local(function.callable_body.id())
+                    StrongTypeDispatchCallableRefV2::Local(function.execution.callable_body.id())
                 }
                 CallableRef::Runtime(function) => {
                     StrongTypeDispatchCallableRefV2::Runtime(function)
                 }
                 CallableRef::External(id) => {
                     let index = id.into_raw().into_u32();
-                    if index as usize >= module.meta.external_callables.len() {
+                    if index as usize >= module.target.meta.external_callables.len() {
                         return Err(
                             StrongTypeDescriptorSemanticPlanBuildError::MissingExternalCallable {
                                 exact_type,
@@ -183,7 +183,7 @@ fn slots(
                             },
                         );
                     }
-                    let callable = &module.meta.external_callables[id];
+                    let callable = &module.target.meta.external_callables[id];
                     StrongTypeDispatchCallableRefV2::DependencyExternal {
                         provider: callable.provider(),
                         body: callable.body(),

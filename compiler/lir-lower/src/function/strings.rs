@@ -1,6 +1,17 @@
 use super::*;
 
-impl FunctionLowerer<'_> {
+pub(super) struct ByteWrite<A> {
+    pub profile: lir::CopySizeProfile,
+    pub source: lir::ByteCopySource<A>,
+    pub target: lir::Value,
+    pub start: lir::Value,
+    pub array_type: A,
+}
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     pub(super) fn lower_string_copy(
         &mut self,
         operation: &mir::StringCopyOperation<mir::Expr>,
@@ -40,7 +51,7 @@ impl FunctionLowerer<'_> {
                 };
                 Source::Bytes {
                     array: self.lower_expr(array)?,
-                    array_type: self.array_type_id(class),
+                    array_type: self.array_id(class),
                 }
             }
             Copy::ToBytes(string) => Source::String(self.lower_expr(string)?),
@@ -58,8 +69,7 @@ impl FunctionLowerer<'_> {
                 let array_type = self.byte_copy_array_type(target);
                 let target = self.lower_expr(target)?;
                 let start = self.lower_expr(start)?;
-                self.emit_copy_count(&profile);
-                self.push(lir::Instruction::ByteCopy {
+                self.emit_byte_copy(ByteWrite {
                     profile,
                     source,
                     target,
@@ -83,8 +93,7 @@ impl FunctionLowerer<'_> {
                     array_type: source_type,
                     length,
                 };
-                self.emit_copy_count(&profile);
-                self.push(lir::Instruction::ByteCopy {
+                self.emit_byte_copy(ByteWrite {
                     profile,
                     source,
                     target,
@@ -108,8 +117,7 @@ impl FunctionLowerer<'_> {
                 let target = self.lower_expr(target)?;
                 let start = self.lower_expr(target_offset)?;
                 let length = self.lower_expr(length)?;
-                self.emit_copy_count(&profile);
-                self.push(lir::Instruction::ByteCopy {
+                self.emit_byte_copy(ByteWrite {
                     profile,
                     source: lir::ByteCopySource::Range {
                         array,
@@ -135,8 +143,7 @@ impl FunctionLowerer<'_> {
                 let array_type = self.byte_copy_array_type(target);
                 let target = self.lower_expr(target)?;
                 let start = self.lower_expr(start)?;
-                self.emit_copy_count(&profile);
-                self.push(lir::Instruction::ByteCopy {
+                self.emit_byte_copy(ByteWrite {
                     profile,
                     source: lir::ByteCopySource::Raw { pointer, length },
                     target,
@@ -146,44 +153,16 @@ impl FunctionLowerer<'_> {
                 return Ok(self.unit_value());
             }
         };
-        let target = match result {
-            mir::Type::String => {
-                lir::StringCopyTarget::String(self.type_descriptors.for_type(result))
-            }
-            mir::Type::Class(class) => lir::StringCopyTarget::Bytes(self.array_type_id(*class)),
-            _ => unreachable!("String byte copies produce a String or exact byte array"),
-        };
-        let out = self.new_temp(lir::MANAGED_PTR);
-        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
-        let overflow_message = self.trap_message("String copy size overflow");
-        self.push(lir::Instruction::StringCopy {
-            out,
-            source,
-            target,
-            overflow_message,
-            safepoint,
-            live: lir::StatepointLiveSet::default(),
-        });
+        let ty = self.value_type(result);
+        let out = self.new_temp(ty);
+        self.emit_string_copy(out, source, result);
         Ok(lir::Value::Temp(out))
     }
-
-    fn emit_copy_count(&mut self, profile: &lir::CopySizeProfile) {
-        if let lir::CopySizeProfile::Record(site) = profile {
-            self.push(lir::Instruction::ProfileCounter(
-                scoop_profile::Observation {
-                    step: std::num::NonZeroU32::MIN,
-                    counter: (**site).clone(),
-                    relation: None,
-                },
-            ));
-        }
-    }
-
-    fn byte_copy_array_type(&self, array: &mir::Expr) -> lir::ArrayTypeId {
+    fn byte_copy_array_type(&self, array: &mir::Expr) -> <Self as Arrays>::ArrayId {
         let mir::Type::Class(class) = array.ty else {
             unreachable!("byte copies consume an exact byte array");
         };
-        self.array_type_id(class)
+        self.array_id(class)
     }
 
     pub(super) fn lower_string_byte(
@@ -233,17 +212,22 @@ impl FunctionLowerer<'_> {
                 })
             })
             .collect::<StorageResult<Vec<_>>>()?;
-        let out = self.new_temp(lir::MANAGED_PTR);
-        let safepoint = self.new_safepoint(lir::SafepointSiteRole::ManagedCall);
-        let overflow_message = self.trap_message("String size overflow");
-        self.push(lir::Instruction::StringConcat {
-            out,
-            parts,
-            overflow_message,
-            descriptor: self.type_descriptors.for_type(&mir::Type::String),
-            safepoint,
-            live: lir::StatepointLiveSet::default(),
-        });
+        let ty = self.value_type(&mir::Type::String);
+        let out = self.new_temp(ty);
+        self.emit_string_concat(out, parts);
         Ok(lir::Value::Temp(out))
+    }
+}
+impl FunctionLowerer<'_> {
+    pub(super) fn emit_copy_count(&mut self, profile: &lir::CopySizeProfile) {
+        if let lir::CopySizeProfile::Record(site) = profile {
+            self.push(lir::Instruction::ProfileCounter(
+                scoop_profile::Observation {
+                    step: std::num::NonZeroU32::MIN,
+                    counter: (**site).clone(),
+                    relation: None,
+                },
+            ));
+        }
     }
 }

@@ -42,9 +42,9 @@ fn windows_debug_functions_retain_source_declarations_in_codeview() {
             );
             function.blocks[function.entry].terminator_origin = function.debug_origin.clone();
             let mut module = values_module();
-            module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
-            module.output = scoop_lir::LirOutput::Library;
-            module.globals = Arena::new();
+            module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+            module.target.output = scoop_lir::LirOutput::Library;
+            module.target.globals = Arena::new();
             module.functions = vec![function];
             let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
             let profile = ValidatedBackendProfile::for_selection(

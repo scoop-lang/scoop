@@ -1,3 +1,76 @@
+/// All target-specific decisions used by the build and artifact boundaries.
+/// A native selection includes an LLVM machine contract. A Wasm selection
+/// carries the engine feature and linear address contract instead.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum CompilationTarget {
+    Native(ValidatedLirTargetSelection),
+    WasmGc(crate::wasm::GcTarget),
+}
+
+impl CompilationTarget {
+    pub const fn source_target(self) -> scoop_identity::SourceTarget {
+        use scoop_identity::{SourcePlatform, SourceTarget};
+        let (platform, layout) = match self {
+            Self::Native(native) => (SourcePlatform::Native, native.target().data_layout()),
+            Self::WasmGc(gc) => (SourcePlatform::WasmGc, gc.layout),
+        };
+        SourceTarget {
+            platform,
+            maximum_address: layout.maximum_byte_extent(),
+        }
+    }
+
+    pub fn fingerprints(
+        self,
+    ) -> Result<
+        (
+            crate::TargetProfileFingerprint,
+            crate::BackendProfileFingerprint,
+        ),
+        scoop_wire::HashError,
+    > {
+        Ok(match self {
+            Self::Native(t) => (t.target().fingerprint()?, t.backend().fingerprint()?),
+            Self::WasmGc(t) => (
+                crate::TargetProfileFingerprint::from_wasm(t)?,
+                crate::BackendProfileFingerprint::from_wasm()?,
+            ),
+        })
+    }
+
+    pub const fn native(self) -> Option<ValidatedLirTargetSelection> {
+        if let Self::Native(target) = self {
+            Some(target)
+        } else {
+            None
+        }
+    }
+    pub const fn id(self) -> scoop_identity::TargetProfileId {
+        match self {
+            Self::Native(t) => t.target().id(),
+            Self::WasmGc(t) => t.id,
+        }
+    }
+    pub const fn canonical_triple(self) -> &'static str {
+        match self {
+            Self::Native(t) => t.target().contract().canonical_triple(),
+            Self::WasmGc(t) => t.canonical,
+        }
+    }
+}
+
+impl From<ValidatedLirTargetSelection> for CompilationTarget {
+    fn from(selection: ValidatedLirTargetSelection) -> Self {
+        Self::Native(selection)
+    }
+}
+
+impl From<crate::wasm::GcTarget> for CompilationTarget {
+    fn from(target: crate::wasm::GcTarget) -> Self {
+        Self::WasmGc(target)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ValidatedLirTargetSelection {
     target: crate::LirTargetProfile,

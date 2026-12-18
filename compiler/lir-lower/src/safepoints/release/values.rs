@@ -16,13 +16,17 @@ impl<'a> MachineValues<'a> {
     pub(super) fn gc_free(&mut self, ty: &lir::LirType) -> bool {
         use lir::LirType as T;
         match ty {
-            T::Ptr(lir::PointerKind::Managed) | T::Interface | T::ExceptionRecord => false,
+            T::EngineRef(_)
+            | T::WasmRecord(_)
+            | T::Ptr(lir::PointerKind::Managed)
+            | T::Interface
+            | T::ExceptionRecord => false,
             T::Aggregate(elements) => elements.iter().all(|ty| self.gc_free(ty)),
             T::Struct(id) => {
                 if let Some(value) = self.structs.get(id) {
                     return *value;
                 }
-                let value = match &self.module.structs[*id].representation {
+                let value = match &self.module.target.structs[*id].representation {
                     lir::StructRepresentation::Scoop { fields, .. } => {
                         fields.iter().all(|field| self.gc_free(&field.ty))
                     }
@@ -32,7 +36,7 @@ impl<'a> MachineValues<'a> {
                 self.structs.insert(*id, value);
                 value
             }
-            T::Enum(id) => self.module.enums[*id].scan == lir::RefScan::None,
+            T::Enum(id) => self.module.target.enums[*id].scan == lir::RefScan::None,
             T::Void
             | T::I1
             | T::I8

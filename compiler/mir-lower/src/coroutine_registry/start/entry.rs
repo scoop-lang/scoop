@@ -143,7 +143,7 @@ pub(super) fn create_entry(
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     })
 }

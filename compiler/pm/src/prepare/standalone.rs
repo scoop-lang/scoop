@@ -23,9 +23,9 @@ pub(super) fn prepare(
     cache: &PackageCache,
     progress: Option<Progress>,
 ) -> PmResult<(PreparedWorkspaceV1, record::Inputs)> {
-    let target = scoop_toolchain::select_target(&request.target)
+    let target = scoop_toolchain::select_compilation_target(&request.target)
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
-    let triple = target.target().contract().canonical_triple();
+    let triple = target.canonical_triple();
     let (workspace, lock, config) = match &mut root {
         Root::Script { source, .. } => {
             let file = path(source)?;

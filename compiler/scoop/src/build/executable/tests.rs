@@ -52,7 +52,7 @@ fn long_final_result_records_publish_reuse_and_replace() {
     for result_key in [[1; 32], [2; 32]] {
         let executable = Executable {
             path: output.clone(),
-            runtime_index: parent.join("runtime-index.json"),
+            runtime_index: Some(parent.join("runtime-index.json")),
             debug_file: Some(scoop_linker::DebugFile {
                 kind: scoop_toolchain::DebugFileKind::Elf,
                 path: debug.clone(),

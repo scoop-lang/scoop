@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 use scoop_hir::concrete::{self as hir, ExprKind, TypeKind};
 use scoop_mir::{ParamFreeMirObjectValueV1, SelectedExternalMirCallable};
 
-use super::{CrossConeMirSelectionProjectionError as Error, ValidatedCrossConeSemanticClosure};
+use super::{CrossConeMirSelectionProjectionError as Error, MirImports};
 
-impl ValidatedCrossConeSemanticClosure {
+impl MirImports<'_> {
     pub(super) fn project_dependency_singletons(
         &self,
         module: &hir::Module,
@@ -37,7 +37,7 @@ impl ValidatedCrossConeSemanticClosure {
                 let dependency = self
                     .provider(provider)
                     .ok_or(Error::MissingProvider { provider })?;
-                let exports = dependency.production().layout().mir_type_bridge().exports();
+                let exports = dependency.bridge.exports();
                 let object = exports
                     .objects()
                     .get(value)

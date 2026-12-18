@@ -21,17 +21,30 @@ use inventory::validate_inventory;
 pub use inventory::{ArtifactProfileInventoryError, ArtifactProfileView};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct ArtifactCapabilityProfile;
+pub enum ArtifactCapabilityProfile {
+    Native,
+    WasmGc,
+}
 
 impl ArtifactCapabilityProfile {
-    pub const CROSS_CONE_GENERIC: Self = Self;
+    pub fn for_target(target: scoop_lir::CompilationTarget) -> Self {
+        match target {
+            scoop_lir::CompilationTarget::Native(_) => Self::Native,
+            scoop_lir::CompilationTarget::WasmGc(_) => Self::WasmGc,
+        }
+    }
 
     pub fn id(self) -> ArtifactCapabilityProfileId {
-        ArtifactCapabilityProfileId::cross_cone_generic()
+        match self {
+            Self::Native => ArtifactCapabilityProfileId::cross_cone_generic(),
+            Self::WasmGc => ArtifactCapabilityProfileId::wasm_gc(),
+        }
     }
 
     pub fn from_id(id: &ArtifactCapabilityProfileId) -> Option<Self> {
-        (id == &ArtifactCapabilityProfileId::cross_cone_generic()).then_some(Self)
+        [Self::Native, Self::WasmGc]
+            .into_iter()
+            .find(|profile| &profile.id() == id)
     }
 
     pub fn descriptor(self) -> ArtifactCapabilityProfileDescriptor {
@@ -50,14 +63,17 @@ impl ArtifactCapabilityProfile {
                 mir_cross_cone_type_bridge_capability(),
                 mir_identity_foundation_capability(),
             ],
-            required_lir: vec![
-                lir_cross_cone_param_free_bridge_capability(),
-                lir_identity_foundation_capability(),
-                lir_link_identity_closure_capability(),
-                lir_cross_cone_layout_abi_capability(),
-                lir_cone_production_capability(),
-                lir_link_support_capability(),
-            ],
+            required_lir: match self {
+                Self::WasmGc => vec![lir_wasm_gc_capability()],
+                Self::Native => vec![
+                    lir_cross_cone_param_free_bridge_capability(),
+                    lir_identity_foundation_capability(),
+                    lir_link_identity_closure_capability(),
+                    lir_cross_cone_layout_abi_capability(),
+                    lir_cone_production_capability(),
+                    lir_link_support_capability(),
+                ],
+            },
         };
         descriptor.required_hir.sort_unstable();
         descriptor.required_mir.sort_unstable();

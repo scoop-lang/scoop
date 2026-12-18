@@ -6,7 +6,11 @@ use std::{num::NonZeroU64, sync::Arc};
 
 use crate::{CheckedRefScanV1, LirTargetProfile, RefScan, TypeInstanceShapeError};
 
+mod typed;
+pub use typed::*;
+
 mod geometry;
+mod native;
 pub use geometry::*;
 
 mod struct_geometry;
@@ -58,14 +62,18 @@ pub struct NonZeroValueStorageV1 {
 }
 
 impl NonZeroValueStorageV1 {
-    fn new(size: u64, alignment: u64, scan: RefScan) -> Result<Self, TypeInstanceShapeError> {
+    fn new(
+        target: LirTargetProfile,
+        size: u64,
+        alignment: u64,
+        scan: CheckedRefScanV1,
+    ) -> Result<Self, TypeInstanceShapeError> {
         let size = NonZeroU64::new(size).ok_or(TypeInstanceShapeError::ZeroInlineSize)?;
         let alignment = NonZeroPow2::new(alignment)?;
         if size.get() % alignment.get() != 0 {
             return Err(TypeInstanceShapeError::UnalignedInlineSize);
         }
-        let scan = CheckedRefScanV1::from_canonical(scan).map_err(TypeInstanceShapeError::Scan)?;
-        scan.validate_extent(size.get(), alignment.get())
+        scan.validate_extent(target, size.get(), alignment.get())
             .map_err(TypeInstanceShapeError::Scan)?;
         Ok(Self {
             size,
@@ -112,12 +120,23 @@ impl ValueStorageLayoutV1 {
     }
 
     pub fn inline(
+        target: LirTargetProfile,
         size: u64,
         alignment: u64,
         scan: RefScan,
     ) -> Result<Self, TypeInstanceShapeError> {
+        let scan = CheckedRefScanV1::from_canonical(scan).map_err(TypeInstanceShapeError::Scan)?;
+        Self::inline_checked(target, size, alignment, scan)
+    }
+
+    pub fn inline_checked(
+        target: LirTargetProfile,
+        size: u64,
+        alignment: u64,
+        scan: CheckedRefScanV1,
+    ) -> Result<Self, TypeInstanceShapeError> {
         Ok(Self(StorageBody::Inline(Arc::new(
-            NonZeroValueStorageV1::new(size, alignment, scan)?,
+            NonZeroValueStorageV1::new(target, size, alignment, scan)?,
         ))))
     }
 
@@ -129,12 +148,8 @@ impl ValueStorageLayoutV1 {
                 maximum,
             });
         }
-        let maximum = target.contract().maximum_managed_object_size();
-        if self.byte_size() > maximum {
-            return Err(TypeInstanceShapeError::ManagedObjectTooLarge {
-                actual: self.byte_size(),
-                maximum,
-            });
+        if self.byte_size() > target.data_layout().maximum_byte_extent() {
+            return Err(TypeInstanceShapeError::SizeOverflow);
         }
         Ok(())
     }
@@ -197,11 +212,12 @@ impl ArrayElementStorageV1 {
     }
 
     pub fn inline(
+        target: LirTargetProfile,
         size: u64,
         alignment: u64,
         scan: RefScan,
     ) -> Result<Self, TypeInstanceShapeError> {
-        ValueStorageLayoutV1::inline(size, alignment, scan).map(|value| Self(value.0))
+        ValueStorageLayoutV1::inline(target, size, alignment, scan).map(|value| Self(value.0))
     }
 
     pub fn from_value(value: &ValueStorageLayoutV1) -> Self {

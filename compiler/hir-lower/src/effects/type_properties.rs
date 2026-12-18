@@ -40,7 +40,15 @@ impl Lowerer {
         &self,
         ty: hir::TypeId,
     ) -> Option<HashSet<hir::TypeParamId>> {
-        self.gc_free_requirements_inner(ty, None, &mut HashSet::new())
+        self.gc_free_requirements_inner(ty, None, &mut HashSet::new(), false)
+            .ok()
+    }
+
+    pub(super) fn gc_free_layout(
+        &self,
+        ty: hir::TypeId,
+    ) -> Result<HashSet<hir::TypeParamId>, String> {
+        self.gc_free_requirements_inner(ty, None, &mut HashSet::new(), true)
     }
 
     fn gc_free_requirements_inner(
@@ -48,51 +56,65 @@ impl Lowerer {
         ty: hir::TypeId,
         environment: Option<&TypeEnvironment<'_>>,
         visiting: &mut HashSet<hir::TypeId>,
-    ) -> Option<HashSet<hir::TypeParamId>> {
+        describe: bool,
+    ) -> Result<HashSet<hir::TypeParamId>, String> {
+        let cause = || {
+            if describe {
+                self.type_name(ty)
+            } else {
+                String::new()
+            }
+        };
         match &self.types[ty] {
             hir::Type::Unit
             | hir::Type::Integer(_)
             | hir::Type::Boolean
             | hir::Type::Ptr(_)
             | hir::Type::FunPtr(_)
-            | hir::Type::GcLeafFunPtr(_) => Some(HashSet::new()),
+            | hir::Type::GcLeafFunPtr(_) => Ok(HashSet::new()),
             hir::Type::Companion(_)
             | hir::Type::String
             | hir::Type::Class(..)
             | hir::Type::Interface(_)
             | hir::Type::Any
-            | hir::Type::Function(_) => None,
+            | hir::Type::Function(_) => Err(cause()),
             hir::Type::Tuple(elements) => {
                 let mut requirements = HashSet::new();
-                for element in elements {
-                    requirements.extend(self.gc_free_requirements_inner(
-                        *element,
-                        environment,
-                        visiting,
-                    )?);
+                for (index, element) in elements.iter().enumerate() {
+                    requirements.extend(
+                        self.gc_free_requirements_inner(*element, environment, visiting, describe)
+                            .map_err(|path| {
+                                if describe {
+                                    format!("[{index}] -> {path}")
+                                } else {
+                                    path
+                                }
+                            })?,
+                    );
                 }
-                Some(requirements)
+                Ok(requirements)
             }
             hir::Type::Param(index) => match environment {
                 Some(environment) => {
                     let (argument, parent) = environment
                         .resolve(*index)
                         .expect("the complete type environment binds every referenced parameter");
-                    self.gc_free_requirements_inner(argument, parent, visiting)
+                    self.gc_free_requirements_inner(argument, parent, visiting, describe)
                 }
-                None => Some(HashSet::from([*index])),
+                None => Ok(HashSet::from([*index])),
             },
             hir::Type::Struct(application) => {
                 let application = &self.struct_applications[*application];
                 let id = application.template;
                 if !visiting.insert(ty) {
-                    return None;
+                    return Err(cause());
                 }
                 if let hir::StructApplicationRepresentation::Intrinsic(
                     hir::IntrinsicTypeRepresentation::MaybeUninit { value },
                 ) = application.representation
                 {
-                    let result = self.gc_free_requirements_inner(value, environment, visiting);
+                    let result =
+                        self.gc_free_requirements_inner(value, environment, visiting, describe);
                     visiting.remove(&ty);
                     return result;
                 }
@@ -107,23 +129,39 @@ impl Lowerer {
                     parent: environment,
                 };
                 let mut requirements = HashSet::new();
-                for field in self.struct_definition(id).semantic_fields() {
-                    let Some(required) =
-                        self.gc_free_requirements_inner(field.ty, Some(&nested), visiting)
-                    else {
-                        visiting.remove(&ty);
-                        return None;
-                    };
-                    requirements.extend(required);
+                for (variant, field) in self
+                    .struct_definition(id)
+                    .semantic_fields()
+                    .iter()
+                    .map(|f| ("", f))
+                {
+                    let nested_fields = self
+                        .gc_free_requirements_inner(field.ty, Some(&nested), visiting, describe)
+                        .map_err(|path| {
+                            if !describe {
+                                return path;
+                            }
+                            if variant.is_empty() {
+                                format!("{}.{} -> {path}", self.type_name(ty), field.name)
+                            } else {
+                                format!(
+                                    "{}.{}.{} -> {path}",
+                                    self.type_name(ty),
+                                    variant,
+                                    field.name
+                                )
+                            }
+                        })?;
+                    requirements.extend(nested_fields);
                 }
                 visiting.remove(&ty);
-                Some(requirements)
+                Ok(requirements)
             }
             hir::Type::Enum(application) => {
                 let application = &self.enum_applications[*application];
                 let id = application.template;
                 if !visiting.insert(ty) {
-                    return None;
+                    return Err(cause());
                 }
                 let nested = TypeEnvironment {
                     bindings: self
@@ -136,22 +174,33 @@ impl Lowerer {
                     parent: environment,
                 };
                 let mut requirements = HashSet::new();
-                for field in self
+                for (variant, field) in self
                     .enum_definition(id)
                     .variants
                     .iter()
-                    .flat_map(|variant| &variant.fields)
+                    .flat_map(|v| v.fields.iter().map(move |f| (v.name.as_str(), f)))
                 {
-                    let Some(required) =
-                        self.gc_free_requirements_inner(field.ty, Some(&nested), visiting)
-                    else {
-                        visiting.remove(&ty);
-                        return None;
-                    };
-                    requirements.extend(required);
+                    let nested_fields = self
+                        .gc_free_requirements_inner(field.ty, Some(&nested), visiting, describe)
+                        .map_err(|path| {
+                            if !describe {
+                                return path;
+                            }
+                            if variant.is_empty() {
+                                format!("{}.{} -> {path}", self.type_name(ty), field.name)
+                            } else {
+                                format!(
+                                    "{}.{}.{} -> {path}",
+                                    self.type_name(ty),
+                                    variant,
+                                    field.name
+                                )
+                            }
+                        })?;
+                    requirements.extend(nested_fields);
                 }
                 visiting.remove(&ty);
-                Some(requirements)
+                Ok(requirements)
             }
         }
     }

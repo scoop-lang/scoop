@@ -246,13 +246,13 @@ fn aggregate_and_scan_overflow_return_errors_to_the_lowering_boundary() {
     let oversized = aggregate_shape(
         &context,
         &module,
-        &|_| Ok((i64::MAX as u64, 1)),
+        &|_| Ok((u64::MAX, 1)),
         &[mir::Type::Enum(id, Vec::new()), mir::Type::Boolean],
     );
     assert!(matches!(
         oversized,
         Err(StorageLoweringError::Shape(
-            lir::TypeInstanceShapeError::ManagedObjectTooLarge { .. }
+            lir::TypeInstanceShapeError::SizeOverflow
         ))
     ));
     let enums = lower_enums(&context, &module).unwrap();

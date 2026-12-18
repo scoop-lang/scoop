@@ -7,7 +7,7 @@ pub(super) fn actual(
     result: &lir::LayoutAbiExportConstituentsV1,
 ) {
     let mut exported = 0;
-    for (_, descriptor) in input.lir.module().meta.type_descriptors.iter() {
+    for (_, descriptor) in input.lir.module().target.meta.type_descriptors.iter() {
         let exact = descriptor.identity.exact_type();
         let private_start_work = input
             .mir

@@ -23,7 +23,7 @@ pub(super) fn attach_eager_initialization(
     let identity =
         CborIdentityRecord::from_key(InitializationUnitKey::TopLevelProperty(property)).unwrap();
     let unit = identity.id();
-    let storage = module.globals.alloc(storage_global(
+    let storage = module.target.globals.alloc(storage_global(
         StaticStorageIdentity::property_backing(
             PropertyOwner::Property(property),
             MaterializationRoot::cone_owned(),
@@ -31,7 +31,7 @@ pub(super) fn attach_eager_initialization(
         .unwrap(),
         storage_exact,
     ));
-    let failure_root = module.globals.alloc(storage_global(
+    let failure_root = module.target.globals.alloc(storage_global(
         StaticStorageIdentity::initialization_failure_root(unit, MaterializationRoot::cone_owned())
             .unwrap(),
         storage_exact,
@@ -51,16 +51,19 @@ pub(super) fn attach_eager_initialization(
             CallableBodyIdentity::for_initialization_startup_gateway(unit).unwrap(),
         ),
     ]);
-    module.initialization_units.alloc(InitializationUnit {
-        identity,
-        display_name: format!("top-level:{name}"),
-        schedule: InitializationSchedule::EagerStartup,
-        kind: InitializationUnitKind::EagerTopLevel { storage },
-        failure_root,
-        initializer,
-        ensure,
-        dependencies: Vec::new(),
-    });
+    module
+        .target
+        .initialization_units
+        .alloc(InitializationUnit {
+            identity,
+            display_name: format!("top-level:{name}"),
+            schedule: InitializationSchedule::EagerStartup,
+            kind: InitializationUnitKind::EagerTopLevel { storage },
+            failure_root,
+            initializer,
+            ensure,
+            dependencies: Vec::new(),
+        });
     unit
 }
 
@@ -90,15 +93,17 @@ fn empty_initialization_function(callable_body: CallableBodyIdentity) -> Functio
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body,
+        execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body,
+            signature: ScoopAbiSignature::new(
+                Vec::new(),
+                AbiReturn::UnitVoid,
+                crate::CallingConvention::Cdecl,
+            ),
+            safepoints: SafepointIdentities::default(),
+        },
         gc_effect: crate::GcEffect::Managed,
-        signature: ScoopAbiSignature::new(
-            Vec::new(),
-            AbiReturn::UnitVoid,
-            crate::CallingConvention::Cdecl,
-        ),
-        call_targets: CallTargets::default(),
-        safepoints: SafepointIdentities::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
@@ -115,6 +120,9 @@ fn storage_global(identity: StaticStorageIdentity, exact: PersistentExactTypeId)
             layout: LayoutIdentity::managed_value(exact, TARGET, MaterializationRoot::cone_owned())
                 .unwrap()
                 .into(),
+            geometry: TARGET
+                .native_geometry(&MANAGED_PTR, &Default::default(), &Default::default())
+                .unwrap(),
             ty: MANAGED_PTR,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },

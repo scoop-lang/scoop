@@ -34,14 +34,14 @@ impl StrongTypeDescriptorSemanticPlanSetV1 {
     ) -> Result<Self, StrongTypeDescriptorSemanticPlanBuildError> {
         Self::from_components(
             module.cone,
-            module.meta.target_profile,
+            module.target.meta.target_profile,
             DescriptorSemanticInputs {
-                descriptors: &module.meta.type_descriptors,
-                external_descriptors: &module.meta.external_type_descriptors,
-                layouts: &module.meta.layouts,
-                arrays: &module.meta.arrays,
+                descriptors: &module.target.meta.type_descriptors,
+                external_descriptors: &module.target.meta.external_type_descriptors,
+                layouts: &module.target.meta.layouts,
+                arrays: &module.target.meta.arrays,
                 functions: &module.functions,
-                external_callables: &module.meta.external_callables,
+                external_callables: &module.target.meta.external_callables,
             },
         )
     }
@@ -221,7 +221,9 @@ fn resolve_slots(
         .map(|entry| match entry.callable {
             CallableRef::Local(id) => functions
                 .get(id.into_u32() as usize)
-                .map(|function| StrongTypeDispatchCallableRefV1::Local(function.callable_body.id()))
+                .map(|function| {
+                    StrongTypeDispatchCallableRefV1::Local(function.execution.callable_body.id())
+                })
                 .ok_or(
                     StrongTypeDescriptorSemanticPlanBuildError::MissingLocalCallable {
                         exact_type,

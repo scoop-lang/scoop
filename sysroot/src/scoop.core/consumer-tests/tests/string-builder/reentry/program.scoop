@@ -1,5 +1,6 @@
 package test.core.tests.string_builder.reentry
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 class Reentrant(val builder: StringBuilder): ToString {
@@ -9,7 +10,7 @@ class Reentrant(val builder: StringBuilder): ToString {
         for (_ in 0L until 12L) {
             builder.append("i")
         }
-        gcCollect()
+        exerciseHeap()
         return "outer"
     }
 }
@@ -17,7 +18,7 @@ class Reentrant(val builder: StringBuilder): ToString {
 class Failing(val builder: StringBuilder): ToString {
     public override fun toString(): String {
         builder.append("kept")
-        gcCollect()
+        exerciseHeap()
         throw IllegalStateException()
     }
 }
@@ -30,7 +31,7 @@ class Clearing(val builder: StringBuilder): ToString {
         for (_ in 0L until 1024L) {
             builder.append('雪')
         }
-        gcCollect()
+        exerciseHeap()
         return "reset"
     }
 }

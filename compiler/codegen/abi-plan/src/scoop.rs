@@ -5,9 +5,9 @@ fn value(
     id: lir::AbiPlanningValueId,
     position: lir::AbiValuePosition,
     abi: ProcedureAbi,
-) -> Result<lir::AbiArgument, lir::AbiValueError> {
-    use lir::{AbiArgument as A, AbiDirectParts, AbiDirectValue, AbiPlanningValue as V};
-    Ok(match &input.values[id] {
+) -> Result<lir::AbiArgument, lir::ValueBindingError> {
+    use lir::{AbiArgument as A, AbiDirectParts, AbiDirectValue, NativeAbiStorage as V};
+    Ok(match &input.values[id].storage {
         V::ZeroSized(value) => A::ElidedZst(value.clone()),
         V::Scalar { value, .. } => A::Direct(value.clone().into()),
         V::Interface(value)
@@ -19,6 +19,7 @@ fn value(
             A::Indirect(value.clone(), super::indirect_passing(abi, value))
         }
         V::Interface(value) => A::Direct(AbiDirectValue::DirectParts(AbiDirectParts::interface(
+            input.target,
             value.clone(),
         )?)),
         V::Aggregate { value, .. } | V::IntegerStorage(value) => {
@@ -47,7 +48,7 @@ pub(super) fn classify(
     input: &lir::AbiPlanningInput,
     request: &lir::ScoopAbiRequest,
     abi: ProcedureAbi,
-) -> Result<lir::ScoopAbiSignature, lir::AbiValueError> {
+) -> Result<lir::ScoopAbiSignature, lir::ValueBindingError> {
     let result = match request.result {
         lir::LogicalAbiResult::Void => lir::AbiReturn::UnitVoid,
         lir::LogicalAbiResult::Value(id) => {
@@ -68,13 +69,17 @@ pub(super) fn classify(
         for (argument, &id) in arguments.iter_mut().zip(&request.arguments) {
             match argument {
                 lir::AbiArgument::Direct(lir::AbiDirectValue::Scalar(_)) => {
-                    let lir::AbiPlanningValue::Scalar { carrier, .. } = input.values[id] else {
+                    let lir::NativeAbiStorage::Scalar { carrier, .. } = input.values[id].storage
+                    else {
                         unreachable!("scalar classification retains its scalar layout input");
                     };
                     registers.scalar(carrier);
                 }
                 lir::AbiArgument::Direct(lir::AbiDirectValue::DirectParts(parts)) => {
-                    if matches!(input.values[id], lir::AbiPlanningValue::Interface(_)) {
+                    if matches!(
+                        input.values[id].storage,
+                        lir::NativeAbiStorage::Interface(_)
+                    ) {
                         for part in parts.parts() {
                             registers.scalar(part.carrier());
                         }

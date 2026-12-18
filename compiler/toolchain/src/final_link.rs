@@ -68,6 +68,18 @@ pub struct FinalLinkOptions {
 }
 
 impl FinalLinkOptions {
+    pub fn requires_native_linker(&self) -> bool {
+        self.unwind_prefix.is_some()
+            || self.swift_toolchain.is_some()
+            || self.linker.is_some()
+            || self.mode.is_some()
+            || self.keep_symbols
+            || self.emit_debug_file
+            || self.enable_stack_trace == Some(true)
+            || self.soname.is_some()
+            || self.install_name.is_some()
+    }
+
     pub fn stack_trace_enabled(&self, optimization: scoop_lir::OptimizationMode) -> bool {
         self.enable_stack_trace
             .unwrap_or(optimization == scoop_lir::OptimizationMode::Debug)

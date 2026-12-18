@@ -16,7 +16,7 @@ pub(crate) fn lower(
 impl From<scoop_abi_plan::AbiPlanError> for StorageLoweringError {
     fn from(error: scoop_abi_plan::AbiPlanError) -> Self {
         match error {
-            scoop_abi_plan::AbiPlanError::Value(error) => Self::AbiValue(error),
+            scoop_abi_plan::AbiPlanError::Value(error) => Self::ValueBinding(error),
             scoop_abi_plan::AbiPlanError::UnsupportedTarget(_) => {
                 Self::InvalidRepresentation("ABI planner does not support the test target")
             }

@@ -1,11 +1,12 @@
 package test.core.tests.string_builder.snapshot
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 class Value(var number: Int) : ToString {
     var calls: Int = 0
     public override fun toString(): String {
         calls = calls + 1
-        gcCollect()
+        exerciseHeap()
         return number.toString()
     }
 }
@@ -21,7 +22,7 @@ private fun exercise() {
     val result = builder.toString()
     builder.toString()
     builder.append(true).append(255.toUByte())
-    gcCollect()
+    exerciseHeap()
     if (value.calls != 2 || result != "1011" || builder.toString() != "1011true255") {
         fail(Some("stable"))
     }

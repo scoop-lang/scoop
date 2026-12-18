@@ -147,7 +147,7 @@ pub(super) fn finalized_link_object_fixture() -> (
     );
     let compatibility = CompatibilityRecord::new(
         selection(),
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap();

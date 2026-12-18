@@ -4,9 +4,9 @@ use scoop_hir::{ImportedCoreProtocolCallableDefinition, concrete};
 use scoop_identity::{DependencyCallableDeclarationId, StrongCallableDefinitionOwner};
 use scoop_mir::{SelectedDependencyMirCallableV1, SelectedExternalMirCallable};
 
-use super::{CrossConeMirSelectionProjectionError as Error, ValidatedCrossConeSemanticClosure};
+use super::{CrossConeMirSelectionProjectionError as Error, MirImports};
 
-impl ValidatedCrossConeSemanticClosure {
+impl MirImports<'_> {
     pub(super) fn project_core_functions(
         &self,
         output: &scoop_hir::LocalConcreteHirOutput,
@@ -53,9 +53,11 @@ impl ValidatedCrossConeSemanticClosure {
             let artifact = self
                 .provider(provider)
                 .ok_or(Error::MissingProvider { provider })?;
-            let export = artifact.production().mir_cross_cone().export(
-                DependencyCallableDeclarationId::Function(definition.persistent()),
-            );
+            let export = artifact
+                .ordinary
+                .export(DependencyCallableDeclarationId::Function(
+                    definition.persistent(),
+                ));
             if let Some(export) = export {
                 if export.implementation() != target {
                     return Err(Error::ImplementationMismatch { provider, target });
@@ -70,9 +72,7 @@ impl ValidatedCrossConeSemanticClosure {
                 selected.push(SelectedExternalMirCallable::dependency(record));
             } else {
                 let method = artifact
-                    .production()
-                    .layout()
-                    .mir_type_bridge()
+                    .bridge
                     .exports()
                     .callables()
                     .get(target)

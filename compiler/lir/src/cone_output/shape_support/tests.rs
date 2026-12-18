@@ -121,6 +121,7 @@ fn core_output_rejects_missing_exact_layout_and_descriptor_materialization() {
 
     let mut module = fixture_module(ConeIdentity::CORE);
     module
+        .target
         .meta
         .exact_types
         .push(CborIdentityRecord::from_key(ExactTypeKey::Nominal(source_nominal(&unit))).unwrap());
@@ -162,15 +163,16 @@ fn core_output_rejects_reference_box_and_mismatched_descriptor_layout() {
     let unit_exact = source_exact(&unit);
     let mut module = fixture_module(ConeIdentity::CORE);
     add_shape_support(&mut module, &unit, true);
-    let anchor_layout = module.meta.layouts.iter().next().unwrap().0;
+    let anchor_layout = module.target.meta.layouts.iter().next().unwrap().0;
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter()
         .find_map(|(id, descriptor)| (descriptor.identity.exact_type() == unit_exact).then_some(id))
         .unwrap();
-    module.meta.type_descriptors[descriptor].instance_layout =
-        module.meta.layouts[anchor_layout].identity.clone();
+    module.target.meta.type_descriptors[descriptor].instance_layout =
+        module.target.meta.layouts[anchor_layout].identity.clone();
     assert!(matches!(
         StrongLirShapeSupportPlan::from_module(&module, vec![unit]),
         Err(StrongLirShapeSupportError::DescriptorLayoutMismatch(found))
@@ -214,39 +216,41 @@ fn fixture_module(producer: ConeIdentity) -> Module {
         source_nominal(&anchor),
     );
     Module {
-        release_hooks: Arena::new(),
-        cone: producer,
-        globals: Arena::new(),
-        initialization_units: Arena::new(),
-        structs: StructDefs::default(),
-        enums: EnumDefs::default(),
-        functions: Vec::new(),
-        extern_functions: ExternFunctions::default(),
-        native_globals: Arena::new(),
-        native_global_bridges: NativeGlobalBridges::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        output: LirOutput::Library,
-        meta: LirMeta {
-            receiver_map: None,
-            profile_bodies: Vec::new(),
-            machine_profile: None,
-            debug_types: Default::default(),
-            debug_globals: Default::default(),
-            exact_types,
-            target_profile: crate::target_fixtures::DARWIN_AARCH64,
-            canonical_c_abi: CanonicalCAbiMetadata::default(),
-            native_externals: NativeExternalMetadata::default(),
-            well_known_type_descriptors: WellKnownTypeDescriptors {
-                string: TypeDescriptorRef::Local(anchor_descriptor),
+        target: crate::NativeModule {
+            release_hooks: Arena::new(),
+            globals: Arena::new(),
+            initialization_units: Arena::new(),
+            structs: StructDefs::default(),
+            enums: EnumDefs::default(),
+            extern_functions: ExternFunctions::default(),
+            native_globals: Arena::new(),
+            native_global_bridges: NativeGlobalBridges::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: LirOutput::Library,
+            meta: LirMeta {
+                receiver_map: None,
+                profile_bodies: Vec::new(),
+                machine_profile: None,
+                debug_types: Default::default(),
+                debug_globals: Default::default(),
+                exact_types,
+                target_profile: crate::target_fixtures::DARWIN_AARCH64,
+                canonical_c_abi: CanonicalCAbiMetadata::default(),
+                native_externals: NativeExternalMetadata::default(),
+                well_known_type_descriptors: WellKnownTypeDescriptors {
+                    string: TypeDescriptorRef::Local(anchor_descriptor),
+                },
+                arrays: Arena::new(),
+                layouts,
+                type_descriptors,
+                external_type_descriptors: Arena::new(),
+                external_callables: Arena::new(),
             },
-            arrays: Arena::new(),
-            layouts,
-            type_descriptors,
-            external_type_descriptors: Arena::new(),
-            external_callables: Arena::new(),
         },
+        cone: producer,
+        functions: Vec::new(),
     }
 }
 
@@ -277,7 +281,7 @@ fn add_shape_support(module: &mut Module, source: &SourceDeclarationKey, boxed: 
 fn add_exact_record(module: &mut Module, nominal: PersistentTypeId) -> PersistentExactTypeId {
     let record = CborIdentityRecord::from_key(ExactTypeKey::Nominal(nominal)).unwrap();
     let exact = record.id();
-    module.meta.exact_types.push(record);
+    module.target.meta.exact_types.push(record);
     exact
 }
 
@@ -286,15 +290,15 @@ fn add_layout_without_descriptor(
     nominal: PersistentTypeId,
 ) -> PersistentExactTypeId {
     let exact = add_exact_record(module, nominal);
-    module.meta.layouts.alloc(layout(exact));
+    module.target.meta.layouts.alloc(layout(exact));
     exact
 }
 
 fn add_exact_shape(module: &mut Module, nominal: PersistentTypeId) -> PersistentExactTypeId {
     add_exact_shape_to_components(
-        &mut module.meta.exact_types,
-        &mut module.meta.layouts,
-        &mut module.meta.type_descriptors,
+        &mut module.target.meta.exact_types,
+        &mut module.target.meta.layouts,
+        &mut module.target.meta.type_descriptors,
         nominal,
     )
     .0

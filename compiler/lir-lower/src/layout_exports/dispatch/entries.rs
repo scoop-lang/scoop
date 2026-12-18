@@ -18,7 +18,7 @@ pub(super) fn project<'a>(
         let provider = match emitted.callable {
             lir::CallableRef::Local(_) => input.lir.foundation().producer(),
             lir::CallableRef::External(id) => {
-                input.lir.module().meta.external_callables[id].provider()
+                input.lir.module().target.meta.external_callables[id].provider()
             }
             lir::CallableRef::Runtime(_) => {
                 return Err(Error::MissingCallable(implementation.target()));

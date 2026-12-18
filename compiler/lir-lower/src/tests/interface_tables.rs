@@ -111,7 +111,7 @@ fn lookup_count(function: &lir::Function) -> usize {
         .flat_map(|(_, block)| &block.instructions)
         .filter(|instruction| {
             matches!(instruction, lir::Instruction::Call { site }
-            if site.destination(&function.call_targets) == lir::CallDestination::Runtime(
+            if site.destination(&function.execution.call_targets) == lir::CallDestination::Runtime(
                 lir::RuntimeFunction::NoGc(lir::NoGcRuntimeFunction::ITableLookup)))
         })
         .count()

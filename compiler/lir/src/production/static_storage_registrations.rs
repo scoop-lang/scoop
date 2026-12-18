@@ -13,8 +13,8 @@ use scoop_identity::{
 pub use scoop_identity::{PersistentScanId, PersistentStaticStorageId};
 
 use crate::{
-    BackendScalarKind, EnumRepr, GlobalInit, LirConstantImage, LirStaticInitialState,
-    LirTargetProfile, LirType, PointerKind, RefScan, StaticStorageLayout,
+    EnumRepr, GlobalInit, LirConstantImage, LirStaticInitialState, LirTargetProfile, LirType,
+    PointerKind, RefScan, StaticStorageLayout,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -198,10 +198,10 @@ impl StrongStaticStorageSemanticPlanSetV1 {
     ) -> Result<Self, StrongStaticStorageSemanticPlanBuildError> {
         Self::from_parts(
             module.cone,
-            module.meta.target_profile,
-            &module.globals,
-            &module.structs,
-            &module.enums,
+            module.target.meta.target_profile,
+            &module.target.globals,
+            &module.target.structs,
+            &module.target.enums,
         )
     }
 
@@ -224,6 +224,7 @@ impl StrongStaticStorageSemanticPlanSetV1 {
             let GlobalInit::Storage {
                 identity,
                 layout,
+                geometry,
                 ty,
                 initial_state,
             } = &global.init
@@ -247,7 +248,9 @@ impl StrongStaticStorageSemanticPlanSetV1 {
                 });
             }
             let layout_key = layout.layout_key();
-            if layout_key.target_profile() != &target.wire_id() {
+            if layout_key.target_profile() != &target.wire_id()
+                || geometry.data_layout() != target.data_layout()
+            {
                 return Err(StrongStaticStorageSemanticPlanBuildError::LayoutTarget { storage });
             }
             if layout_key.representation() == RepresentationRole::ManagedObject {
@@ -264,21 +267,14 @@ impl StrongStaticStorageSemanticPlanSetV1 {
             {
                 return Err(StrongStaticStorageSemanticPlanBuildError::ScanIdentity { storage });
             }
-            let (byte_size, required_alignment) =
-                storage_shape(target, structs, enums, ty).map_err(|kind| {
-                    StrongStaticStorageSemanticPlanBuildError::Shape { storage, kind }
-                })?;
-            let allocation_extent = byte_size.max(1);
-            let expected_scan = storage_scan(target, structs, enums, ty, 0).map_err(|kind| {
-                StrongStaticStorageSemanticPlanBuildError::Shape { storage, kind }
-            })?;
-            if global.scan != expected_scan {
-                return Err(StrongStaticStorageSemanticPlanBuildError::Scan {
-                    storage,
-                    actual: global.scan.clone(),
-                    expected: expected_scan,
-                });
+            // A valid byte extent does not make an internal SSA domain legal
+            // as a global. Keep this type check independent of placement.
+            if let Some(kind) = invalid_storage_type(ty, structs, enums) {
+                return Err(StrongStaticStorageSemanticPlanBuildError::Shape { storage, kind });
             }
+            let byte_size = geometry.size();
+            let required_alignment = geometry.alignment().get();
+            let allocation_extent = byte_size.max(1);
             if !layout.matches_value(byte_size, required_alignment, &global.scan) {
                 return Err(
                     StrongStaticStorageSemanticPlanBuildError::DependencyLayout { storage },
@@ -377,6 +373,31 @@ impl StrongStaticStorageSemanticPlanSetV1 {
     }
 }
 
+fn invalid_storage_type(
+    ty: &LirType,
+    structs: &crate::StructDefs,
+    enums: &crate::EnumDefs,
+) -> Option<crate::TypeInstanceShapeError> {
+    use crate::TypeInstanceShapeError as E;
+    match ty {
+        LirType::MachineScalar(_) => Some(E::MachineScalar),
+        LirType::Void
+        | LirType::ExceptionRecord
+        | LirType::EngineRef(_)
+        | LirType::WasmRecord(_) => Some(E::NonNativeStorage),
+        LirType::Aggregate(fields) => fields
+            .iter()
+            .find_map(|ty| invalid_storage_type(ty, structs, enums)),
+        LirType::Struct(id) if id.into_raw().into_u32() as usize >= structs.len() => {
+            Some(E::UnknownStruct)
+        }
+        LirType::Enum(id) if id.into_raw().into_u32() as usize >= enums.len() => {
+            Some(E::UnknownEnum)
+        }
+        _ => None,
+    }
+}
+
 fn validate_static_scan(
     storage: PersistentStaticStorageId,
     target: LirTargetProfile,
@@ -411,207 +432,6 @@ fn validate_static_scan(
         }
     }
     Ok(())
-}
-
-fn storage_shape(
-    target: LirTargetProfile,
-    structs: &crate::StructDefs,
-    enums: &crate::EnumDefs,
-    ty: &LirType,
-) -> Result<(u64, u64), StaticStorageShapeFailureV1> {
-    let scalar = |kind| {
-        let layout = target.scalar_layout(kind);
-        (layout.size_bytes(), layout.alignment_bytes())
-    };
-    let shape = match ty {
-        LirType::I1 => scalar(BackendScalarKind::I1),
-        LirType::I8 => scalar(BackendScalarKind::I8),
-        LirType::I16 => scalar(BackendScalarKind::I16),
-        LirType::I32 => scalar(BackendScalarKind::I32),
-        LirType::I64 => scalar(BackendScalarKind::I64),
-        LirType::F32 => scalar(BackendScalarKind::F32),
-        LirType::F64 => scalar(BackendScalarKind::F64),
-        LirType::Interface => (16, 8),
-        LirType::Ptr(kind) => {
-            let layout = target.pointer_layout(*kind);
-            (layout.size_bytes(), layout.alignment_bytes())
-        }
-        LirType::Aggregate(fields) => {
-            let mut size = 0_u64;
-            let mut alignment = 1_u64;
-            for field in fields {
-                let (field_size, field_alignment) = storage_shape(target, structs, enums, field)?;
-                size = align_up(size, field_alignment)?;
-                size = size
-                    .checked_add(field_size)
-                    .ok_or(StaticStorageShapeFailureV1::Overflow)?;
-                alignment = alignment.max(field_alignment);
-            }
-            (align_up(size, alignment)?, alignment)
-        }
-        LirType::Struct(id) => {
-            let index = id.into_raw().into_u32() as usize;
-            if index >= structs.len() {
-                return Err(StaticStorageShapeFailureV1::UnknownStruct);
-            }
-            (structs[*id].size, structs[*id].align)
-        }
-        LirType::Enum(id) => {
-            let index = id.into_raw().into_u32() as usize;
-            if index >= enums.len() {
-                return Err(StaticStorageShapeFailureV1::UnknownEnum);
-            }
-            match &enums[*id].repr {
-                EnumRepr::Niche { kind, .. } => kind.layout(target),
-                EnumRepr::Tagged { size, align, .. } => (*size, *align),
-                EnumRepr::Integral { kind, .. } => scalar(kind.width().backend_scalar_kind()),
-            }
-        }
-        LirType::Void => return Err(StaticStorageShapeFailureV1::Void),
-        LirType::MachineScalar(_) => return Err(StaticStorageShapeFailureV1::MachineScalar),
-        LirType::ExceptionRecord => {
-            return Err(StaticStorageShapeFailureV1::ExceptionRecord);
-        }
-    };
-    if shape.1 == 0 || !shape.1.is_power_of_two() {
-        return Err(StaticStorageShapeFailureV1::InvalidAlignment(shape.1));
-    }
-    Ok(shape)
-}
-
-fn align_up(value: u64, alignment: u64) -> Result<u64, StaticStorageShapeFailureV1> {
-    value
-        .checked_add(alignment - 1)
-        .map(|value| value & !(alignment - 1))
-        .ok_or(StaticStorageShapeFailureV1::Overflow)
-}
-
-fn storage_scan(
-    target: LirTargetProfile,
-    structs: &crate::StructDefs,
-    enums: &crate::EnumDefs,
-    ty: &LirType,
-    base_offset: u64,
-) -> Result<RefScan, StaticStorageShapeFailureV1> {
-    match ty {
-        LirType::Ptr(PointerKind::Managed) | LirType::Interface => {
-            Ok(RefScan::References(vec![base_offset]))
-        }
-        LirType::Aggregate(fields) => {
-            let mut offset = 0;
-            let mut scans = Vec::with_capacity(fields.len());
-            for field in fields {
-                let (field_size, field_alignment) = storage_shape(target, structs, enums, field)?;
-                offset = align_up(offset, field_alignment)?;
-                let field_base = base_offset
-                    .checked_add(offset)
-                    .ok_or(StaticStorageShapeFailureV1::Overflow)?;
-                scans.push(storage_scan(target, structs, enums, field, field_base)?);
-                offset = offset
-                    .checked_add(field_size)
-                    .ok_or(StaticStorageShapeFailureV1::Overflow)?;
-            }
-            Ok(flatten_scans(scans))
-        }
-        LirType::Struct(id) => {
-            let index = id.into_raw().into_u32() as usize;
-            if index >= structs.len() {
-                return Err(StaticStorageShapeFailureV1::UnknownStruct);
-            }
-            let definition = &structs[*id];
-            let scans = (0..definition.field_count())
-                .map(|index| {
-                    let field = definition
-                        .field_storage_type(index)
-                        .ok_or(StaticStorageShapeFailureV1::UnknownStruct)?;
-                    let offset = definition
-                        .field_layout(index)
-                        .and_then(|layout| base_offset.checked_add(layout.offset))
-                        .ok_or(StaticStorageShapeFailureV1::Overflow)?;
-                    storage_scan(target, structs, enums, &field, offset)
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(flatten_scans(scans))
-        }
-        LirType::Enum(id) => {
-            let index = id.into_raw().into_u32() as usize;
-            if index >= enums.len() {
-                return Err(StaticStorageShapeFailureV1::UnknownEnum);
-            }
-            shift_scan(&enums[*id].scan, base_offset)
-        }
-        LirType::I1
-        | LirType::I8
-        | LirType::I16
-        | LirType::I32
-        | LirType::F32
-        | LirType::F64
-        | LirType::I64
-        | LirType::Ptr(_) => Ok(RefScan::None),
-        LirType::Void => Err(StaticStorageShapeFailureV1::Void),
-        LirType::MachineScalar(_) => Err(StaticStorageShapeFailureV1::MachineScalar),
-        LirType::ExceptionRecord => Err(StaticStorageShapeFailureV1::ExceptionRecord),
-    }
-}
-
-fn flatten_scans(scans: impl IntoIterator<Item = RefScan>) -> RefScan {
-    fn collect(scan: RefScan, references: &mut Vec<u64>) {
-        match scan {
-            RefScan::None => {}
-            RefScan::References(offsets) => references.extend(offsets),
-            RefScan::Sequence(parts) => {
-                for part in parts {
-                    collect(part, references);
-                }
-            }
-            RefScan::Array { .. } => {
-                unreachable!("inline value storage cannot contain a variable object scan")
-            }
-        }
-    }
-
-    let mut references = Vec::new();
-    for scan in scans {
-        collect(scan, &mut references);
-    }
-    if references.is_empty() {
-        RefScan::None
-    } else {
-        RefScan::References(references)
-    }
-}
-
-fn shift_scan(scan: &RefScan, base_offset: u64) -> Result<RefScan, StaticStorageShapeFailureV1> {
-    match scan {
-        RefScan::None => Ok(RefScan::None),
-        RefScan::References(offsets) => offsets
-            .iter()
-            .map(|offset| {
-                base_offset
-                    .checked_add(*offset)
-                    .ok_or(StaticStorageShapeFailureV1::Overflow)
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .map(RefScan::References),
-        RefScan::Sequence(parts) => parts
-            .iter()
-            .map(|part| shift_scan(part, base_offset))
-            .collect::<Result<Vec<_>, _>>()
-            .map(RefScan::Sequence),
-        RefScan::Array { .. } => Err(StaticStorageShapeFailureV1::VariableObjectScan),
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum StaticStorageShapeFailureV1 {
-    Void,
-    MachineScalar,
-    ExceptionRecord,
-    UnknownStruct,
-    UnknownEnum,
-    InvalidAlignment(u64),
-    Overflow,
-    VariableObjectScan,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -653,11 +473,6 @@ pub enum StrongStaticStorageSemanticPlanBuildError {
     ScanIdentity {
         storage: PersistentStaticStorageId,
     },
-    Scan {
-        storage: PersistentStaticStorageId,
-        actual: RefScan,
-        expected: RefScan,
-    },
     NonCanonicalEmptyScan(PersistentStaticStorageId),
     NonCanonicalRecursiveScan(PersistentStaticStorageId),
     InvalidScanSlot {
@@ -667,7 +482,7 @@ pub enum StrongStaticStorageSemanticPlanBuildError {
     },
     Shape {
         storage: PersistentStaticStorageId,
-        kind: StaticStorageShapeFailureV1,
+        kind: crate::TypeInstanceShapeError,
     },
     InitialValue {
         storage: PersistentStaticStorageId,

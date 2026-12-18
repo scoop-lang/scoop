@@ -13,7 +13,13 @@ import release_build
 from build_support import RELEASE_CONFIG, ROOT, build_lock
 from library_sources import BUNDLED_CONES
 from prepare_sysroot import cone_plan, publish_files
-from target_catalog import HMOS_TARGET, LINUX_GNU_TARGETS, PROFILING_TARGETS, TARGETS
+from target_catalog import (
+    COMPILATION_TARGETS,
+    HMOS_TARGET,
+    LINUX_GNU_TARGETS,
+    PROFILING_TARGETS,
+    WASM_GC,
+)
 
 PARTS = ("target-native", "system", "vendor-base", "base", "vendor-gui", "gui", "profiling")
 
@@ -54,6 +60,8 @@ def build(args, target, part):
 
 
 def prepare(args, target, part, work, sysroot):
+    if target == WASM_GC and part != "system":
+        raise ValueError(f"{target} only provides the system component")
     if part == "profiling" and target not in PROFILING_TARGETS:
         raise ValueError(f"{target} has no profiling component")
     if part in ("gui", "vendor-gui") and not cone_groups(args, target)[1]:
@@ -61,7 +69,7 @@ def prepare(args, target, part, work, sysroot):
     host = release_build.host_work(args)
     root = host / "root"
     lib = sysroot / "lib" / target
-    facts = TARGETS[target]
+    facts = COMPILATION_TARGETS[target]
     env = os.environ.copy()
     if facts["os"] in ("darwin", "ios"):
         variable = (
@@ -190,8 +198,11 @@ def prepare(args, target, part, work, sysroot):
             ROOT / "sysroot",
             "--scoop",
             driver,
-            "--runtime-builder",
-            host / ("scoop-runtime-builder" + suffix),
+            *(
+                []
+                if target == WASM_GC
+                else ["--runtime-builder", host / ("scoop-runtime-builder" + suffix)]
+            ),
             "--work-dir",
             work / ("profiling" if part == "profiling" else "cones"),
             "--cache-dir",
@@ -259,7 +270,7 @@ def document(args, target, sysroot, destination):
 
 def main():
     parser = release_build.parser(__doc__)
-    parser.add_argument("--target", required=True, choices=TARGETS)
+    parser.add_argument("--target", required=True, choices=COMPILATION_TARGETS)
     parser.add_argument("--part", required=True, choices=PARTS)
     prepare_support.arguments(parser)
     parser.add_argument("--llvm-prefix", type=Path)

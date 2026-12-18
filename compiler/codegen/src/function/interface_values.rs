@@ -51,9 +51,7 @@ impl<'ctx> StoredInterfaces<'ctx> {
                 | Instruction::MakeZstValue { .. }
                 | Instruction::ExtractValue { .. }
                 | Instruction::PtrOffset { .. }
-                | Instruction::ArrayLen { .. }
-                | Instruction::ArrayGet { .. }
-                | Instruction::ArraySet { .. }
+                | Instruction::ArrayAccess { .. }
                 | Instruction::HeapLoad { .. }
                 | Instruction::HeapStore { .. }
                 | Instruction::EnumWrap { .. }

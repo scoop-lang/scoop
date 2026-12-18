@@ -104,3 +104,26 @@ fn suspend_closures_are_not_pruned_by_ordinary_support_selection() {
     assert!(selected.emits_function(sample.invoke));
     assert!(selected.emits_closure(sample.class));
 }
+
+#[test]
+fn closure_and_bridge_share_only_the_abi_of_the_same_function_type() {
+    use crate::abi::logical::Dispatch;
+    let sample = sample();
+    let invoke = sample.function_type;
+    let bridge = sample.module.closure_classes[sample.class].bridges[0].target;
+    let request = |site: Dispatch<'_>, id: mir::FunctionTypeId| {
+        site.request(
+            &sample.module,
+            &[],
+            &sample.module.function_types[id].return_type,
+        )
+    };
+    assert_eq!(
+        request(Dispatch::Closure(invoke), invoke),
+        request(Dispatch::Bridge(invoke), invoke)
+    );
+    assert_ne!(
+        request(Dispatch::Closure(invoke), invoke),
+        request(Dispatch::Bridge(bridge), bridge)
+    );
+}

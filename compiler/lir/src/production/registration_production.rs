@@ -103,7 +103,7 @@ impl StrongRegistrationProductionSurfaceV1 {
         let identities = RegistrationIdentitySurfaceV1::from_foundation(foundation)
             .map_err(StrongRegistrationProductionBuildError::Identities)?;
         let registrations = Self::from_semantics(
-            module.meta.target_profile,
+            module.target.meta.target_profile,
             foundation,
             &digests,
             identities,

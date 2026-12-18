@@ -35,14 +35,30 @@ fn members() -> Vec<SlibMember> {
 }
 
 fn manifest(sections: Vec<ManifestSection>) -> BootstrapManifest {
+    let compatibility = CompatibilityRecord::new(
+        selection(),
+        crate::ArtifactCapabilityProfile::Native,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
+    with_compatibility(compatibility, sections)
+}
+
+fn with_compatibility(
+    compatibility: CompatibilityRecord,
+    sections: Vec<ManifestSection>,
+) -> BootstrapManifest {
+    let image =
+        if compatibility.artifact_profile() == &crate::ArtifactCapabilityProfile::Native.id() {
+            crate::FingerprintAvailability::Available(crate::RuntimeImageFingerprint::from_array(
+                [5; 32],
+            ))
+        } else {
+            crate::FingerprintAvailability::Unavailable
+        };
     BootstrapManifest::new(
         ProducerRecord::new("dev").unwrap(),
-        CompatibilityRecord::new(
-            selection(),
-            crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
-            crate::test_macos_minimum(),
-        )
-        .unwrap(),
+        compatibility,
         ConeRecord::new(
             ConeCoordinate::reserved_core(),
             ConeKind::Library,
@@ -56,9 +72,7 @@ fn manifest(sections: Vec<ManifestSection>) -> BootstrapManifest {
             MirFingerprint::from_array([2; 32]),
             LirFingerprint::from_array([3; 32]),
             crate::FingerprintAvailability::Available(crate::CodeFingerprint::from_array([4; 32])),
-            crate::FingerprintAvailability::Available(crate::RuntimeImageFingerprint::from_array(
-                [5; 32],
-            )),
+            image,
         ),
         sections,
         Default::default(),
@@ -155,4 +169,27 @@ fn manifest_section_payload_uses_the_carrier_limit() {
         decode_canonical::<DecodedBootstrapManifest>(&encode(&expected).unwrap()).unwrap();
 
     assert_eq!(validate(decoded), Ok(expected));
+}
+
+#[test]
+fn wasm_target_has_no_native_runtime_or_image_dependencies() {
+    let wasm = scoop_target_data::WASM32_GC;
+    let profile = crate::ArtifactCapabilityProfile::WasmGc;
+    let record = CompatibilityRecord::new(wasm, profile, None).unwrap();
+    let native = manifest(vec![]);
+    assert_ne!(record.runtime_abi(), native.compatibility().runtime_abi());
+    assert_ne!(
+        record.target_profile(),
+        native.compatibility().target_profile()
+    );
+    assert_ne!(
+        record.backend_profile(),
+        native.compatibility().backend_profile()
+    );
+    let gc = with_compatibility(record, vec![]);
+    let bytes = crate::CanonicalSlibArchive::write_bootstrap(&gc, members()).unwrap();
+    assert!(crate::DecodedSlibEnvelope::open(bytes.as_bytes(), wasm).is_ok());
+    assert!(crate::DecodedSlibEnvelope::open(bytes.as_bytes(), selection()).is_err());
+    let bytes = crate::CanonicalSlibArchive::write_bootstrap(&native, members()).unwrap();
+    assert!(crate::DecodedSlibEnvelope::open(bytes.as_bytes(), wasm).is_err());
 }

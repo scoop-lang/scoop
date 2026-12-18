@@ -20,10 +20,10 @@ impl BodyLowerer<'_> {
             }
         };
         let frame_ty = mir::Type::Ptr(Box::new(mir::Type::Unit));
-        let frame = self.new_hidden("pin_frame", frame_ty.clone(), false);
+        let frame = self.new_hidden("borrow_state", frame_ty.clone(), false);
         self.prelude.push(smir::StatementKind::ValDecl {
             local: frame,
-            init: borrow_operation(frame_ty.clone(), Op::PushPinFrame, object.clone()),
+            init: borrow_operation(frame_ty.clone(), source, Op::Begin, object.clone()),
         });
         let result_ty = self.lower_type(result_ty);
         let result = self.new_hidden("borrow_result", result_ty.clone(), false);
@@ -36,11 +36,12 @@ impl BodyLowerer<'_> {
                     receiver: Box::new(block),
                 },
                 args: vec![
-                    borrow_operation(pointer_ty, Op::DataPointer(source), object.clone()),
+                    borrow_operation(pointer_ty, source, Op::DataPointer, object.clone()),
                     borrow_operation(
                         mir::Type::Integer(mir::IntegerKind::SIGNED_64),
-                        Op::Length(source),
-                        object,
+                        source,
+                        Op::Length,
+                        object.clone(),
                     ),
                 ],
                 return_ty: result_ty.clone(),
@@ -61,8 +62,11 @@ impl BodyLowerer<'_> {
                 span,
                 kind: smir::StatementKind::Expr(borrow_operation(
                     mir::Type::Unit,
-                    Op::PopPinFrame,
-                    smir::Expr::local(frame, frame_ty),
+                    source,
+                    Op::End {
+                        state: Box::new(smir::Expr::local(frame, frame_ty)),
+                    },
+                    object,
                 )),
             }]),
         }));
@@ -81,14 +85,16 @@ impl BodyLowerer<'_> {
 
 fn borrow_operation(
     ty: mir::Type,
-    kind: mir::DataBorrowOperationKind,
+    source: mir::BorrowDataSource,
+    kind: mir::DataBorrowOperationKind<smir::Expr>,
     operand: smir::Expr,
 ) -> smir::Expr {
     smir::Expr::new(
         ty,
         smir::ExprKind::DataBorrow(mir::DataBorrowOperation {
             kind,
-            operand: Box::new(operand),
+            source,
+            object: Box::new(operand),
         }),
     )
 }

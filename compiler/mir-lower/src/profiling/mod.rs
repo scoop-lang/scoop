@@ -307,6 +307,7 @@ fn order(body: &mir::Body, sites: &[CallSite]) -> Vec<mir::BlockId> {
                 }
                 | mir::Terminator::Rethrow {
                     unwind: Some(target),
+                    ..
                 } => stack.push(target),
                 _ => {}
             }

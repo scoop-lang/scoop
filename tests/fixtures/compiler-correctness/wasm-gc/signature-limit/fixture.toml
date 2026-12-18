@@ -1,0 +1,15 @@
+schema = 1
+name = "wasm-gc-signature-limit"
+root = "program.scoop"
+inputs = ["program.scoop"]
+tools = ["scoop"]
+tags = ["wasm", "compiler-correctness", "abi", "negative"]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "${root}", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--release", "--target-dir", "${work}/target", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "limit.json"}

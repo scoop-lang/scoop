@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use scoop_identity::{ConeCoordinate, ConeIdentity};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_slib::{ArtifactFile, SlibDiagnostic};
 
 use super::{LinkRequest, LocatedLinkArtifact, failure};
@@ -10,7 +10,7 @@ use crate::BuildResult;
 
 pub(super) fn artifacts(
     request: &LinkRequest,
-    selection: ValidatedLirTargetSelection,
+    selection: CompilationTarget,
 ) -> BuildResult<(LocatedLinkArtifact, Vec<LocatedLinkArtifact>)> {
     let root = read(&request.root_slib, selection)?;
     let root_id = root.summary.cone().identity();
@@ -60,7 +60,7 @@ pub(super) fn artifacts(
     Ok((root, artifacts.into_values().collect()))
 }
 
-fn read(path: &Path, selection: ValidatedLirTargetSelection) -> BuildResult<LocatedLinkArtifact> {
+fn read(path: &Path, selection: CompilationTarget) -> BuildResult<LocatedLinkArtifact> {
     let file = ArtifactFile::open(path, selection).map_err(|error| {
         failure(scoop_source::DiagnosticCode::E2201, error).at_artifact(path, "container:$")
     })?;
@@ -106,7 +106,7 @@ fn insert(
 fn locate(
     request: &LinkRequest,
     coordinate: &ConeCoordinate,
-    selection: ValidatedLirTargetSelection,
+    selection: CompilationTarget,
 ) -> BuildResult<LocatedLinkArtifact> {
     let mut paths = request
         .cone_paths
@@ -115,8 +115,7 @@ fn locate(
         .collect::<Vec<_>>();
     paths.sort();
     paths.dedup();
-    let default = scoop_toolchain::target_library_root(&request.sysroot, selection.target())
-        .join(format!("{}.slib", coordinate.name()));
+    let default = scoop_toolchain::sysroot_library_path(&request.sysroot, selection, coordinate);
     for paths in [paths, vec![default]] {
         let mut candidates = BTreeMap::new();
         for path in paths {

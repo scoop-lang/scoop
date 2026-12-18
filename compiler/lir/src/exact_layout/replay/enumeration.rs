@@ -81,7 +81,8 @@ impl ExactValueLayoutV1 {
             }
             geometries.push(fields);
         }
-        let (geometry, scan) = EnumStorageGeometryV1::tagged(identity.target(), &geometries)?;
+        let (geometry, scan) =
+            EnumStorageGeometryV1::tagged(identity.target().data_layout(), &geometries)?;
         let mut placed = reserve(variants.len())?;
         for (variant, placement) in variants.iter().zip(geometry.variants()) {
             let mut fields = reserve(variant.fields.len())?;
@@ -102,6 +103,7 @@ impl ExactValueLayoutV1 {
             });
         }
         let storage = ValueStorageLayoutV1::inline(
+            identity.target(),
             geometry.storage().size(),
             geometry.storage().alignment().get(),
             scan,
@@ -120,7 +122,7 @@ impl ExactValueLayoutV1 {
 
 fn geometry(value: &ValueLayoutConstituentV1) -> Result<StorageGeometryV1, ExactLayoutReplayError> {
     Ok(StorageGeometryV1::new(
-        value.target(),
+        value.target().data_layout(),
         value.storage().byte_size(),
         value.storage().alignment().get(),
     )?)

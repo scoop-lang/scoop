@@ -54,7 +54,7 @@ impl StrongObjectEmissionSelection<'_> {
             #[cfg(test)]
             Self::CompleteTestModule => true,
             Self::NonCallable => false,
-            Self::CallableBody(selected) => selected.callable_body.id() == body,
+            Self::CallableBody(selected) => selected.execution.callable_body.id() == body,
         }
     }
 }
@@ -87,7 +87,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
 ) -> Result<(LlvmModule<'ctx>, R), CodegenError> {
     let managed_address_space = profile.managed_address_space_contract();
     let llvm = context.create_module("scoop");
-    if let Some(feedback) = &module.meta.machine_profile {
+    if let Some(feedback) = &module.target.meta.machine_profile {
         crate::profiling::set_program_summary(&llvm, &feedback.program);
     }
     let builder = context.create_builder();
@@ -103,7 +103,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
         .local_descriptors
         .iter()
         .map(|&id| {
-            let descriptor = &module.meta.type_descriptors[id];
+            let descriptor = &module.target.meta.type_descriptors[id];
             let concrete_td = metadata_types.type_descriptor_storage(
                 u32::try_from(descriptor.relations.related_types().len())
                     .expect("function arity fits its metadata count"),
@@ -122,7 +122,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
         .external_descriptors
         .iter()
         .map(|&id| {
-            let descriptor = &module.meta.external_type_descriptors[id];
+            let descriptor = &module.target.meta.external_type_descriptors[id];
             let symbol = descriptor.expected_symbol().symbol();
             let global = llvm.add_global(td_ty, None, symbol.as_str());
             global.set_linkage(inkwell::module::Linkage::External);
@@ -138,7 +138,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
         .iter()
         .map(|&id| {
             type_descriptor_global(
-                module.meta.arrays[id].type_descriptor,
+                module.target.meta.arrays[id].type_descriptor,
                 type_descriptor_globals,
             )
             .map(|global| (id, global))
@@ -186,54 +186,54 @@ fn emit_llvm_module_with_surface<'ctx, R>(
         let declared = declare_function(
             context,
             &llvm,
-            &module.structs,
-            &module.enums,
+            &module.target.structs,
+            &module.target.enums,
             profile,
             function,
-            selection.defines_callable(function.callable_body.id()),
+            selection.defines_callable(function.execution.callable_body.id()),
         )?;
-        if selection.defines_callable(function.callable_body.id())
-            && let Some(feedback) = &module.meta.machine_profile
-            && let Some(&count) = feedback
-                .entries
-                .get(&scoop_profile::BodyId::from(function.callable_body.id()))
+        if selection.defines_callable(function.execution.callable_body.id())
+            && let Some(feedback) = &module.target.meta.machine_profile
+            && let Some(&count) = feedback.entries.get(&scoop_profile::BodyId::from(
+                function.execution.callable_body.id(),
+            ))
         {
             crate::profiling::set_entry_count(declared, count);
         }
     }
     for &id in &declarations.external {
-        let callable = &module.meta.external_callables[id];
+        let callable = &module.target.meta.external_callables[id];
         declare_external_callable(
             context,
             &llvm,
-            &module.structs,
-            &module.enums,
+            &module.target.structs,
+            &module.target.enums,
             profile,
             callable,
         )?;
     }
     for &id in &declarations.callbacks {
-        let callback = &module.callback_bridges[id];
+        let callback = &module.target.callback_bridges[id];
         declare_callback_trampoline(
             context,
             &llvm,
-            &module.structs,
-            &module.enums,
+            &module.target.structs,
+            &module.target.enums,
             managed_address_space,
             callback,
         )?;
     }
     let mut declared_foreign_trampolines = HashSet::new();
     for &id in &declarations.foreign_callbacks {
-        let callback = &module.foreign_callback_bridges[id];
+        let callback = &module.target.foreign_callback_bridges[id];
         if !declared_foreign_trampolines.insert(callback.trampoline.entry().symbol()) {
             continue;
         }
         declare_foreign_callback_trampoline(
             context,
             &llvm,
-            &module.structs,
-            &module.enums,
+            &module.target.structs,
+            &module.target.enums,
             managed_address_space,
             callback,
         )?;
@@ -270,7 +270,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
         declarations
             .functions
             .iter()
-            .filter(|function| selection.defines_callable(function.callable_body.id()))
+            .filter(|function| selection.defines_callable(function.execution.callable_body.id()))
             .find_map(|function| crate::debug::source_file(function))
             .or_else(|| {
                 if profile.debug_info() != scoop_lir::DebugInfoLevel::Full {
@@ -279,6 +279,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
                 globals.iter().find_map(|(id, global)| {
                     global.get_initializer()?;
                     module
+                        .target
                         .meta
                         .debug_globals
                         .get(id)
@@ -291,14 +292,14 @@ fn emit_llvm_module_with_surface<'ctx, R>(
                     &llvm,
                     profile,
                     source,
-                    &module.meta.debug_types,
+                    &module.target.meta.debug_types,
                 )
             })
     };
     if let Some(debug) = &debug {
         for (id, global) in &globals {
             if global.get_initializer().is_some()
-                && let Some(binding) = module.meta.debug_globals.get(id)
+                && let Some(binding) = module.target.meta.debug_globals.get(id)
             {
                 debug.global(binding, *global);
             }
@@ -307,7 +308,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
     let module_ctx = ModuleCtx {
         debug: debug.as_ref(),
         profile,
-        profiling: !module.meta.profile_bodies.is_empty(),
+        profiling: !module.target.meta.profile_bodies.is_empty(),
         reuse_interface_values: profile.optimization() == scoop_lir::OptimizationMode::Release
             && profile.tuning().reuse_interface_values,
         optimize_allocations: profile.optimization() == scoop_lir::OptimizationMode::Release,
@@ -319,33 +320,33 @@ fn emit_llvm_module_with_surface<'ctx, R>(
             && profile.tuning().reuse_thread_addresses,
         managed_address_space,
         functions: &module.functions,
-        structs: &module.structs,
-        enums: &module.enums,
-        extern_functions: &module.extern_functions,
-        external_callables: &module.meta.external_callables,
-        native_globals: &module.native_globals,
-        native_global_bridges: &module.native_global_bridges,
-        callback_bridges: &module.callback_bridges,
-        foreign_callback_families: &module.foreign_callback_families,
-        foreign_callback_bridges: &module.foreign_callback_bridges,
-        globals_arena: &module.globals,
+        structs: &module.target.structs,
+        enums: &module.target.enums,
+        extern_functions: &module.target.extern_functions,
+        external_callables: &module.target.meta.external_callables,
+        native_globals: &module.target.native_globals,
+        native_global_bridges: &module.target.native_global_bridges,
+        callback_bridges: &module.target.callback_bridges,
+        foreign_callback_families: &module.target.foreign_callback_families,
+        foreign_callback_bridges: &module.target.foreign_callback_bridges,
+        globals_arena: &module.target.globals,
         globals: &globals,
         initialization_units: &initialization_units,
-        arrays: &module.meta.arrays,
+        arrays: &module.target.meta.arrays,
         array_tds: &array_tds,
-        type_descriptors: &module.meta.type_descriptors,
+        type_descriptors: &module.target.meta.type_descriptors,
         type_tds: &type_tds,
         external_type_tds: &external_type_tds,
         target_data: &target_data,
     };
     for &function in &declarations.functions {
-        if selection.defines_callable(function.callable_body.id()) {
+        if selection.defines_callable(function.execution.callable_body.id()) {
             let runtime_scan_plan = runtime_scan_plans
-                .callable(function.callable_body.id())
+                .callable(function.execution.callable_body.id())
                 .ok_or_else(|| {
                     CodegenError::internal(format!(
                         "callable {} has no runtime scan plan",
-                        function.callable_body.id()
+                        function.execution.callable_body.id()
                     ))
                 })?;
             emit_function(
@@ -359,10 +360,14 @@ fn emit_llvm_module_with_surface<'ctx, R>(
             )?;
         }
     }
-    if module.meta.target_profile.native_object_format() == scoop_lir::NativeObjectFormat::Coff64 {
+    if module.target.meta.target_profile.native_object_format()
+        == scoop_lir::NativeObjectFormat::Coff64
+    {
         crate::coff_llvm::prepare(&llvm, symbol_plans)?;
     }
-    if module.meta.target_profile.native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
+    if module.target.meta.target_profile.native_object_format()
+        == scoop_lir::NativeObjectFormat::Elf64
+    {
         if !matches!(selection, StrongObjectEmissionSelection::CallableBody(_)) {
             symbol_plans.prepare(&llvm)?;
         }
@@ -371,14 +376,14 @@ fn emit_llvm_module_with_surface<'ctx, R>(
         }
         for (&id, &emitted) in &globals {
             if matches!(
-                module.globals[id].init,
+                module.target.globals[id].init,
                 GlobalInit::ImportedStorage { .. } | GlobalInit::ImportedImmortal { .. }
             ) {
                 crate::elf_llvm::apply_visibility(emitted);
             }
         }
         for &id in &declarations.external {
-            let callable = &module.meta.external_callables[id];
+            let callable = &module.target.meta.external_callables[id];
             if let Some(function) = llvm.get_function(callable.expected_symbol().symbol().as_str())
             {
                 crate::elf_llvm::apply_visibility(function.as_global_value());
@@ -467,8 +472,8 @@ pub(crate) fn emit_llvm_module<'ctx>(
     machine: &TargetMachine,
     profile: ValidatedBackendProfile,
 ) -> Result<LlvmModule<'ctx>, CodegenError> {
-    profile.validate_lir_target_profile(module.meta.target_profile)?;
-    if !module.initialization_units.is_empty() {
+    profile.validate_lir_target_profile(module.target.meta.target_profile)?;
+    if !module.target.initialization_units.is_empty() {
         return Err(CodegenError::internal(
             "initialization units require a sealed strong production section".to_string(),
         ));

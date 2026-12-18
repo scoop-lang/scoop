@@ -93,7 +93,7 @@ pub fn resolve_trusted_core_slot(
 
 pub(crate) fn resolve_trusted_core_slot_at(
     sysroot: &Path,
-    target: ValidatedLirTargetSelection,
+    target: impl Into<scoop_lir::CompilationTarget>,
 ) -> Result<TrustedCoreSlotLayoutV1, TrustedCoreSlotError> {
     let real_sysroot = std::fs::canonicalize(sysroot).map_err(|source| {
         TrustedCoreSlotError::new(

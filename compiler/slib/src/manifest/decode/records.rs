@@ -287,9 +287,10 @@ pub(super) struct DecodedSemanticFingerprintRecord {
 impl DecodedSemanticFingerprintRecord {
     pub(super) fn validate(
         self,
+        profile: crate::ArtifactCapabilityProfile,
     ) -> Result<SemanticFingerprintRecord, SemanticFingerprintValidationError> {
         let code = validate_code_availability(self.code)?;
-        let runtime_image = validate_runtime_availability(self.runtime_image)?;
+        let runtime_image = validate_runtime_availability(profile, self.runtime_image)?;
         Ok(SemanticFingerprintRecord::from_digests(
             HirFingerprint::from_array(*self.hir.as_array()),
             MirFingerprint::from_array(*self.mir.as_array()),
@@ -314,15 +315,20 @@ fn validate_code_availability(
 }
 
 fn validate_runtime_availability(
+    profile: crate::ArtifactCapabilityProfile,
     decoded: DecodedFingerprintAvailability,
 ) -> Result<FingerprintAvailability<RuntimeImageFingerprint>, SemanticFingerprintValidationError> {
-    match decoded {
-        DecodedFingerprintAvailability::Available(value) => Ok(FingerprintAvailability::Available(
-            RuntimeImageFingerprint::from_array(*value.as_array()),
-        )),
-        DecodedFingerprintAvailability::Unavailable => {
-            Err(SemanticFingerprintValidationError::RuntimeImageMustBeAvailable)
+    use crate::ArtifactCapabilityProfile as Profile;
+    match (profile, decoded) {
+        (Profile::Native, DecodedFingerprintAvailability::Available(value)) => {
+            Ok(FingerprintAvailability::Available(
+                RuntimeImageFingerprint::from_array(*value.as_array()),
+            ))
         }
+        (Profile::WasmGc, DecodedFingerprintAvailability::Unavailable) => {
+            Ok(FingerprintAvailability::Unavailable)
+        }
+        _ => Err(SemanticFingerprintValidationError::RuntimeImageMismatch),
     }
 }
 
@@ -358,15 +364,15 @@ impl WireDecode for DecodedSemanticFingerprintRecord {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SemanticFingerprintValidationError {
     CodeMustBeAvailable,
-    RuntimeImageMustBeAvailable,
+    RuntimeImageMismatch,
 }
 
 impl fmt::Display for SemanticFingerprintValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::CodeMustBeAvailable => "production artifact code fingerprint must be available",
-            Self::RuntimeImageMustBeAvailable => {
-                "production artifact runtime image fingerprint must be available"
+            Self::RuntimeImageMismatch => {
+                "runtime image availability disagrees with the artifact profile"
             }
         })
     }
@@ -438,10 +444,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn production_requires_both_available_fingerprints() {
+    fn native_production_requires_both_available_fingerprints() {
         let code = DecodedFingerprintAvailability::Available(Digest256::from_array([4; 32]));
         let runtime = DecodedFingerprintAvailability::Available(Digest256::from_array([5; 32]));
-        let production = decoded(code.clone(), runtime.clone()).validate().unwrap();
+        let production = decoded(code.clone(), runtime.clone())
+            .validate(crate::ArtifactCapabilityProfile::Native)
+            .unwrap();
         assert!(matches!(
             production.code(),
             FingerprintAvailability::Available(_)
@@ -451,12 +459,14 @@ mod tests {
             FingerprintAvailability::Available(_)
         ));
         assert_eq!(
-            decoded(DecodedFingerprintAvailability::Unavailable, runtime).validate(),
+            decoded(DecodedFingerprintAvailability::Unavailable, runtime)
+                .validate(crate::ArtifactCapabilityProfile::Native),
             Err(SemanticFingerprintValidationError::CodeMustBeAvailable),
         );
         assert_eq!(
-            decoded(code, DecodedFingerprintAvailability::Unavailable).validate(),
-            Err(SemanticFingerprintValidationError::RuntimeImageMustBeAvailable),
+            decoded(code, DecodedFingerprintAvailability::Unavailable)
+                .validate(crate::ArtifactCapabilityProfile::Native),
+            Err(SemanticFingerprintValidationError::RuntimeImageMismatch),
         );
     }
 

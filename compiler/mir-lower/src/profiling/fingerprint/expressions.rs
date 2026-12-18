@@ -22,20 +22,17 @@ impl Writer<'_> {
             }
             E::DataBorrow(operation) => {
                 self.tag("data-borrow");
-                self.tag(operation.kind.name());
-                match operation.kind {
-                    mir::DataBorrowOperationKind::DataPointer(source)
-                    | mir::DataBorrowOperationKind::Length(source) => match source {
-                        mir::BorrowDataSource::Array(id) => {
-                            self.tag("array");
-                            self.ty(&mir::Type::Class(id));
-                        }
-                        mir::BorrowDataSource::String => self.tag("string"),
-                    },
-                    mir::DataBorrowOperationKind::PushPinFrame
-                    | mir::DataBorrowOperationKind::PopPinFrame => {}
+                self.tag(operation.name());
+                match operation.source {
+                    mir::BorrowDataSource::Array(id) => {
+                        self.tag("array");
+                        self.ty(&mir::Type::Class(id));
+                    }
+                    mir::BorrowDataSource::String => self.tag("string"),
                 }
-                self.expr(&operation.operand);
+                for op in operation.operands() {
+                    self.expr(op);
+                }
             }
             E::ArrayConst(value) => {
                 self.tag("array-constant");

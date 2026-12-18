@@ -69,11 +69,12 @@ impl Plan {
         let mut storage = HashMap::new();
         // Keep local allocation deterministic even when CFG block order is arbitrary.
         for (id, _) in body.blocks.iter().filter(|(id, _)| used.contains(id)) {
-            let entry = if let Some(query) = lowerer.interface_queries.source(checks[&id].source) {
-                query.entry
-            } else {
-                lowerer.new_hidden_local(lir::METADATA_PTR)?
-            };
+            let entry =
+                if let Some(query) = lowerer.target.interface_queries.source(checks[&id].source) {
+                    query.entry
+                } else {
+                    lowerer.new_hidden_local(lir::METADATA_PTR)?
+                };
             storage.insert(id, entry);
         }
         let mut entries = HashMap::new();

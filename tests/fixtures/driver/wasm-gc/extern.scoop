@@ -1,0 +1,12 @@
+@ThreadLocal
+private var state: Int = 7
+@Extern(name = "foo")
+fun bad(a: Int)
+@Extern(name = "scoop_host_write", abi = "scoop")
+fun invalid(a: Int, b: Int, c: UInt)
+@Extern(name = "not_known", abi = "scoop")
+fun stray()
+class Resource {
+    release {}
+}
+fun main() {}

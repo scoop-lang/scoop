@@ -53,23 +53,19 @@ fn initialization_function(
     function
 }
 
-#[test]
-fn initialization_display_name_survives_lir_lowering() {
-    let mut builder = Builder::new();
-    let main = builder.main(Arena::new(), Vec::new());
-    let mut source = builder.finish(main);
+pub(super) fn add_unit(
+    source: &mut mir::Module,
+    main: mir::FunctionId,
+) -> mir::InitializationUnitId {
     let unit_identity = initialization_unit_identity();
     let persistent_unit = unit_identity.id();
     let initializer = initialization_function(
-        &mut source,
+        source,
         persistent_unit,
         InitializationCallableRole::Initializer,
     );
-    let ensure = initialization_function(
-        &mut source,
-        persistent_unit,
-        InitializationCallableRole::Ensure,
-    );
+    let ensure =
+        initialization_function(source, persistent_unit, InitializationCallableRole::Ensure);
     let storage_owner = property_owner("value");
     let storage = source.globals.alloc(mir::Global {
         debug_origin: Default::default(),
@@ -109,11 +105,23 @@ fn initialization_display_name_survives_lir_lowering() {
         cycle_thrower: mir::InitializationCycleThrower::Local(main),
     });
     assert_eq!(unit, unit_id);
+    unit
+}
+
+#[test]
+fn initialization_display_name_survives_lir_lowering() {
+    let mut builder = Builder::new();
+    let main = builder.main(Arena::new(), Vec::new());
+    let mut source = builder.finish(main);
+    let unit = add_unit(&mut source, main);
+    let unit_id = unit;
+    let persistent_unit = source.initialization_units[unit].identity.id();
+    let storage_owner = property_owner("value");
     let expected_unit_identity = source.initialization_units[unit].identity.clone();
 
     let module = lower(source);
-    let lowered_unit =
-        &module.initialization_units[lir::InitializationUnitId::from_raw(unit_id.into_raw())];
+    let lowered_unit = &module.target.initialization_units
+        [lir::InitializationUnitId::from_raw(unit_id.into_raw())];
     assert_eq!(lowered_unit.display_name, "top-level:value");
     assert_eq!(lowered_unit.identity, expected_unit_identity);
     assert_ne!(
@@ -124,7 +132,7 @@ fn initialization_display_name_survives_lir_lowering() {
         identity: storage_identity,
         layout: storage_layout,
         ..
-    } = &module.globals[lowered_unit.kind.storage()].init
+    } = &module.target.globals[lowered_unit.kind.storage()].init
     else {
         panic!("initialization storage must remain a storage global")
     };
@@ -152,7 +160,7 @@ fn initialization_display_name_survives_lir_lowering() {
         identity: failure_identity,
         layout: failure_layout,
         ..
-    } = &module.globals[lowered_unit.failure_root].init
+    } = &module.target.globals[lowered_unit.failure_root].init
     else {
         panic!("initialization failure root must remain a storage global")
     };
@@ -183,7 +191,7 @@ fn initialization_display_name_survives_lir_lowering() {
     let gateway = module
         .functions
         .iter()
-        .find(|function| function.callable_body.id() == gateway_body)
+        .find(|function| function.execution.callable_body.id() == gateway_body)
         .expect("an eager initialization unit emits one startup gateway");
     assert_eq!(gateway.gc_effect, lir::GcEffect::Managed);
     assert!(matches!(
@@ -192,14 +200,14 @@ fn initialization_display_name_survives_lir_lowering() {
             if site.kind == lir::ManagedPollKind::Gateway
     ));
     assert!(matches!(
-        gateway.signature.result(),
+        gateway.execution.signature.result(),
         lir::AbiReturn::Direct(_)
     ));
     let lir::Terminator::Invoke { site } = &gateway.blocks[gateway.entry].terminator else {
         panic!("the no-throw startup gateway invokes the unit ensure function");
     };
     assert_eq!(
-        site.destination(&gateway.call_targets),
+        site.destination(&gateway.execution.call_targets),
         lir::CallDestination::Local(lowered_unit.ensure.declaration())
     );
 }

@@ -18,8 +18,8 @@ mod graph;
 mod inline;
 mod interface_views;
 mod intrinsics;
+mod loops;
 mod observation;
-mod poll_chunks;
 mod private_calls;
 mod profile_counts;
 mod receivers;
@@ -369,11 +369,13 @@ fn run_with_intrinsics(
             borrowed_values::run(module, inliner, &mut registry);
         }
     }
-    if options.poll_chunking {
-        poll_chunks::run(
+    if options.optimize_cfg || options.poll_chunking {
+        loops::run(
             module,
             &mut registry,
-            options.policy.poll_interval(),
+            options
+                .poll_chunking
+                .then(|| options.policy.poll_interval()),
             options.profile_optimizations,
             observer.as_ref(),
         );

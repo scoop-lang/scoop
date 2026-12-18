@@ -1,5 +1,6 @@
 package test.core.tests.consumer.type_model_combined.p0
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 import test.core.tests.consumer.type_model_combined.p1.*
 
@@ -18,7 +19,7 @@ private fun exerciseConsumer() {
         case TypeShape.Struct(val value) -> value
         else -> throw IllegalStateException()
     }
-    gcCollect()
+    exerciseHeap()
     val field = shape.fields[0L]
     check(field.owner == descriptor.type)
     check(field.type == textType())
@@ -50,7 +51,7 @@ private fun exerciseConsumer() {
     check(findAnnotations([], key).size == 0L)
 
     val values = annotationValues()
-    gcCollect()
+    exerciseHeap()
     check(values.size == 14L)
     check(when (values[9L]) {
         case AnnotationValue.Integer(IntegerValue.ULong(val value)) -> value == 18446744073709551615uL

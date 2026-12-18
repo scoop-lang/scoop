@@ -59,7 +59,9 @@ fn static_enum_constants_keep_nested_relocations_and_float_bits() {
             }],
         },
     ]);
-    globals.alloc(storage_global(
+    globals.alloc(storage_global_with_defs(
+        &Default::default(),
+        &enums,
         "packet",
         LirType::Enum(packet),
         RefScan::References(vec![16]),
@@ -70,7 +72,9 @@ fn static_enum_constants_keep_nested_relocations_and_float_bits() {
             },
         },
     ));
-    let tuple_global = storage_global(
+    let tuple_global = storage_global_with_defs(
+        &Default::default(),
+        &enums,
         "tuple",
         tuple_type,
         RefScan::References(vec![8]),
@@ -78,7 +82,9 @@ fn static_enum_constants_keep_nested_relocations_and_float_bits() {
     );
     let tuple_id = storage_id(&tuple_global);
     globals.alloc(tuple_global);
-    let unit_global = storage_global(
+    let unit_global = storage_global_with_defs(
+        &Default::default(),
+        &enums,
         "unit",
         LirType::Aggregate(Vec::new()),
         RefScan::None,
@@ -145,7 +151,9 @@ fn optional_interface_reserves_both_fields_before_the_next_static_root() {
     });
     let mut globals = Arena::new();
     let text = globals.alloc(string_global(0, "ok"));
-    globals.alloc(storage_global(
+    globals.alloc(storage_global_with_defs(
+        &Default::default(),
+        &enums,
         "tuple",
         LirType::Aggregate(vec![LirType::Enum(option), crate::MANAGED_PTR]),
         RefScan::References(vec![0, 16]),

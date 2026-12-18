@@ -11,7 +11,7 @@ import package_component
 import package_manifest
 import package_windows
 import release_build
-from target_catalog import PROFILING_TARGETS, TARGETS, produced_targets
+from target_catalog import COMPILATION_TARGETS, PROFILING_TARGETS, WASM_GC, produced_targets
 
 
 def argument_parser(description=__doc__, *, include_version=True):
@@ -24,7 +24,7 @@ def argument_parser(description=__doc__, *, include_version=True):
     parser.add_argument(
         "--target",
         action="append",
-        choices=TARGETS,
+        choices=COMPILATION_TARGETS,
         help="Select a local production target (repeatable)",
     )
     return parser
@@ -33,7 +33,9 @@ def argument_parser(description=__doc__, *, include_version=True):
 def selected_targets(parser, args):
     produced = produced_targets(args.host)
     targets = list(dict.fromkeys(args.target or produced))
-    allowed = TARGETS if args.scope == "all" and args.prepared_sysroot else produced
+    allowed = set(produced)
+    if args.scope == "all":
+        allowed.update(COMPILATION_TARGETS if args.prepared_sysroot else [WASM_GC])
     if extra := set(targets) - set(allowed):
         parser.error(
             f"{args.host} does not produce {', '.join(sorted(extra))}. "
@@ -65,7 +67,8 @@ def build_package(parser, args):
             docs = None
             sysroot = args.prepared_sysroot
             if sysroot is None:
-                build_target.build(target_args, target, "target-native")
+                if target != WASM_GC:
+                    build_target.build(target_args, target, "target-native")
                 sysroot = build_target.build(target_args, target, "system")
                 if target in PROFILING_TARGETS:
                     build_target.build(target_args, target, "profiling")

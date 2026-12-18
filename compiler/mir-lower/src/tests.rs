@@ -321,7 +321,7 @@ fn rebuild_callback_identities(module: &hir::Module) -> hir::HirCallbackRegistra
 }
 
 fn dump(module: &mir::Module) -> String {
-    mir::dump(module)
+    mir::dump(module, scoop_identity::SourcePlatform::Native)
         .lines()
         .filter(|line| {
             !(line.contains("class _") && line.contains("ExceptionProtocol"))

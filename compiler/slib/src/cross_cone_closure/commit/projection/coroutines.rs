@@ -7,9 +7,9 @@ use scoop_identity::{
 };
 use scoop_mir::{MirCallableLoweringRoleV1, SelectedExternalMirCallable};
 
-use super::{CrossConeMirSelectionProjectionError as Error, ValidatedCrossConeSemanticClosure};
+use super::{CrossConeMirSelectionProjectionError as Error, MirImports};
 
-impl ValidatedCrossConeSemanticClosure {
+impl MirImports<'_> {
     pub(super) fn project_coroutine_starts(
         &self,
         hir: &DependencyHirOutput,
@@ -41,8 +41,9 @@ impl ValidatedCrossConeSemanticClosure {
             let ExactTypeKey::Nominal(source) = result.key() else {
                 continue;
             };
-            let provider = self.identity_inputs().find_map(|(_, identities)| {
-                identities
+            let provider = self.providers().find_map(|dependency| {
+                dependency
+                    .identities
                     .canonical_key::<_, scoop_identity::SourceDeclarationKey>(*source)
                     .ok()
                     .map(|declaration| declaration.origin())
@@ -60,9 +61,7 @@ impl ValidatedCrossConeSemanticClosure {
                 .provider(provider)
                 .ok_or(Error::MissingProvider { provider })?;
             let definition = artifact
-                .production()
-                .layout()
-                .mir_type_bridge()
+                .bridge
                 .exports()
                 .callables()
                 .get(target)

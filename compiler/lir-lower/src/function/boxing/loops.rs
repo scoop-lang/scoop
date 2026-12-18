@@ -87,7 +87,7 @@ impl FunctionLowerer<'_> {
         entry: lir::BlockId,
     ) -> StorageResult<lir::BlockId> {
         let body = &function.body;
-        if body.loop_header_polls.is_empty() {
+        if body.loop_headers.is_empty() {
             return Ok(entry);
         }
         let cyclic = mir::cfg::cyclic_nodes(&mir::cfg::block_edges(body));
@@ -96,8 +96,14 @@ impl FunctionLowerer<'_> {
             if cyclic[mir::cfg::index(block)] {
                 mir::visit_block_exprs(data, &mut |expr| {
                     if let mir::ExprKind::Box(operand) = &expr.kind
-                        && let Some(key) =
-                            Source::key(operand, &self.type_descriptors.for_boxed_type(&operand.ty))
+                        && let Some(key) = Source::key(
+                            operand,
+                            &self
+                                .target
+                                .projection
+                                .type_descriptors
+                                .for_boxed_type(&operand.ty),
+                        )
                     {
                         keys.insert(key);
                     }
@@ -131,7 +137,7 @@ impl FunctionLowerer<'_> {
                     local: slot,
                     value: lir::Value::NullPointer(lir::PointerKind::Managed),
                 });
-            self.loop_boxes.0.insert(key, slot);
+            self.target.loop_boxes.0.insert(key, slot);
         }
         Ok(prologue)
     }

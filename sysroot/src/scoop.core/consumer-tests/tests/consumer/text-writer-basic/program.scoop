@@ -1,5 +1,6 @@
 package test.core.tests.consumer.text_writer_basic
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 fun check(condition: Boolean): Unit {
     if (!condition) { throw IllegalStateException() }
@@ -17,7 +18,7 @@ private fun exerciseConsumer() {
     check(first.charLength == 4L)
     check(writer.toString() == first)
     output.write("\n")
-    gcCollect()
+    exerciseHeap()
     check(first == "A雪\u0000🚀")
     check(writer.toString() == first + "\n")
 
@@ -29,7 +30,7 @@ private fun exerciseConsumer() {
         expected = expected + part
     }
     val snapshot = many.toString()
-    gcCollect()
+    exerciseHeap()
     many.write("tail")
     check(snapshot == expected)
     check(many.toString() == expected + "tail")

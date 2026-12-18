@@ -55,14 +55,7 @@ impl LoweringContext {
     }
 
     pub(crate) fn pointer_layout(self, kind: lir::PointerKind) -> PhysicalLayout {
-        let layout = match kind {
-            lir::PointerKind::Managed => self.target_profile.managed_pointer_layout(),
-            lir::PointerKind::Raw => self.target_profile.data_pointer().layout(),
-            lir::PointerKind::Code => self.target_profile.code_pointer().layout(),
-            lir::PointerKind::Metadata => self.target_profile.metadata_pointer_layout(),
-        };
-        debug_assert_eq!(layout, self.target_profile.pointer_layout(kind));
-        PhysicalLayout::from_scalar(layout)
+        PhysicalLayout::from_scalar(self.target_profile.pointer_layout(kind))
     }
 
     pub(crate) fn aggregate_layout(
@@ -87,21 +80,23 @@ impl LoweringContext {
         )
     }
 
+    pub(crate) fn interface_layout(self) -> (u64, u64) {
+        let layout = self.target_profile.interface_layout().storage;
+        (layout.size(), layout.alignment().get())
+    }
+
     /// Runtime object header `{ metadata-ptr td, i64 gc-word }`.
     pub(crate) fn object_header_layout(self) -> PhysicalLayout {
-        self.aggregate_layout([
-            self.pointer_layout(lir::PointerKind::Metadata),
-            self.scalar_layout(lir::BackendScalarKind::I64),
-        ])
-        .1
+        let geometry = self.target_profile.object_header_layout();
+        PhysicalLayout {
+            size: geometry.size(),
+            align: geometry.alignment().get(),
+        }
     }
 
     pub(crate) fn object_type_descriptor_offset(self) -> u64 {
-        self.aggregate_layout([
-            self.pointer_layout(lir::PointerKind::Metadata),
-            self.scalar_layout(lir::BackendScalarKind::I64),
-        ])
-        .0[0]
+        // The descriptor is the first header field on all native targets.
+        0
     }
 
     /// Runtime String fixed prefix `{ object-header, i64 length }`.
@@ -126,7 +121,7 @@ impl LoweringContext {
     /// default-address-space pointer slots rooted at the object address.
     pub(crate) fn closure_invoke_dispatch_slot(self) -> u32 {
         let (invoke_offset, _) = self.closure_prefix();
-        let pointer_stride = self.pointer_layout(lir::PointerKind::Raw).size;
+        let pointer_stride = self.target_profile.dispatch_slot_stride().get();
         assert_eq!(
             invoke_offset % pointer_stride,
             0,

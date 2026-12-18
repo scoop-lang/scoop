@@ -1,0 +1,165 @@
+// Copyright 2018 Ulf Adams. Licensed under the Apache License, Version 2.0.
+// See sysroot/vendor/ryu/LICENSE-Apache2. Adapted for Scoop from the vendored
+// Ryu sources. This port uses the same 125-bit powers for Float and Double.
+
+// Finite inputs only. The common formatter handles NaNs and infinities.
+@Unsafe
+internal fun coreFloatShortest(value: Float, bytes: Ptr<Byte>): Int =
+    ryuWrite(value.toBits().toUInt().toULong(), 23L, 127L, bytes)
+
+@Unsafe
+internal fun coreDoubleShortest(value: Double, bytes: Ptr<Byte>): Int =
+    ryuWrite(value.toBits().toULong(), 52L, 1023L, bytes)
+
+// Upper limb of an unsigned 64 x 64 product, using only 32-bit factors.
+private fun ryuHigh(x: ULong, y: ULong): ULong {
+    val x0 = x and 4294967295uL
+    val x1 = x shr 32L
+    val y0 = y and 4294967295uL
+    val y1 = y shr 32L
+    val middle = x1 * y0 + ((x0 * y0) shr 32L)
+    val carry = ((middle and 4294967295uL) + x0 * y1) shr 32L
+    return x1 * y1 + (middle shr 32L) + carry
+}
+
+private fun ryuPairShift(low: ULong, high: ULong, shift: Long): ULong =
+    (low shr shift) or (high shl (64L - shift))
+
+// Return the middle and high limbs of a 64 x 128 product.
+private fun ryuProduct(value: ULong, factor: (ULong, ULong)): (ULong, ULong) {
+    val low = value * factor._2
+    val middle = low + ryuHigh(value, factor._1)
+    val high = ryuHigh(value, factor._2) + (if (middle < low) 1uL else 0uL)
+    return (middle, high)
+}
+
+private fun ryuScale(value: ULong, factor: (ULong, ULong), shift: Long): ULong {
+    val product = ryuProduct(value, factor)
+    return ryuPairShift(product._1, product._2, shift - 64L)
+}
+
+private fun ryuPowerBits(n: Long): Long = ((n * 1217359L) shr 19L) + 1L
+
+// Reconstruct one entry from a multiple of 26 and a power that fits in ULong.
+private fun ryuPower(n: Long, inverse: Boolean): (ULong, ULong) {
+    val base = if (inverse) (n + 25L) / 26L else n / 26L
+    val factor = if (inverse) ryuInverseFactor(base) else ryuFactor(base)
+    val start = 26L * base
+    var offset = if (inverse) start - n else n - start
+    if (offset == 0L) { return factor }
+    var power = 1uL
+    while (offset > 0L) { power *= 5uL; offset -= 1L }
+    val delta = ryuPowerBits(n) - ryuPowerBits(start)
+    val shift = if (inverse) -delta else delta
+    val adjust = if (inverse) 1uL else 0uL
+    val lo = factor._1 - adjust
+    val product = ryuProduct(power, (lo, factor._2))
+    val packed = if (inverse) ryuInverseCorrection(n / 16L) else ryuCorrection(n / 16L)
+    val correction = (packed shr ((n % 16L) * 2L)) and 3uL
+    val lower = ryuPairShift(power * lo, product._1, shift) + adjust + correction
+    return (lower, ryuPairShift(product._1, product._2, shift))
+}
+
+private fun ryuMultipleOfFive(value: ULong, power: Long): Boolean {
+    var n = value
+    var remaining = power
+    while (remaining > 0L) {
+        if (n % 5uL != 0uL) { return false }
+        n /= 5uL
+        remaining -= 1L
+    }
+    return true
+}
+
+// Convert the two exact rounding boundaries and their center to a shared
+// decimal scale. Even significands include their halfway endpoints.
+private fun ryuDecimal(significand: ULong, e2: Long, symmetric: Boolean): (ULong, Long) {
+    val even = (significand and 1uL) == 0uL
+    val center = significand * 4uL
+    val lower = center - (if (symmetric) 2uL else 1uL)
+    val upper = center + 2uL
+    val inverse = e2 >= 0L
+    val q = if (inverse) {
+        ((e2 * 78913L) shr 18L) - (if (e2 > 3L) 1L else 0L)
+    } else {
+        ((-e2 * 732923L) shr 20L) - (if (e2 < -1L) 1L else 0L)
+    }
+    val power = if (inverse) q else -e2 - q
+    val factor = ryuPower(power, inverse)
+    val shift = if (inverse) q - e2 + 124L + ryuPowerBits(power) else q + 125L - ryuPowerBits(power)
+    var exponent = if (inverse) q else q + e2
+    var low = ryuScale(lower, factor, shift)
+    var high = ryuScale(upper, factor, shift)
+    var value = ryuScale(center, factor, shift)
+    var exactLow = false
+    var exactValue = false
+    if (inverse) {
+        if (q <= 21L) {
+            if (center % 5uL == 0uL) {
+                exactValue = ryuMultipleOfFive(center, q)
+            } else if (even) {
+                exactLow = ryuMultipleOfFive(lower, q)
+            } else if (ryuMultipleOfFive(upper, q)) {
+                high -= 1uL
+            }
+        }
+    } else if (q <= 1L) {
+        exactValue = true
+        if (even) { exactLow = symmetric } else { high -= 1uL }
+    } else if (q < 63L) {
+        exactValue = (center and ((1uL shl q) - 1uL)) == 0uL
+    }
+
+    // Remove digits while a valid rounded decimal remains in the interval.
+    var last = 0uL
+    while (high / 10uL > low / 10uL || (exactLow && low % 10uL == 0uL)) {
+        exactLow = exactLow && low % 10uL == 0uL
+        exactValue = exactValue && last == 0uL
+        last = value % 10uL
+        value /= 10uL
+        high /= 10uL
+        low /= 10uL
+        exponent += 1L
+    }
+    val halfway = exactValue && last == 5uL && value % 2uL == 0uL
+    if ((value == low && (!even || !exactLow)) || (last >= 5uL && !halfway)) {
+        value += 1uL
+    }
+    return (value, exponent)
+}
+
+// Emit the digit sequence followed by E and its scientific exponent. The
+// shared formatter consumes digits in order and supplies the decimal point.
+@Unsafe
+private fun ryuWrite(bits: ULong, width: Long, bias: Long, bytes: Ptr<Byte>): Int {
+    val implicit = 1uL shl width
+    val fraction = bits and (implicit - 1uL)
+    val exponent = ((bits shr width) and (bias * 2L + 1L).toULong()).toLong()
+    val significand = if (exponent == 0L) fraction else implicit or fraction
+    val e2 = (if (exponent == 0L) 1L else exponent) - bias - width - 2L
+    val decimal = if (significand == 0uL) (0uL, 0L) else ryuDecimal(significand, e2, fraction != 0uL || exponent <= 1L)
+    var scratch = (0uL, 0uL, 0uL)
+    val buffer = addressOf(scratch).cast<Byte>()
+    val length = coreWriteUnsignedDecimal(decimal._1, buffer)
+    var position = 0L
+    if ((bits shr width).toLong() > bias * 2L + 1L) {
+        bytes.store(45.toByte())
+        position = 1L
+    }
+    var i = 20L - length
+    while (i < 20L) {
+        bytes.store(position, buffer.load(i))
+        position += 1L
+        i += 1L
+    }
+    bytes.store(position, 69.toByte())
+    position += 1L
+    val count = coreWriteSignedDecimal(decimal._2 + length - 1L, buffer)
+    i = 20L - count
+    while (i < 20L) {
+        bytes.store(position, buffer.load(i))
+        position += 1L
+        i += 1L
+    }
+    return position.toInt()
+}

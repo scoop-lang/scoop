@@ -58,8 +58,11 @@ impl CLayoutStorageReplayV1 {
             aligned: c_alignment(canonical.aligned()),
             packed: c_alignment(canonical.packed()),
         };
-        let cursor = StorageLayoutCursorV1::new(target, StoragePlacementPolicyV1::CLayout(policy))
-            .map_err(StorageReplayError::Shape)?;
+        let cursor = StorageLayoutCursorV1::new(
+            target.data_layout(),
+            StoragePlacementPolicyV1::CLayout(policy),
+        )
+        .map_err(StorageReplayError::Shape)?;
         let placed = aggregate::place(target, fields, cursor, BTreeSet::new())?;
         let aggregate = aggregate::finish(target, placed)?;
         if aggregate.storage.byte_size() != canonical.byte_size()

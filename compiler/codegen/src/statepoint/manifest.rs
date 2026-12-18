@@ -154,22 +154,13 @@ pub(crate) fn expectations(module: &scoop_lir::Module) -> Result<ExpectedSafepoi
                         scoop_lir::Instruction::BoxValue {
                             safepoint, live, ..
                         }
-                        | scoop_lir::Instruction::ArrayAllocDynamic {
-                            safepoint, live, ..
-                        }
-                        | scoop_lir::Instruction::ArrayAlloc {
+                        | scoop_lir::Instruction::ArrayAllocate {
                             safepoint, live, ..
                         }
                         | scoop_lir::Instruction::StringConcat {
                             safepoint, live, ..
                         }
                         | scoop_lir::Instruction::StringCopy {
-                            safepoint, live, ..
-                        }
-                        | scoop_lir::Instruction::ArrayAssembly {
-                            safepoint, live, ..
-                        }
-                        | scoop_lir::Instruction::ArrayClone {
                             safepoint, live, ..
                         } => Some((*safepoint, relocating_roots(live))),
                         _ => None,
@@ -180,6 +171,7 @@ pub(crate) fn expectations(module: &scoop_lir::Module) -> Result<ExpectedSafepoi
                 .map(|(_, site)| (site, ExpectedStatepoint::ZeroLiveInvoke));
             for (safepoint, expectation) in instruction_sites.chain(invoke_site) {
                 let safepoint = function
+                    .execution
                     .safepoints
                     .get(safepoint)
                     .ok_or_else(|| {

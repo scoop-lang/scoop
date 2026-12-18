@@ -10,7 +10,8 @@ impl FunctionLowerer<'_> {
         Ok(match call {
             PendingTypedCall::Void { signature, args } => {
                 let target =
-                    self.call_targets
+                    self.target
+                        .call_targets
                         .native_borrowed_targets
                         .void
                         .alloc(lir::CallTarget {
@@ -24,14 +25,15 @@ impl FunctionLowerer<'_> {
                 out,
                 args,
             } => {
-                let target =
-                    self.call_targets
-                        .native_borrowed_targets
-                        .elided_zst
-                        .alloc(lir::CallTarget {
-                            destination,
-                            signature,
-                        });
+                let target = self
+                    .target
+                    .call_targets
+                    .native_borrowed_targets
+                    .elided_zst
+                    .alloc(lir::CallTarget {
+                        destination,
+                        signature,
+                    });
                 Call::ElidedZst { target, out, args }
             }
             PendingTypedCall::Direct {
@@ -39,17 +41,18 @@ impl FunctionLowerer<'_> {
                 out,
                 args,
             } => {
-                let result = self.call_targets.direct_signatures[signature].result();
+                let result = self.target.call_targets.direct_signatures[signature].result();
                 let scan = lir::NonEmptyRefScan::new(result.scan().clone());
                 let ty = result.storage_type().clone();
-                let target =
-                    self.call_targets
-                        .native_borrowed_targets
-                        .direct
-                        .alloc(lir::CallTarget {
-                            destination,
-                            signature,
-                        });
+                let target = self
+                    .target
+                    .call_targets
+                    .native_borrowed_targets
+                    .direct
+                    .alloc(lir::CallTarget {
+                        destination,
+                        signature,
+                    });
                 match scan {
                     Some(scan) => Call::DirectRooted {
                         target,
@@ -66,7 +69,8 @@ impl FunctionLowerer<'_> {
                 storage,
                 args,
             } => {
-                let signature_value = &self.call_targets.indirect_result_signatures[signature];
+                let signature_value =
+                    &self.target.call_targets.indirect_result_signatures[signature];
                 assert_eq!(
                     signature_value.convention(),
                     lir::IndirectResultConvention::Sret,
@@ -74,6 +78,7 @@ impl FunctionLowerer<'_> {
                 );
                 let scan = lir::NonEmptyRefScan::new(signature_value.result().scan().clone());
                 let target = self
+                    .target
                     .call_targets
                     .native_borrowed_targets
                     .indirect_result
@@ -106,12 +111,13 @@ impl FunctionLowerer<'_> {
         Ok(match destination {
             NativeCallDestination::C(destination, mode) => {
                 assert_eq!(
-                    call.result_scan(&self.call_targets),
+                    call.result_scan(&self.target.call_targets),
                     &lir::RefScan::None,
                     "native-safe C ABI results must be GC-free"
                 );
-                let call = bind_typed_call(&mut self.call_targets.c_targets, destination, call);
-                if self.callable_body.release_owner().is_some() {
+                let call =
+                    bind_typed_call(&mut self.target.call_targets.c_targets, destination, call);
+                if self.target.callable_body.release_owner().is_some() {
                     lir::CallSite::ReleaseNativeLeaf(lir::ReleaseNativeLeafCallSite { call })
                 } else if mode == lir::CAbiCallMode::GcLeaf {
                     lir::CallSite::NativeGcLeaf(lir::NativeGcLeafCallSite { call })

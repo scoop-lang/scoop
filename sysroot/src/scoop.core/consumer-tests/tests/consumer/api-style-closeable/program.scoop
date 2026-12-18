@@ -1,5 +1,6 @@
 package test.core.tests.consumer.api_style_closeable
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 private fun check(value: Boolean, location: SourceLocation = currentSourceLocation()) {
     assertTrue(value, location = location)
@@ -8,7 +9,7 @@ private fun check(value: Boolean, location: SourceLocation = currentSourceLocati
 private class Resource : Closeable {
     var calls: Int = 0
     public override fun close() {
-        if (calls == 0) { calls += 1; gcCollect() }
+        if (calls == 0) { calls += 1; exerciseHeap() }
     }
 }
 
@@ -55,7 +56,7 @@ private fun exerciseConsumer() {
         })
     }, completion)
     check(suspended.calls == 0)
-    gcCollect()
+    exerciseHeap()
     gate.waiter!!.resume(42)
     check(completion.value == 42 && suspended.calls == 1)
 

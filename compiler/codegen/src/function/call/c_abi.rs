@@ -9,7 +9,13 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
     ) -> Option<&DirectCSignature> {
         let id = match destination {
             scoop_lir::CallDestination::NativePointer { signature, .. } => {
-                return Some(&self.function.call_targets.native_pointer_signatures[signature]);
+                return Some(
+                    &self
+                        .function
+                        .execution
+                        .call_targets
+                        .native_pointer_signatures[signature],
+                );
             }
             scoop_lir::CallDestination::Extern(id) => id,
             _ => return None,
@@ -96,7 +102,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
     fn c_storage_attributes(
         &self,
         index: u32,
-        value: &scoop_lir::AbiValue,
+        value: &scoop_lir::NativeValue,
         kind: Option<&str>,
         alignment: u64,
         apply: &mut impl FnMut(AttributeLoc, Attribute),

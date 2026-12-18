@@ -50,15 +50,11 @@ pub(super) fn lower_globals(
                 globals.alloc(imported::lower(&inputs, global, *provider, *storage)?),
             ),
             mir::GlobalStorage::Managed { initial_state } => {
+                let ty = lir_type(module, &global.ty);
+                let (geometry, scan) = storage::native_global(context, &ty, structs, enums)?;
                 let lir_id = globals.alloc(lir::Global {
                     address_kind: lir::PointerKind::Raw,
-                    scan: safepoints::root_scan(
-                        context,
-                        &lir_type(module, &global.ty),
-                        structs,
-                        enums,
-                        0,
-                    )?,
+                    scan,
                     init: lir::GlobalInit::Storage {
                         identity: static_storage_identity(
                             context,
@@ -74,7 +70,8 @@ pub(super) fn lower_globals(
                             &global.ty,
                             selected_layout,
                         )?,
-                        ty: lir_type(module, &global.ty),
+                        geometry,
+                        ty,
                         initial_state: lower_static_initial_state(
                             initial_state,
                             enums,
@@ -186,43 +183,44 @@ fn static_storage_identity(
     let enum_shape = |id: mir::EnumId| Ok(repr_shape(context, &enums[enum_def_id(id)].repr));
     let zero_sized = size_align(context, module, &enum_shape, &global.ty)?.0 == 0;
     let root = identity_roots.for_static_storage(global.storage_owner);
-    let identity = match global.storage_owner {
-        mir::StaticStorageOwner::GenericDelegate(unit) => {
+    Ok(
+        lir::StaticStorageIdentity::new(static_key(module, global, zero_sized), root)
+            .expect("validated static storage owner must derive a persistent identity"),
+    )
+}
+
+pub(super) fn static_key(
+    module: &mir::Module,
+    global: &mir::Global,
+    zero_sized: bool,
+) -> scoop_identity::StaticStorageKey {
+    use mir::StaticStorageOwner::*;
+    use scoop_identity::StaticStorageKey as Key;
+    match global.storage_owner {
+        GenericDelegate(unit) => {
             let unit = module
                 .initialization_units
                 .iter()
-                .find_map(|(_, value)| (value.identity.id() == unit).then_some(value))
-                .expect("delegate storage retains its initialization unit");
-            return Ok(lir::StaticStorageIdentity::delegated_application(
-                unit.identity.key(),
-                zero_sized,
-                root,
-            )
-            .expect("a generic delegate storage derives from its application unit"));
+                .find_map(|(_, value)| {
+                    (value.identity.id() == unit).then_some(value.identity.key())
+                })
+                .expect("delegate initialization unit");
+            if zero_sized {
+                Key::static_place_for_delegated_application(unit)
+            } else {
+                Key::delegated_application_delegate(unit)
+            }
+            .expect("delegated storage identity")
         }
-        mir::StaticStorageOwner::PropertyBacking(owner) if zero_sized => {
-            lir::StaticStorageIdentity::static_place_for_property(owner, root)
+        PropertyBacking(owner) | PropertyDelegate(owner) if zero_sized => {
+            Key::static_place_for_property(owner)
         }
-        mir::StaticStorageOwner::PropertyDelegate(owner) if zero_sized => {
-            lir::StaticStorageIdentity::static_place_for_property(owner, root)
-        }
-        mir::StaticStorageOwner::PropertyBacking(owner) => {
-            lir::StaticStorageIdentity::property_backing(owner, root)
-        }
-        mir::StaticStorageOwner::PropertyDelegate(owner) => {
-            lir::StaticStorageIdentity::property_delegate(owner, root)
-        }
-        mir::StaticStorageOwner::SingletonApplicationPublishedRoot(owner) => {
-            lir::StaticStorageIdentity::singleton_application_root(owner, root)
-        }
-        mir::StaticStorageOwner::SingletonPublishedRoot(owner) => {
-            lir::StaticStorageIdentity::singleton_published_root(owner, root)
-        }
-        mir::StaticStorageOwner::InitializationFailureRoot(unit) => {
-            lir::StaticStorageIdentity::initialization_failure_root(unit, root)
-        }
-    };
-    Ok(identity.expect("validated static storage owner must derive a persistent identity"))
+        PropertyBacking(owner) => Key::property_backing(owner),
+        PropertyDelegate(owner) => Key::property_delegate(owner),
+        SingletonApplicationPublishedRoot(owner) => Key::singleton_application_root(owner),
+        SingletonPublishedRoot(owner) => Key::singleton_published_root(owner),
+        InitializationFailureRoot(unit) => Key::initialization_failure_root(unit),
+    }
 }
 
 pub(super) fn static_storage_layout(
@@ -235,23 +233,7 @@ pub(super) fn static_storage_layout(
     use scoop_identity::RepresentationRole;
     let exact = exact_type_record(module, ty).id();
     let target = context.target_profile();
-    let role = match ty {
-        mir::Type::Struct(id)
-            if matches!(
-                &module.structs[*id].representation,
-                mir::StructRepresentation::Declared(mir::DeclaredStruct {
-                    c_layout: Some(_),
-                    ..
-                })
-            ) =>
-        {
-            RepresentationRole::CValue
-        }
-        mir::Type::FunPtr(_) | mir::Type::GcLeafFunPtr(_) => {
-            RepresentationRole::NativeFunctionPointer
-        }
-        _ => RepresentationRole::ManagedValue,
-    };
+    let role = crate::dependencies::value_role(module, ty);
     if let Some(source) = module.meta.source_exact_types.get(ty)
         && let mir::SourceExactTypeOwner::Cone(provider) = source.owner()
         && provider != module.cone

@@ -153,10 +153,7 @@ impl<'a, 'hir> ConstructorProjection<'a, 'hir> {
     ) -> Result<crate::GenericTemplatePredicatesV1, Error> {
         Ok(crate::GenericTemplatePredicatesV1::new(
             super::super::generic::binder_uses(no_gc.iter().copied(), &self.binders)?,
-            super::super::generic::binder_uses(
-                pointees.iter().map(|requirement| requirement.type_param),
-                &self.binders,
-            )?,
+            super::super::generic::gc_free_conditions(pointees, &self.binders)?,
         ))
     }
 

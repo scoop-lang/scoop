@@ -1,6 +1,9 @@
 use super::*;
 
-impl FunctionLowerer<'_> {
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     pub(super) fn lower_pointer_offset(
         &mut self,
         offset: &mir::Expr,
@@ -18,18 +21,10 @@ impl FunctionLowerer<'_> {
         self.lower_expr(offset)
     }
 
-    pub(super) fn pointer_storage(
-        &mut self,
-        pointee: &mir::Type,
-    ) -> StorageResult<abi::ValueStorage> {
-        let storage = self.value_type(pointee);
-        abi::classify_storage(self.context, storage, self.structs, self.enums)
-    }
-
     pub(in crate::function) fn logical_zst_value(
         &mut self,
         ty: &mir::Type,
-        representation: lir::AbiZst,
+        representation: lir::ZeroSizedValue,
     ) -> lir::Value {
         let out = self.new_temp(representation.storage_type().clone());
         let value =
@@ -46,18 +41,40 @@ impl FunctionLowerer<'_> {
         subtract: bool,
     ) -> StorageResult<lir::Value> {
         match self.pointer_storage(pointee)? {
-            abi::ValueStorage::ZeroSized(_) => Ok(pointer),
-            abi::ValueStorage::NonZero(pointee) => {
+            lir::StorageLayout::ZeroSized(_) => Ok(pointer),
+            lir::StorageLayout::NonZero(pointee) => {
                 let out = self.new_temp(lir::RAW_PTR);
                 self.push(lir::Instruction::PtrOffset {
                     out,
                     pointer,
                     element_offset: offset,
-                    element_size: pointee.layout().size(),
+                    element_size: pointee.bytes().layout().size(),
                     subtract,
                 });
                 Ok(lir::Value::Temp(out))
             }
         }
+    }
+}
+
+impl FunctionLowerer<'_> {
+    pub(in crate::function) fn pointer_storage(
+        &mut self,
+        pointee: &mir::Type,
+    ) -> StorageResult<lir::StorageLayout<lir::RawPointee>> {
+        let storage = self.value_type(pointee);
+        Ok(
+            match crate::storage::bytes(
+                self.target.projection.context,
+                storage,
+                self.target.projection.structs,
+                self.target.projection.enums,
+            )? {
+                lir::StorageLayout::ZeroSized(z) => lir::StorageLayout::ZeroSized(z),
+                lir::StorageLayout::NonZero(bytes) => {
+                    lir::StorageLayout::NonZero(lir::RawPointee::Native(bytes))
+                }
+            },
+        )
     }
 }

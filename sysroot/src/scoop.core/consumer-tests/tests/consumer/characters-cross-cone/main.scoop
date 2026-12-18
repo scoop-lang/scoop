@@ -1,5 +1,6 @@
 package test.core.tests.consumer.characters_cross_cone.p0
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 import test.core.tests.consumer.characters_cross_cone.p1.*
 
@@ -12,7 +13,7 @@ private fun exerciseConsumer() {
     val pair = mark("value")
     val symbols = ArrayList<Char>()
     symbols.add(localSnow)
-    gcCollect()
+    exerciseHeap()
     if (pair._2 != '🚀' || !scalarOrder || matched(symbols[0L]) != 42 || matched('x') != 0 ||
         classify((Some(localSnow), "value")) != 42 || defaultPattern() != 42 ||
         characterText(pair._2) != "🚀") { fail(Some("cross-cone")) }

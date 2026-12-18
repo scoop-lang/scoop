@@ -43,7 +43,7 @@ impl Projection<'_> {
                 {
                     return Err(ExactLayoutLoweringError::PhysicalDescriptor(source.exact()));
                 }
-                let descriptor = &self.output.module().meta.type_descriptors[descriptor];
+                let descriptor = &self.output.module().target.meta.type_descriptors[descriptor];
                 if descriptor.identity.exact_type() != source.exact()
                     || descriptor.instance_layout.scan_record().id() != record.scan()
                     || !scan::shape_matches(instance.shape(), &descriptor.instance_shape)?
@@ -292,6 +292,6 @@ impl<'a> Projection<'a> {
         {
             return Err(ExactLayoutLoweringError::PhysicalLayout(id));
         }
-        Ok(Some(&self.output.module().meta.layouts[layout]))
+        Ok(Some(&self.output.module().target.meta.layouts[layout]))
     }
 }

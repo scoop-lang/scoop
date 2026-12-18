@@ -9,8 +9,6 @@ impl CoreFfiProtocolV1 {
         [
             CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::GenericType(self.ptr)),
             CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::GenericType(self.fun_ptr)),
-            CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::GenericType(self.pinned_ptr)),
-            CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::GenericType(self.gc_handle)),
             CoreProtocolEntryV1::Callable(self.ptr_to_ulong.clone()),
             CoreProtocolEntryV1::Callable(self.ptr_cast.clone()),
             CoreProtocolEntryV1::Callable(self.ptr_load.clone()),
@@ -22,10 +20,6 @@ impl CoreFfiProtocolV1 {
             CoreProtocolEntryV1::Callable(self.address_of.clone()),
             CoreProtocolEntryV1::Callable(self.size_of.clone()),
             CoreProtocolEntryV1::Callable(self.align_of.clone()),
-            CoreProtocolEntryV1::Callable(self.gc_pin_raw.clone()),
-            CoreProtocolEntryV1::Callable(self.gc_unpin_raw.clone()),
-            CoreProtocolEntryV1::Callable(self.gc_get_handle_raw.clone()),
-            CoreProtocolEntryV1::Callable(self.gc_release_handle_raw.clone()),
             CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::GenericType(self.gc_leaf_fun_ptr)),
             CoreProtocolEntryV1::Callable(self.gc_leaf_fun_ptr_as_fun_ptr.clone()),
             CoreProtocolEntryV1::Callable(self.fun_ptr_as_gc_leaf.clone()),
@@ -41,8 +35,6 @@ impl DecodedCoreFfiProtocolV1 {
         let [
             ptr,
             fun_ptr,
-            pinned_ptr,
-            gc_handle,
             ptr_to_ulong,
             ptr_cast,
             ptr_load,
@@ -54,10 +46,6 @@ impl DecodedCoreFfiProtocolV1 {
             address_of,
             size_of,
             align_of,
-            gc_pin_raw,
-            gc_unpin_raw,
-            gc_get_handle_raw,
-            gc_release_handle_raw,
             gc_leaf_fun_ptr,
             gc_leaf_fun_ptr_as_fun_ptr,
             fun_ptr_as_gc_leaf,
@@ -65,34 +53,28 @@ impl DecodedCoreFfiProtocolV1 {
         Ok(CoreFfiProtocolV1 {
             ptr: read_generic_nominal(ptr, 0, foundation)?,
             fun_ptr: read_generic_nominal(fun_ptr, 1, foundation)?,
-            pinned_ptr: read_generic_nominal(pinned_ptr, 2, foundation)?,
-            gc_handle: read_generic_nominal(gc_handle, 3, foundation)?,
-            ptr_to_ulong: read_callable(ptr_to_ulong, 4, foundation)?,
-            ptr_cast: read_callable(ptr_cast, 5, foundation)?,
-            ptr_load: read_callable(ptr_load, 6, foundation)?,
-            ptr_load_offset: read_callable(ptr_load_offset, 7, foundation)?,
-            ptr_store: read_callable(ptr_store, 8, foundation)?,
-            ptr_store_offset: read_callable(ptr_store_offset, 9, foundation)?,
-            ptr_plus: read_callable(ptr_plus, 10, foundation)?,
-            ptr_minus: read_callable(ptr_minus, 11, foundation)?,
-            address_of: read_callable(address_of, 12, foundation)?,
-            size_of: read_callable(size_of, 13, foundation)?,
-            align_of: read_callable(align_of, 14, foundation)?,
-            gc_pin_raw: read_callable(gc_pin_raw, 15, foundation)?,
-            gc_unpin_raw: read_callable(gc_unpin_raw, 16, foundation)?,
-            gc_get_handle_raw: read_callable(gc_get_handle_raw, 17, foundation)?,
-            gc_release_handle_raw: read_callable(gc_release_handle_raw, 18, foundation)?,
-            gc_leaf_fun_ptr: read_generic_nominal(gc_leaf_fun_ptr, 19, foundation)?,
-            gc_leaf_fun_ptr_as_fun_ptr: read_callable(gc_leaf_fun_ptr_as_fun_ptr, 20, foundation)?,
-            fun_ptr_as_gc_leaf: read_callable(fun_ptr_as_gc_leaf, 21, foundation)?,
+            ptr_to_ulong: read_callable(ptr_to_ulong, 2, foundation)?,
+            ptr_cast: read_callable(ptr_cast, 3, foundation)?,
+            ptr_load: read_callable(ptr_load, 4, foundation)?,
+            ptr_load_offset: read_callable(ptr_load_offset, 5, foundation)?,
+            ptr_store: read_callable(ptr_store, 6, foundation)?,
+            ptr_store_offset: read_callable(ptr_store_offset, 7, foundation)?,
+            ptr_plus: read_callable(ptr_plus, 8, foundation)?,
+            ptr_minus: read_callable(ptr_minus, 9, foundation)?,
+            address_of: read_callable(address_of, 10, foundation)?,
+            size_of: read_callable(size_of, 11, foundation)?,
+            align_of: read_callable(align_of, 12, foundation)?,
+            gc_leaf_fun_ptr: read_generic_nominal(gc_leaf_fun_ptr, 13, foundation)?,
+            gc_leaf_fun_ptr_as_fun_ptr: read_callable(gc_leaf_fun_ptr_as_fun_ptr, 14, foundation)?,
+            fun_ptr_as_gc_leaf: read_callable(fun_ptr_as_gc_leaf, 15, foundation)?,
         })
     }
 }
 
-impl CoreForeignCallbackProtocolV1 {
+impl CoreNativeProtocolV1 {
     pub(in crate::production::core_protocol_surface) fn wire_entries(
         &self,
-    ) -> [CoreProtocolEntryV1; FOREIGN_CALLBACK_PROTOCOL_COUNT] {
+    ) -> [CoreProtocolEntryV1; NATIVE_PROTOCOL_COUNT] {
         [
             CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::GenericType(self.callback)),
             CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::Type(self.mode)),
@@ -109,15 +91,21 @@ impl CoreForeignCallbackProtocolV1 {
             CoreProtocolEntryV1::Callable(self.release.clone()),
             CoreProtocolEntryV1::Callable(self.query_state.clone()),
             CoreProtocolEntryV1::Callable(self.failure.clone()),
+            CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::GenericType(self.pinned_ptr)),
+            CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::GenericType(self.gc_handle)),
+            CoreProtocolEntryV1::Callable(self.gc_pin_raw.clone()),
+            CoreProtocolEntryV1::Callable(self.gc_unpin_raw.clone()),
+            CoreProtocolEntryV1::Callable(self.gc_get_handle_raw.clone()),
+            CoreProtocolEntryV1::Callable(self.gc_release_handle_raw.clone()),
         ]
     }
 }
 
-impl DecodedCoreForeignCallbackProtocolV1 {
+impl DecodedCoreNativeProtocolV1 {
     pub(in crate::production::core_protocol_surface::wire) fn validate_against(
         self,
         foundation: &CanonicalHirFoundation,
-    ) -> Result<CoreForeignCallbackProtocolV1, CoreCompilerProtocolSurfaceValidationError> {
+    ) -> Result<CoreNativeProtocolV1, CoreCompilerProtocolSurfaceValidationError> {
         let [
             callback,
             mode,
@@ -134,8 +122,14 @@ impl DecodedCoreForeignCallbackProtocolV1 {
             release,
             query_state,
             failure,
+            pinned_ptr,
+            gc_handle,
+            gc_pin_raw,
+            gc_unpin_raw,
+            gc_get_handle_raw,
+            gc_release_handle_raw,
         ] = self.0.entries;
-        Ok(CoreForeignCallbackProtocolV1 {
+        Ok(CoreNativeProtocolV1 {
             callback: read_generic_nominal(callback, 0, foundation)?,
             mode: read_concrete_nominal(mode, 1, foundation)?,
             reusable: read_enum_variant(reusable, 2, foundation)?,
@@ -151,6 +145,12 @@ impl DecodedCoreForeignCallbackProtocolV1 {
             release: read_callable(release, 12, foundation)?,
             query_state: read_callable(query_state, 13, foundation)?,
             failure: read_callable(failure, 14, foundation)?,
+            pinned_ptr: read_generic_nominal(pinned_ptr, 15, foundation)?,
+            gc_handle: read_generic_nominal(gc_handle, 16, foundation)?,
+            gc_pin_raw: read_callable(gc_pin_raw, 17, foundation)?,
+            gc_unpin_raw: read_callable(gc_unpin_raw, 18, foundation)?,
+            gc_get_handle_raw: read_callable(gc_get_handle_raw, 19, foundation)?,
+            gc_release_handle_raw: read_callable(gc_release_handle_raw, 20, foundation)?,
         })
     }
 }

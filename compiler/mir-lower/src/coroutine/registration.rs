@@ -271,8 +271,8 @@ pub(super) fn rewrite_registration(
         },
         unwind,
     });
-    body.loop_header_polls
-        .push(mir::LoopHeaderPollTarget::new(completion_wait));
+    body.loop_headers
+        .push(mir::LoopHeader::new(completion_wait));
     body.blocks[completion_spin].terminator = mir::Terminator::Goto(completion_wait);
     let register_return = body.blocks.alloc(mir::BasicBlock {
         profile: None,
@@ -434,8 +434,8 @@ pub(super) fn rewrite_registration(
         },
         unwind,
     });
-    body.loop_header_polls
-        .push(mir::LoopHeaderPollTarget::new(registration_wait));
+    body.loop_headers
+        .push(mir::LoopHeader::new(registration_wait));
     body.blocks[registration_spin].terminator = mir::Terminator::Goto(registration_wait);
     let exception_state = body.exception_states.alloc(mir::ExceptionState);
     let registration_failure = body.blocks.alloc(mir::BasicBlock {

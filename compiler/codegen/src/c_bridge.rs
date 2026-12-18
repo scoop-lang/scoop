@@ -97,7 +97,7 @@ fn render_source_set(
     let surface = CBridgeTypeSurface::for_bridges(module)?;
     let renderer = CTypeRenderer::new(surface.function_types());
     let mut preamble = render_c_layout_assertions(module, &surface)?;
-    if !module.callback_bridges.is_empty() {
+    if !module.target.callback_bridges.is_empty() {
         render_callback_float_preamble(module, &mut preamble);
     }
     let mut units = Vec::with_capacity(plan.units().len());
@@ -122,6 +122,7 @@ fn render_unit(
     match *plan.unit_authority().key() {
         scoop_lir::GeneratedBridgeUnitKey::OutboundFunction(_, result) => {
             let function = module
+                .target
                 .extern_functions
                 .iter()
                 .find_map(|(_, function)| match &function.kind {
@@ -139,10 +140,12 @@ fn render_unit(
         }
         scoop_lir::GeneratedBridgeUnitKey::GlobalRead(_) => {
             let global = module
+                .target
                 .native_globals
                 .iter()
                 .find_map(|(_, global)| {
-                    let bridge = &module.native_global_bridges.gets[global.access.get()].identity;
+                    let bridge =
+                        &module.target.native_global_bridges.gets[global.access.get()].identity;
                     (bridge.unit() == plan.unit()).then_some((global, bridge))
                 })
                 .ok_or_else(|| missing_unit_source(plan.unit()))?;
@@ -156,13 +159,14 @@ fn render_unit(
         }
         scoop_lir::GeneratedBridgeUnitKey::GlobalWrite(_) => {
             let global = module
+                .target
                 .native_globals
                 .iter()
                 .find_map(|(_, global)| {
                     let scoop_lir::NativeGlobalAccess::Mutable { set, .. } = global.access else {
                         return None;
                     };
-                    let bridge = &module.native_global_bridges.sets[set].identity;
+                    let bridge = &module.target.native_global_bridges.sets[set].identity;
                     (bridge.unit() == plan.unit()).then_some((global, bridge))
                 })
                 .ok_or_else(|| missing_unit_source(plan.unit()))?;
@@ -176,11 +180,13 @@ fn render_unit(
         }
         scoop_lir::GeneratedBridgeUnitKey::GlobalAddress(_) => {
             let global = module
+                .target
                 .native_globals
                 .iter()
                 .find_map(|(_, global)| {
-                    let bridge =
-                        &module.native_global_bridges.addresses[global.access.address()].identity;
+                    let bridge = &module.target.native_global_bridges.addresses
+                        [global.access.address()]
+                    .identity;
                     (bridge.unit() == plan.unit()).then_some((global, bridge))
                 })
                 .ok_or_else(|| missing_unit_source(plan.unit()))?;
@@ -194,6 +200,7 @@ fn render_unit(
         }
         scoop_lir::GeneratedBridgeUnitKey::StaticCallbackTrampoline { .. } => {
             let callback = module
+                .target
                 .callback_bridges
                 .iter()
                 .find_map(|(_, callback)| {
@@ -204,6 +211,7 @@ fn render_unit(
         }
         scoop_lir::GeneratedBridgeUnitKey::CallbackTrampoline { .. } => {
             let callback = module
+                .target
                 .foreign_callback_bridges
                 .iter()
                 .find_map(|(_, callback)| {
@@ -238,7 +246,7 @@ fn render_native_global(
     let mut out = String::new();
     let storage_class = if global.thread_local {
         "_Thread_local "
-    } else if module.meta.target_profile.native_object_format()
+    } else if module.target.meta.target_profile.native_object_format()
         == scoop_lir::NativeObjectFormat::Coff64
     {
         "__declspec(dllimport) "
@@ -267,7 +275,7 @@ fn render_native_global(
 fn callback_float_header(module: &Module) -> Option<&'static str> {
     // Embed the same implementation as the runtime. The SDK needs no private headers.
     use scoop_lir::ProcedureAbi;
-    match module.meta.target_profile.procedure_abi() {
+    match module.target.meta.target_profile.procedure_abi() {
         ProcedureAbi::DarwinAarch64 => Some(include_str!(
             "../../../runtime/src/platform/arch/darwin_aarch64_float.h"
         )),
@@ -302,12 +310,14 @@ fn render_static_callback(
             [bridge.declaration().into_u32() as usize]
             .symbol()
             .to_string(),
-        scoop_lir::StaticCallbackTarget::External(bridge) => module.meta.external_callables[bridge]
+        scoop_lir::StaticCallbackTarget::External(bridge) => module.target.meta.external_callables
+            [bridge]
             .expected_symbol()
             .symbol()
             .to_string(),
     };
     let bridge_object_symbol = module
+        .target
         .meta
         .target_profile
         .contract()
@@ -389,7 +399,7 @@ fn render_foreign_callback(
         "extern uint32_t {}(void *context, const void *signature, void *result, const void *const *arguments);\n\n",
         scoop_lir::RuntimeAbiSymbolV1::CallbackInvoke.logical_symbol()
     ));
-    let section = match module.meta.target_profile.native_object_format() {
+    let section = match module.target.meta.target_profile.native_object_format() {
         scoop_lir::NativeObjectFormat::MachO64 => "__TEXT,__scoop_sig".to_owned(),
         scoop_lir::NativeObjectFormat::Elf64 => {
             format!(".rodata.scoop_sig.{}", callback.trampoline.entry().unit())

@@ -126,12 +126,7 @@ pub(super) fn execute(
                 );
             }
             let request = requests.pop().expect("one selected root");
-            let triple = request
-                .graph
-                .target_selection()
-                .target()
-                .contract()
-                .canonical_triple();
+            let triple = request.graph.target_selection().canonical_triple();
             let cwd = request.cwd.clone();
             let result = scoop::build(request)?;
             reporter.built(&result).map_err(config)?;
@@ -211,11 +206,7 @@ pub(super) fn execute(
                     super::test_run::Options {
                         isolate,
                         nocapture: args.nocapture,
-                        triple: summary
-                            .target_selection()
-                            .target()
-                            .contract()
-                            .canonical_triple(),
+                        triple: summary.target_selection().canonical_triple(),
                     },
                     &cwd,
                     reporter,

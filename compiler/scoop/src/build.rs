@@ -233,7 +233,7 @@ fn prepare(
         Ok(match executable {
             None if request.emit_slib => BuildOutcome::Artifact(build),
             None => BuildOutcome::Library(build),
-            Some((runtime_index, link_plan_fingerprint, library)) if native_app => {
+            Some((Some(runtime_index), link_plan_fingerprint, library)) if native_app => {
                 BuildOutcome::NativeApp {
                     build,
                     library,
@@ -271,6 +271,10 @@ fn runtime_input(
         failure
     };
     match input {
+        RuntimeInput::Engine => Err(failure(
+            scoop_source::DiagnosticCode::E2001,
+            "native link requires runtime objects".into(),
+        )),
         RuntimeInput::ObjectIndex(index) => {
             let objects = RuntimeObjectSet::read_index(
                 index,
@@ -386,20 +390,22 @@ fn output_path(
         let name = manifest.coordinate().name().to_owned();
         (root, name)
     };
-    let final_link = scoop_target_data::definition(target.id())
-        .filter(|definition| definition.selection.target() == target.lir_target())
-        .expect("resolved build target")
-        .final_link;
     if emit_slib || graph.root_kind() == RequestedConeKind::Library {
         name.push_str(".slib");
-    } else if graph.root_kind() == RequestedConeKind::NativeApp {
-        name = match target.lir_target().native_object_format() {
-            scoop_lir::NativeObjectFormat::MachO64 => format!("lib{name}.dylib"),
-            scoop_lir::NativeObjectFormat::Elf64 => format!("lib{name}.so"),
-            scoop_lir::NativeObjectFormat::Coff64 => format!("{name}.dll"),
-        };
-    } else if final_link.is_windows() {
-        name.push_str(".exe");
+    } else if let Some(native) = target.native_profile() {
+        if graph.root_kind() == RequestedConeKind::NativeApp {
+            name = match native.native_object_format() {
+                scoop_lir::NativeObjectFormat::MachO64 => format!("lib{name}.dylib"),
+                scoop_lir::NativeObjectFormat::Elf64 => format!("lib{name}.so"),
+                scoop_lir::NativeObjectFormat::Coff64 => format!("{name}.dll"),
+            };
+        } else if scoop_target_data::definition(native.id())
+            .is_some_and(|t| t.final_link.is_windows())
+        {
+            name.push_str(".exe");
+        }
+    } else {
+        name.push_str(".wasm");
     }
     let mut directory = target_dir
         .unwrap_or_else(|| root.join("target"))

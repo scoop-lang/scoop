@@ -12,19 +12,8 @@ impl Source {
         input: &scoop_mir::ConeMirInput,
         layout: &LayoutAbiExportConstituentsV1,
     ) -> Self {
-        let mut roots = Vec::new();
-        let mut physical = Vec::new();
-        crate::request::preflight::production::collect_mir_references(
-            input,
-            &[layout],
-            &mut roots,
-            &mut physical,
-        )
-        .unwrap();
-        roots.sort_unstable();
-        roots.dedup();
-        physical.sort_unstable();
-        physical.dedup();
+        let NativeDependencyRequests { roots, physical } =
+            scoop_lir_lower::dependencies::native(input, &[layout], []).unwrap();
         Self { roots, physical }
     }
 

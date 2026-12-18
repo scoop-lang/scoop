@@ -47,8 +47,8 @@ fn large_tagged_payload_remains_one_shared_storage_node() {
     let request = builder.scoop([ty.clone(), ty.clone()], Some(ty)).unwrap();
     assert_eq!(builder.input.values.len(), 1);
     assert!(matches!(
-        builder.input.values.iter().next().unwrap().1,
-        lir::AbiPlanningValue::IntegerStorage(_)
+        builder.input.values.iter().next().unwrap().1.storage,
+        lir::NativeAbiStorage::IntegerStorage(_)
     ));
     let plans = scoop_abi_plan::plan(&builder.input).unwrap();
     assert!(

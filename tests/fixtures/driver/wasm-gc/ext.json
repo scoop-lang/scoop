@@ -1,0 +1,67 @@
+[
+  {
+    "code": "E1209",
+    "message": "wasm32 GC does not support thread-local or external global storage",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 39,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 13
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1201",
+    "message": "wasm32 GC does not support native extern `foo`",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 77,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 40
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1201",
+    "message": "invalid signature for wasm32 GC import `scoop_host_write`",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 164,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 78
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1201",
+    "message": "unknown wasm32 GC host import `not_known`",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 219,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 165
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1109",
+    "message": "wasm32 GC does not support `release` blocks",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 251,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 241
+    },
+    "severity": "error"
+  }
+]

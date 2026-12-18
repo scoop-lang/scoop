@@ -16,7 +16,7 @@ impl CanonicalLirFoundation {
             .map_err(LirFoundationBuildError::CallableRuntimeScans)?;
         let mut writer = DefinitionWriter::new(module, &self.odr_members)?;
         let mut cstrings_by_owner = BTreeMap::new();
-        for (_, global) in module.globals.iter() {
+        for (_, global) in module.target.globals.iter() {
             let crate::GlobalInit::CString { identity, .. } = &global.init else {
                 continue;
             };
@@ -27,7 +27,7 @@ impl CanonicalLirFoundation {
         }
 
         for function in module.callable_bodies() {
-            let body = function.callable_body.id();
+            let body = function.execution.callable_body.id();
             let cstrings = cstrings_by_owner.remove(&body).unwrap_or_default();
             let runtime_scans = callable_runtime_scans
                 .callable(body)
@@ -39,8 +39,8 @@ impl CanonicalLirFoundation {
                     function,
                     &cstrings,
                     runtime_scans.atoms(),
-                    module.meta.target_profile,
-                    !module.meta.profile_bodies.is_empty(),
+                    module.target.meta.target_profile,
+                    !module.target.meta.profile_bodies.is_empty(),
                 ),
             )?;
             for identity in cstrings {
@@ -63,7 +63,7 @@ impl CanonicalLirFoundation {
             });
         }
 
-        for (_, descriptor) in module.meta.type_descriptors.iter() {
+        for (_, descriptor) in module.target.meta.type_descriptors.iter() {
             let exact = descriptor.identity.exact_type();
             let mut associated = vec![(
                 DefinitionAtomRole::AddressTakenConstant,
@@ -108,7 +108,7 @@ impl CanonicalLirFoundation {
             )?;
         }
 
-        for (_, global) in module.globals.iter() {
+        for (_, global) in module.target.globals.iter() {
             if let crate::GlobalInit::RawStorage {
                 identity,
                 thread_local,
@@ -117,7 +117,7 @@ impl CanonicalLirFoundation {
             {
                 let storage = identity.identity_record().id();
                 let associated = if *thread_local
-                    && module.meta.target_profile.native_object_format()
+                    && module.target.meta.target_profile.native_object_format()
                         == crate::NativeObjectFormat::MachO64
                 {
                     vec![(
@@ -182,7 +182,7 @@ impl CanonicalLirFoundation {
             }
         }
 
-        for (_, unit) in module.initialization_units.iter() {
+        for (_, unit) in module.target.initialization_units.iter() {
             let unit_id = unit.identity.id();
             let entity = StrongDefinitionEntity::initialization_unit(unit_id);
             writer.define(entity, StrongDefinitionRole::InitializationCell, Vec::new())?;
@@ -206,7 +206,13 @@ impl CanonicalLirFoundation {
                 atom.key().atom(),
                 GeneratedBridgeAtomRoleKey::PrimaryEntry { .. }
             ) {
-                let roles: &[_] = match module.meta.target_profile.object_target().unwind_image() {
+                let roles: &[_] = match module
+                    .target
+                    .meta
+                    .target_profile
+                    .object_target()
+                    .unwind_image()
+                {
                     crate::ObjectUnwindImageV1::MachOAarch64CompactUnwindAndEhFrame
                     | crate::ObjectUnwindImageV1::MachOX86_64CompactUnwindAndEhFrame => &[
                         DefinitionAtomRole::EhFrame,
@@ -283,7 +289,7 @@ impl CanonicalLirFoundation {
             image_support,
         )?;
 
-        if matches!(module.output, crate::LirOutput::Executable { .. }) {
+        if matches!(module.target.output, crate::LirOutput::Executable { .. }) {
             writer.define(
                 StrongDefinitionEntity::root_entry(producer),
                 StrongDefinitionRole::RootEntryDescriptor,
@@ -291,7 +297,7 @@ impl CanonicalLirFoundation {
             )?;
         }
 
-        if matches!(module.output, crate::LirOutput::NativeApp { .. }) {
+        if matches!(module.target.output, crate::LirOutput::NativeApp { .. }) {
             writer.define(
                 StrongDefinitionEntity::native_app_entry(producer),
                 StrongDefinitionRole::NativeAppEntryDescriptor,
@@ -317,7 +323,7 @@ pub(super) fn callable_body_associated_atoms(
     target: crate::LirTargetProfile,
     profiling: bool,
 ) -> Vec<(DefinitionAtomRole, DefinitionAtomSubkey)> {
-    let body = function.callable_body.id();
+    let body = function.execution.callable_body.id();
     let subkey = || DefinitionAtomSubkey::CallableBody(body);
     let mut associated = vec![(
         DefinitionAtomRole::AddressTakenConstant,
@@ -376,7 +382,7 @@ pub(super) fn callable_body_associated_atoms(
     }
     let object_target = target.object_target();
     let unwind_image = object_target.unwind_image();
-    if function.callable_body.release_owner().is_none() {
+    if function.execution.callable_body.release_owner().is_none() {
         let roles: &[_] = match unwind_image {
             crate::ObjectUnwindImageV1::MachOAarch64CompactUnwindAndEhFrame
             | crate::ObjectUnwindImageV1::MachOX86_64CompactUnwindAndEhFrame => {
@@ -390,7 +396,7 @@ pub(super) fn callable_body_associated_atoms(
         };
         associated.extend(roles.iter().map(|&role| (role, subkey())));
     }
-    if !function.safepoints.is_empty() {
+    if !function.execution.safepoints.is_empty() {
         associated.push((DefinitionAtomRole::Stackmap, subkey()));
     }
     if function

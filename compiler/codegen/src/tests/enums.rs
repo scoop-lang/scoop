@@ -216,16 +216,18 @@ fn enum_module_with(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body_at(file!(), line!()),
+            signature: scoop_signature(
+                &scoop_lir::StructDefs::default(),
+                &enums,
+                vec![shape_ty.clone(), MANAGED_PTR],
+                LirType::I64,
+            ),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: scoop_signature(
-            &scoop_lir::StructDefs::default(),
-            &enums,
-            vec![shape_ty.clone(), MANAGED_PTR],
-            LirType::I64,
-        ),
-        call_targets: CallTargets::default(),
         locals: tagged_locals,
         temps: tagged_temps,
         blocks: tagged_blocks,
@@ -312,16 +314,18 @@ fn enum_module_with(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body_at(file!(), line!()),
+            signature: scoop_signature(
+                &scoop_lir::StructDefs::default(),
+                &enums,
+                vec![option_ty.clone()],
+                enum_tag_ty.clone(),
+            ),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: scoop_signature(
-            &scoop_lir::StructDefs::default(),
-            &enums,
-            vec![option_ty.clone()],
-            enum_tag_ty.clone(),
-        ),
-        call_targets: CallTargets::default(),
         locals: niche_locals,
         temps: niche_temps,
         blocks: niche_blocks,
@@ -351,11 +355,13 @@ fn enum_module_with(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: trap_callable_body,
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: trap_targets,
+            callable_body: trap_callable_body,
+            signature: plain_scoop_signature(vec![], LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![], LirType::Void),
-        call_targets: trap_targets,
         locals: Arena::default(),
         temps: Arena::default(),
         blocks: trap_blocks,
@@ -388,16 +394,18 @@ fn enum_module_with(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body_at(file!(), line!()),
+            signature: scoop_signature(
+                &scoop_lir::StructDefs::default(),
+                &enums,
+                vec![],
+                shape_ty.clone(),
+            ),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: scoop_signature(
-            &scoop_lir::StructDefs::default(),
-            &enums,
-            vec![],
-            shape_ty.clone(),
-        ),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: produce_temps,
         blocks: produce_blocks,
@@ -448,11 +456,13 @@ fn enum_module_with(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: consume_targets,
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![], enum_tag_ty.clone()),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![], enum_tag_ty.clone()),
-        call_targets: consume_targets,
         locals: consume_locals,
         temps: consume_temps,
         blocks: consume_blocks,
@@ -506,11 +516,13 @@ fn enum_module_with(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: indirect_targets,
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![METADATA_PTR], enum_tag_ty),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![METADATA_PTR], enum_tag_ty),
-        call_targets: indirect_targets,
         locals: indirect_locals,
         temps: indirect_temps,
         blocks: indirect_blocks,
@@ -518,18 +530,24 @@ fn enum_module_with(
     };
 
     let mut module = Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals,
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums,
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta: string_metadata(),
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals,
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums,
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: vec![
             tagged,
             niche,
@@ -538,10 +556,6 @@ fn enum_module_with(
             consume,
             consume_indirect,
         ],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
-        },
-        meta: string_metadata(),
     };
     refresh_module_safepoints(&mut module);
     append_executable_entry(&mut module, "enum-executable-entry");
@@ -581,8 +595,9 @@ fn exact_raw_and_code_niches_emit_through_all_enum_operations() {
         scoop_lir::NullNicheKind::Code,
     ] {
         let mut module = enum_module_with(kind, RefScan::None, LirType::I64);
-        let option = module.enums.iter().nth(1).expect("niche enum").0;
+        let option = module.target.enums.iter().nth(1).expect("niche enum").0;
         let none = module
+            .target
             .enums
             .variant_ref(option, 0)
             .expect("Option unit variant");
@@ -595,7 +610,7 @@ fn exact_raw_and_code_niches_emit_through_all_enum_operations() {
         assert_eq!(function.temps[field].ty, kind.storage_type());
         let identity = static_storage_identity(&format!("qualified{}Niche", kind.dump()));
         let symbol = identity.symbol().to_string();
-        module.globals.alloc(Global {
+        module.target.globals.alloc(Global {
             address_kind: PointerKind::Raw,
             scan: RefScan::None,
             init: GlobalInit::Storage {
@@ -605,6 +620,16 @@ fn exact_raw_and_code_niches_emit_through_all_enum_operations() {
                     scoop_identity::RepresentationRole::ManagedValue,
                 )
                 .into(),
+                geometry: module
+                    .target
+                    .meta
+                    .target_profile
+                    .native_geometry(
+                        &LirType::Enum(option),
+                        &module.target.structs,
+                        &module.target.enums,
+                    )
+                    .unwrap(),
                 ty: LirType::Enum(option),
                 initial_state: LirStaticInitialState::EncodedStaticValue {
                     payload: LirConstantImage::Enum {

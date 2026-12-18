@@ -259,7 +259,7 @@ fn check_core_layout_exports(names: &[&str]) {
         let production = registration;
         assert_eq!(
             production.type_registrations().registrations().len(),
-            lir.module().meta.type_descriptors.len()
+            lir.module().target.meta.type_descriptors.len()
         );
         let objects = scoop_codegen::emit_object_set_v2(
             &lir,

@@ -1,0 +1,28 @@
+// 512 + 256 + 128 + 64 + 32 + 8 fits exactly. The closure environment adds one.
+private struct Pair1(val a: Int, val b: Int)
+private struct Pair2(val a: Pair1, val b: Pair1)
+private struct Pair3(val a: Pair2, val b: Pair2)
+private struct Pair4(val a: Pair3, val b: Pair3)
+private struct Pair5(val a: Pair4, val b: Pair4)
+private struct Pair6(val a: Pair5, val b: Pair5)
+private struct Pair7(val a: Pair6, val b: Pair6)
+private struct Pair8(val a: Pair7, val b: Pair7)
+private struct Pair9(val a: Pair8, val b: Pair8)
+private struct Payload(val a: Pair9, val b: Pair8, val c: Pair7, val d: Pair6, val e: Pair5, val f: Pair3)
+private fun last(x: Payload): Int = x.f.b.b.b
+private fun first(x: Payload): Int = x.a.a.a.a.a.a.a.a.a.a
+fun main(args: Array<String>) {
+    val v0 = args.size.toInt()
+    val v1 = Pair1(v0, v0)
+    val v2 = Pair2(v1, v1)
+    val v3 = Pair3(v2, v2)
+    val v4 = Pair4(v3, v3)
+    val v5 = Pair5(v4, v4)
+    val v6 = Pair6(v5, v5)
+    val v7 = Pair7(v6, v6)
+    val v8 = Pair8(v7, v7)
+    val v9 = Pair9(v8, v8)
+    val v10 = Payload(v9, v8, v7, v6, v5, v3)
+    val f: (Payload) -> Int = if (v0 == 1) ::first else ::last
+    println(f(v10))
+}

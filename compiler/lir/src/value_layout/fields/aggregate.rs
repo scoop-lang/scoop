@@ -17,9 +17,12 @@ impl AggregateStorageLayoutV1 {
             .iter()
             .map(|field| field_geometry(target, field))
             .collect::<Result<Vec<_>, _>>()?;
-        let shape =
-            DeclaredStructGeometry::new(target, StoragePlacementPolicyV1::Ordinary, &geometry)
-                .map_err(StorageReplayError::Shape)?;
+        let shape = DeclaredStructGeometry::new(
+            target.data_layout(),
+            StoragePlacementPolicyV1::Ordinary,
+            &geometry,
+        )
+        .map_err(StorageReplayError::Shape)?;
         let mut seen = BTreeSet::new();
         let fields = fields
             .iter()
@@ -74,7 +77,7 @@ fn field_geometry(
         return Err(StorageReplayError::TargetMismatch);
     }
     StorageGeometryV1::new(
-        target,
+        target.data_layout(),
         field.layout.storage.byte_size(),
         field.layout.storage.alignment().get(),
     )
@@ -116,7 +119,7 @@ pub(super) fn finish(
         ValueStorageLayoutV1::zero_sized(alignment)
     } else {
         let scan = field_scan(&placed.fields)?;
-        ValueStorageLayoutV1::inline(size, alignment, scan)
+        ValueStorageLayoutV1::inline(target, size, alignment, scan)
     }
     .map_err(StorageReplayError::Shape)?;
     storage

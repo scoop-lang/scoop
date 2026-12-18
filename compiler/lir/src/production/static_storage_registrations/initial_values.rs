@@ -35,14 +35,14 @@ impl StaticInitialStateEncoder<'_> {
                         kind: StaticStorageInitialValueFailureV1::AggregateFieldCount,
                     });
                 }
-                let shape_error =
-                    |kind| StrongStaticStorageSemanticPlanBuildError::Shape { storage, kind };
-                let mut offset = 0_u64;
-                for (field, ty) in fields.iter().zip(types) {
-                    let (size, alignment) =
-                        storage_shape(self.target, self.structs, self.enums, ty)
-                            .map_err(shape_error)?;
-                    offset = align_up(offset, alignment).map_err(shape_error)?;
+                let offsets = self
+                    .target
+                    .native_field_offsets(types, self.structs, self.enums)
+                    .map_err(|kind| StrongStaticStorageSemanticPlanBuildError::Shape {
+                        storage,
+                        kind,
+                    })?;
+                for ((field, ty), offset) in fields.iter().zip(types).zip(offsets) {
                     let base = base_offset.checked_add(offset).ok_or(
                         StrongStaticStorageSemanticPlanBuildError::InitialValue {
                             storage,
@@ -50,9 +50,6 @@ impl StaticInitialStateEncoder<'_> {
                         },
                     )?;
                     self.collect(ty, field, base)?;
-                    offset = offset
-                        .checked_add(size)
-                        .ok_or_else(|| shape_error(StaticStorageShapeFailureV1::Overflow))?;
                 }
                 Ok(())
             }

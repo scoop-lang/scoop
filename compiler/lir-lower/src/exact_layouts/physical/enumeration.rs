@@ -10,6 +10,7 @@ impl Projection<'_> {
         let actual = self
             .output
             .module()
+            .target
             .enums
             .get(crate::metadata::enum_def_id(id))
             .ok_or_else(error)?;
@@ -77,7 +78,7 @@ impl Projection<'_> {
                         .zip(&source.fields)
                     {
                         if field.storage().offset().get() != actual.offset
-                            || actual.ty != crate::metadata::lir_type(self.module, &source.ty)
+                            || actual.ty != crate::lir_type(self.module, &source.ty)
                         {
                             return Err(error());
                         }

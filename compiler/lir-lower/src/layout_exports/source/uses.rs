@@ -44,7 +44,7 @@ pub(super) fn project(
     }
     let module = input.lir.module();
 
-    for (_, descriptor) in module.meta.external_type_descriptors.iter() {
+    for (_, descriptor) in module.target.meta.external_type_descriptors.iter() {
         push(
             &mut uses,
             lir::LayoutAbiDependencyV1::new(
@@ -54,7 +54,7 @@ pub(super) fn project(
         )?;
     }
 
-    for (_, global) in module.globals.iter() {
+    for (_, global) in module.target.globals.iter() {
         if let lir::GlobalInit::Storage {
             layout: lir::StaticStorageLayout::External(value),
             ..
@@ -70,7 +70,7 @@ pub(super) fn project(
         }
     }
 
-    for (_, callable) in module.meta.external_callables.iter() {
+    for (_, callable) in module.target.meta.external_callables.iter() {
         if callable.origin() == lir::ExternalCallableOrigin::LayoutV1 {
             push(
                 &mut uses,

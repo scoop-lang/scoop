@@ -1,0 +1,25 @@
+/** One ordinary managed computation that may block its worker thread. */
+public interface BlockingWork {
+    /** Runs the computation on a worker that permits blocking. */
+    public fun run()
+}
+
+/** Keeps an executor available until the task and its completion callback have exited. */
+public interface ExecutorTask {
+    /** Executor that owns this task registration. */
+    public val executor: CoroutineExecutor
+
+    /** Enqueues one drive; it must never invoke work inline or reject an active task. */
+    public fun dispatch(work: CoroutineWork)
+
+    /** Resumes a released drive; an executor may run it during a bounded event turn. */
+    public fun dispatchResume(work: CoroutineWork) {
+        dispatch(work)
+    }
+
+    /** Enqueues one blocking computation with the same lifetime guarantee. */
+    public fun dispatchBlocking(work: BlockingWork)
+
+    /** Releases this registration exactly once, after all of its work has exited. */
+    public fun complete()
+}

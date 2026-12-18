@@ -1,5 +1,6 @@
 package test.core.tests.consumer.text_writer_combined.p0
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 import test.core.tests.consumer.text_writer_combined.p1.writeParts
 import test.core.tests.consumer.text_writer_combined.p1.deferred
@@ -17,7 +18,7 @@ class RecordingWriter(val target: TextWriter, val failure: IllegalStateException
 
     public override fun write(text: String): Unit {
         calls += 1L
-        gcCollect()
+        exerciseHeap()
         if (text == "stop") { throw failure }
         target.write(text)
     }
@@ -31,7 +32,7 @@ private fun exerciseConsumer() {
     check(writer.calls == 3L)
     check(target.toString() == "start:雪")
     val callback = deferred(writer, "🚀")
-    gcCollect()
+    exerciseHeap()
     callback()
     check(target.toString() == "start:雪🚀")
 

@@ -8,7 +8,7 @@ fn module_with_functions(functions: Vec<Function>) -> Module {
         .gc_effect;
     let mut module = values_module();
     module.functions = functions;
-    module.output = scoop_lir::LirOutput::Executable {
+    module.target.output = scoop_lir::LirOutput::Executable {
         entry: local_function_ref(0, entry_effect),
     };
     module
@@ -29,11 +29,13 @@ fn constant_function(symbol: &str, constant: LirIntegerConstant) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(symbol),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body(symbol),
+            signature: plain_scoop_signature(Vec::new(), constant.scalar_type()),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(Vec::new(), constant.scalar_type()),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks,
@@ -63,11 +65,13 @@ fn instruction_module(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(params, LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(params, LirType::Void),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,
@@ -121,7 +125,7 @@ fn c_bridge_uses_exact_stdint_spelling_for_all_integer_kinds() {
     let mut module = values_module();
     let offsets = [0, 2, 4, 8, 16, 18, 20, 24];
     let aligns = [1, 2, 4, 8, 1, 2, 4, 8];
-    module.structs.alloc_c(
+    module.target.structs.alloc_c(
         crate::tests::test_physical_exact(
             "AllFixedWidthIntegers",
             scoop_identity::SourceNominalKind::Struct,
@@ -155,27 +159,30 @@ fn c_bridge_uses_exact_stdint_spelling_for_all_integer_kinds() {
             .collect(),
     );
     install_test_native_function_contract(&mut module, 1);
-    module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-        call_mode: scoop_identity::CAbiCallMode::NativeSafe,
-        identity: scoop_lir::ExternFunctionIdentity {
-            source_name: "integerWidths".to_string(),
-            native_symbol: "native_integer_widths".to_string(),
-            library: "fixture".to_string(),
-            calling_convention: scoop_lir::CallingConvention::Cdecl,
-        },
-        call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
-            entry: Box::new(outbound_bridge(1)),
-            result: scoop_identity::CResultAdaptation::Direct,
-        },
-        signature: scoop_lir::CFunctionType {
-            params: IntegerKind::ALL
-                .iter()
-                .copied()
-                .map(scoop_lir::CType::Integer)
-                .collect(),
-            return_type: scoop_lir::CReturnType::Void,
-        },
-    });
+    module
+        .target
+        .extern_functions
+        .alloc_c(scoop_lir::CExternFunction {
+            call_mode: scoop_identity::CAbiCallMode::NativeSafe,
+            identity: scoop_lir::ExternFunctionIdentity {
+                source_name: "integerWidths".to_string(),
+                native_symbol: "native_integer_widths".to_string(),
+                library: "fixture".to_string(),
+                calling_convention: scoop_lir::CallingConvention::Cdecl,
+            },
+            call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
+                entry: Box::new(outbound_bridge(1)),
+                result: scoop_identity::CResultAdaptation::Direct,
+            },
+            signature: scoop_lir::CFunctionType {
+                params: IntegerKind::ALL
+                    .iter()
+                    .copied()
+                    .map(scoop_lir::CType::Integer)
+                    .collect(),
+                return_type: scoop_lir::CReturnType::Void,
+            },
+        });
 
     let assertions = c_layout_assertions(&module).expect("integer C layout assertions");
     let bridge_sources = crate::c_bridge::render_c_bridge_source_set_for_module(&module)

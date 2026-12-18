@@ -118,7 +118,7 @@ impl PrebuiltArtifactProjection {
 fn locate_artifact_dependency(
     path: PathBuf,
     coordinate: &ConeCoordinate,
-    target: scoop_lir::ValidatedLirTargetSelection,
+    target: scoop_lir::CompilationTarget,
     cache: &ArtifactCacheRoot,
 ) -> Result<PrebuiltArtifactProjection, DependencyLocatorError> {
     let candidate = probe_artifact_candidate(path, coordinate, target, cache)?;
@@ -135,7 +135,7 @@ fn locate_artifact_dependency(
 pub(crate) fn locate_from_search_roots(
     coordinate: &ConeCoordinate,
     search_roots: &[ArtifactSearchRoot],
-    target: scoop_lir::ValidatedLirTargetSelection,
+    target: scoop_lir::CompilationTarget,
     cache: &ArtifactCacheRoot,
 ) -> Result<PrebuiltArtifactProjection, DependencyLocatorError> {
     let mut checked = Vec::new();
@@ -210,7 +210,7 @@ pub(crate) fn locate_from_search_roots(
 fn probe_artifact_candidate(
     path: PathBuf,
     expected: &ConeCoordinate,
-    target: scoop_lir::ValidatedLirTargetSelection,
+    target: scoop_lir::CompilationTarget,
     cache: &ArtifactCacheRoot,
 ) -> Result<PrebuiltArtifactCandidate, DependencyLocatorError> {
     let resolved_path = canonicalize(&path)?;

@@ -1,0 +1,87 @@
+package scoop.test.execution
+
+@Extern(name = "scoop_test_begin", abi = "c")
+private fun nativeBegin(pointer: Ptr<UInt8>, length: Long): Int
+
+@Extern(name = "scoop_test_end", abi = "c")
+private fun nativeEnd(): Long
+
+@Extern(name = "scoop_test_event", abi = "c")
+private fun nativeEvent(pointer: Ptr<UInt8>, length: Long): Int
+
+@Extern(name = "scoop_test_complete", abi = "c")
+private fun nativeComplete(): Int
+
+private fun begin(caseIndex: String): Int {
+    @Unsafe {
+        return caseIndex
+            .withUtf8Bytes<Int>(
+                fun(pointer: Ptr<UInt8>, length: Long): Int {
+                    @Unsafe {
+                        return nativeBegin(pointer, length)
+                    }
+                }
+            )
+    }
+}
+
+private fun event(record: String) {
+    @Unsafe {
+        val status = record
+            .withUtf8Bytes<Int>(
+                fun(pointer: Ptr<UInt8>, length: Long): Int {
+                    @Unsafe {
+                        return nativeEvent(pointer, length)
+                    }
+                }
+            )
+        if (status < 0) {
+            throw IllegalStateException(Some("cannot write test event"))
+        }
+    }
+}
+
+private fun endCapture(): Long {
+    @Unsafe {
+        return nativeEnd()
+    }
+}
+
+internal fun startReporting(caseIndex: String): Boolean {
+    val recording = begin(caseIndex)
+    if (recording < 0) {
+        throw IllegalStateException(Some("cannot begin test capture"))
+    }
+    return recording > 0
+}
+
+internal fun finishReporting(caseIndex: String, result: TestResult) {
+    val elapsed = endCapture()
+    if (elapsed < 0L) {
+        throw IllegalStateException(Some("cannot finish test capture"))
+    }
+    val failures = testFailuresJson(result)
+    event(
+        "{\"event\":\"end\",\"case\":" +
+            testJsonString(caseIndex) +
+            ",\"duration_ns\":" +
+            elapsed.toString() +
+            ",\"failures\":" +
+            failures +
+            "}"
+    )
+}
+
+/**
+ * Emits the final completion event for the generated test runner after all selected cases have
+ * been handled.
+ *
+ * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+ */
+public fun completeTestRun() {
+    @Unsafe {
+        if (nativeComplete() < 0) {
+            throw IllegalStateException(Some("cannot write test completion"))
+        }
+    }
+}

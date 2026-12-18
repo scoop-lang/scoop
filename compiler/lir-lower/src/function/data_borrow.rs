@@ -1,41 +1,35 @@
 use super::*;
 
-impl FunctionLowerer<'_> {
+pub(super) enum BorrowAction {
+    Begin(lir::TempId),
+    End(lir::Value),
+    Pointer(lir::TempId),
+    Length(lir::TempId),
+}
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     pub(super) fn lower_data_borrow_operation(
         &mut self,
-        operation: &mir::DataBorrowOperation<mir::Expr>,
+        op: &mir::DataBorrowOperation<mir::Expr>,
     ) -> StorageResult<lir::Value> {
-        use mir::{BorrowDataSource as Source, DataBorrowOperationKind as Op};
-        let object = self.lower_expr(&operation.operand)?;
-        let out_ty = match operation.kind {
-            Op::PopPinFrame => {
-                self.push(lir::Instruction::PopPinFrame { frame: object });
-                return Ok(self.unit_value());
+        use mir::DataBorrowOperationKind as K;
+        let object = self.lower_expr(&op.object)?;
+        let action = match &op.kind {
+            K::Begin => BorrowAction::Begin(self.new_temp(lir::RAW_PTR)),
+            K::End { state } => BorrowAction::End(self.lower_expr(state)?),
+            K::Length => BorrowAction::Length(self.new_temp(lir::LirType::I64)),
+            K::DataPointer => BorrowAction::Pointer(self.new_temp(lir::RAW_PTR)),
+        };
+        let result = match action {
+            BorrowAction::Begin(out) | BorrowAction::Pointer(out) | BorrowAction::Length(out) => {
+                lir::Value::Temp(out)
             }
-            Op::PushPinFrame | Op::DataPointer(_) => lir::RAW_PTR,
-            Op::Length(_) => lir::LirType::I64,
+            BorrowAction::End(_) => self.unit_value(),
         };
-        let out = self.new_temp(out_ty);
-        let instruction = match operation.kind {
-            Op::PushPinFrame => lir::Instruction::PushPinFrame { out, object },
-            Op::DataPointer(Source::Array(class)) => lir::Instruction::ArrayDataPointer {
-                out,
-                object,
-                array_type: self.array_type_id(class),
-            },
-            Op::DataPointer(Source::String) => lir::Instruction::StringDataPointer {
-                out,
-                object,
-                byte_offset: self.context.string_layout().size,
-            },
-            Op::Length(_) => lir::Instruction::BorrowDataLength {
-                out,
-                object,
-                byte_offset: self.context.object_header_layout().size,
-            },
-            Op::PopPinFrame => unreachable!("pop has no result"),
-        };
-        self.push(instruction);
-        Ok(lir::Value::Temp(out))
+        self.borrow(op.source, object, action);
+        Ok(result)
     }
 }

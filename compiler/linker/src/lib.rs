@@ -18,6 +18,7 @@ mod cargo_tools;
 #[cfg(all(test, unix))]
 mod test_support;
 
+mod wasm;
 pub use artifacts::{ArtifactLinkRequest, read_program_artifacts, resolve_program_link_profile};
 pub use link::{
     DebugFile, ProgramLinkOptions, ProgramLinkOutput, ResolvedLinkPlanFingerprint, link_program,
@@ -27,6 +28,7 @@ pub use native_object::{
     NativeObjectInfo, NativeSymbolBinding, NativeSymbolDefinition, NativeSymbolKind,
 };
 pub use runtime::*;
+pub use wasm::{check_wasm_link_options, link_wasm};
 
 #[derive(Debug)]
 pub struct LinkError(

@@ -3,29 +3,37 @@
 use la_arena::{Arena, Idx};
 
 use crate::{
-    AbiCarrier, AbiValue, AbiZst, CType, DirectCSignature, LirTargetProfile, ScoopAbiSignature,
+    AbiCarrier, CType, DirectCSignature, LirTargetProfile, NativeValue, ScoopAbiSignature,
+    ZeroSizedValue,
 };
 
 /// Scalar leaves are meaningful only for reference-free aggregates. A scanned
 /// aggregate remains complete storage input without inventing scalar leaves.
 #[derive(Clone, Debug)]
-pub enum AbiPlanningValue {
-    ZeroSized(AbiZst),
+pub enum NativeAbiStorage {
+    ZeroSized(ZeroSizedValue),
     Scalar {
-        value: AbiValue,
+        value: NativeValue,
         carrier: AbiCarrier,
     },
-    Interface(AbiValue),
+    Interface(NativeValue),
     Aggregate {
-        value: AbiValue,
+        value: NativeValue,
         fields: Vec<AbiAggregateField>,
     },
-    ScannedAggregate(AbiValue),
+    ScannedAggregate(NativeValue),
     /// Shared tagged payload storage, whose scalar contents are integer bytes.
-    IntegerStorage(AbiValue),
+    IntegerStorage(NativeValue),
 }
 
-pub type AbiPlanningValueId = Idx<AbiPlanningValue>;
+/// The backend receives the logical identity even when carriers coincide.
+#[derive(Clone, Debug)]
+pub struct AbiPlanningValue<S = NativeAbiStorage> {
+    pub shape: crate::ValueShape,
+    pub storage: S,
+}
+
+pub type AbiPlanningValueId<S = NativeAbiStorage> = Idx<AbiPlanningValue<S>>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct AbiAggregateField {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::{CanonicalBinderUseListV1, NominalInstantiationConditionsV1};
+use crate::{GcFreeConditions, GcFreeUse, NominalInstantiationConditionsV1};
 use scoop_identity::SignatureTypeKey;
 
 fn with_conditions(
@@ -37,8 +37,10 @@ fn nominal_conditions_keep_original_binders_through_wire() {
     let fixture = Fixture::new();
     let conditions = NominalInstantiationConditionsV1::new(
         true,
-        CanonicalBinderUseListV1::try_new(vec![SignatureTypeKey::Binder { depth: 0, index: 0 }])
-            .unwrap(),
+        GcFreeConditions(vec![(
+            SignatureTypeKey::Binder { depth: 0, index: 0 },
+            GcFreeUse::Pointer,
+        )]),
     );
     let record = with_conditions(&fixture.record(), conditions.clone()).unwrap();
     let restored = decode_record(&record)
@@ -62,7 +64,12 @@ fn nominal_conditions_reject_foreign_duplicate_and_out_of_range_binders() {
     ] {
         let conditions = NominalInstantiationConditionsV1::new(
             false,
-            CanonicalBinderUseListV1::try_new(arguments).unwrap(),
+            GcFreeConditions(
+                arguments
+                    .into_iter()
+                    .map(|k| (k, GcFreeUse::Pointer))
+                    .collect(),
+            ),
         );
         assert_eq!(
             with_conditions(&fixture.record(), conditions),

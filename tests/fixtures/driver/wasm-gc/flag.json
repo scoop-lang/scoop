@@ -1,0 +1,12 @@
+[
+  {
+    "code": "E2001",
+    "message": "Wasm GC does not accept native compiler or deployment options",
+    "notes": [],
+    "origin": {
+      "kind": "none"
+    },
+    "phase": "Request",
+    "severity": "error"
+  }
+]

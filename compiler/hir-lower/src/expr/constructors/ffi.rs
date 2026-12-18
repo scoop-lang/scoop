@@ -148,13 +148,20 @@ impl Lowerer {
             return None;
         }
         let raw = self.adapt_to(raw, ulong);
-        if crate::globals::evaluate_hir_integer_constant(&raw, sink)
-            .is_some_and(|value| value.raw_bits() == 0)
+        if let Some(value) = crate::globals::evaluate_hir_integer_constant(&raw, sink)
+            && (value.raw_bits() == 0 || value.raw_bits() > self.source_target.maximum_address)
         {
             self.error(
                 scoop_source::DiagnosticCode::E1215,
                 argument.span,
-                "`Ptr` raw address must be nonzero".to_string(),
+                if value.raw_bits() == 0 {
+                    "`Ptr` raw address must be nonzero".to_string()
+                } else {
+                    format!(
+                        "`Ptr` raw address exceeds the target maximum {:#x}",
+                        self.source_target.maximum_address
+                    )
+                },
             );
             // Keep the candidate applicable. Only the selected entry commits
             // this diagnostic, just like its unsafe-context requirement.

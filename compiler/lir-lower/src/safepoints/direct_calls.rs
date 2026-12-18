@@ -1,6 +1,7 @@
 //! Select a poll-free protocol only for direct calls to bounded strong definitions.
 
 use super::*;
+use la_arena::Idx;
 use std::collections::VecDeque;
 
 pub(super) fn specialize(
@@ -51,13 +52,18 @@ pub(super) fn specialize(
 
 fn is_strong(function: &lir::Function) -> bool {
     matches!(
-        function.callable_body.identity_record().key().kind(),
+        function
+            .execution
+            .callable_body
+            .identity_record()
+            .key()
+            .kind(),
         scoop_identity::CallableBodyKeyKind::Strong(_)
     )
 }
 
 fn rewrite(function: &mut lir::Function, leaves: &[bool]) {
-    let targets = &mut function.call_targets;
+    let targets = &mut function.execution.call_targets;
     for block in function.blocks.values_mut() {
         for instruction in &mut block.instructions {
             if let lir::Instruction::Call { site } = instruction

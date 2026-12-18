@@ -7,10 +7,18 @@ impl WireEncode for AbiCarrier {
             Self::Integer(bits) => (1, u64::from(*bits)),
             Self::Float(FloatKind::F32) => (2, 0),
             Self::Float(FloatKind::F64) => (3, 0),
-            Self::Pointer(PointerKind::Managed) => (4, 0),
-            Self::Pointer(PointerKind::Raw) => (5, 0),
-            Self::Pointer(PointerKind::Code) => (6, 0),
-            Self::Pointer(PointerKind::Metadata) => (7, 0),
+            Self::Pointer(kind, width) => (
+                match kind {
+                    PointerKind::Managed => 4,
+                    PointerKind::Raw => 5,
+                    PointerKind::Code => 6,
+                    PointerKind::Metadata => 7,
+                },
+                match width {
+                    InternalPointerCarrier::BitPreservingU64 => 0,
+                    InternalPointerCarrier::BitPreservingU32 => 1,
+                },
+            ),
             Self::FloatPair => (8, 0),
             Self::Array { element, count } => (
                 match element {
@@ -44,10 +52,18 @@ impl WireDecode for AbiCarrier {
             (1, bits) => Self::Integer(bits),
             (2, 0) => Self::Float(FloatKind::F32),
             (3, 0) => Self::Float(FloatKind::F64),
-            (4, 0) => Self::Pointer(PointerKind::Managed),
-            (5, 0) => Self::Pointer(PointerKind::Raw),
-            (6, 0) => Self::Pointer(PointerKind::Code),
-            (7, 0) => Self::Pointer(PointerKind::Metadata),
+            (4..=7, 0..=1) => Self::Pointer(
+                match tag {
+                    4 => PointerKind::Managed,
+                    5 => PointerKind::Raw,
+                    6 => PointerKind::Code,
+                    _ => PointerKind::Metadata,
+                },
+                match payload {
+                    0 => InternalPointerCarrier::BitPreservingU64,
+                    _ => InternalPointerCarrier::BitPreservingU32,
+                },
+            ),
             (8, 0) => Self::FloatPair,
             (9..=11, count) => Self::Array {
                 element: match tag {
@@ -163,5 +179,33 @@ fn expect_array(d: &mut Decoder<'_>, expected: u64) -> Result<(), WireError> {
             d.path().clone(),
             Some(d.position()),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scoop_wire::{decode_canonical, encode};
+    #[test]
+    fn pointer_carriers_preserve_both_domain_and_width() {
+        for kind in [
+            PointerKind::Managed,
+            PointerKind::Raw,
+            PointerKind::Metadata,
+            PointerKind::Code,
+        ] {
+            let pointer = |width| AbiCarrier::Pointer(kind, width);
+            let word = pointer(InternalPointerCarrier::BitPreservingU32);
+            let long = pointer(InternalPointerCarrier::BitPreservingU64);
+            assert_eq!((word.byte_size(), long.byte_size()), (4, 8));
+            assert_ne!(encode(&word).unwrap(), encode(&long).unwrap());
+            for carrier in [word, long] {
+                assert_eq!(
+                    decode_canonical::<AbiCarrier>(&encode(&carrier).unwrap()).unwrap(),
+                    carrier
+                );
+            }
+            assert!(AbiPart::new(long, 0, 4, 4).is_err());
+        }
     }
 }

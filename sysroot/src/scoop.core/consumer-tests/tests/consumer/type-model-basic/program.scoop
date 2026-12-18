@@ -1,5 +1,6 @@
 package test.core.tests.consumer.type_model_basic
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 fun check(condition: Boolean): Unit {
     if (!condition) { throw IllegalStateException() }
@@ -12,7 +13,7 @@ class Probe public constructor() {
 fun recursiveType(probe: Probe, identity: String, name: String): TypeRef =
     TypeRef(identity, name, Some(NominalRef("declaration:1")), [], {
         probe.calls = probe.calls + 1L
-        gcCollect()
+        exerciseHeap()
         val child = recursiveType(probe, identity, name)
         TypeDescription(child, [], TypeShape.Tuple(TupleInfo([
             TupleElementInfo(0L, "_1", TypeUseInfo(child, [], []))
@@ -49,7 +50,7 @@ private fun exerciseConsumer() {
         check(reference == first)
         check(probe.calls == index + 2L)
     }
-    gcCollect()
+    exerciseHeap()
     check(reference == first)
 
     check(NominalRef("a") == NominalRef("a"))

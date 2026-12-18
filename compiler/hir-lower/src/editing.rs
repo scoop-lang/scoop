@@ -45,6 +45,7 @@ pub struct DeclarationAnalysis {
     pub(crate) body_inputs: std::collections::HashMap<hir::FunctionId, ast::FunctionDecl>,
     pub(crate) body_facts:
         std::collections::HashMap<hir::EditingSourceBodyId, hir::EditingValue<ObservedBody>>,
+    pub(crate) layout_diagnostics: Option<Vec<ast::SourceDiagnostic>>,
     pub(crate) reference_index: Option<hir::EditingReferenceIndex>,
     pub(crate) resolved_import_uses:
         Vec<(hir::SemanticSourceLocation, hir::SemanticSourceLocation)>,
@@ -87,7 +88,15 @@ pub fn analyze_declarations(
     test_dependencies: &[ConeIdentity],
     is_cancelled: impl Fn() -> bool,
 ) -> Result<DeclarationAnalysis, EditingAnalysisError> {
-    analyze_declarations_with_inputs(sources, core, world, test_dependencies, None, is_cancelled)
+    analyze_declarations_with_inputs(
+        sources,
+        core,
+        world,
+        test_dependencies,
+        scoop_identity::SourceTarget::NATIVE64,
+        None,
+        is_cancelled,
+    )
 }
 
 /// Uses the same compiler input host as ordinary source compilation.
@@ -96,6 +105,7 @@ pub fn analyze_declarations_with_inputs(
     core: &CoreProtocolInput,
     world: &hir::ImportedSemanticWorld<'_>,
     test_dependencies: &[ConeIdentity],
+    source_target: scoop_identity::SourceTarget,
     inputs: Option<std::sync::Arc<dyn hir::CompileTimeInputHost>>,
     is_cancelled: impl Fn() -> bool,
 ) -> Result<DeclarationAnalysis, EditingAnalysisError> {
@@ -154,6 +164,7 @@ pub fn analyze_declarations_with_inputs(
         .collect();
     let mut lowerer = crate::current_lowering::prepare_current_lowerer(providers, world)
         .map_err(input_failure)?;
+    lowerer.source_target = source_target;
     lowerer.compile_time_inputs = inputs;
     if sources.iter().any(|source| source.documentation.is_some()) {
         lowerer.documentation = Some(
@@ -201,6 +212,26 @@ impl DeclarationAnalysis {
 
     pub fn functions(&self) -> &[hir::EditingFunction] {
         &self.functions
+    }
+
+    /// Resolve target layout constraints over the bodies requested so far. Editing
+    /// keeps incomplete declarations, so never publish inferred requirements back
+    /// into the declaration snapshot used by subsequent body queries.
+    pub fn checked_diagnostics(&mut self) -> Vec<ast::SourceDiagnostic> {
+        let mut diagnostics = self.diagnostics();
+        if self.declarations_ready
+            && self.lowerer.source_target.platform == scoop_identity::SourcePlatform::WasmGc
+        {
+            let layouts = self.layout_diagnostics.get_or_insert_with(|| {
+                let mut candidate = self.lowerer.clone();
+                candidate.diagnostics.clear();
+                candidate.validate_gc_free_pointee_requirements();
+                let identities = candidate.diagnostic_source_identities();
+                scoop_source::bind_diagnostics(candidate.diagnostics, &identities)
+            });
+            diagnostics.extend_from_slice(layouts);
+        }
+        diagnostics
     }
 
     pub fn diagnostics(&self) -> Vec<ast::SourceDiagnostic> {

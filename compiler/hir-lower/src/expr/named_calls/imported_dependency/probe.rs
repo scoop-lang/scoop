@@ -215,9 +215,10 @@ impl Lowerer {
             interface.declaration(),
             scoop_identity::CallableTemplateOrigin::Constructor(_)
         ) && let crate::CoreLoweringAuthority::Imported(core) = &state.core
+            && let Some(native) = core.native()
             && interface.owner()
                 == hir::PublicDeclarationOwnerV1::Nominal(hir::SourceNominalId::GenericTemplate(
-                    core.foreign_callbacks().callback().persistent(),
+                    native.callback().persistent(),
                 ))
         {
             state.error(

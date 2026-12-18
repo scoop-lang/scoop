@@ -23,11 +23,12 @@ pub(super) fn summary(
         return Ok(None);
     };
     let types = function
+        .execution
         .signature
         .arguments()
         .iter()
         .map(|argument| argument.logical_storage_type())
-        .chain(function.signature.result().logical_storage_type())
+        .chain(function.execution.signature.result().logical_storage_type())
         .chain(function.locals.values().map(|local| local.ty()))
         .chain(function.temps.values().map(|temp| &temp.ty));
     for ty in types {
@@ -62,7 +63,7 @@ fn bounded_path(function: &lir::Function, direct_calls: bool) -> Option<Summary>
                 && let lir::Instruction::Call { site } = instruction
                 && matches!(site, lir::CallSite::Managed(_))
                 && let lir::CallDestination::Local(target) =
-                    site.destination(&function.call_targets)
+                    site.destination(&function.execution.call_targets)
             {
                 calls.push(target);
             } else {

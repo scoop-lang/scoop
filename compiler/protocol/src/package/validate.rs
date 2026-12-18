@@ -163,13 +163,7 @@ impl PreparedResolutionV1 {
                 }
                 PreparedConeV1::Prebuilt { artifact, summary } => {
                     absolute(artifact)?;
-                    if summary
-                        .target_selection()
-                        .target()
-                        .contract()
-                        .canonical_triple()
-                        != self.target
-                    {
+                    if summary.target_selection().canonical_triple() != self.target {
                         return Err(format!(
                             "prepared artifact target mismatch for {coordinate}"
                         ));

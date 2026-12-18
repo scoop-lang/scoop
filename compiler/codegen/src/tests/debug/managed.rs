@@ -6,7 +6,7 @@ use scoop_lir::{DebugStorage, DebugType, DebugTypeKind, DebugTypeRef};
 fn managed_observations_end_at_safepoints_without_adding_roots() {
     let mut module = values_module();
     let exact = test_exact_type("debug.Object");
-    module.meta.debug_types.insert(
+    module.target.meta.debug_types.insert(
         exact,
         DebugType {
             name: "Object".into(),
@@ -22,10 +22,10 @@ fn managed_observations_end_at_safepoints_without_adding_roots() {
     );
     let function = &mut module.functions[0];
     function.debug_origin = origin(1);
-    function.signature = plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR);
+    function.execution.signature = plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR);
     function.locals = Arena::default();
     function.temps = Arena::default();
-    function.call_targets = CallTargets::default();
+    function.execution.call_targets = CallTargets::default();
     let dead = function.locals.alloc(test_local("dead", MANAGED_PTR));
     let fresh = function.locals.alloc(test_local("fresh", MANAGED_PTR));
     let captured = function.temps.alloc(Temp { ty: MANAGED_PTR });
@@ -40,22 +40,25 @@ fn managed_observations_end_at_safepoints_without_adding_roots() {
         None,
     );
     let signature = function
+        .execution
         .call_targets
         .void_signatures
         .alloc(VoidCallSignature::new(
             Vec::new(),
             scoop_lir::CallingConvention::Cdecl,
         ));
-    let target = function
-        .call_targets
-        .managed_targets
-        .void
-        .alloc(scoop_lir::CallTarget {
-            destination: scoop_lir::ManagedCallDestination::runtime(
-                scoop_lir::ManagedRuntimeFunction::Safepoint,
-            ),
-            signature,
-        });
+    let target =
+        function
+            .execution
+            .call_targets
+            .managed_targets
+            .void
+            .alloc(scoop_lir::CallTarget {
+                destination: scoop_lir::ManagedCallDestination::runtime(
+                    scoop_lir::ManagedRuntimeFunction::Safepoint,
+                ),
+                signature,
+            });
     let live = scoop_lir::StatepointLiveSet::new(vec![scoop_lir::StatepointLiveValue {
         restore: true,
         source: scoop_lir::CallerRootSource::Param(0),
@@ -99,7 +102,7 @@ fn managed_observations_end_at_safepoints_without_adding_roots() {
         },
         terminator_origin: origin(8),
     });
-    function.safepoints = test_safepoints("scoop_main", &function.blocks, function.entry);
+    function.execution.safepoints = test_safepoints("scoop_main", &function.blocks, function.entry);
     let mut plain_counts = None;
     for level in [
         scoop_lir::DebugInfoLevel::None,

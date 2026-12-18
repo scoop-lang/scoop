@@ -26,7 +26,7 @@ pub(super) fn artifact(
     .collect::<Vec<_>>();
     let compatibility = CompatibilityRecord::new(
         target,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         Some(scoop_lir::DarwinPackedVersionV1::from_components(15, 0, 0).unwrap()),
     )
     .unwrap();

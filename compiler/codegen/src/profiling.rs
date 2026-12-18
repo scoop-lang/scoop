@@ -34,7 +34,8 @@ pub fn record(function: &scoop_lir::Function) -> scoop_profile::Record {
             repeated.insert(&observation.counter);
         }
     }
-    let body_id = scoop_profile::BodyId::from_key(function.callable_body.identity_record().key());
+    let body_id =
+        scoop_profile::BodyId::from_key(function.execution.callable_body.identity_record().key());
     let owner = observations
         .iter()
         .map(|o| &o.counter)
@@ -67,6 +68,7 @@ pub fn record(function: &scoop_lir::Function) -> scoop_profile::Record {
         observations.iter().copied().cloned(),
         blocks,
         function
+            .execution
             .call_targets
             .profile_calls
             .iter()
@@ -119,10 +121,10 @@ fn block_observation<'a>(
 /// ordinary compilation result, independent of debug/symbol observations.
 pub fn profile_map(module: &scoop_lir::Module, target: &str) -> scoop_profile::ProfileMap {
     scoop_profile::ProfileMap {
-        receivers: module.meta.receiver_map.clone(),
+        receivers: module.target.meta.receiver_map.clone(),
         schema: scoop_profile::SCHEMA,
         target: target.into(),
-        bodies: module.meta.profile_bodies.clone(),
+        bodies: module.target.meta.profile_bodies.clone(),
         records: module.callable_bodies().map(record).collect(),
     }
 }

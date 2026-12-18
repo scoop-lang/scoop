@@ -1,5 +1,12 @@
 use super::*;
 
+pub(super) fn eager_units(module: &mir::Module) -> impl Iterator<Item = &mir::InitializationUnit> {
+    module
+        .initialization_units
+        .values()
+        .filter(|unit| matches!(unit.schedule, mir::InitializationSchedule::EagerStartup))
+}
+
 pub(super) fn lower_initialization_units(
     module: &mir::Module,
     globals: &HashMap<mir::GlobalId, StorageGlobal>,

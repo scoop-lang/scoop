@@ -6,7 +6,7 @@ fn retired_artifact_profiles_require_rebuilding() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
     let current = CompatibilityRecord::new(
         selection,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap();
@@ -28,7 +28,7 @@ fn unknown_or_mismatched_backend_identity_is_rejected_even_with_known_fingerprin
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
     let record = CompatibilityRecord::new(
         selection,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap();
@@ -56,7 +56,7 @@ fn unknown_or_mismatched_backend_identity_is_rejected_even_with_known_fingerprin
 #[test]
 fn compatibility_reader_selects_the_exact_registered_artifact_profile() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
-    let profile = ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
+    let profile = ArtifactCapabilityProfile::Native;
 
     let expected =
         CompatibilityRecord::new(selection, profile, crate::test_macos_minimum()).unwrap();
@@ -72,7 +72,7 @@ fn compatibility_reader_rejects_each_old_outer_schema_and_mixed_generations() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
     let current = CompatibilityRecord::new(
         selection,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap();
@@ -111,7 +111,7 @@ fn canonical_unknown_target_is_rejected_even_with_matching_fingerprints() {
     );
     let record = CompatibilityRecord::new(
         selection,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap();
@@ -127,7 +127,7 @@ fn target_identity_must_match_the_selected_consumer_profile() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
     let record = CompatibilityRecord::new(
         selection,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap();

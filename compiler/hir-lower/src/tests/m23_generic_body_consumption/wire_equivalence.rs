@@ -153,7 +153,7 @@ pub(super) fn compare_consumers_export_ir(
             )
             .unwrap_or_else(|errors| panic!("{label}: {errors:?}"));
             (
-                scoop_mir::dump(mir.module()),
+                scoop_mir::dump(mir.module(), scoop_identity::SourcePlatform::Native),
                 encode(mir.foundation()).unwrap(),
             )
         });

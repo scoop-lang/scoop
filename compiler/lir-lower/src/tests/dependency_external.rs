@@ -24,10 +24,10 @@ fn dependency_strong_lowering_requires_lir_authority_and_preserves_gc_protocols(
         )
         .unwrap();
         let module = output.module();
-        assert_eq!(module.meta.external_callables.len(), 1);
+        assert_eq!(module.target.meta.external_callables.len(), 1);
         assert_eq!(module.functions.len(), 1);
 
-        let (_, external) = module.meta.external_callables.iter().next().unwrap();
+        let (_, external) = module.target.meta.external_callables.iter().next().unwrap();
         assert_eq!(external.target(), expected_target);
         assert_eq!(
             external.gc_effect(),
@@ -40,7 +40,7 @@ fn dependency_strong_lowering_requires_lir_authority_and_preserves_gc_protocols(
             module
                 .functions
                 .iter()
-                .all(|function| function.callable_body.id() != external.body())
+                .all(|function| function.execution.callable_body.id() != external.body())
         );
 
         let call = module.functions[0].blocks[module.functions[0].entry]
@@ -52,7 +52,7 @@ fn dependency_strong_lowering_requires_lir_authority_and_preserves_gc_protocols(
             })
             .expect("dependency call remains one typed LIR call");
         assert!(matches!(
-            call.destination(&module.functions[0].call_targets),
+            call.destination(&module.functions[0].execution.call_targets),
             lir::CallDestination::External(_)
         ));
     }
@@ -94,6 +94,7 @@ fn dependency_strong_lowering_classifies_an_extension_receiver_as_the_first_argu
     .unwrap();
     let (_, external) = output
         .module()
+        .target
         .meta
         .external_callables
         .iter()

@@ -1,29 +1,29 @@
 use super::*;
+use crate::{ByteLayoutError, ZeroSizedLayout};
 
-fn non_zero_value(ty: LirType, size: u64, scan: RefScan) -> AbiValue {
-    AbiValue::new(
+fn non_zero_value(ty: LirType, size: u64, scan: RefScan) -> NativeValue {
+    NativeValue::new(
         ty,
-        AbiNonZeroLayout::new(size, 8).expect("test layout should be valid"),
+        NonZeroLayout::new(size, 8).expect("test layout should be valid"),
         scan,
     )
     .expect("test ABI value should be valid")
 }
 
-fn zst(ty: LirType) -> AbiZst {
-    AbiZst::new(
+fn zst(ty: LirType) -> ZeroSizedValue {
+    ZeroSizedValue::new(
         ty,
-        AbiZeroSizedLayout::new(1).expect("test layout should be valid"),
+        ZeroSizedLayout::new(1).expect("test layout should be valid"),
     )
     .expect("test ABI ZST should be valid")
 }
 
 #[test]
 fn interface_parts_preserve_managed_metadata_and_follow_indirect_result() {
-    let parts = AbiDirectParts::interface(non_zero_value(
-        LirType::Interface,
-        16,
-        RefScan::References(vec![0]),
-    ))
+    let parts = AbiDirectParts::interface(
+        crate::target_fixtures::DARWIN_AARCH64,
+        non_zero_value(LirType::Interface, 16, RefScan::References(vec![0])),
+    )
     .unwrap();
     let result = non_zero_value(LirType::Aggregate(vec![LirType::I64; 3]), 24, RefScan::None);
     let signature = ScoopAbiSignature::new(
@@ -62,54 +62,57 @@ fn interface_parts_preserve_managed_metadata_and_follow_indirect_result() {
     }
     assert_eq!(
         parts.parts()[0].carrier(),
-        crate::AbiCarrier::Pointer(crate::PointerKind::Managed)
+        crate::AbiCarrier::Pointer(
+            crate::PointerKind::Managed,
+            crate::InternalPointerCarrier::BitPreservingU64
+        )
     );
     assert_eq!(
         parts.parts()[1].carrier(),
-        crate::AbiCarrier::Pointer(crate::PointerKind::Metadata)
+        crate::AbiCarrier::Pointer(
+            crate::PointerKind::Metadata,
+            crate::InternalPointerCarrier::BitPreservingU64
+        )
     );
 }
 
 #[test]
 fn layouts_reject_invalid_size_and_alignment() {
+    assert_eq!(ZeroSizedLayout::new(0), Err(ByteLayoutError::ZeroAlignment));
     assert_eq!(
-        AbiZeroSizedLayout::new(0),
-        Err(AbiLayoutError::ZeroAlignment)
+        ZeroSizedLayout::new(3),
+        Err(ByteLayoutError::AlignmentNotPowerOfTwo(3))
     );
+    assert_eq!(NonZeroLayout::new(0, 8), Err(ByteLayoutError::ZeroSize));
     assert_eq!(
-        AbiZeroSizedLayout::new(3),
-        Err(AbiLayoutError::AlignmentNotPowerOfTwo(3))
-    );
-    assert_eq!(AbiNonZeroLayout::new(0, 8), Err(AbiLayoutError::ZeroSize));
-    assert_eq!(
-        AbiNonZeroLayout::new(16, 6),
-        Err(AbiLayoutError::AlignmentNotPowerOfTwo(6))
+        NonZeroLayout::new(16, 6),
+        Err(ByteLayoutError::AlignmentNotPowerOfTwo(6))
     );
 }
 
 #[test]
 fn layouts_expose_only_refined_sizes() {
-    let zero = AbiZeroSizedLayout::new(16).expect("zero-sized layout should be valid");
+    let zero = ZeroSizedLayout::new(16).expect("zero-sized layout should be valid");
     assert_eq!(zero.size(), 0);
     assert_eq!(zero.alignment().get(), 16);
 
-    let non_zero = AbiNonZeroLayout::new(24, 8).expect("non-zero-sized layout should be valid");
+    let non_zero = NonZeroLayout::new(24, 8).expect("non-zero-sized layout should be valid");
     assert_eq!(non_zero.size().get(), 24);
     assert_eq!(non_zero.alignment().get(), 8);
 }
 
 #[test]
 fn abi_values_reject_void_storage() {
-    let zero_layout = AbiZeroSizedLayout::new(1).expect("test layout should be valid");
+    let zero_layout = ZeroSizedLayout::new(1).expect("test layout should be valid");
     assert_eq!(
-        AbiZst::new(LirType::Void, zero_layout),
-        Err(AbiValueError::VoidStorageType)
+        ZeroSizedValue::new(LirType::Void, zero_layout),
+        Err(ValueBindingError::VoidStorageType)
     );
 
-    let non_zero_layout = AbiNonZeroLayout::new(8, 8).expect("test layout should be valid");
+    let non_zero_layout = NonZeroLayout::new(8, 8).expect("test layout should be valid");
     assert_eq!(
-        AbiValue::new(LirType::Void, non_zero_layout, RefScan::None),
-        Err(AbiValueError::VoidStorageType)
+        NativeValue::new(LirType::Void, non_zero_layout, RefScan::None),
+        Err(ValueBindingError::VoidStorageType)
     );
 }
 
@@ -136,7 +139,7 @@ fn indirect_call_argument_requires_exact_local_storage_type() {
 
     assert_eq!(
         AbiArgumentStorage::new(local, &LirType::I64, &expected),
-        Err(AbiValueError::StorageTypeMismatch {
+        Err(ValueBindingError::StorageTypeMismatch {
             expected: expected.storage_type().clone(),
             actual: LirType::I64,
         })

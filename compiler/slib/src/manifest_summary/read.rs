@@ -1,6 +1,6 @@
 use std::io::{self, Read};
 
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 
 use super::{ArtifactManifestSummaryError as Error, ArtifactManifestSummaryV1};
 use crate::archive::{HEADER_LENGTH, decompress_member, read_manifest_header};
@@ -9,8 +9,9 @@ use crate::{ArchiveMemberOrdinal, ArchiveReadError, DecodedBootstrapManifest, Sl
 /// Reads only the archive header and manifest, leaving all member payloads unread.
 pub fn read_artifact_manifest_summary_from_reader(
     reader: &mut impl Read,
-    selection: ValidatedLirTargetSelection,
+    selection: impl Into<CompilationTarget>,
 ) -> Result<ArtifactManifestSummaryV1, Error> {
+    let selection = selection.into();
     let (manifest, _) = read_manifest(reader, selection).map_err(|error| match error {
         SlibReadError::Io(source) => Error::Io(source),
         source => Error::Envelope(source),
@@ -20,7 +21,7 @@ pub fn read_artifact_manifest_summary_from_reader(
 
 pub(crate) fn read_manifest(
     reader: &mut impl Read,
-    selection: ValidatedLirTargetSelection,
+    selection: impl Into<CompilationTarget>,
 ) -> Result<(crate::BootstrapManifest, u64), SlibReadError> {
     let mut header = [0; HEADER_LENGTH as usize];
     reader.read_exact(&mut header).map_err(SlibReadError::Io)?;

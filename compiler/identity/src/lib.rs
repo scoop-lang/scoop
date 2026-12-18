@@ -12,10 +12,13 @@
 //! let _: PersistentTypeId = cone;
 //! ```
 
+mod wasm;
+pub use wasm::{WASM_ALLOCATION_OVERFLOW, WasmHostImport, WasmHostValue};
+
 mod abi_carrier;
 pub use abi_carrier::{
     AbiArrayElement, AbiCarrier, AbiCoercion, AbiCoercionError, AbiPart, IndirectPassing,
-    PointerKind,
+    InternalPointerCarrier, PointerKind,
 };
 mod atomic;
 mod maybe_uninit;
@@ -48,7 +51,7 @@ pub use capability::{
     ArtifactCapabilityProfileId, ArtifactCapabilityProfileRefinementError, BackendProfileId,
     BackendProfileWireId, CBridgeToolchainProfileId, CapabilityId, CapabilityIdError,
     CapabilityLabelError, CapabilityRefinementError, DecodedCapabilityId, ObjectFormatId,
-    TargetProfileId, TargetProfileWireId,
+    SourcePlatform, SourceTarget, TargetProfileId, TargetProfileWireId,
 };
 pub use cone::{
     ConeCoordinate, ConeCoordinateComponent, ConeCoordinateError, ConeCoordinateTextError,

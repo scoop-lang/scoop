@@ -1,0 +1,80 @@
+[
+  {
+    "code": "E1215",
+    "message": "`Ptr` raw address exceeds the target maximum 0xffffffff",
+    "notes": [],
+    "origin": {
+      "cone": "b3338e8aa307ccaba1c07ffceec406764d4b0e4b73a04894f1fe323ff9bca3e4",
+      "end": 328,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 315
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1213",
+    "message": "sizeOf<Bad> requires a GC-free layout on wasm32 GC, found a managed reference at Bad.value -> Nested<String>.entry -> String",
+    "notes": [],
+    "origin": {
+      "cone": "b3338e8aa307ccaba1c07ffceec406764d4b0e4b73a04894f1fe323ff9bca3e4",
+      "end": 164,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 151
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1213",
+    "message": "alignOf<Bad> requires a GC-free layout on wasm32 GC, found a managed reference at Bad.value -> Nested<String>.entry -> String",
+    "notes": [],
+    "origin": {
+      "cone": "b3338e8aa307ccaba1c07ffceec406764d4b0e4b73a04894f1fe323ff9bca3e4",
+      "end": 192,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 178
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1213",
+    "message": "alignOf<Bad> requires a GC-free layout on wasm32 GC, found a managed reference at Bad.value -> Nested<String>.entry -> String",
+    "notes": [],
+    "origin": {
+      "cone": "b3338e8aa307ccaba1c07ffceec406764d4b0e4b73a04894f1fe323ff9bca3e4",
+      "end": 274,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 258
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1213",
+    "message": "generic function `width` requires a GC-free layout for sizeOf<Bad> on wasm32 GC, found a managed reference at Bad.value -> Nested<String>.entry -> String",
+    "notes": [],
+    "origin": {
+      "cone": "b3338e8aa307ccaba1c07ffceec406764d4b0e4b73a04894f1fe323ff9bca3e4",
+      "end": 218,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 206
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1213",
+    "message": "generic function `bytes` requires a GC-free layout for sizeOf<Bad> on wasm32 GC, found a managed reference at Bad.value -> Nested<String>.entry -> String",
+    "notes": [],
+    "origin": {
+      "cone": "b3338e8aa307ccaba1c07ffceec406764d4b0e4b73a04894f1fe323ff9bca3e4",
+      "end": 244,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 232
+    },
+    "severity": "error"
+  }
+]

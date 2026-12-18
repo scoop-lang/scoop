@@ -48,6 +48,7 @@ impl ExactValueLayoutV1 {
             }
         };
         let storage = ValueStorageLayoutV1::inline(
+            identity.target(),
             layout.size_bytes(),
             layout.alignment_bytes(),
             RefScan::None,
@@ -66,7 +67,13 @@ impl ExactValueLayoutV1 {
     ) -> Result<Self, ExactLayoutReplayError> {
         require_roles(&identity, &[RepresentationRole::ManagedValue])?;
         nominal(identity.exact_key())?;
-        let storage = ValueStorageLayoutV1::inline(16, 8, RefScan::References(vec![0]))?;
+        let layout = identity.target().interface_layout().storage;
+        let storage = ValueStorageLayoutV1::inline(
+            identity.target(),
+            layout.size(),
+            layout.alignment().get(),
+            RefScan::References(vec![0]),
+        )?;
         finish_value(
             identity,
             storage,
@@ -130,8 +137,12 @@ impl ExactValueLayoutV1 {
             NullNicheKind::Managed | NullNicheKind::Interface => RefScan::References(vec![0]),
             NullNicheKind::Raw | NullNicheKind::Code => RefScan::None,
         };
-        let storage =
-            ValueStorageLayoutV1::inline(layout.size_bytes(), layout.alignment_bytes(), scan)?;
+        let storage = ValueStorageLayoutV1::inline(
+            identity.target(),
+            layout.size_bytes(),
+            layout.alignment_bytes(),
+            scan,
+        )?;
         finish_value(
             identity,
             storage,

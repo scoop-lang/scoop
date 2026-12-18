@@ -7,8 +7,9 @@ mod predicates;
 pub(super) fn run(body: &mut mir::Body) {
     let mut protected = vec![false; body.blocks.len()];
     protected[index(body.entry)] = true;
-    for target in &body.loop_header_polls {
+    for target in &body.loop_headers {
         protected[index(target.header())] = true;
+        protected[index(target.native_poll())] = true;
     }
     for (id, block) in body.blocks.iter() {
         if block.profile.is_some()

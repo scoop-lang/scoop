@@ -24,7 +24,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     )) = convention
                     {
                         let mut physical = self.outgoing_parts(parts, value)?;
-                        if parts.coercion() == scoop_lir::AbiCoercion::interface()
+                        if parts.coercion().has_managed_pointer()
                             && let Some(object) =
                                 live.and_then(|live| live.interface_object(logical))
                         {

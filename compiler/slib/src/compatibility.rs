@@ -4,8 +4,8 @@ use scoop_identity::{
     ArtifactCapabilityProfileId, BackendProfileWireId, ManglingSchemaIdentity, TargetProfileWireId,
 };
 use scoop_lir::{
-    BackendProfileFingerprint, RuntimeAbiContract, RuntimeAbiFingerprint, TargetProfileFingerprint,
-    ValidatedLirTargetSelection,
+    BackendProfileFingerprint, CompilationTarget, RuntimeAbiContract, RuntimeAbiFingerprint,
+    TargetProfileFingerprint,
 };
 use scoop_wire::{Encoder, HashError, WireEncode, domain_separated_cbor_hash};
 
@@ -147,22 +147,41 @@ pub struct CompatibilityRecord {
 
 impl CompatibilityRecord {
     pub fn new(
-        selection: ValidatedLirTargetSelection,
+        selection: impl Into<CompilationTarget>,
         artifact_profile: ArtifactCapabilityProfile,
         apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     ) -> Result<Self, HashError> {
-        let descriptor = IdentityAbiDescriptor::current()?;
-        let target = selection.target();
-        let backend = selection.backend();
+        let selection = selection.into();
+        let (target_fingerprint, backend_fingerprint) = selection.fingerprints()?;
+        let (descriptor, target_profile, backend_profile) = match selection {
+            CompilationTarget::Native(selection) => {
+                let target = selection.target();
+                let backend = selection.backend();
+                (
+                    IdentityAbiDescriptor::current()?,
+                    target.wire_id(),
+                    backend.wire_id(),
+                )
+            }
+            CompilationTarget::WasmGc(target) => (
+                IdentityAbiDescriptor {
+                    language_abi: LanguageAbiContract.fingerprint()?,
+                    runtime_abi: RuntimeAbiFingerprint::wasm_gc()?,
+                    mangling_schema: ManglingSchemaIdentity,
+                },
+                TargetProfileWireId::new(target.id),
+                scoop_lir::wasm::backend_id(),
+            ),
+        };
         Ok(Self {
             language_abi: descriptor.language_abi(),
             runtime_abi: descriptor.runtime_abi(),
             mangling_schema: descriptor.mangling_schema(),
-            target_profile: target.wire_id(),
+            target_profile,
             apple_minimum_os,
-            target_fingerprint: target.fingerprint()?,
-            backend_profile: backend.wire_id(),
-            backend_fingerprint: backend.fingerprint()?,
+            target_fingerprint,
+            backend_profile,
+            backend_fingerprint,
             composite_identity_abi: descriptor.fingerprint()?,
             artifact_profile: artifact_profile.id(),
             artifact_profile_fingerprint: artifact_profile.fingerprint()?,
@@ -305,7 +324,7 @@ mod tests {
     fn compatibility_record_is_derived_from_the_only_registered_contracts() {
         let record = CompatibilityRecord::new(
             scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-            ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+            ArtifactCapabilityProfile::Native,
             crate::test_macos_minimum(),
         )
         .unwrap();
@@ -322,9 +341,7 @@ mod tests {
         );
         assert_eq!(
             record.artifact_profile_fingerprint(),
-            ArtifactCapabilityProfile::CROSS_CONE_GENERIC
-                .fingerprint()
-                .unwrap()
+            ArtifactCapabilityProfile::Native.fingerprint().unwrap()
         );
     }
 

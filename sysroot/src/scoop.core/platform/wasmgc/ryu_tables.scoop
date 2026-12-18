@@ -1,0 +1,88 @@
+// Copyright 2018 Ulf Adams. Licensed under the Apache License, Version 2.0.
+// See sysroot/vendor/ryu/LICENSE-Apache2. Adapted for Scoop from the vendored
+// Ryu sources. This port uses the same 125-bit powers for Float and Double.
+
+// Compressed factors and two-bit corrections from ryu/d2s_small_table.h.
+// The index is bounded by the binary64 exponent range.
+internal fun ryuFactor(index: Long): (ULong, ULong) = when (index) {
+    case 0L -> (0uL, 1152921504606846976uL)
+    case 1L -> (0uL, 1490116119384765625uL)
+    case 2L -> (1032610780636961552uL, 1925929944387235853uL)
+    case 3L -> (7910200175544436838uL, 1244603055572228341uL)
+    case 4L -> (16941905809032713930uL, 1608611746708759036uL)
+    case 5L -> (13024893955298202172uL, 2079081953128979843uL)
+    case 6L -> (6607496772837067824uL, 1343575221513417750uL)
+    case 7L -> (17332926989895652603uL, 1736530273035216783uL)
+    case 8L -> (13037379183483547984uL, 2244412773384604712uL)
+    case 9L -> (1605989338741628675uL, 1450417759929778918uL)
+    case 10L -> (9630225068416591280uL, 1874621017369538693uL)
+    case 11L -> (665883850346957067uL, 1211445438634777304uL)
+    else -> (14931890668723713708uL, 1565756531257009982uL)
+}
+
+internal fun ryuCorrection(index: Long): ULong = when (index) {
+    case 0L -> 0x00000000uL
+    case 1L -> 0x00000000uL
+    case 2L -> 0x00000000uL
+    case 3L -> 0x00000000uL
+    case 4L -> 0x40000000uL
+    case 5L -> 0x59695995uL
+    case 6L -> 0x55545555uL
+    case 7L -> 0x56555515uL
+    case 8L -> 0x41150504uL
+    case 9L -> 0x40555410uL
+    case 10L -> 0x44555145uL
+    case 11L -> 0x44504540uL
+    case 12L -> 0x45555550uL
+    case 13L -> 0x40004000uL
+    case 14L -> 0x96440440uL
+    case 15L -> 0x55565565uL
+    case 16L -> 0x54454045uL
+    case 17L -> 0x40154151uL
+    case 18L -> 0x55559155uL
+    case 19L -> 0x51405555uL
+    else -> 0x00000105uL
+}
+
+internal fun ryuInverseFactor(index: Long): (ULong, ULong) = when (index) {
+    case 0L -> (1uL, 2305843009213693952uL)
+    case 1L -> (5955668970331000884uL, 1784059615882449851uL)
+    case 2L -> (8982663654677661702uL, 1380349269358112757uL)
+    case 3L -> (7286864317269821294uL, 2135987035920910082uL)
+    case 4L -> (7005857020398200553uL, 1652639921975621497uL)
+    case 5L -> (17965325103354776697uL, 1278668206209430417uL)
+    case 6L -> (8928596168509315048uL, 1978643211784836272uL)
+    case 7L -> (10075671573058298858uL, 1530901034580419511uL)
+    case 8L -> (597001226353042382uL, 1184477304306571148uL)
+    case 9L -> (1527430471115325346uL, 1832889850782397517uL)
+    case 10L -> (12533209867169019542uL, 1418129833677084982uL)
+    case 11L -> (5577825024675947042uL, 2194449627517475473uL)
+    case 12L -> (11006974540203867551uL, 1697873161311732311uL)
+    case 13L -> (10313493231639821582uL, 1313665730009899186uL)
+    else -> (12701016819766672773uL, 2032799256770390445uL)
+}
+
+internal fun ryuInverseCorrection(index: Long): ULong = when (index) {
+    case 0L -> 0x54544554uL
+    case 1L -> 0x04055545uL
+    case 2L -> 0x10041000uL
+    case 3L -> 0x00400414uL
+    case 4L -> 0x40010000uL
+    case 5L -> 0x41155555uL
+    case 6L -> 0x00000454uL
+    case 7L -> 0x00010044uL
+    case 8L -> 0x40000000uL
+    case 9L -> 0x44000041uL
+    case 10L -> 0x50454450uL
+    case 11L -> 0x55550054uL
+    case 12L -> 0x51655554uL
+    case 13L -> 0x40004000uL
+    case 14L -> 0x01000001uL
+    case 15L -> 0x00010500uL
+    case 16L -> 0x51515411uL
+    case 17L -> 0x05555554uL
+    case 18L -> 0x50411500uL
+    case 19L -> 0x40040000uL
+    case 20L -> 0x05040110uL
+    else -> 0x00000000uL
+}

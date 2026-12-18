@@ -57,7 +57,7 @@ pub(crate) fn class_order(module: &mir::Module) -> StorageResult<Vec<mir::ClassI
 
 #[derive(Default)]
 pub(crate) struct TypeDescriptorRefs {
-    pub(crate) interface_layouts: super::interface_layouts::InterfaceLayouts,
+    pub(crate) interface_layouts: crate::dispatch::InterfaceLayouts,
     context: HashMap<mir::ContextStorageType, lir::TypeDescriptorRef>,
     classes: HashMap<mir::ClassId, lir::TypeDescriptorRef>,
     interfaces: HashMap<mir::InterfaceId, lir::TypeDescriptorRef>,
@@ -170,7 +170,7 @@ pub(crate) fn type_descriptors(
         .collect::<Vec<_>>();
     let mut descriptors = Arena::new();
     let mut refs = TypeDescriptorRefs {
-        interface_layouts: super::interface_layouts::InterfaceLayouts::new(module)?,
+        interface_layouts: crate::dispatch::InterfaceLayouts::new(module)?,
         boxed: dependencies.boxed,
         itable_interfaces: dependencies.itable_interfaces,
         ..TypeDescriptorRefs::default()
@@ -236,23 +236,8 @@ pub(crate) fn type_descriptors(
         else {
             continue;
         };
-        let mut parents = definition
-            .parents
-            .iter()
-            .map(|parent| {
-                (
-                    exact_type_record(module, &mir::Type::Interface(*parent)).id(),
-                    refs.interfaces[parent],
-                )
-            })
-            .collect::<Vec<_>>();
-        parents.sort_unstable_by_key(|(exact, _)| *exact);
-        descriptors[*descriptor].relations = lir::TypeDescriptorRelations::Interface {
-            parents: parents
-                .into_iter()
-                .map(|(_, reference)| Some(reference))
-                .collect(),
-        };
+        descriptors[*descriptor].relations =
+            crate::relations::interface(module, definition, |parent| refs.interfaces[&parent]);
     }
     for id in class_order(module)? {
         let def = &module.classes[id];

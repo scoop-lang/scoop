@@ -50,7 +50,13 @@ impl Work {
             native: None,
             inputs: Vec::new(),
         };
-        if !produce || request.output.artifact().is_none() {
+        if !produce
+            || request.output.artifact().is_none()
+            || matches!(
+                request.target.selection(),
+                scoop_lir::CompilationTarget::WasmGc(_)
+            )
+        {
             return Ok(work);
         }
         let LoadedCurrentConeInput::Manifest { manifest } = &request.current else {

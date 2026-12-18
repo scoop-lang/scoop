@@ -30,6 +30,7 @@ pub(super) fn lower_root_artifacts(
     source: &scoop_identity::ExecutableEntryIdentity,
     main: RootMain<'_>,
     layout: scoop_lir::StaticStorageLayout,
+    geometry: scoop_lir::StorageGeometryV1,
     globals: &mut Arena<scoop_lir::Global>,
     signatures: &crate::abi::plans::Signatures,
 ) -> LoweredFunction {
@@ -44,6 +45,7 @@ pub(super) fn lower_root_artifacts(
             )
             .expect("a validated root entry derives one failure-storage identity"),
             layout,
+            geometry,
             ty: scoop_lir::MANAGED_PTR,
             initial_state: scoop_lir::LirStaticInitialState::ZeroedForRuntimeUnit,
         },
@@ -57,6 +59,7 @@ pub(super) fn lower_native_app_artifacts(
     source: &scoop_identity::NativeAppEntryIdentity,
     main: RootMain<'_>,
     layout: scoop_lir::StaticStorageLayout,
+    geometry: scoop_lir::StorageGeometryV1,
     globals: &mut Arena<scoop_lir::Global>,
     signatures: &crate::abi::plans::Signatures,
 ) -> LoweredFunction {
@@ -71,6 +74,7 @@ pub(super) fn lower_native_app_artifacts(
             )
             .expect("a validated root entry derives one failure-storage identity"),
             layout,
+            geometry,
             ty: scoop_lir::MANAGED_PTR,
             initial_state: scoop_lir::LirStaticInitialState::ZeroedForRuntimeUnit,
         },
@@ -175,11 +179,14 @@ pub(super) fn lower_initialization_startup_gateway(
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body,
+            execution: scoop_lir::NativeExecution {
+                call_targets,
+                callable_body,
+                signature: gateway_signature.clone(),
+                safepoints: scoop_lir::SafepointIdentities::default(),
+            },
             gc_effect: scoop_lir::GcEffect::Managed,
-            signature: gateway_signature.clone(),
-            call_targets,
-            safepoints: scoop_lir::SafepointIdentities::default(),
+
             locals: Arena::new(),
             temps,
             blocks,

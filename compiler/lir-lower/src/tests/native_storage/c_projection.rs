@@ -29,10 +29,10 @@ fn c_projection_produces_uint64_contracts_without_changing_the_scoop_struct() {
         .identity_record()
         .id();
     let module = lower(source);
-    let definition = &module.structs[struct_def_id(id)];
+    let definition = &module.target.structs[struct_def_id(id)];
     assert_eq!((definition.size, definition.align), (8, 8));
     assert!(definition.c_layout().is_none());
-    let (_, external) = module.extern_functions.iter().next().unwrap();
+    let (_, external) = module.target.extern_functions.iter().next().unwrap();
     let lir::ExternFunctionKind::C { signature, .. } = &external.kind else {
         unreachable!()
     };
@@ -44,7 +44,7 @@ fn c_projection_produces_uint64_contracts_without_changing_the_scoop_struct() {
         signature.return_type,
         lir::CReturnType::Value(Box::new(lir::CType::Integer(lir::IntegerKind::UNSIGNED_64)))
     );
-    let signature = module.meta.canonical_c_abi.signatures()[0].signature();
+    let signature = module.target.meta.canonical_c_abi.signatures()[0].signature();
     let expected = scoop_identity::CanonicalCStorageType::Integer {
         exact_type: exact,
         signedness: scoop_identity::Signedness::Unsigned,
@@ -59,8 +59,8 @@ fn c_projection_produces_uint64_contracts_without_changing_the_scoop_struct() {
         &LoweringContext::new(scoop_target_data::DARWIN_AARCH64),
         [lir::LirType::Struct(struct_def_id(id))],
         Some(lir::LirType::Struct(struct_def_id(id))),
-        &module.structs,
-        &module.enums,
+        &module.target.structs,
+        &module.target.enums,
     )
     .unwrap();
     assert!(matches!(scoop.arguments()[0], lir::AbiArgument::Direct(_)));
@@ -115,13 +115,13 @@ fn c_projection_composes_with_c_layout_fields_pointers_and_function_pointer_sign
     register_test_source_exact_type(&mut source, callback);
     register_test_source_exact_type(&mut source, leaf_callback);
     let module = lower(source);
-    let definition = &module.structs[struct_def_id(packet)];
+    let definition = &module.target.structs[struct_def_id(packet)];
     assert_eq!((definition.size, definition.align), (16, 8));
     assert_eq!(
         definition.c_fields().unwrap()[1].ty,
         lir::CType::Integer(lir::IntegerKind::UNSIGNED_64)
     );
-    let (_, external) = module.extern_functions.iter().next().unwrap();
+    let (_, external) = module.target.extern_functions.iter().next().unwrap();
     let lir::ExternFunctionKind::C { signature, .. } = &external.kind else {
         unreachable!()
     };

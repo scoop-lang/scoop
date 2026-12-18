@@ -1,5 +1,6 @@
 package test.core.tests.consumer.type_query_local_types
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 fun check(condition: Boolean, message: String, location: SourceLocation = currentSourceLocation()) {
     assertTrue(condition, location = location)
@@ -50,7 +51,7 @@ private fun exerciseConsumer() {
 
     val anonymous = referenceOf(object { val item: Long = 7L })
     check(classShape(anonymous).properties[0L].type == typeInfo<Long>().type, "anonymous own property")
-    gcCollect()
+    exerciseHeap()
     check(classShape(first).properties[1L].type == typeInfo<Long>().type, "local description survives GC")
 
 }

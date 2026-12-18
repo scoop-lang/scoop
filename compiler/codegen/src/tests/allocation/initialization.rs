@@ -5,6 +5,7 @@ mod references;
 pub(super) fn fixture(size: u64, scan: RefScan) -> (Module, TempId) {
     let mut module = heap_module();
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter_mut()
@@ -12,7 +13,8 @@ pub(super) fn fixture(size: u64, scan: RefScan) -> (Module, TempId) {
         .unwrap()
         .1;
     descriptor.instance_shape =
-        TypeInstanceShapeV1::fixed_object(module.meta.target_profile, size, 8, scan).unwrap();
+        TypeInstanceShapeV1::fixed_object(module.target.meta.target_profile, size, 8, scan)
+            .unwrap();
     let function = &mut module.functions[1];
     let instructions = &mut function.blocks[function.entry].instructions;
     instructions.truncate(1);
@@ -139,7 +141,7 @@ fn initialization_counts_dense_structs_and_tuples_but_not_aggregate_padding() {
                 LirType::I64,
             ];
             let ty = if named {
-                let reference = module.structs.alloc_scoop(
+                let reference = module.target.structs.alloc_scoop(
                     test_exact_type("InitializationPayload"),
                     "InitializationPayload".into(),
                     16,
@@ -190,6 +192,7 @@ fn initialization_stops_at_reads_calls_and_addressed_local_storage() {
     for boundary in 0..3 {
         let (mut module, out) = fixture(32, RefScan::None);
         let descriptor = module
+            .target
             .meta
             .type_descriptors
             .iter()
@@ -210,7 +213,7 @@ fn initialization_stops_at_reads_calls_and_addressed_local_storage() {
                 let result = function.temps.alloc(Temp { ty: LirType::I1 });
                 Instruction::Call {
                     site: direct_site(
-                        &mut function.call_targets,
+                        &mut function.execution.call_targets,
                         TestCallProtocol::NoGc {
                             destination: no_gc_runtime(scoop_lir::NoGcRuntimeFunction::IsInstance),
                         },
@@ -252,9 +255,9 @@ fn initialization_stops_at_reads_calls_and_addressed_local_storage() {
 #[test]
 fn initialization_does_not_assume_conditional_writes_execute() {
     let (mut module, out) = fixture(32, RefScan::None);
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let function = &mut module.functions[1];
-    function.signature = plain_scoop_signature(vec![LirType::I1], LirType::Void);
+    function.execution.signature = plain_scoop_signature(vec![LirType::I1], LirType::Void);
     let written = function.blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
         name: "written".into(),
@@ -280,9 +283,9 @@ fn initialization_does_not_assume_conditional_writes_execute() {
 #[test]
 fn initialization_does_not_follow_reassigned_object_locals() {
     let (mut module, out) = fixture(32, RefScan::None);
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let function = &mut module.functions[1];
-    function.signature = plain_scoop_signature(vec![MANAGED_PTR], LirType::Void);
+    function.execution.signature = plain_scoop_signature(vec![MANAGED_PTR], LirType::Void);
     let local = function
         .locals
         .alloc(test_local("overwritten", MANAGED_PTR));

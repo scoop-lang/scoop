@@ -1,0 +1,9 @@
+package test.core.tests.support
+
+import scoop.test.assertEquals
+
+// Allocate while the caller keeps its values live. The engine chooses when to collect.
+internal fun exerciseHeap() {
+    val items = Array<String>(64L) { index -> index.toString() }
+    assertEquals("63", items[63L])
+}

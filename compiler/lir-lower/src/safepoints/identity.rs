@@ -12,7 +12,7 @@ pub(super) fn assign_safepoint_identities(
         function.blocks.len(),
         "unreachable LIR blocks must be pruned before safepoint identity assignment"
     );
-    let owner = function.callable_body.id();
+    let owner = function.execution.callable_body.id();
     let mut ordinals = BTreeMap::<lir::SafepointSiteRole, usize>::new();
     let mut consumed = HashSet::new();
     let mut identities = Vec::new();
@@ -41,7 +41,7 @@ pub(super) fn assign_safepoint_identities(
         }
     }
 
-    function.safepoints = lir::SafepointIdentities::checked(identities)
+    function.execution.safepoints = lir::SafepointIdentities::checked(identities)
         .expect("canonical safepoint sites and runtime ids are unique within one function");
 }
 
@@ -126,9 +126,11 @@ mod tests {
         blocks[entry] = lir::BasicBlock {
             terminator_origin: Default::default(),
             name: "entry".to_string(),
-            instructions: vec![lir::Instruction::ArrayAlloc {
+            instructions: vec![lir::Instruction::ArrayAllocate {
+                allocation: lir::ArrayAllocation::Literal {
+                    elements: Vec::new(),
+                },
                 out: array,
-                elements: Vec::new(),
                 array_type,
                 safepoint: entry_site,
                 live: lir::StatepointLiveSet::default(),
@@ -176,15 +178,17 @@ mod tests {
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body: callable_body(),
+            execution: scoop_lir::NativeExecution {
+                call_targets: lir::CallTargets::default(),
+                callable_body: callable_body(),
+                signature: lir::ScoopAbiSignature::new(
+                    Vec::new(),
+                    lir::AbiReturn::UnitVoid,
+                    lir::CallingConvention::Cdecl,
+                ),
+                safepoints: lir::SafepointIdentities::default(),
+            },
             gc_effect: lir::GcEffect::Managed,
-            signature: lir::ScoopAbiSignature::new(
-                Vec::new(),
-                lir::AbiReturn::UnitVoid,
-                lir::CallingConvention::Cdecl,
-            ),
-            call_targets: lir::CallTargets::default(),
-            safepoints: lir::SafepointIdentities::default(),
             locals: Arena::new(),
             temps,
             blocks,
@@ -199,7 +203,7 @@ mod tests {
         ]
         .into_iter()
         .map(|(name, reference)| {
-            let identity = &function.safepoints[reference];
+            let identity = &function.execution.safepoints[reference];
             (
                 name,
                 identity.site_id(),

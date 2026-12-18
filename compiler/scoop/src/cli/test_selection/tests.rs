@@ -12,6 +12,7 @@ fn directory() -> TestDirectory {
         display_name: format!("cone::Cases::{name}"),
         location: location.clone(),
         ignore_reason: ignored.then(String::new),
+        use_process: !ignored,
     };
     TestDirectory {
         containers: vec![

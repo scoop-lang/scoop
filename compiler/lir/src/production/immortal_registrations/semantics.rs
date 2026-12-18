@@ -77,7 +77,12 @@ impl StrongImmortalObjectSemanticPlanSetV1 {
         module: &Module,
     ) -> Result<Self, StrongImmortalObjectSemanticPlanBuildError> {
         let string_type = string_type_registration(module)?;
-        Self::from_globals(module.cone, &module.meta, &module.globals, string_type)
+        Self::from_globals(
+            module.cone,
+            &module.target.meta,
+            &module.target.globals,
+            string_type,
+        )
     }
 
     pub(crate) const fn from_artifact(
@@ -203,7 +208,10 @@ impl StrongImmortalObjectSemanticPlanSetV1 {
 fn string_type_registration(
     module: &Module,
 ) -> Result<ImmortalObjectTypeRegistrationRefV1, StrongImmortalObjectSemanticPlanBuildError> {
-    type_registration(&module.meta, module.meta.well_known_type_descriptors.string)
+    type_registration(
+        &module.target.meta,
+        module.target.meta.well_known_type_descriptors.string,
+    )
 }
 
 fn type_registration(

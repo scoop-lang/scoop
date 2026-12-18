@@ -9,7 +9,7 @@ pub(super) struct CBridgeTypeSurface {
 impl CBridgeTypeSurface {
     pub(super) fn for_bridges(module: &Module) -> Result<Self, CodegenError> {
         let mut surface = Self::empty();
-        for (_, function) in module.extern_functions.iter() {
+        for (_, function) in module.target.extern_functions.iter() {
             if let ExternFunctionKind::C {
                 signature,
                 call_plan: scoop_lir::CAbiCallPlan::StorageBridge { .. },
@@ -19,13 +19,13 @@ impl CBridgeTypeSurface {
                 surface.visit_types(module, &signature.params, &signature.return_type, true)?;
             }
         }
-        for (_, global) in module.native_globals.iter() {
+        for (_, global) in module.target.native_globals.iter() {
             surface.visit_type(module, &global.c_type, true)?;
         }
-        for (_, callback) in module.callback_bridges.iter() {
+        for (_, callback) in module.target.callback_bridges.iter() {
             surface.visit_types(module, &callback.params, &callback.return_type, true)?;
         }
-        for (_, callback) in module.foreign_callback_bridges.iter() {
+        for (_, callback) in module.target.foreign_callback_bridges.iter() {
             surface.visit_types(module, &callback.params, &callback.return_type, true)?;
         }
         Ok(surface)
@@ -33,21 +33,21 @@ impl CBridgeTypeSurface {
 
     pub(super) fn for_module(module: &Module) -> Result<Self, CodegenError> {
         let mut surface = Self::empty();
-        for (reference, _) in module.structs.iter_c() {
+        for (reference, _) in module.target.structs.iter_c() {
             surface.materialize_struct(module, reference)?;
         }
-        for (_, function) in module.extern_functions.iter() {
+        for (_, function) in module.target.extern_functions.iter() {
             if let ExternFunctionKind::C { signature, .. } = &function.kind {
                 surface.visit_function(module, signature, true)?;
             }
         }
-        for (_, global) in module.native_globals.iter() {
+        for (_, global) in module.target.native_globals.iter() {
             surface.visit_type(module, &global.c_type, true)?;
         }
-        for (_, callback) in module.callback_bridges.iter() {
+        for (_, callback) in module.target.callback_bridges.iter() {
             surface.visit_types(module, &callback.params, &callback.return_type, true)?;
         }
-        for (_, callback) in module.foreign_callback_bridges.iter() {
+        for (_, callback) in module.target.foreign_callback_bridges.iter() {
             surface.visit_types(module, &callback.params, &callback.return_type, true)?;
         }
         Ok(surface)
@@ -144,7 +144,7 @@ impl CBridgeTypeSurface {
         if !self.struct_definitions.insert(reference) {
             return Ok(());
         }
-        for field in module.structs.c(reference).fields {
+        for field in module.target.structs.c(reference).fields {
             self.visit_type(module, &field.ty, true)?;
         }
         Ok(())
@@ -315,7 +315,7 @@ pub(super) fn c_struct_forward_declarations(
     surface: &CBridgeTypeSurface,
 ) -> String {
     let mut out = String::new();
-    for (reference, _) in module.structs.iter_c() {
+    for (reference, _) in module.target.structs.iter_c() {
         if surface.declares_struct(reference) {
             let name = format!("scoop_c_layout_{}", arena_index(reference.definition()));
             out.push_str(&format!("typedef struct {name} {name};\n"));

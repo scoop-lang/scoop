@@ -13,7 +13,7 @@ mod tests;
 pub struct BoxedZstDescriptor {
     descriptor: BoxedDescriptorReference,
     descriptor_exact: scoop_identity::PersistentExactTypeId,
-    instance_layout: AbiNonZeroLayout,
+    instance_layout: NonZeroLayout,
     value: LogicalZstValue,
 }
 
@@ -21,10 +21,10 @@ pub struct BoxedZstDescriptor {
 pub struct BoxedNonZeroDescriptor {
     descriptor: BoxedDescriptorReference,
     descriptor_exact: scoop_identity::PersistentExactTypeId,
-    instance_layout: AbiNonZeroLayout,
+    instance_layout: NonZeroLayout,
     payload_exact: scoop_identity::PersistentExactTypeId,
     payload_offset: u64,
-    value: AbiValue,
+    value: NativeValue,
 }
 
 /// Only a validated BoxedValue descriptor can enter a boxing operation.
@@ -74,7 +74,7 @@ impl BoxedNonZeroDescriptor {
         self.payload_offset
     }
 
-    pub const fn value(&self) -> &AbiValue {
+    pub const fn value(&self) -> &NativeValue {
         &self.value
     }
 
@@ -119,7 +119,7 @@ pub enum BoxPayload {
 }
 
 impl BoxPayload {
-    pub const fn instance_layout(&self) -> AbiNonZeroLayout {
+    pub const fn instance_layout(&self) -> NonZeroLayout {
         match self {
             Self::ZeroSized(descriptor) => descriptor.instance_layout,
             Self::NonZero(place) => place.descriptor.instance_layout,

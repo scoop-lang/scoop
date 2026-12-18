@@ -148,7 +148,7 @@ impl Aggregate<'_> {
                     Eightbyte::Empty => return None,
                     Eightbyte::Integer => {
                         let pointer = self.leaves.iter().find(|leaf| {
-                            leaf.offset == offset && matches!(leaf.carrier, AbiCarrier::Pointer(_))
+                            leaf.offset == offset && matches!(leaf.carrier, AbiCarrier::Pointer(..))
                         });
                         pointer.map_or(
                             AbiCarrier::Integer(
@@ -198,7 +198,7 @@ enum Eightbyte {
 mod tests;
 
 /// Stack by-value arguments and writable copies have different ownership and alignment.
-pub fn indirect_passing(abi: ProcedureAbi, value: &lir::AbiValue) -> lir::IndirectPassing {
+pub fn indirect_passing(abi: ProcedureAbi, value: &lir::NativeValue) -> lir::IndirectPassing {
     let natural = value.layout().alignment();
     match abi {
         ProcedureAbi::DarwinAarch64 | ProcedureAbi::Aapcs64 => {

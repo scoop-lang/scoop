@@ -9,10 +9,13 @@ with CATALOG_PATH.open("rb") as source:
     _catalog = tomllib.load(source)
 
 TARGETS = {target["canonical"]: target for target in _catalog["targets"]}
+WASM_GC = _catalog["wasm_gc"]["canonical"]
+COMPILATION_TARGETS = {**TARGETS, WASM_GC: _catalog["wasm_gc"]}
 HOSTS = _catalog["hosts"]
 HOST_NAMES = tuple(host["rust_target"] for host in HOSTS)
 TARGET_FACTS = {
-    name: {key: target[key] for key in ("os", "arch", "env")} for name, target in TARGETS.items()
+    name: {key: target[key] for key in ("os", "arch", "env")}
+    for name, target in COMPILATION_TARGETS.items()
 }
 _NATIVE_RECIPE_TOOLS = {
     "Darwin": ("Darwin", "clang"),
@@ -44,12 +47,15 @@ HMOS_NATIVE_TARGETS = {HMOS_TARGET: (None, "clang")}
 
 
 def produced_targets(host):
-    """Only the Apple Silicon job produces the shared HMOS package."""
-    return [
+    """One release job builds each shared package for every host."""
+    targets = [
         target
         for target in host_definition(host)["distribution_targets"]
         if target != HMOS_TARGET or host == HMOS_PRODUCER
     ]
+    if host == "aarch64-apple-darwin":
+        targets.append(WASM_GC)
+    return targets
 
 
 def release_plan(hosts):

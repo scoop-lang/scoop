@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn string_reads_keep_as1_and_do_not_enter_native() {
     let mut module = values_module();
-    let text = module.globals.iter().next().unwrap().0;
+    let text = module.target.globals.iter().next().unwrap().0;
     let function = &mut module.functions[0];
     for (operation, ty, indexed) in [
         (
@@ -32,7 +32,7 @@ fn string_reads_keep_as1_and_do_not_enter_native() {
         }
         let out = function.temps.alloc(Temp { ty: ty.clone() });
         let site = direct_site(
-            &mut function.call_targets,
+            &mut function.execution.call_targets,
             TestCallProtocol::NoGc {
                 destination: no_gc_runtime(operation),
             },

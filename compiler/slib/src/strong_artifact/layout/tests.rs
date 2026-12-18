@@ -17,7 +17,7 @@ fn layout_writer_is_reproducible_and_sections_round_trip() {
     let (second, _) = write_artifact();
     let second = second.unwrap();
     assert_eq!(first.as_bytes(), second.as_bytes());
-    assert_eq!(first.target_selection(), selection());
+    assert_eq!(first.target_selection(), selection().into());
 
     let graph = open_graph(first.as_bytes());
     assert!(graph.envelope.manifest().sections().is_empty());
@@ -67,14 +67,16 @@ fn write_artifact_from_fixture(
             empty_mir_type_bridge(provider, &mir_production, &mir_ordinary, &graph);
 
         PreparedCrossConeLayoutMetadataV1::new(CrossConeLayoutMetadataInputV1 {
-            hir_foundation: &hir_foundation,
-            hir_production: &hir_production,
-            hir_cross_cone: empty_hir_interface(),
-            hir_type_semantics: &hir_type_semantics,
-            mir_foundation: &mir_foundation,
-            mir_production: &mir_production,
-            mir_cross_cone: &mir_ordinary,
-            mir_type_bridge: &mir_type_bridge,
+            source: SourceMetadataInput {
+                hir_foundation: &hir_foundation,
+                hir_production: &hir_production,
+                hir_cross_cone: empty_hir_interface(),
+                hir_type_semantics: &hir_type_semantics,
+                mir_foundation: &mir_foundation,
+                mir_production: &mir_production,
+                mir_cross_cone: &mir_ordinary,
+                mir_type_bridge: &mir_type_bridge,
+            },
             lir_cross_cone: lir.ordinary,
             lir_layout_abi: lir.layout,
         })?
@@ -150,4 +152,114 @@ fn open_graph(bytes: &[u8]) -> ValidatedGraphArtifact<'_> {
 
 fn selection() -> ValidatedLirTargetSelection {
     scoop_target_data::DARWIN_AARCH64_LLVM_22_1
+}
+
+#[test]
+fn wasm_library_shares_the_source_sections_and_round_trips_without_a_runtime_image() {
+    let cone = crate::ConeRecord::new(
+        scoop_identity::ConeCoordinate::reserved_core(),
+        crate::ConeKind::Library,
+        crate::ConeSourceForm::Manifest,
+    )
+    .unwrap();
+    let provider = cone.identity();
+    let (hir_foundation, hir_production) = hir_foundation_and_production(&cone);
+    let hir_type_semantics = empty_hir_type_semantics();
+    let (mir_foundation, mir_production, mir_ordinary) = mir_sections(provider);
+    let graph = scoop_identity::PendingIdentityValidation::new()
+        .finish()
+        .unwrap();
+    let mir_type_bridge = empty_mir_type_bridge(provider, &mir_production, &mir_ordinary, &graph);
+
+    let source = SourceMetadataInput {
+        hir_foundation: &hir_foundation,
+        hir_production: &hir_production,
+        hir_cross_cone: empty_hir_interface(),
+        hir_type_semantics: &hir_type_semantics,
+        mir_foundation: &mir_foundation,
+        mir_production: &mir_production,
+        mir_cross_cone: &mir_ordinary,
+        mir_type_bridge: &mir_type_bridge,
+    };
+    let target = scoop_target_data::WASM32_GC;
+    let members = scoop_lir::wasm::Members {
+        target: target.id,
+        cone: provider,
+        interface: Default::default(),
+        code: Default::default(),
+    };
+    let archive = write_wasm_artifact(WasmArtifactInput {
+        producer: crate::ProducerRecord::new("layout-writer-test").unwrap(),
+        cone,
+        dependencies: vec![],
+        source,
+        members: &members,
+        tests: None,
+    })
+    .unwrap();
+    let envelope = DecodedSlibEnvelope::open(archive.as_bytes(), target).unwrap();
+    assert_eq!(
+        envelope.wasm_library().unwrap().interface,
+        members.interface
+    );
+    assert_eq!(envelope.wasm_members().unwrap(), members);
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("core.slib");
+    std::fs::write(&path, archive.as_bytes()).unwrap();
+    let file = crate::ArtifactFile::open(&path, target).unwrap();
+    let summary = file.summary().unwrap();
+    assert_eq!(summary.target_selection(), target.into());
+    let encoded = scoop_wire::encode(summary).unwrap();
+    assert_eq!(
+        scoop_wire::decode_canonical::<crate::ArtifactManifestSummaryV1>(&encoded).unwrap(),
+        *summary
+    );
+    let dependencies = crate::CompileDependencyClosure::read_hir(
+        scoop_identity::ConeIdentity::SINGLE_FILE,
+        target,
+        vec![provider],
+        vec![&file],
+    )
+    .unwrap();
+    assert_eq!(dependencies.provider_count(), 1);
+    let selected = dependencies.read_wasm_dependencies([provider]).unwrap();
+    assert_eq!(
+        selected
+            .mir_imports()
+            .providers()
+            .next()
+            .unwrap()
+            .bridge
+            .provider(),
+        provider
+    );
+    assert_eq!(selected.libraries()[0].interface, members.interface);
+    assert!(
+        dependencies
+            .read_wasm_dependencies([])
+            .unwrap()
+            .libraries()
+            .is_empty()
+    );
+    let decoded = DecodedSlibEnvelope::from_artifact(&file)
+        .unwrap()
+        .wasm()
+        .unwrap();
+    assert_eq!(decoded.wasm_members().unwrap(), members);
+    assert!(matches!(
+        DecodedSlibEnvelope::from_file(&file),
+        Err(crate::SlibReadError::WrongBackend)
+    ));
+    assert!(matches!(
+        envelope.manifest().semantic_fingerprints().runtime_image(),
+        crate::FingerprintAvailability::Unavailable
+    ));
+    for location in [crate::MetadataLocation::Hir, crate::MetadataLocation::Mir] {
+        crate::compile_sections::read_metadata(
+            &envelope,
+            crate::ArtifactCapabilityProfile::WasmGc,
+            location,
+        )
+        .unwrap();
+    }
 }

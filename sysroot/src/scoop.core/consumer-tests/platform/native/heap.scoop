@@ -1,0 +1,3 @@
+package test.core.tests.support
+
+internal fun exerciseHeap() = gcCollect()

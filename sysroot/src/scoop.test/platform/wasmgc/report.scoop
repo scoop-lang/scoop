@@ -1,0 +1,53 @@
+package scoop.test.execution
+
+@Extern(name = "scoop_host_test_event", abi = "scoop")
+private fun hostEvent(pointer: Ptr<UInt8>, length: UInt)
+
+private fun event(record: String) {
+    @Unsafe {
+        record.withUtf8Bytes<Unit>(fun(pointer: Ptr<UInt8>, length: Long) {
+            @Unsafe {
+                hostEvent(pointer, length.toUInt())
+            }
+        })
+    }
+}
+
+internal fun startReporting(caseIndex: String): Boolean {
+    event("{\"event\":\"begin\",\"case\":" + testJsonString(caseIndex) + "}")
+    return true
+}
+
+internal fun finishReporting(caseIndex: String, result: TestResult) {
+    event(
+        "{\"event\":\"end\",\"case\":" +
+            testJsonString(caseIndex) +
+            ",\"failures\":" +
+            testFailuresJson(result) +
+            "}"
+    )
+}
+
+/** Finish this instance. The host publishes completion after the last selected case. */
+public fun completeTestRun() {
+    event("{\"event\":\"complete\"}")
+}
+
+/** The host has selected this case and created its instance or process. */
+public fun runSelectedTestCase(
+    arguments: Array<String>,
+    caseIndex: String,
+    caseName: String,
+    useProcess: Boolean,
+    location: SourceLocation,
+    initialize: () -> TestActions
+): Boolean = when (runReportedTestCase(caseIndex, location, initialize)) {
+    case TestResult.Passed -> true
+    case TestResult.Failed(_, _) -> false
+}
+
+/** Report the result of this instance. */
+public fun finishTestRun(arguments: Array<String>, status: Int): Int {
+    completeTestRun()
+    return status
+}

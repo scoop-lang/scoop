@@ -1,5 +1,6 @@
 package test.core.tests.structured.tasks
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 fun <T> absent(value: T?): Boolean =
@@ -84,7 +85,7 @@ private fun exerciseStructuredBehavior() {
                                     inner.launch suspend {
                                         context(Label("child")) {
                                             check(gate.wait() == 7)
-                                            gcCollect()
+                                            exerciseHeap()
                                             check(labelText() == "child")
                                             state.count += 1
                                         }

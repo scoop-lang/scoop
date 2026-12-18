@@ -3,8 +3,9 @@
 // dedicated Ptr/FunPtr types; downstream stages never identify them by name.
 
 /**
- * A typed native data address. Unsafe users must ensure valid lifetime, alignment, bounds, and
- * access permissions; pointer values do not own or root their pointees.
+ * A typed data address. On wasm32 GC this is a 32-bit offset into linear memory.
+ * Unsafe callers must ensure valid lifetime, alignment, bounds, and access permissions.
+ * Pointers do not own or root their pointees.
  */
 @Intrinsic("core_ptr")
 public struct Ptr<T : value> : Equals<Ptr<T>> {
@@ -16,7 +17,6 @@ public struct Ptr<T : value> : Equals<Ptr<T>> {
             return this.toULong() == other.toULong()
         }
     }
-
 
     /**
      * Returns the address as an unsigned integer without extending the pointee's lifetime.
@@ -89,28 +89,28 @@ public struct Ptr<T : value> : Equals<Ptr<T>> {
 }
 
 /**
- * A native function address with a statically checked function signature; it does not own callback
- * state.
+ * A function address with a statically checked signature. On wasm32 GC it is a 32-bit
+ * function table index. It does not own callback state.
  */
 @Intrinsic("core_fun_ptr")
 public struct FunPtr<F>
 
 /**
- * A native function address whose caller promises the GC-leaf contract. Its machine
+ * A function address whose caller promises the GC-leaf contract. Its machine
  * representation matches FunPtr, but the call mode is part of its static type.
  */
 @Intrinsic("core_gc_leaf_fun_ptr")
 public struct GCLeafFunPtr<F>
 
 /**
- * Returns the same native function address with the NativeSafe calling boundary.
+ * Returns the same function address with the NativeSafe calling boundary.
  */
 @NoGC
 @Intrinsic("gc_leaf_fun_ptr_as_fun_ptr")
 public fun <F> GCLeafFunPtr<F>.asFunPtr(): FunPtr<F>
 
 /**
- * Treats the same native function address as a GC-leaf call target. The caller must ensure that
+ * Treats the same function address as a GC-leaf call target. The caller must ensure that
  * every invocation satisfies the GC-leaf contract.
  */
 @NoGC
@@ -128,6 +128,7 @@ public fun <T : value> addressOf(value: T): Ptr<T>
 
 /**
  * Returns the target ABI size in bytes of a concrete value type.
+ * On Wasm GC the stored fields and variant payloads must be free of managed references.
  */
 @NoGC
 @Intrinsic("size_of")
@@ -135,6 +136,7 @@ public fun <T : value> sizeOf(): ULong
 
 /**
  * Returns the target ABI alignment in bytes of a concrete value type.
+ * On Wasm GC the stored fields and variant payloads must be free of managed references.
  */
 @NoGC
 @Intrinsic("align_of")

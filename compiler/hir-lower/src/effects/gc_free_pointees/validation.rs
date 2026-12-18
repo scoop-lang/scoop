@@ -9,8 +9,7 @@ use super::call_sites::{
 };
 use super::occurrences::{
     TypeOccurrence, collect_body_type_occurrences, collect_class_constructor_type_occurrences,
-    collect_default_type_occurrences, collect_expr_types, collect_statement_types,
-    collect_struct_constructor_type_occurrences,
+    collect_default_type_occurrences, collect_struct_constructor_type_occurrences,
 };
 use super::{PointeeApplicationOccurrence, PointeeRequirementCallSite, RequirementContext};
 
@@ -18,8 +17,14 @@ impl Lowerer {
     pub(crate) fn validate_gc_free_pointee_requirements(
         &mut self,
     ) -> Vec<(hir::TypeId, usize, scoop_ast::Span)> {
-        let default_occurrences = self.default_pointee_application_occurrences();
-        let concrete_default_occurrences = self.default_concrete_pointee_application_occurrences();
+        let mut default_occurrences = Vec::new();
+        let mut occurrences =
+            self.default_pointee_application_occurrences(&mut default_occurrences);
+        occurrences.extend(self.pointee_application_occurrences());
+        let mut failed_queries = HashSet::new();
+        if self.source_target.platform == scoop_identity::SourcePlatform::WasmGc {
+            self.require_linear_layout(&occurrences, &mut failed_queries);
+        }
         let call_sites = self.pointee_requirement_call_sites();
         loop {
             let nominal_changed =
@@ -31,14 +36,48 @@ impl Lowerer {
                 break;
             }
         }
-        self.validate_callable_gc_free_pointee_requirements(&call_sites);
+        self.validate_callable_gc_free_pointee_requirements(&call_sites, &failed_queries);
         self.validate_pointer_type_uses();
-        self.validate_concrete_pointee_applications(concrete_default_occurrences)
+        self.validate_concrete_pointee_applications(occurrences)
+    }
+
+    fn require_linear_layout(
+        &mut self,
+        sites: &[PointeeApplicationOccurrence],
+        reported: &mut HashSet<(usize, scoop_ast::Span, hir::TypeId)>,
+    ) {
+        for &PointeeApplicationOccurrence {
+            query,
+            ty,
+            file,
+            span,
+            context,
+        } in sites
+        {
+            let Some(query) = query else { continue };
+            match self.gc_free_layout(ty) {
+                Ok(parameters) => {
+                    for param in parameters {
+                        self.add_gc_free_condition(context, param, query);
+                    }
+                }
+                Err(path) if reported.insert((file, span, ty)) => {
+                    self.current_file = file;
+                    self.error(
+                        scoop_source::DiagnosticCode::E1213, span,
+                        format!("{}<{}> requires a GC-free layout on wasm32 GC, found a managed reference at {path}",
+                            query.name(), self.type_name(ty)),
+                    );
+                }
+                Err(_) => {}
+            }
+        }
     }
 
     fn validate_callable_gc_free_pointee_requirements(
         &mut self,
         call_sites: &[PointeeRequirementCallSite],
+        failed_queries: &HashSet<(usize, scoop_ast::Span, hir::TypeId)>,
     ) {
         for call_site in call_sites {
             let requirements = self
@@ -47,12 +86,30 @@ impl Lowerer {
             for requirement in requirements {
                 let argument = call_site.argument(requirement.type_param);
                 let allowed = self.allowed_pointee_parameters(call_site.context);
-                if self.gc_free_requirements(argument).is_some_and(|mapped| {
-                    mapped.iter().all(|parameter| allowed.contains(parameter))
-                }) {
+                let result = self.gc_free_layout(argument);
+                if result
+                    .as_ref()
+                    .is_ok_and(|mapped| mapped.iter().all(|parameter| allowed.contains(parameter)))
+                {
                     continue;
                 }
                 self.current_file = call_site.file;
+                if requirement.reason != hir::GcFreeUse::Pointer {
+                    // A default expression expanded at this call can already
+                    // have diagnosed the same layout and source location.
+                    if !failed_queries.contains(&(call_site.file, call_site.span, argument)) {
+                        let path = result.err().unwrap_or_else(|| self.type_name(argument));
+                        self.error(
+                            scoop_source::DiagnosticCode::E1213, call_site.span,
+                            format!(
+                                "generic function `{}` requires a GC-free layout for {}<{}> on wasm32 GC, found a managed reference at {path}",
+                                self.effect_callable_name(call_site.callee),
+                                requirement.reason.name(), self.type_name(argument),
+                            ),
+                        );
+                    }
+                    continue;
+                }
                 self.error(scoop_source::DiagnosticCode::E1213,
                     call_site.span,
                     format!(
@@ -68,15 +125,15 @@ impl Lowerer {
 
     fn validate_concrete_pointee_applications(
         &mut self,
-        mut occurrences: Vec<PointeeApplicationOccurrence>,
+        occurrences: Vec<PointeeApplicationOccurrence>,
     ) -> Vec<(hir::TypeId, usize, scoop_ast::Span)> {
-        occurrences.extend(self.pointee_application_occurrences());
         let type_sites = occurrences
             .iter()
             .map(|occurrence| (occurrence.ty, occurrence.file, occurrence.span))
             .collect();
         let mut reported = HashSet::new();
         for PointeeApplicationOccurrence {
+            query: _,
             ty,
             file,
             span,
@@ -221,86 +278,9 @@ impl Lowerer {
         })
     }
 
-    fn default_pointee_application_occurrences(&mut self) -> Vec<PointeeApplicationOccurrence> {
-        let mut templates = Vec::new();
-        for (owner, template) in self.default_preparation.templates() {
-            if !templates.contains(&(owner, template)) {
-                templates.push((owner, template));
-            }
-        }
-        templates.sort_by_key(|(owner, template)| {
-            (
-                default_owner_sort_key(*owner),
-                default_template_sort_key(*template),
-            )
-        });
-
-        let mut out = Vec::new();
-        for (owner, template) in templates {
-            let (body, bindings) = match template {
-                crate::defaults::DefaultExprTemplateRef::Local(template) => {
-                    (self.local_default_exprs[template].body.clone(), Vec::new())
-                }
-                crate::defaults::DefaultExprTemplateRef::Export(source) => {
-                    let source = self.export_default_sources[source].clone();
-                    let Some((expression, type_arguments)) = source.declared() else {
-                        // Imported parameter-free bodies have no local generic applications.
-                        continue;
-                    };
-                    let body = self.export_default_exprs[expression].clone();
-                    let bindings = body
-                        .type_parameters
-                        .iter()
-                        .copied()
-                        .zip(type_arguments.iter().copied())
-                        .collect();
-                    (body, bindings)
-                }
-            };
-            let context = match owner {
-                crate::defaults::SourceParameterOwner::Function(function) => {
-                    RequirementContext::Function(function)
-                }
-                crate::defaults::SourceParameterOwner::StructConstructor(constructor) => {
-                    RequirementContext::Nominal(crate::Owner::Struct(
-                        self.struct_constructors[constructor].owner,
-                    ))
-                }
-                crate::defaults::SourceParameterOwner::ClassConstructor(constructor) => {
-                    RequirementContext::Nominal(crate::Owner::Class(
-                        self.class_constructors[constructor].owner,
-                    ))
-                }
-                crate::defaults::SourceParameterOwner::VariantConstructor(variant) => {
-                    RequirementContext::Nominal(crate::Owner::Enum(variant.enumeration()))
-                }
-            };
-            let mut types = body
-                .locals
-                .iter()
-                .map(|(_, local)| local.ty)
-                .collect::<Vec<_>>();
-            collect_statement_types(self, &body.statements, &mut types);
-            collect_expr_types(self, &body.value, &mut types);
-            types.push(body.result_type);
-            if !bindings.is_empty() {
-                types = types
-                    .into_iter()
-                    .map(|ty| self.instantiate_method_ty(ty, &bindings))
-                    .collect();
-            }
-            out.extend(types.into_iter().map(|ty| PointeeApplicationOccurrence {
-                ty,
-                file: body.origin.file as usize,
-                span: body.origin.span,
-                context,
-            }));
-        }
-        out
-    }
-
-    fn default_concrete_pointee_application_occurrences(
+    fn default_pointee_application_occurrences(
         &mut self,
+        inferred: &mut Vec<PointeeApplicationOccurrence>,
     ) -> Vec<PointeeApplicationOccurrence> {
         let mut templates = Vec::new();
         for (owner, template) in self.default_preparation.templates() {
@@ -338,6 +318,27 @@ impl Lowerer {
                 }
             };
             let context = requirement_context_for_default(self, owner);
+            // Inference also covers the local arena. Only concrete expression
+            // sites carry diagnostic locations in an expanded default.
+            for ty in body
+                .locals
+                .iter()
+                .map(|(_, l)| l.ty)
+                .chain([body.result_type])
+            {
+                let ty = if bindings.is_empty() {
+                    ty
+                } else {
+                    self.instantiate_method_ty(ty, &bindings)
+                };
+                inferred.push(PointeeApplicationOccurrence {
+                    ty,
+                    context,
+                    query: None,
+                    file: body.origin.file as usize,
+                    span: body.origin.span,
+                });
+            }
             let mut occurrences = Vec::new();
             collect_default_type_occurrences(self, &body, &mut occurrences);
             if !bindings.is_empty() {
@@ -345,19 +346,22 @@ impl Lowerer {
                     occurrence.ty = self.instantiate_method_ty(occurrence.ty, &bindings);
                 }
             }
-            out.extend(
-                occurrences
-                    .into_iter()
-                    .map(
-                        |TypeOccurrence { ty, file, span }| PointeeApplicationOccurrence {
-                            ty,
-                            file,
-                            span,
-                            context,
-                        },
-                    ),
-            );
+            out.extend(occurrences.into_iter().map(
+                |TypeOccurrence {
+                     ty,
+                     file,
+                     span,
+                     query,
+                 }| PointeeApplicationOccurrence {
+                    query,
+                    ty,
+                    file,
+                    span,
+                    context,
+                },
+            ));
         }
+        inferred.extend_from_slice(&out);
         out
     }
 
@@ -371,6 +375,7 @@ impl Lowerer {
                 .unwrap_or_else(|| self.primary_output_file());
             for parameter in &declaration.params {
                 out.push(PointeeApplicationOccurrence {
+                    query: None,
                     ty: parameter.ty,
                     file,
                     span: declaration.span,
@@ -378,6 +383,7 @@ impl Lowerer {
                 });
             }
             out.push(PointeeApplicationOccurrence {
+                query: None,
                 ty: declaration.return_ty,
                 file,
                 span: declaration.span,
@@ -386,18 +392,20 @@ impl Lowerer {
             if let hir::FunctionKind::User(body) = &declaration.kind {
                 let mut occurrences = Vec::new();
                 collect_body_type_occurrences(self, body, file, &mut occurrences);
-                out.extend(
-                    occurrences
-                        .into_iter()
-                        .map(
-                            |TypeOccurrence { ty, file, span }| PointeeApplicationOccurrence {
-                                ty,
-                                file,
-                                span,
-                                context: RequirementContext::Function(function),
-                            },
-                        ),
-                );
+                out.extend(occurrences.into_iter().map(
+                    |TypeOccurrence {
+                         ty,
+                         file,
+                         span,
+                         query,
+                     }| PointeeApplicationOccurrence {
+                        query,
+                        ty,
+                        file,
+                        span,
+                        context: RequirementContext::Function(function),
+                    },
+                ));
             }
         }
         for (id, declaration) in self.structs.iter() {
@@ -405,6 +413,7 @@ impl Lowerer {
             let context = RequirementContext::Nominal(crate::Owner::Struct(id));
             out.extend(declaration.semantic_fields().iter().map(|field| {
                 PointeeApplicationOccurrence {
+                    query: None,
                     ty: field.ty,
                     file,
                     span: declaration.span,
@@ -416,6 +425,7 @@ impl Lowerer {
                     .interfaces
                     .iter()
                     .map(|ty| PointeeApplicationOccurrence {
+                        query: None,
                         ty: *ty,
                         file,
                         span: declaration.span,
@@ -426,6 +436,7 @@ impl Lowerer {
                 let constructor = &self.struct_constructors[*constructor];
                 out.extend(constructor.parameters.iter().map(|parameter| {
                     PointeeApplicationOccurrence {
+                        query: None,
                         ty: parameter.ty,
                         file,
                         span: constructor.span,
@@ -434,18 +445,20 @@ impl Lowerer {
                 }));
                 let mut occurrences = Vec::new();
                 collect_struct_constructor_type_occurrences(self, constructor, &mut occurrences);
-                out.extend(
-                    occurrences
-                        .into_iter()
-                        .map(
-                            |TypeOccurrence { ty, file, span }| PointeeApplicationOccurrence {
-                                ty,
-                                file,
-                                span,
-                                context,
-                            },
-                        ),
-                );
+                out.extend(occurrences.into_iter().map(
+                    |TypeOccurrence {
+                         ty,
+                         file,
+                         span,
+                         query,
+                     }| PointeeApplicationOccurrence {
+                        query,
+                        ty,
+                        file,
+                        span,
+                        context,
+                    },
+                ));
             }
         }
         for (id, declaration) in self.enums.iter() {
@@ -456,6 +469,7 @@ impl Lowerer {
                     .fields
                     .iter()
                     .map(|field| PointeeApplicationOccurrence {
+                        query: None,
                         ty: field.ty,
                         file,
                         span: declaration.span,
@@ -467,6 +481,7 @@ impl Lowerer {
                     .interfaces
                     .iter()
                     .map(|ty| PointeeApplicationOccurrence {
+                        query: None,
                         ty: *ty,
                         file,
                         span: declaration.span,
@@ -482,6 +497,7 @@ impl Lowerer {
                     .fields
                     .iter()
                     .map(|field| PointeeApplicationOccurrence {
+                        query: None,
                         ty: self.class_field_definition(*field).ty,
                         file,
                         span: declaration.span,
@@ -494,6 +510,7 @@ impl Lowerer {
                     .iter()
                     .chain(&declaration.interfaces)
                     .map(|ty| PointeeApplicationOccurrence {
+                        query: None,
                         ty: *ty,
                         file,
                         span: declaration.span,
@@ -504,6 +521,7 @@ impl Lowerer {
                 let constructor = &self.class_constructors[*constructor];
                 out.extend(constructor.parameters.iter().map(|parameter| {
                     PointeeApplicationOccurrence {
+                        query: None,
                         ty: parameter.ty,
                         file,
                         span: constructor.span,
@@ -512,18 +530,20 @@ impl Lowerer {
                 }));
                 let mut occurrences = Vec::new();
                 collect_class_constructor_type_occurrences(self, constructor, &mut occurrences);
-                out.extend(
-                    occurrences
-                        .into_iter()
-                        .map(
-                            |TypeOccurrence { ty, file, span }| PointeeApplicationOccurrence {
-                                ty,
-                                file,
-                                span,
-                                context,
-                            },
-                        ),
-                );
+                out.extend(occurrences.into_iter().map(
+                    |TypeOccurrence {
+                         ty,
+                         file,
+                         span,
+                         query,
+                     }| PointeeApplicationOccurrence {
+                        query,
+                        ty,
+                        file,
+                        span,
+                        context,
+                    },
+                ));
             }
         }
         for (id, declaration) in self.interfaces.iter() {
@@ -534,6 +554,7 @@ impl Lowerer {
                     .parents
                     .iter()
                     .map(|parent| PointeeApplicationOccurrence {
+                        query: None,
                         ty: *parent,
                         file,
                         span: declaration.span,
@@ -545,6 +566,7 @@ impl Lowerer {
             self.type_aliases
                 .iter()
                 .map(|(_, declaration)| PointeeApplicationOccurrence {
+                    query: None,
                     ty: declaration.target,
                     file: declaration.origin.file as usize,
                     span: declaration.origin.span,
@@ -553,6 +575,7 @@ impl Lowerer {
         );
         out.extend(self.globals.iter().map(|(_, global)| {
             PointeeApplicationOccurrence {
+                query: None,
                 ty: global.ty,
                 file: self
                     .property_files

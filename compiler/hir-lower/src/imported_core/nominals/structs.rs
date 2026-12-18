@@ -181,7 +181,10 @@ impl Lowerer {
         let CoreLoweringAuthority::Imported(core) = &self.core else {
             return Ok(());
         };
-        let handles = [core.ffi().pinned_ptr(), core.ffi().gc_handle()];
+        let Some(native) = core.native() else {
+            return Ok(());
+        };
+        let handles = [native.pinned_ptr(), native.gc_handle()];
         if !handles.iter().any(|handle| {
             declaration.owner() == hir::SourceNominalId::GenericTemplate(handle.persistent())
         }) {

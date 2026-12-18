@@ -67,7 +67,7 @@ pub(super) fn select<'a>(
         .collect();
     let selected = lir::StrongProductionDependencySelectionV2::try_new(
         output.module().cone,
-        output.module().meta.target_profile,
+        output.module().target.meta.target_profile,
         &[layout],
         imports,
         &source.roots,

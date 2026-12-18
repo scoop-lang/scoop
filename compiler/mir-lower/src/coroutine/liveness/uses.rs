@@ -123,7 +123,11 @@ pub(super) fn expr_uses(expr: &mir::Expr, uses: &mut HashSet<mir::LocalId>) {
                 expr_uses(operand, uses);
             }
         }
-        mir::ExprKind::DataBorrow(operation) => expr_uses(&operation.operand, uses),
+        mir::ExprKind::DataBorrow(operation) => {
+            for op in operation.operands() {
+                expr_uses(op, uses)
+            }
+        }
         mir::ExprKind::Context(operation) => {
             for operand in operation.operands() {
                 expr_uses(operand, uses);

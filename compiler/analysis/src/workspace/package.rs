@@ -218,11 +218,7 @@ impl<'a> PackageInputs<'a> {
     }
 
     fn target(&self) -> &str {
-        self.configuration
-            .target
-            .target()
-            .contract()
-            .canonical_triple()
+        self.configuration.target.canonical_triple()
     }
 
     fn command(&self, action: &str, root: &Path) -> Command {

@@ -15,6 +15,7 @@ fn example() -> TestDirectory {
                 display_name: "cone::example.Tests::case::名字".into(),
                 location,
                 ignore_reason: Some(String::new()),
+                use_process: true,
             }],
         }],
     }

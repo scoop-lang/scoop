@@ -95,9 +95,9 @@ fn fork_restores_its_snapshot_and_execution_before_initializing_the_new_task() {
             else {
                 panic!("fork starts with an ordinary managed allocation");
             };
-            let call = function.call_targets.typed_call_view(
+            let call = function.execution.call_targets.typed_call_view(
                 &site.call,
-                &function.call_targets.managed_targets,
+                &function.execution.call_targets.managed_targets,
                 lir::ManagedCallDestination::view,
             );
             assert_eq!(
@@ -253,7 +253,10 @@ fn context_reads_check_current_before_reading_bindings_or_execution() {
     }
 }
 
-fn retain_context_metadata(module: &mut mir::Module, types: [mir::ContextStorageType; 3]) {
+pub(super) fn retain_context_metadata(
+    module: &mut mir::Module,
+    types: impl IntoIterator<Item = mir::ContextStorageType>,
+) {
     module.meta.source_exact_types = mir::SourceExactTypeIdentities::checked(
         module
             .meta

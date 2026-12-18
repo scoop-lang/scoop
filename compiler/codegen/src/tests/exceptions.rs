@@ -22,11 +22,13 @@ pub(super) fn exceptions_module() -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![MANAGED_PTR], LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![MANAGED_PTR], LirType::Void),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks: thrower_blocks,
@@ -47,11 +49,13 @@ pub(super) fn exceptions_module() -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(Vec::new(), LirType::I64),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(Vec::new(), LirType::I64),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks: may_throw_blocks,
@@ -138,6 +142,16 @@ pub(super) fn exceptions_module() -> Module {
             site: managed_invoke(first_invoke, normal, lpad),
         },
     };
+    assert_eq!(
+        blocks[entry]
+            .terminator
+            .successor_edges()
+            .collect::<Vec<_>>(),
+        [
+            (normal, Some(scoop_lir::dataflow::ValueSlot::Temp(t0))),
+            (lpad, None)
+        ]
+    );
     blocks[normal] = BasicBlock {
         terminator_origin: Default::default(),
         name: "normal".to_string(),
@@ -207,11 +221,13 @@ pub(super) fn exceptions_module() -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets,
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![METADATA_PTR], LirType::I64),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![METADATA_PTR], LirType::I64),
-        call_targets,
         locals: Arena::default(),
         temps,
         blocks,
@@ -219,23 +235,25 @@ pub(super) fn exceptions_module() -> Module {
     };
 
     let mut module = Module {
-        release_hooks: Default::default(),
-        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
-        functions: vec![thrower, may_throw, eh_test],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(2),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(2),
+            },
+            meta: string_metadata(),
         },
-        meta: string_metadata(),
+        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
+        functions: vec![thrower, may_throw, eh_test],
     };
     refresh_module_safepoints(&mut module);
     append_executable_entry(&mut module, "exceptions-executable-entry");

@@ -28,6 +28,9 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             self.interface_values.retain(instruction);
         }
         match instruction {
+            Instruction::Wasm(_) => Err(CodegenError::internal(
+                "engine-managed LIR reached native emission".into(),
+            )),
             Instruction::ProfileCounter(counter) => {
                 let (record, llvm_record) = self
                     .profile_counters
@@ -122,13 +125,21 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             | Instruction::BeginCatch { .. }
             | Instruction::EndCatch
             | Instruction::Throw { .. } => self.emit_exception_instruction(instruction),
-            Instruction::ArrayAllocDynamic { .. }
-            | Instruction::ArrayAlloc { .. }
-            | Instruction::ArrayAssembly { .. }
-            | Instruction::ArrayLen { .. }
-            | Instruction::ArrayGet { .. }
-            | Instruction::ArraySet { .. }
-            | Instruction::ArrayClone { .. } => self.emit_array_instruction(instruction),
+            Instruction::ArrayAllocate { allocation, .. } => match allocation {
+                scoop_lir::ArrayAllocation::Dynamic { .. } => {
+                    self.emit_dynamic_array_allocation(instruction)
+                }
+                scoop_lir::ArrayAllocation::Literal { .. } => {
+                    self.emit_array_allocation(instruction)
+                }
+                scoop_lir::ArrayAllocation::Assembly { .. } => {
+                    self.emit_array_assembly(instruction)
+                }
+                scoop_lir::ArrayAllocation::Clone { .. } => self.emit_array_clone(instruction),
+            },
+            Instruction::ArrayAccess { array_type, access } => {
+                self.emit_array_access(*array_type, access)
+            }
             Instruction::EnumWrap { .. }
             | Instruction::EnumTag { .. }
             | Instruction::EnumField { .. }

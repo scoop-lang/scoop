@@ -27,7 +27,7 @@ pub(super) fn value_name(value: Value) -> String {
     }
 }
 
-fn abi_value_name(value: &AbiValue) -> String {
+fn abi_value_name(value: &NativeValue) -> String {
     format!(
         "{} size={} align={} scan={}",
         value.storage_type().dump(),
@@ -37,7 +37,7 @@ fn abi_value_name(value: &AbiValue) -> String {
     )
 }
 
-fn abi_zst_name(value: &AbiZst) -> String {
+fn abi_zst_name(value: &ZeroSizedValue) -> String {
     format!(
         "{} size=0 align={}",
         value.storage_type().dump(),
@@ -125,7 +125,7 @@ pub(super) fn call_destination_name(function: &Function, destination: CallDestin
             format!("native_pointer {}", value_name(callee))
         }
         CallDestination::Dispatch { table, slot } => {
-            let slot = function.call_targets.dispatch_slots[slot];
+            let slot = function.execution.call_targets.dispatch_slots[slot];
             format!(
                 "dispatch[{:?}:{}] {}",
                 slot.kind,
@@ -308,7 +308,7 @@ pub(super) fn live_set_name(function: &Function, live: &StatepointLiveSet) -> St
 }
 
 pub(super) fn safepoint_name(function: &Function, reference: SafepointSiteRef) -> String {
-    let identity = &function.safepoints[reference];
+    let identity = &function.execution.safepoints[reference];
     let role = match identity.role() {
         SafepointSiteRole::ManagedPoll => "managed-poll",
         SafepointSiteRole::ManagedCall => "managed-call",
@@ -320,7 +320,7 @@ pub(super) fn safepoint_name(function: &Function, reference: SafepointSiteRef) -
 }
 
 pub(super) fn call_site_name(function: &Function, site: &CallSite) -> String {
-    let targets = &function.call_targets;
+    let targets = &function.execution.call_targets;
     match site {
         CallSite::Managed(site) => {
             let call = targets.typed_call_view(
@@ -414,7 +414,7 @@ pub(super) fn call_site_name(function: &Function, site: &CallSite) -> String {
 }
 
 pub(super) fn invoke_site_name(function: &Function, site: &InvokeSite) -> String {
-    let targets = &function.call_targets;
+    let targets = &function.execution.call_targets;
     match site {
         InvokeSite::Managed(site) => {
             let call = targets.typed_call_view(

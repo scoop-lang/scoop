@@ -6,11 +6,15 @@
 
 ## 1. 范围与目标兼容性
 
+目标的源码条件、数据布局、托管表示、过程 ABI、异常处理与发射方式由同一静态目录组合，按用途投影。下文所列机器栈、对象格式、原生链接、原生调试与 C 工具条款只约束原生路径。`wasm32-unknown-wasmgc` 的目标合同为 little-endian、memory32、table32、引擎 GC、typed function references、multi-value 和标准 EH。数据指针与静态函数表索引均为 4 字节、4 对齐，i64 与 f64 为 8 字节、8 对齐。引擎引用没有源码可见的字节宽度。原生环境与 Wasm 宿主接口分别依照[运行时规范](SCOOP-RUNTIME-SPEC.md)。实现进度以[路线图](../ROADMAP.md)为准。
+
+Wasm GC 的 `scoop link` 与 `scoop-link` 和普通应用构建复用同一 Wasm 组装入口。前者按用户提供的依赖、搜索目录和 sysroot 解析目标库。链接结果与 JSON 报告不要求 runtime index。源码构建与检查拒绝该目标选中的 native-app、原生源文件或链接库。编译与链接拒绝显式原生工具、非空调试信息、PGO、栈采集与原生运行时选项。未选中的原生配置不参与该次构建。
+
 Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT 与 LLVM-MinGW＋UCRT，提供 Win64、SEH／statepoint 和 C++。构建与系统库入口见 [Windows 支持范围](../windows-targets/README.md)。项目仍处于未发布阶段；目标实现须满足本规范的编译／链接、运行时规范的 GC／异常合同及对应功能验收，不提供关闭异常或缺少精确根的临时 target。
 
 [scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
+发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
 标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`。两步都成功后，稳定版本和预发布版本均更新根目录的 `latest.toml`。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
 
@@ -57,7 +61,7 @@ Swift 原生库第一阶段见 2.7.1～2.8.1 及 [Swift 设计](../swift-librari
 | `x86_64-w64-windows-llvm-mingw-msvcrt` | `org.scoop-lang.target-profile/windows-x86-64-llvm-mingw-msvcrt/1` | AMD64 COFF | Windows/amd64、LLVM-MinGW MSVCRT |
 | `x86_64-w64-windows-llvm-mingw-ucrt` | `org.scoop-lang.target-profile/windows-x86-64-llvm-mingw-ucrt/1` | AMD64 COFF | Windows/amd64、LLVM-MinGW UCRT |
 
-这些目标采用 little-endian、64-bit data/code pointer 与 16-byte 调用栈对齐。合法非 null pointer 可经内部 64-bit carrier 逐 bit 往返，null carrier 全零。data、code、managed 与 metadata pointer 的语义仍不同，不因此增加源码整数转换。
+上表原生目标采用 little-endian、64-bit data/code pointer 与 16-byte 调用栈对齐。合法非 null pointer 可经内部 64-bit carrier 逐 bit 往返，null carrier 全零。data、code、managed 与 metadata pointer 的语义仍不同，不因此增加源码整数转换。
 
 Apple 部署平台是目录的显式目标事实，选择对应的 SDK、带版本 LLVM triple、Mach-O 平台号和链接平台。机器架构和过程 ABI 独立选择。ARM64 macOS、iOS 设备与模拟器共用对象机器、Darwin AArch64 调用约定、固定帧、调优和 LLVM backend。各完整目标拥有自己的 target identity、预编译系统库、runtime 和缓存。源码条件使用语言规范 12.2.2 的目标 OS 和环境，宿主 macOS 的默认目标独立选择。
 
@@ -213,6 +217,8 @@ pattern parser 按声明位置与 `case` 位置的语法区分 binding 和裸 va
 
 ### 2.2 HIR
 
+按所选目标向检查、具体化和语言服务传入同一数据地址范围、布局查询限制和必需 core 接口。只对已选中的构造与查询应用[语言规范 §13.10](SCOOP-SPEC.md) 的条件。检查目标专属声明与选源，保留跨 Cone 模板条件及诊断位置。
+
 前端在完成源码正文的绑定和类型检查后，按语言规范 4.6 对可达的局部写入报告 `W0801`。声明取绑定名的位置，重新赋值取该次左侧名字的位置。分析使用当前绑定身份和结构化控制流，在泛型定义处处理源码。试探候选、默认实参展开及后续具体化不重复发布同一次写入的诊断。正常编译与编辑态完整正文共享这条规则。
 
 M47 与语言服务共享既有语义查询的数据和实现。编辑态查询可以返回明确的不可用原因，但不能向成功 ExportHir／LocalConcreteHir 写入缺失类型或正文；查询与完整编译输出的边界见 2.20。
@@ -276,7 +282,7 @@ executable 的入口发现只检查 root Cone，并按语言规范 12.4.4 一次
 
 整数表达式的一元／二元分支使用对应的窄操作类别；div/rem 仅属于二元 managed 操作。该完整结构贯穿 Export HIR、LocalConcrete HIR 与绑定默认模板；旧 wire 的操作标签与参数字段在解码绑定处一次组合并检查元数，生产端由完整表达式投影原编码。方法引用生成固定 intrinsic 正文时，按已决议操作直接建立所需形参和值，不将它们重新装成任意参数列表。
 
-数据借用的源码和导出模板仍通过普通泛型调用保存声明与实参映射；HIR 具体化在解析实际 intrinsic 和完整实例签名的边界，将其形成具名 object／block、对象类别和 FunctionTypeId。对象类别及回调签名取自已决议形参，不能从可能为 Nothing 的实参结果猜测。无正文的源码 intrinsic 复用 source parameter interface 中的逻辑参数；导入模板复用其完整实例签名，不为不存在的正文生成参数 local。MIR 接收完整借用操作，先后求值 object 与 block，保留原 pin／finally cleanup 与异常传播，不重新按参数个数或值类型恢复关系。
+数据借用的源码和导出模板仍通过普通泛型调用保存声明与实参映射；HIR 具体化在解析实际 intrinsic 和完整实例签名的边界，将其形成具名 object／block、对象类别和 FunctionTypeId。对象类别及回调签名取自已决议形参，不能从可能为 Nothing 的实参结果猜测。无正文的源码 intrinsic 复用 source parameter interface 中的逻辑参数；导入模板复用其完整实例签名，不为不存在的正文生成参数 local。MIR 接收完整借用操作，先后求值 object 与 block，保留借用开始、finally 清理与异常传播，不重新按参数个数或值类型恢复关系。
 
 导入模板物化 foreign callback 注册或操作节点时，通过实际 core protocol 身份请求其模式、状态及精确 `Option<Throwable>` 支持类型；这些隐式类型依赖不能依赖 consumer 源码另行调用 callback intrinsic 才保留。请求复用普通导入类型物化缓存，进入具体化前已具备所需类型，不在后续 stage 按名称补建。
 
@@ -402,6 +408,8 @@ return/throw 与 Elvis 复用正常值和终止路径的封闭表示；只有正
 
 ### 2.3 MIR
 
+MIR 决定地址可观察期、求值与异常次序、数组逻辑边界和借用作用域。在协程选择保存项和复用帧槽前处理仍可通过指针观察的位置，不能只按后续直接读取保存值。循环识别和已经证明安全的通用变换独立于原生轮询。MIR 记录规范化循环头。原生轮询位置默认为该循环头，已证明有界的短循环可以另记进入轮询的位置，保留原始循环头。通用循环融合与无需额外条件的检查消除可独立使用。依赖额外 guard 的消除保留原检查路径。只在需要协作轮询的目标生成相应的循环分块及计数器。
+
 按值传递与捕获按源顺序取得快照。已知直调可采用只读存储字段的私有入口。首次取址的路径将 binding 的快照物化到独立位置，后续读写与异常后继使用实际存储。闭包的创建、invoke 与扫描共享具体化正文确定的捕获投影。
 
 MIR 只接收 LocalConcreteHir 和实际选用的依赖 MIR metadata，不接受 ExportHir 模板或执行泛型推断。每个 expression 具有本层 exact type；GC-free、ZST、字段和 variant 身份完整保留，synthetic 类型在产生时也完整定义。foundation 从已生成的 Module 提取实际身份记录，不先完整重放类型、CFG、ABI、coroutine、callback、release、constant image 或 GC 语义检查；IR/meta crate 不保留独立的语言验证器及其测试专用入口。具体转换的查询与格式／引用边界继续在实际使用处处理。MIR 输入组装直接复用同次生产的 foundation、entry bridge 与 Module；初始化物化从实际 unit 及 callable 索引取得 initializer／ensure，不再重建 generated ID、ODR key、物理／逻辑签名或比较两份 callable surface。
@@ -426,9 +434,9 @@ when 的普通谓词、多条件、模式、guard 与 fallback 降为既有 CFG�
 
 对于同一份未取址的 enum 快照，已知构造或成功匹配边可确定其变体。后继可复用已求值的 payload，各 guard 仍按源码顺序执行。控制流合流只保留各路径一致的事实，新的属性读取独立求值，跨 GC 点的 payload 继续使用重定位后的引用。
 
-MIR 控制流显式表示普通边、异常边、循环目标和 cleanup。Return、Break、Continue 只执行真正退出的 scope 清理；Throw/Rethrow 保持异常路径；finally 的覆盖规则和挂起不退出作用域的规则遵守语言规范。variant payload 只在同一值、同一 variant 的有效分支内读取。开放派生比较中的嵌套 enum 字段在其 tag 检查到达时保存为一个 immutable local，同一短路分支内对应的 test／payload projection 复用该 local；每层 payload 的取值仍处于外层 tag 的成功分支，不能提前到分支外。MIR lowering 在生成时保持同一稳定值的支配关系，相关转换由专门的 CFG／运行结果测试覆盖；后续投影与后端直接使用完整输出，不重新遍历全部表达式证明支配关系。
+MIR 控制流显式表示普通边、异常边、循环目标和 cleanup。Return、Break、Continue 只执行真正退出的 scope 清理；Throw/Rethrow 保持异常路径。Rethrow 携带当前 catch 的异常状态 ID，内联时与 LandingPad、BeginCatch、Resume 一起重映射，嵌套清理不得覆盖待重抛对象。finally 的覆盖规则和挂起不退出作用域的规则遵守语言规范。variant payload 只在同一值、同一 variant 的有效分支内读取。开放派生比较中的嵌套 enum 字段在其 tag 检查到达时保存为一个 immutable local，同一短路分支内对应的 test／payload projection 复用该 local；每层 payload 的取值仍处于外层 tag 的成功分支，不能提前到分支外。MIR lowering 在生成时保持同一稳定值的支配关系，相关转换由专门的 CFG／运行结果测试覆盖；后续投影与后端直接使用完整输出，不重新遍历全部表达式证明支配关系。
 
-语言规范 13.11 的数据借用 intrinsic 在 MIR lowering 中展开为一次 receiver/block 求值、typed pin 帧 push、按精确对象种类取得数据指针与长度、普通 closure 调用以及所有正常／异常出口的 pop cleanup。block 为普通非 suspend 函数，帧不跨挂起保存。MIR/LIR 明确区分帧操作与数据地址操作，不把栈帧创建伪装成返回 native callee 栈地址的 runtime 函数。LIR 按实际 Array/String layout 计算元素区和长度字段；codegen 在 caller 入口分配帧存储，调用运行时规范 3.4 的 NoGC push/pop。数据地址按已确定的借用操作发射为 AS1→AS0 转换，不另附供自产 LLVM 复核的证明标记。原始数据指针是借用域中的 GC-free 值，帧中的对象承担保活与禁止移动职责；零长度数据地址不要求实际存在可解引用的元素。
+语言规范 13.11 的数据借用 intrinsic 在 MIR lowering 中展开为一次 receiver/block 求值、带源对象类型的借用开始、取得数据指针与长度、普通 closure 调用以及所有正常／异常出口的借用结束。结束操作同时引用已求值的对象和开始时返回的局部状态。原生将状态落实为 pin 帧，Wasm 记录本次是否建立了临时线性区间，嵌套借用复用对象上的偏移。block 为普通非 suspend 函数，帧不跨挂起保存。MIR/LIR 明确区分帧操作与数据地址操作，不把栈帧创建伪装成返回 native callee 栈地址的 runtime 函数。原生 LIR 按实际 Array/String layout 计算元素区和长度字段；codegen 在 caller 入口分配帧存储，调用运行时规范 3.4 的 NoGC push/pop。数据地址按已确定的借用操作发射为 AS1→AS0 转换，不另附供自产 LLVM 复核的证明标记。原始数据指针是借用域中的 GC-free 值，帧中的对象承担保活与禁止移动职责；零长度数据地址不要求实际存在可解引用的元素。
 
 所有调用以互斥分支确定 direct、virtual、interface、closure 或 function bridge target；各分支仅保存允许的 callee，closure／bridge 签名只保存一次。动态 receiver 为必填值，不从可为空的实参列表恢复。super 不重新进入动态分派；方法 receiver 为完整值参数，value receiver 的可观察存储属于本次方法调用。
 
@@ -529,6 +537,20 @@ release 可以复用同一函数内已成功返回的 object／companion 初始�
 输出为 Library、携带本模块非可选 executable entry 的 Executable，或携带非可选 native-app entry 的 NativeApp，不能由 `Option<Entry>` 与独立 kind 拼成矛盾状态。executable entry 保留 HIR 已确定的四种形态、本层 main target 和完整签名；生成的 root gateway 明确区分成功退出码与失败状态，有参数形态包含受检 argv 构造与 main 调用的完整正常／异常路径。native-app entry 保留独立身份、本层 appInit target 和两个 opaque pointer 的完整签名；其 gateway 返回初始化成功／失败状态，不生成 argv 或进程退出码。两种 gateway 与相关 helper 都是实际需要发射的 typed callable，不能留到 program-link 阶段生成 managed 语义。
 
 ### 2.4 LIR
+
+同一目标的一次 lowering 共用 MIR 遍历和 LIR 函数、基本块及操作。driver 按 `lir-lower` 根据已绑定的 MIR 与导出视图生成的依赖需求选择实际导入。准备、整签名分类、完成仍使用同一套 LIR 数据。
+
+1. 具体类型的 `ValueShape` 保留分量、整数符号与宽度、引用类型与可空性、接口、函数签名与模式，以及整值复制要求。`Place` 表示位置与生存期。`StorageLayout` 由值和位置用途决定，描述零大小值、可寻址字节或有类型的分量。普通局部、字段、数组、装箱与闭包读取存储投影，不能依赖传参分类或根活性分析。实际字节布局的尺寸、对齐和偏移来自各自的标量、地址与字段合同。字段放置、尾部填充和显式对齐先按字节地址域检查溢出，与原生对象头、GC 和调用约定无关。原生扫描描述基于已排布的存储派生。扫描中的引用范围以目标托管指针的尺寸与对齐检查，数组长度按自身的 64 位字段布局检查。首元素与 stride 服从引用槽的对齐，元素内的引用范围受 stride 限制。原生托管对象的分配大小上限作用于含头的实例或实际数组分配，不能限制普通字节几何。
+2. `CallAbi` 由整组形参、结果、调用模式与所需布局共同决定。已擦除符号、引用类型或函数签名的物理种类不足以作为规划请求的去重键。分类后允许共享物理类型，仍按逻辑实参保留求值、快照、转换和恢复关系。byval、sret、调用副本仅由需要它们的调用产生。导出、定义、调用、分派适配与依赖消费复用同一计划。原生接口按 managed、metadata 两个指针各自的布局排布，只有首字段参与扫描。布局导出和直接传参使用同一对字段的偏移、有效大小和对齐。原生 ABI 的指针 carrier 同时保存种类和宽度，线格式指针标签 4～7 的第二项为宽度判别值（0 表示 64 位，1 表示 32 位）。该编码不决定具体目标的寄存器分组。当前只有 Win64 使用接口间接返回。
+3. 字段与数组操作保留确定的投影，分派保留上游已绑定的实现与父视图。控制流整理、别名写入的影响和引用重映射独立于 GC 站点。完整函数和模块的原生载荷包含实际需要的扫描、根、握手、机器异常与注册数据。Wasm GC 载荷包含堆类型、槽、函数类型、表、tag 及宿主入口，不附带原生站点或虚构的字节偏移。
+4. Wasm 内部调用按有序分量展开并以相同次序多值返回。ZST 保留求值，省去物理分量。窄整数按符号扩展到 i32。可观察的整段字节按小端 i64 块和必要的 i32 或 i64 尾块传递，高位补零，写回只覆盖有效字节。嵌套值同样保留 padding。闭包与分派使用类型化函数引用，静态函数指针使用保留索引 0 的独立表。
+5. 函数动态类型检查与分派分别消费源签名关系和可调用入口。闭包的直接父类型为原函数签名。两种目标共用签名、接口直接父类型及 `Nothing` 的关系描述。签名区分挂起属性，接收者排在普通参数之前，逐参数逆变、结果协变，嵌套函数递归应用，`Any` 表示上界。桥接入口不赋予闭包该签名的类型。其他泛型实例继续按具体类型身份区分。
+6. Wasm GC 布局成员以持久类型身份保存所需的关系描述。组装时用入选对象的分派、父类型及签名关系求出每个动态测试接受的实际类型，不需要为只参与签名比较的类型构造实例或分派表。
+7. 整数分支表保存判别值的类型域。分支键按该域的位宽解释，常量折叠和目标比较使用相同的位表示。枚举的标签与有符号窄整数分开处理。取址后的值按求值顺序从所在位置读取，零个或多个物理分量均由选定投影决定。不能从是否分配局部槽推断分量数。Wasm 调用指令定义带类型的结果，零分量的聚合也保留其值类型，发射时无需写入槽。Wasm 的值分量、数组列和聚合字段起点遵循相同的展开顺序。跨对象复制时，读取长度及内容使用源对象的堆类型，分配和写入使用目标对象的堆类型。正常返回值只在正常后继上定义，捕获的异常只在异常后继上定义。
+8. 调用规划以已绑定的声明、分派槽或函数类型为准，计入隐式接收者、环境及续体等真实参数。动态调用的接收者和方法槽由共享下降按接口继承关系解析。先求值接收者，再按顺序求值实参。Wasm GC 按目标宿主支持的完整参数、结果向量检查可发射性，超出支持范围时报告调用入口、方向、所需分量数和上限。当前 wasm32 GC 宿主合同的参数与结果分别最多 1000 个物理分量，超出报告 E2205。该限制只作用于最终函数类型，不限制逻辑值的字段数或整个程序的规模。
+9. 原生静态注册沿用存储选定的布局与扫描。接口空位保留完整的对象和表视图。接口值、接口目录项、方法槽分别使用各自的布局。指针常量的取值范围由数据地址域给出，与回收方式和函数表索引宽度独立。
+
+下述字节重排规则适用于有相应字节布局的存储。
 
 普通声明 struct 在单态化后先计算声明序的目标布局，再比较按字段自然对齐降序稳定排列的布局，仅在总尺寸缩小时采用重排。相同对齐保持声明序，零尺寸字段的规范偏移为零。LIR 按声明序保存字段及实际字节偏移，并保有声明序号到物理序号的映射。debug 与 release 使用同一规则。`@CLayout`、tuple、class 及各 intrinsic 使用自身的布局合同。
 
@@ -668,6 +690,20 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 整型枚举的 MIR/LIR 保留 exact enum 身份并直接使用底层整数标量布局；variant 构造产生其已检查常量，匹配按该表示区分 variant。参数、结果、字段、数组及 C ABI 使用同一整数的 size、alignment、signedness 与目标分类，不添加 tag、payload 区域或值域检查。boxed enum 的父 TD 指向 boxed integer，父整数解箱与函数值适配遵守运行时规范 2.3。Option 的现有 niche 范围不变，源码 enum 身份不能因机器签名相同而合并。
 
 ### 2.5 Codegen 与对象合同
+
+生成的 TaskContext 会保存擦除为 Any 的绑定。即使本 Cone 只导出泛型模板、没有直接使用 Any，LocalConcrete HIR 和 MIR 也保留该 core 类型的精确身份与实际 provider。
+
+在 HIR 中，Wasm GC 的 `sizeOf` 和 `alignOf` 与 `Ptr` 复用递归 GC-free 的类型条件推导。默认值、泛型正文、构造器和跨 Cone 的传递调用使用同一组条件。已确定的含引用类型在表达式处报错，依赖参数的条件在实际应用处检查。模板和名义声明的条件按原 binder 顺序保存每个受限参数和触发这一条件的操作（指针、大小或对齐），以便导入后仍能指出查询种类。该条件独立于函数的 `@NoGC` 效果。语言服务在请求文件的正文分析完成后，使用已解析正文和依赖导出的相同条件报告布局错误，不启动完整编译。未请求的其他文件正文继续按需分析。
+
+core 的源声明、HIR 实例化和 `.slib` 使用同一目标投影。指针与静态函数指针、布局查询、数据借用及单线程协程是共同协议。原生目标另有一组完整的 pin、handle 和外部回调协议，要求提供主动 GC 控制和阻塞任务接口。Wasm GC 省去整组原生协议、声明与调用面。导入方只解析该目标发布的实体。普通库不能凭缺少某一声明来选择目标。
+
+Wasm 目标的内置库以 `@Extern(abi = "scoop")` 绑定[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)的封闭入口。`scoop_host_` 加导入名对应同名的模块导入，线性区间参数使用 `Ptr<UInt8>` 与 `UInt`，流、下标、退出码及参数数量使用 `Int`。`scoop_wasm_allocation_overflow` 与数组后备分配溢出共用不可恢复的 trap，不产生宿主导入。签名在声明处确定，目标不接受任意外部符号、原生库或 C 调用。
+
+Wasm 的托管全局存储按值分量放在实例 global 中。可取址的 `@Global` 在实例线性内存中有唯一的对齐位置，初始字节由定义 Cone 生成，读、写、取址及跨 Cone 引用共享这一位置。零大小存储保留独立非零地址。原生外部符号与线程局部存储不属于该目标。
+
+Wasm 发射器只消费完整 LIR，将普通和异常后继一起结构化，生成可重定位的类型、函数与数据成员。§2.6～2.8 的目标专用 `.slib` 共享身份、布局与签名导出、实际引用、初始化、Strong／ODR 和定义选择。Wasm 成员引用以持久身份记录，链接时按入选闭包统一分配模块编号、递归类型组、表、数据段和异常 tag。堆字段、数组列、方法签名和分派表之间的类型引用按强连通分量分组，依赖先于使用者，同组内父类型先于子类型。源码名义类型使用独立的模块内编号进行类型测试和分派，即使引擎把同形结构规范化为相同类型也不合并其身份。普通库正文只由定义 Cone 发射，链接不重新 lowering。无需原生对象、image、runtime archive 或 SDK。
+
+`scoop build` 对该目标输出单个 `.wasm`。`run` 和 `test` 在执行时使用配套宿主适配器，按运行时规范 §1.1 传递参数、退出码、流和测试事件。每个用例创建新实例，要求进程隔离的用例使用独立宿主进程。所需引擎仅在执行时选择。构建命中不探测引擎或原生工具。不支持的原生链接、调试、GC stress 与 PGO 请求在选项处理时诊断。
 
 定义、声明、call、invoke 与跨产物入口应用 §2.4 的同一参数计划。LLVM 的 byval、sret、align 与必要的 alignstack 来自该计划。调用者副本槽满足实际对齐，载入 carrier 时保留来源 offset、extent 和有效位。
 
@@ -959,7 +995,7 @@ bridge unit 是与 producer 无关的 recipe identity；实际 atom 使用 produ
 
 | 位置 / namespace | section 与 major |
 | --- | --- |
-| Manifest / `org.scoop-lang.manifest` | 无必需 section；按需保存 `test-directory/1` |
+| Manifest / `org.scoop-lang.manifest` | 无必需 section；按需保存 `test-directory/2` |
 | HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/23`、`cross-cone-interface/97`、`cross-cone-type-semantics/32` |
 | MIR / `org.scoop-lang.mir` | `identity-foundation/12`、`core-bootstrap-bridge/4`、`cross-cone-param-free-bridge/2`、`cross-cone-type-bridge/22` |
 | LIR / `org.scoop-lang.lir` | `identity-foundation/17`、`cross-cone-param-free-bridge/3`、`cross-cone-layout-abi/21`、`cone-production/18`、`link-identity-closure/22`、`link-support/1` |
@@ -1011,9 +1047,9 @@ M43 的 TestEntry generated key 使用 tag 17，HIR／MIR `identity-foundation` 
 
 Export HIR 的当前目标测试目录按语言规范 16.4 保留 typed class／constructor／function 引用、声明位置和忽略原因，不作为依赖的测试发现接口。构造重载选择与普通调用共享同一候选决议；默认实参的代码生成在入口合成的实际调用处完成，目录发现本身不创建可执行的初始化副作用。
 
-前端在 HIR 用例上保存由容器和方法注解算出的 `use_process: bool`。TestEntry 合成直接消费该值，为同一用例适配生成父进程调度与子进程直接执行两个入口分支。后端按普通调用编译。命令行和编辑器只需原展示目录中的用例序号。[语言规范 16.3](SCOOP-SPEC.md#163-测试标记与声明)
+前端在 HIR 用例上保存由容器和方法注解算出的 `use_process: bool`。TestEntry 合成直接消费该值，为同一用例适配生成父进程调度与子进程直接执行两个入口分支。后端按普通调用编译。命令行按展示目录中的用例序号选择用例。Wasm 测试宿主从同一目录取得每个用例的有效进程隔离要求，调度后只把对应的用例序号交给生成入口。[语言规范 16.3](SCOOP-SPEC.md#163-测试标记与声明)
 
-测试用途产物在可选 manifest section `org.scoop-lang.manifest/test-directory/1` 中保存该目录的展示投影：容器限定名、用例方法名与完整显示名、各自的 Cone-relative 源码路径及一基行列、忽略原因。目录按前端顺序嵌套保存容器与用例，不通过解析显示名恢复关系；可执行调用仍使用 HIR 中的 typed 引用。该 section 不参与 Compile／Link 的语义要求，受普通 ArtifactFingerprint 覆盖；生产产物不写入，测试产物即使无容器也写入空目录。manifest summary 在读取边界解码并复用该投影，缓存命中不重新发现测试或加载完整 HIR。
+测试用途产物在可选 manifest section `org.scoop-lang.manifest/test-directory/2` 中保存该目录的展示投影：容器限定名、用例方法名与完整显示名、各自的 Cone-relative 源码路径及一基行列、忽略原因和用例的 `use_process`。目录按前端顺序嵌套保存容器与用例，不通过解析显示名恢复关系；可执行调用仍使用 HIR 中的 typed 引用。该 section 不参与 Compile／Link 的语义要求，受普通 ArtifactFingerprint 覆盖；生产产物不写入，测试产物即使无容器也写入空目录。manifest summary 在读取边界解码并复用该投影，缓存命中不重新发现测试或加载完整 HIR。
 
 入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 38、metadata ABI 12 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
 
@@ -1283,6 +1319,8 @@ M63统一采用包管理规范3.1的`target/<target>/<profile>/<group>/<name>/`�
 
 `--filter text` 对完整显示名进行大小写敏感的子串匹配；默认列表包含所有匹配用例，标出其中的忽略原因并计数。默认运行只执行未忽略的匹配用例，在报告中计入跳过的用例。`--ignored` 在列举和运行时都只选择被忽略的匹配用例。移除没有选中用例的容器，空选择区分无测试、无匹配和忽略策略下无用例。`--no-run` 仍构建完整程序。前端为全部用例（含 Ignore）生成适配，并在实例初始化之前用普通库选择调用包围完整生命周期；入口参数沿既有 Array<String> main ABI 传递，无需新增 runtime ABI 或改变测试编译键。
 
+Wasm GC 的 Node 测试宿主逐例执行。每次通过 `--scoop-test-cases` 传入一个序号。普通用例在工作线程中创建独立实例，`useProcess` 或 `[test] isolate` 选中的用例在独立的 Node 进程中执行。测试库通过 `test_event` 同步发送 UTF-8 JSON 的开始、结束与完成事件，宿主以单调时钟补充耗时并在全部用例之后写入一条完成记录。指定 `SCOOP_TEST_TIMEOUT_MS` 时，宿主在执行线程之外按正整数毫秒限制单个用例。超时、提前退出与引擎失败归入当前用例的中断信息，后续用例继续运行。输出捕获、选择和事件解析共用下述规则。
+
 每次实际测试运行创建独立的临时运行目录，以 `SCOOP_TEST_RUN_DIR` 交给普通测试库。库向其中的 events.jsonl 写入并刷新 begin（目录内用例序号）、end（同一序号、纳秒耗时和失败数组）及 complete 记录。父命令只按该独立通道生成测试状态，不从用户 stdout/stderr 识别事件；读取时检查实际选择顺序、开始／结束配对和唯一完成记录。缺少完整记录时，即使进程退出 0 也失败；shutdown 的非零退出或信号不能被已有 complete 掩盖。已开始但未结束的用例失败，剩余未开始用例为未运行；启动或收尾失败记录到目标。空选择直接报告 0 用例与原因，不启动程序。
 
 默认将目标 stdout/stderr 写入独立文件；测试库在 begin 后刷新 stdio、保存并重定向 fd 1／2 到本次用例的文件，在生命周期结束后刷新并恢复，再写 end。文件按开始顺序命名，不从显示名构造路径；后台工作应在用例结束前清理，异步输出仍遵守既有线程／stdio 规则。`--nocapture` 保持继承的 stdout/stderr，不重定向，并与 --list／--no-run 互斥。捕获包含实例初始化到清理的全程；失败与中断用例的输出、目标输出分别报告，普通通过用例的输出默认不展示。用例中提前退出时，尚未恢复的 stdio 输出随该未结束用例保留，包括此时运行的 native atexit 输出；不能根据用户输出内容猜测阶段。JSON 报告中的输出以 UTF-8 text 或非 UTF-8 hex 保存，不有损转换。运行目录在报告后清理，不在缓存中持久化运行结果。
@@ -1465,7 +1503,7 @@ generator 的 stderr 沿 driver 日志目标输出。scoop 在取得合法的 ch
 
 决策以 MIR 的 typed callable、精确类型及现有 materialization／implementation 身份关联函数，显示名只服务阅读。位置保存观察时的函数、block、statement、源 span 与已有内联来源；这些临时 MIR 坐标不作为跨构建持久 id，也不声称对应最终 MIR 行号。driver 可复用当前 Cone 与已加载依赖的 HIR declaration origin 补充声明源码身份，缺失时记为 null，不猜测文件或读取依赖源码来补全位置。报告不是编译 warning、不进入 child stderr，也不是 PGO profile；采样、调试信息与后续其他 pass 的诊断按实际消费者另行扩展。
 
-`symbols` 在 LIR 完成后产生 `symbols.json`，使用 stage wire tag 6、JSON schema 1。它以实际 callable body 的 typed identity 和既有 symbol 编码建立函数级采样归因，保存逻辑机器符号、物理 producer、implementation／实例身份、可用的声明显示名、完整 exact signature 及声明来源。当前 Cone 的普通函数及生成正文、release hook、入口／初始化 gateway 均按实际角色记录；同时复用本次已经加载的依赖 LIR callable-body、MIR signature 与 HIR declaration 元数据，覆盖预编译库中的现有正文，不重新读取依赖源码或产物、不重放语义验证。泛型实例与 adapter 保留各自身份，不按名称合并；可读名仅用于显示，缺失名称或声明来源记为 null。
+`symbols` 在 LIR 完成后产生 `symbols.json`，使用 stage wire tag 6、JSON schema 1。它以实际 callable body 的 typed identity 和既有 symbol 编码建立函数级采样归因，保存逻辑机器符号、物理 producer、implementation／实例身份、可用的声明显示名、完整 exact signature 及声明来源。当前 Cone 的普通函数及生成正文、release hook、入口／初始化 gateway 均按实际角色记录；同时复用本次已经加载的依赖 LIR callable-body、MIR signature 与 HIR declaration 元数据，覆盖预编译库中的现有正文，不重新读取依赖源码或产物、不重放语义验证。泛型实例与 adapter 保留各自身份，不按名称合并；可读名仅用于显示，缺失名称或声明来源记为 null。Wasm GC 复用相同的报告格式，通过本次生产或已导入的 Wasm 定义集合选择 MIR 签名对应的逻辑正文。函数索引仅在最终组装时分配，不写入报告。
 
 该观察是可供 `sample`／`perf` 原始文本按确切符号注释的旁置映射，不是最终链接存活符号清单，也不提供地址范围或指令行表。声明 byte span 不得当作采样 PC 的执行行号；LLVM 内联／克隆、native／runtime 正文及无法识别的符号保留原始采样信息，不推测内联调用栈。Darwin 工具展示的单个目标前缀下划线可按目标符号规则处理，原符号、地址偏移和采样权重不得因可读名相同而合并。采样工具选择了定义边界起始符号时，旁置工具可读取显式给定二进制的 LLVM nm 结果，仅将与一个已知 callable body 唯一同址的实际边界符号关联到该正文；多个正文同址时保留歧义，不猜测身份。macOS sample 将同址别名折叠为 `<deduplicated_symbol>` 时，旁置工具可显式接收本次构建的 Mach-O 程序，用报告的主镜像加载地址及 LLVM readobj 的实际 __TEXT 地址消除 ASLR，再批量调用 LLVM symbolizer。只为明确列出的、位于该主镜像内的 PC 附加已识别符号；保留原帧、折叠计数及省略号，不把多个地址或省略的样本重新分配到函数。采样仍由成熟平台工具完成，不引入插桩、PGO 输入、通用事件格式或运行时查询。
 
@@ -1579,7 +1617,7 @@ Darwin 对每批使用 `-force_load`，ELF 与 MinGW 使用限定在这组归档
 
 Windows linker trace 只补充其实际隐式使用的外部库与工具链对象。显式传入且已经由原始 `.slib`／native／runtime 输入覆盖的链接归档及本次临时文件不再写入最终结果的更新输入；在文件 metadata 查询前排除这些已知路径，并去重重复 trace 行。缓存产物不是新的源码输入，不因其数量增加最终结果的更新检查。
 
-Strong 由原 provider 提供。ODR 在普通依赖语义一致后按完整 group/member key 与 shared ABI 合并，物理选择见 2.13、2.19。全部 typed imports 和实际 relocation 必须闭合；metadata-only 查询可以没有机器引用。
+Strong 由原 provider 提供。ODR 在普通依赖语义一致后按完整 group/member key 与 shared ABI 合并，物理选择见 2.13、2.19。对同一可复用定义按持久 Cone 身份升序取首个提供方，独立于物理输入次序。可达性按已选保留单位展开直接引用及伴随边，每个单位只展开一次。原生成组接口存储、注册与外部符号，以及 Wasm 实际接收者与分派视图决定的调用边，各自从本目标成员取得。初始化仍按既有依赖次序。全部 typed imports 和实际 relocation 必须闭合；metadata-only 查询可以没有机器引用。
 
 SourceExtern 按实际 target/native symbol 合并完整 library、kind、TLS、mutability、ABI、calling convention、GC effect 与投影后的 native signature/storage。任一字段冲突均报错并指出来源；随后从实际 native 对象或 provider export 解析定义。`captureErrno`、包装后的 Scoop tuple 结果与 NativeSafe/GcLeaf 是声明的调用行为，不进入 native ABI 合并键；返回 `R` 与捕获后返回 `(R, Int)` 的声明可共用同一 native 定义，Scoop callable 和所需 bridge 仍按各自合同保留。core 与普通 Cone 使用同一规则。
 
@@ -1827,9 +1865,9 @@ LIR 的非零 boxed descriptor 同时保留选定 shape 的 payload offset，供
 
 boxed descriptor 同时保存已选 shape 的实例 size／alignment，供所有 profile 的实际装箱复用普通 managed allocation 生成路径；不从名称或表示相似性识别 native 调用，不在 codegen 重建 shape。去掉专用 box C 后备及其 128 B 选择条件，实际 TLAB 完成条件仍由已有分配策略决定。当前实例不超过 128 B 时采用 LLVM memcpy，较大实例使用共享 NoGC memcpy 控制复制代码体积；两者都从已更新的源 place 复制完整 payload。含引用源 place 由 BoxValue 的既有 safepoint root plan 管理，复制前从搬迁后的规范存储重读，复制后按实际年轻分配事实及完整扫描布局执行必要写屏障。全 profile 使用相同物理 box 布局与 ABI；无消费者的 runtime call identity、专属递归根计划投影和 Array clone／Context fork 调用目录项退役，旧 wire tag 不复用。native RecursiveRegion API 保留自己的真实 native 消费者。普通 extern、局部非逃逸 box 消除、真实分配及动态拆箱慢路径保持，详见运行时规范 2.3。该次入口退役由 runtime ABI contract 21 引入，当前统一 contract 30；已有产物与缓存沿当前版本机制重建，无兼容分支。 Context 的 current／enter／leave 降低为两种 typed LIR 指令 TaskContextLoad／TaskContextStore，直接访问既有线程根槽，不再以不存在的 C 函数表示生成操作。snapshot 复用该 load 与既有堆字段读取，restore 复用实际 TaskContext 字段布局和普通 HeapStore／写屏障；不增加 safepoint、对象字段或新的运行配置。
 
-typed ArrayClone 复用 LIR 已有的源 live root 与完整数组布局。源／目标 element exact type 和 layout 一致时，codegen 从有效源对象读取 count，使用同一 sizing 计算及普通分配路径；唯一原 site 附着于实际分配慢调用，分配后重新加载源根，按 AS1 完整复制元素字节，再执行必要的范围屏障。目标对象使用目标 nominal TD，Array／MutableArray 互转不复用源身份；ZST 不访问 payload。该展开在最终 roots／RS4GC 之前完成，不删除入口／源码循环 poll，不新增 ABI 或跨过程分析。
+原生 `ArrayAllocate` 的 `Clone` 操作复用 LIR 已有的源 live root 与完整数组布局。源／目标 element exact type 和 layout 一致时，codegen 从有效源对象读取 count，使用同一 sizing 计算及普通分配路径；唯一原 site 附着于实际分配慢调用，分配后重新加载源根，按 AS1 完整复制元素字节，再执行必要的范围屏障。目标对象使用目标 nominal TD，Array／MutableArray 互转不复用源身份；ZST 不访问 payload。该展开在最终 roots／RS4GC 之前完成，不删除入口／源码循环 poll，不新增 ABI 或跨过程分析。
 
-ArrayAlloc、ArrayClone 与 ArrayAssembly 的生成初始化区间只消费已求值的实参，分配后不调用用户代码或经过 safepoint。release 在这段区间内保留分配的实际 TLAB 成功条件，成功时跳过最终数组范围屏障，其他路径仍按完整元素区间标记。clone 的 memcpy、assembly 内部的逐元素复制及字面量写入保持原求值、顺序、padding、溢出与独立身份语义；输入 object 和 interface object 分量均在分配后消费恢复的引用。无引用、ZST 及已知零字节 payload 不生成年龄判断；普通 ArraySet、带用户 initializer 的数组构造和共享 C 后备不因此省略屏障。该事实只覆盖当前 typed 操作内部，不沿其复制循环向其他 LIR 操作传播。
+`ArrayAllocation` 中 `Literal`、`Clone` 与 `Assembly` 的生成初始化区间只消费已求值的实参，分配后不调用用户代码或经过 safepoint。release 在这段区间内保留分配的实际 TLAB 成功条件，成功时跳过最终数组范围屏障，其他路径仍按完整元素区间标记。clone 的 memcpy、assembly 内部的逐元素复制及字面量写入保持原求值、顺序、padding、溢出与独立身份语义；输入 object 和 interface object 分量均在分配后消费恢复的引用。无引用、ZST 及已知零字节 payload 不生成年龄判断；普通 `ArrayAccess::Set`、带用户 initializer 的数组构造和共享 C 后备不因此省略屏障。该事实只覆盖当前 typed 操作内部，不沿其复制循环向其他 LIR 操作传播。
 
 原子类型使用真实 core 声明、封闭 intrinsic kind 与目标布局，值字段不作为源码可访问的普通字段。构造沿普通 nominal constructor 参数推导形成 `AtomicNew`，保存实际 application 和初值，不伪造源码函数身份。AtomicRef 的 HIR／MIR 表示及跨 Cone 元数据保留实际引用参数 T；四种对象的目标布局由 object header 和自然对齐的单个隐藏值槽组成，初始化在分配后、发布前以 Relaxed store 写入。HIR 检查内存序是编译期常量且组合合法；MIR 保存已确定的操作和内存序，LIR 使用 AtomicLoad/AtomicStore/AtomicRmw/AtomicCmpXchg，携带对象 base、值字段偏移与实际值类型。codegen 降低为对应 LLVM 原子指令，Boolean 使用 i8，整数 fetchAdd/fetchSub 不添加溢出假设；CAS 使用 strong，AtomicRef 按对象身份比较。五种内存序、CAS 的成功/失败区别及其语义进入普通 IR/metadata 和指纹，跨 Cone 与优化不能退化为普通内存访问。
 
@@ -2009,9 +2047,9 @@ ToString、Hash、普通 operator、print/println、容器和 codec 通过普通
 
 Disposable、普通／挂起 use 和 ResourceUseException 同样是普通 core 声明。use 的成功与失败出口由 Scoop try/catch 和函数调用表达，跨 Cone 复用已绑定的泛型正文与协程转换，不按名称生成专用 cleanup，也不把该异常加入 compiler exception protocol。
 
-gcAdjustPressure 是普通 core C ABI extern，绑定运行时规范 3.1 的 GC-free pressure 操作。沿普通 GCLeaf 调用、native 引用及链接路径处理；不添加 intrinsic、compiler-known role、buffer 特判或产物字段。NativeByteBuffer 的 owner、游标、同步借用和 release hook 使用已有普通 class、try/finally、FFI 及 release lowering。
+Wasm GC 的 `gcAdjustPressure` 是普通 `@Unsafe @NoGC` 空函数，调用方保留实参求值。它无需宿主导入。原生的 `gcAdjustPressure` 是普通 core C ABI extern，绑定运行时规范 3.1 的 GC-free pressure 操作。沿普通 GCLeaf 调用、native 引用及链接路径处理；不添加 intrinsic、compiler-known role、buffer 特判或产物字段。NativeByteBuffer 的 owner、游标、同步借用和 release hook 使用已有普通 class、try/finally、FFI 及 release lowering。
 
-write/writeError 通过普通 String 作用域借用调用 C ABI 字节输出后备，flushOutput 通过普通 C ABI 调用刷新 stdout；编译器复用 NativeSafe 调用及 pin 帧，不为输出名称增加 intrinsic 或专用状态切换。print/println/eprint/eprintln 的 ToString bound、求值次序和跨产物泛型展开均遵守普通函数规则（语言规范 14.4）。
+Wasm GC 的 write/writeError 和 flushOutput 使用 §2.5 的同步宿主调用。原生目标的 write/writeError 通过普通 String 作用域借用调用 C ABI 字节输出后备，flushOutput 通过普通 C ABI 调用刷新 stdout；编译器复用 NativeSafe 调用及 pin 帧，不为输出名称增加 intrinsic 或专用状态切换。print/println/eprint/eprintln 的 ToString bound、求值次序和跨产物泛型展开均遵守普通函数规则（语言规范 14.4）。
 
 exit 是返回实际 Nothing 的普通 core Scoop ABI extern；调用及产物保留底类型、既有返回 carrier 和无正常后继的语义，不伪装成 Unit 或添加不可达占位正文。runtime 的单向终止和刷新合同见运行时规范第 7 章。
 
@@ -2204,7 +2242,7 @@ codec 不因数据继承关系自动传递，不能按 value 的动态类型改�
 
 C storage 使用真实 float/double；fmodf/fmod 的 NoGC 签名分别为 `(F32,F32)->F32`、`(F64,F64)->F64`，其生成由 LLVM 负责，按实际未定义符号进入普通 native 链接。内部常量池与机器局部 label 不获得源码实体身份。
 
-浮点字符串化通过普通 core 正文组合 Ryu 的真实 C ABI 入口、GC-free 栈缓冲和既有 typed StringCopy。文本格式 helper 仅消费 Ryu 的有界字节结果，可按普通 NoGC／Unsafe 规则实现；内联继续按调用点选择，不新增浮点格式 intrinsic 或按符号名改写 extern。Ryu 的最短转换不复制进 codegen。旧 C String 返回包装不再发射或提供；JSON／CLI 的解析使用 std 普通 Scoop 正文与正常 Option ABI，原生解析入口及手写返回适配退役，见运行时规范 6.1；runtime ABI contract 37 要求配套重建。配套 core 与依赖按正常输入更新重建，外部对象布局和元数据 ABI 保持。
+浮点字符串化通过普通 core 正文组合目标 Ryu 实现、GC-free 栈缓冲和既有 typed StringCopy。原生目标调用真实 C ABI 入口，Wasm GC 使用同一算法的 Scoop 移植，两个目标共用最终拼写逻辑。文本格式 helper 仅消费 Ryu 的有界字节结果，可按普通 NoGC／Unsafe 规则实现；内联继续按调用点选择，不新增浮点格式 intrinsic 或按符号名改写 extern。Ryu 的最短转换不复制进 codegen。旧 C String 返回包装不再发射或提供；JSON／CLI 的解析使用 std 普通 Scoop 正文与正常 Option ABI，原生解析入口及手写返回适配退役，见运行时规范 6.1；runtime ABI contract 37 要求配套重建。配套 core 与依赖按正常输入更新重建，外部对象布局和元数据 ABI 保持。
 
 metadata 的相等、去重与 hash 比较 raw bits，包括 signed zero 与 NaN；这不赋予语言 Float/Double Hash conformance。各 wire 域为：
 

@@ -9,10 +9,13 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let builder = self.builder;
         let function = self.function;
         match instruction {
-            Instruction::ArrayClone {
-                source_type,
+            Instruction::ArrayAllocate {
+                allocation:
+                    scoop_lir::ArrayAllocation::Clone {
+                        source_type,
+                        operand,
+                    },
                 out,
-                operand,
                 array_type,
                 safepoint,
                 live,

@@ -1,0 +1,5 @@
+@GCLeaf @Extern(name = "f2s_buffered_n")
+internal fun coreFloatShortest(value: Float, bytes: Ptr<Byte>): Int
+
+@GCLeaf @Extern(name = "d2s_buffered_n")
+internal fun coreDoubleShortest(value: Double, bytes: Ptr<Byte>): Int

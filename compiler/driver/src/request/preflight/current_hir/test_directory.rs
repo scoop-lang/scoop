@@ -37,6 +37,7 @@ pub(in crate::request::preflight) fn project(
                         display_name: case.display_name.clone(),
                         location: location(case.method.origin),
                         ignore_reason: case.ignore_reason.clone(),
+                        use_process: case.use_process,
                     })
                     .collect(),
             })

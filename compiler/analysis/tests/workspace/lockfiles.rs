@@ -73,7 +73,8 @@ fn initial_workspace_lock_covers_all_members_and_configurations() {
     let production = workspace(root);
     let mut testing = production.clone();
     testing.name = "linux-tests".into();
-    testing.target = scoop_toolchain::select_target("x86_64-unknown-linux-gnu").unwrap();
+    testing.target =
+        scoop_toolchain::select_compilation_target("x86_64-unknown-linux-gnu").unwrap();
     testing.purpose = Some(CompilationPurpose::Test);
     let configurations = [production, testing];
     let mut host = AnalysisHost::default();

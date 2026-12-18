@@ -45,7 +45,7 @@ impl WorkspaceLoader {
         }
         let installed = scoop_toolchain::sysroot_library_path(
             &configuration.sysroot,
-            configuration.target.target(),
+            configuration.target,
             coordinate,
         );
         if normalize_path(&installed).map_err(|error| {

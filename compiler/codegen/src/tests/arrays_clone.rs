@@ -2,10 +2,10 @@ use super::*;
 
 pub(super) fn reference_clone_module() -> Module {
     let mut module = arrays::arrays_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let element = LirType::Aggregate(vec![MANAGED_PTR, LirType::I64]);
     let source = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "Array<Reference>",
         scoop_lir::ArrayKind::Immutable,
         element.clone(),
@@ -14,7 +14,7 @@ pub(super) fn reference_clone_module() -> Module {
         RefScan::References(vec![0]),
     );
     let target = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "MutableArray<Reference>",
         scoop_lir::ArrayKind::Mutable,
         element,
@@ -28,10 +28,12 @@ pub(super) fn reference_clone_module() -> Module {
     let entry = blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
         name: "entry".into(),
-        instructions: vec![Instruction::ArrayClone {
+        instructions: vec![Instruction::ArrayAllocate {
+            allocation: scoop_lir::ArrayAllocation::Clone {
+                operand: Value::Param(0),
+                source_type: source,
+            },
             out: copy,
-            operand: Value::Param(0),
-            source_type: source,
             array_type: target,
             safepoint: test_safepoint(1),
             live: statepoint_live(vec![statepoint_value(
@@ -49,11 +51,13 @@ pub(super) fn reference_clone_module() -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("scoop_main"),
-        safepoints: test_safepoints("scoop_main", &blocks, entry),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body("scoop_main"),
+            signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
+            safepoints: test_safepoints("scoop_main", &blocks, entry),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,

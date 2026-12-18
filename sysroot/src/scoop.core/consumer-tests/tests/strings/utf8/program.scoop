@@ -1,5 +1,6 @@
 package test.core.tests.strings.utf8
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }
@@ -8,7 +9,7 @@ fun valid(bytes: Array<Byte>, text: String, scalars: Long) {
     val strict = String.fromUtf8(bytes)
     val optional = String.fromUtf8OrNone(bytes)
     val replaced = String.fromUtf8Lossy(bytes)
-    gcCollect()
+    exerciseHeap()
     expect(strict == text && optional == Some(text) && replaced == text)
     expect(strict.charLength == scalars && strict.byteLength == bytes.size)
     expect(replaced.byteLength == bytes.size)
@@ -20,13 +21,13 @@ fun invalid(bytes: Array<Byte>, offset: Long, text: String) {
         val unexpected = String.fromUtf8(bytes)
         expect(unexpected.byteLength < 0L)
     } catch (error: CharacterCodingException) {
-        gcCollect()
+        exerciseHeap()
         expect(error.byteOffset == offset)
         caught = true
     }
     expect(caught && String.fromUtf8OrNone(bytes) == None)
     val replaced = String.fromUtf8Lossy(bytes)
-    gcCollect()
+    exerciseHeap()
     expect(replaced == text && replaced.byteLength == text.byteLength)
 }
 

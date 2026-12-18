@@ -38,7 +38,7 @@ fn write_core(sysroot: &Path) {
     std::fs::create_dir_all(&directory).unwrap();
     let artifact = crate::test_artifacts::manifest_archive(
         selection,
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(
             ConeCoordinate::reserved_core(),
             ConeKind::Library,
@@ -77,7 +77,7 @@ fn manifest_artifact_with_core(coordinate: ConeCoordinate) -> Vec<u8> {
     let selection = crate::test_artifacts::host_target();
     let seed = crate::test_artifacts::manifest_archive(
         crate::test_artifacts::host_target(),
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(
             ConeCoordinate::reserved_core(),
             ConeKind::Library,
@@ -99,7 +99,7 @@ fn manifest_artifact_with_core(coordinate: ConeCoordinate) -> Vec<u8> {
     .unwrap();
     crate::test_artifacts::manifest_archive(
         crate::test_artifacts::host_target(),
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(coordinate, ConeKind::Library, ConeSourceForm::Manifest).unwrap(),
         "graph-test",
         vec![core],

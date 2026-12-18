@@ -94,8 +94,6 @@ pub struct CoreFfiProtocolV1 {
     pub(crate) ptr: PersistentGenericTypeId,
     pub(crate) fun_ptr: PersistentGenericTypeId,
     pub(crate) gc_leaf_fun_ptr: PersistentGenericTypeId,
-    pub(crate) pinned_ptr: PersistentGenericTypeId,
-    pub(crate) gc_handle: PersistentGenericTypeId,
     pub(crate) ptr_to_ulong: CoreProtocolCallableV1,
     pub(crate) ptr_cast: CoreProtocolCallableV1,
     pub(crate) ptr_load: CoreProtocolCallableV1,
@@ -107,16 +105,18 @@ pub struct CoreFfiProtocolV1 {
     pub(crate) address_of: CoreProtocolCallableV1,
     pub(crate) size_of: CoreProtocolCallableV1,
     pub(crate) align_of: CoreProtocolCallableV1,
-    pub(crate) gc_pin_raw: CoreProtocolCallableV1,
-    pub(crate) gc_unpin_raw: CoreProtocolCallableV1,
-    pub(crate) gc_get_handle_raw: CoreProtocolCallableV1,
-    pub(crate) gc_release_handle_raw: CoreProtocolCallableV1,
     pub(crate) gc_leaf_fun_ptr_as_fun_ptr: CoreProtocolCallableV1,
     pub(crate) fun_ptr_as_gc_leaf: CoreProtocolCallableV1,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CoreForeignCallbackProtocolV1 {
+pub struct CoreNativeProtocolV1 {
+    pub(crate) pinned_ptr: PersistentGenericTypeId,
+    pub(crate) gc_handle: PersistentGenericTypeId,
+    pub(crate) gc_pin_raw: CoreProtocolCallableV1,
+    pub(crate) gc_unpin_raw: CoreProtocolCallableV1,
+    pub(crate) gc_get_handle_raw: CoreProtocolCallableV1,
+    pub(crate) gc_release_handle_raw: CoreProtocolCallableV1,
     pub(crate) callback: PersistentGenericTypeId,
     pub(crate) mode: PersistentTypeId,
     pub(crate) reusable: PersistentEnumVariantId,

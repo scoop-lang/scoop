@@ -4,7 +4,7 @@ pub(super) fn classify(
     input: &lir::AbiPlanningInput,
     request: &lir::CAbiRequest,
     abi: ProcedureAbi,
-) -> Result<lir::DirectCSignature, lir::AbiValueError> {
+) -> Result<lir::DirectCSignature, lir::ValueBindingError> {
     let result = match &request.result {
         lir::LogicalCAbiResult::Void => lir::DirectCReturn::Void,
         lir::LogicalCAbiResult::Value(value) => {
@@ -26,7 +26,8 @@ pub(super) fn classify(
         for (parameter, value) in params.iter_mut().zip(&request.arguments) {
             match parameter {
                 lir::DirectCArgument::Scalar(_) => {
-                    let lir::AbiPlanningValue::Scalar { carrier, .. } = input.values[value.value]
+                    let lir::NativeAbiStorage::Scalar { carrier, .. } =
+                        input.values[value.value].storage
                     else {
                         unreachable!("C scalar classification retains its scalar layout input");
                     };
@@ -49,9 +50,9 @@ fn classify_value(
     value: &lir::CAbiValueInput,
     position: lir::AbiValuePosition,
     abi: ProcedureAbi,
-) -> Result<lir::DirectCArgument, lir::AbiValueError> {
-    match &input.values[value.value] {
-        lir::AbiPlanningValue::Aggregate { value: storage, .. } => {
+) -> Result<lir::DirectCArgument, lir::ValueBindingError> {
+    match &input.values[value.value].storage {
+        lir::NativeAbiStorage::Aggregate { value: storage, .. } => {
             match layout::coercion(input, value.value, position, abi) {
                 Some(coercion) => Ok(lir::DirectCArgument::DirectParts(lir::AbiDirectParts::new(
                     storage.clone(),
@@ -60,17 +61,17 @@ fn classify_value(
                 None => Ok(indirect(abi, storage.clone())),
             }
         }
-        lir::AbiPlanningValue::Scalar { value: storage, .. } => {
+        lir::NativeAbiStorage::Scalar { value: storage, .. } => {
             Ok(lir::DirectCArgument::Scalar(lir::DirectCValue {
                 storage: storage.clone(),
                 extension: c_integer_extension(abi, &value.ty),
             }))
         }
-        _ => Err(lir::AbiValueError::InvalidCoercion),
+        _ => Err(lir::ValueBindingError::InvalidCoercion),
     }
 }
 
-fn indirect(abi: ProcedureAbi, value: lir::AbiValue) -> lir::DirectCArgument {
+fn indirect(abi: ProcedureAbi, value: lir::NativeValue) -> lir::DirectCArgument {
     let passing = super::indirect_passing(abi, &value);
     lir::DirectCArgument::Indirect { value, passing }
 }

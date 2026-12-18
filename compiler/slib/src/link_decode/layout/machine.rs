@@ -20,7 +20,7 @@ impl<'a> ValidatedGraphArtifact<'a> {
     pub(crate) fn decode_machine_link_sections(
         self,
     ) -> Result<DecodedMachineLinkSections<'a>, SingleConeLinkSectionDecodeError> {
-        let profile = require_strong_profile(&self, ArtifactCapabilityProfile::CROSS_CONE_GENERIC)?;
+        let profile = require_strong_profile(&self, ArtifactCapabilityProfile::Native)?;
         profile
             .validate_link_manifest_inventory(self.envelope.manifest().sections())
             .map_err(SingleConeLinkSectionDecodeError::Inventory)?;

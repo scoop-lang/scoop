@@ -148,7 +148,7 @@ fn input(source_modified: u64) -> ConeCompileCacheInputV1 {
             dependencies: Vec::new(),
             sources: SourceSelection::Default,
             tests: None,
-            native: Box::new(sha256(b"native-objects")),
+            native: Some(Box::new(sha256(b"native-objects"))),
         },
         vec![SourceCacheInputV1 {
             source,
@@ -168,7 +168,7 @@ fn dependency_summaries() -> (ArtifactManifestSummaryV1, ArtifactManifestSummary
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
     let core = crate::test_artifacts::manifest_archive(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(
             ConeCoordinate::reserved_core(),
             ConeKind::Library,
@@ -182,7 +182,7 @@ fn dependency_summaries() -> (ArtifactManifestSummaryV1, ArtifactManifestSummary
     let semantic = core.semantic_fingerprints();
     let dependency = crate::test_artifacts::manifest_archive(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(
             ConeCoordinate::new("dev.example", "dependency", "1.0.0").unwrap(),
             ConeKind::Library,
@@ -228,7 +228,7 @@ fn rich_input() -> ConeCompileCacheInputV1 {
             dependencies: vec![dependency.cone().coordinate().clone()],
             sources: SourceSelection::Default,
             tests: None,
-            native: Box::new(sha256(b"native-objects")),
+            native: Some(Box::new(sha256(b"native-objects"))),
         },
         vec![SourceCacheInputV1 {
             source,

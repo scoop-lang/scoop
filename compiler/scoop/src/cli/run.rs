@@ -32,6 +32,31 @@ pub(super) fn program(
     cwd: &Path,
     triple: &str,
 ) -> BuildResult<ExitStatus> {
+    if triple == scoop_target_data::WASM32_GC.canonical {
+        use scoop_process::CommandExt;
+        const RUNNER: &str = concat!(
+            include_str!("../../../../runtime/wasm/host.mjs"),
+            "\n",
+            include_str!("../../../../runtime/wasm/node.mjs")
+        );
+        let mut command = std::process::Command::new("node");
+        command
+            .args(["--input-type=module", "--eval", RUNNER, "--"])
+            .arg(executable)
+            .arg(output)
+            .args(args)
+            .current_dir(cwd);
+        return command
+            .scoop_spawn()
+            .and_then(|mut child| child.wait())
+            .map_err(|error| {
+                BuildFailure::tool(
+                    scoop_source::DiagnosticCode::E2204,
+                    BuildFailurePhase::Run,
+                    format!("cannot run {triple} with Node.js: {error}"),
+                )
+            });
+    }
     let failure = |error| {
         BuildFailure::tool(
             scoop_source::DiagnosticCode::E2204,

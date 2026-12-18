@@ -14,9 +14,9 @@ pub(super) struct LockedPurposesArgs {
 }
 
 pub(super) fn locked_purposes(args: LockedPurposesArgs) -> PmResult<()> {
-    let target = scoop_toolchain::select_target(&args.target)
+    let target = scoop_toolchain::select_compilation_target(&args.target)
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
-    let triple = target.target().contract().canonical_triple();
+    let triple = target.canonical_triple();
     let mut purposes = BTreeMap::<_, Vec<_>>::new();
     for resolution in read_lockfile(&args.lockfile)?.resolutions {
         if resolution.target == triple {
@@ -90,8 +90,8 @@ pub(super) fn execute(args: DepsArgs) -> PmResult<()> {
     } else {
         MemberSelection::Packages(args.members.package)
     };
-    let profile = scoop_toolchain::select_target(&target)
-        .and_then(|selected| scoop_toolchain::source_target(selected.target().id()))
+    let profile = scoop_toolchain::select_compilation_target(&target)
+        .and_then(|selected| scoop_toolchain::source_target(selected.id()))
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
     let resolutions = workspace
         .select_roots(

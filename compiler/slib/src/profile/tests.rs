@@ -95,7 +95,7 @@ fn capability_registry_has_the_fixed_location_purpose_and_sink_matrix() {
 #[test]
 fn manifest_inventory_is_closed_by_artifact_profile() {
     assert!(
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC
+        ArtifactCapabilityProfile::Native
             .validate_link_manifest_inventory(&[])
             .is_ok()
     );
@@ -106,7 +106,7 @@ fn manifest_inventory_is_closed_by_artifact_profile() {
     )
     .unwrap();
     assert!(
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC
+        ArtifactCapabilityProfile::Native
             .validate_link_manifest_inventory(&[optional])
             .is_ok()
     );

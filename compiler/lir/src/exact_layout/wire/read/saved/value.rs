@@ -97,8 +97,12 @@ impl RawValue {
                     };
                     let variant = raw.variant.read(identities, value.target(), extent)?;
                     geometry.push(EnumVariantStorageGeometryV1 {
-                        storage: StorageGeometryV1::new(value.target(), size, alignment)
-                            .map_err(link_error)?,
+                        storage: StorageGeometryV1::new(
+                            value.target().data_layout(),
+                            size,
+                            alignment,
+                        )
+                        .map_err(link_error)?,
                         fields: variant
                             .fields()
                             .iter()
@@ -114,7 +118,7 @@ impl RawValue {
                 ValueRepresentation::TaggedEnum(TaggedEnumRepresentationLayoutV1 {
                     geometry: EnumStorageGeometryV1 {
                         storage: StorageGeometryV1::new(
-                            value.target(),
+                            value.target().data_layout(),
                             extent,
                             value.storage().alignment().get(),
                         )

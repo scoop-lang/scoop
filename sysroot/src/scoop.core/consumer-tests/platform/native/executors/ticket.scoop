@@ -1,0 +1,10 @@
+package test.core.tests.executors
+
+import scoop.test.*
+
+internal class QueueTicket(owner: QueueExecutor): QueueTicketState(owner) {
+    public override fun dispatchBlocking(work: BlockingWork) {
+        assertTrue(isActive)
+        owner.enqueue { work.run() }
+    }
+}

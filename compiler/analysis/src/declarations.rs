@@ -130,6 +130,7 @@ impl AnalysisSnapshot {
             core,
             world,
             &cone.test_dependencies,
+            cone.source_target,
             Some(inputs),
             || is_cancelled() || self.check_cancelled().is_err(),
         )

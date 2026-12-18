@@ -1,5 +1,6 @@
 package test.core.tests.consumer.annotation_query_artifacts.p0
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 import test.core.tests.consumer.annotation_query_artifacts.p2.*
 import test.core.tests.consumer.annotation_query_artifacts.p1.*
@@ -24,7 +25,7 @@ private fun exerciseConsumer() {
     check(Stored<Long>().key == hidden && Stored<Int>().key == builtStored())
     check(BuiltKey().key == key)
     val closure = callback<Long>()
-    gcCollect()
+    exerciseHeap()
     check(closure() == hidden)
     check(when (hidden.describe().parameters[0L].defaultValue!!) { case AnnotationValue.Integer(IntegerValue.Int(val value)) -> value == 9; else -> false })
 

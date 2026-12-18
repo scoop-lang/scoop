@@ -23,7 +23,7 @@ pub(super) struct SignatureCore {
     pub(super) iteration_core: Option<hir::IterationCore>,
     pub(super) coroutine_core: Option<hir::CoroutineCore>,
     pub(super) ffi_core: Option<hir::FfiCore>,
-    pub(super) foreign_callback_core: Option<hir::ForeignCallbackCore>,
+    pub(super) native_core: Option<hir::NativeCore>,
 }
 
 pub(super) struct DeclarationBodyCore {

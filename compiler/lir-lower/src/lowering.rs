@@ -34,12 +34,6 @@ pub(super) fn lower_graph(
     let module = input.module();
     let signatures = abi::plans::Signatures { requests, plans };
     let native_abi = native_abi.complete(module, &enums, &signatures);
-    let function_signatures = signatures
-        .requests
-        .functions
-        .iter()
-        .map(|(&id, &request)| (id, signatures.plans.scoop(request).clone()))
-        .collect::<HashMap<_, _>>();
     let externs::LoweredExternFunctions {
         functions: extern_functions,
         references: extern_function_refs,
@@ -55,7 +49,7 @@ pub(super) fn lower_graph(
         .materialization()
         .callable_roots()
         .iter()
-        .map(|root| (root.function(), callable_body_identity(input, *root)))
+        .map(|root| (root.function(), callable_body_identity(root.subject())))
         .collect::<HashMap<_, _>>();
     let mut local_function_identities = lir::LocalFunctionIdentities::default();
     let local_function_map = module
@@ -123,11 +117,8 @@ pub(super) fn lower_graph(
             Some(local_function_identities.alloc_managed())
         }
     };
-    let startup_gateways = module
-        .initialization_units
-        .iter()
-        .filter(|(_, unit)| matches!(unit.schedule, mir::InitializationSchedule::EagerStartup))
-        .map(|(_, unit)| {
+    let startup_gateways = crate::initialization::eager_units(module)
+        .map(|unit| {
             let lir::LocalFunctionRef::Managed(ensure) = local_function_map[&unit.ensure] else {
                 unreachable!("initialization ensure functions are always managed")
             };
@@ -135,7 +126,7 @@ pub(super) fn lower_graph(
             let gateway = lower_initialization_startup_gateway(
                 unit.identity.id(),
                 ensure,
-                &function_signatures[&unit.ensure],
+                signatures.definition(unit.ensure),
                 signatures.plans.scoop(signatures.requests.startup),
             );
             (reference, gateway)
@@ -152,7 +143,7 @@ pub(super) fn lower_graph(
                 bridge.source(),
                 production::RootMain {
                     target: local_function_map[&entry],
-                    signature: &function_signatures[&entry],
+                    signature: signatures.definition(entry),
                     arguments: production::RootArguments::NativePointers,
                 },
                 globals::static_storage_layout(
@@ -162,6 +153,10 @@ pub(super) fn lower_graph(
                     &mir::Type::Any,
                     selected_layout,
                 )?,
+                context
+                    .target_profile()
+                    .native_geometry(&lir::MANAGED_PTR, &structs, &enums)
+                    .map_err(StorageLoweringError::from)?,
                 &mut globals,
                 &signatures,
             ))
@@ -174,7 +169,7 @@ pub(super) fn lower_graph(
             let arguments = match arguments {
                 mir::ProgramArguments::Unused => production::RootArguments::Unused,
                 mir::ProgramArguments::Local(builder) => {
-                    let builder_signature = &function_signatures[&builder];
+                    let builder_signature = signatures.definition(builder);
                     let lir::LocalFunctionRef::Managed(builder) = local_function_map[&builder]
                     else {
                         unreachable!("the core argument builder has managed effect")
@@ -194,7 +189,7 @@ pub(super) fn lower_graph(
                 bridge.source(),
                 production::RootMain {
                     target: local_function_map[&entry],
-                    signature: &function_signatures[&entry],
+                    signature: signatures.definition(entry),
                     arguments,
                 },
                 globals::static_storage_layout(
@@ -204,6 +199,10 @@ pub(super) fn lower_graph(
                     &mir::Type::Any,
                     selected_layout,
                 )?,
+                context
+                    .target_profile()
+                    .native_geometry(&lir::MANAGED_PTR, &structs, &enums)
+                    .map_err(StorageLoweringError::from)?,
                 &mut globals,
                 &signatures,
             ))
@@ -228,60 +227,39 @@ pub(super) fn lower_graph(
     let initialization_units =
         lower_initialization_units(module, &storage_globals, &local_function_map);
     let debug_declarations = debug::declarations(module);
-    let mut lower_body =
-        |body_identity, body, signature, known_receiver, loop_latches, frame_places| {
-            lower_function(
-                &context,
-                optimization,
-                module.cone,
-                module,
-                &debug_declarations,
-                loop_latches,
-                body_identity,
-                body,
-                frame_places,
-                signature,
-                known_receiver,
-                &immortal_global_map,
-                &storage_globals,
-                &mut globals,
-                &structs,
-                &enums,
-                &class_layouts,
-                &array_type_map,
-                &type_descriptor_refs,
-                &local_function_map,
-                &function_signatures,
-                &external_callables,
-                &external_callable_map,
-                &callback_map,
-                &extern_functions,
-                &extern_function_refs,
-                &bridge_signatures,
-                &signatures,
-            )
-        };
+    let projection = function::native::Projection {
+        module,
+        optimization,
+        debug_declarations: &debug_declarations,
+        context: &context,
+        global_map: &immortal_global_map,
+        storage_globals: &storage_globals,
+        structs: &structs,
+        enums: &enums,
+        class_layouts: &class_layouts,
+        array_types: &array_type_map,
+        type_descriptors: &type_descriptor_refs,
+        local_function_map: &local_function_map,
+        external_callables: &external_callables,
+        external_callable_map: &external_callable_map,
+        callback_map: &callback_map,
+        extern_functions: &extern_functions,
+        extern_function_refs: &extern_function_refs,
+        bridge_signatures: &bridge_signatures,
+        signatures: &signatures,
+    };
     let mut lowered_functions = module
         .top_level
         .iter()
         .filter(|&&id| identity_roots.emits_function(id))
         .map(|id| {
-            lower_body(
+            projection.lower(
+                &mut globals,
                 callable_bodies[id].clone(),
-                &module.functions[*id],
-                &function_signatures[id],
-                module
-                    .meta
-                    .interface_adjusts
-                    .iter()
-                    .find(|adjust| adjust.function() == *id)
-                    .map(|adjust| adjust.class()),
-                module.meta.profiling.loop_latches.get(id),
-                class_layouts.frame_places(*id),
+                function::native::Body::Function(*id),
             )
         })
         .collect::<StorageResult<Vec<_>>>()?;
-    let release_signature = signatures.plans.scoop(signatures.requests.release);
     let mut release_hooks = Arena::new();
     for (_, hook) in module.release_hooks.iter() {
         let owner_type = mir::Type::Class(hook.owner);
@@ -293,7 +271,11 @@ pub(super) fn lower_graph(
             &identity_roots.for_type(&owner_type),
         )
         .expect("an exact release owner derives its machine body identity");
-        let body = lower_body(identity, &hook.code, release_signature, None, None, None)?;
+        let body = projection.lower(
+            &mut globals,
+            identity,
+            function::native::Body::ReleaseHook(hook),
+        )?;
         let code = safepoints::complete_function(
             &context,
             body,
@@ -380,59 +362,61 @@ pub(super) fn lower_graph(
     let debug_types = debug::types(&context, module, &structs, &enums, &arrays, &class_layouts)?;
     let module = lir::Module {
         cone: module.cone,
-        globals,
-        initialization_units,
-        structs,
-        enums,
+        target: scoop_lir::NativeModule {
+            globals,
+            initialization_units,
+            structs,
+            enums,
+            release_hooks,
+            extern_functions,
+            native_globals,
+            native_global_bridges,
+            callback_bridges,
+            foreign_callback_families,
+            foreign_callback_bridges,
+            output: match module.output {
+                mir::MirOutput::Library => lir::LirOutput::Library,
+                mir::MirOutput::NativeApp { entry } => lir::LirOutput::NativeApp {
+                    entry: local_function_map[&entry],
+                },
+                mir::MirOutput::Executable { entry, .. } => lir::LirOutput::Executable {
+                    entry: local_function_map[&entry],
+                },
+            },
+            meta: lir::LirMeta {
+                receiver_map: module.meta.profiling.receiver_map.clone(),
+                machine_profile: module.meta.profiling.feedback.as_ref().map(|feedback| {
+                    let profiling = &module.meta.profiling;
+                    lir::MachineProfile {
+                        program: feedback.program.clone(),
+                        entries: feedback.entry_counts(
+                            profiling.plans.iter().map(|p| p.key),
+                            &profiling.inlined_calls,
+                        ),
+                    }
+                }),
+                profile_bodies: if module.meta.profiling.instrumentation
+                    == scoop_profile::Instrumentation::Generate
+                {
+                    module.meta.profiling.plans.clone()
+                } else {
+                    Vec::new()
+                },
+                debug_types,
+                debug_globals,
+                exact_types: materialized_exact_types(input, &external_exact_types),
+                target_profile: context.target_profile(),
+                canonical_c_abi: native_abi.canonical_c_abi,
+                native_externals: native_abi.native_externals,
+                well_known_type_descriptors,
+                arrays,
+                layouts,
+                type_descriptors,
+                external_type_descriptors,
+                external_callables,
+            },
+        },
         functions,
-        release_hooks,
-        extern_functions,
-        native_globals,
-        native_global_bridges,
-        callback_bridges,
-        foreign_callback_families,
-        foreign_callback_bridges,
-        output: match module.output {
-            mir::MirOutput::Library => lir::LirOutput::Library,
-            mir::MirOutput::NativeApp { entry } => lir::LirOutput::NativeApp {
-                entry: local_function_map[&entry],
-            },
-            mir::MirOutput::Executable { entry, .. } => lir::LirOutput::Executable {
-                entry: local_function_map[&entry],
-            },
-        },
-        meta: lir::LirMeta {
-            receiver_map: module.meta.profiling.receiver_map.clone(),
-            machine_profile: module.meta.profiling.feedback.as_ref().map(|feedback| {
-                let profiling = &module.meta.profiling;
-                lir::MachineProfile {
-                    program: feedback.program.clone(),
-                    entries: feedback.entry_counts(
-                        profiling.plans.iter().map(|p| p.key),
-                        &profiling.inlined_calls,
-                    ),
-                }
-            }),
-            profile_bodies: if module.meta.profiling.instrumentation
-                == scoop_profile::Instrumentation::Generate
-            {
-                module.meta.profiling.plans.clone()
-            } else {
-                Vec::new()
-            },
-            debug_types,
-            debug_globals,
-            exact_types: materialized_exact_types(input, &external_exact_types),
-            target_profile: context.target_profile(),
-            canonical_c_abi: native_abi.canonical_c_abi,
-            native_externals: native_abi.native_externals,
-            well_known_type_descriptors,
-            arrays,
-            layouts,
-            type_descriptors,
-            external_type_descriptors,
-            external_callables,
-        },
     };
     safepoints::validate_release_bodies(&module)?;
     Ok(LoweredModule { module })
@@ -478,38 +462,22 @@ fn materialized_exact_types(
     records
 }
 
-fn callable_body_identity(
-    input: &mir::ConeMirInput,
-    root: mir::CallableMaterializationRoot,
-) -> lir::CallableBodyIdentity {
-    match root.subject() {
-        mir::CallableSignatureSubject::Strong(owner) => strong_callable_body_identity(owner),
-        mir::CallableSignatureSubject::Odr(member) => {
-            let record = input
-                .module()
-                .meta
-                .source_callable_materializations
-                .get(root.function())
-                .and_then(|source| source.odr_member_record())
-                .or_else(|| input.foundation().odr_member(member.member()))
-                .expect("a validated ODR function retains its source or MIR member record");
-            lir::CallableBodyIdentity::for_odr_member(record.key())
-                .expect("a validated callable member has a canonical body identity")
-        }
-    }
+pub(super) fn definition_owner(
+    subject: mir::CallableSignatureSubject,
+) -> scoop_identity::CallableDefinitionOwner {
+    subject
+        .try_into()
+        .expect("validated callable materializations have a defining owner")
 }
 
+fn callable_body_identity(subject: mir::CallableSignatureSubject) -> lir::CallableBodyIdentity {
+    lir::CallableBodyIdentity::for_definition(definition_owner(subject))
+        .expect("validated callable-body subjects have canonical runtime identities")
+}
+
+#[cfg(test)]
 pub(super) fn strong_callable_body_identity(
     owner: mir::CallableOwner,
 ) -> lir::CallableBodyIdentity {
-    let identity = match owner {
-        mir::CallableOwner::Function(id) => lir::CallableBodyIdentity::for_function(id),
-        mir::CallableOwner::Constructor(id) => lir::CallableBodyIdentity::for_constructor(id),
-        mir::CallableOwner::Accessor(id) => lir::CallableBodyIdentity::for_property_accessor(id),
-        mir::CallableOwner::Generated(id) => lir::CallableBodyIdentity::for_generated_callable(id),
-        mir::CallableOwner::GenericTemplate(_) | mir::CallableOwner::Application(_) => {
-            unreachable!("a callable signature subject has a defining owner")
-        }
-    };
-    identity.expect("validated callable-body subjects have canonical runtime identities")
+    callable_body_identity(mir::CallableSignatureSubject::Strong(owner))
 }

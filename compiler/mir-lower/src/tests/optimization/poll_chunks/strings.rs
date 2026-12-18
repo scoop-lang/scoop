@@ -24,7 +24,7 @@ fn copied_runtime_read_defines_the_copied_temporary() {
         source: mir::ImmortalConstSource::CurrentCone,
     });
     let body = &mut module.functions[id].body;
-    let header = body.loop_header_polls[0].header();
+    let header = body.loop_headers[0].header();
     let mir::Terminator::Branch { then_block, .. } = body.blocks[header].terminator else {
         unreachable!()
     };

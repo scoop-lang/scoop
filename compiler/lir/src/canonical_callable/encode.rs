@@ -30,7 +30,7 @@ impl WireEncode for CallableAbiProjection<'_> {
             GcEffect::NoGc => 2,
         })?;
         e.field(2)?;
-        let signature = &self.function.signature;
+        let signature = &self.function.execution.signature;
         tagged(e, 1, 3)?;
         e.field(1)?;
         signature.calling_convention().encode(e)?;
@@ -97,7 +97,7 @@ impl CallableAbiProjection<'_> {
         }
     }
 
-    fn zst(&self, value: &AbiZst, e: &mut Encoder) -> Result {
+    fn zst(&self, value: &ZeroSizedValue, e: &mut Encoder) -> Result {
         tagged(e, 1, 2)?;
         e.field(1)?;
         crate::canonical_type::encode_type(self.module, value.storage_type(), e)?;
@@ -105,7 +105,7 @@ impl CallableAbiProjection<'_> {
         e.unsigned(value.layout().alignment().get())
     }
 
-    fn value(&self, value: &AbiValue, e: &mut Encoder) -> Result {
+    fn value(&self, value: &NativeValue, e: &mut Encoder) -> Result {
         tagged(e, 1, 4)?;
         e.field(1)?;
         crate::canonical_type::encode_type(self.module, value.storage_type(), e)?;

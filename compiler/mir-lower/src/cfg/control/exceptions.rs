@@ -188,6 +188,7 @@ impl<'a> CfgLowerer<'a> {
             self.normal_cleanups.truncate(unmatched_cleanup_base.0);
             if !self.current_sealed {
                 self.seal(mir::Terminator::Rethrow {
+                    state: own_target.state,
                     unwind: Some(exit_target.pad),
                 });
             }

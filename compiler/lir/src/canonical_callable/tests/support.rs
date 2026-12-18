@@ -2,8 +2,8 @@ use crate::*;
 use la_arena::Arena;
 use scoop_identity::{CborIdentityRecord, SourceNominalKind};
 
-pub(super) fn value(ty: LirType, size: u64, scan: RefScan) -> AbiValue {
-    AbiValue::new(ty, AbiNonZeroLayout::new(size, size.min(8)).unwrap(), scan).unwrap()
+pub(super) fn value(ty: LirType, size: u64, scan: RefScan) -> NativeValue {
+    NativeValue::new(ty, NonZeroLayout::new(size, size.min(8)).unwrap(), scan).unwrap()
 }
 
 pub(super) use crate::test_support::module;
@@ -95,11 +95,13 @@ pub(super) fn function(name: &str, arguments: Vec<AbiArgument>, result: AbiRetur
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: crate::tests::callable_body(name),
+        execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: crate::tests::callable_body(name),
+            signature: ScoopAbiSignature::new(arguments, result, CallingConvention::Cdecl),
+            safepoints: SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: ScoopAbiSignature::new(arguments, result, CallingConvention::Cdecl),
-        call_targets: CallTargets::default(),
-        safepoints: SafepointIdentities::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
@@ -116,7 +118,7 @@ pub(super) fn block(name: &str) -> BasicBlock {
     }
 }
 
-pub(super) fn locals(function: &mut Function, shuffled: bool, abi: AbiValue) -> [LocalId; 2] {
+pub(super) fn locals(function: &mut Function, shuffled: bool, abi: NativeValue) -> [LocalId; 2] {
     if shuffled {
         function.locals.alloc(Local::new(
             "unused",
@@ -143,7 +145,7 @@ pub(super) fn foundation(module: &Module) -> ConeLirFoundation {
             module
                 .functions
                 .iter()
-                .map(|function| function.callable_body.identity_record().clone())
+                .map(|function| function.execution.callable_body.identity_record().clone())
                 .collect(),
         )
         .unwrap();
@@ -173,6 +175,7 @@ pub(super) fn odr_foundation(
         .unwrap(),
     )
     .unwrap();
-    module.functions[0].callable_body = CallableBodyIdentity::for_odr_member(member.key()).unwrap();
+    module.functions[0].execution.callable_body =
+        CallableBodyIdentity::for_odr_member(member.key()).unwrap();
     foundation(module)
 }

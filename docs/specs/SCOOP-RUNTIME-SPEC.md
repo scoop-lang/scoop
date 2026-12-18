@@ -14,7 +14,19 @@ M63的workspace、Git/registry依赖与锁文件见[包管理规范](SCOOP-PACKA
 
 M42 的平台无关标准基础库按 [标准基础库规范](SCOOP-STDLIB-SPEC.md) 完全使用普通 Scoop Cone 实现，只通过公开 core API 使用既有运行时能力。集合、排序、文本和字节处理、数值文本转换、RNG、日期／时间运算均不增加 runtime helper、native 后备或专用 ABI；Clock／TimeSource 只有普通库接口，没有系统取时实现。库代码触发的实际 GC、异常或 ABI 缺陷必须先在对应底层修复并建立独立回归，不能将缺陷处理转移成库专用绕行。
 
-受支持目标使用 little-endian、64-bit data/code pointer 和 natural 8-byte metadata alignment。所有大小、数量、对齐和地址范围计算必须检查溢出及实际存储边界；不满足目标表示或 ABI 的输入必须拒绝。
+本规范中原生对象头、栈根、Immix、机器展开、FFI 与 image 条款适用于原生目标。当前原生平台使用 little-endian、64-bit data/code pointer 和 natural 8-byte metadata alignment。所有大小、数量、对齐和地址范围计算必须检查溢出及实际存储边界。引用槽、数组长度、数据地址和表索引分别遵守各自的存储合同。
+
+### 1.1 WebAssembly 引擎 GC
+
+`wasm32-unknown-wasmgc` 在单实例、单线程中运行。[语言规范 §7、§10、§13](SCOOP-SPEC.md) 的值、引用、指针和借用约束与[实现规范 §2.4～2.5](SCOOP-IMPL-SPEC.md) 的布局与指令选择共同适用。
+
+- 各 Cone 共用模块内的类型、分派表、静态函数表与单个 Scoop 异常 tag。引擎通过类型化 struct、array、global、local 和调用栈追踪活引用。引用不能保存在线性内存中。失活变体、未初始化槽和不再使用的帧引用清空。对象实际类型必须可区分同形的不同声明。接口视图保留对象与表，身份和判空仅检查对象。引擎负责收集与写屏障，无需 Immix、栈图、线程握手、显式注册或原生 pin。
+- 线性内存使用非共享 memory32，保留地址 0。全局、临时位置和借用区间遵守对齐、别名与生命周期。普通返回及异常退出恢复临时栈。跨挂起仍可观察的位置从首次取址起保持稳定，帧保存独立区间的偏移，完成、失败或取消实际离开作用域时释放一次。挂起只退出当次物理调用。放弃且永不恢复的 continuation 所持区间可保留到实例销毁。原生目标同样不得暴露已退出栈帧或可移动对象内部的地址。
+- 语言级数组长度与下标保持 i64。先检查逻辑边界，才转换为 GC 数组的 i32 下标。按各后备数组元素数检查分配，连续借用另查字节总量。超出可表示范围走分配溢出路径。引擎资源耗尽属于宿主失败。容器保留可变借用期间唯一可写的线性区间，最外层清理在正常与异常路径按同一映射完成提交，不调用用户代码或重新分配托管后备。
+- 抛出与重抛保持原 Throwable 引用。标准 Wasm EH 按既有异常边执行类型匹配与清理。语言规定的可捕获错误须先显式检查。引擎 trap、宿主异常和进程退出均不能伪装成语言异常。初始化、任务切换、取消、Context 恢复遵循 §7～9 的语义。每个实例有独立的当前 Context。单线程原子访问保留求值、返回值及引用身份，读改写内部不允许回调。只支持运行入口内由程序驱动的恢复。首版 Wasm GC 关闭物理栈采集，异常报告输出动态类型和 `  <stack trace unavailable: disabled>`。
+- [语言规范 §14.1](SCOOP-SPEC.md) 的 `gcAdjustPressure` 在 Wasm GC 上只保留实参求值，不请求引擎收集，不维护外部内存计数。
+- 与宿主同名的 Scoop 声明使用 `scoop_host_` 前缀。流、索引、参数数量与退出码用 Int，偏移用 `Ptr<UInt8>`，字节数用 UInt。`exit` 返回 Nothing，其他无值调用返回 Unit。`scoop_wasm_allocation_overflow()` 是直接降低的无参 Unit 入口，不引入宿主依赖。
+- 宿主先实例化并绑定导出的 `memory`，再调用一次 `scoop_main() → i32`，实例化时不运行用户代码。导入按实际引用选择，`scoop_host` 提供 `write(stream, offset, size)`、`flush(stream)`、`arg_count() → i32`、`arg_size(index) → i32`、`arg_read(index, offset, size)` 和不返回的 `exit(code)`。测试可另用 `test_event(offset, size)`。所有参数均为 i32，无结果的导入返回空元组。字节区间按无符号数检查，内存增长后重取视图。流 1 与 2 分别是标准输出与错误输出。参数 0 为模块显示名。宿主同步复制 UTF-8 字节，不保留视图或回调。按 §7 区分正常返回、未捕获异常与宿主终止。
 
 ## 2. 对象模型
 
@@ -1036,7 +1048,7 @@ System V 在 x87 非默认时通过目标 CRT 保存并重设环境。Win64 的 
 
 文本转换不依赖进程 locale。解析按声明精度正确舍入；非法输入和溢出返回 None，合法下溢仍返回相应浮点值。格式化遵守语言规定的可往返文本、特殊值与 signed zero 形式。
 
-Float／Double 的最短数字继续由 vendored Ryu 的 `f2s_buffered_n`／`d2s_buffered_n` 产生。普通 core 通过明确的 C ABI GCLeaf 声明调用，只传入 GC-free 标量与足够的栈缓冲；这些同步有界入口不分配、不握手、不回调、不保留指针。core 的普通有界格式 helper 处理小数／科学计数法阈值、至少一位小数、指数符号与零、NaN／Infinity 和负零，再用 typed StringCopy 一次分配并复制实际长度。String 不要求 NUL；旧 `scoop_rt_float_to_string`／`scoop_rt_double_to_string`、C 文本适配和分配包装退役。
+Wasm GC 的 Float／Double 最短数字由 core 以整数运算实现 Ryu，无需宿主数字转换。原生目标的最短数字继续由 vendored Ryu 的 `f2s_buffered_n`／`d2s_buffered_n` 产生。普通 core 通过明确的 C ABI GCLeaf 声明调用，只传入 GC-free 标量与足够的栈缓冲；这些同步有界入口不分配、不握手、不回调、不保留指针。core 的普通有界格式 helper 处理小数／科学计数法阈值、至少一位小数、指数符号与零、NaN／Infinity 和负零，再用 typed StringCopy 一次分配并复制实际长度。String 不要求 NUL；旧 `scoop_rt_float_to_string`／`scoop_rt_double_to_string`、C 文本适配和分配包装退役。
 
 JSON／CLI 保留各自完整 token 语法，随后复用 std 的普通 Scoop 十进制转换。有限十进制直接按 binary32／binary64 最近偶数舍入，合法 subnormal 和带符号零下溢成功，有限输入舍入为无穷则失败。解析不读取或修改 native locale，不调用 strtof_l／strtod_l 或 gdtoa，不需要 NUL 临时副本、平台锁或原生慢路径；普通 Scoop 的实际分配、异常和 GC 遵守既有规则。
 

@@ -46,7 +46,7 @@ fn actual_source_mir_and_lir_assemble_complete_layout_exports() {
                             let missing = input
                                 .lir
                                 .module()
-                                .meta
+                                .target.meta
                                 .layouts
                                 .iter()
                                 .filter_map(|(_, layout)| {

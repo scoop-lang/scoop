@@ -26,7 +26,7 @@ fn core_shapes_use_the_same_dependency_descriptor_production_and_wire_replay() {
 fn exercise_dependency_production(provider: Provider) {
     let consumer_coordinate = ConeCoordinate::new("test", "consumer", "1.0.0").unwrap();
     let mut consumer = consumer_module(&consumer_coordinate);
-    let consumer_exact = consumer.meta.exact_types[0].id();
+    let consumer_exact = consumer.target.meta.exact_types[0].id();
     let consumer_unit = attach_eager_initialization(&mut consumer, "consumerValue", consumer_exact);
     let provider_view = provider.shape_link_provider();
     let descriptor_import = ExternalShapeLinkImportV1::replay(
@@ -82,10 +82,10 @@ fn exercise_dependency_production(provider: Provider) {
             provider.callable,
             AbiStorageSignature {
                 arguments: Vec::new(),
-                result: AbiStorageReturn::Value(AbiStorage::NonZero(
-                    AbiValue::new(
+                result: AbiStorageReturn::Value(StorageLayout::NonZero(
+                    NativeValue::new(
                         MANAGED_PTR,
-                        AbiNonZeroLayout::new(8, 8).unwrap(),
+                        NonZeroLayout::new(8, 8).unwrap(),
                         RefScan::References(vec![0]),
                     )
                     .unwrap(),
@@ -93,9 +93,20 @@ fn exercise_dependency_production(provider: Provider) {
             },
         )
         .unwrap();
-    let descriptor_id = consumer.meta.external_type_descriptors.alloc(descriptor);
-    let callable_id = consumer.meta.external_callables.alloc(callable);
-    let local = consumer.meta.type_descriptors.iter_mut().next().unwrap().1;
+    let descriptor_id = consumer
+        .target
+        .meta
+        .external_type_descriptors
+        .alloc(descriptor);
+    let callable_id = consumer.target.meta.external_callables.alloc(callable);
+    let local = consumer
+        .target
+        .meta
+        .type_descriptors
+        .iter_mut()
+        .next()
+        .unwrap()
+        .1;
     local.parent = Some(TypeDescriptorRef::External(descriptor_id));
     local.vtable = VtableRecord::new(
         &local.identity,
@@ -186,7 +197,7 @@ fn pending_selection_rejects_an_uncommitted_terminal_callable() {
             provider.identity,
             provider.callable,
             AbiStorageSignature { arguments: Vec::new(), result: AbiStorageReturn::Value(
-                AbiStorage::NonZero(AbiValue::new(MANAGED_PTR, AbiNonZeroLayout::new(8, 8).unwrap(), RefScan::References(vec![0])).unwrap())
+                StorageLayout::NonZero(NativeValue::new(MANAGED_PTR, NonZeroLayout::new(8, 8).unwrap(), RefScan::References(vec![0])).unwrap())
             ) },
 
         ),

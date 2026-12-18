@@ -4,13 +4,14 @@ use super::*;
 fn zst_arrays_keep_count_checks_without_payload_access() {
     let mut module = arrays::arrays_module();
     let overflow_message = module
+        .target
         .globals
         .iter()
         .find_map(|(id, global)| matches!(global.init, GlobalInit::CString { .. }).then_some(id))
         .expect("the array callable owns its overflow message");
     let zst = LirType::Aggregate(vec![]);
     let source = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "MutableArray<Empty>",
         scoop_lir::ArrayKind::Mutable,
         zst.clone(),
@@ -19,7 +20,7 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
         RefScan::None,
     );
     let target = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "Array<Empty>",
         scoop_lir::ArrayKind::Immutable,
         zst.clone(),
@@ -43,20 +44,24 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
                 out: value,
                 elements: vec![],
             },
-            Instruction::ArrayAlloc {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Literal {
+                    elements: vec![Value::Temp(value); 3],
+                },
                 out: literal,
-                elements: vec![Value::Temp(value); 3],
                 array_type: source,
                 safepoint: test_safepoint(1),
                 live: Default::default(),
             },
-            Instruction::ArrayAssembly {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Assembly {
+                    overflow_message,
+                    parts: vec![
+                        scoop_lir::ArrayAssemblyPart::CopyArray(Value::Temp(literal)),
+                        scoop_lir::ArrayAssemblyPart::Element(Value::Temp(value)),
+                    ],
+                },
                 out: assembled,
-                overflow_message,
-                parts: vec![
-                    scoop_lir::ArrayAssemblyPart::CopyArray(Value::Temp(literal)),
-                    scoop_lir::ArrayAssemblyPart::Element(Value::Temp(value)),
-                ],
                 array_type: source,
                 safepoint: test_safepoint(2),
                 live: statepoint_live(vec![statepoint_value(
@@ -64,23 +69,29 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
                     &[0],
                 )]),
             },
-            Instruction::ArrayGet {
-                out: loaded,
-                array: Value::Temp(assembled),
-                index: signed64(0),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Get {
+                    out: loaded,
+                    array: Value::Temp(assembled),
+                    index: signed64(0),
+                },
                 array_type: source,
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Temp(assembled),
-                index: signed64(1),
-                value: Value::Temp(loaded),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Temp(assembled),
+                    index: signed64(1),
+                    value: Value::Temp(loaded),
+                },
                 array_type: source,
             },
-            Instruction::ArrayClone {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Clone {
+                    operand: Value::Temp(assembled),
+                    source_type: source,
+                },
                 out: cloned,
-                operand: Value::Temp(assembled),
-                source_type: source,
                 array_type: target,
                 safepoint: test_safepoint(3),
                 live: statepoint_live(vec![statepoint_value(
@@ -97,11 +108,13 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("scoop_main"),
-        safepoints: test_safepoints("scoop_main", &blocks, entry),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body("scoop_main"),
+            signature: plain_scoop_signature(vec![], LirType::Void),
+            safepoints: test_safepoints("scoop_main", &blocks, entry),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![], LirType::Void),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,

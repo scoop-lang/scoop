@@ -20,7 +20,7 @@ impl FileInputs {
         configuration: &ProjectConfiguration,
         include_tests: bool,
     ) -> Result<SourceConeInput, LoadError> {
-        let target = configuration.target.target().id();
+        let target = configuration.target.id();
         let selected = if include_tests {
             scoop_manifest::select_manifest_sources_for_tests(&manifest, target)
         } else {
@@ -50,6 +50,7 @@ impl FileInputs {
             })
             .collect::<Result<_, _>>()?;
         Ok(SourceConeInput {
+            source_target: configuration.target.source_target(),
             manifest,
             sources,
             test_dependencies,
@@ -80,7 +81,7 @@ impl FileInputs {
             identity,
             &member.sources,
             include_tests.then_some(&member.test_sources),
-            configuration.target.target().id(),
+            configuration.target.id(),
         )
         .map_err(|error| LoadError::new(error.code(), root.join("Cone.toml"), error))?;
         self.selected_sources(host, overlays, &root, identity, selected)

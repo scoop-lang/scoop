@@ -37,15 +37,17 @@ fn windows_members_preserve_seh_stackmaps_tls_and_definition_boundaries() {
         ] {
             for odr in [false, true] {
                 let mut module = exceptions_module();
-                module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
-                module.output = scoop_lir::LirOutput::Library;
+                module.target.meta =
+                    string_metadata_for(scoop_target_data::layout(target).unwrap());
+                module.target.output = scoop_lir::LirOutput::Library;
                 if odr {
-                    module.functions[2].callable_body = odr_callable_body("windowsExceptions");
+                    module.functions[2].execution.callable_body =
+                        odr_callable_body("windowsExceptions");
                     refresh_test_safepoints(&mut module.functions[2]);
                 }
                 let identity = static_storage_identity("windowsTls");
                 let tls = identity.symbol().to_string();
-                module.globals.alloc(Global {
+                module.target.globals.alloc(Global {
                     address_kind: PointerKind::Raw,
                     scan: RefScan::None,
                     init: GlobalInit::RawStorage {
@@ -78,7 +80,7 @@ fn windows_members_preserve_seh_stackmaps_tls_and_definition_boundaries() {
                 for member in &emitted.members {
                     let bytes = member.bytes.clone();
                     let envelope = scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
-                        input.module().meta.target_profile,
+                        input.module().target.meta.target_profile,
                         &bytes,
                     )
                     .unwrap();

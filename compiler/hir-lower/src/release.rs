@@ -25,6 +25,14 @@ impl Lowerer {
                     _ => None,
                 });
             let Some(block) = blocks.next() else { continue };
+            if self.source_target.platform == scoop_identity::SourcePlatform::WasmGc {
+                self.error(
+                    scoop_source::DiagnosticCode::E1109,
+                    block.span,
+                    "wasm32 GC does not support `release` blocks".into(),
+                );
+                continue;
+            }
             for duplicate in blocks {
                 self.error(
                     scoop_source::DiagnosticCode::E1110,

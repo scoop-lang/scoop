@@ -112,11 +112,7 @@ impl SelectedMembers {
         initializations.connect(closure, &mut companions, &mut pending)?;
         pending
             .extend(native_references.filter_map(|symbol| owners.get(symbol.as_bytes()).copied()));
-        let mut reached = BTreeSet::new();
-        while let Some(member) = pending.pop() {
-            if !reached.insert(member) {
-                continue;
-            }
+        let reached = scoop_lir::link_selection::reachable(pending, |member, pending| {
             if let Some(registrations) = companions.get(&member) {
                 pending.extend(registrations);
             }
@@ -127,8 +123,9 @@ impl SelectedMembers {
                         .filter_map(|symbol| owners.get(symbol).copied()),
                 );
             }
-        }
-        self.members.retain(|member| reached.contains(member));
+            Ok::<(), LinkError>(())
+        })?;
+        self.members.retain(|member| reached.contains_key(member));
         for (artifact, symbols) in closure.artifacts() {
             let cone = artifact.identity();
             let definitions = self.definitions.get_mut(&cone).expect("selected Cone");

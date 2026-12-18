@@ -29,6 +29,7 @@ members = [
     "compiler/lir",
     "compiler/lir-lower",
     "compiler/codegen",
+    "compiler/codegen-wasm",
     "compiler/codegen/abi-plan",
     "compiler/target-data",
     "compiler/slib",
@@ -45,6 +46,8 @@ edition = "2024"
 rust-version = "1.88"
 
 [workspace.dependencies]
+wasm-encoder = { version = "0.264.0", default-features = false, features = ["std"] }
+wasmparser = { version = "0.264.0", default-features = false, features = ["std", "validate", "features", "prefer-btree-collections"] }
 base64 = "0.23.1"
 rustc_apfloat = "=0.2.3"
 # External LLVM 22.1; independent of the Rust toolchain LLVM version.
@@ -53,6 +56,7 @@ llvm-sys = "221"
 clap = { version = "4", features = ["derive"] }
 annotate-snippets = "=0.12.16"
 insta = { version = "1" }
+petgraph = { version = "0.8.3", default-features = false, features = ["std"] }
 la-arena = { version = "0.3" }
 imbl = "7.0.2"
 mimalloc = "0.1.52"
@@ -112,4 +116,5 @@ scoop-lir-lower = { path = "compiler/lir-lower" }
 scoop-abi-plan = { path = "compiler/codegen/abi-plan" }
 scoop-target-data = { path = "compiler/target-data" }
 scoop-codegen = { path = "compiler/codegen" }
+scoop-codegen-wasm = { path = "compiler/codegen-wasm" }
 scoop-slib = { path = "compiler/slib" }

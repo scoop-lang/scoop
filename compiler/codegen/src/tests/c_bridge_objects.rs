@@ -116,7 +116,7 @@ fn bridge_module(count: u8) -> Module {
 
 fn bridge_module_for_target(count: u8, target: scoop_lir::LirTargetProfile) -> Module {
     let mut module = values_module();
-    module.meta = string_metadata_for(target);
+    module.target.meta = string_metadata_for(target);
     for seed in 1..=count {
         let contract = native_function_contract_for_target(
             seed,
@@ -125,23 +125,26 @@ fn bridge_module_for_target(count: u8, target: scoop_lir::LirTargetProfile) -> M
         );
         let entry = outbound_bridge_for_contract(&contract);
         install_test_native_contract(&mut module, contract);
-        module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-            call_mode: scoop_identity::CAbiCallMode::NativeSafe,
-            identity: scoop_lir::ExternFunctionIdentity {
-                source_name: format!("bridge{seed}"),
-                native_symbol: format!("test_bridge_{seed}"),
-                library: "fixture".to_owned(),
-                calling_convention: scoop_lir::CallingConvention::Cdecl,
-            },
-            call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
-                entry: Box::new(entry),
-                result: scoop_identity::CResultAdaptation::Direct,
-            },
-            signature: scoop_lir::CFunctionType {
-                params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_32)],
-                return_type: scoop_lir::CReturnType::Void,
-            },
-        });
+        module
+            .target
+            .extern_functions
+            .alloc_c(scoop_lir::CExternFunction {
+                call_mode: scoop_identity::CAbiCallMode::NativeSafe,
+                identity: scoop_lir::ExternFunctionIdentity {
+                    source_name: format!("bridge{seed}"),
+                    native_symbol: format!("test_bridge_{seed}"),
+                    library: "fixture".to_owned(),
+                    calling_convention: scoop_lir::CallingConvention::Cdecl,
+                },
+                call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
+                    entry: Box::new(entry),
+                    result: scoop_identity::CResultAdaptation::Direct,
+                },
+                signature: scoop_lir::CFunctionType {
+                    params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_32)],
+                    return_type: scoop_lir::CReturnType::Void,
+                },
+            });
     }
     module
 }

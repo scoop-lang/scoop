@@ -20,6 +20,8 @@ mod error;
 pub use error::*;
 
 mod closure_support;
+mod control_flow;
+mod frame_places;
 mod identity_roots;
 use identity_roots::IdentityRoots;
 
@@ -47,6 +49,7 @@ pub use layout_exports::{
 
 mod external_callables;
 use external_callables::lower_external_callables;
+pub mod dependencies;
 mod dependency_types;
 
 mod strong_production_v2;
@@ -57,6 +60,7 @@ pub use strong_production_v2::{
 mod debug;
 mod lower_profile;
 mod lowering;
+pub mod wasm;
 pub use lowering::{PreparedLir, prepare};
 #[cfg(test)]
 mod test_pipeline;
@@ -65,14 +69,19 @@ use test_pipeline::lower;
 
 mod abi;
 mod callbacks;
+mod dispatch;
 mod externs;
 mod globals;
 mod initialization;
 mod metadata;
 mod native_abi;
 mod production;
+mod relations;
+mod representation;
+use representation::{lir_type, value_shape};
 mod runtime;
 mod safepoints;
+mod storage;
 mod target;
 
 use callbacks::*;
@@ -87,7 +96,6 @@ pub use production::lower_entry_production_source;
 use production::{lower_initialization_startup_gateway, lower_root_artifacts};
 
 mod function;
-use function::lower_function;
 
 #[cfg(test)]
 mod tests;

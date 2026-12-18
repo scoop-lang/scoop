@@ -89,7 +89,7 @@ fn lower_variant_primitives(
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
     lower(builder.finish(main))
@@ -154,7 +154,7 @@ fn typed_variant_primitives_lower_through_tagged_layout() {
     assert_eq!(field.index(), 0);
     assert_eq!(module.functions[0].temps[*out].ty, lir::LirType::I32);
     assert!(matches!(
-        module.enums[variant.definition()].repr,
+        module.target.enums[variant.definition()].repr,
         lir::EnumRepr::Tagged { .. }
     ));
 
@@ -252,7 +252,7 @@ fn typed_variant_primitives_lower_through_niche_layout() {
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
     let module = lower(builder.finish(main));
@@ -274,7 +274,7 @@ fn typed_variant_primitives_lower_through_niche_layout() {
     assert_eq!(field.variant(), *variant);
     assert_eq!(module.functions[0].temps[*out].ty, lir::MANAGED_PTR);
     assert!(matches!(
-        module.enums[variant.definition()].repr,
+        module.target.enums[variant.definition()].repr,
         lir::EnumRepr::Niche {
             kind: lir::NullNicheKind::Managed,
             payload_variant: 0,

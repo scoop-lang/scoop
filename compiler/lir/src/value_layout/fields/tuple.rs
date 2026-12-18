@@ -105,7 +105,7 @@ impl TupleStorageLayoutV1 {
         let storage = if whole.size() == 0 {
             ValueStorageLayoutV1::zero_sized(whole.alignment().get())
         } else {
-            ValueStorageLayoutV1::inline(whole.size(), whole.alignment().get(), scan)
+            ValueStorageLayoutV1::inline(target, whole.size(), whole.alignment().get(), scan)
         }
         .map_err(StorageReplayError::Shape)?;
         Ok(Self {
@@ -127,13 +127,13 @@ impl TupleStorageLayoutV1 {
 }
 
 fn cursor(target: LirTargetProfile) -> Result<StorageLayoutCursorV1, StorageReplayError> {
-    StorageLayoutCursorV1::new(target, StoragePlacementPolicyV1::Ordinary)
+    StorageLayoutCursorV1::new(target.data_layout(), StoragePlacementPolicyV1::Ordinary)
         .map_err(StorageReplayError::Shape)
 }
 
 fn geometry(value: &ValueLayoutConstituentV1) -> Result<StorageGeometryV1, StorageReplayError> {
     StorageGeometryV1::new(
-        value.target(),
+        value.target().data_layout(),
         value.storage().byte_size(),
         value.storage().alignment().get(),
     )

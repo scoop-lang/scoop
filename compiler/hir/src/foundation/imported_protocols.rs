@@ -15,9 +15,9 @@ use scoop_identity::{
 use super::{ImportedHirFoundation, ImportedHirId, ImportedHirNominal};
 use crate::{
     COROUTINE_PROTOCOL_COUNT, CoreCompilerProtocolSurfaceV1, CoreProtocolCallableDefinitionV1,
-    CoreProtocolCallableV1, EXCEPTION_PROTOCOL_COUNT, FFI_PROTOCOL_COUNT,
-    FOREIGN_CALLBACK_PROTOCOL_COUNT, FUNDAMENTAL_TYPE_COUNT, ITERATION_PROTOCOL_COUNT, IntegerKind,
-    OPTION_PROTOCOL_COUNT, SOURCE_LOCATION_PROTOCOL_COUNT,
+    CoreProtocolCallableV1, EXCEPTION_PROTOCOL_COUNT, FFI_PROTOCOL_COUNT, FUNDAMENTAL_TYPE_COUNT,
+    ITERATION_PROTOCOL_COUNT, IntegerKind, NATIVE_PROTOCOL_COUNT, OPTION_PROTOCOL_COUNT,
+    SOURCE_LOCATION_PROTOCOL_COUNT,
 };
 
 /// Imported callable declaration identity. The four source/generated domains
@@ -145,8 +145,6 @@ pub struct ImportedCoreFfiProtocol {
     ptr: ImportedHirNominal<PersistentGenericTypeId>,
     fun_ptr: ImportedHirNominal<PersistentGenericTypeId>,
     gc_leaf_fun_ptr: ImportedHirNominal<PersistentGenericTypeId>,
-    pinned_ptr: ImportedHirNominal<PersistentGenericTypeId>,
-    gc_handle: ImportedHirNominal<PersistentGenericTypeId>,
     ptr_to_ulong: ImportedCoreProtocolCallable,
     ptr_cast: ImportedCoreProtocolCallable,
     ptr_load: ImportedCoreProtocolCallable,
@@ -158,16 +156,18 @@ pub struct ImportedCoreFfiProtocol {
     address_of: ImportedCoreProtocolCallable,
     size_of: ImportedCoreProtocolCallable,
     align_of: ImportedCoreProtocolCallable,
-    gc_pin_raw: ImportedCoreProtocolCallable,
-    gc_unpin_raw: ImportedCoreProtocolCallable,
-    gc_get_handle_raw: ImportedCoreProtocolCallable,
-    gc_release_handle_raw: ImportedCoreProtocolCallable,
     gc_leaf_fun_ptr_as_fun_ptr: ImportedCoreProtocolCallable,
     fun_ptr_as_gc_leaf: ImportedCoreProtocolCallable,
 }
 
 #[derive(Clone, Debug)]
-pub struct ImportedCoreForeignCallbackProtocol {
+pub struct ImportedCoreNativeProtocol {
+    pinned_ptr: ImportedHirNominal<PersistentGenericTypeId>,
+    gc_handle: ImportedHirNominal<PersistentGenericTypeId>,
+    gc_pin_raw: ImportedCoreProtocolCallable,
+    gc_unpin_raw: ImportedCoreProtocolCallable,
+    gc_get_handle_raw: ImportedCoreProtocolCallable,
+    gc_release_handle_raw: ImportedCoreProtocolCallable,
     callback: ImportedHirNominal<PersistentGenericTypeId>,
     mode: ImportedHirNominal<PersistentTypeId>,
     reusable: ImportedHirId<PersistentEnumVariantId>,
@@ -202,7 +202,7 @@ pub struct ImportedCoreProtocols {
     exception_protocol: ImportedCoreExceptionProtocol,
     coroutine_protocol: ImportedCoreCoroutineProtocol,
     ffi_protocol: ImportedCoreFfiProtocol,
-    foreign_callback_protocol: ImportedCoreForeignCallbackProtocol,
+    native_protocol: Option<ImportedCoreNativeProtocol>,
     source_location_protocol: ImportedCoreSourceLocationProtocol,
     program_arguments: ImportedCoreProtocolCallable,
     type_reference: ImportedCoreProtocolCallable,
@@ -243,10 +243,10 @@ impl ImportedCoreProtocols {
                 protocols.coroutine_protocol(),
             )?,
             ffi_protocol: ImportedCoreFfiProtocol::import(foundation, protocols.ffi_protocol())?,
-            foreign_callback_protocol: ImportedCoreForeignCallbackProtocol::import(
-                foundation,
-                protocols.foreign_callback_protocol(),
-            )?,
+            native_protocol: protocols
+                .native_protocol()
+                .map(|p| ImportedCoreNativeProtocol::import(foundation, p))
+                .transpose()?,
             source_location_protocol: ImportedCoreSourceLocationProtocol::import(
                 foundation,
                 protocols.source_location_protocol(),
@@ -280,8 +280,8 @@ impl ImportedCoreProtocols {
         &self.ffi_protocol
     }
 
-    pub const fn foreign_callbacks(&self) -> &ImportedCoreForeignCallbackProtocol {
-        &self.foreign_callback_protocol
+    pub const fn native(&self) -> Option<&ImportedCoreNativeProtocol> {
+        self.native_protocol.as_ref()
     }
 
     pub const fn source_location(&self) -> &ImportedCoreSourceLocationProtocol {
@@ -295,7 +295,7 @@ impl ImportedCoreProtocols {
             + EXCEPTION_PROTOCOL_COUNT
             + COROUTINE_PROTOCOL_COUNT
             + FFI_PROTOCOL_COUNT
-            + FOREIGN_CALLBACK_PROTOCOL_COUNT
+            + NATIVE_PROTOCOL_COUNT
             + SOURCE_LOCATION_PROTOCOL_COUNT
             + 1
     }

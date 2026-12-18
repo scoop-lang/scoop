@@ -116,7 +116,7 @@ struct ReloadedRootLeaf<'ctx> {
 
 impl FnEmitter<'_, '_> {
     fn safepoint_id(&self, site: scoop_lir::SafepointSiteRef) -> scoop_lir::SafepointId {
-        self.function.safepoints[site].runtime_id()
+        self.function.execution.safepoints[site].runtime_id()
     }
 }
 
@@ -197,7 +197,7 @@ enum TypedCallResult<'a> {
     Void,
     ElidedZst {
         out: TempId,
-        value: &'a scoop_lir::AbiZst,
+        value: &'a scoop_lir::ZeroSizedValue,
     },
     Direct {
         out: TempId,
@@ -205,7 +205,7 @@ enum TypedCallResult<'a> {
     },
     Indirect {
         storage: scoop_lir::LocalId,
-        value: &'a scoop_lir::AbiValue,
+        value: &'a scoop_lir::NativeValue,
         convention: scoop_lir::IndirectResultConvention,
     },
 }
@@ -296,7 +296,7 @@ pub(super) fn emit_function<'ctx>(
         .map(|block| block.expect("every LIR block is created"))
         .collect();
 
-    let return_slot = match function.signature.result() {
+    let return_slot = match function.execution.signature.result() {
         scoop_lir::AbiReturn::Indirect(_) => Some(
             llvm_function
                 .get_nth_param(0)
@@ -314,8 +314,8 @@ pub(super) fn emit_function<'ctx>(
         surface,
         runtime_scan_plan,
     );
-    let mut root_scans = Vec::with_capacity(function.call_targets.root_scans.len());
-    for (_, scan) in function.call_targets.root_scans.iter() {
+    let mut root_scans = Vec::with_capacity(function.execution.call_targets.root_scans.len());
+    for (_, scan) in function.execution.call_targets.root_scans.iter() {
         root_scans.push(
             runtime_scans
                 .emit(scan)?
@@ -510,20 +510,20 @@ pub(super) fn emit_function<'ctx>(
                 }
             }
             Terminator::Switch {
+                domain,
                 weights,
                 value,
                 cases,
                 otherwise,
             } => {
                 let ty = function.value_ty(module_ctx.globals_arena, *value);
-                if !matches!(
-                    ty,
-                    LirType::I8
-                        | LirType::I16
-                        | LirType::I32
-                        | LirType::I64
-                        | LirType::MachineScalar(MachineScalarKind::EnumTag)
-                ) {
+                let expected = match domain {
+                    scoop_lir::SwitchDomain::Integer(kind) => kind.scalar_type(),
+                    scoop_lir::SwitchDomain::EnumTag => {
+                        LirType::MachineScalar(MachineScalarKind::EnumTag)
+                    }
+                };
+                if ty != expected {
                     return Err(CodegenError::internal(format!(
                         "switch @{} requires integer bits or an enum tag, got {}",
                         block.name,
@@ -549,7 +549,8 @@ pub(super) fn emit_function<'ctx>(
                 }
             }
             Terminator::Return { value } => {
-                let logical_result_ty = function.signature.result().logical_storage_type();
+                let logical_result_ty =
+                    function.execution.signature.result().logical_storage_type();
                 match (value, logical_result_ty) {
                     (Some(value), Some(expected)) => {
                         let actual = function.value_ty(module_ctx.globals_arena, *value);
@@ -578,7 +579,7 @@ pub(super) fn emit_function<'ctx>(
                     (None, None) => {}
                 }
 
-                match function.signature.result() {
+                match function.execution.signature.result() {
                     scoop_lir::AbiReturn::UnitVoid | scoop_lir::AbiReturn::ElidedZst(_) => {
                         builder.build_return(None).map_err(|e| {
                             CodegenError::backend(format!("ret @{}: {e}", function.symbol()), e)
@@ -625,6 +626,11 @@ pub(super) fn emit_function<'ctx>(
                 builder.build_resume(exception).map_err(|e| {
                     CodegenError::backend(format!("resume @{}: {e}", function.symbol()), e)
                 })?;
+            }
+            Terminator::WasmTry { .. } => {
+                return Err(CodegenError::internal(
+                    "engine-managed exception in native function".into(),
+                ));
             }
             Terminator::Unreachable => {
                 builder.build_unreachable().map_err(|e| {

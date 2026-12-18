@@ -141,7 +141,7 @@ impl CanonicalCAbiBuilder<'_> {
         )?;
         let view = self.structs.c(reference);
         let geometry = lir::StorageGeometryV1::new(
-            self.target_profile,
+            self.target_profile.data_layout(),
             view.definition.size,
             view.definition.align,
         )?;
@@ -164,7 +164,7 @@ impl CanonicalCAbiBuilder<'_> {
         }
         let context = LoweringContext::new(self.target_profile);
         let mut cursor = lir::StorageLayoutCursorV1::new(
-            self.target_profile,
+            self.target_profile.data_layout(),
             lir::StoragePlacementPolicyV1::CLayout(contract),
         )?;
         let fields = source_fields
@@ -177,14 +177,14 @@ impl CanonicalCAbiBuilder<'_> {
                     ));
                 }
                 let storage = self.storage(&source.ty)?;
-                let (size, alignment) = safepoints::lir_size_align(
+                let (size, alignment) = storage::lir_size_align(
                     &context,
                     &physical.ty.storage_type(),
                     self.structs,
                     self.enums,
                 )?;
                 let placement = cursor.push(lir::StorageGeometryV1::new(
-                    self.target_profile,
+                    self.target_profile.data_layout(),
                     size,
                     alignment,
                 )?)?;

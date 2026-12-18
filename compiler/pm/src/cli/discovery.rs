@@ -129,12 +129,10 @@ pub(super) fn search(args: Search) -> PmResult<()> {
     let target = args
         .target
         .as_deref()
-        .map(scoop_toolchain::select_target)
+        .map(scoop_toolchain::select_compilation_target)
         .transpose()
         .map_err(|e| PmError::new(e.code(), e.to_string()))?;
-    let target = target
-        .as_ref()
-        .map(|t| t.target().contract().canonical_triple());
+    let target = target.as_ref().map(|t| t.canonical_triple());
     let (cache, registry) = args.options.cache()?;
     let reader = args.options.reader(&cache, registry);
     let (directory, index) = reader.directory()?;

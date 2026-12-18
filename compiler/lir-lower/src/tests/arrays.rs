@@ -38,12 +38,13 @@ fn generic_array_preserves_application_shape_and_allocation() {
         array_metadata(module, "Array<Int>").identity,
         lir::LayoutIdentity::managed_array(
             exact,
-            module.meta.target_profile,
+            module.target.meta.target_profile,
             lir::MaterializationRoot::prior_stage_odr(group),
         )
         .unwrap()
     );
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter()

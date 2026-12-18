@@ -125,6 +125,7 @@ impl StrongLirShapeSupportPlan {
                         payload: source_shape.exact(),
                     })?;
                     if module
+                        .target
                         .meta
                         .exact_types
                         .iter()
@@ -212,6 +213,7 @@ fn exact_shape(
     let exact = PersistentExactTypeId::from_key(&ExactTypeKey::Nominal(nominal))
         .map_err(StrongLirShapeSupportError::Hash)?;
     let exact_record = module
+        .target
         .meta
         .exact_types
         .iter()
@@ -222,6 +224,7 @@ fn exact_shape(
     }
 
     let layouts = module
+        .target
         .meta
         .layouts
         .iter()
@@ -247,6 +250,7 @@ fn exact_shape(
     }
 
     let descriptors = module
+        .target
         .meta
         .type_descriptors
         .iter()

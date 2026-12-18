@@ -1,5 +1,6 @@
 package test.core.tests.scalars.hash
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private fun throughInterface(value: Hash): Long = value.hash()
@@ -32,7 +33,7 @@ private class ScalarHashTests {
             case 1L -> 18446744073709551615UL
             else -> true
         } }
-        gcCollect()
+        exerciseHeap()
         assertEquals(-5417735806833148549L, hash())
         assertEquals(-5417735806833148549L, throughInterface(values[0L]))
         assertEquals(-5417735806833148549L, throughInterface(values[1L]))
@@ -51,7 +52,7 @@ private class ScalarHashTests {
         val values = Array<ToString>(2L) { index -> index == 0L }
         val yes = values[0L].toString()
         val no = values[1L].toString()
-        gcCollect()
+        exerciseHeap()
         assertEquals("true", yes)
         assertEquals("false", no)
         assertEquals("true", render())

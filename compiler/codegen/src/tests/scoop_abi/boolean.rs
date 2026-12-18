@@ -22,11 +22,13 @@ fn boolean_function(symbol: &str, effect: GcEffect) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(symbol),
-        safepoints: Default::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: Default::default(),
+            callable_body: callable_body(symbol),
+            signature: plain_scoop_signature(vec![LirType::I1], LirType::I1),
+            safepoints: Default::default(),
+        },
         gc_effect: effect,
-        signature: plain_scoop_signature(vec![LirType::I1], LirType::I1),
-        call_targets: Default::default(),
         locals: Arena::new(),
         temps,
         blocks,
@@ -42,7 +44,7 @@ fn boolean_caller(symbol: &str, effect: GcEffect, protocol: TestCallProtocol) ->
     };
     let result = function.temps.alloc(Temp { ty: LirType::I1 });
     let site = direct_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         protocol,
         vec![LirType::I1],
         (LirType::I1, RefScan::None),
@@ -109,11 +111,13 @@ fn boolean_invoke() -> Function {
 
 fn boolean_module() -> Module {
     let mut dispatch = boolean_function("boolean_dispatch", GcEffect::Managed);
-    dispatch.signature = plain_scoop_signature(vec![LirType::I1, METADATA_PTR], LirType::I1);
-    let destination = dispatch_destination(&mut dispatch.call_targets, Value::Param(1), 0);
+    dispatch.execution.signature =
+        plain_scoop_signature(vec![LirType::I1, METADATA_PTR], LirType::I1);
+    let destination =
+        dispatch_destination(&mut dispatch.execution.call_targets, Value::Param(1), 0);
     let result = dispatch.temps.alloc(Temp { ty: LirType::I1 });
     let site = direct_site(
-        &mut dispatch.call_targets,
+        &mut dispatch.execution.call_targets,
         TestCallProtocol::Managed {
             safepoint: 1,
             destination,
@@ -204,7 +208,7 @@ fn scalar_boolean_calls_and_statepoints_keep_zero_extension_on_every_target() {
                 .unwrap();
         let machine = profile.create_target_machine().unwrap();
         let mut module = boolean_module();
-        module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+        module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
         let context = Context::create();
         let llvm = emit_llvm_module(&context, &module, &machine, profile).unwrap();
         llvm.verify().unwrap();

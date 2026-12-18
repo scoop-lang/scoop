@@ -9,6 +9,7 @@ use crate::Lowerer;
 mod callbacks;
 mod classification;
 mod errno;
+mod wasm;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Classification {
@@ -239,6 +240,12 @@ impl Lowerer {
             self.current_file = self.function_files[function_id];
             let function = self.functions[*function_id].clone();
             let extern_ = self.extern_functions[*extern_id].clone();
+            if self.source_target.platform == scoop_identity::SourcePlatform::WasmGc {
+                if let Err(message) = self.wasm_extern(&extern_) {
+                    self.error(scoop_source::DiagnosticCode::E1201, function.span, message);
+                }
+                continue;
+            }
             if extern_.abi.is_c()
                 && self.signatures[function_id].params.iter().any(|parameter| {
                     matches!(parameter.calling, crate::FnParamCalling::Vararg { .. })

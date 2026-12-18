@@ -62,6 +62,7 @@ impl DeclarationAnalysis {
                 }
             };
             self.body_facts.insert(body, facts);
+            self.layout_diagnostics = None;
         }
         Ok(match &self.body_facts[&body] {
             V::Known(body) => match &body.facts {

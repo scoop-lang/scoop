@@ -135,7 +135,7 @@ fn rejects_missing_gateway_wrong_callable_and_invalid_dependencies() {
     ));
 
     let mut wrong_callable = Fixture::eager();
-    wrong_callable.functions[0].callable_body = CallableBodyIdentity::for_function(
+    wrong_callable.functions[0].execution.callable_body = CallableBodyIdentity::for_function(
         scoop_identity::PersistentFunctionId::from_source_declaration(
             &SourceDeclarationKey::function(
                 source_site(),
@@ -155,7 +155,10 @@ fn rejects_missing_gateway_wrong_callable_and_invalid_dependencies() {
 
     let mut duplicate_callable = Fixture::eager();
     duplicate_callable.functions.push(function(
-        duplicate_callable.functions[0].callable_body.clone(),
+        duplicate_callable.functions[0]
+            .execution
+            .callable_body
+            .clone(),
     ));
     assert!(matches!(
         duplicate_callable.build(),
@@ -376,15 +379,17 @@ fn function(callable_body: CallableBodyIdentity) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body,
+        execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body,
+            signature: ScoopAbiSignature::new(
+                Vec::new(),
+                AbiReturn::UnitVoid,
+                CallingConvention::Cdecl,
+            ),
+            safepoints: SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: ScoopAbiSignature::new(
-            Vec::new(),
-            AbiReturn::UnitVoid,
-            CallingConvention::Cdecl,
-        ),
-        call_targets: CallTargets::default(),
-        safepoints: SafepointIdentities::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
@@ -423,6 +428,9 @@ fn storage_global(
             )
             .unwrap()
             .into(),
+            geometry: crate::target_fixtures::DARWIN_AARCH64
+                .native_geometry(&ty, &Default::default(), &Default::default())
+                .unwrap(),
             ty,
             initial_state: LirStaticInitialState::ZeroedForRuntimeUnit,
         },

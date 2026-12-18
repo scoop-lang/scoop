@@ -5,14 +5,12 @@ mod documentation;
 mod errors;
 pub use documentation::DocumentationProductionError;
 mod layout;
-mod layout_references;
 mod layout_selection;
 pub(super) mod native;
 mod profiling;
 mod protocols;
 pub use errors::{CurrentConeProductionError, CurrentConeProductionFailure};
 pub use layout::LayoutProductionError;
-pub(super) use layout_references::collect_mir_references;
 pub(super) use layout_selection::select_lir_dependencies;
 use std::ops::ControlFlow;
 
@@ -58,14 +56,11 @@ impl ParsedSingleConeBuildRequest<'_> {
         };
         let cone = cone
             .and_then(|cone| {
-                let target = self.request.target_selection().target();
-                let target_os = scoop_target_data::definition(target.id())
-                    .filter(|definition| definition.selection.target() == target)
-                    .expect("validated compiler target")
-                    .os;
-                if cone.kind() != scoop_slib::ConeKind::Executable
-                    || target_os != scoop_target_data::TargetOs::Windows
-                {
+                let windows = scoop_target_data::definition(self.request.target_selection().id())
+                    .is_some_and(|definition| {
+                        definition.os == scoop_target_data::TargetOs::Windows
+                    });
+                if cone.kind() != scoop_slib::ConeKind::Executable || !windows {
                     return Ok(cone);
                 }
                 let subsystem = match (self.request.purpose(), self.request.current()) {
@@ -325,6 +320,7 @@ impl ParsedSingleConeBuildRequest<'_> {
                     )
                 }),
             ));
+        let source_target = self.request.target_selection().source_target();
         if self.request.purpose() == CompilationPurpose::Test {
             let ValidatedCurrentConeInput::Manifest { manifest } = self.request.current() else {
                 unreachable!("test request normalization requires a manifest")
@@ -342,6 +338,7 @@ impl ParsedSingleConeBuildRequest<'_> {
                 .collect();
             return current_hir::CurrentConeHir::lower_tests(
                 &self.sources,
+                source_target,
                 protocols.hir_input(),
                 world,
                 source_names,
@@ -354,6 +351,7 @@ impl ParsedSingleConeBuildRequest<'_> {
         current_hir::CurrentConeHir::lower_with_documentation(
             requested,
             &self.sources,
+            source_target,
             protocols.hir_input(),
             world,
             source_names,

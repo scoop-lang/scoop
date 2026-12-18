@@ -1,5 +1,6 @@
 package test.core.tests.structured.tasks
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 @Test
@@ -14,10 +15,10 @@ private class StructuredChildrenTest {
                 coroutineScope<Int> {
                     val scope = this
                     state.scope = Some(scope)
-                    gcCollect()
+                    exerciseHeap()
                     val first = scope.launch suspend { state.count += 1 }
                     assertTrue(first.isCompleted)
-                    gcCollect()
+                    exerciseHeap()
                     state.child = Some(scope.launch suspend { state.count += gate.wait() })
                     42
                 }
@@ -28,7 +29,7 @@ private class StructuredChildrenTest {
         assertFalse(completion.done)
         assertFalse(state.scope!!.job.isCompleted)
         assertFalse(state.child!!.isCompleted)
-        gcCollect()
+        exerciseHeap()
         gate.open(7)
         assertEquals(8, state.count)
         assertTrue(state.child!!.isCompleted)

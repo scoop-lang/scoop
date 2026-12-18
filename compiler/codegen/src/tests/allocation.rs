@@ -17,6 +17,7 @@ fn allocation_ir(
     let function = &mut module.functions[1];
     function.blocks[function.entry].instructions.truncate(3);
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter_mut()
@@ -24,7 +25,7 @@ fn allocation_ir(
         .unwrap()
         .1;
     descriptor.instance_shape = TypeInstanceShapeV1::fixed_object(
-        module.meta.target_profile,
+        module.target.meta.target_profile,
         size,
         8,
         RefScan::References(vec![24]),
@@ -203,7 +204,7 @@ fn statically_large_allocations_do_not_cache_a_tlab_context() {
 fn allocation_context_reuse_does_not_load_tls_on_the_no_allocation_path() {
     let mut module = heap_module();
     let function = &mut module.functions[1];
-    function.signature = plain_scoop_signature(vec![LirType::I1], LirType::Void);
+    function.execution.signature = plain_scoop_signature(vec![LirType::I1], LirType::Void);
     let skip = function.blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
         name: "skip_allocation".into(),

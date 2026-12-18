@@ -1,5 +1,6 @@
 package test.core.tests.consumer.type_query_basic
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 fun check(condition: Boolean, location: SourceLocation = currentSourceLocation()) {
     assertTrue(condition, location = location)
@@ -57,7 +58,7 @@ private fun exerciseConsumer() {
     var recursive = reference
     for (_ in 0L until 10L) {
         recursive = asStruct(recursive).fields[1L].type.arguments[0L].arguments[0L]
-        gcCollect()
+        exerciseHeap()
         check(recursive == reference)
     }
     val optional = asStruct(typeInfo<Optional<Option<Long>>>().type)

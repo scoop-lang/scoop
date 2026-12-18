@@ -147,6 +147,7 @@ pub(super) fn push_immortal_object(
     registration: StrongImmortalObjectRegistrationPlanV1,
 ) {
     let (identity, value) = module
+        .target
         .globals
         .iter()
         .find_map(|(_, global)| match &global.init {

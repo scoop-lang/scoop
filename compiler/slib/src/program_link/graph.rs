@@ -6,14 +6,17 @@ use crate::{ConeKind, DependencyRecord, ValidatedGraphArtifact};
 use scoop_identity::ConeCoordinate;
 use std::collections::BTreeMap;
 
-pub(super) fn read<'a>(
+pub(super) fn read<'a, T: Copy + Eq + Into<lir::CompilationTarget>>(
     root: &'a crate::ArtifactFile,
     dependencies: &[&'a crate::ArtifactFile],
-    target: lir::ValidatedLirTargetSelection,
-) -> Result<ValidatedCrossConeClosureGraph<ValidatedGraphArtifact<'a>>, ProgramLinkReadError> {
+    target: T,
+    select: impl Fn(
+        crate::DecodedSlibEnvelope<'a, lir::CompilationTarget>,
+    ) -> Result<crate::DecodedSlibEnvelope<'a, T>, crate::SlibReadError>,
+) -> Result<ValidatedCrossConeClosureGraph<ValidatedGraphArtifact<'a, T>>, ProgramLinkReadError> {
     let decode = |input: &'a crate::ArtifactFile| {
-        crate::ArtifactInput::File(input)
-            .open(target)
+        crate::DecodedSlibEnvelope::from_artifact(input)
+            .and_then(&select)
             .map_err(|cause| error(crate::SlibDiagnostic::code(&cause), cause))?
             .validate_graph()
             .map_err(|cause| error(crate::SlibDiagnostic::code(&cause), cause))
@@ -106,7 +109,10 @@ pub(super) fn read<'a>(
     .map_err(|source| super::error::graph(source, root_identity))
 }
 
-impl CrossConeClosureArtifact for ValidatedGraphArtifact<'_> {
+impl<T: Copy + Eq + Into<lir::CompilationTarget>> CrossConeClosureArtifact
+    for ValidatedGraphArtifact<'_, T>
+{
+    type Target = T;
     fn coordinate(&self) -> &ConeCoordinate {
         self.coordinate()
     }
@@ -116,7 +122,7 @@ impl CrossConeClosureArtifact for ValidatedGraphArtifact<'_> {
     fn kind(&self) -> ConeKind {
         self.kind()
     }
-    fn target_selection(&self) -> lir::ValidatedLirTargetSelection {
+    fn target_selection(&self) -> T {
         self.target_selection()
     }
     fn direct_dependencies(&self) -> &[DependencyRecord] {

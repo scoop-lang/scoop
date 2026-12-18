@@ -47,16 +47,16 @@ impl SignatureBuilder<'_> {
             }
             lir::LirType::Aggregate(fields) => {
                 let mut cursor = lir::StorageLayoutCursorV1::new(
-                    self.context.target_profile(),
+                    self.context.target_profile().data_layout(),
                     lir::StoragePlacementPolicyV1::Ordinary,
                 )?;
                 fields
                     .iter()
                     .map(|ty| {
                         let (size, alignment) =
-                            safepoints::lir_size_align(self.context, ty, self.structs, self.enums)?;
+                            storage::lir_size_align(self.context, ty, self.structs, self.enums)?;
                         let placement = cursor.push(lir::StorageGeometryV1::new(
-                            self.context.target_profile(),
+                            self.context.target_profile().data_layout(),
                             size,
                             alignment,
                         )?)?;
@@ -80,7 +80,7 @@ impl SignatureBuilder<'_> {
                 Ok(lir::AbiAggregateField {
                     offset,
                     access_alignment,
-                    value: self.value(ty)?,
+                    value: self.value(lir::ValueShape::Physical(ty))?,
                 })
             })
             .collect()

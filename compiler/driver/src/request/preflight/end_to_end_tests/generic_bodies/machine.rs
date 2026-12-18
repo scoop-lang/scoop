@@ -161,6 +161,7 @@ fn actual_generic_library_emits_shared_odr_objects() {
         let roots = mir.strong.materialization();
         let external: BTreeSet<_> = lir
             .module()
+            .target
             .meta
             .external_type_descriptors
             .iter()
@@ -180,6 +181,7 @@ fn actual_generic_library_emits_shared_odr_objects() {
             .collect();
         let local_types: BTreeSet<_> = lir
             .module()
+            .target
             .meta
             .exact_types
             .iter()
@@ -196,8 +198,9 @@ fn actual_generic_library_emits_shared_odr_objects() {
                 .unwrap()
                 .identity_record()
                 .id();
-            let actual =
-                lir.module().structs[scoop_lir::StructDefId::from_raw(id.into_raw())].exact_type;
+            let actual = lir.module().target.structs
+                [scoop_lir::StructDefId::from_raw(id.into_raw())]
+            .exact_type;
             assert_eq!(actual, expected);
         }
         for (id, definition) in mir.strong.module().enums.iter() {
@@ -216,7 +219,7 @@ fn actual_generic_library_emits_shared_odr_objects() {
                         .id()
                 };
             let actual =
-                lir.module().enums[scoop_lir::EnumDefId::from_raw(id.into_raw())].exact_type;
+                lir.module().target.enums[scoop_lir::EnumDefId::from_raw(id.into_raw())].exact_type;
             assert_eq!(actual, expected);
         }
         let bytes = encode(lir.foundation()).unwrap();
@@ -265,7 +268,7 @@ fn actual_generic_library_emits_shared_odr_objects() {
         let mut expected_members = lir
             .module()
             .callable_bodies()
-            .map(|function| function.callable_body.id())
+            .map(|function| function.execution.callable_body.id())
             .collect::<Vec<_>>();
         actual_bodies.sort_unstable();
         expected_members.sort_unstable();
@@ -385,7 +388,7 @@ fn actual_generic_library_emits_shared_odr_objects() {
         let mut bodies = BTreeMap::<PersistentCallableBodyId, Vec<Vec<u8>>>::new();
         let mut support_bodies = BTreeMap::new();
         for function in &lir.module().functions {
-            let body = &function.callable_body;
+            let body = &function.execution.callable_body;
             let key = body.definition_plan_key(lir.module().cone);
             let plan = plans.iter().find(|plan| *plan.key() == key).unwrap();
             let ObjectDefinitionPlanOwner::Odr { member } = key.owner() else {
@@ -445,7 +448,7 @@ fn actual_generic_library_emits_shared_odr_objects() {
             for atom in atoms.iter().filter(|atom| atom.key().plan() == plan.id()) {
                 records.push(encode(atom).unwrap());
             }
-            for site in function.safepoints.iter() {
+            for site in function.execution.safepoints.iter() {
                 records.push(encode(site.site_record()).unwrap());
                 records
                     .push(encode(&scoop_lir::SafepointMappingRecord::from_identity(site)).unwrap());

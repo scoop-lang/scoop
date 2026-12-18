@@ -22,7 +22,7 @@ pub(super) fn emit<'ctx>(
             emission.llvm,
             table.physical_slots(),
             &emission.module.functions,
-            &emission.module.meta.external_callables,
+            &emission.module.target.meta.external_callables,
         )?;
         let pointer = emit_dispatch_definition_v1(
             emission.context,
@@ -62,6 +62,7 @@ pub(super) fn emit<'ctx>(
             emission.llvm,
             emission.surface,
             table,
+            emission.module.target.meta.target_profile,
             shapes,
         )?
         .runtime_pointer()

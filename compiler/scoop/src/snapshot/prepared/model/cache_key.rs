@@ -79,15 +79,9 @@ impl PreparedBuildGraph {
             compare_coordinates(left.cone().coordinate(), right.cone().coordinate())
         });
 
-        let lir_target = self
+        let (lir_target, backend) = self
             .target_selection
-            .target()
-            .fingerprint()
-            .map_err(CompileCacheKeyError::Hash)?;
-        let backend = self
-            .target_selection
-            .backend()
-            .fingerprint()
+            .fingerprints()
             .map_err(CompileCacheKeyError::Hash)?;
         let profile = match self.nodes.get(&identity) {
             Some(PreparedGraphNode::ManifestSource(node)) => {
@@ -137,12 +131,8 @@ impl PreparedBuildGraph {
         ),
         CompileCacheKeyError,
     > {
-        let target = self.target_selection.target();
-        let windows = scoop_target_data::definition(target.id())
-            .filter(|definition| definition.selection.target() == target)
-            .expect("validated build target")
-            .os
-            == scoop_target_data::TargetOs::Windows;
+        let windows = scoop_target_data::definition(self.target_selection.id())
+            .is_some_and(|d| d.os == scoop_target_data::TargetOs::Windows);
         match self.nodes.get(&identity) {
             Some(PreparedGraphNode::ManifestSource(node)) => {
                 let subsystem = (windows
@@ -233,7 +223,7 @@ fn manifest_cache_inputs(
                 .map(crate::cache::TestCompileConfiguration::new),
             dependencies,
             sources: snapshot.manifest_semantic.sources().clone(),
-            native: Box::new(snapshot.native_configuration),
+            native: snapshot.native_configuration.map(Box::new),
         },
         source_inputs(snapshot.sources()),
     ))

@@ -19,7 +19,7 @@ pub(super) fn emit<'ctx>(
     // Ordinary globals are disjoint from descriptor identities.
     let mut globals = BTreeMap::new();
     for &id in &references.globals {
-        let global = &module.globals[id];
+        let global = &module.target.globals[id];
         match &global.init {
             GlobalInit::ImportedImmortal { definition } => {
                 let llvm_global = llvm.add_global(
@@ -41,8 +41,8 @@ pub(super) fn emit<'ctx>(
                 };
                 let logical_ty = basic_ty(
                     context,
-                    &module.structs,
-                    &module.enums,
+                    &module.target.structs,
+                    &module.target.enums,
                     managed_address_space,
                     ty,
                 )?;
@@ -118,7 +118,7 @@ pub(super) fn emit<'ctx>(
         llvm,
         surface,
         references.globals.iter().filter_map(|id| {
-            let global = &module.globals[*id];
+            let global = &module.target.globals[*id];
             let GlobalInit::CString { identity, .. } = &global.init else {
                 return None;
             };

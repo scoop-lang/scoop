@@ -82,10 +82,10 @@ fn roundtrip_module(ty: LirType, size: u64, offsets: &[u64]) -> Module {
     let storage = if size == 0 {
         scoop_lir::ValueStorageLayoutV1::zero_sized(1)
     } else {
-        scoop_lir::ValueStorageLayoutV1::inline(size, 8, scan)
+        scoop_lir::ValueStorageLayoutV1::inline(module.target.meta.target_profile, size, 8, scan)
     }
     .unwrap();
-    let descriptor = descriptor(&mut module.meta, "BoxRoundtrip", ty.clone(), storage);
+    let descriptor = descriptor(&mut module.target.meta, "BoxRoundtrip", ty.clone(), storage);
     let mut locals = Arena::new();
     let mut temps = Arena::new();
     let object = temps.alloc(Temp { ty: MANAGED_PTR });
@@ -155,17 +155,19 @@ fn roundtrip_module(ty: LirType, size: u64, offsets: &[u64]) -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("boxRoundtrip"),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body("boxRoundtrip"),
+            signature: plain_scoop_signature(vec![ty.clone()], ty),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![ty.clone()], ty),
-        call_targets: CallTargets::default(),
-        safepoints: scoop_lir::SafepointIdentities::default(),
         locals,
         temps,
         blocks,
         entry,
     }];
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     refresh_module_safepoints(&mut module);
     module
 }
@@ -275,6 +277,7 @@ fn gc_free_payload_uses_the_descriptor_without_a_root_frame() {
 fn descriptor_cannot_be_rebound_to_a_different_exact_payload_with_the_same_shape() {
     let module = roundtrip_module(LirType::I64, 8, &[]);
     let descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -282,7 +285,7 @@ fn descriptor_cannot_be_rebound_to_a_different_exact_payload_with_the_same_shape
         .unwrap()
         .0;
     let result = scoop_lir::BoxedValueDescriptor::from_local(
-        &module.meta.type_descriptors,
+        &module.target.meta.type_descriptors,
         descriptor,
         test_exact_type("AnotherLong"),
         LirType::I64,

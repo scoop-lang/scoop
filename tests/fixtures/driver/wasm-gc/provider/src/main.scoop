@@ -1,0 +1,41 @@
+package demo.data
+
+public struct Sample(val label: String, val amount: Long)
+
+public enum Status : Int8 { Missing = -1 }
+
+public interface Source {
+    public fun combine(status: Status, mask: UInt8): Int
+    public fun get(): Sample
+    public fun raise(error: Throwable): Unit
+}
+
+public open class Parent public constructor()
+
+public class Rows public constructor(private val items: MutableArray<Sample>) : Parent(), Source {
+    public override fun combine(status: Status, mask: UInt8): Int {
+        val signed: Int8 = status
+        return signed.toInt() + mask.toInt()
+    }
+    public override fun get(): Sample = items[0L]
+    public override fun raise(error: Throwable) { throw error }
+}
+
+public class Other public constructor(private val items: MutableArray<Sample>) : Parent()
+
+public fun source(label: String): Source = Rows(MutableArray<Sample>(1L) { _ -> Sample(label, 42L) })
+
+public fun <T> through(value: T, transform: (T) -> Long): Long = transform(value)
+
+public fun <T : value> width(): ULong = sizeOf<T>()
+public fun <T : value> alignment(n: ULong = alignOf<T>()): ULong = n
+
+public fun mapper(value: Rows): Any {
+    val transform: (Parent) -> Rows = { _: Parent -> value }
+    return transform
+}
+
+public fun applyMapper(value: Rows): Any {
+    val apply: ((Rows) -> Source) -> Source = { transform -> transform(value) }
+    return apply
+}

@@ -21,13 +21,14 @@ fn byte_array_registration_uses_actual_array_type_and_aligned_extent() {
     let mut module = crate::test_support::module(Vec::new());
     let exact = exact_type("ByteArray");
     let descriptor = module
+        .target
         .meta
         .external_type_descriptors
         .alloc(crate::ExternalTypeDescriptor::new(ConeIdentity::CORE, exact).unwrap());
-    let array = module.meta.arrays.alloc(crate::ArrayType {
+    let array = module.target.meta.arrays.alloc(crate::ArrayType {
         identity: crate::LayoutIdentity::managed_array(
             exact,
-            module.meta.target_profile,
+            module.target.meta.target_profile,
             MaterializationRoot::cone_owned(),
         )
         .unwrap(),
@@ -35,8 +36,14 @@ fn byte_array_registration_uses_actual_array_type_and_aligned_extent() {
         element_exact: exact_type("Byte"),
         element: crate::LirType::I8,
         layout: crate::ArrayLayoutV1::new(
-            module.meta.target_profile,
-            crate::ArrayElementStorageV1::inline(1, 1, RefScan::None).unwrap(),
+            module.target.meta.target_profile,
+            crate::ArrayElementStorageV1::inline(
+                module.target.meta.target_profile,
+                1,
+                1,
+                RefScan::None,
+            )
+            .unwrap(),
         )
         .unwrap(),
         type_descriptor: crate::TypeDescriptorRef::External(descriptor),
@@ -55,7 +62,7 @@ fn byte_array_registration_uses_actual_array_type_and_aligned_extent() {
                 [],
             ),
         );
-        module.globals.alloc(Global {
+        module.target.globals.alloc(Global {
             address_kind: PointerKind::Managed,
             scan: RefScan::None,
             init: GlobalInit::ByteArrayConst {
@@ -99,7 +106,7 @@ fn semantic_plans_are_sorted_and_bind_utf8_object_extent() {
 
     let plans = StrongImmortalObjectSemanticPlanSetV1::from_globals(
         ConeIdentity::SINGLE_FILE,
-        &crate::test_support::module(Vec::new()).meta,
+        &crate::test_support::module(Vec::new()).target.meta,
         &globals,
         ImmortalObjectTypeRegistrationRefV1::DependencyExternal {
             provider: ConeIdentity::CORE,
@@ -138,7 +145,7 @@ fn semantic_plans_reject_duplicate_identity_and_invalid_global_shape() {
     assert!(matches!(
         StrongImmortalObjectSemanticPlanSetV1::from_globals(
             ConeIdentity::SINGLE_FILE,
-            &crate::test_support::module(Vec::new()).meta,
+            &crate::test_support::module(Vec::new()).target.meta,
             &globals,
             ImmortalObjectTypeRegistrationRefV1::DependencyExternal {
                 provider: ConeIdentity::CORE,
@@ -157,7 +164,7 @@ fn semantic_plans_reject_duplicate_identity_and_invalid_global_shape() {
     assert!(matches!(
         StrongImmortalObjectSemanticPlanSetV1::from_globals(
             ConeIdentity::SINGLE_FILE,
-            &crate::test_support::module(Vec::new()).meta,
+            &crate::test_support::module(Vec::new()).target.meta,
             &wrong_address,
             ImmortalObjectTypeRegistrationRefV1::DependencyExternal {
                 provider: ConeIdentity::CORE,
@@ -174,7 +181,7 @@ fn semantic_plans_reject_duplicate_identity_and_invalid_global_shape() {
     assert!(matches!(
         StrongImmortalObjectSemanticPlanSetV1::from_globals(
             ConeIdentity::SINGLE_FILE,
-            &crate::test_support::module(Vec::new()).meta,
+            &crate::test_support::module(Vec::new()).target.meta,
             &wrong_scan,
             ImmortalObjectTypeRegistrationRefV1::DependencyExternal {
                 provider: ConeIdentity::CORE,
@@ -540,7 +547,7 @@ fn semantic_fixture(
     globals.alloc(string_global(2, "second"));
     StrongImmortalObjectSemanticPlanSetV1::from_globals(
         ConeIdentity::SINGLE_FILE,
-        &crate::test_support::module(Vec::new()).meta,
+        &crate::test_support::module(Vec::new()).target.meta,
         &globals,
         string_type,
     )

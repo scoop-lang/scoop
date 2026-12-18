@@ -234,7 +234,7 @@ fn foreign_callback_adapter_uses_typed_status_and_argument_offsets() {
     let hir::CoreProtocols::Defined(protocols) = &mut source.core_protocols else {
         panic!("test Export HIR carries locally defined core protocols")
     };
-    protocols.foreign_callbacks.callback = callback;
+    protocols.native.as_mut().unwrap().callbacks.callback = callback;
     let definition_path = scoop_identity::StructuralDefinitionPath::from_first(
         scoop_identity::StructuralPathSegment::new(
             scoop_identity::StructuralDefinitionSiteRole::CallableConversion,
@@ -320,7 +320,9 @@ fn foreign_callback_adapter_uses_typed_status_and_argument_offsets() {
             .collect(),
         concrete.module().exact_type_identities[reference_function_type.return_type].id(),
     );
-    let callback_core = defined_concrete_core(concrete.module()).foreign_callbacks;
+    let callback_core = defined_concrete_core(concrete.module())
+        .foreign_callbacks
+        .unwrap();
     let expected_callback_protocol_exact_types = [
         callback_core.modes.enumeration(),
         callback_core.states.enumeration(),
@@ -515,7 +517,7 @@ fn foreign_callback_adapter_uses_typed_status_and_argument_offsets() {
     assert_eq!(foundation.callback_applications, 1);
     assert_eq!(foundation.callback_application_records, 1);
 
-    let dump = mir::dump(&module);
+    let dump = mir::dump(&module, scoop_identity::SourcePlatform::Native);
     assert!(dump.contains("-> machine<foreign-callback-status>"));
     assert!(dump.contains("MachineScalarLiteral ForeignCallbackStatus(Returned)"));
     assert!(dump.contains("MachineScalarLiteral ForeignCallbackStatus(Threw)"));

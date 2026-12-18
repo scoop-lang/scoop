@@ -71,13 +71,8 @@ pub(super) fn tables(
             ))?;
         let mut physical = Vec::with_capacity(layout.slots.len());
         let mut sources = Vec::with_capacity(layout.slots.len());
-        for source in &layout.slots {
-            let entry = logical
-                .get(&source.interface)
-                .and_then(|table| table.get(source.method as usize))
-                .ok_or(StorageLoweringError::InvalidRepresentation(
-                    "missing inherited interface slot",
-                ))?;
+        for resolved in layouts.entries(interface, &logical) {
+            let (source, entry) = resolved?;
             physical.push(*entry);
             sources.push(lir::DispatchSlotSource {
                 table: identities[&source.interface].1,

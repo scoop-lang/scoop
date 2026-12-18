@@ -9,7 +9,7 @@ pub fn render_llvm_ir_members(
     entry_source: scoop_lir::EntryProductionSourceV1,
     profile: ValidatedBackendProfile,
 ) -> Result<Vec<RenderedConeObjectModuleV1>, CodegenError> {
-    profile.validate_lir_target_profile(input.module().meta.target_profile)?;
+    profile.validate_lir_target_profile(input.module().target.meta.target_profile)?;
     let module = input.module();
     let mut production = input
         .build_production_section(coordinate.clone(), direct_dependencies, entry_source)
@@ -29,7 +29,7 @@ pub fn render_llvm_ir_members(
         let machine = profile.create_target_machine()?;
         let mut callables = BTreeMap::new();
         for function in module.callable_bodies() {
-            let body = function.callable_body.id();
+            let body = function.execution.callable_body.id();
             let selected_safepoints = callable_safepoints
                 .remove(function.symbol())
                 .expect("the manifest collects every callable body");

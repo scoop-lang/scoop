@@ -1,5 +1,6 @@
 package test.core.tests.strings.reads
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private fun genericHash(value: Hash): Long = value.hash()
@@ -9,7 +10,7 @@ private fun checkByteHash(length: Long, expected: Long) {
     val text = String.fromUtf8(Array<Byte>(length) { index -> (index % 127L).toByte() })
     val hash = text::hash
     assertEquals(expected, genericHash(text))
-    gcCollect()
+    exerciseHeap()
     assertEquals(expected, text.hash())
     assertEquals(expected, hash())
 }
@@ -50,7 +51,7 @@ private class ReadTests {
     fun equalityAndOrdering() {
         val text = "A\u0000é雪🙂" + ""
         val copy = text.slice(0L, text.charLength)
-        gcCollect()
+        exerciseHeap()
         assertTrue(text == text)
         assertTrue(text == copy)
         assertFalse(text == "")

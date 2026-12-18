@@ -8,7 +8,8 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         &mut self,
         site: &scoop_lir::ManagedPollSite,
     ) -> Result<(), CodegenError> {
-        let target = self.function.call_targets.managed_targets.void[site.target].destination;
+        let target =
+            self.function.execution.call_targets.managed_targets.void[site.target].destination;
         if target
             != scoop_lir::ManagedCallDestination::runtime(
                 scoop_lir::ManagedRuntimeFunction::Safepoint,

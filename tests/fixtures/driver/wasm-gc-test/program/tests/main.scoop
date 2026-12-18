@@ -1,0 +1,33 @@
+package test.platform
+
+import scoop.test.*
+
+private var runs = 0
+
+@Test
+private class Lifecycle {
+    private var cleanupFailure = false
+    @AfterTest
+    fun cleanup() {
+        if (cleanupFailure) { fail(Some("cleanup failed")) }
+    }
+    @Test(useProcess = true)
+    fun standalone() { assertEquals(17, value()) }
+    @Test
+    fun independent() { runs += 1; assertEquals(1, runs) }
+    @Test
+    fun both() {
+        println("captured output")
+        cleanupFailure = true
+        assertEquals(2, 1)
+    }
+    @Test
+    fun early() { exit(9) }
+    @Test
+    fun timeout() { while (true) { runs += 1 } }
+    @Test
+    @Ignore("purposeful")
+    fun skipped() {}
+    @Test
+    fun later() { runs += 1; assertEquals(1, runs) }
+}

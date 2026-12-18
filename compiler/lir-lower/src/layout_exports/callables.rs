@@ -20,7 +20,7 @@ pub(super) fn lower(
         );
     }
     Ok(lir::CanonicalExactCallableAbiExportsV1::try_new(
-        input.lir.module().meta.target_profile,
+        input.lir.module().target.meta.target_profile,
         input.lir.foundation(),
         records,
     )?)

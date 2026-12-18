@@ -1,5 +1,6 @@
 package test.core.tests.lists.growth
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
 private class Cell(val value: Long)
@@ -18,12 +19,12 @@ private class ApiTests {
         for (index in 0L until 257L) {
             values.add(Entry(index, Cell(index), Some(Cell(-index))))
             if (index % 64L == 0L) {
-                gcCollect()
+                exerciseHeap()
             }
         }
         values.add(0L, Entry(-1L, Cell(99L), None))
         assertEquals(128L, values.removeAt(129L).index)
-        gcCollect()
+        exerciseHeap()
         for (index in 1L until values.size) {
             val expected =
                 if (index <= 128L) {
@@ -37,7 +38,7 @@ private class ApiTests {
         }
         val snapshot = values.toArray()
         values.clear()
-        gcCollect()
+        exerciseHeap()
         values.add(Entry(42L, Cell(43L), None))
         assertEquals(1L, values.size)
         assertEquals(43L, values[0L].first.value)

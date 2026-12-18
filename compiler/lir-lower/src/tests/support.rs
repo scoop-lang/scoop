@@ -111,13 +111,14 @@ pub(super) fn plain_refs(layout: &lir::Layout) -> &[u64] {
 }
 
 pub(super) fn layout_values(module: &lir::Module) -> impl Iterator<Item = &lir::Layout> {
-    module.meta.layouts.iter().map(|(_, layout)| layout)
+    module.target.meta.layouts.iter().map(|(_, layout)| layout)
 }
 
 pub(super) fn descriptor_values(
     module: &lir::Module,
 ) -> impl Iterator<Item = &lir::TypeDescriptor> {
     module
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -131,7 +132,7 @@ pub(super) fn descriptor(
     let lir::TypeDescriptorRef::Local(id) = reference else {
         panic!("tests expect a local descriptor")
     };
-    &module.meta.type_descriptors[id]
+    &module.target.meta.type_descriptors[id]
 }
 
 pub(super) fn fixed_scan(descriptor: &lir::TypeDescriptor) -> &lir::RefScan {
@@ -150,6 +151,7 @@ pub(super) fn array_scan(descriptor: &lir::TypeDescriptor) -> &lir::RefScan {
 
 pub(super) fn array_metadata<'a>(module: &'a lir::Module, name: &str) -> &'a lir::ArrayType {
     module
+        .target
         .meta
         .arrays
         .iter()
@@ -248,12 +250,14 @@ pub(super) fn call_symbol(module: &lir::Module, destination: lir::CallDestinatio
             [id.into_u32() as usize]
             .symbol()
             .to_string(),
-        lir::CallDestination::External(id) => module.meta.external_callables[id]
+        lir::CallDestination::External(id) => module.target.meta.external_callables[id]
             .expected_symbol()
             .symbol()
             .to_string(),
         lir::CallDestination::Runtime(runtime) => runtime.symbol().to_string(),
-        lir::CallDestination::Extern(id) => module.extern_functions[id].native_symbol.clone(),
+        lir::CallDestination::Extern(id) => {
+            module.target.extern_functions[id].native_symbol.clone()
+        }
         lir::CallDestination::Dispatch { .. } | lir::CallDestination::NativePointer { .. } => {
             panic!("indirect calls have no symbol")
         }
@@ -331,7 +335,7 @@ pub(super) fn body_with_terminator(
         locals,
         blocks,
         entry,
-        loop_header_polls: Vec::new(),
+        loop_headers: Vec::new(),
     }
 }
 
@@ -508,6 +512,7 @@ pub(super) fn single_catch_body(
         next,
         Vec::new(),
         mir::Terminator::Rethrow {
+            state,
             unwind: Some(exit_pad),
         },
         None,
@@ -519,7 +524,7 @@ pub(super) fn single_catch_body(
         locals,
         blocks,
         entry,
-        loop_header_polls: Vec::new(),
+        loop_headers: Vec::new(),
     }
 }
 
@@ -529,3 +534,43 @@ pub(super) fn empty_vtable() -> Vec<mir::TableSlot> {
 
 mod enum_members;
 pub(super) use enum_members::test_variant;
+
+pub(super) fn pointer(pointee: &mir::Type, bits: u64) -> mir::Expr {
+    pointer_from(pointee, ulong_expr(bits))
+}
+
+pub(super) fn pointer_from(pointee: &mir::Type, bits: mir::Expr) -> mir::Expr {
+    expr(
+        mir::Type::Ptr(Box::new(pointee.clone())),
+        mir::ExprKind::PtrFromNonZeroULong {
+            operand: Box::new(bits),
+            pointee: Box::new(pointee.clone()),
+        },
+    )
+}
+
+pub(super) fn load(pointer: mir::Expr, offset: Option<mir::Expr>) -> mir::Expr {
+    let mir::Type::Ptr(pointee) = pointer.ty.clone() else {
+        panic!("pointer fixture requires a raw pointer");
+    };
+    expr(
+        *pointee.clone(),
+        mir::ExprKind::PtrLoad {
+            pointer: Box::new(pointer),
+            pointee,
+            offset: offset.map(Box::new),
+        },
+    )
+}
+
+pub(super) fn store(pointer: mir::Expr, offset: Option<mir::Expr>, value: mir::Expr) -> mir::Expr {
+    expr(
+        mir::Type::Unit,
+        mir::ExprKind::PtrStore {
+            pointer: Box::new(pointer),
+            pointee: Box::new(value.ty.clone()),
+            offset: offset.map(Box::new),
+            value: Box::new(value),
+        },
+    )
+}

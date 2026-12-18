@@ -4,9 +4,9 @@ use scoop_hir::{ImportedCoreProtocolCallableDefinition, concrete};
 use scoop_identity::StrongCallableDefinitionOwner;
 use scoop_mir::{MirCallableLoweringRoleV1, SelectedExternalMirCallable};
 
-use super::{CrossConeMirSelectionProjectionError as Error, ValidatedCrossConeSemanticClosure};
+use super::{CrossConeMirSelectionProjectionError as Error, MirImports};
 
-impl ValidatedCrossConeSemanticClosure {
+impl MirImports<'_> {
     pub(super) fn project_runtime_constructors(
         &self,
         module: &concrete::Module,
@@ -141,9 +141,7 @@ impl ValidatedCrossConeSemanticClosure {
             .provider(provider)
             .ok_or(Error::MissingProvider { provider })?;
         let definition = artifact
-            .production()
-            .layout()
-            .mir_type_bridge()
+            .bridge
             .exports()
             .callables()
             .get(target)

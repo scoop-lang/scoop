@@ -45,19 +45,22 @@ pub(super) fn semantic_module() -> (Module, CallableBodyIdentity, Vec<SafepointI
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: body.clone(),
+        execution: scoop_lir::NativeExecution {
+            call_targets,
+            callable_body: body.clone(),
+            signature: ScoopAbiSignature::new(
+                Vec::new(),
+                AbiReturn::UnitVoid,
+                scoop_lir::CallingConvention::Cdecl,
+            ),
+            safepoints: SafepointIdentities::checked(vec![
+                (SafepointSiteRef::from_u32(0), safepoints[0].clone()),
+                (SafepointSiteRef::from_u32(1), safepoints[1].clone()),
+            ])
+            .unwrap(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: ScoopAbiSignature::new(
-            Vec::new(),
-            AbiReturn::UnitVoid,
-            scoop_lir::CallingConvention::Cdecl,
-        ),
-        call_targets,
-        safepoints: SafepointIdentities::checked(vec![
-            (SafepointSiteRef::from_u32(0), safepoints[0].clone()),
-            (SafepointSiteRef::from_u32(1), safepoints[1].clone()),
-        ])
-        .unwrap(),
+
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
@@ -100,26 +103,35 @@ pub(super) fn semantic_module() -> (Module, CallableBodyIdentity, Vec<SafepointI
             )
             .unwrap()
             .into(),
+            geometry: scoop_target_data::DARWIN_AARCH64
+                .native_geometry(
+                    &LirType::Ptr(PointerKind::Managed),
+                    &Default::default(),
+                    &Default::default(),
+                )
+                .unwrap(),
             ty: LirType::Ptr(PointerKind::Managed),
             initial_state,
         },
     });
     let module = Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals,
+            initialization_units: Arena::new(),
+            structs: StructDefs::default(),
+            enums: EnumDefs::default(),
+            extern_functions: ExternFunctions::default(),
+            native_globals: Arena::new(),
+            native_global_bridges: NativeGlobalBridges::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: scoop_lir::LirOutput::Executable { entry },
+            meta: metadata(),
+        },
         cone: ConeIdentity::SINGLE_FILE,
-        globals,
-        initialization_units: Arena::new(),
-        structs: StructDefs::default(),
-        enums: EnumDefs::default(),
         functions: vec![function],
-        extern_functions: ExternFunctions::default(),
-        native_globals: Arena::new(),
-        native_global_bridges: NativeGlobalBridges::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        output: scoop_lir::LirOutput::Executable { entry },
-        meta: metadata(),
     };
     (module, body, safepoints)
 }

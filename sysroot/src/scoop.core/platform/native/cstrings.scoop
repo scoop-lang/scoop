@@ -1,0 +1,3 @@
+@GCLeaf
+@Extern(name = "strlen")
+internal fun coreCStringLength(pointer: Ptr<Int8>): ULong

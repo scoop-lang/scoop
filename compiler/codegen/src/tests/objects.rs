@@ -25,11 +25,13 @@ pub(super) fn classes_module_for(target: scoop_lir::LirTargetProfile) -> Module 
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body: callable_body(symbol),
-            safepoints: scoop_lir::SafepointIdentities::default(),
+            execution: scoop_lir::NativeExecution {
+                call_targets: CallTargets::default(),
+                callable_body: callable_body(symbol),
+                signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
+                safepoints: scoop_lir::SafepointIdentities::default(),
+            },
             gc_effect: GcEffect::Managed,
-            signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
-            call_targets: CallTargets::default(),
             locals: Arena::default(),
             temps: Arena::default(),
             blocks,
@@ -98,11 +100,13 @@ pub(super) fn classes_module_for(target: scoop_lir::LirTargetProfile) -> Module 
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets,
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![METADATA_PTR, MANAGED_PTR], MANAGED_PTR),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![METADATA_PTR, MANAGED_PTR], MANAGED_PTR),
-        call_targets,
         locals: Arena::default(),
         temps,
         blocks,
@@ -192,23 +196,25 @@ pub(super) fn classes_module_for(target: scoop_lir::LirTargetProfile) -> Module 
     });
 
     let mut module = Module {
-        release_hooks: Default::default(),
-        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
-        functions: vec![describe("Shape.describe"), describe("Point.describe"), main],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(2),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(2),
+            },
+            meta,
         },
-        meta,
+        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
+        functions: vec![describe("Shape.describe"), describe("Point.describe"), main],
     };
     refresh_module_safepoints(&mut module);
     append_executable_entry(&mut module, "classes-executable-entry");
@@ -285,11 +291,13 @@ pub(super) fn heap_module_for(target: scoop_lir::LirTargetProfile) -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks: describe_blocks,
@@ -341,11 +349,12 @@ pub(super) fn heap_module_for(target: scoop_lir::LirTargetProfile) -> Module {
             Value::MachineScalar(MachineScalarValue::ByteSize(32)),
         ],
     );
+    let box_target = meta.target_profile;
     let boxed = super::boxing::descriptor(
         &mut meta,
         "BoxedPayload",
         LirType::Aggregate(vec![LirType::I64]),
-        scoop_lir::ValueStorageLayoutV1::inline(8, 8, RefScan::None).unwrap(),
+        scoop_lir::ValueStorageLayoutV1::inline(box_target, 8, 8, RefScan::None).unwrap(),
     );
     let scoop_lir::BoxedValueDescriptor::NonZero(boxed) = boxed else {
         unreachable!()
@@ -446,11 +455,13 @@ pub(super) fn heap_module_for(target: scoop_lir::LirTargetProfile) -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets,
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(vec![], LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(vec![], LirType::Void),
-        call_targets,
         locals,
         temps,
         blocks,
@@ -458,23 +469,25 @@ pub(super) fn heap_module_for(target: scoop_lir::LirTargetProfile) -> Module {
     };
 
     let mut module = Module {
-        release_hooks: Default::default(),
-        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals,
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
-        functions: vec![describe, main],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(1),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals,
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(1),
+            },
+            meta,
         },
-        meta,
+        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
+        functions: vec![describe, main],
     };
     refresh_module_safepoints(&mut module);
     module

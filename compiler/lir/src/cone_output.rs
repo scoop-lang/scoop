@@ -17,10 +17,34 @@ pub use shape_support::{
 };
 
 /// A complete LIR graph with its identity foundation and shape metadata.
-pub struct ConeLirOutput {
-    module: Module,
+pub struct ConeLirOutput<T: crate::ModuleData = crate::NativeModule> {
+    module: Module<T>,
+    exports: T::Exports,
+}
+
+pub struct NativeExports {
     foundation: ConeLirFoundation,
     shape_support: StrongLirShapeSupportPlan,
+}
+
+impl<T: crate::ModuleData> ConeLirOutput<T> {
+    pub const fn module(&self) -> &Module<T> {
+        &self.module
+    }
+
+    pub fn into_module(self) -> Module<T> {
+        self.module
+    }
+}
+
+impl ConeLirOutput<crate::wasm::ModuleInfo> {
+    pub fn wasm_gc(module: Module<crate::wasm::ModuleInfo>, exports: crate::wasm::Exports) -> Self {
+        Self { module, exports }
+    }
+
+    pub const fn exports(&self) -> &crate::wasm::Exports {
+        &self.exports
+    }
 }
 
 impl ConeLirOutput {
@@ -34,21 +58,19 @@ impl ConeLirOutput {
             .map_err(ConeLirOutputError::ShapeSupport)?;
         Ok(Self {
             module,
-            foundation,
-            shape_support,
+            exports: NativeExports {
+                foundation,
+                shape_support,
+            },
         })
     }
 
-    pub const fn module(&self) -> &Module {
-        &self.module
-    }
-
     pub const fn foundation(&self) -> &ConeLirFoundation {
-        &self.foundation
+        &self.exports.foundation
     }
 
     pub const fn shape_support(&self) -> &StrongLirShapeSupportPlan {
-        &self.shape_support
+        &self.exports.shape_support
     }
 
     /// Builds the complete member-independent production section from this
@@ -61,13 +83,13 @@ impl ConeLirOutput {
     ) -> Result<ConeProductionSectionV1, ConeProductionWriterError> {
         let (digests, registrations) = StrongRegistrationProductionSurfaceV1::from_module(
             &self.module,
-            &self.foundation,
+            &self.exports.foundation,
             &entry_source,
         )
         .map_err(ConeProductionWriterError::Registrations)?;
         let canonical_shapes = crate::CanonicalShapeAbisV1::from_module(
             &self.module,
-            &self.foundation,
+            &self.exports.foundation,
             registrations
                 .immortal_objects()
                 .registrations()
@@ -83,12 +105,12 @@ impl ConeLirOutput {
         ConeProductionSectionV1::from_parts(
             coordinate,
             direct_dependencies,
-            &self.foundation,
+            &self.exports.foundation,
             digests,
             registrations,
             entry_source,
-            &self.shape_support.source_declarations(),
-            crate::CanonicalCallableAbisV1::from_module(&self.module, &self.foundation)
+            &self.exports.shape_support.source_declarations(),
+            crate::CanonicalCallableAbisV1::from_module(&self.module, &self.exports.foundation)
                 .map_err(ConeProductionWriterError::CanonicalCallables)?,
             canonical_shapes,
         )
@@ -106,14 +128,14 @@ impl ConeLirOutput {
     ) -> Result<ConeProductionSectionV2, ConeProductionWriterError> {
         let (digests, registrations) = crate::StrongRegistrationProductionSurfaceV2::from_module(
             &self.module,
-            &self.foundation,
+            &self.exports.foundation,
             &entry_source,
             external_initialization_uses,
         )
         .map_err(ConeProductionWriterError::Registrations)?;
         let canonical_shapes = crate::CanonicalShapeAbisV1::from_module(
             &self.module,
-            &self.foundation,
+            &self.exports.foundation,
             registrations
                 .immortal_objects()
                 .registrations()
@@ -129,20 +151,16 @@ impl ConeLirOutput {
         ConeProductionSectionV2::from_parts(
             coordinate,
             direct_dependencies,
-            &self.foundation,
+            &self.exports.foundation,
             digests,
             registrations,
             entry_source,
-            &self.shape_support.source_declarations(),
-            crate::CanonicalCallableAbisV1::from_module(&self.module, &self.foundation)
+            &self.exports.shape_support.source_declarations(),
+            crate::CanonicalCallableAbisV1::from_module(&self.module, &self.exports.foundation)
                 .map_err(ConeProductionWriterError::CanonicalCallables)?,
             canonical_shapes,
         )
         .map_err(ConeProductionWriterError::Section)
-    }
-
-    pub fn into_module(self) -> Module {
-        self.module
     }
 }
 

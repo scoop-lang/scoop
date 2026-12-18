@@ -6,12 +6,18 @@ use crate::{
     LinkIdentityClosureSectionV1, ProducerRecord, SemanticFingerprintRecord,
     UncompressedObjectMember,
 };
-use scoop_lir::{ConeLirFoundation, ValidatedLirTargetSelection};
+use scoop_lir::ConeLirFoundation;
+#[cfg(test)]
+use scoop_lir::ValidatedLirTargetSelection;
 
 mod error;
 pub use error::CrossConeLayoutArtifactWriteError;
 mod sections;
-pub use sections::{CrossConeLayoutMetadataInputV1, PreparedCrossConeLayoutMetadataV1};
+mod wasm;
+pub use sections::{
+    CrossConeLayoutMetadataInputV1, PreparedCrossConeLayoutMetadataV1, SourceMetadataInput,
+};
+pub use wasm::*;
 mod odr_reuse;
 pub use odr_reuse::CrossConePublicationDependencies;
 
@@ -184,7 +190,7 @@ impl AssembledCrossConeLayoutArtifactV1 {
         self.summary.artifact_fingerprint()
     }
 
-    pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub const fn target_selection(&self) -> scoop_lir::CompilationTarget {
         self.summary.target_selection()
     }
 

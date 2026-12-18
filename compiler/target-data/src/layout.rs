@@ -16,6 +16,19 @@ const SCALARS: [ScalarLayout; 7] = [
     ScalarLayout::new(8, 8),
 ];
 
+const INDEX32: PointerRepresentation = PointerRepresentation::new(
+    ScalarLayout::new(4, 4),
+    PointerNullEncoding::AllZeroBits,
+    InternalPointerCarrier::BitPreservingU32,
+);
+
+pub(crate) const WASM32: TargetDataLayout = TargetDataLayout {
+    byte_order: ByteOrder::Little,
+    scalar_layouts: SCALARS,
+    data_pointer: INDEX32,
+    code_pointer: INDEX32,
+};
+
 pub(crate) struct LayoutFacts {
     pub llvm_data_layout: &'static str,
     pub object_target: ObjectTargetProfileV1,
@@ -37,11 +50,13 @@ pub(crate) const fn describe(
         procedure_abi,
         scoop_abi_classifier,
         exception_model,
-        byte_order: ByteOrder::Little,
-        scalar_layouts: SCALARS,
+        data_layout: TargetDataLayout {
+            byte_order: ByteOrder::Little,
+            scalar_layouts: SCALARS,
+            data_pointer: RAW_POINTER,
+            code_pointer: RAW_POINTER,
+        },
         managed_pointer: POINTER,
-        data_pointer: RAW_POINTER,
-        code_pointer: RAW_POINTER,
         metadata_pointer: POINTER,
         stack_alignment: 16,
         maximum_managed_alignment: 16,

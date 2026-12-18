@@ -1,5 +1,6 @@
 package test.core.tests.consumer.type_query_types
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 fun check(condition: Boolean, message: String, location: SourceLocation = currentSourceLocation()) {
     assertTrue(condition, location = location)
@@ -49,7 +50,7 @@ private fun exerciseConsumer() {
     check(shape.fields[2L].typeUse.children[0L].role == TypeUseRole.Pointee, "GC leaf function pointer role")
     check(shape.fields[3L].typeUse.children[0L].value.type == typeInfo<Char>().type, "raw pointer role")
     check(shape.fields[4L].typeUse.children[1L].role == TypeUseRole.TupleElement(1L), "tuple role")
-    gcCollect()
+    exerciseHeap()
     check(action.result.type == typeInfo<Boolean>().type, "description after GC")
 
 }

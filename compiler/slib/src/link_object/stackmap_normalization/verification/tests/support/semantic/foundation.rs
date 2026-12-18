@@ -40,6 +40,7 @@ pub(super) fn foundation(
     let callable_registration = callable_registration_artifacts(body.id());
     let type_registration = type_registration_artifacts(exact_type("String"));
     let immortal = module
+        .target
         .globals
         .iter()
         .find_map(|(_, global)| match &global.init {
@@ -58,6 +59,7 @@ pub(super) fn foundation(
     let immortal_registration = immortal_registration_artifacts(immortal);
     let static_storage = static_storage_artifacts(module);
     let local_type_descriptor = module
+        .target
         .meta
         .type_descriptors
         .iter()

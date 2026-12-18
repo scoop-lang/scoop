@@ -7,7 +7,10 @@ impl Concretizer<'_> {
         let export::CoreProtocols::Defined(protocols) = &self.source.core_protocols else {
             return concrete::StructCAbi::SourceRepresentation;
         };
-        if source != protocols.ffi.pinned_ptr && source != protocols.ffi.gc_handle {
+        if !protocols
+            .native
+            .is_some_and(|n| source == n.pinned_ptr || source == n.gc_handle)
+        {
             return concrete::StructCAbi::SourceRepresentation;
         }
         let field = export::StructFieldRef::checked(&self.source.structs, source, 0)

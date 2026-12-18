@@ -19,14 +19,16 @@ pub(super) fn foreign_callback_adapter(symbol: &str) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(symbol),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body(symbol),
+            signature: plain_scoop_signature(
+                vec![MANAGED_PTR, MANAGED_PTR, RAW_PTR, RAW_PTR, RAW_PTR],
+                LirType::MachineScalar(MachineScalarKind::ForeignCallbackStatus),
+            ),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(
-            vec![MANAGED_PTR, MANAGED_PTR, RAW_PTR, RAW_PTR, RAW_PTR],
-            LirType::MachineScalar(MachineScalarKind::ForeignCallbackStatus),
-        ),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks,
@@ -48,11 +50,13 @@ fn static_callback_bridge(module: &mut Module, symbol: &str) -> scoop_lir::NoGcL
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body(symbol),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body(symbol),
+            signature: plain_scoop_signature(Vec::new(), LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(Vec::new(), LirType::Void),
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks,
@@ -63,6 +67,7 @@ fn static_callback_bridge(module: &mut Module, symbol: &str) -> scoop_lir::NoGcL
 
 fn callback_struct(module: &mut Module, name: &str) -> scoop_lir::StructDefId {
     module
+        .target
         .structs
         .alloc_scoop(
             crate::tests::test_physical_exact(name, scoop_identity::SourceNominalKind::Struct),
@@ -90,7 +95,7 @@ fn callback_struct(module: &mut Module, name: &str) -> scoop_lir::StructDefId {
 }
 
 fn callback_state(module: &mut Module, name: &str) -> scoop_lir::EnumDefId {
-    module.enums.alloc(EnumDef {
+    module.target.enums.alloc(EnumDef {
         exact_type: crate::tests::test_physical_exact(
             name,
             scoop_identity::SourceNominalKind::Enum,
@@ -115,7 +120,7 @@ fn callback_state(module: &mut Module, name: &str) -> scoop_lir::EnumDefId {
 }
 
 fn callback_mode(module: &mut Module) -> scoop_lir::EnumDefId {
-    module.enums.alloc(EnumDef {
+    module.target.enums.alloc(EnumDef {
         exact_type: crate::tests::test_physical_exact(
             "ForeignCallbackMode",
             scoop_identity::SourceNominalKind::Enum,
@@ -140,7 +145,7 @@ fn callback_mode(module: &mut Module) -> scoop_lir::EnumDefId {
 }
 
 fn callback_failure(module: &mut Module, name: &str) -> scoop_lir::EnumDefId {
-    module.enums.alloc(EnumDef {
+    module.target.enums.alloc(EnumDef {
         exact_type: crate::tests::test_physical_exact(
             name,
             scoop_identity::SourceNominalKind::Enum,
@@ -177,13 +182,15 @@ fn pointer_niche(
     };
     match kind {
         scoop_lir::NullNicheKind::Raw => module
+            .target
             .enums
             .alloc_c_nullable_data_pointer_option(definition),
         scoop_lir::NullNicheKind::Code => module
+            .target
             .enums
             .alloc_c_nullable_code_pointer_option(definition),
         scoop_lir::NullNicheKind::Managed | scoop_lir::NullNicheKind::Interface => {
-            module.enums.alloc(definition)
+            module.target.enums.alloc(definition)
         }
     }
 }
@@ -242,30 +249,40 @@ pub(super) fn foreign_callback_family(module: &mut Module) -> scoop_lir::Foreign
     let state = callback_state(module, "ForeignCallbackState");
     let failure = callback_failure(module, "Option<Throwable>");
     let modes = scoop_lir::ForeignCallbackModes::checked(
-        &module.enums,
-        module.enums.variant_ref(mode, 0).expect("Reusable"),
-        module.enums.variant_ref(mode, 1).expect("OneShot"),
+        &module.target.enums,
+        module.target.enums.variant_ref(mode, 0).expect("Reusable"),
+        module.target.enums.variant_ref(mode, 1).expect("OneShot"),
     )
     .expect("callback modes");
     let states = scoop_lir::ForeignCallbackStates::checked(
-        &module.enums,
-        module.enums.variant_ref(state, 0).expect("Registered"),
-        module.enums.variant_ref(state, 1).expect("Active"),
-        module.enums.variant_ref(state, 2).expect("Completed"),
-        module.enums.variant_ref(state, 3).expect("Failed"),
+        &module.target.enums,
+        module
+            .target
+            .enums
+            .variant_ref(state, 0)
+            .expect("Registered"),
+        module.target.enums.variant_ref(state, 1).expect("Active"),
+        module
+            .target
+            .enums
+            .variant_ref(state, 2)
+            .expect("Completed"),
+        module.target.enums.variant_ref(state, 3).expect("Failed"),
     )
     .expect("callback states");
-    let some = module.enums.variant_ref(failure, 0).expect("Some");
+    let some = module.target.enums.variant_ref(failure, 0).expect("Some");
     let failure_result = scoop_lir::ForeignCallbackFailureResult::checked(
-        &module.enums,
+        &module.target.enums,
         module
+            .target
             .enums
             .variant_field_ref(some, 0)
             .expect("Some payload"),
-        module.enums.variant_ref(failure, 1).expect("None"),
+        module.target.enums.variant_ref(failure, 1).expect("None"),
     )
     .expect("callback failure result");
     module
+        .target
         .foreign_callback_families
         .alloc(scoop_lir::ForeignCallbackFamily {
             callback,
@@ -290,13 +307,14 @@ fn add_foreign_callback_bridge(
 ) {
     install_test_c_signature(module, fixture.identity_seed);
     let ordinal =
-        u32::try_from(module.foreign_callback_bridges.len()).expect("bridge count fits u32");
+        u32::try_from(module.target.foreign_callback_bridges.len()).expect("bridge count fits u32");
     let application = callback_application(ordinal);
     let adapter_index = module.functions.len();
     module
         .functions
         .push(foreign_callback_adapter(fixture.adapter));
     module
+        .target
         .foreign_callback_bridges
         .alloc(scoop_lir::ForeignCallbackBridge {
             application,
@@ -306,7 +324,9 @@ fn add_foreign_callback_bridge(
             params: fixture.params,
             return_type: fixture.return_type,
             context_index: fixture.context_index,
-            mode: module.foreign_callback_families[family].modes.reusable(),
+            mode: module.target.foreign_callback_families[family]
+                .modes
+                .reusable(),
         });
 }
 
@@ -548,17 +568,21 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
                 aggregate: Value::Temp(outer_value),
                 index: 1,
             },
-            Instruction::ArrayAlloc {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Literal {
+                    elements: vec![Value::Temp(outer_value)],
+                },
                 out: array,
-                elements: vec![Value::Temp(outer_value)],
                 array_type: outer_array,
                 safepoint: test_safepoint(1),
                 live: scoop_lir::StatepointLiveSet::default(),
             },
-            Instruction::ArrayGet {
-                out: loaded,
-                array: Value::Temp(array),
-                index: signed64(0),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Get {
+                    out: loaded,
+                    array: Value::Temp(array),
+                    index: signed64(0),
+                },
                 array_type: outer_array,
             },
         ]
@@ -566,37 +590,41 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
         terminator: Terminator::Return { value: None },
     });
     let mut module = Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs,
+            enums,
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta,
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs,
-        enums,
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: vec![Function {
             debug_name: Default::default(),
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body: callable_body_at(file!(), line!()),
-            safepoints: scoop_lir::SafepointIdentities::default(),
+            execution: scoop_lir::NativeExecution {
+                call_targets: CallTargets::default(),
+                callable_body: callable_body_at(file!(), line!()),
+                signature: plain_scoop_signature(vec![], LirType::Void),
+                safepoints: scoop_lir::SafepointIdentities::default(),
+            },
             gc_effect: GcEffect::Managed,
-            signature: plain_scoop_signature(vec![], LirType::Void),
-            call_targets: CallTargets::default(),
             locals: Arena::default(),
             temps,
             blocks,
             entry,
         }],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
-        },
-        meta,
     };
     refresh_module_safepoints(&mut module);
 
@@ -605,8 +633,8 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
     let context = Context::create();
     let outer_ty = basic_ty(
         &context,
-        &module.structs,
-        &module.enums,
+        &module.target.structs,
+        &module.target.enums,
         host_managed_address_space(),
         &LirType::Struct(outer_id),
     )
@@ -615,8 +643,8 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
     assert_eq!(target_data.get_abi_alignment(&outer_ty), 16);
     let wrapped_ty = basic_ty(
         &context,
-        &module.structs,
-        &module.enums,
+        &module.target.structs,
+        &module.target.enums,
         host_managed_address_space(),
         &LirType::Enum(wrapped),
     )
@@ -652,36 +680,42 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
 
     install_test_native_function_contract_with_signature(&mut module, 1, &outer_signature);
     let outbound = outbound_bridge_with_signature(1, &outer_signature);
-    module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-        call_mode: scoop_identity::CAbiCallMode::NativeSafe,
-        identity: scoop_lir::ExternFunctionIdentity {
-            source_name: "swap".to_string(),
-            native_symbol: "native_swap".to_string(),
-            library: "fixture".to_string(),
-            calling_convention: scoop_lir::CallingConvention::Cdecl,
-        },
-        call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
-            entry: Box::new(outbound),
-            result: scoop_identity::CResultAdaptation::Direct,
-        },
-        signature: scoop_lir::CFunctionType {
-            params: vec![scoop_lir::CType::Struct(outer)],
-            return_type: c_value(scoop_lir::CType::Struct(outer)),
-        },
-    });
+    module
+        .target
+        .extern_functions
+        .alloc_c(scoop_lir::CExternFunction {
+            call_mode: scoop_identity::CAbiCallMode::NativeSafe,
+            identity: scoop_lir::ExternFunctionIdentity {
+                source_name: "swap".to_string(),
+                native_symbol: "native_swap".to_string(),
+                library: "fixture".to_string(),
+                calling_convention: scoop_lir::CallingConvention::Cdecl,
+            },
+            call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
+                entry: Box::new(outbound),
+                result: scoop_identity::CResultAdaptation::Direct,
+            },
+            signature: scoop_lir::CFunctionType {
+                params: vec![scoop_lir::CType::Struct(outer)],
+                return_type: c_value(scoop_lir::CType::Struct(outer)),
+            },
+        });
     let static_bridge = static_callback_bridge(&mut module, "scoop_callback_bridge_0");
     install_test_c_signature_record(&mut module, outer_signature.clone());
     let static_trampoline =
         static_callback_trampoline_with_signature(3, outer_signature.fingerprint());
-    module.callback_bridges.alloc(scoop_lir::CallbackBridge {
-        source_name: "swapCallback".to_string(),
-        bridge: scoop_lir::StaticCallbackTarget::Local(static_bridge),
-        trampoline: static_trampoline,
-        params: vec![scoop_lir::CType::Struct(outer)],
-        return_type: c_value(scoop_lir::CType::Struct(outer)),
-    });
+    module
+        .target
+        .callback_bridges
+        .alloc(scoop_lir::CallbackBridge {
+            source_name: "swapCallback".to_string(),
+            bridge: scoop_lir::StaticCallbackTarget::Local(static_bridge),
+            trampoline: static_trampoline,
+            params: vec![scoop_lir::CType::Struct(outer)],
+            return_type: c_value(scoop_lir::CType::Struct(outer)),
+        });
     let foreign_callback_family = foreign_callback_family(&mut module);
-    let callback_modes = module.foreign_callback_families[foreign_callback_family].modes;
+    let callback_modes = module.target.foreign_callback_families[foreign_callback_family].modes;
     for (adapter, mode) in [
         (
             "scoop_foreign_callback_adapter_0",
@@ -694,11 +728,13 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
     ] {
         install_test_c_signature(&mut module, 2);
         let application = callback_application(
-            u32::try_from(module.foreign_callback_bridges.len()).expect("bridge count fits u32"),
+            u32::try_from(module.target.foreign_callback_bridges.len())
+                .expect("bridge count fits u32"),
         );
         let adapter_index = module.functions.len();
         module.functions.push(foreign_callback_adapter(adapter));
         module
+            .target
             .foreign_callback_bridges
             .alloc(scoop_lir::ForeignCallbackBridge {
                 application,
@@ -721,6 +757,7 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
     assert_eq!(counts.bridge_atoms, 8);
     assert_eq!(counts.callback_bridges, 2);
     let outbound_symbol = match &module
+        .target
         .extern_functions
         .iter()
         .next()
@@ -735,6 +772,7 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
         _ => panic!("expected a C storage bridge"),
     };
     let foreign_trampoline = module
+        .target
         .foreign_callback_bridges
         .iter()
         .next()
@@ -754,6 +792,7 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
     );
     let bridge = bridge_sources.source();
     let static_callback = module
+        .target
         .callback_bridges
         .iter()
         .next()
@@ -766,6 +805,7 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
         module.functions[bridge_function.declaration().into_u32() as usize].symbol();
     let static_trampoline_symbol = static_callback.trampoline.entry().symbol();
     let callback_bridge_object_symbol = module
+        .target
         .meta
         .target_profile
         .contract()
@@ -890,18 +930,21 @@ fn static_callbacks_share_the_float_guard_for_the_target_abi() {
         scoop_target_data::LINUX_AARCH64_GNU,
     ] {
         let mut module = values_module();
-        module.meta = string_metadata_for(target);
+        module.target.meta = string_metadata_for(target);
         for seed in [1, 2] {
             let name = format!("integer_callback_{seed}");
             let bridge = static_callback_bridge(&mut module, &name);
             install_test_c_signature(&mut module, seed);
-            module.callback_bridges.alloc(scoop_lir::CallbackBridge {
-                source_name: name,
-                bridge: scoop_lir::StaticCallbackTarget::Local(bridge),
-                trampoline: static_callback_trampoline(seed),
-                params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_32)],
-                return_type: scoop_lir::CReturnType::Void,
-            });
+            module
+                .target
+                .callback_bridges
+                .alloc(scoop_lir::CallbackBridge {
+                    source_name: name,
+                    bridge: scoop_lir::StaticCallbackTarget::Local(bridge),
+                    trampoline: static_callback_trampoline(seed),
+                    params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_32)],
+                    return_type: scoop_lir::CReturnType::Void,
+                });
         }
         let source = joined_c_bridge_sources(&module).unwrap();
         let arm = target.procedure_abi() == scoop_lir::ProcedureAbi::DarwinAarch64;
@@ -943,26 +986,29 @@ fn generated_c_source_set_is_empty_when_the_bridge_plan_is_empty() {
 fn c_extern_derives_physical_signature_from_exact_c_types() {
     let mut module = values_module();
     install_test_native_function_contract(&mut module, 3);
-    let function = module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-        call_mode: scoop_identity::CAbiCallMode::NativeSafe,
-        identity: scoop_lir::ExternFunctionIdentity {
-            source_name: "machineSize".to_string(),
-            native_symbol: "machine_size".to_string(),
-            library: "fixture".to_string(),
-            calling_convention: scoop_lir::CallingConvention::Cdecl,
-        },
-        call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
-            entry: Box::new(outbound_bridge(3)),
-            result: scoop_identity::CResultAdaptation::Direct,
-        },
-        signature: scoop_lir::CFunctionType {
-            params: vec![scoop_lir::CType::Integer(IntegerKind::UNSIGNED_64)],
-            return_type: scoop_lir::CReturnType::Void,
-        },
-    });
+    let function = module
+        .target
+        .extern_functions
+        .alloc_c(scoop_lir::CExternFunction {
+            call_mode: scoop_identity::CAbiCallMode::NativeSafe,
+            identity: scoop_lir::ExternFunctionIdentity {
+                source_name: "machineSize".to_string(),
+                native_symbol: "machine_size".to_string(),
+                library: "fixture".to_string(),
+                calling_convention: scoop_lir::CallingConvention::Cdecl,
+            },
+            call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
+                entry: Box::new(outbound_bridge(3)),
+                result: scoop_identity::CResultAdaptation::Direct,
+            },
+            signature: scoop_lir::CFunctionType {
+                params: vec![scoop_lir::CType::Integer(IntegerKind::UNSIGNED_64)],
+                return_type: scoop_lir::CReturnType::Void,
+            },
+        });
 
     let scoop_lir::ExternFunctionKind::C { signature, .. } =
-        &module.extern_functions[function.declaration()].kind
+        &module.target.extern_functions[function.declaration()].kind
     else {
         panic!("test allocated a C extern")
     };
@@ -979,27 +1025,30 @@ fn append_c_void_call(
     argument: impl FnOnce(scoop_lir::LocalId) -> Value,
 ) {
     install_test_native_function_contract(module, 4);
-    let function = module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-        call_mode: scoop_identity::CAbiCallMode::NativeSafe,
-        identity: scoop_lir::ExternFunctionIdentity {
-            source_name: "consume".to_string(),
-            native_symbol: "native_consume".to_string(),
-            library: "fixture".to_string(),
-            calling_convention: scoop_lir::CallingConvention::Cdecl,
-        },
-        call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
-            entry: Box::new(outbound_bridge(4)),
-            result: scoop_identity::CResultAdaptation::Direct,
-        },
-        signature: scoop_lir::CFunctionType {
-            params: vec![parameter],
-            return_type: scoop_lir::CReturnType::Void,
-        },
-    });
+    let function = module
+        .target
+        .extern_functions
+        .alloc_c(scoop_lir::CExternFunction {
+            call_mode: scoop_identity::CAbiCallMode::NativeSafe,
+            identity: scoop_lir::ExternFunctionIdentity {
+                source_name: "consume".to_string(),
+                native_symbol: "native_consume".to_string(),
+                library: "fixture".to_string(),
+                calling_convention: scoop_lir::CallingConvention::Cdecl,
+            },
+            call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
+                entry: Box::new(outbound_bridge(4)),
+                result: scoop_identity::CResultAdaptation::Direct,
+            },
+            signature: scoop_lir::CFunctionType {
+                params: vec![parameter],
+                return_type: scoop_lir::CReturnType::Void,
+            },
+        });
     let caller = &mut module.functions[0];
     let storage = caller.locals.alloc(test_local("c_argument", storage_type));
     let site = void_site(
-        &mut caller.call_targets,
+        &mut caller.execution.call_targets,
         TestCallProtocol::NativeSafe {
             safepoint: 99,
             destination: scoop_lir::CCallDestination::extern_function(function),
@@ -1024,6 +1073,7 @@ fn exact_c_argument_storage_address_reaches_the_bridge_as_its_backing_alloca() {
     );
 
     let bridge_symbol = match &module
+        .target
         .extern_functions
         .iter()
         .next()
@@ -1050,6 +1100,7 @@ fn native_global_derives_physical_storage_from_exact_c_type() {
     let mut module = values_module();
     install_test_native_global_contract(&mut module, 1);
     let get = module
+        .target
         .native_global_bridges
         .gets
         .alloc(scoop_lir::NativeGlobalGetBridge {
@@ -1057,12 +1108,13 @@ fn native_global_derives_physical_storage_from_exact_c_type() {
         });
     let address =
         module
+            .target
             .native_global_bridges
             .addresses
             .alloc(scoop_lir::NativeGlobalAddressBridge {
                 identity: global_address_bridge(1),
             });
-    module.native_globals.alloc(scoop_lir::NativeGlobal {
+    module.target.native_globals.alloc(scoop_lir::NativeGlobal {
         source_name: "machineGlobal".to_string(),
         native_symbol: "machine_global".to_string(),
         library: "fixture".to_string(),
@@ -1072,6 +1124,7 @@ fn native_global_derives_physical_storage_from_exact_c_type() {
     });
 
     let (_, global) = module
+        .target
         .native_globals
         .iter()
         .next()
@@ -1091,20 +1144,20 @@ fn equivalent_native_global_contracts_share_generated_bridge_definitions() {
     let address_symbol = address_identity.symbol().to_string();
 
     for source_name in ["firstGlobal", "secondGlobal"] {
-        let get = module
-            .native_global_bridges
-            .gets
-            .alloc(scoop_lir::NativeGlobalGetBridge {
-                identity: read_identity.clone(),
-            });
-        let address =
+        let get =
             module
+                .target
                 .native_global_bridges
-                .addresses
-                .alloc(scoop_lir::NativeGlobalAddressBridge {
-                    identity: address_identity.clone(),
+                .gets
+                .alloc(scoop_lir::NativeGlobalGetBridge {
+                    identity: read_identity.clone(),
                 });
-        module.native_globals.alloc(scoop_lir::NativeGlobal {
+        let address = module.target.native_global_bridges.addresses.alloc(
+            scoop_lir::NativeGlobalAddressBridge {
+                identity: address_identity.clone(),
+            },
+        );
+        module.target.native_globals.alloc(scoop_lir::NativeGlobal {
             source_name: source_name.to_string(),
             native_symbol: "shared_global".to_string(),
             library: "fixture".to_string(),
@@ -1152,24 +1205,28 @@ fn refined_nullable_references_cannot_cross_raw_and_code_provenance() {
 
     assert!(
         module
+            .target
             .enums
             .nullable_data_pointer_ref(raw, pointee.clone())
             .is_some()
     );
     assert!(
         module
+            .target
             .enums
             .nullable_code_pointer_ref(raw, signature.clone())
             .is_none()
     );
     assert!(
         module
+            .target
             .enums
             .nullable_code_pointer_ref(code, signature)
             .is_some()
     );
     assert!(
         module
+            .target
             .enums
             .nullable_data_pointer_ref(code, pointee)
             .is_none()
@@ -1185,10 +1242,11 @@ fn nullable_data_pointer_ref_rejects_a_mismatched_exact_pointee() {
         scoop_lir::NullNicheKind::Raw,
     );
     let reference = module
+        .target
         .enums
         .nullable_data_pointer_ref(option, scoop_lir::CDataPointee::OpaqueVoid)
         .expect("test raw-pointer niche");
-    module.structs.alloc_c(
+    module.target.structs.alloc_c(
         crate::tests::test_physical_exact(
             "MalformedNullableData",
             scoop_identity::SourceNominalKind::Struct,
@@ -1238,10 +1296,11 @@ fn nullable_code_pointer_ref_rejects_a_mismatched_exact_signature() {
         return_type: scoop_lir::CReturnType::Void,
     };
     let reference = module
+        .target
         .enums
         .nullable_code_pointer_ref(option, bound_signature)
         .expect("test code-pointer niche");
-    module.structs.alloc_c(
+    module.target.structs.alloc_c(
         crate::tests::test_physical_exact(
             "MalformedNullableCode",
             scoop_identity::SourceNominalKind::Struct,
@@ -1292,9 +1351,9 @@ fn c_layout_pointer_spelling_follows_niche_provenance() {
         "Option<FunPtr<() -> Unit>>",
         scoop_lir::NullNicheKind::Code,
     );
-    let raw_type = c_nullable_opaque_pointer(&module.enums, raw);
-    let code_type = c_nullable_function_pointer(&module.enums, code);
-    module.structs.alloc_c(
+    let raw_type = c_nullable_opaque_pointer(&module.target.enums, raw);
+    let code_type = c_nullable_function_pointer(&module.target.enums, code);
+    module.target.structs.alloc_c(
         crate::tests::test_physical_exact(
             "PointerFields",
             scoop_identity::SourceNominalKind::Struct,
@@ -1364,7 +1423,7 @@ fn exact_c_pointer_tree_survives_fields_functions_and_globals() {
         return_type: scoop_lir::CReturnType::Void,
     };
     let direct_data = c_opaque_pointer();
-    let nullable_data = c_nullable_opaque_pointer(&module.enums, raw);
+    let nullable_data = c_nullable_opaque_pointer(&module.target.enums, raw);
     let direct_code = scoop_lir::CType::CodePointer {
         signature: Box::new(callback_signature.clone()),
         storage: scoop_lir::CCodePointerStorage::Direct,
@@ -1373,6 +1432,7 @@ fn exact_c_pointer_tree_survives_fields_functions_and_globals() {
         signature: Box::new(callback_signature.clone()),
         storage: scoop_lir::CCodePointerStorage::Nullable(
             module
+                .target
                 .enums
                 .nullable_code_pointer_ref(code, callback_signature)
                 .expect("test code-pointer niche"),
@@ -1413,7 +1473,7 @@ fn exact_c_pointer_tree_survives_fields_functions_and_globals() {
         ("direct_code", direct_code),
         ("nullable_code", nullable_code),
     ];
-    module.structs.alloc_c(
+    module.target.structs.alloc_c(
         crate::tests::test_physical_exact("PointerTree", scoop_identity::SourceNominalKind::Struct),
         "PointerTree".to_string(),
         32,
@@ -1436,41 +1496,45 @@ fn exact_c_pointer_tree_survives_fields_functions_and_globals() {
             .collect(),
     );
     for (name, ty) in &pointer_types {
-        let function_seed = u8::try_from(module.extern_functions.iter().count() + 10).unwrap();
+        let function_seed =
+            u8::try_from(module.target.extern_functions.iter().count() + 10).unwrap();
         install_test_native_function_contract(&mut module, function_seed);
-        module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-            call_mode: scoop_identity::CAbiCallMode::NativeSafe,
-            identity: scoop_lir::ExternFunctionIdentity {
-                source_name: format!("roundtrip{name}"),
-                native_symbol: format!("roundtrip_{name}"),
-                library: "fixture".to_string(),
-                calling_convention: scoop_lir::CallingConvention::Cdecl,
-            },
-            call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
-                entry: Box::new(outbound_bridge(function_seed)),
-                result: scoop_identity::CResultAdaptation::Direct,
-            },
-            signature: scoop_lir::CFunctionType {
-                params: vec![ty.clone()],
-                return_type: c_value(ty.clone()),
-            },
-        });
-        let global_seed = u8::try_from(module.native_globals.len() + 40).unwrap();
-        install_test_native_global_contract(&mut module, global_seed);
-        let get = module
-            .native_global_bridges
-            .gets
-            .alloc(scoop_lir::NativeGlobalGetBridge {
-                identity: global_read_bridge(global_seed),
+        module
+            .target
+            .extern_functions
+            .alloc_c(scoop_lir::CExternFunction {
+                call_mode: scoop_identity::CAbiCallMode::NativeSafe,
+                identity: scoop_lir::ExternFunctionIdentity {
+                    source_name: format!("roundtrip{name}"),
+                    native_symbol: format!("roundtrip_{name}"),
+                    library: "fixture".to_string(),
+                    calling_convention: scoop_lir::CallingConvention::Cdecl,
+                },
+                call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
+                    entry: Box::new(outbound_bridge(function_seed)),
+                    result: scoop_identity::CResultAdaptation::Direct,
+                },
+                signature: scoop_lir::CFunctionType {
+                    params: vec![ty.clone()],
+                    return_type: c_value(ty.clone()),
+                },
             });
-        let address =
+        let global_seed = u8::try_from(module.target.native_globals.len() + 40).unwrap();
+        install_test_native_global_contract(&mut module, global_seed);
+        let get =
             module
+                .target
                 .native_global_bridges
-                .addresses
-                .alloc(scoop_lir::NativeGlobalAddressBridge {
-                    identity: global_address_bridge(global_seed),
+                .gets
+                .alloc(scoop_lir::NativeGlobalGetBridge {
+                    identity: global_read_bridge(global_seed),
                 });
-        module.native_globals.alloc(scoop_lir::NativeGlobal {
+        let address = module.target.native_global_bridges.addresses.alloc(
+            scoop_lir::NativeGlobalAddressBridge {
+                identity: global_address_bridge(global_seed),
+            },
+        );
+        module.target.native_globals.alloc(scoop_lir::NativeGlobal {
             source_name: format!("global{name}"),
             native_symbol: format!("global_{name}"),
             library: "fixture".to_string(),
@@ -1537,7 +1601,7 @@ fn exact_c_pointer_tree_survives_fields_functions_and_globals() {
 #[test]
 fn c_layout_exact_declarators_support_recursive_struct_and_function_pointers() {
     let mut module = values_module();
-    let node = module.structs.alloc_c(
+    let node = module.target.structs.alloc_c(
         crate::tests::test_physical_exact("Node", scoop_identity::SourceNominalKind::Struct),
         "Node".to_string(),
         16,
@@ -1550,17 +1614,20 @@ fn c_layout_exact_declarators_support_recursive_struct_and_function_pointers() {
     );
     let node_id = node.definition();
     let node_pointer = scoop_lir::CType::DataPointer {
-        pointee: scoop_lir::CDataPointee::Object(Box::new(c_struct(&module.structs, node_id))),
+        pointee: scoop_lir::CDataPointee::Object(Box::new(c_struct(
+            &module.target.structs,
+            node_id,
+        ))),
         storage: scoop_lir::CDataPointerStorage::Direct,
     };
     let visitor = scoop_lir::CType::CodePointer {
         signature: Box::new(scoop_lir::CFunctionType {
-            params: vec![c_struct(&module.structs, node_id)],
+            params: vec![c_struct(&module.target.structs, node_id)],
             return_type: scoop_lir::CReturnType::Void,
         }),
         storage: scoop_lir::CCodePointerStorage::Direct,
     };
-    module.structs.set_c_fields(
+    module.target.structs.set_c_fields(
         node,
         vec![
             scoop_lir::CStructField {
@@ -1620,7 +1687,7 @@ fn c_layout_exact_declarators_support_recursive_struct_and_function_pointers() {
 #[test]
 fn c_layout_rejects_a_mutual_by_value_struct_cycle() {
     let mut module = values_module();
-    let a = module.structs.alloc_c(
+    let a = module.target.structs.alloc_c(
         crate::tests::test_physical_exact("A", scoop_identity::SourceNominalKind::Struct),
         "A".to_string(),
         1,
@@ -1631,7 +1698,7 @@ fn c_layout_rejects_a_mutual_by_value_struct_cycle() {
         },
         Vec::new(),
     );
-    let b = module.structs.alloc_c(
+    let b = module.target.structs.alloc_c(
         crate::tests::test_physical_exact("B", scoop_identity::SourceNominalKind::Struct),
         "B".to_string(),
         1,
@@ -1642,7 +1709,7 @@ fn c_layout_rejects_a_mutual_by_value_struct_cycle() {
         },
         Vec::new(),
     );
-    module.structs.set_c_fields(
+    module.target.structs.set_c_fields(
         a,
         vec![scoop_lir::CStructField {
             identity: test_field_identity("A", "b"),
@@ -1653,7 +1720,7 @@ fn c_layout_rejects_a_mutual_by_value_struct_cycle() {
             },
         }],
     );
-    module.structs.set_c_fields(
+    module.target.structs.set_c_fields(
         b,
         vec![scoop_lir::CStructField {
             identity: test_field_identity("B", "a"),
@@ -1680,43 +1747,52 @@ fn c_callback_declarations_apply_exact_narrow_integer_abi_extensions() {
     let signed_bridge = static_callback_bridge(&mut module, "signed_narrow_bridge");
     install_test_c_signature(&mut module, 10);
     let signed_trampoline = static_callback_trampoline(10);
-    module.callback_bridges.alloc(scoop_lir::CallbackBridge {
-        source_name: "signedNarrow".to_string(),
-        bridge: scoop_lir::StaticCallbackTarget::Local(signed_bridge),
-        trampoline: signed_trampoline,
-        params: vec![
-            scoop_lir::CType::Integer(IntegerKind::SIGNED_8),
-            scoop_lir::CType::Integer(IntegerKind::UNSIGNED_8),
-            scoop_lir::CType::Integer(IntegerKind::SIGNED_16),
-            scoop_lir::CType::Integer(IntegerKind::UNSIGNED_16),
-            scoop_lir::CType::Boolean,
-            scoop_lir::CType::Integer(IntegerKind::SIGNED_32),
-            scoop_lir::CType::Integer(IntegerKind::UNSIGNED_32),
-            scoop_lir::CType::Integer(IntegerKind::SIGNED_64),
-            scoop_lir::CType::Integer(IntegerKind::UNSIGNED_64),
-        ],
-        return_type: c_value(scoop_lir::CType::Integer(IntegerKind::SIGNED_8)),
-    });
+    module
+        .target
+        .callback_bridges
+        .alloc(scoop_lir::CallbackBridge {
+            source_name: "signedNarrow".to_string(),
+            bridge: scoop_lir::StaticCallbackTarget::Local(signed_bridge),
+            trampoline: signed_trampoline,
+            params: vec![
+                scoop_lir::CType::Integer(IntegerKind::SIGNED_8),
+                scoop_lir::CType::Integer(IntegerKind::UNSIGNED_8),
+                scoop_lir::CType::Integer(IntegerKind::SIGNED_16),
+                scoop_lir::CType::Integer(IntegerKind::UNSIGNED_16),
+                scoop_lir::CType::Boolean,
+                scoop_lir::CType::Integer(IntegerKind::SIGNED_32),
+                scoop_lir::CType::Integer(IntegerKind::UNSIGNED_32),
+                scoop_lir::CType::Integer(IntegerKind::SIGNED_64),
+                scoop_lir::CType::Integer(IntegerKind::UNSIGNED_64),
+            ],
+            return_type: c_value(scoop_lir::CType::Integer(IntegerKind::SIGNED_8)),
+        });
     let unsigned_bridge = static_callback_bridge(&mut module, "unsigned_narrow_bridge");
     install_test_c_signature(&mut module, 11);
     let unsigned_trampoline = static_callback_trampoline(11);
-    module.callback_bridges.alloc(scoop_lir::CallbackBridge {
-        source_name: "unsignedNarrow".to_string(),
-        bridge: scoop_lir::StaticCallbackTarget::Local(unsigned_bridge),
-        trampoline: unsigned_trampoline,
-        params: Vec::new(),
-        return_type: c_value(scoop_lir::CType::Integer(IntegerKind::UNSIGNED_16)),
-    });
+    module
+        .target
+        .callback_bridges
+        .alloc(scoop_lir::CallbackBridge {
+            source_name: "unsignedNarrow".to_string(),
+            bridge: scoop_lir::StaticCallbackTarget::Local(unsigned_bridge),
+            trampoline: unsigned_trampoline,
+            params: Vec::new(),
+            return_type: c_value(scoop_lir::CType::Integer(IntegerKind::UNSIGNED_16)),
+        });
     let bool_bridge = static_callback_bridge(&mut module, "bool_narrow_bridge");
     install_test_c_signature(&mut module, 12);
     let bool_trampoline = static_callback_trampoline(12);
-    module.callback_bridges.alloc(scoop_lir::CallbackBridge {
-        source_name: "boolNarrow".to_string(),
-        bridge: scoop_lir::StaticCallbackTarget::Local(bool_bridge),
-        trampoline: bool_trampoline,
-        params: Vec::new(),
-        return_type: c_value(scoop_lir::CType::Boolean),
-    });
+    module
+        .target
+        .callback_bridges
+        .alloc(scoop_lir::CallbackBridge {
+            source_name: "boolNarrow".to_string(),
+            bridge: scoop_lir::StaticCallbackTarget::Local(bool_bridge),
+            trampoline: bool_trampoline,
+            params: Vec::new(),
+            return_type: c_value(scoop_lir::CType::Boolean),
+        });
 
     let family = foreign_callback_family(&mut module);
     add_foreign_callback_bridge(
@@ -1735,6 +1811,7 @@ fn c_callback_declarations_apply_exact_narrow_integer_abi_extensions() {
         },
     );
     let foreign_bridge_symbol = module
+        .target
         .foreign_callback_bridges
         .iter()
         .next()
@@ -1745,6 +1822,7 @@ fn c_callback_declarations_apply_exact_narrow_integer_abi_extensions() {
         .symbol()
         .to_string();
     let mut static_symbols = module
+        .target
         .callback_bridges
         .iter()
         .map(|(_, bridge)| bridge.trampoline.entry().symbol());
@@ -1786,12 +1864,14 @@ fn refined_c_pointer_references_reject_managed_niches() {
     );
     assert!(
         module
+            .target
             .enums
             .nullable_data_pointer_ref(managed, scoop_lir::CDataPointee::OpaqueVoid)
             .is_none()
     );
     assert!(
         module
+            .target
             .enums
             .nullable_code_pointer_ref(
                 managed,
@@ -1807,13 +1887,13 @@ fn refined_c_pointer_references_reject_managed_niches() {
 #[test]
 fn foreign_callback_state_decodes_only_the_closed_wire_codes() {
     let mut module = values_module();
-    let invalid_message = module.globals.alloc(Global {
+    let invalid_message = module.target.globals.alloc(Global {
         address_kind: PointerKind::Raw,
         scan: RefScan::None,
         init: GlobalInit::CString {
             identity: scoop_lir::CallableCStringIdentity::new(
                 module.cone,
-                &module.functions[0].callable_body,
+                &module.functions[0].execution.callable_body,
                 StructuralDefinitionPath::from_first(
                     StructuralPathSegment::new(StructuralDefinitionSiteRole::StringConstant, 0),
                     [],
@@ -1824,16 +1904,16 @@ fn foreign_callback_state_decodes_only_the_closed_wire_codes() {
         },
     });
     let family = foreign_callback_family(&mut module);
-    let callback = module.foreign_callback_families[family].callback;
-    let states = module.foreign_callback_families[family].states;
+    let callback = module.target.foreign_callback_families[family].callback;
+    let states = module.target.foreign_callback_families[family].states;
     let signature = scoop_signature(
-        &module.structs,
-        &module.enums,
+        &module.target.structs,
+        &module.target.enums,
         vec![LirType::Struct(callback)],
         LirType::Void,
     );
     let function = &mut module.functions[0];
-    function.signature = signature;
+    function.execution.signature = signature;
     let out = function.temps.alloc(Temp {
         ty: LirType::Enum(states.definition()),
     });
@@ -1854,7 +1934,7 @@ fn foreign_callback_state_decodes_only_the_closed_wire_codes() {
         "label %callback_state_invalid",
         &format!(
             "notail call void @scoop_rt_fatal(ptr @\"{}\")",
-            module.globals[invalid_message].symbol()
+            module.target.globals[invalid_message].symbol()
         ),
         "invalid callback state",
         "unreachable",

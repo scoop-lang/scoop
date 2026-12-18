@@ -8,8 +8,8 @@ pub enum StorageLoweringError {
     Shape(lir::TypeInstanceShapeError),
     EnumGeometry(lir::EnumStorageGeometryErrorV1),
     Scan(lir::RefScanValidationError),
-    AbiLayout(lir::AbiLayoutError),
-    AbiValue(lir::AbiValueError),
+    ByteLayout(lir::ByteLayoutError),
+    ValueBinding(lir::ValueBindingError),
     BoxDescriptor(lir::BoxDescriptorError),
     AbiClassification(lir::ScoopAbiClassificationError),
     MissingClass(scoop_mir::ClassId),
@@ -22,6 +22,10 @@ pub enum StorageLoweringError {
         index: u32,
     },
     InvalidRepresentation(&'static str),
+    Function {
+        name: String,
+        error: Box<StorageLoweringError>,
+    },
 }
 
 pub(crate) type StorageResult<T> = Result<T, StorageLoweringError>;
@@ -40,14 +44,15 @@ from_error!(lir::StorageReplayError, Replay);
 from_error!(lir::TypeInstanceShapeError, Shape);
 from_error!(lir::EnumStorageGeometryErrorV1, EnumGeometry);
 from_error!(lir::RefScanValidationError, Scan);
-from_error!(lir::AbiLayoutError, AbiLayout);
-from_error!(lir::AbiValueError, AbiValue);
+from_error!(lir::ByteLayoutError, ByteLayout);
+from_error!(lir::ValueBindingError, ValueBinding);
 from_error!(lir::BoxDescriptorError, BoxDescriptor);
 from_error!(lir::ScoopAbiClassificationError, AbiClassification);
 
 impl std::fmt::Display for StorageLoweringError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Function { name, error } => write!(formatter, "LIR lowering of {name}: {error}"),
             Self::MissingClass(class) => write!(
                 formatter,
                 "LIR object storage refers to missing class {class:?}"

@@ -156,7 +156,7 @@ fn throw_inside_try_invokes_to_the_own_landingpad() {
         panic!("a throw inside a try must be invoked")
     };
     assert_eq!(
-        call_symbol(&module, site.destination(&function.call_targets)),
+        call_symbol(&module, site.destination(&function.execution.call_targets)),
         "scoop_rt_throw"
     );
     let normal = site.normal();
@@ -337,6 +337,7 @@ fn nested_trys_unwind_to_their_own_pads() {
         inner_next,
         Vec::new(),
         mir::Terminator::Rethrow {
+            state,
             unwind: Some(inner_exit_pad),
         },
         None,
@@ -385,7 +386,7 @@ fn nested_trys_unwind_to_their_own_pads() {
         {
             if let lir::Terminator::Invoke { site } = &block.terminator {
                 invokes.push((
-                    call_symbol(&module, site.destination(&function.call_targets)),
+                    call_symbol(&module, site.destination(&function.execution.call_targets)),
                     function.blocks[site.unwind()].name.as_str(),
                 ));
             }

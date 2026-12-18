@@ -83,7 +83,7 @@ impl Fixture {
         ))
         .unwrap();
         let identity = lir::ExactLayoutIdentityV1::from_foundation(
-            provider.module().meta.target_profile,
+            provider.module().target.meta.target_profile,
             exact,
             scoop_identity::RepresentationRole::ManagedValue,
             provider.foundation(),
@@ -91,7 +91,7 @@ impl Fixture {
         .unwrap();
         let unit = lir::ExactValueLayoutV1::unit(identity, provider.foundation()).unwrap();
         let dependencies = lir::CanonicalExactLayoutExportsV1::try_new(
-            provider.module().meta.target_profile,
+            provider.module().target.meta.target_profile,
             provider.foundation(),
             vec![unit.into()],
         )

@@ -16,11 +16,11 @@ mod switches;
 #[test]
 fn partitions_callables_and_type_metadata_away_from_static_storage() {
     let mut module = exceptions_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let callable_bodies = module
         .functions
         .iter()
-        .map(|function| function.callable_body.id())
+        .map(|function| function.execution.callable_body.id())
         .collect::<BTreeSet<_>>();
     let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
 
@@ -93,7 +93,7 @@ fn partitions_callables_and_type_metadata_away_from_static_storage() {
 #[test]
 fn partition_is_complete_non_overlapping_and_excludes_generated_bridge_units() {
     let mut module = values_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
     let producer_units =
         scoop_lir::ProducerUnitPartitionV1::from_foundation(input.foundation()).unwrap();
@@ -136,11 +136,16 @@ fn partition_is_complete_non_overlapping_and_excludes_generated_bridge_units() {
 #[test]
 fn renders_only_the_callable_selected_by_each_physical_member() {
     let mut module = exceptions_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let symbols = module
         .functions
         .iter()
-        .map(|function| (function.callable_body.id(), function.symbol().to_string()))
+        .map(|function| {
+            (
+                function.execution.callable_body.id(),
+                function.symbol().to_string(),
+            )
+        })
         .collect::<Vec<_>>();
     let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
 
@@ -173,7 +178,7 @@ fn renders_only_the_callable_selected_by_each_physical_member() {
 #[test]
 fn emitted_object_set_owns_complete_members() {
     let mut module = exceptions_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let expected_bodies = module.functions.len();
     let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
 
@@ -198,7 +203,7 @@ fn emitted_object_set_owns_complete_members() {
             .count(),
         expected_bodies
     );
-    assert_eq!(emitted.target(), input.module().meta.target_profile);
+    assert_eq!(emitted.target(), input.module().target.meta.target_profile);
     assert_eq!(
         emitted.target_selection,
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1
@@ -222,7 +227,7 @@ fn emitted_object_set_owns_complete_members() {
 #[test]
 fn emitted_callable_members_materialize_every_planned_atom_boundary() {
     let mut module = exceptions_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
     let emitted = emit_object_set(
         &input,
@@ -235,6 +240,7 @@ fn emitted_callable_members_materialize_every_planned_atom_boundary() {
     .unwrap();
     let normalization = input
         .module()
+        .target
         .meta
         .target_profile
         .contract()

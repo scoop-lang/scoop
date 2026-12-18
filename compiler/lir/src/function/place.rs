@@ -1,14 +1,17 @@
-use super::{AbiValue, AbiZst, LirType};
+use super::{LirType, NativeValue, ZeroSizedValue};
 
 /// A logical value whose exact identity survives payload elision.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LogicalZstValue {
     exact: scoop_identity::PersistentExactTypeId,
-    representation: AbiZst,
+    representation: ZeroSizedValue,
 }
 
 impl LogicalZstValue {
-    pub const fn new(exact: scoop_identity::PersistentExactTypeId, representation: AbiZst) -> Self {
+    pub const fn new(
+        exact: scoop_identity::PersistentExactTypeId,
+        representation: ZeroSizedValue,
+    ) -> Self {
         Self {
             exact,
             representation,
@@ -19,7 +22,7 @@ impl LogicalZstValue {
         self.exact
     }
 
-    pub const fn representation(&self) -> &AbiZst {
+    pub const fn representation(&self) -> &ZeroSizedValue {
         &self.representation
     }
 }
@@ -35,16 +38,33 @@ pub enum LocalPlaceLifetime {
 /// storage. Codegen must never infer that decision from an LLVM empty struct.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LocalStorage {
+    Wasm {
+        ty: LirType,
+        place: crate::wasm::Place,
+    },
     LogicalZst(LogicalZstValue),
     AddressableZst(LogicalZstValue),
-    NonZero(AbiValue),
+    NonZero(NativeValue),
     /// A typed binding to the caller-provided sret address. It owns no frame storage.
-    IncomingResult(AbiValue),
+    IncomingResult(NativeValue),
 }
 
 impl LocalStorage {
+    /// Linear locals have no component slots. Read them at the expression's
+    /// evaluation point, before a later operand can write through an alias.
+    pub const fn needs_value_snapshot(&self) -> bool {
+        matches!(
+            self,
+            Self::Wasm {
+                place: crate::wasm::Place::Linear { .. } | crate::wasm::Place::AddressToken { .. },
+                ..
+            }
+        )
+    }
+
     pub const fn ty(&self) -> &LirType {
         match self {
+            Self::Wasm { ty, .. } => ty,
             Self::LogicalZst(value) | Self::AddressableZst(value) => {
                 value.representation().storage_type()
             }
@@ -52,15 +72,27 @@ impl LocalStorage {
         }
     }
 
-    pub const fn value(&self) -> Option<&AbiValue> {
+    pub const fn value(&self) -> Option<&NativeValue> {
         match self {
             Self::NonZero(value) | Self::IncomingResult(value) => Some(value),
-            Self::LogicalZst(_) | Self::AddressableZst(_) => None,
+            Self::Wasm { .. } | Self::LogicalZst(_) | Self::AddressableZst(_) => None,
         }
     }
 
     pub const fn is_zst(&self) -> bool {
-        matches!(self, Self::LogicalZst(_) | Self::AddressableZst(_))
+        match self {
+            Self::Wasm {
+                place: crate::wasm::Place::Components(parts),
+                ..
+            } => parts.is_empty(),
+            Self::Wasm {
+                place: crate::wasm::Place::AddressToken { .. },
+                ..
+            }
+            | Self::LogicalZst(_)
+            | Self::AddressableZst(_) => true,
+            Self::Wasm { .. } | Self::NonZero(_) | Self::IncomingResult(_) => false,
+        }
     }
 }
 
@@ -84,6 +116,7 @@ impl Local {
     pub fn in_coroutine_frame(mut self, parameter: u32, offset: u64) -> Self {
         debug_assert!(
             matches!(&self.storage, LocalStorage::AddressableZst(_))
+                || matches!(&self.storage,LocalStorage::Wasm{place:crate::wasm::Place::Linear{offset:at,..}|crate::wasm::Place::AddressToken{offset:at},..} if u64::from(*at)==offset)
                 || matches!(&self.storage, LocalStorage::NonZero(value) if !value.scan().contains_reference())
         );
         self.lifetime = LocalPlaceLifetime::CoroutineFrame { parameter, offset };

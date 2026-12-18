@@ -67,6 +67,7 @@ fn lowers_hello_world() {
     // Immortal globals preserve the two source strings. The executable also
     // owns one distinct managed failure root for its no-throw gateway.
     let globals: Vec<(&str, &str)> = module
+        .target
         .globals
         .iter()
         .filter_map(|(_, g)| match &g.init {
@@ -89,6 +90,7 @@ fn lowers_hello_world() {
         ]
     );
     let immortal_objects = module
+        .target
         .globals
         .iter()
         .filter_map(|(_, global)| match &global.init {
@@ -107,6 +109,7 @@ fn lowers_hello_world() {
         expected_immortal_objects.iter().collect::<Vec<_>>()
     );
     let failure_roots = module
+        .target
         .globals
         .iter()
         .filter_map(|(_, global)| match &global.init {
@@ -140,7 +143,7 @@ fn lowers_hello_world() {
     assert_eq!(
         module.functions[..expected_callable_bodies.len()]
             .iter()
-            .map(|function| &function.callable_body)
+            .map(|function| &function.execution.callable_body)
             .collect::<Vec<_>>(),
         expected_callable_bodies.iter().collect::<Vec<_>>()
     );
@@ -150,7 +153,7 @@ fn lowers_hello_world() {
             .functions
             .last()
             .expect("executable root gateway")
-            .signature
+            .execution.signature
             .result(),
         lir::AbiReturn::Direct(value) if value.storage_type() == &lir::LirType::I32
     ));
@@ -165,17 +168,17 @@ fn lowers_hello_world() {
 
     // This fixture defines its String role in the current provider.
     let lir::TypeDescriptorRef::Local(string_descriptor) =
-        module.meta.well_known_type_descriptors.string
+        module.target.meta.well_known_type_descriptors.string
     else {
         panic!("the locally defined String retains its descriptor")
     };
     assert_eq!(
-        module.meta.type_descriptors[string_descriptor]
+        module.target.meta.type_descriptors[string_descriptor]
             .identity
             .exact_type(),
         string_exact_type
     );
-    assert!(module.meta.external_type_descriptors.is_empty());
+    assert!(module.target.meta.external_type_descriptors.is_empty());
     assert!(layout_values(&module).any(|layout| matches!(
         layout.kind,
         lir::LayoutKind::Intrinsic(lir::IntrinsicTypeRepresentation::String)
@@ -267,7 +270,7 @@ fn preserves_library_output_without_an_entry() {
 
     let module = lower(source);
 
-    assert_eq!(module.output, lir::LirOutput::Library);
+    assert_eq!(module.target.output, lir::LirOutput::Library);
     assert_eq!(module.executable_entry(), None);
 }
 
@@ -370,6 +373,7 @@ fn globals_carry_complete_scans_from_their_concrete_storage_types() {
 
     let module = lower(module);
     let string_constant = module
+        .target
         .globals
         .iter()
         .map(|(_, global)| global)
@@ -394,6 +398,7 @@ fn globals_carry_complete_scans_from_their_concrete_storage_types() {
     .unwrap();
     let storage_global = |expected: &lir::StaticStorageIdentity| {
         let global = module
+            .target
             .globals
             .iter()
             .map(|(_, global)| global)

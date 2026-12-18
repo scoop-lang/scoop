@@ -530,7 +530,7 @@ fn suspend_call_generates_a_liveness_based_frame_and_resume_point() {
     assert!(foundation.enum_variants >= 2);
     assert!(foundation.enum_variant_fields >= 1);
 
-    let dump = mir::dump(&module);
+    let dump = mir::dump(&module, scoop_identity::SourcePlatform::Native);
     assert!(dump.contains("atomic_store_release kind=coroutine-frame-state"));
     assert!(dump.contains("atomic_store_release kind=coroutine-adapter-state"));
     assert!(dump.contains("AtomicCompareExchange kind=coroutine-frame-state"));
@@ -599,7 +599,7 @@ fn coroutine_transform_preserves_a_suspending_loop_header_poll_target() {
     };
     let body = &module.functions[*driver].body;
     let source_headers = body
-        .loop_header_polls
+        .loop_headers
         .iter()
         .map(|target| target.header())
         .filter(|target| body.blocks[*target].name.starts_with("while.cond"))
@@ -615,14 +615,14 @@ fn coroutine_transform_preserves_a_suspending_loop_header_poll_target() {
             .iter()
             .any(|(_, block)| block.name.starts_with("coroutine.post."))
     );
-    assert!(body.loop_header_polls.iter().all(|target| {
+    assert!(body.loop_headers.iter().all(|target| {
         let name = &body.blocks[target.header()].name;
         !name.starts_with("coroutine.resume.") && !name.starts_with("coroutine.post.")
     }));
 }
 
 #[test]
-fn suspend_intrinsic_keeps_machine_kinds_and_generated_loop_header_polls_distinct() {
+fn suspend_intrinsic_keeps_machine_kinds_and_generated_loop_headers_distinct() {
     let mut h = Harness::new();
     let main = empty_main(&mut h);
     let executable = h.finish_coroutines(main);
@@ -734,19 +734,19 @@ fn suspend_intrinsic_keeps_machine_kinds_and_generated_loop_header_polls_distinc
             );
         }
     }
-    assert_eq!(driver.body.loop_header_polls.len(), 2);
-    assert!(driver.body.loop_header_polls.iter().any(|target| {
+    assert_eq!(driver.body.loop_headers.len(), 2);
+    assert!(driver.body.loop_headers.iter().any(|target| {
         driver.body.blocks[target.header()]
             .name
             .starts_with("coroutine.completion_wait.")
     }));
-    assert!(driver.body.loop_header_polls.iter().any(|target| {
+    assert!(driver.body.loop_headers.iter().any(|target| {
         driver.body.blocks[target.header()]
             .name
             .starts_with("coroutine.registration_wait.")
     }));
 
-    let dump = mir::dump(&module);
+    let dump = mir::dump(&module, scoop_identity::SourcePlatform::Native);
     assert!(dump.contains("AtomicLoadAcquire kind=coroutine-adapter-state"));
     assert!(dump.contains("AtomicCompareExchange kind=coroutine-frame-state"));
     assert!(dump.contains("AtomicCompareExchange kind=coroutine-adapter-state"));

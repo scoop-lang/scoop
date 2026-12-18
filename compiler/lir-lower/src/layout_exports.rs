@@ -43,7 +43,7 @@ pub fn lower_layout_abi_exports(
     dependencies: LayoutAbiExportDependenciesV1<'_>,
 ) -> Result<lir::LayoutAbiExportConstituentsV1, Error> {
     let provider = input.lir.foundation().producer();
-    let target = input.lir.module().meta.target_profile;
+    let target = input.lir.module().target.meta.target_profile;
     let registrations = input.registration.registration_production().types();
     if input.mir.module().cone != provider || registrations.producer() != provider {
         return Err(Error::Provider);

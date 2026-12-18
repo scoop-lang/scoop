@@ -20,7 +20,8 @@ pub fn lir_identity_foundation_capability() -> CapabilityId {
 }
 
 pub fn manifest_test_directory_capability() -> CapabilityId {
-    known_capability("org.scoop-lang.manifest", "test-directory")
+    CapabilityId::new("org.scoop-lang.manifest", "test-directory", 2)
+        .expect("test directory capability")
 }
 
 pub fn hir_core_bootstrap_interface_capability() -> CapabilityId {
@@ -89,4 +90,8 @@ pub fn lir_link_identity_closure_capability() -> CapabilityId {
 
 pub(super) fn known_capability(namespace: &str, name: &str) -> CapabilityId {
     CapabilityId::new(namespace, name, 1).expect("built-in capability id is valid")
+}
+
+pub fn lir_wasm_gc_capability() -> CapabilityId {
+    CapabilityId::new("org.scoop-lang.lir", "wasm-gc", 2).expect("canonical Wasm GC layout id")
 }

@@ -64,7 +64,7 @@ fn location(
             | slib::CrossConeSemanticCommitError::Allocation { .. }
             | slib::CrossConeSemanticCommitError::SemanticImport(_) => None,
         },
-        Closure::MissingCompletedCurrentArtifact => None,
+        Closure::WrongBackend | Closure::MissingCompletedCurrentArtifact => None,
     }
 }
 

@@ -24,7 +24,7 @@ fn fingerprints(seed: u8) -> SemanticFingerprintRecord {
 fn compatibility() -> CompatibilityRecord {
     CompatibilityRecord::new(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap()

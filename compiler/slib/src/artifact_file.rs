@@ -20,7 +20,7 @@ pub struct ArtifactFile(Arc<ArtifactFileInner>);
 #[derive(Debug)]
 struct ArtifactFileInner {
     file: Mutex<File>,
-    target: ValidatedLirTargetSelection,
+    target: scoop_lir::CompilationTarget,
     directory: OnceLock<ArtifactFileDirectory>,
 }
 
@@ -40,15 +40,15 @@ enum MemberDecoder<'decoder> {
 }
 
 impl ArtifactFile {
-    pub fn open(path: &Path, target: ValidatedLirTargetSelection) -> io::Result<Self> {
+    pub fn open(path: &Path, target: impl Into<scoop_lir::CompilationTarget>) -> io::Result<Self> {
         Ok(Self(Arc::new(ArtifactFileInner {
             file: Mutex::new(File::open(path)?),
-            target,
+            target: target.into(),
             directory: OnceLock::new(),
         })))
     }
 
-    pub fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub fn target_selection(&self) -> scoop_lir::CompilationTarget {
         self.0.target
     }
 

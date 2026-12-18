@@ -12,7 +12,14 @@ import package_manifest
 import release_build
 from build_support import RELEASE_CONFIG, ROOT, build_lock
 from package_libraries import library_files
-from target_catalog import HMOS_TARGET, PROFILING_TARGETS, TARGETS, linux_compiler_builtins
+from target_catalog import (
+    COMPILATION_TARGETS,
+    HMOS_TARGET,
+    PROFILING_TARGETS,
+    TARGETS,
+    WASM_GC,
+    linux_compiler_builtins,
+)
 
 COMPONENTS = ("toolchain", "target")
 
@@ -39,6 +46,8 @@ def target_licenses(sysroot, target):
         return component, [packaged if packaged.is_file() else built]
 
     yield "ryu", package_licenses.license_files(source / "ryu")
+    if target == WASM_GC:
+        return
     if TARGETS[target]["os"] != "windows":
         yield "libbacktrace", package_licenses.license_files(source / "libbacktrace")
     if TARGETS[target]["os"] in ("linux", "windows"):
@@ -101,7 +110,7 @@ def publish_locked(args, release, component, target, cid, output, state, sysroot
         files = library_files(sysroot, target)
         site = Path("docs") / target
         files.append((docs or sysroot / site, site))
-        if TARGETS[target]["native_environment"].startswith("LlvmMingw"):
+        if target in TARGETS and TARGETS[target]["native_environment"].startswith("LlvmMingw"):
             inputs.append(sysroot / "lib" / target / "toolchain/include/windows.h")
             notices = Path("share/licenses") / ("native-" + target)
             files.append((sysroot / notices, notices))
@@ -144,7 +153,7 @@ def publish_locked(args, release, component, target, cid, output, state, sysroot
 def main():
     parser = release_build.parser(__doc__)
     parser.add_argument("component", choices=COMPONENTS)
-    parser.add_argument("--target", choices=TARGETS)
+    parser.add_argument("--target", choices=COMPILATION_TARGETS)
     parser.add_argument("--prepared-sysroot", type=Path)
     args = parser.parse_args()
     target_needed = args.component == "target"

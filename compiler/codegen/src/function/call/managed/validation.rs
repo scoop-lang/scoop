@@ -94,7 +94,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         id.into_u32()
                     ))
                 })?;
-                if signature != &declaration.signature
+                if signature != &declaration.execution.signature
                     || matches!(
                         result,
                         TypedCallResult::Indirect {

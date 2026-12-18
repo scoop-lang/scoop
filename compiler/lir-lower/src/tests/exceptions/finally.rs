@@ -181,6 +181,7 @@ fn return_inside_try_runs_finally_before_returning() {
         rethrow_finally,
         vec![call_stmt(user_call(cleanup))],
         mir::Terminator::Rethrow {
+            state,
             unwind: Some(exit_pad),
         },
         Some(exit_pad),
@@ -195,7 +196,7 @@ fn return_inside_try_runs_finally_before_returning() {
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
     let _ = f;

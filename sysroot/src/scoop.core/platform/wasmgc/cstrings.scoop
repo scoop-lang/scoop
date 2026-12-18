@@ -1,0 +1,6 @@
+@Unsafe
+internal fun coreCStringLength(pointer: Ptr<Int8>): ULong {
+    var length = 0L
+    while (pointer.load(length).toInt() != 0) { length += 1L }
+    return length.toULong()
+}

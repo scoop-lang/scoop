@@ -9,6 +9,11 @@ pub(crate) fn encode_type(
     e: &mut Encoder,
 ) -> Result<(), EncodeError> {
     let (tag, payload) = match ty {
+        LirType::EngineRef(_) | LirType::WasmRecord(_) => {
+            return Err(EncodeError::InvalidValue(
+                "Wasm type in a native signature".into(),
+            ));
+        }
         LirType::Void => (1, false),
         LirType::I1 => (2, false),
         LirType::I8 => (3, false),
@@ -41,9 +46,11 @@ pub(crate) fn encode_type(
             }
             Ok(())
         }
-        LirType::Struct(id) => module.structs[*id].exact_type.encode(e),
-        LirType::Enum(id) => module.enums[*id].exact_type.encode(e),
-        LirType::Void
+        LirType::Struct(id) => module.target.structs[*id].exact_type.encode(e),
+        LirType::Enum(id) => module.target.enums[*id].exact_type.encode(e),
+        LirType::EngineRef(_)
+        | LirType::WasmRecord(_)
+        | LirType::Void
         | LirType::I1
         | LirType::I8
         | LirType::I16

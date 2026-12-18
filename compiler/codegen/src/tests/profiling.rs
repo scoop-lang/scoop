@@ -16,18 +16,18 @@ fn profiling_counters_survive_production_object_emission() {
     .flat_map(|target| [false, true].map(|odr| (target, odr)))
     {
         let mut module = values_module();
-        module.output = scoop_lir::LirOutput::Library;
-        module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+        module.target.output = scoop_lir::LirOutput::Library;
+        module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
         if odr {
-            module.functions[0].callable_body = odr_callable_body("profiled-shared");
+            module.functions[0].execution.callable_body = odr_callable_body("profiled-shared");
             refresh_test_safepoints(&mut module.functions[0]);
         }
         for function in &mut module.functions {
             let key = BodyKey {
-                body: BodyId::from_key(function.callable_body.identity_record().key()),
+                body: BodyId::from_key(function.execution.callable_body.identity_record().key()),
                 fingerprint: scoop_wire::Digest256::from_array([7; 32]).into(),
             };
-            module.meta.profile_bodies.push(BodyLayout {
+            module.target.meta.profile_bodies.push(BodyLayout {
                 key,
                 name: function.debug_name.clone(),
                 positions: [PositionKind::Entry, PositionKind::Block]
@@ -151,7 +151,13 @@ fn profiling_sets_llvm_module_summary_from_the_linked_distribution() {
     let mut module = values_module();
     let symbol = module.functions[0].symbol().to_owned();
     let key = BodyKey {
-        body: BodyId::from_key(module.functions[0].callable_body.identity_record().key()),
+        body: BodyId::from_key(
+            module.functions[0]
+                .execution
+                .callable_body
+                .identity_record()
+                .key(),
+        ),
         fingerprint: scoop_wire::Digest256::from_array([7; 32]).into(),
     };
     let body = BodyLayout {
@@ -231,7 +237,7 @@ fn profiling_sets_llvm_module_summary_from_the_linked_distribution() {
         }
     );
     let entries = feedback.entry_counts([key], &[]);
-    module.meta.machine_profile = Some(scoop_lir::MachineProfile {
+    module.target.meta.machine_profile = Some(scoop_lir::MachineProfile {
         program: feedback.program,
         entries,
     });
@@ -251,6 +257,7 @@ fn profiling_sets_llvm_module_summary_from_the_linked_distribution() {
         assert!(ir.contains(field), "{field}: {ir}");
     }
     module
+        .target
         .meta
         .machine_profile
         .as_mut()

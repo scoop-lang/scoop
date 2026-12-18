@@ -3,23 +3,24 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use scoop_identity::{ConeCoordinate, ConeIdentity};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 
 use super::CrossConeClosureGraphError;
 use crate::{ConeKind, DependencyRecord};
 
 pub(crate) trait CrossConeClosureArtifact {
+    type Target: Copy + Eq + Into<CompilationTarget>;
     fn coordinate(&self) -> &ConeCoordinate;
     fn identity(&self) -> ConeIdentity;
     fn kind(&self) -> ConeKind;
-    fn target_selection(&self) -> ValidatedLirTargetSelection;
+    fn target_selection(&self) -> Self::Target;
     fn direct_dependencies(&self) -> &[DependencyRecord];
     fn dependency_record(&self) -> DependencyRecord;
 }
 
-pub(crate) struct ValidatedCrossConeClosureGraph<T> {
+pub(crate) struct ValidatedCrossConeClosureGraph<T: CrossConeClosureArtifact> {
     pub(crate) current: ConeIdentity,
-    pub(crate) target: ValidatedLirTargetSelection,
+    pub(crate) target: T::Target,
     pub(crate) direct: Vec<ConeIdentity>,
     pub(crate) dependency_first: Vec<T>,
     pub(crate) positions: BTreeMap<ConeIdentity, usize>,
@@ -28,7 +29,7 @@ pub(crate) struct ValidatedCrossConeClosureGraph<T> {
 
 pub(crate) fn validate_artifact_graph<T: CrossConeClosureArtifact>(
     current: ConeIdentity,
-    target: ValidatedLirTargetSelection,
+    target: T::Target,
     direct: Vec<ConeIdentity>,
     mut dependency_first: Vec<T>,
     current_artifact: Option<T>,
@@ -53,8 +54,8 @@ pub(crate) fn validate_artifact_graph<T: CrossConeClosureArtifact>(
         if artifact.target_selection() != target {
             return Err(CrossConeClosureGraphError::TargetMismatch {
                 identity,
-                expected: target,
-                actual: artifact.target_selection(),
+                expected: target.into(),
+                actual: artifact.target_selection().into(),
             });
         }
         validate_unique_version(&mut versions, artifact.coordinate())?;
@@ -73,8 +74,8 @@ pub(crate) fn validate_artifact_graph<T: CrossConeClosureArtifact>(
         if artifact.target_selection() != target {
             return Err(CrossConeClosureGraphError::TargetMismatch {
                 identity: current,
-                expected: target,
-                actual: artifact.target_selection(),
+                expected: target.into(),
+                actual: artifact.target_selection().into(),
             });
         }
         let artifact_direct = artifact

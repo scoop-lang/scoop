@@ -35,8 +35,8 @@ pub(super) fn plan(
     let generators = scoop_toolchain::GeneratorPrograms::from_cli(&args.generators, &cwd)
         .map_err(crate::cli::commands::toolchain)?;
     let triple = target(args.target)?;
-    let selection =
-        scoop_toolchain::select_target(&triple).map_err(crate::cli::commands::toolchain)?;
+    let selection = scoop_toolchain::select_compilation_target(&triple)
+        .map_err(crate::cli::commands::toolchain)?;
     let profile = args.profile.unwrap_or(if args.release {
         BuildProfile::Release
     } else {
@@ -78,11 +78,31 @@ pub(super) fn plan(
     if args.optimizer.is_some() && profile == BuildProfile::Debug {
         return Err(config("--opt requires the release build profile"));
     }
-    let debug_info = args.debug_info.unwrap_or(match profile {
-        BuildProfile::Debug => scoop_lir::DebugInfoLevel::Full,
-        BuildProfile::Release => scoop_lir::DebugInfoLevel::None,
-        BuildProfile::Profiling => scoop_lir::DebugInfoLevel::LineTables,
+    let native = selection.native().is_some();
+    let debug_info = args.debug_info.unwrap_or(if !native {
+        scoop_lir::DebugInfoLevel::None
+    } else {
+        match profile {
+            BuildProfile::Debug => scoop_lir::DebugInfoLevel::Full,
+            BuildProfile::Release => scoop_lir::DebugInfoLevel::None,
+            BuildProfile::Profiling => scoop_lir::DebugInfoLevel::LineTables,
+        }
     });
+    if !native
+        && (profile == BuildProfile::Profiling
+            || profile_use.is_some()
+            || !args.rebuild_cones.is_empty()
+            || enable_gc_stress
+            || enable_startup_stats
+            || args.runtime_objects.is_some()
+            || args.runtime_root.is_some()
+            || !args.library_path.is_empty()
+            || debug_info != scoop_lir::DebugInfoLevel::None)
+    {
+        return Err(config(
+            "Wasm GC does not accept PGO, native runtime, library, stress or debug options",
+        ));
+    }
     let sysroot = absolute(
         &cwd,
         scoop_toolchain::configured_sysroot_root(sysroot)
@@ -95,7 +115,7 @@ pub(super) fn plan(
         .unwrap_or_else(|| {
             scoop_toolchain::system_library_root(
                 &sysroot,
-                selection.target(),
+                selection,
                 profile.instrumentation(),
                 profile_use.is_some(),
             )
@@ -111,13 +131,13 @@ pub(super) fn plan(
     let mut inputs = prepare(PrepareInput {
         install,
         diagnostics,
-        require_native: true,
+        require_native: native,
         cwd: &cwd,
         input: args.root_input,
         options: args.packages,
         executable: package_manager,
         purpose,
-        target: selection.target().contract().canonical_triple(),
+        target: selection.canonical_triple(),
         sysroot: &sysroot,
         rebuild_cones: &args.rebuild_cones,
         system_library_root: Some(&system_library_root),
@@ -127,7 +147,7 @@ pub(super) fn plan(
     let cache = super::paths::build_cache(
         &cwd,
         &target_dir,
-        selection.target().contract().canonical_triple(),
+        selection.canonical_triple(),
         profile,
         args.cache_dir,
     )?;
@@ -137,35 +157,46 @@ pub(super) fn plan(
             .map_err(crate::cli::commands::toolchain)?,
     };
     let (c_toolchain, mut final_link) = args.native.resolve(&cwd, &sysroot)?;
+    if !native && final_link.requires_native_linker() {
+        return Err(config(
+            "Wasm GC does not accept native link, debug or stack trace options",
+        ));
+    }
     final_link.emit_debug_file |= debug_info != scoop_lir::DebugInfoLevel::None;
     let target = GraphTarget::requested(super::native::target_request(triple, &c_toolchain)?)
         .map_err(config)?;
     if args.profile_function_layout
         && (profile_use.is_none()
-            || target.lir_target().native_object_format() != scoop_lir::NativeObjectFormat::MachO64)
+            || target
+                .native_profile()
+                .is_none_or(|p| p.native_object_format() != scoop_lir::NativeObjectFormat::MachO64))
     {
         return Err(config(
             "--profile-function-layout requires a Darwin feedback build",
         ));
     }
-    let runtime = match (args.runtime_objects, args.runtime_root) {
-        (Some(index), _) => RuntimeInput::ObjectIndex(absolute(&cwd, index)?),
-        (_, Some(root)) => RuntimeInput::SourceRoot(absolute(&cwd, root)?),
-        (None, None) => RuntimeInput::ObjectIndex(if profile == BuildProfile::Profiling {
-            scoop_toolchain::default_profiling_runtime_index(
-                &sysroot,
-                target.lir_target(),
-                enable_gc_stress,
-                enable_startup_stats,
-            )
-        } else {
-            scoop_toolchain::default_runtime_index(
-                &sysroot,
-                target.lir_target(),
-                enable_gc_stress,
-                enable_startup_stats,
-            )
-        }),
+    let runtime = if let Some(native) = target.native_profile() {
+        match (args.runtime_objects, args.runtime_root) {
+            (Some(index), _) => RuntimeInput::ObjectIndex(absolute(&cwd, index)?),
+            (_, Some(root)) => RuntimeInput::SourceRoot(absolute(&cwd, root)?),
+            (None, None) => RuntimeInput::ObjectIndex(if profile == BuildProfile::Profiling {
+                scoop_toolchain::default_profiling_runtime_index(
+                    &sysroot,
+                    native,
+                    enable_gc_stress,
+                    enable_startup_stats,
+                )
+            } else {
+                scoop_toolchain::default_runtime_index(
+                    &sysroot,
+                    native,
+                    enable_gc_stress,
+                    enable_startup_stats,
+                )
+            }),
+        }
+    } else {
+        RuntimeInput::Engine
     };
     let profile_libraries = if args.rebuild_cones.is_empty() {
         None
@@ -226,7 +257,7 @@ pub(super) fn plan(
     }
     let output = output.map(|path| absolute(&cwd, path)).transpose()?;
     let libraries = paths(&cwd, args.library_path)?;
-    saved_options.target = Some(selection.target().contract().canonical_triple().to_owned());
+    saved_options.target = Some(selection.canonical_triple().to_owned());
     saved_options.profile = Some(profile);
     saved_options.release = false;
     let requests = graphs
@@ -241,7 +272,7 @@ pub(super) fn plan(
             );
             options.packages.members = Default::default();
             if let Some(minimum) = graph.target().apple_minimum_os()
-                && let Some(platform) = scoop_target_data::definition(selection.target().id())
+                && let Some(platform) = scoop_target_data::definition(selection.id())
                     .and_then(|target| target.apple_platform())
             {
                 options.native.deployment =

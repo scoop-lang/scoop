@@ -7,7 +7,7 @@ use super::*;
 
 mod dynamic;
 mod runtime;
-pub(crate) use dynamic::{FunctionDispatch, FunctionExecution, InterfaceCallable};
+use logical::DynamicCall;
 pub(crate) use runtime::runtime_signature;
 
 pub(crate) struct SignatureRequests {
@@ -15,8 +15,7 @@ pub(crate) struct SignatureRequests {
     pub(crate) scoop_externs: HashMap<mir::ExternFunctionId, lir::ScoopAbiRequestId>,
     pub(crate) c_externs: HashMap<mir::ExternFunctionId, lir::CAbiRequestId>,
     pub(crate) bridges: HashMap<mir::ExternFunctionId, lir::ScoopAbiRequestId>,
-    pub(crate) interfaces: HashMap<InterfaceCallable, lir::ScoopAbiRequestId>,
-    pub(crate) function_values: HashMap<FunctionExecution, lir::ScoopAbiRequestId>,
+    pub(crate) dynamic: HashMap<DynamicCall, lir::ScoopAbiRequestId>,
     pub(crate) native_pointers: HashMap<mir::FunctionTypeId, lir::CAbiRequestId>,
     pub(crate) runtime: HashMap<lir::RuntimeFunction, lir::ScoopAbiRequestId>,
     pub(crate) release: lir::ScoopAbiRequestId,
@@ -31,6 +30,14 @@ pub(crate) struct Signatures {
 }
 
 impl Signatures {
+    pub(crate) fn definition(&self, id: mir::FunctionId) -> &lir::ScoopAbiSignature {
+        self.plans.scoop(self.requests.functions[&id])
+    }
+
+    pub(crate) fn dynamic(&self, key: &DynamicCall) -> &lir::ScoopAbiSignature {
+        self.plans.scoop(self.requests.dynamic[key])
+    }
+
     pub(crate) fn runtime(&self, function: lir::RuntimeFunction) -> &lir::ScoopAbiSignature {
         self.plans.scoop(self.requests.runtime[&function])
     }
@@ -50,11 +57,7 @@ pub(crate) fn prepare(
         .iter()
         .map(|(id, function)| {
             builder
-                .mir_scoop(
-                    module,
-                    function.params.iter().map(|p| &p.ty),
-                    &function.return_ty,
-                )
+                .bound_scoop(logical::Signature::definition(module, function))
                 .map(|signature| (id, signature))
         })
         .collect::<StorageResult<_>>()?;
@@ -97,7 +100,7 @@ pub(crate) fn prepare(
             runtime.insert(function, signature);
         }
     }
-    let (interfaces, function_values, native_pointers) =
+    let (dynamic, native_pointers) =
         dynamic::prepare(&mut builder, module, structs, enums, external, external_map)?;
     let release = builder.scoop([lir::RAW_PTR], None)?;
     let root = builder.scoop(
@@ -113,8 +116,7 @@ pub(crate) fn prepare(
             scoop_externs,
             c_externs,
             bridges,
-            interfaces,
-            function_values,
+            dynamic,
             native_pointers,
             runtime,
             release,

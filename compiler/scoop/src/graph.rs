@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use scoop_identity::{ConeCoordinate, ConeIdentity, RequestedConeKind};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_slib::{ConeKind, ConeSourceForm, DependencyRecord};
 
 use crate::discovery::{
@@ -26,7 +26,7 @@ pub struct ResolvedBuildGraph {
     dependency_first: Vec<ConeIdentity>,
     source_inputs: BTreeMap<ConeIdentity, ResolvedDependencyProjection>,
     root_kind: RequestedConeKind,
-    target_selection: ValidatedLirTargetSelection,
+    target_selection: CompilationTarget,
     context: BuildContext,
 }
 
@@ -98,7 +98,7 @@ impl ResolvedBuildGraph {
         self.root_kind
     }
 
-    pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub const fn target_selection(&self) -> CompilationTarget {
         self.target_selection
     }
 
@@ -185,7 +185,7 @@ pub(crate) struct ResolvedGraphParts {
     pub(crate) dependency_first: Vec<ConeIdentity>,
     pub(crate) source_inputs: BTreeMap<ConeIdentity, ResolvedDependencyProjection>,
     pub(crate) root_kind: RequestedConeKind,
-    pub(crate) target_selection: ValidatedLirTargetSelection,
+    pub(crate) target_selection: CompilationTarget,
     pub(crate) context: BuildContext,
 }
 

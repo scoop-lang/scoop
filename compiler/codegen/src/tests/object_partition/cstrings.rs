@@ -19,8 +19,8 @@ fn message_module(odr: bool) -> (Module, ObjectDefinitionAtomId) {
     )
     .unwrap();
     let atom = identity.atom_record().id();
-    module.globals = Arena::new();
-    let message = module.globals.alloc(Global {
+    module.target.globals = Arena::new();
+    let message = module.target.globals.alloc(Global {
         address_kind: PointerKind::Raw,
         scan: RefScan::None,
         init: GlobalInit::CString {
@@ -42,17 +42,19 @@ fn message_module(odr: bool) -> (Module, ObjectDefinitionAtomId) {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: body,
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: body,
+            signature: plain_scoop_signature(Vec::new(), RAW_PTR),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(Vec::new(), RAW_PTR),
-        call_targets: CallTargets::default(),
-        safepoints: scoop_lir::SafepointIdentities::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
         entry,
     }];
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     (module, atom)
 }
 
@@ -66,7 +68,8 @@ fn callable_cstring_has_one_disjoint_definition_range() {
         for mode in [OptimizationMode::Debug, OptimizationMode::Release] {
             for odr in [false, true] {
                 let (mut module, atom) = message_module(odr);
-                module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+                module.target.meta =
+                    string_metadata_for(scoop_target_data::layout(target).unwrap());
                 let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
                 let profile = ValidatedBackendProfile::for_selection(
                     scoop_target_data::selection(target).unwrap(),
@@ -93,6 +96,7 @@ fn callable_cstring_has_one_disjoint_definition_range() {
                 let file = object::File::parse(bytes.as_slice()).unwrap();
                 let normalization = input
                     .module()
+                    .target
                     .meta
                     .target_profile
                     .contract()

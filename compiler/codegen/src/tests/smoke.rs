@@ -19,7 +19,7 @@ fn emits_non_empty_object_file() {
 #[test]
 fn shared_codegen_preserves_odr_callable_linkage() {
     let mut module = values_module();
-    module.functions[0].callable_body = odr_callable_body("shared_function");
+    module.functions[0].execution.callable_body = odr_callable_body("shared_function");
     refresh_test_safepoints(&mut module.functions[0]);
     let machine = host_target_machine().expect("target machine");
     let context = Context::create();
@@ -54,7 +54,7 @@ fn executable_emits_only_the_typed_persistent_entry_body() {
 #[test]
 fn library_does_not_emit_a_fixed_entry_symbol() {
     let mut module = values_module();
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
 
     let ir = ir_of(&module);
 
@@ -196,6 +196,7 @@ fn switch_weights_follow_the_final_case_order_even_for_a_shared_successor() {
         panic!("expected conditional entry")
     };
     block.terminator = Terminator::Switch {
+        domain: scoop_lir::SwitchDomain::Integer(scoop_lir::IntegerKind::UNSIGNED_64),
         value: Value::IntegerConst(LirIntegerConstant::Unsigned64(2)),
         weights: Some(Box::new(scoop_profile::SwitchEdges {
             otherwise: 3,
@@ -369,11 +370,14 @@ fn raw_load_rejects_machine_scalar_result() {
         Instruction::RawLoad {
             out,
             pointer: Value::Temp(pointer),
-            pointee: abi_value_with_layout(
-                LirType::MachineScalar(MachineScalarKind::EnumTag),
-                8,
-                8,
-                RefScan::None,
+            pointee: scoop_lir::RawPointee::Native(
+                abi_value_with_layout(
+                    LirType::MachineScalar(MachineScalarKind::EnumTag),
+                    8,
+                    8,
+                    RefScan::None,
+                )
+                .into_bytes(),
             ),
         },
     ]);
@@ -402,11 +406,14 @@ fn raw_store_rejects_machine_scalar_value() {
         Instruction::RawStore {
             pointer: Value::Temp(pointer),
             value: Value::MachineScalar(MachineScalarValue::EnumTag(0)),
-            pointee: abi_value_with_layout(
-                LirType::MachineScalar(MachineScalarKind::EnumTag),
-                8,
-                8,
-                RefScan::None,
+            pointee: scoop_lir::RawPointee::Native(
+                abi_value_with_layout(
+                    LirType::MachineScalar(MachineScalarKind::EnumTag),
+                    8,
+                    8,
+                    RefScan::None,
+                )
+                .into_bytes(),
             ),
         },
     ]);
@@ -485,7 +492,7 @@ fn runtime_call_signature_cannot_relabel_a_machine_result() {
         ty: LirType::MachineScalar(MachineScalarKind::EnumTag),
     });
     let call = direct_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::NoGc {
             destination: no_gc_runtime(scoop_lir::NoGcRuntimeFunction::GcStats),
         },
@@ -516,12 +523,12 @@ fn runtime_call_signature_cannot_relabel_a_machine_result() {
 #[test]
 fn string_compare_runtime_contract_returns_canonical_long_i64() {
     let mut module = values_module();
-    let left = module.globals.iter().next().expect("left string").0;
-    let right = module.globals.iter().nth(1).expect("right string").0;
+    let left = module.target.globals.iter().next().expect("left string").0;
+    let right = module.target.globals.iter().nth(1).expect("right string").0;
     let function = &mut module.functions[0];
     let out = function.temps.alloc(Temp { ty: LirType::I64 });
     let call = direct_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::NoGc {
             destination: no_gc_runtime(scoop_lir::NoGcRuntimeFunction::StringCompare),
         },
@@ -550,7 +557,7 @@ fn statepoint_plan_cannot_publish_a_machine_scalar_as_a_managed_root() {
         LirType::MachineScalar(MachineScalarKind::EnumTag),
     ));
     let mut call = void_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::Managed {
             safepoint: 99,
             destination: managed_runtime(scoop_lir::ManagedRuntimeFunction::GcCollect),

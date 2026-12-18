@@ -1,0 +1,16 @@
+package demo.mid
+
+import demo.data.*
+
+public fun flags(rows: Source, status: Status, mask: UInt8): Int = rows.combine(status, mask)
+
+public fun total(rows: Source): Long {
+    val offset = 4L
+    return through<Sample>(rows.get()) { item -> item.amount + offset }
+}
+
+public fun raiseThrough(rows: Source, failure: Throwable) {
+    rows.raise(failure)
+}
+
+public fun <T : value> bytes(): ULong = width<T>()

@@ -21,7 +21,7 @@ impl<'input> ValidatedGraphArtifact<'input> {
         lir: &crate::DecodedMetadataEnvelope<'_>,
     ) -> Result<super::DecodedCrossConeLayoutLinkOnlySections, SingleConeLinkSectionDecodeError>
     {
-        let profile = ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
+        let profile = ArtifactCapabilityProfile::Native;
         profile
             .validate_link_manifest_inventory(self.envelope.manifest().sections())
             .map_err(SingleConeLinkSectionDecodeError::Inventory)?;
@@ -48,7 +48,7 @@ impl<'input> ValidatedGraphArtifact<'input> {
         self,
     ) -> Result<DecodedCrossConeLayoutLinkSections<'input>, CrossConeLayoutLinkSectionDecodeError>
     {
-        let profile = require_strong_profile(&self, ArtifactCapabilityProfile::CROSS_CONE_GENERIC)?;
+        let profile = require_strong_profile(&self, ArtifactCapabilityProfile::Native)?;
         profile
             .validate_compile_manifest_inventory(self.envelope.manifest().sections())
             .map_err(SingleConeLinkSectionDecodeError::Inventory)?;

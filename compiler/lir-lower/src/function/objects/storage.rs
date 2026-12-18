@@ -10,12 +10,21 @@ impl FunctionLowerer<'_> {
         ty: &mir::Type,
     ) -> StorageResult<lir::Value> {
         let storage = self.value_type(ty);
-        match abi::classify_storage(self.context, storage, self.structs, self.enums)? {
-            abi::ValueStorage::ZeroSized(representation) => {
+        match crate::storage::bytes(
+            self.target.projection.context,
+            storage,
+            self.target.projection.structs,
+            self.target.projection.enums,
+        )? {
+            lir::StorageLayout::ZeroSized(representation) => {
                 Ok(self.logical_zst_value(ty, representation))
             }
-            abi::ValueStorage::NonZero(value) => {
-                let offset = self.class_layouts.field_offset(class, index, ty)?;
+            lir::StorageLayout::NonZero(value) => {
+                let offset = self
+                    .target
+                    .projection
+                    .class_layouts
+                    .field_offset(class, index, ty)?;
                 let out = self.new_temp(value.storage_type().clone());
                 self.push(lir::Instruction::ReleaseFieldLoad { out, offset });
                 Ok(lir::Value::Temp(out))
@@ -29,11 +38,16 @@ impl FunctionLowerer<'_> {
         ty: &mir::Type,
     ) -> StorageResult<lir::Value> {
         let storage = self.value_type(ty);
-        match abi::classify_storage(self.context, storage, self.structs, self.enums)? {
-            abi::ValueStorage::ZeroSized(representation) => {
+        match crate::storage::bytes(
+            self.target.projection.context,
+            storage,
+            self.target.projection.structs,
+            self.target.projection.enums,
+        )? {
+            lir::StorageLayout::ZeroSized(representation) => {
                 Ok(self.logical_zst_value(ty, representation))
             }
-            abi::ValueStorage::NonZero(value) => {
+            lir::StorageLayout::NonZero(value) => {
                 let out = self.load_at_offset(object, offset, value.storage_type().clone());
                 Ok(lir::Value::Temp(out))
             }
@@ -48,9 +62,14 @@ impl FunctionLowerer<'_> {
         ty: &mir::Type,
     ) -> StorageResult<()> {
         let storage = self.value_type(ty);
-        match abi::classify_storage(self.context, storage, self.structs, self.enums)? {
-            abi::ValueStorage::ZeroSized(_) => Ok(()),
-            abi::ValueStorage::NonZero(storage) => {
+        match crate::storage::bytes(
+            self.target.projection.context,
+            storage,
+            self.target.projection.structs,
+            self.target.projection.enums,
+        )? {
+            lir::StorageLayout::ZeroSized(_) => Ok(()),
+            lir::StorageLayout::NonZero(storage) => {
                 self.store_at_offset(object, offset, value, storage.storage_type().clone());
                 Ok(())
             }

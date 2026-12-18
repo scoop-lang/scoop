@@ -9,7 +9,7 @@ mod backend;
 mod c_toolchain;
 pub use backend::{BackendProfileId, BackendProfileWireId};
 pub use c_toolchain::CBridgeToolchainProfileId;
-pub use target::{TargetProfileId, TargetProfileWireId};
+pub use target::{SourcePlatform, SourceTarget, TargetProfileId, TargetProfileWireId};
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct CapabilityId {
@@ -227,6 +227,14 @@ capability_refinement!(
 pub struct ArtifactCapabilityProfileId(CapabilityId);
 
 impl ArtifactCapabilityProfileId {
+    pub fn wasm_gc() -> Self {
+        Self(CapabilityId {
+            namespace: "org.scoop-lang.slib-profile".to_owned(),
+            name: "wasm-gc".to_owned(),
+            major_version: 1,
+        })
+    }
+
     pub fn cross_cone_generic() -> Self {
         Self(CapabilityId {
             namespace: "org.scoop-lang.slib-profile".to_owned(),
@@ -242,7 +250,7 @@ impl ArtifactCapabilityProfileId {
     pub fn refine(
         capability: CapabilityId,
     ) -> Result<Self, ArtifactCapabilityProfileRefinementError> {
-        if capability == Self::cross_cone_generic().0 {
+        if capability == Self::cross_cone_generic().0 || capability == Self::wasm_gc().0 {
             Ok(Self(capability))
         } else {
             Err(ArtifactCapabilityProfileRefinementError { actual: capability })

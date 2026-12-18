@@ -9,7 +9,7 @@ use scoop_identity::{
     ConeCoordinate, ConeIdentity, SemanticIdentityImport, SemanticIdentitySession,
     SemanticOriginFingerprint, ValidatedIdentityGraph,
 };
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 
 use crate::{
     CrossConeArtifactClosureValidationError as Error, CrossConeClosureArtifactSlotV1 as Slot,
@@ -17,10 +17,11 @@ use crate::{
 };
 
 mod machine;
+pub use machine::WasmDependencies;
 mod read;
 
 struct HirDependency<'input> {
-    graph: ValidatedGraphArtifact<'input>,
+    graph: ValidatedGraphArtifact<'input, CompilationTarget>,
     identities: ValidatedIdentityGraph,
     foundation: Rc<hir::CanonicalHirFoundation>,
     core: Rc<hir::CoreBootstrapInterfaceSectionV1>,
@@ -33,7 +34,7 @@ struct HirDependency<'input> {
 /// remain in the same files until the current HIR selects their providers.
 pub struct CompileDependencyClosure<'input> {
     current: ConeIdentity,
-    target: ValidatedLirTargetSelection,
+    target: CompilationTarget,
     direct: Vec<ConeIdentity>,
     providers: Vec<HirDependency<'input>>,
     imported: Vec<hir::ImportedHirFoundation>,
@@ -46,15 +47,16 @@ impl<'input> CompileDependencyClosure<'input> {
     /// The caller supplies the manifest-checked, dependency-first file graph.
     pub fn read_hir(
         current: ConeIdentity,
-        target: ValidatedLirTargetSelection,
+        target: impl Into<CompilationTarget>,
         direct: Vec<ConeIdentity>,
         dependency_first: Vec<&'input crate::ArtifactFile>,
     ) -> Result<Self, Error> {
+        let target = target.into();
         let mut providers = Vec::with_capacity(dependency_first.len());
         let mut positions = BTreeMap::new();
         let mut dependencies: Vec<Vec<usize>> = Vec::with_capacity(dependency_first.len());
         for (position, file) in dependency_first.into_iter().enumerate() {
-            let graph = crate::DecodedSlibEnvelope::from_file(file)
+            let graph = crate::DecodedSlibEnvelope::from_artifact(file)
                 .map_err(|source| {
                     layout(LayoutError::Envelope {
                         slot: Slot::Dependency(position),
@@ -68,6 +70,15 @@ impl<'input> CompileDependencyClosure<'input> {
                         source: Box::new(source),
                     })
                 })?;
+            if graph.target_selection() != target {
+                return Err(semantic(
+                    crate::CrossConeClosureGraphError::TargetMismatch {
+                        identity: graph.identity(),
+                        expected: target,
+                        actual: graph.target_selection(),
+                    },
+                ));
+            }
             let direct_positions = graph
                 .direct_dependencies()
                 .iter()

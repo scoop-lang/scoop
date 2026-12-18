@@ -1,5 +1,6 @@
 package test.core.tests.consumer.type_query_artifacts.p0
 
+import test.core.tests.support.exerciseHeap
 import scoop.test.*
 import test.core.tests.consumer.type_query_artifacts.p1.*
 
@@ -45,7 +46,7 @@ private fun exerciseConsumer() {
     val level = when (typeInfo<Level>().describe().shape) { case TypeShape.IntegerEnum(val value) -> value; else -> throw IllegalStateException() }
     check(level.underlyingType == typeInfo<Int16>().type, "integer enum width")
     check(when (level.variants[0L].value) { case IntegerValue.Int16(val value) -> value == -3; else -> false }, "integer enum value")
-    gcCollect()
+    exerciseHeap()
     check(describe<Parcel<Long>>().type == parcel.type, "generic query after GC")
 
 }

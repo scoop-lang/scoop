@@ -45,7 +45,7 @@ pub(crate) fn verified_layout_code_link_object_members()
     );
     let compatibility = CompatibilityRecord::new(
         selection(),
-        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
     .unwrap();

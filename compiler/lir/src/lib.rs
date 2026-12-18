@@ -16,6 +16,10 @@ use std::num::NonZeroU32;
 
 use la_arena::{Arena, Idx};
 
+mod value_shape;
+pub mod wasm;
+pub use value_shape::*;
+
 mod types;
 pub use types::*;
 
@@ -163,6 +167,7 @@ mod dump;
 pub use dump::{dump, dump_initialization_dependencies};
 
 mod link_data;
+pub mod link_selection;
 pub use link_data::{LinkDataError, LinkValueRepresentation};
 
 #[cfg(test)]

@@ -119,10 +119,11 @@ fn current_core_and_ordinary_callables_share_the_complete_machine_pipeline() {
         &diagnostics,
     )
     .unwrap();
-    assert_eq!(lir.module().meta.external_callables.len(), 1);
+    assert_eq!(lir.module().target.meta.external_callables.len(), 1);
     assert_eq!(public.selected().len(), 1);
     assert!(
         lir.module()
+            .target
             .meta
             .external_callables
             .iter()

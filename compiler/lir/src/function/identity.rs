@@ -50,13 +50,24 @@ impl CallableBodyIdentity {
     ) -> Result<Self, CallableBodyIdentityBuildError> {
         let member = scoop_identity::CallableOdrMemberId::from_key(key)
             .map_err(CallableBodyIdentityBuildError::Member)?;
-        Self::from_key(
-            scoop_identity::CallableBodyKey::odr(member),
-            CallableBodyMaterialization::Odr {
-                group: key.group(),
-                member: member.member(),
-            },
-        )
+        Self::for_definition(scoop_identity::CallableDefinitionOwner::Odr(member))
+    }
+
+    pub fn for_definition(
+        owner: scoop_identity::CallableDefinitionOwner,
+    ) -> Result<Self, CallableBodyIdentityBuildError> {
+        let materialization = match owner {
+            scoop_identity::CallableDefinitionOwner::Strong(_) => {
+                CallableBodyMaterialization::ConeOwned
+            }
+            scoop_identity::CallableDefinitionOwner::Odr(member) => {
+                CallableBodyMaterialization::Odr {
+                    group: member.group(),
+                    member: member.member(),
+                }
+            }
+        };
+        Self::from_key(owner.body_key(), materialization)
     }
 
     pub fn for_initialization_startup_gateway(
@@ -169,10 +180,7 @@ impl CallableBodyIdentity {
     fn strong(
         owner: scoop_identity::StrongCallableDefinitionOwner,
     ) -> Result<Self, CallableBodyIdentityBuildError> {
-        Self::from_key(
-            scoop_identity::CallableBodyKey::strong(owner),
-            CallableBodyMaterialization::ConeOwned,
-        )
+        Self::for_definition(scoop_identity::CallableDefinitionOwner::Strong(owner))
     }
 
     fn from_key(

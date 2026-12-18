@@ -31,7 +31,7 @@ impl Catalog<'_> {
     }
 
     fn dependency_target(&self) -> PmResult<scoop_manifest::SourceTarget<'static>> {
-        scoop_toolchain::source_target(self.options.target.target().id())
+        scoop_toolchain::source_target(self.options.target.id())
             .map_err(|error| PmError::new(error.code(), error.to_string()))
     }
 

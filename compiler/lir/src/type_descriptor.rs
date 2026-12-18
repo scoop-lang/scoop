@@ -106,7 +106,7 @@ impl TypeInstanceShapeV1 {
         let checked_scan =
             CheckedRefScanV1::from_canonical(object_scan).map_err(TypeInstanceShapeError::Scan)?;
         checked_scan
-            .validate_extent(allocation_size.get(), instance_alignment.get())
+            .validate_extent(target, allocation_size.get(), instance_alignment.get())
             .map_err(TypeInstanceShapeError::Scan)?;
         Ok(Self {
             instance_kind: TypeInstanceKindV1::FixedObject,
@@ -241,7 +241,7 @@ impl TypeInstanceShapeV1 {
         let checked_object_scan = CheckedRefScanV1::from_canonical(object_scan.clone())
             .map_err(TypeInstanceShapeError::Scan)?;
         checked_object_scan
-            .validate_extent(inline_offset, instance_alignment)
+            .validate_extent(target, inline_offset, instance_alignment)
             .map_err(TypeInstanceShapeError::Scan)?;
         Ok(Self {
             instance_kind: TypeInstanceKindV1::InlineArray,
@@ -315,6 +315,10 @@ impl TypeInstanceShapeV1 {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TypeInstanceShapeError {
+    UnknownStruct,
+    UnknownEnum,
+    NonNativeStorage,
+    MachineScalar,
     ZeroAllocationSize,
     StorageTargetMismatch,
     ZeroInlineSize,
@@ -425,11 +429,11 @@ fn managed_header_size(target: LirTargetProfile) -> Result<u64, TypeInstanceShap
 
 fn variable_prefix_size(target: LirTargetProfile) -> Result<u64, TypeInstanceShapeError> {
     let header = managed_header_size(target)?;
-    let word = target.scalar_layout(crate::BackendScalarKind::I64);
-    let length_offset = checked_align_up(header, word.alignment_bytes())?;
+    let length = target.array_length_layout();
+    let length_offset = checked_align_up(header, length.alignment_bytes())?;
     checked_align_up(
         length_offset
-            .checked_add(word.size_bytes())
+            .checked_add(length.size_bytes())
             .ok_or(TypeInstanceShapeError::SizeOverflow)?,
         managed_header_alignment(target),
     )
@@ -441,7 +445,13 @@ mod tests {
 
     #[test]
     fn boxed_value_derives_object_scan_from_inline_scan() {
-        let value = ValueStorageLayoutV1::inline(16, 8, RefScan::References(vec![0, 8])).unwrap();
+        let value = ValueStorageLayoutV1::inline(
+            crate::target_fixtures::DARWIN_AARCH64,
+            16,
+            8,
+            RefScan::References(vec![0, 8]),
+        )
+        .unwrap();
         let shape = TypeInstanceShapeV1::boxed_value(crate::target_fixtures::DARWIN_AARCH64, value)
             .unwrap();
         assert_eq!(shape.inline_offset(), 16);
@@ -473,11 +483,21 @@ mod tests {
     #[test]
     fn inline_storage_rejects_implicit_stride_padding() {
         assert_eq!(
-            ArrayElementStorageV1::inline(9, 8, RefScan::None),
+            ArrayElementStorageV1::inline(
+                crate::target_fixtures::DARWIN_AARCH64,
+                9,
+                8,
+                RefScan::None
+            ),
             Err(TypeInstanceShapeError::UnalignedInlineSize)
         );
         assert_eq!(
-            ValueStorageLayoutV1::inline(9, 8, RefScan::None),
+            ValueStorageLayoutV1::inline(
+                crate::target_fixtures::DARWIN_AARCH64,
+                9,
+                8,
+                RefScan::None
+            ),
             Err(TypeInstanceShapeError::UnalignedInlineSize)
         );
     }

@@ -3,18 +3,18 @@ use super::*;
 /// Complete physical plan for a register-passed logical value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AbiDirectValue {
-    Scalar(AbiValue),
+    Scalar(NativeValue),
     DirectParts(AbiDirectParts),
 }
 
-impl From<AbiValue> for AbiDirectValue {
-    fn from(value: AbiValue) -> Self {
+impl From<NativeValue> for AbiDirectValue {
+    fn from(value: NativeValue) -> Self {
         Self::Scalar(value)
     }
 }
 
 impl AbiDirectValue {
-    pub const fn value(&self) -> &AbiValue {
+    pub const fn value(&self) -> &NativeValue {
         match self {
             Self::Scalar(value) => value,
             Self::DirectParts(parts) => parts.value(),
@@ -25,7 +25,7 @@ impl AbiDirectValue {
         self.value().storage_type()
     }
 
-    pub const fn layout(&self) -> AbiNonZeroLayout {
+    pub const fn layout(&self) -> NonZeroLayout {
         self.value().layout()
     }
 
@@ -45,44 +45,57 @@ impl AbiDirectValue {
 /// target coercions; interfaces retain their distinct object and metadata parts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AbiDirectParts {
-    value: AbiValue,
+    value: NativeValue,
     coercion: crate::AbiCoercion,
 }
 
 impl AbiDirectParts {
-    pub fn interface(value: AbiValue) -> Result<Self, AbiValueError> {
-        if value.layout().size().get() != 16
-            || value.layout().alignment().get() != 8
-            || value.scan() != &RefScan::References(vec![0])
-        {
-            return Err(AbiValueError::InvalidInterfaceLayout);
-        }
-        Ok(Self {
-            value,
-            coercion: crate::AbiCoercion::interface(),
-        })
+    pub fn interface(
+        target: crate::LirTargetProfile,
+        value: NativeValue,
+    ) -> Result<Self, ValueBindingError> {
+        let layout = target.interface_layout();
+        let part = |kind, offset| {
+            let storage = target.pointer_layout(kind);
+            crate::AbiPart::new(
+                target.pointer_carrier(kind),
+                offset,
+                storage.size_bytes(),
+                storage.alignment_bytes(),
+            )
+            .map_err(|_| ValueBindingError::InvalidInterfaceLayout)
+        };
+        let coercion = crate::AbiCoercion::Two([
+            part(crate::PointerKind::Managed, 0)?,
+            part(crate::PointerKind::Metadata, layout.table_offset)?,
+        ]);
+        Self::new(value, coercion)
     }
 
-    pub const fn value(&self) -> &AbiValue {
+    pub const fn value(&self) -> &NativeValue {
         &self.value
     }
 
-    pub fn new(value: AbiValue, coercion: crate::AbiCoercion) -> Result<Self, AbiValueError> {
+    pub fn new(
+        value: NativeValue,
+        coercion: crate::AbiCoercion,
+    ) -> Result<Self, ValueBindingError> {
         coercion
             .validate_storage(
                 value.layout().size().get(),
                 value.layout().alignment().get(),
             )
-            .map_err(|_| AbiValueError::InvalidCoercion)?;
+            .map_err(|_| ValueBindingError::InvalidCoercion)?;
         if coercion.has_managed_pointer() {
-            let interface = Self::interface(value)?;
-            if coercion != interface.coercion {
-                return Err(AbiValueError::InvalidCoercion);
+            if !coercion.is_interface(
+                value.layout().size().get(),
+                value.layout().alignment().get(),
+            ) || !matches!(value.scan(), RefScan::References(offsets) if offsets.as_slice() == [0])
+            {
+                return Err(ValueBindingError::InvalidInterfaceLayout);
             }
-            return Ok(interface);
-        }
-        if value.scan() != &RefScan::None {
-            return Err(AbiValueError::InvalidCoercion);
+        } else if value.scan() != &RefScan::None {
+            return Err(ValueBindingError::InvalidCoercion);
         }
         Ok(Self { value, coercion })
     }

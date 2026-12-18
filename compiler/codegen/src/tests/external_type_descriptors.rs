@@ -5,17 +5,20 @@ use scoop_lir::ExternalTypeDescriptor;
 #[test]
 fn emits_runtime_string_and_ordinary_descriptors_as_shared_external_declarations() {
     let mut module = values_module();
-    module.meta.type_descriptors.clear();
+    module.target.meta.type_descriptors.clear();
     let string = module
+        .target
         .meta
         .external_type_descriptors
         .alloc(descriptor(ConeIdentity::CORE, "String"));
-    module.meta.well_known_type_descriptors.string = TypeDescriptorRef::External(string);
+    module.target.meta.well_known_type_descriptors.string = TypeDescriptorRef::External(string);
     module
+        .target
         .meta
         .external_type_descriptors
         .alloc(descriptor(ConeIdentity::CORE, "CoreExtension"));
     module
+        .target
         .meta
         .external_type_descriptors
         .alloc(descriptor(ordinary_provider(), "LibraryClass"));
@@ -24,7 +27,7 @@ fn emits_runtime_string_and_ordinary_descriptors_as_shared_external_declarations
     let context = Context::create();
     let llvm = emit_llvm_module(&context, &module, &machine, host_profile()).unwrap();
     llvm.verify().unwrap();
-    for (_, descriptor) in module.meta.external_type_descriptors.iter() {
+    for (_, descriptor) in module.target.meta.external_type_descriptors.iter() {
         let symbol = descriptor.expected_symbol().symbol();
         let global = llvm
             .get_global(symbol.as_str())
@@ -35,7 +38,7 @@ fn emits_runtime_string_and_ordinary_descriptors_as_shared_external_declarations
         );
         assert_eq!(global.get_linkage(), inkwell::module::Linkage::External);
     }
-    let string_symbol = module.meta.external_type_descriptors[string]
+    let string_symbol = module.target.meta.external_type_descriptors[string]
         .expected_symbol()
         .symbol();
     let ir = llvm.print_to_string().to_string();

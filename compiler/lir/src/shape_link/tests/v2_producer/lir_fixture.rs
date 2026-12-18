@@ -129,39 +129,41 @@ pub(super) fn module(
     functions: Vec<Function>,
 ) -> Module {
     Module {
-        release_hooks: Arena::new(),
-        cone,
-        globals: Arena::new(),
-        initialization_units: Arena::new(),
-        structs: StructDefs::default(),
-        enums: EnumDefs::default(),
-        functions,
-        extern_functions: ExternFunctions::default(),
-        native_globals: Arena::new(),
-        native_global_bridges: NativeGlobalBridges::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        output: LirOutput::Library,
-        meta: LirMeta {
-            receiver_map: None,
-            profile_bodies: Vec::new(),
-            machine_profile: None,
-            debug_types: Default::default(),
-            debug_globals: Default::default(),
-            exact_types,
-            target_profile: TARGET,
-            canonical_c_abi: CanonicalCAbiMetadata::default(),
-            native_externals: NativeExternalMetadata::default(),
-            well_known_type_descriptors: WellKnownTypeDescriptors {
-                string: TypeDescriptorRef::Local(string),
+        target: crate::NativeModule {
+            release_hooks: Arena::new(),
+            globals: Arena::new(),
+            initialization_units: Arena::new(),
+            structs: StructDefs::default(),
+            enums: EnumDefs::default(),
+            extern_functions: ExternFunctions::default(),
+            native_globals: Arena::new(),
+            native_global_bridges: NativeGlobalBridges::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: LirOutput::Library,
+            meta: LirMeta {
+                receiver_map: None,
+                profile_bodies: Vec::new(),
+                machine_profile: None,
+                debug_types: Default::default(),
+                debug_globals: Default::default(),
+                exact_types,
+                target_profile: TARGET,
+                canonical_c_abi: CanonicalCAbiMetadata::default(),
+                native_externals: NativeExternalMetadata::default(),
+                well_known_type_descriptors: WellKnownTypeDescriptors {
+                    string: TypeDescriptorRef::Local(string),
+                },
+                arrays: Arena::new(),
+                layouts,
+                type_descriptors,
+                external_type_descriptors: Arena::new(),
+                external_callables: Arena::new(),
             },
-            arrays: Arena::new(),
-            layouts,
-            type_descriptors,
-            external_type_descriptors: Arena::new(),
-            external_callables: Arena::new(),
         },
+        cone,
+        functions,
     }
 }
 
@@ -216,11 +218,13 @@ pub(super) fn local_function(function: PersistentFunctionId) -> Function {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: CallableBodyIdentity::for_function(function).unwrap(),
+        execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: CallableBodyIdentity::for_function(function).unwrap(),
+            signature: pointer_result_signature(),
+            safepoints: SafepointIdentities::default(),
+        },
         gc_effect: crate::GcEffect::Managed,
-        signature: pointer_result_signature(),
-        call_targets: CallTargets::default(),
-        safepoints: SafepointIdentities::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
@@ -232,9 +236,9 @@ pub(super) fn pointer_result_signature() -> ScoopAbiSignature {
     ScoopAbiSignature::new(
         Vec::new(),
         AbiReturn::Direct(
-            AbiValue::new(
+            NativeValue::new(
                 LirType::Ptr(PointerKind::Managed),
-                AbiNonZeroLayout::new(8, 8).unwrap(),
+                NonZeroLayout::new(8, 8).unwrap(),
                 RefScan::References(vec![0]),
             )
             .unwrap()

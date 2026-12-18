@@ -8,17 +8,26 @@ fn static_enum_constants_encode_niche_tagged_and_inactive_reference_slots() {
     let module = context.create_module("enum_constants");
     let address_space = ManagedAddressSpace::MOVING_GC;
     let target_data = inkwell::targets::TargetData::create(
-        source.meta.target_profile.canonical_llvm_data_layout(),
+        source
+            .target
+            .meta
+            .target_profile
+            .canonical_llvm_data_layout(),
     );
     let text = module.add_global(context.i8_type(), Some(address_space.inkwell()), "text");
     text.set_initializer(&context.i8_type().const_zero());
     let mut globals = BTreeMap::new();
     let key = scoop_lir::GlobalId::from_raw(0.into());
     globals.insert(key, text);
-    let variants = source.enums.iter().map(|(id, _)| id).collect::<Vec<_>>();
+    let variants = source
+        .target
+        .enums
+        .iter()
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
     let shape = variants[0];
     let option = variants[1];
-    let nested = source.enums.alloc(EnumDef {
+    let nested = source.target.enums.alloc(EnumDef {
         exact_type: crate::tests::test_physical_exact(
             "Option<Option<String>>",
             scoop_identity::SourceNominalKind::Enum,
@@ -57,14 +66,14 @@ fn static_enum_constants_encode_niche_tagged_and_inactive_reference_slots() {
     let render = |enumeration, index, fields| {
         let value = crate::llvm_types::llvm_constant(
             &context,
-            &source.structs,
-            &source.enums,
+            &source.target.structs,
+            &source.target.enums,
             &globals,
             address_space,
             &target_data,
             &LirType::Enum(enumeration),
             &LirConstantImage::Enum {
-                variant: source.enums.variant_ref(enumeration, index).unwrap(),
+                variant: source.target.enums.variant_ref(enumeration, index).unwrap(),
                 fields,
             },
         )
@@ -105,7 +114,7 @@ fn static_enum_constants_encode_niche_tagged_and_inactive_reference_slots() {
         nested,
         1,
         vec![LirConstantImage::Enum {
-            variant: source.enums.variant_ref(option, 0).unwrap(),
+            variant: source.target.enums.variant_ref(option, 0).unwrap(),
             fields: Vec::new(),
         }],
     );
@@ -117,7 +126,7 @@ fn static_enum_constants_encode_niche_tagged_and_inactive_reference_slots() {
         nested,
         1,
         vec![LirConstantImage::Enum {
-            variant: source.enums.variant_ref(option, 1).unwrap(),
+            variant: source.target.enums.variant_ref(option, 1).unwrap(),
             fields: vec![string],
         }],
     );
@@ -135,7 +144,11 @@ fn static_tuple_constants_emit_nested_padding_and_references_inside_enums() {
     let module = context.create_module("tuple_constants");
     let address_space = ManagedAddressSpace::MOVING_GC;
     let target_data = inkwell::targets::TargetData::create(
-        source.meta.target_profile.canonical_llvm_data_layout(),
+        source
+            .target
+            .meta
+            .target_profile
+            .canonical_llvm_data_layout(),
     );
     module.set_data_layout(&target_data.get_data_layout());
     let text = module.add_global(context.i8_type(), Some(address_space.inkwell()), "text");
@@ -163,7 +176,7 @@ fn static_tuple_constants_emit_nested_padding_and_references_inside_enums() {
         ]),
         LirConstantImage::Integer(scoop_lir::LirIntegerConstant::Unsigned16(0x1234)),
     ]);
-    let enumeration = source.enums.alloc(EnumDef {
+    let enumeration = source.target.enums.alloc(EnumDef {
         exact_type: crate::tests::test_physical_exact(
             "TuplePayload",
             scoop_identity::SourceNominalKind::Enum,
@@ -192,7 +205,7 @@ fn static_tuple_constants_emit_nested_padding_and_references_inside_enums() {
             "packet",
             LirType::Enum(enumeration),
             LirConstantImage::Enum {
-                variant: source.enums.variant_ref(enumeration, 0).unwrap(),
+                variant: source.target.enums.variant_ref(enumeration, 0).unwrap(),
                 fields: vec![tuple],
             },
         ),
@@ -204,8 +217,8 @@ fn static_tuple_constants_emit_nested_padding_and_references_inside_enums() {
     ] {
         let value = crate::llvm_types::llvm_constant(
             &context,
-            &source.structs,
-            &source.enums,
+            &source.target.structs,
+            &source.target.enums,
             &globals,
             address_space,
             &target_data,

@@ -2,7 +2,13 @@ use super::*;
 
 impl FunctionLowerer<'_> {
     pub(super) fn c_storage_type(&self, ty: &mir::Type) -> lir::LirType {
-        c_ffi_type(self.module, self.structs, self.enums, ty).storage_type()
+        c_ffi_type(
+            self.module,
+            self.target.projection.structs,
+            self.target.projection.enums,
+            ty,
+        )
+        .storage_type()
     }
 
     fn has_uint64_c_projection(&self, ty: &mir::Type) -> bool {

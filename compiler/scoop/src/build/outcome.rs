@@ -54,7 +54,7 @@ pub enum BuildOutcome {
     Executable {
         build: BuiltArtifacts,
         executable: PathBuf,
-        runtime_index: PathBuf,
+        runtime_index: Option<PathBuf>,
         link_plan_fingerprint: ResolvedLinkPlanFingerprint,
     },
 }

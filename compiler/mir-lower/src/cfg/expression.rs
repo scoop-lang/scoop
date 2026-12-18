@@ -66,10 +66,10 @@ impl<'a> CfgLowerer<'a> {
                 }
             }
             smir::ExprKind::DataBorrow(operation) => {
-                mir::ExprKind::DataBorrow(mir::DataBorrowOperation {
-                    kind: operation.kind,
-                    operand: Box::new(self.lower_expr(&operation.operand, span)?),
-                })
+                let mut values = self.lower_operands(operation.operands(), span)?.into_iter();
+                mir::ExprKind::DataBorrow(
+                    operation.map(|_| values.next().expect("ordered borrow operands")),
+                )
             }
             smir::ExprKind::Context(operation) => {
                 let mut values = self.lower_operands(operation.operands(), span)?.into_iter();

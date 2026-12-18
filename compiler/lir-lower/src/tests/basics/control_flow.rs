@@ -125,7 +125,7 @@ fn if_else_becomes_basic_blocks() {
             locals: Arena::new(),
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
     let module = lower(b.finish(main));
@@ -257,7 +257,7 @@ fn while_becomes_basic_blocks() {
             locals,
             blocks,
             entry,
-            loop_header_polls: vec![mir::LoopHeaderPollTarget::new(cond)],
+            loop_headers: vec![mir::LoopHeader::new(cond)],
         },
     );
     let module = lower(b.finish(main));
@@ -395,7 +395,7 @@ fn and_short_circuits_through_blocks() {
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
     let module = lower(b.finish(main));
@@ -530,7 +530,7 @@ fn or_short_circuits_through_blocks() {
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
     let module = lower(b.finish(main));
@@ -684,10 +684,10 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
             locals,
             blocks,
             entry,
-            loop_header_polls: vec![
-                mir::LoopHeaderPollTarget::new(entry),
-                mir::LoopHeaderPollTarget::new(detached),
-                mir::LoopHeaderPollTarget::new(header),
+            loop_headers: vec![
+                mir::LoopHeader::new(entry),
+                mir::LoopHeader::new(detached),
+                mir::LoopHeader::new(header),
             ],
         },
     );
@@ -768,7 +768,7 @@ fn loop_header_poll_carries_live_managed_root() {
             locals,
             blocks,
             entry,
-            loop_header_polls: vec![mir::LoopHeaderPollTarget::new(header)],
+            loop_headers: vec![mir::LoopHeader::new(header)],
         },
     );
 
@@ -835,7 +835,7 @@ fn unmarked_cycle_does_not_synthesize_a_loop_header_poll() {
             locals: Arena::new(),
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     );
 
@@ -882,7 +882,7 @@ fn no_gc_function_ignores_explicit_loop_header_poll_targets() {
             locals: Arena::new(),
             blocks,
             entry,
-            loop_header_polls: vec![mir::LoopHeaderPollTarget::new(cycle)],
+            loop_headers: vec![mir::LoopHeader::new(cycle)],
         },
     );
     b.functions[main].gc_effect = mir::GcEffect::NoGc;

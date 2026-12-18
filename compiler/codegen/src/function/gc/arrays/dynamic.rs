@@ -7,11 +7,14 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         &mut self,
         instruction: &Instruction,
     ) -> Result<(), CodegenError> {
-        let Instruction::ArrayAllocDynamic {
+        let Instruction::ArrayAllocate {
+            allocation:
+                scoop_lir::ArrayAllocation::Dynamic {
+                    count,
+                    overflow_message,
+                },
             out,
-            count,
             array_type,
-            overflow_message,
             safepoint,
             live,
         } = instruction

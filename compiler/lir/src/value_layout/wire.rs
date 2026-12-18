@@ -35,7 +35,7 @@ impl RawStorage {
                 scan,
             } => {
                 let scan = scan.validate().map_err(TypeInstanceShapeError::Scan)?;
-                ValueStorageLayoutV1::inline(extent, alignment, scan.into_ref_scan())?
+                ValueStorageLayoutV1::inline_checked(target, extent, alignment, scan)?
             }
         };
         value.validate_target(target)?;

@@ -79,7 +79,7 @@ impl TargetProfileContract {
     }
 
     pub const fn byte_order(self) -> ByteOrder {
-        self.profile.description().byte_order
+        self.profile.data_layout().byte_order
     }
 
     pub const fn stack_alignment_bytes(self) -> u64 {
@@ -128,13 +128,13 @@ impl WireEncode for TargetProfileContract {
         encoder.field(5)?;
         encode_scalar_layouts(encoder, self.profile)?;
         encoder.field(6)?;
-        encode_plain_pointer_layout(encoder, self.profile.managed_pointer_layout())?;
+        encode_scalar_layout(encoder, self.profile.managed_pointer_layout())?;
         encoder.field(7)?;
         encode_qualified_pointer_layout(encoder, self.profile.data_pointer())?;
         encoder.field(8)?;
         encode_qualified_pointer_layout(encoder, self.profile.code_pointer())?;
         encoder.field(9)?;
-        encode_plain_pointer_layout(encoder, self.profile.metadata_pointer_layout())?;
+        encode_scalar_layout(encoder, self.profile.metadata_pointer_layout())?;
         encoder.field(10)?;
         encoder.unsigned(self.stack_alignment_bytes())?;
         encoder.field(11)?;
@@ -197,6 +197,11 @@ impl WireEncode for TargetProfileContract {
 pub struct TargetProfileFingerprint([u8; 32]);
 
 impl TargetProfileFingerprint {
+    pub fn from_wasm(target: crate::wasm::GcTarget) -> Result<Self, HashError> {
+        domain_separated_cbor_hash(TARGET_PROFILE_DOMAIN, target)
+            .map(|digest| Self(*digest.as_array()))
+    }
+
     pub fn from_profile(profile: LirTargetProfile) -> Result<Self, HashError> {
         let input = TargetProfileFingerprintInput {
             id: profile.wire_id(),
@@ -265,7 +270,7 @@ fn encode_scalar_layouts(
     Ok(())
 }
 
-fn encode_plain_pointer_layout(
+fn encode_scalar_layout(
     encoder: &mut Encoder,
     layout: ScalarLayout,
 ) -> Result<(), scoop_wire::cbor::EncodeError> {
@@ -292,5 +297,21 @@ fn encode_qualified_pointer_layout(
     encoder.field(4)?;
     encoder.unsigned(match representation.carrier() {
         InternalPointerCarrier::BitPreservingU64 => 1,
+        InternalPointerCarrier::BitPreservingU32 => 2,
     })
+}
+
+impl WireEncode for crate::wasm::GcTargetProfile {
+    fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
+        encoder.array(6)?;
+        TargetProfileWireId::new(self.id).encode(encoder)?;
+        encoder.text(self.canonical)?;
+        self.layout.byte_order.encode(encoder)?;
+        encoder.array(self.layout.scalar_layouts.len() as u64)?;
+        for scalar in self.layout.scalar_layouts {
+            encode_scalar_layout(encoder, scalar)?;
+        }
+        encode_qualified_pointer_layout(encoder, self.layout.data_pointer)?;
+        encode_qualified_pointer_layout(encoder, self.layout.code_pointer)
+    }
 }

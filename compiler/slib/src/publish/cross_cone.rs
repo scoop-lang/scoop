@@ -43,7 +43,7 @@ impl CrossConeArtifactSummary {
         self.manifest.cone().source_form()
     }
 
-    pub const fn target_selection(&self) -> ValidatedLirTargetSelection {
+    pub const fn target_selection(&self) -> scoop_lir::CompilationTarget {
         self.manifest.target_selection()
     }
 

@@ -127,7 +127,7 @@ pub(super) fn build(
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     }
 }

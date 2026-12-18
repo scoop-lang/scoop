@@ -437,7 +437,7 @@ fn parsed_bootstrap_request_publishes_one_two_view_core_artifact() {
     );
     assert_eq!(
         published.artifact().summary().profile(),
-        &scoop_slib::ArtifactCapabilityProfile::CROSS_CONE_GENERIC.id()
+        &scoop_slib::ArtifactCapabilityProfile::Native.id()
     );
 
     let ordinary_source = sysroot.path().join("ordinary.scoop");

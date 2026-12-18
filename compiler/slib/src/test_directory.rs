@@ -23,6 +23,7 @@ pub struct TestCaseListing {
     pub display_name: String,
     pub location: TestSourceLocation,
     pub ignore_reason: Option<String>,
+    pub use_process: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

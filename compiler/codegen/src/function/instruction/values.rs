@@ -41,6 +41,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     let logical_index = index as usize;
                     let argument = self
                         .function
+                        .execution
                         .signature
                         .arguments()
                         .get(logical_index)
@@ -49,6 +50,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         })?;
                     let location = self
                         .function
+                        .execution
                         .signature
                         .argument_location(logical_index)
                         .expect("an existing ABI argument has a location");

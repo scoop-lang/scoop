@@ -1,0 +1,19 @@
+schema = 1
+name = "wasm-gc-values"
+root = "program.scoop"
+inputs = ["program.scoop"]
+tools = ["scoop"]
+tags = ["wasm", "compiler-correctness", "optimization"]
+variants = [
+    {name = "debug", vars = {profile = "debug"}},
+    {name = "release", vars = {profile = "release"}},
+]
+
+[[steps]]
+name = "run"
+argv = ["${scoop}", "run", "${root}", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--profile", "${profile}", "--target-dir", "${work}/target", "--message-format", "json"]
+exit = 0
+stdout = "42\n42\n42\n40\n40\n40\n40\n"
+stderr = ""
+json = "stderr"
+diagnostics = []

@@ -9,10 +9,11 @@ pub(super) use declarations::{
     collect_class_constructor_type_occurrences, collect_class_constructor_types,
     collect_constructor_arguments_types, collect_struct_constructor_type_occurrences,
 };
-pub(super) use types::{collect_body_types, collect_expr_types, collect_statement_types};
+pub(super) use types::collect_body_types;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct TypeOccurrence {
+    pub(super) query: Option<hir::GcFreeUse>,
     pub(super) ty: hir::TypeId,
     pub(super) file: usize,
     pub(super) span: scoop_ast::Span,

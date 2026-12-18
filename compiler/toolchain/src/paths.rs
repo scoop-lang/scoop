@@ -159,9 +159,11 @@ pub fn development_runtime_root() -> PathBuf {
 }
 
 pub fn target_library_root(sysroot: &Path, target: scoop_lir::LirTargetProfile) -> PathBuf {
-    sysroot
-        .join("lib")
-        .join(target.contract().canonical_triple())
+    library_root(sysroot, target.contract().canonical_triple())
+}
+
+pub fn library_root(sysroot: &Path, triple: &str) -> PathBuf {
+    sysroot.join("lib").join(triple)
 }
 
 pub fn artifact_candidate_path(
@@ -198,10 +200,10 @@ pub fn sysroot_cone_source_paths<'a>(
 
 pub fn sysroot_library_path(
     sysroot: &Path,
-    target: scoop_lir::LirTargetProfile,
+    target: scoop_lir::CompilationTarget,
     coordinate: &scoop_identity::ConeCoordinate,
 ) -> PathBuf {
-    target_library_root(sysroot, target).join(format!("{}.slib", coordinate.name()))
+    library_root(sysroot, target.canonical_triple()).join(format!("{}.slib", coordinate.name()))
 }
 
 pub fn default_runtime_index(
@@ -253,11 +255,11 @@ pub fn profiling_runtime_archive(sysroot: &Path, target: scoop_lir::LirTargetPro
 /// Select a single system library set before package and artifact resolution.
 pub fn system_library_root(
     sysroot: &Path,
-    target: scoop_lir::LirTargetProfile,
+    target: scoop_lir::CompilationTarget,
     instrumentation: scoop_protocol::Instrumentation,
     feedback: bool,
 ) -> PathBuf {
-    let root = target_library_root(sysroot, target);
+    let root = library_root(sysroot, target.canonical_triple());
     match instrumentation {
         scoop_protocol::Instrumentation::Off if feedback => root.join("profiling/release"),
         scoop_protocol::Instrumentation::Off => root,

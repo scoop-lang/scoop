@@ -4,14 +4,14 @@ use scoop_lir::{CallableConstantKind, OptimizationMode};
 
 fn numeric_switch(odr: bool, has_table: bool, with_constant: bool) -> Module {
     let mut module = constants::lookup_module(true);
-    module.globals = Arena::new();
+    module.target.globals = Arena::new();
     let function = &mut module.functions[0];
-    function.callable_body = if odr {
+    function.execution.callable_body = if odr {
         odr_callable_body("numericSwitch")
     } else {
         callable_body("numericSwitch")
     };
-    function.signature = plain_scoop_signature(vec![LirType::I64; 2], LirType::I64);
+    function.execution.signature = plain_scoop_signature(vec![LirType::I64; 2], LirType::I64);
     for (_, block) in function.blocks.iter_mut() {
         if block.name == "default" {
             block.terminator = Terminator::Unreachable;
@@ -51,13 +51,13 @@ fn numeric_switch(odr: bool, has_table: bool, with_constant: bool) -> Module {
         });
     }
     if with_constant {
-        module.globals.alloc(Global {
+        module.target.globals.alloc(Global {
             address_kind: PointerKind::Raw,
             scan: RefScan::None,
             init: GlobalInit::CString {
                 identity: scoop_lir::CallableCStringIdentity::new(
                     module.cone,
-                    &function.callable_body,
+                    &function.execution.callable_body,
                     scoop_identity::StructuralDefinitionPath::from_first(
                         scoop_identity::StructuralPathSegment::new(
                             scoop_identity::StructuralDefinitionSiteRole::StringConstant,
@@ -92,7 +92,7 @@ fn native_switch_tables_have_owned_ranges_and_follow_callable_odr_selection() {
             (true, false, true),
         ] {
             let mut module = numeric_switch(odr, has_table, with_constant);
-            module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+            module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
             let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
             let profile = ValidatedBackendProfile::for_selection(
                 scoop_target_data::selection(target).unwrap(),
@@ -129,7 +129,12 @@ fn native_switch_tables_have_owned_ranges_and_follow_callable_odr_selection() {
             {
                 check_profiled_elf_tables(&input, profile, plan);
             }
-            let coff = input.module().meta.target_profile.native_object_format()
+            let coff = input
+                .module()
+                .target
+                .meta
+                .target_profile
+                .native_object_format()
                 == scoop_lir::NativeObjectFormat::Coff64;
             let kind = if coff {
                 CallableConstantKind::Relocatable

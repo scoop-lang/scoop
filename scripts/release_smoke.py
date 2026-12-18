@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 
 from build_support import ROOT
 from release_mingw import MINGW_TARGETS, PROBE_C, check_pe, registry_probe
-from target_catalog import HMOS_TARGET, TARGETS, current_host, host_definition
+from target_catalog import HMOS_TARGET, TARGETS, WASM_GC, current_host, host_definition
 
 
 def smoke_targets(host, available):
@@ -207,6 +207,34 @@ def main():
         raise ValueError(
             f"Unexpected version from the bundled LLDB Python module: {debugger_version}"
         )
+    if WASM_GC in available:
+        host_module = installed / "lib" / WASM_GC / "host.mjs"
+        if not host_module.is_file():
+            raise ValueError(f"Missing {host_module}")
+        source = installed.parent / "wasm-probe.scoop"
+        source.write_text('fun main() { println("Scoop release smoke") }\n', encoding="utf-8")
+        module = source.with_suffix(".wasm")
+        subprocess.run([*build, source, "--release", "--target", WASM_GC, "-o", module], check=True)
+        if module.read_bytes()[:4] != b"\0asm":
+            raise ValueError("Missing Wasm module")
+        api = json.loads(
+            subprocess.check_output(
+                [
+                    driver,
+                    "api",
+                    "search",
+                    "String",
+                    "--limit",
+                    "1",
+                    "--format",
+                    "json",
+                    "--target",
+                    WASM_GC,
+                ]
+            )
+        )
+        if not api["items"] or api["target"] != WASM_GC:
+            raise ValueError("Cannot read installed Wasm GC API")
     for target in hmos_targets:
         library = installed.parent / "libscoop_app.so"
         subprocess.run(

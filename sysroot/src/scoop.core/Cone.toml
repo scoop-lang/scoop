@@ -10,6 +10,14 @@ kind = "library"
 path = "src"
 
 [[sources]]
+path = "platform/native"
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+
+[[sources]]
+path = "platform/wasmgc"
+when = { env = "wasmgc" }
+
+[[sources]]
 path = "platform/unix"
 when = { os = ["darwin", "ios", "linux", "hmos"] }
 

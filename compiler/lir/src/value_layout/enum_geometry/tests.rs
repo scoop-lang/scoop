@@ -1,9 +1,9 @@
 use super::*;
 
-const TARGET: LirTargetProfile = crate::target_fixtures::DARWIN_AARCH64;
+const TARGET: crate::LirTargetProfile = crate::target_fixtures::DARWIN_AARCH64;
 
 fn geometry(size: u64, alignment: u64) -> StorageGeometryV1 {
-    StorageGeometryV1::new(TARGET, size, alignment).unwrap()
+    StorageGeometryV1::new(TARGET.data_layout(), size, alignment).unwrap()
 }
 
 fn pure(size: u64, alignment: u64) -> EnumFieldGeometryV1 {
@@ -17,7 +17,7 @@ fn refs(size: u64, offsets: &[u64]) -> EnumFieldGeometryV1 {
 #[test]
 fn independent_pure_maxima_do_not_pad_the_shared_region_before_reference_slots() {
     let (value, scan) = EnumStorageGeometryV1::tagged(
-        TARGET,
+        TARGET.data_layout(),
         &[vec![pure(16, 16)], vec![pure(8, 8); 3], vec![refs(8, &[0])]],
     )
     .unwrap();
@@ -56,7 +56,7 @@ fn independent_pure_maxima_do_not_pad_the_shared_region_before_reference_slots()
 fn zero_sized_fields_are_elided_in_pure_and_ref_bearing_variants() {
     let with_refs = vec![pure(0, 16), refs(8, &[0]), pure(0, 1)];
     let (value, scan) = EnumStorageGeometryV1::tagged(
-        TARGET,
+        TARGET.data_layout(),
         &[
             vec![pure(1, 1), pure(0, 16), pure(8, 8)],
             with_refs.clone(),
@@ -86,13 +86,14 @@ fn zero_sized_fields_are_elided_in_pure_and_ref_bearing_variants() {
 
 #[test]
 fn empty_variants_keep_the_tag_and_do_not_allocate_payload_bytes() {
-    let (value, _) = EnumStorageGeometryV1::tagged(TARGET, &[vec![], vec![pure(0, 16)]]).unwrap();
+    let (value, _) =
+        EnumStorageGeometryV1::tagged(TARGET.data_layout(), &[vec![], vec![pure(0, 16)]]).unwrap();
     assert_eq!(value.storage(), geometry(16, 16));
     assert_eq!(value.pure_region().offset(), 16);
     assert_eq!(value.pure_region().byte_size(), 0);
     assert_eq!(value.variants()[1].fields()[0].offset(), 0);
     assert_eq!(
-        EnumStorageGeometryV1::tagged(TARGET, &[])
+        EnumStorageGeometryV1::tagged(TARGET.data_layout(), &[])
             .unwrap()
             .0
             .storage(),
@@ -102,11 +103,11 @@ fn empty_variants_keep_the_tag_and_do_not_allocate_payload_bytes() {
 
 #[test]
 fn tagged_geometry_propagates_extent_overflow() {
-    let huge = vec![pure(TARGET.contract().maximum_managed_object_size(), 1)];
+    let huge = vec![pure(u64::MAX, 1)];
     assert!(matches!(
-        EnumStorageGeometryV1::tagged(TARGET, &[huge]),
+        EnumStorageGeometryV1::tagged(TARGET.data_layout(), &[huge]),
         Err(EnumStorageGeometryErrorV1::Shape(
-            TypeInstanceShapeError::ManagedObjectTooLarge { .. }
+            TypeInstanceShapeError::SizeOverflow
         ))
     ));
 }
@@ -114,7 +115,7 @@ fn tagged_geometry_propagates_extent_overflow() {
 #[test]
 fn reordered_fields_share_one_region_and_keep_logical_field_offsets() {
     let (value, scan) = EnumStorageGeometryV1::tagged(
-        TARGET,
+        TARGET.data_layout(),
         &[
             vec![refs(8, &[0]), pure(4, 4)],
             vec![pure(4, 4), refs(8, &[0])],
@@ -136,9 +137,11 @@ fn reordered_fields_share_one_region_and_keep_logical_field_offsets() {
 
 #[test]
 fn embedded_scalar_and_reference_words_with_conflicting_offsets_stay_disjoint() {
-    let (value, scan) =
-        EnumStorageGeometryV1::tagged(TARGET, &[vec![refs(16, &[0])], vec![refs(16, &[8])]])
-            .unwrap();
+    let (value, scan) = EnumStorageGeometryV1::tagged(
+        TARGET.data_layout(),
+        &[vec![refs(16, &[0])], vec![refs(16, &[8])]],
+    )
+    .unwrap();
     assert_eq!(value.storage(), geometry(40, 8));
     assert_eq!(scan, RefScan::References(vec![8, 32]));
 }
@@ -146,7 +149,7 @@ fn embedded_scalar_and_reference_words_with_conflicting_offsets_stay_disjoint() 
 #[test]
 fn a_shorter_payload_shares_the_pointer_word_of_an_interface() {
     let (value, scan) = EnumStorageGeometryV1::tagged(
-        TARGET,
+        TARGET.data_layout(),
         &[vec![refs(8, &[0])], vec![refs(16, &[0])], vec![pure(8, 8)]],
     )
     .unwrap();
@@ -161,7 +164,7 @@ fn a_shorter_payload_shares_the_pointer_word_of_an_interface() {
 #[test]
 fn sharing_a_short_prefix_does_not_hide_conflicts_in_two_longer_variants() {
     let (value, scan) = EnumStorageGeometryV1::tagged(
-        TARGET,
+        TARGET.data_layout(),
         &[
             vec![refs(8, &[0])],
             vec![refs(16, &[0, 8])],

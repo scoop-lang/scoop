@@ -4,11 +4,11 @@ use scoop_lir::OptimizationMode;
 
 pub(super) fn lookup_module(exhaustive: bool) -> Module {
     let mut module = values_module();
-    module.globals = Arena::new();
+    module.target.globals = Arena::new();
     let values = (0..12)
         .map(|index| {
             let text = format!("lookup-{index}");
-            module.globals.alloc(Global {
+            module.target.globals.alloc(Global {
                 address_kind: PointerKind::Managed,
                 scan: RefScan::None,
                 init: GlobalInit::StringConst {
@@ -51,6 +51,7 @@ pub(super) fn lookup_module(exhaustive: bool) -> Module {
         name: "switch".into(),
         instructions: Vec::new().into(),
         terminator: Terminator::Switch {
+            domain: scoop_lir::SwitchDomain::Integer(scoop_lir::IntegerKind::UNSIGNED_64),
             weights: None,
             value: Value::Param(0),
             cases,
@@ -62,17 +63,19 @@ pub(super) fn lookup_module(exhaustive: bool) -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("lookup"),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body("lookup"),
+            signature: plain_scoop_signature(vec![LirType::I64], MANAGED_PTR),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature: plain_scoop_signature(vec![LirType::I64], MANAGED_PTR),
-        call_targets: CallTargets::default(),
-        safepoints: scoop_lir::SafepointIdentities::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,
         entry,
     }];
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     module
 }
 
@@ -89,7 +92,7 @@ fn machine_lookup_tables_are_owned_and_absent_tables_are_pruned() {
             (OptimizationMode::Release, true),
         ] {
             let mut module = lookup_module(exhaustive);
-            module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+            module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
             let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
             let profile = ValidatedBackendProfile::for_selection(
                 scoop_target_data::selection(target).unwrap(),
@@ -141,6 +144,7 @@ fn machine_lookup_tables_are_owned_and_absent_tables_are_pruned() {
             if let Some(boundary) = boundary {
                 let normalization = input
                     .module()
+                    .target
                     .meta
                     .target_profile
                     .contract()

@@ -5,8 +5,6 @@ impl Lowerer {
         let ptr = self.ffi_ptr;
         let fun_ptr = self.ffi_fun_ptr;
         let gc_leaf_fun_ptr = self.ffi_gc_leaf_fun_ptr;
-        let pinned_ptr = self.ffi_pinned_ptr;
-        let gc_handle = self.ffi_gc_handle;
         if let Some(id) = ptr {
             self.validate_ptr_struct(id);
         }
@@ -16,13 +14,6 @@ impl Lowerer {
         if let Some(id) = gc_leaf_fun_ptr {
             self.validate_fun_ptr_struct(id, "GCLeafFunPtr");
         }
-        if let Some(id) = pinned_ptr {
-            self.validate_ffi_handle_struct(id, "PinnedPtr");
-        }
-        if let Some(id) = gc_handle {
-            self.validate_ffi_handle_struct(id, "GcHandle");
-        }
-
         let ptr_to_ulong = self.require_intrinsic(
             hir::IntrinsicFunctionKind::Pointer(hir::PointerIntrinsic::ToULong),
             files,
@@ -67,12 +58,6 @@ impl Lowerer {
             hir::IntrinsicFunctionKind::Pointer(hir::PointerIntrinsic::AlignOf),
             files,
         );
-        let gc_pin_raw = self.require_intrinsic(hir::IntrinsicFunctionKind::GcPinRaw, files);
-        let gc_unpin_raw = self.require_intrinsic(hir::IntrinsicFunctionKind::GcUnpinRaw, files);
-        let gc_get_handle_raw =
-            self.require_intrinsic(hir::IntrinsicFunctionKind::GcGetHandleRaw, files);
-        let gc_release_handle_raw =
-            self.require_intrinsic(hir::IntrinsicFunctionKind::GcReleaseHandleRaw, files);
         let gc_leaf_fun_ptr_as_fun_ptr = self.require_intrinsic(
             hir::IntrinsicFunctionKind::NativeFunctionPointer(
                 hir::NativeFunctionPointerIntrinsic::AsFunPtr,
@@ -85,17 +70,6 @@ impl Lowerer {
             ),
             files,
         );
-
-        for (id, kind) in [
-            (gc_pin_raw, GcIntrinsic::Pin),
-            (gc_unpin_raw, GcIntrinsic::Unpin),
-            (gc_get_handle_raw, GcIntrinsic::GetHandle),
-            (gc_release_handle_raw, GcIntrinsic::ReleaseHandle),
-        ] {
-            if let Some(id) = id {
-                self.validate_gc_intrinsic(id, kind);
-            }
-        }
 
         if let Some(ptr) = ptr {
             for (id, kind) in [
@@ -141,8 +115,6 @@ impl Lowerer {
             ptr: ptr?,
             fun_ptr: fun_ptr?,
             gc_leaf_fun_ptr: gc_leaf_fun_ptr?,
-            pinned_ptr: pinned_ptr?,
-            gc_handle: gc_handle?,
             ptr_to_ulong: ptr_to_ulong?,
             ptr_cast: ptr_cast?,
             ptr_load: ptr_load?,
@@ -154,12 +126,47 @@ impl Lowerer {
             address_of: address_of?,
             size_of: size_of?,
             align_of: align_of?,
+            gc_leaf_fun_ptr_as_fun_ptr: gc_leaf_fun_ptr_as_fun_ptr?,
+            fun_ptr_as_gc_leaf: fun_ptr_as_gc_leaf?,
+        })
+    }
+
+    pub(crate) fn validate_native_core(&mut self, files: &[ast::Span]) -> Option<hir::NativeCore> {
+        let callbacks = self.validate_foreign_callback_core(files);
+        let pinned_ptr = self.ffi_pinned_ptr;
+        let gc_handle = self.ffi_gc_handle;
+        if let Some(id) = pinned_ptr {
+            self.validate_ffi_handle_struct(id, "PinnedPtr");
+        }
+        if let Some(id) = gc_handle {
+            self.validate_ffi_handle_struct(id, "GcHandle");
+        }
+
+        let gc_pin_raw = self.require_intrinsic(hir::IntrinsicFunctionKind::GcPinRaw, files);
+        let gc_unpin_raw = self.require_intrinsic(hir::IntrinsicFunctionKind::GcUnpinRaw, files);
+        let gc_get_handle_raw =
+            self.require_intrinsic(hir::IntrinsicFunctionKind::GcGetHandleRaw, files);
+        let gc_release_handle_raw =
+            self.require_intrinsic(hir::IntrinsicFunctionKind::GcReleaseHandleRaw, files);
+        for (id, kind) in [
+            (gc_pin_raw, GcIntrinsic::Pin),
+            (gc_unpin_raw, GcIntrinsic::Unpin),
+            (gc_get_handle_raw, GcIntrinsic::GetHandle),
+            (gc_release_handle_raw, GcIntrinsic::ReleaseHandle),
+        ] {
+            if let Some(id) = id {
+                self.validate_gc_intrinsic(id, kind);
+            }
+        }
+
+        Some(hir::NativeCore {
+            pinned_ptr: pinned_ptr?,
+            gc_handle: gc_handle?,
             gc_pin_raw: gc_pin_raw?,
             gc_unpin_raw: gc_unpin_raw?,
             gc_get_handle_raw: gc_get_handle_raw?,
             gc_release_handle_raw: gc_release_handle_raw?,
-            gc_leaf_fun_ptr_as_fun_ptr: gc_leaf_fun_ptr_as_fun_ptr?,
-            fun_ptr_as_gc_leaf: fun_ptr_as_gc_leaf?,
+            callbacks: callbacks?,
         })
     }
 }

@@ -4,7 +4,7 @@ use inkwell::module::Module as LlvmModule;
 use inkwell::types::{AnyType, BasicMetadataTypeEnum, BasicType, BasicTypeEnum, FunctionType};
 use inkwell::values::{CallSiteValue, FunctionValue};
 use scoop_lir::{
-    AbiPhysicalParameterOrigin, AbiReturn, AbiValue, EnumDefs, ScoopAbiSignature, StructDefs,
+    AbiPhysicalParameterOrigin, AbiReturn, EnumDefs, NativeValue, ScoopAbiSignature, StructDefs,
 };
 
 use crate::{CodegenError, ManagedAddressSpace, ValidatedBackendProfile, basic_ty, ptr_ty};
@@ -24,7 +24,7 @@ pub(crate) fn carrier_type<'ctx>(
             .into(),
         AbiCarrier::Float(FloatKind::F32) => context.f32_type().into(),
         AbiCarrier::Float(FloatKind::F64) => context.f64_type().into(),
-        AbiCarrier::Pointer(kind) => crate::pointer_ty(context, space, kind).into(),
+        AbiCarrier::Pointer(kind, _) => crate::pointer_ty(context, space, kind).into(),
         AbiCarrier::FloatPair => context.f32_type().vec_type(2).into(),
         AbiCarrier::Array { element, count } => {
             let element: BasicTypeEnum<'ctx> = match element {
@@ -42,7 +42,7 @@ fn value_type<'ctx>(
     structs: &StructDefs,
     enums: &EnumDefs,
     managed_address_space: ManagedAddressSpace,
-    value: &AbiValue,
+    value: &NativeValue,
 ) -> Result<BasicTypeEnum<'ctx>, CodegenError> {
     basic_ty(
         context,

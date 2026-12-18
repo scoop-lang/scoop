@@ -198,7 +198,10 @@ fn profiling_separates_consecutive_yields_and_source_entry_from_resume() {
     let feedback = lower_profile(&program, ProfilingInput::Use(&data), true);
     assert_eq!(module.meta.profiling.plans, feedback.meta.profiling.plans);
     let ordinary = lower_profile(&program, ProfilingInput::Off, true);
-    assert_eq!(mir::dump(&feedback), mir::dump(&ordinary));
+    assert_eq!(
+        mir::dump(&feedback, scoop_identity::SourcePlatform::Native),
+        mir::dump(&ordinary, scoop_identity::SourcePlatform::Native)
+    );
     let source = layout(&module, "yieldCaller");
     assert_eq!(
         source
@@ -238,7 +241,10 @@ fn release_sample_mapping_preserves_plain_cfg_and_training_body_versions() {
     let plain = lower_profile(&source, ProfilingInput::Off, false);
     let mapped = lower_profile(&source, ProfilingInput::SampleMap, false);
     let training = lower_profile(&source, ProfilingInput::Generate, false);
-    assert_eq!(mir::dump(&plain), mir::dump(&mapped));
+    assert_eq!(
+        mir::dump(&plain, scoop_identity::SourcePlatform::Native),
+        mir::dump(&mapped, scoop_identity::SourcePlatform::Native)
+    );
     assert_eq!(mapped.meta.profiling.plans, training.meta.profiling.plans);
     assert!(
         mapped

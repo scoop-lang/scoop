@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 use scoop_identity::{ConeIdentity, SourceIdentity, SourceRole};
-use scoop_lir::ValidatedLirTargetSelection;
+use scoop_lir::CompilationTarget;
 use scoop_manifest::LoadedConeManifest;
 use scoop_protocol::CompilationPurpose;
 use scoop_source::{SourceId, Span};
@@ -24,7 +24,7 @@ pub use loader::WorkspaceLoader;
 pub struct ProjectConfiguration {
     pub name: String,
     pub root: PathBuf,
-    pub target: ValidatedLirTargetSelection,
+    pub target: CompilationTarget,
     /// None selects the purposes recorded for each member in the lockfile.
     pub purpose: Option<CompilationPurpose>,
     pub sysroot: PathBuf,
@@ -54,6 +54,7 @@ pub struct ProjectSource {
 
 #[derive(Clone, Debug)]
 pub struct SourceConeInput {
+    pub source_target: scoop_identity::SourceTarget,
     pub manifest: Arc<LoadedConeManifest>,
     pub sources: Vec<ProjectSource>,
     pub test_dependencies: Vec<ConeIdentity>,
@@ -73,6 +74,7 @@ impl SourceConeInput {
 impl PartialEq for SourceConeInput {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.manifest, &other.manifest)
+            && self.source_target == other.source_target
             && self.sources == other.sources
             && self.test_dependencies == other.test_dependencies
     }

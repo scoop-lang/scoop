@@ -6,23 +6,25 @@ fn root_plan_test_module(
     entry_index: usize,
 ) -> Module {
     let mut module = Module {
-        release_hooks: Default::default(),
-        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::new(),
-        initialization_units: Arena::new(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions,
-        native_globals: Arena::new(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::new(),
-        foreign_callback_families: Arena::new(),
-        foreign_callback_bridges: Arena::new(),
-        functions,
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(entry_index),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::new(),
+            initialization_units: Arena::new(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions,
+            native_globals: Arena::new(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::new(),
+            foreign_callback_families: Arena::new(),
+            foreign_callback_bridges: Arena::new(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(entry_index),
+            },
+            meta: string_metadata(),
         },
-        meta: string_metadata(),
+        cone: scoop_identity::ConeIdentity::SINGLE_FILE,
+        functions,
     };
     refresh_module_safepoints(&mut module);
     module
@@ -33,6 +35,7 @@ fn callable_runtime_scan_trees_are_emitted_as_closed_strong_atoms() {
     let mut module = managed_poll_test_module();
     let element = scoop_lir::NonEmptyRefScan::new(RefScan::References(vec![8])).unwrap();
     module.functions[0]
+        .execution
         .call_targets
         .root_scans
         .alloc(RefScan::Sequence(vec![
@@ -47,7 +50,7 @@ fn callable_runtime_scan_trees_are_emitted_as_closed_strong_atoms() {
         ]));
     let plans = scoop_lir::StrongCallableRuntimeScanPlanSetV1::from_module(&module).unwrap();
     let callable = plans
-        .callable(module.functions[0].callable_body.id())
+        .callable(module.functions[0].execution.callable_body.id())
         .unwrap();
     assert_eq!(callable.atoms().len(), 4);
 
@@ -115,11 +118,13 @@ fn managed_poll_test_module() -> Module {
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body_at(file!(), line!()),
-        safepoints: scoop_lir::SafepointIdentities::default(),
+        execution: scoop_lir::NativeExecution {
+            call_targets,
+            callable_body: callable_body_at(file!(), line!()),
+            signature: plain_scoop_signature(Vec::new(), LirType::Void),
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::Managed,
-        signature: plain_scoop_signature(Vec::new(), LirType::Void),
-        call_targets,
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

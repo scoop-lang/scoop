@@ -7,13 +7,13 @@ use super::*;
 use crate::compile_sections::{decode_stage_section, validate_compile_profile, with_compile_stage};
 
 pub(super) fn read_hir<'input>(
-    graph: ValidatedGraphArtifact<'input>,
+    graph: ValidatedGraphArtifact<'input, CompilationTarget>,
     slot: usize,
     providers: &[HirDependency<'input>],
     direct: &[usize],
     reachable: &[usize],
 ) -> Result<HirDependency<'input>, Error> {
-    let profile = crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
+    let profile = crate::ArtifactCapabilityProfile::for_target(graph.target_selection());
     let location = crate::MetadataLocation::Hir;
     let decode = || -> Result<_, crate::CompileSectionDecodeError> {
         validate_compile_profile(&graph, profile)?;

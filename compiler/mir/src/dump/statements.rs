@@ -186,7 +186,7 @@ pub(super) fn dump_terminator(
             out.push_str(&format!("{pad}throw{edge}\n"));
             dump_expr(module, locals, exception, indent + 1, out);
         }
-        Terminator::Rethrow { unwind } => {
+        Terminator::Rethrow { unwind, .. } => {
             let edge = unwind
                 .map(|target| format!(" unwind bb{}", block_number(target)))
                 .unwrap_or_default();

@@ -98,11 +98,13 @@ fn barrier_module() -> Module {
                 offset: 16,
                 value: signed64(42),
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Param(1),
-                index: signed64(0),
-                value: signed64(7),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Param(1),
+                    index: signed64(0),
+                    value: signed64(7),
+                },
                 array_type: int_array,
             },
         ]
@@ -136,37 +138,41 @@ fn barrier_module() -> Module {
         terminator: Terminator::Br(header),
     };
     let mut module = Module {
-        release_hooks: Default::default(),
+        target: scoop_lir::NativeModule {
+            release_hooks: Default::default(),
+            globals: Arena::default(),
+            initialization_units: Arena::default(),
+            structs: scoop_lir::StructDefs::default(),
+            enums: scoop_lir::EnumDefs::default(),
+            extern_functions: Default::default(),
+            native_globals: Arena::default(),
+            native_global_bridges: Default::default(),
+            callback_bridges: Arena::default(),
+            foreign_callback_families: Arena::default(),
+            foreign_callback_bridges: Arena::default(),
+            output: scoop_lir::LirOutput::Executable {
+                entry: managed_function_ref(0),
+            },
+            meta,
+        },
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
-        globals: Arena::default(),
-        initialization_units: Arena::default(),
-        structs: scoop_lir::StructDefs::default(),
-        enums: scoop_lir::EnumDefs::default(),
-        extern_functions: Default::default(),
-        native_globals: Arena::default(),
-        native_global_bridges: Default::default(),
-        callback_bridges: Arena::default(),
-        foreign_callback_families: Arena::default(),
-        foreign_callback_bridges: Arena::default(),
         functions: vec![Function {
             debug_name: Default::default(),
             debug_variables: Vec::new(),
             debug_signature: Default::default(),
             debug_origin: Default::default(),
-            callable_body: callable_body_at(file!(), line!()),
-            safepoints: scoop_lir::SafepointIdentities::default(),
+            execution: scoop_lir::NativeExecution {
+                call_targets,
+                callable_body: callable_body_at(file!(), line!()),
+                signature: plain_scoop_signature(vec![METADATA_PTR, MANAGED_PTR], LirType::Void),
+                safepoints: scoop_lir::SafepointIdentities::default(),
+            },
             gc_effect: GcEffect::Managed,
-            signature: plain_scoop_signature(vec![METADATA_PTR, MANAGED_PTR], LirType::Void),
-            call_targets,
             locals: Arena::default(),
             temps,
             blocks,
             entry,
         }],
-        output: scoop_lir::LirOutput::Executable {
-            entry: managed_function_ref(0),
-        },
-        meta,
     };
     refresh_module_safepoints(&mut module);
     module
@@ -188,7 +194,7 @@ fn functions_carry_the_gc_strategy_and_poll_safepoints() {
 fn no_gc_functions_carry_neither_gc_strategy_nor_safepoint_polls() {
     let mut module = barrier_module();
     module.functions[0].gc_effect = GcEffect::NoGc;
-    module.output = scoop_lir::LirOutput::Executable {
+    module.target.output = scoop_lir::LirOutput::Executable {
         entry: no_gc_function_ref(0),
     };
     for (_, block) in module.functions[0].blocks.iter_mut() {
@@ -263,9 +269,9 @@ fn reference_store_marks_its_card() {
 
 fn reference_array_module(meta: LirMeta) -> Module {
     let mut module = barrier_module();
-    module.meta = meta;
+    module.target.meta = meta;
     let refs = array_type(
-        &mut module.meta,
+        &mut module.target.meta,
         "MutableArray<Object>",
         scoop_lir::ArrayKind::Mutable,
         MANAGED_PTR,
@@ -274,11 +280,13 @@ fn reference_array_module(meta: LirMeta) -> Module {
         RefScan::References(vec![0]),
     );
     let function = &mut module.functions[0];
-    function.blocks[function.entry].instructions[3] = Instruction::ArraySet {
-        field: None,
-        array: Value::Param(1),
-        index: signed64(0),
-        value: Value::Param(1),
+    function.blocks[function.entry].instructions[3] = Instruction::ArrayAccess {
+        access: scoop_lir::ArrayAccess::Set {
+            field: None,
+            array: Value::Param(1),
+            index: signed64(0),
+            value: Value::Param(1),
+        },
         array_type: refs,
     };
     module

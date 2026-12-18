@@ -78,7 +78,7 @@ impl StrongRegistrationProductionSurfaceV2 {
         let callable_runtime_scans = StrongCallableRuntimeScanPlanSetV1::from_module(module)
             .map_err(StrongRegistrationProductionBuildError::CallableRuntimeScans)?;
         let registrations = Self::from_semantics(
-            module.meta.target_profile,
+            module.target.meta.target_profile,
             foundation,
             &digests,
             identities,

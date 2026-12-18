@@ -118,8 +118,16 @@ jobs:
           python scripts/check_linux_unwind.py
       - name: Prepare the bundled libraries and runtime
         run: python scripts/prepare_sysroot.py --target "$HOST_TRIPLE" --part system --scoop target/debug/scoop
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
       - name: Test the Rust workspace
-        run: cargo test --workspace --locked
+        run: SCOOP_TEST_WASM_JS="$(command -v node)" cargo test --workspace --locked
+      - name: Prepare and exercise Wasm GC
+        run: |
+          python scripts/prepare_sysroot.py --target wasm32-unknown-wasmgc --part system --scoop target/debug/scoop
+          target/debug/scoop test --target wasm32-unknown-wasmgc --release sysroot/src/scoop.core/consumer-tests
+          python tests/run_fixtures.py --target "$HOST_TRIPLE" --filter "wasm-gc*"
       - name: Test core
         run: |
           target/debug/scoop test --release sysroot/src/scoop.core/consumer-tests

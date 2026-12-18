@@ -46,7 +46,7 @@ impl<'a> LocalCallableMaterialization<'a> {
             .map_err(CallableAbiProjectionError::Identity)?;
         let lir = functions
             .iter()
-            .find(|function| function.callable_body.id() == body)
+            .find(|function| function.execution.callable_body.id() == body)
             .ok_or(CallableAbiProjectionError::MissingLirBody(target))?;
         Ok(Self {
             module: input.module(),
@@ -69,14 +69,14 @@ impl<'a> LocalCallableMaterialization<'a> {
         if root_plan.gc_effect() != self.lir.gc_effect {
             return Err(CallableAbiProjectionError::GcEffect(self.target));
         }
-        if self.lir.signature.calling_convention() != lir::CallingConvention::Cdecl {
+        if self.lir.execution.signature.calling_convention() != lir::CallingConvention::Cdecl {
             return Err(CallableAbiProjectionError::CallingConvention(self.target));
         }
-        if self.mir.params.len() != self.lir.signature.arguments().len() {
+        if self.mir.params.len() != self.lir.execution.signature.arguments().len() {
             return Err(CallableAbiProjectionError::ArgumentCount {
                 target: self.target,
                 mir: self.mir.params.len(),
-                lir: self.lir.signature.arguments().len(),
+                lir: self.lir.execution.signature.arguments().len(),
             });
         }
         let abi = crate::native_abi::canonical_scoop_signature(
@@ -91,7 +91,7 @@ impl<'a> LocalCallableMaterialization<'a> {
                 .collect::<Vec<_>>(),
             &self.mir.return_ty,
             self.mir.gc_effect,
-            &self.lir.signature,
+            &self.lir.execution.signature,
         );
         Ok(abi)
     }
@@ -112,7 +112,7 @@ impl<'a> LocalCallableMaterialization<'a> {
             self.module.cone,
             target,
             abi,
-            self.lir.signature.calling_convention(),
+            self.lir.execution.signature.calling_convention(),
             root_plan,
         )
         .map_err(|source| CallableAbiProjectionError::Abi {

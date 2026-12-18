@@ -3,9 +3,11 @@ use super::*;
 impl BodyLowerer<'_> {
     pub(super) fn callback_protocol(&self) -> hir::ForeignCallbackCore {
         let hir::ConcreteCoreProtocols::Imported(core) = self.core_protocols else {
-            return crate::defined_protocols(self.core_protocols).foreign_callbacks;
+            return crate::defined_protocols(self.core_protocols)
+                .foreign_callbacks
+                .expect("callback operation requires the native protocol");
         };
-        let callback = core.foreign_callbacks();
+        let callback = core.native().expect("imported native callback operation");
         let enumeration = |owner| {
             self.module
                 .enums

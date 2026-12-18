@@ -11,7 +11,7 @@ fn plans() -> StrongTypeRegistrationPlanSetV2 {
     let semantics = StrongTypeDescriptorSemanticPlanSetV2::from_module(&input.module).unwrap();
     let identities = RegistrationIdentitySurfaceV1::from_foundation(&input.foundation).unwrap();
     StrongTypeRegistrationPlanSetV2::new(
-        input.module.meta.target_profile,
+        input.module.target.meta.target_profile,
         &input.foundation,
         &identities,
         &semantics,

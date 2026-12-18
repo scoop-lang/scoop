@@ -115,7 +115,10 @@ impl ScoopAbiReturn {
 
     pub fn indirect(storage: CanonicalScoopStorage) -> Result<Self, ScoopAbiError> {
         if storage.shape() == ScoopAbiValueShape::Interface {
-            require_direct_parts(storage, AbiCoercion::interface())?;
+            // Win64 is the only ABI with an indirect interface result.
+            if storage.byte_size() != 16 || storage.alignment().get() != 8 {
+                return Err(ScoopAbiError::PassingShapeMismatch);
+            }
         } else {
             require_nonzero_shape(storage, ScoopAbiValueShape::Aggregate)?;
         }
@@ -308,9 +311,7 @@ fn require_direct_parts(
         .map_err(|_| ScoopAbiError::PassingShapeMismatch)?;
     let valid = match storage.shape() {
         ScoopAbiValueShape::Interface => {
-            storage.byte_size() == 16
-                && storage.alignment().get() == 8
-                && coercion == AbiCoercion::interface()
+            coercion.is_interface(storage.byte_size(), storage.alignment().get())
         }
         ScoopAbiValueShape::Aggregate => storage.byte_size() > 0 && !coercion.has_managed_pointer(),
         ScoopAbiValueShape::Scalar => false,

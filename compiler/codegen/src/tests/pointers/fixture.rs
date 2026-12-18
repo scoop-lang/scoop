@@ -21,23 +21,26 @@ fn module_with_function(
         debug_variables: Vec::new(),
         debug_signature: Default::default(),
         debug_origin: Default::default(),
-        callable_body: callable_body("pointerStorage"),
+        execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
+            callable_body: callable_body("pointerStorage"),
+            signature,
+            safepoints: scoop_lir::SafepointIdentities::default(),
+        },
         gc_effect: GcEffect::NoGc,
-        signature,
-        call_targets: CallTargets::default(),
-        safepoints: scoop_lir::SafepointIdentities::default(),
         locals: Arena::new(),
         temps,
         blocks,
         entry,
     }];
-    module.output = scoop_lir::LirOutput::Library;
+    module.target.output = scoop_lir::LirOutput::Library;
     module
 }
 
 pub(super) fn zst_module(ty: LirType) -> Module {
     let representation =
-        scoop_lir::AbiZst::new(ty.clone(), scoop_lir::AbiZeroSizedLayout::new(1).unwrap()).unwrap();
+        scoop_lir::ZeroSizedValue::new(ty.clone(), scoop_lir::ZeroSizedLayout::new(1).unwrap())
+            .unwrap();
     let mut temps = Arena::new();
     let out = temps.alloc(Temp { ty: ty.clone() });
     module_with_function(
@@ -55,7 +58,9 @@ pub(super) fn raw_module() -> Module {
     let mut temps = Arena::new();
     let pointer = temps.alloc(Temp { ty: RAW_PTR });
     let out = temps.alloc(Temp { ty: LirType::I64 });
-    let pointee = abi_value_with_layout(LirType::I64, 8, 8, RefScan::None);
+    let pointee = scoop_lir::RawPointee::Native(
+        abi_value_with_layout(LirType::I64, 8, 8, RefScan::None).into_bytes(),
+    );
     module_with_function(
         plain_scoop_signature(vec![RAW_PTR, LirType::I64], LirType::I64),
         temps,

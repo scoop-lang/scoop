@@ -19,7 +19,7 @@ impl LoadedExplicitDependencyInputs {
         &'input self,
         manifest: Option<&LoadedConeManifest>,
         current_identity: ConeIdentity,
-        target: scoop_lir::ValidatedLirTargetSelection,
+        target: impl Into<scoop_lir::CompilationTarget>,
         purpose: scoop_protocol::CompilationPurpose,
         single_file: &[scoop_manifest::SingleFileDependency],
     ) -> DependencyValidationResult<ValidatedExplicitDependencyInputSet<'input>> {
@@ -128,6 +128,15 @@ impl LoadedExplicitDependencyInputs {
 }
 
 impl ValidatedExplicitDependencyInputSet<'_> {
+    pub(crate) fn read_wasm_dependencies(
+        &self,
+        roots: impl IntoIterator<Item = ConeIdentity>,
+    ) -> DependencyValidationResult<scoop_slib::WasmDependencies> {
+        self.closure
+            .read_wasm_dependencies(roots)
+            .map_err(|source| super::diagnostic::closure_error(source, &self.inputs, &self.order))
+    }
+
     pub(crate) fn read_machine_dependencies(
         &self,
         roots: impl IntoIterator<Item = ConeIdentity>,

@@ -9,7 +9,7 @@ use super::{
     NonZeroPow2, StorageGeometryV1, StorageLayoutCursorV1, StoragePlacementPolicyV1,
     StoragePlacementV1,
 };
-use crate::{BackendScalarKind, LirTargetProfile, RefScan, TypeInstanceShapeError};
+use crate::{BackendScalarKind, RefScan, TypeInstanceShapeError};
 
 #[derive(Clone, Debug)]
 pub struct EnumFieldGeometryV1 {
@@ -109,7 +109,7 @@ pub struct EnumStorageGeometryV1 {
 }
 impl EnumStorageGeometryV1 {
     pub fn tagged(
-        target: LirTargetProfile,
+        target: &'static crate::TargetDataLayout,
         inputs: &[Vec<EnumFieldGeometryV1>],
     ) -> Result<(Self, RefScan), EnumStorageGeometryErrorV1> {
         let declared = packing::layout(target, inputs, false);

@@ -121,14 +121,18 @@ pub(crate) fn closure_shape(
     let enum_shape = |id: mir::EnumId| Ok(repr_shape(context, &enums[enum_def_id(id)].repr));
     let mut offsets = Vec::with_capacity(def.captures.len());
     let (_, prefix) = context.closure_prefix();
-    let prefix = lir::StorageGeometryV1::new(context.target_profile(), prefix.size, prefix.align)?;
+    let prefix = lir::StorageGeometryV1::new(
+        context.target_profile().data_layout(),
+        prefix.size,
+        prefix.align,
+    )?;
     let mut cursor = lir::StorageLayoutCursorV1::with_prefix(prefix);
     for capture in &def.captures {
         let (size, align) = size_align(context, module, &enum_shape, &capture.ty)?;
         offsets.push(
             cursor
                 .push(lir::StorageGeometryV1::new(
-                    context.target_profile(),
+                    context.target_profile().data_layout(),
                     size,
                     align,
                 )?)?

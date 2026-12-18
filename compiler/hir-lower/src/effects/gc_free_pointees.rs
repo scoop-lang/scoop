@@ -11,6 +11,7 @@ mod validation;
 
 #[derive(Debug, Clone, Copy)]
 struct PointeeApplicationOccurrence {
+    query: Option<hir::GcFreeUse>,
     ty: hir::TypeId,
     file: usize,
     span: Span,

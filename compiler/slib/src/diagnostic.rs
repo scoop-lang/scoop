@@ -169,6 +169,10 @@ impl SlibDiagnostic for ArchiveReadError {
 impl SlibDiagnostic for SlibReadError {
     fn diagnostic(&self) -> SlibDiagnosticRecord {
         match self {
+            Self::WrongBackend => {
+                SlibDiagnosticRecord::new(DiagnosticCode::E2405, WirePath::root())
+                    .with_origin(SlibPrimaryOrigin::Manifest)
+            }
             Self::Io(_) => SlibDiagnosticRecord::new(DiagnosticCode::E2201, WirePath::root())
                 .with_origin(SlibPrimaryOrigin::Container),
             Self::TestDirectory(_) => {
@@ -226,7 +230,7 @@ impl SlibDiagnostic for BootstrapManifestValidationError {
                 DiagnosticCode::E2108,
                 WirePath::root().field(9).field(match error {
                     SemanticFingerprintValidationError::CodeMustBeAvailable => 4,
-                    SemanticFingerprintValidationError::RuntimeImageMustBeAvailable => 5,
+                    SemanticFingerprintValidationError::RuntimeImageMismatch => 5,
                 }),
             )
             .with_origin(manifest),
@@ -322,6 +326,7 @@ fn compatibility_diagnostic(error: &CompatibilityValidationError) -> SlibDiagnos
             match kind {
                 crate::CompatibilityProfileKind::Target => 5,
                 crate::CompatibilityProfileKind::Backend => 7,
+                crate::CompatibilityProfileKind::Artifact => 13,
             },
         ),
         CompatibilityValidationError::ArtifactProfile(_) => (DiagnosticCode::E2404, 13),
@@ -440,7 +445,7 @@ impl crate::CrossConeArtifactClosureValidationError {
         match self {
             Self::Layout(e) => e.code(),
             Self::Commit(e) => e.code(),
-            Self::MissingCompletedCurrentArtifact => DiagnosticCode::ICE2401,
+            Self::MissingCompletedCurrentArtifact | Self::WrongBackend => DiagnosticCode::ICE2401,
         }
     }
 }

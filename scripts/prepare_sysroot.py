@@ -14,7 +14,7 @@ from pathlib import Path
 
 from build_support import build_lock
 from library_sources import BUNDLED_CONES, cone_directories, public_headers
-from target_catalog import TARGET_FACTS, TARGETS
+from target_catalog import COMPILATION_TARGETS, TARGET_FACTS, TARGETS, WASM_GC
 
 ROOT = Path(__file__).resolve().parent.parent
 SYSTEM_CONES = tomllib.loads((ROOT / "scripts/release.toml").read_text(encoding="utf-8"))[
@@ -77,7 +77,7 @@ GUI_ROOT_CONES = ("scoop.window", "scoop.graphics")
 
 def cone_plan(sysroot, work, target):
     directories = cone_directories(sysroot)
-    configured = SYSTEM_CONES.get(TARGETS[target]["os"])
+    configured = SYSTEM_CONES.get(COMPILATION_TARGETS[target]["os"])
     names = directories if configured is None else configured
     for name in names:
         if name not in directories:
@@ -330,7 +330,7 @@ def build_cones(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", required=True, choices=TARGETS)
+    parser.add_argument("--target", required=True, choices=COMPILATION_TARGETS)
     parser.add_argument("--scoop", type=Path)
     parser.add_argument("--scoopc", type=Path)
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
@@ -364,6 +364,18 @@ def main():
         help="Target compiler-rt profile archive from the selected LLVM toolchain; required with --profiling",
     )
     args = parser.parse_args()
+    wasm = args.target == WASM_GC
+    if wasm and (
+        args.runtime_only
+        or args.profiling
+        or args.cc
+        or args.unwind_prefix
+        or args.native_sysroot
+        or args.runtime_builder
+    ):
+        parser.error(
+            "Wasm GC system libraries use no native runtime, toolchain or profiling inputs"
+        )
     if args.profiling != (args.profile_runtime is not None):
         parser.error("--profiling and --profile-runtime must be used together")
     if args.profile_runtime is not None:
@@ -381,9 +393,14 @@ def main():
     scratch = work / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch))
-    if args.unwind_prefix is None and TARGETS[args.target]["native_environment"] not in (
-        "Darwin",
-        "Hmos",
+    if (
+        not wasm
+        and args.unwind_prefix is None
+        and TARGETS[args.target]["native_environment"]
+        not in (
+            "Darwin",
+            "Hmos",
+        )
     ):
         args.unwind_prefix = args.sysroot / "lib" / args.target / "unwind"
     native = []
@@ -395,7 +412,7 @@ def main():
         if value is not None:
             native.extend([flag, str(value)])
 
-    if args.part != "gui":
+    if not wasm and args.part != "gui":
         header_source = args.source_sysroot
         # A standalone runtime build may supply only a vendor tree. Its SDK headers
         # come from the platform sources of this toolchain checkout in that case.
@@ -437,7 +454,7 @@ def main():
                 if variant
                 else None,
             )
-    if args.part == "gui":
+    if wasm or args.part == "gui":
         return
     for enable_gc_stress in (False, True):
         for enable_startup_stats in (False, True):

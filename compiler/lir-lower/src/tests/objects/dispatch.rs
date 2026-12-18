@@ -271,11 +271,12 @@ fn type_descriptors_carry_tables_parents_and_itables() {
     // references remain typed even though value descriptors are also
     // materialized for strong production.
     assert_eq!(
-        module.meta.type_descriptors.len(),
-        module.meta.exact_types.len()
+        module.target.meta.type_descriptors.len(),
+        module.target.meta.exact_types.len()
     );
     let descriptor_by_name = |name: &str| {
         module
+            .target
             .meta
             .type_descriptors
             .iter()

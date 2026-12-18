@@ -2,23 +2,25 @@ use super::*;
 
 impl FunctionLowerer<'_> {
     pub(super) fn trap_message(&mut self, message: &str) -> lir::GlobalId {
-        if let Some(&global) = self.trap_messages.get(message) {
+        if let Some(&global) = self.target.trap_messages.get(message) {
             return global;
         }
         let path = scoop_identity::StructuralDefinitionPath::from_first(
             scoop_identity::StructuralPathSegment::new(
                 scoop_identity::StructuralDefinitionSiteRole::StringConstant,
-                self.cstr_count,
+                self.target.cstr_count,
             ),
             [],
         );
-        self.cstr_count = self
+        self.target.cstr_count = self
+            .target
             .cstr_count
             .checked_add(1)
             .expect("one callable cannot contain more than u32::MAX trap strings");
-        let identity = lir::CallableCStringIdentity::new(self.producer, self.callable_body, path)
-            .expect("a callable trap string has a canonical associated-atom identity");
-        let global = self.globals.alloc(lir::Global {
+        let identity =
+            lir::CallableCStringIdentity::new(self.module.cone, &self.target.callable_body, path)
+                .expect("a callable trap string has a canonical associated-atom identity");
+        let global = self.target.globals.alloc(lir::Global {
             address_kind: lir::PointerKind::Raw,
             scan: lir::RefScan::None,
             init: lir::GlobalInit::CString {
@@ -26,7 +28,9 @@ impl FunctionLowerer<'_> {
                 value: message.to_string(),
             },
         });
-        self.trap_messages.insert(message.to_string(), global);
+        self.target
+            .trap_messages
+            .insert(message.to_string(), global);
         global
     }
 
@@ -36,7 +40,7 @@ impl FunctionLowerer<'_> {
     /// and ends `unreachable`.
     pub(super) fn trap_block(&mut self, message: &str) -> StorageResult<lir::BlockId> {
         let key = (message.to_string(), self.current_origin.clone());
-        if let Some(&block) = self.trap_blocks.get(&key) {
+        if let Some(&block) = self.target.trap_blocks.get(&key) {
             return Ok(block);
         }
         let global = self.trap_message(message);
@@ -57,14 +61,14 @@ impl FunctionLowerer<'_> {
         );
         self.push(lir::Instruction::Call { site });
         self.seal(lir::Terminator::Unreachable);
-        self.trap_blocks.insert(key, block);
+        self.target.trap_blocks.insert(key, block);
         self.current = saved;
         self.current_sealed = saved_sealed;
         Ok(block)
     }
 
     pub(super) fn td_ref(&self, ty: &mir::Type) -> lir::Value {
-        lir::Value::TypeDescriptor(self.type_descriptors.for_type(ty))
+        lir::Value::TypeDescriptor(self.target.projection.type_descriptors.for_type(ty))
     }
 
     /// Struct / tuple construction: an aggregate of the mapped field
@@ -91,7 +95,9 @@ impl FunctionLowerer<'_> {
         self.push(lir::Instruction::MakeAggregate { out, elements });
         lir::Value::Temp(out)
     }
+}
 
+impl<T> FunctionLowerer<'_, T> {
     /// The Unit value: an empty aggregate (void calls and Unit
     /// literals produce it; void functions never return it).
     pub(super) fn unit_value(&mut self) -> lir::Value {

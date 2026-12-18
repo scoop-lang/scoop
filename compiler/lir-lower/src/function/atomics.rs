@@ -6,11 +6,12 @@ impl FunctionLowerer<'_> {
         atomic: &mir::AtomicExpression<mir::Expr>,
         result_type: &mir::Type,
     ) -> StorageResult<lir::Value> {
-        let atomic = atomic.try_map(|operand| {
-            let value = self.lower_expr(operand)?;
-            Ok::<_, StorageLoweringError>(self.reference_object(value, &operand.ty))
-        })?;
-        let layout = lir::atomic_object_layout(self.context.target_profile(), atomic.kind)?;
+        let atomic =
+            self.atomic_operands(atomic, |this, value, ty| this.reference_object(value, ty))?;
+        let layout = lir::atomic_object_layout(
+            self.target.projection.context.target_profile(),
+            atomic.kind,
+        )?;
         let location = lir::AtomicLocation {
             object: atomic.object,
             offset: layout.value.offset,
@@ -88,7 +89,8 @@ impl FunctionLowerer<'_> {
             unreachable!("an atomic allocation names an intrinsic atomic class")
         };
         let kind = storage.kind();
-        let layout = lir::atomic_object_layout(self.context.target_profile(), kind)?;
+        let layout =
+            lir::atomic_object_layout(self.target.projection.context.target_profile(), kind)?;
         let value = self.lower_expr(initial)?;
         let value = self.reference_object(value, &initial.ty);
         let object = self.emit_plain_call(
@@ -108,5 +110,31 @@ impl FunctionLowerer<'_> {
             order: lir::AtomicStoreOrder::Relaxed,
         });
         Ok(object)
+    }
+}
+
+pub(crate) fn atomic_payload(storage: &scoop_identity::AtomicStorage<mir::Type>) -> mir::Type {
+    use scoop_identity::AtomicStorage as S;
+    match storage {
+        S::Int => mir::Type::Integer(mir::IntegerKind::SIGNED_32),
+        S::Long => mir::Type::Integer(mir::IntegerKind::SIGNED_64),
+        S::Boolean => mir::Type::Boolean,
+        S::Reference(ty) => ty.clone(),
+    }
+}
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
+    pub(super) fn atomic_operands(
+        &mut self,
+        atomic: &mir::AtomicExpression<mir::Expr>,
+        project: impl Fn(&mut Self, lir::Value, &mir::Type) -> lir::Value,
+    ) -> StorageResult<mir::AtomicExpression<lir::Value>> {
+        atomic.try_map(|operand| {
+            let value = self.lower_expr(operand)?;
+            Ok(project(self, value, &operand.ty))
+        })
     }
 }

@@ -20,7 +20,7 @@ fn block_contains_int(block: &mir::BasicBlock, value: u32) -> bool {
 }
 
 fn loop_header_poll_blocks(body: &mir::Body) -> Vec<mir::BlockId> {
-    body.loop_header_polls
+    body.loop_headers
         .iter()
         .map(|target| target.header())
         .collect()
@@ -235,7 +235,7 @@ fn control_flow_becomes_cfg_and_marks_the_loop_header_poll() {
         vec![block_id_named(body, "while.cond")]
     );
     assert!(
-        mir::dump(&module)
+        mir::dump(&module, scoop_identity::SourcePlatform::Native)
             .lines()
             .any(|line| { line.contains("while.cond") && line.contains("<loop-header-poll>") })
     );
@@ -1032,9 +1032,9 @@ fn nested_finally_loops_mark_every_loop_header_poll_target() {
         .iter()
         .filter_map(|(id, block)| block.name.starts_with("while.cond").then_some(id))
         .collect::<Vec<_>>();
-    assert_eq!(body.loop_header_polls.len(), concrete_headers.len());
+    assert_eq!(body.loop_headers.len(), concrete_headers.len());
     assert!(
-        body.loop_header_polls
+        body.loop_headers
             .iter()
             .all(|target| concrete_headers.contains(&target.header()))
     );

@@ -181,7 +181,7 @@ pub(super) fn generate_completion_method(
             locals,
             blocks,
             entry,
-            loop_header_polls: Vec::new(),
+            loop_headers: Vec::new(),
         },
     });
     lowerer.top_level.push(function);

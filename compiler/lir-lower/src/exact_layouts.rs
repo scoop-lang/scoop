@@ -38,6 +38,7 @@ pub fn lower_exact_layout_exports(
     }
     let mut physical_layouts = output
         .module()
+        .target
         .meta
         .layouts
         .iter()
@@ -46,6 +47,7 @@ pub fn lower_exact_layout_exports(
     physical_layouts.sort_unstable_by_key(|(layout, _)| *layout);
     let mut physical_descriptors = output
         .module()
+        .target
         .meta
         .type_descriptors
         .iter()
@@ -75,7 +77,7 @@ pub fn lower_exact_layout_exports(
     let mut records = projection.reserve(projection.completed.len())?;
     records.extend(projection.completed.into_values());
     Ok(lir::CanonicalExactLayoutExportsV1::try_new(
-        output.module().meta.target_profile,
+        output.module().target.meta.target_profile,
         output.foundation(),
         records,
     )?)
@@ -98,7 +100,8 @@ struct Projection<'a> {
 
 impl Projection<'_> {
     fn add_root(&mut self, root: &CborIdentityRecord<PersistentLayoutId, LayoutKey>) -> Result<()> {
-        if root.key().target_profile() != &self.output.module().meta.target_profile.wire_id() {
+        if root.key().target_profile() != &self.output.module().target.meta.target_profile.wire_id()
+        {
             return Err(ExactLayoutLoweringError::Target);
         }
         self.roots
@@ -114,7 +117,7 @@ impl Projection<'_> {
     ) -> Result<lir::ExactLayoutExportV1> {
         let key = LayoutKey::new(
             exact,
-            self.output.module().meta.target_profile.wire_id(),
+            self.output.module().target.meta.target_profile.wire_id(),
             role,
         );
         let id = PersistentLayoutId::from_key(&key)?;
@@ -133,7 +136,7 @@ impl Projection<'_> {
 
         self.active.insert(id);
         let identity = lir::ExactLayoutIdentityV1::from_foundation(
-            self.output.module().meta.target_profile,
+            self.output.module().target.meta.target_profile,
             self.identities.canonical_record(exact)?,
             role,
             self.output.foundation(),
@@ -169,7 +172,7 @@ impl Projection<'_> {
         let mut found = None;
         for table in self.dependencies {
             if let Some(record) = table.get(id) {
-                if table.target() != self.output.module().meta.target_profile {
+                if table.target() != self.output.module().target.meta.target_profile {
                     return Err(ExactLayoutLoweringError::Target);
                 }
                 if found
