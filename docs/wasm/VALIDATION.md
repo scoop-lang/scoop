@@ -4,6 +4,25 @@
 
 ## 复审后的验证
 
+### R6～R7 重构复查
+
+实现提交 `c5b81671c`，使用 macOS arm64、仓库补丁版 LLVM 22.1.8、Node.js 和 JavaScriptCore。实际编译目标为 `aarch64-apple-darwin` 与 `wasm32-unknown-wasmgc`。本轮复用了布局专测中的 32 位原生和 memory64 / table32 对照，未增加目标。
+
+- [字符串成员测试](../../compiler/lir-lower/src/tests/wasm/strings.rs)在修复前读到目标字节数组的类型引用，修复后读到源 String 的引用。该问题在两者结构等价时不会引起引擎验证失败，因此测试直接核对组装前的成员。
+- [值与调用测试](../../compiler/lir-lower/src/tests/wasm/values.rs)覆盖压缩列、空字段、记录的 3 字节与 5 字节尾部、引用及无效逻辑序号。仅含 Unit 的结构体从调用返回时保留结果类型，函数对内存的写入在两引擎中都能读回 42。[闭包测试](../../compiler/lir-lower/src/tests/closure_support.rs)验证闭包与函数桥可共享同一函数类型的 ABI 请求，签名不同则分开。
+- 用新工具从源码构建两套独立系统库，再离线运行 [core 消费测试](../../sysroot/src/scoop.core/consumer-tests/)。原生 161 项、Wasm GC 148 项全部通过。
+
+另用仓库外的临时程序做两组对照。
+
+1. 两目标分别运行 debug 和 release。嵌套的紧凑记录覆盖 1 至 17 字节，通过参数、返回、数组和指针修改字段。每种宽度的结果均与逐字段计算一致。用带副作用的接收者和两个实参检查调用顺序，得到 123。普通与 GCLeaf 函数指针调用均返回 42。
+2. 按名称去重后，选取 [fixtures](../../tests/fixtures/) 中 503 个带明确退出码与输出的单文件程序，使用 wasm32 GC 的 release 模式交叉执行。375 个程序原样通过，122 个程序仅在临时副本中把 `gcCollect()` 替换成 Unit 后通过。后者只核对程序输出，不覆盖强制回收语义。其余 6 个用到线程局部存储、release 块、pin、GC handle 或原生 malloc，在编译时被拒绝。逐项状态与复查前一致。通过的 497 个模块及其中 212 个原样编译的 debug 模块均在 Node.js 和 JavaScriptCore 上核对了标准输出、错误输出和退出码。
+
+最终版本的 `cargo fmt --all --check` 和 `cargo clippy --workspace --all-targets --locked` 通过，7 条 Clippy 警告与改动前一致。配置两个引擎后运行 `cargo test --workspace --locked --no-fail-fast`，6,733 项通过，0 失败。默认忽略的 3 项工具链测试另配 LLVM 调试工具与鸿蒙 SDK，全部通过。
+
+用最终 release 工具与独立缓存运行 `python3 tests/run_fixtures.py --all --jobs 12`，使用[开发依赖](../../tests/requirements-dev.txt)。4,333 组中通过 4,302 组，31 组不适用于本机，0 失败。fixture 规则单测 86 项中跳过 4 项，脚本单测 60 项中跳过 3 项，其余通过。以上结果来自最后一次签名表调整后重新启动的完整编译器与 CLI 验收，未合并中途停止的旧版结果。
+
+### R0～R5 实现基线
+
 [复审计划 R0～R5](IMPLEMENTATION-PLAN.md#w6-后的复审与实施顺序)的复验使用实现提交 `da5a5f68a`。本轮在 macOS arm64 上使用 LLVM 22.1.8、Node.js 和 JavaScriptCore。下文从「构建与执行环境」开始保留 W0～W6 的基线，本轮没有重复 Linux 构建、发行打包和性能测量。
 
 | 范围 | 本轮结果 |
