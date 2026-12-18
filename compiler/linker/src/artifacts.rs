@@ -34,13 +34,18 @@ impl ArtifactLinkRequest {
                 self.runtime_index.as_deref(),
                 self.enable_gc_stress,
                 self.enable_startup_stats,
-                &self.library_paths,
             )?;
             let (root, deps) = open_inputs(&self.root_slib, &self.dependency_slibs, target.into())?;
             return crate::link_wasm(
                 &root,
                 &deps.iter().collect::<Vec<_>>(),
                 target,
+                &self.c_toolchain,
+                crate::WasmInputs {
+                    library_paths: &self.library_paths,
+                    outputs: &[],
+                    resources: &self.final_link.web_resources,
+                },
                 &self.output,
             );
         }

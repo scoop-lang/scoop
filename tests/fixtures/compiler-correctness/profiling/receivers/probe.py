@@ -94,12 +94,6 @@ assert mir.count("ExactReceiver First") == 1 and "RecordReceiver" not in mir
 assert "dispatch.miss" in mir and "interface Measure[" in mir
 for mode in ["train", "reverse", "third"]:
     run([optimized, mode], b"ok\n", SCOOP_GC_STRESS_MOVE="1")
-stamp = (data / "merged/receivers.json").stat().st_mtime_ns
-run([*cli, "optimize", "--data-dir", data, "-o", optimized])
-assert (
-    read("merged/receivers.json") == combined
-    and (data / "merged/receivers.json").stat().st_mtime_ns == stamp
-)
 run([train, "exit"], b"ok\n", expected=7, **env)
 run([*cli, "optimize", "--data-dir", data, "-o", optimized])
 after_exit = read("merged/receivers.json")

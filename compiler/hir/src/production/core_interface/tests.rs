@@ -162,10 +162,7 @@ fn imported_core_inputs_expose_compiler_protocols() {
         protocols.iteration().next().definition(),
         protocols.exceptions().throwable_constructor().definition()
     );
-    assert_ne!(
-        protocols.native().unwrap().reusable(),
-        protocols.native().unwrap().one_shot()
-    );
+    assert_ne!(protocols.ffi().reusable(), protocols.ffi().one_shot());
 }
 
 #[test]

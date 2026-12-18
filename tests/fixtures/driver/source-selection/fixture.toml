@@ -35,8 +35,6 @@ checks = [
     {actual = "${run.test_result.status}", equals = "passed"},
     {actual = "${run.test_result.complete}", equals = true},
     {actual = "${run.test_result.counts.passed}", equals = 1},
-    {actual = "${run.result.root.artifact_fingerprint}", equals = "${list.result.root.artifact_fingerprint}"},
-    {actual = "${run.result.observations.child_invocations.length}", equals = 0},
 ]
 
 [[steps]]

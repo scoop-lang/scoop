@@ -19,8 +19,6 @@ checks = []
 name = "compile_m23_final"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_final.c", "-o", "${work}/objects/m23_final.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_m23_final"
 files = [{"copy" = {"from" = "${work}/objects/m23_final.o", "to" = "${work}/native/m23_final.o"}}]

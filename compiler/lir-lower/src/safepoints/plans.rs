@@ -15,42 +15,6 @@ pub(super) fn annotate_root_plans(
     enums: &lir::EnumDefs,
 ) -> StorageResult<()> {
     let block_count = function.blocks.len();
-    let mut uses = vec![HashSet::new(); block_count];
-    let mut defs = vec![HashSet::new(); block_count];
-    let mut successors = vec![Vec::new(); block_count];
-
-    for (id, block) in function.blocks.iter() {
-        let index = arena_index(id);
-        let mut block_defs = HashSet::new();
-        let mut block_uses = HashSet::new();
-        for instruction in &block.instructions {
-            visit_instruction_uses(instruction, &function.execution.call_targets, |value| {
-                if let Some(value) = LiveValue::from_value(value)
-                    && !block_defs.contains(&value)
-                {
-                    block_uses.insert(value);
-                }
-            });
-            visit_instruction_defs(instruction, |value| {
-                block_defs.insert(value);
-            });
-        }
-        visit_terminator_uses(
-            &block.terminator,
-            &function.execution.call_targets,
-            |value| {
-                if let Some(value) = LiveValue::from_value(value)
-                    && !block_defs.contains(&value)
-                {
-                    block_uses.insert(value);
-                }
-            },
-        );
-        uses[index] = block_uses;
-        defs[index] = block_defs;
-        successors[index] = block.terminator.successor_edges().collect();
-    }
-
     // A raw address carries no managed root. The driver owns its stable
     // frame until it exits, even if only an indirect read remains.
     let owners: HashSet<_> = function
@@ -63,32 +27,8 @@ pub(super) fn annotate_root_plans(
             lir::LocalPlaceLifetime::FunctionActivation => None,
         })
         .collect();
-    let mut live_in = vec![HashSet::new(); block_count];
-    let mut live_out = vec![HashSet::new(); block_count];
-    loop {
-        let mut changed = false;
-        for index in (0..block_count).rev() {
-            let mut next_out = owners.clone();
-            for &(successor, defined) in &successors[index] {
-                next_out.extend(
-                    live_in[arena_index(successor)]
-                        .iter()
-                        .copied()
-                        .filter(|value| Some(*value) != defined),
-                );
-            }
-            let mut next_in = uses[index].clone();
-            next_in.extend(next_out.difference(&defs[index]).copied());
-            if next_out != live_out[index] || next_in != live_in[index] {
-                live_out[index] = next_out;
-                live_in[index] = next_in;
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
+    let lir::dataflow::BlockLiveness { live_in, live_out } =
+        lir::dataflow::block_liveness(&function.blocks, &function.execution.call_targets, &owners);
 
     let mut sources = RootSources::new(context, function, structs, enums);
     let mut exceptional_plans = vec![None; block_count];

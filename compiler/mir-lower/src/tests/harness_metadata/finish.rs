@@ -591,6 +591,7 @@ impl Harness {
             .expect("the empty MIR test callback relation is valid");
         let source_parameter_interfaces = self.test_parameter_interfaces();
         let module = hir::Module {
+            platform: scoop_identity::SourcePlatform::Native,
             ir_template_export: hir::IrTemplateExport::Default,
             annotations: hir::SourceAnnotations::default(),
             test_containers: Vec::new(),
@@ -696,6 +697,17 @@ impl Harness {
                 exceptions: exception_core,
                 coroutines: coroutine_core,
                 ffi: ffi_core,
+                callbacks: hir::ForeignCallbackCore {
+                    callback: ptr,
+                    modes: callback_modes,
+                    states: callback_states,
+                    failure_result: callback_failure_result,
+                    register: entry,
+                    retain: entry,
+                    release: entry,
+                    query_state: entry,
+                    failure: entry,
+                },
                 native: Some(hir::NativeCore {
                     pinned_ptr,
                     gc_handle,
@@ -703,17 +715,6 @@ impl Harness {
                     gc_unpin_raw: entry,
                     gc_get_handle_raw: entry,
                     gc_release_handle_raw: entry,
-                    callbacks: hir::ForeignCallbackCore {
-                        callback: ptr,
-                        modes: callback_modes,
-                        states: callback_states,
-                        failure_result: callback_failure_result,
-                        register: entry,
-                        retain: entry,
-                        release: entry,
-                        query_state: entry,
-                        failure: entry,
-                    },
                 }),
                 fundamental_types: intrinsic_type_core,
                 source_location: hir::SourceLocationCore {

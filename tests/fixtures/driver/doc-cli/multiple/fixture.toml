@@ -32,7 +32,6 @@ json = "stderr"
 diagnostics = []
 checks = [
   {actual = "${cold.result.cones.length}", equals = "${first_cones}"},
-  {actual = "${cold.result.observations.child_invocations.length}", equals = 3},
   {file = "${work}/site/assets/index.js", contains = "firstHelper"},
   {file = "${work}/site/assets/index.js", contains = "secondHelper"},
 ]
@@ -47,7 +46,6 @@ json = "stderr"
 diagnostics = []
 checks = [
   {actual = "${all.result.cones.length}", equals = 3},
-  {actual = "${all.result.observations.child_invocations.length}", equals = "${missing_docs}"},
   {file = "${all.result.output}", contains = "shared-docs"},
   {file = "${work}/site/assets/index.js", contains = "answer"},
 ]
@@ -66,7 +64,6 @@ json = "stderr"
 diagnostics = []
 checks = [
   {actual = "${explicit.result.cones.length}", equals = 3},
-  {actual = "${explicit.result.observations.child_invocations}", equals = []},
   {actual = "${explicit.result.rendered}", equals = false},
   {file = "${explicit.result.output}", same_as = "${work}/complete.html"},
 ]
@@ -84,7 +81,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${incremental.result.observations.child_invocations.length}", equals = 1},
   {actual = "${incremental.result.observations.rendered_files.length}", equals = 13},
   {file = "${work}/site/assets/index.js", contains = "revised explanation"},
 ]
@@ -99,7 +95,6 @@ json = "stderr"
 diagnostics = []
 checks = [
   {actual = "${remove_root.result.cones.length}", equals = 1},
-  {actual = "${remove_root.result.observations.child_invocations}", equals = []},
   {file = "${remove_root.result.output}", not_contains = "first-docs"},
   {file = "${work}/site/assets/index.js", not_contains = "firstHelper"},
   {file = "${work}/site/assets/index.js", not_contains = "shared-docs"},

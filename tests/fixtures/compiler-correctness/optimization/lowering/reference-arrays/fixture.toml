@@ -28,8 +28,6 @@ diagnostics = []
 name = "inspect"
 argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${build.result.root.identity}/mir.txt", "${profile}"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "run"

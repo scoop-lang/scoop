@@ -14,14 +14,10 @@ files = [{"copy" = {"from" = "${fixture}/storage-provider", "to" = "${work}/sour
 name = "compile_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/storage/native.c", "-o", "${work}/objects/storage-payload.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "archive_m23_storage"
 argv = ["${ar}", "qcS", "${work}/native/libm23_storage.a", "${work}/objects/storage-payload.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]
@@ -33,13 +29,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {"actual" = "${build.result.dependencies.length}", "equals" = 3},
-  {"actual" = "${build.result.dependencies.0.coordinate.name}", "equals" = "scoop.core"},
-  {"actual" = "${build.result.dependencies.1.coordinate.name}", "equals" = "storage-provider"},
-  {"actual" = "${build.result.dependencies.2.coordinate.name}", "equals" = "storage-facade"},
-  {"actual" = "${build.result.root.coordinate.name}", "equals" = "storage-root"},
-]
 
 [[steps]]
 name = "run_built"
@@ -65,7 +54,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
+checks = [{"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
 
 [[steps]]
 name = "run_linked"

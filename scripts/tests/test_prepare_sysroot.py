@@ -116,6 +116,29 @@ class SysrootSelectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "scoop:scoop.window has no source Cone"):
                 cone_order(root, root, LINUX)
 
+    def test_supported_targets_filter_cones_before_source_conditions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_cone(root, "scoop.core")
+            self.write_cone(
+                root,
+                "scoop.window",
+                f'supported-targets = ["{LINUX}", "{DARWIN}"]\n'
+                '[[sources]]\npath = "src"\nwhen = { os = "linux" }\n',
+            )
+            self.write_cone(
+                root,
+                "scoop.consumer",
+                f'supported-targets = ["{LINUX}"]\n'
+                '[[sources]]\npath = "src"\n'
+                '[dependencies]\n"scoop:scoop.window" = "0.1.0"\n',
+            )
+            self.assertEqual(
+                cone_order(root, root, LINUX), ["scoop.core", "scoop.window", "scoop.consumer"]
+            )
+            self.assertEqual(cone_order(root, root, DARWIN), ["scoop.core"])
+            self.assertEqual(cone_order(root, root, "x86_64-unknown-linux-musl"), ["scoop.core"])
+
     def test_repository_graph_is_complete_for_every_target(self):
         sources = {
             name: tomllib.loads((directory / "Cone.toml").read_text(encoding="utf-8"))

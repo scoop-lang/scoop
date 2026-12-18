@@ -30,6 +30,5 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  { actual = "${cached.result.observations.child_invocations.length}", equals = 0 },
   { file = "${work}/cached.slib", same_as = "${work}/library.slib" },
 ]

@@ -121,6 +121,7 @@ impl Concretizer<'_> {
             .expect("validated concretization produces a total local-value identity relation");
 
         let module = concrete::Module {
+            platform: self.source.platform,
             cone: self.source.cone,
             debug_sources: concrete::DebugSources::new(self.source),
             types: self.types,

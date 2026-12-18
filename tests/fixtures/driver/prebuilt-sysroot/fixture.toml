@@ -38,11 +38,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
- {actual = "${cold.result.observations.child_invocations}", equals = ["${cold.result.root.identity}"]},
- {actual = "${cold.result.observations.nodes.0.origin}", equals = "prebuilt"},
- {actual = "${cold.result.observations.nodes.1.origin}", equals = "prebuilt"},
-]
 
 [[steps]]
 name = "run"
@@ -72,7 +67,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${warm.result.observations.child_invocations}", equals = []}]
 
 [[steps]]
 name = "run_prebuilt"

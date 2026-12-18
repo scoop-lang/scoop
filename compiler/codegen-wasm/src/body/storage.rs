@@ -9,24 +9,10 @@ impl<'a> Writer<'a> {
             self.parameters.push(slot);
         }
         self.parameter_count = index(self.types.len())?;
-        for (id, _) in f.locals.iter() {
-            if let Place::Components(parts) = self.place(id)? {
-                let slot = self.components(parts)?;
-                self.locals.insert(id, slot);
-            }
-        }
-        for (id, temp) in f.temps.iter() {
-            let start = index(self.types.len())?;
-            let parts = components(self.info.target.layout, &temp.ty)
-                .map_err(|message| Error::InvalidBody(message.into()))?;
-            self.components(&parts)?;
-
-            self.temps.insert(id, start..index(self.types.len())?);
-        }
-        Ok(())
+        self.allocate_values()
     }
 
-    fn components(&mut self, parts: &[Component]) -> Result<Range<u32>, Error> {
+    pub(super) fn components(&mut self, parts: &[Component]) -> Result<Range<u32>, Error> {
         let start = index(self.types.len())?;
         self.types
             .extend(parts.iter().map(|&ty| self.info.member_type(ty)));

@@ -41,15 +41,11 @@ files = [
 name = "compile_native"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/native/trace.c", "-o", "${work}/native/trace.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_native"
 argv = ["${ar}", "qcS", "${work}/native/libm23_runtime_images.a", "${work}/native/trace.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]
@@ -75,22 +71,12 @@ files = [{"copy" = {"from" = "${program.result.root.path}", "to" = "${work}/arti
 
 [[steps]]
 name = "link"
-argv = ["${scoop}", "link", "--emit-debug-file", {"each" = "${link_args}"}, "--enable-stack-trace=true", "--keep-symbols", "--root-slib", "${work}/artifacts/root.slib", "--cone-path", "${work}/artifacts", "--runtime-objects", "${program.result.runtime_index}", "--sysroot", "${sysroot}", "--library-path", "${work}/native", "--message-format", "json", "--dump-plan", "-o", "${work}/program", "--cache-dir", "${cache}"]
+argv = ["${scoop}", "link", "--emit-debug-file", {"each" = "${link_args}"}, "--enable-stack-trace=true", "--keep-symbols", "--root-slib", "${work}/artifacts/root.slib", "--cone-path", "${work}/artifacts", "--runtime-objects", "${program.result.runtime_index}", "--sysroot", "${sysroot}", "--library-path", "${work}/native", "--message-format", "json", "-o", "${work}/program", "--cache-dir", "${cache}"]
 exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {"actual" = "${link.result.dependencies.length}", "equals" = 2},
-  {"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${program.result.link_plan_fingerprint}"},
-  {actual = "${link.result.link_plan}", contains = "program-link v3\n"},
-  {actual = "${link.result.link_plan}", contains = "cone scoop:scoop.core:0.1.0 kind=Library objects="},
-  {actual = "${link.result.link_plan}", contains = "cone dev.example:early-chain:0.1.0 kind=Library objects="},
-  {actual = "${link.result.link_plan}", contains = "cone dev.example:early-root:0.1.0 kind=Executable objects="},
-  {actual = "${link.result.link_plan}", contains = "images=3 root=${symbol_prefix}scoop$$1$$re$$b12af8bcf41d5a47cb2b42cd06f605792a887c31ba123284c47be1a5dfda8c1d"},
-  {actual = "${link.result.link_plan}", contains = "alias ${symbol_prefix}scoop_td_String -> ${symbol_prefix}scoop$$1$$td$$ad3ae7a719e82101f547257b8a8ac185f05531c14504be81962250566a3ee868"},
-]
 
 [[steps]]
 name = "run"

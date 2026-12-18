@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use scoop_identity::{ConeCoordinate, ConeIdentity, RequestedConeKind};
-use scoop_slib::{ConeKind, ConeRecord, ConeRecordError, ConeSourceForm, FingerprintAvailability};
+use scoop_slib::{ConeKind, ConeRecord, ConeRecordError, ConeSourceForm};
 use scoop_wire::HashError;
 
 use super::{PreparedBuildGraph, PreparedGraphNode};
@@ -60,19 +60,9 @@ impl PreparedBuildGraph {
                     source: Box::new(source),
                 })?;
             let summary = completed.artifact().summary();
-            let semantic = summary.semantic_fingerprints();
-            let code = match semantic.code() {
-                FingerprintAvailability::Available(code) => code,
-                FingerprintAvailability::Unavailable => {
-                    return Err(CompileCacheKeyError::MissingDependencyCode(dependency));
-                }
-            };
             dependencies.push(CompileDependencyInputV1::new(
                 summary.cone().clone(),
-                semantic.hir(),
-                semantic.mir(),
-                semantic.lir(),
-                code,
+                summary.semantic_fingerprints(),
             ));
         }
         dependencies.sort_by(|left, right| {
@@ -267,7 +257,6 @@ pub enum CompileCacheKeyError {
         dependency: ConeIdentity,
         source: Box<ArtifactClosureValidationError>,
     },
-    MissingDependencyCode(ConeIdentity),
     ConeRecord(ConeRecordError),
     Hash(HashError),
 }
@@ -309,10 +298,6 @@ impl fmt::Display for CompileCacheKeyError {
             } => write!(
                 formatter,
                 "completed dependency {dependency} does not match cache plan for {dependent}: {source}"
-            ),
-            Self::MissingDependencyCode(identity) => write!(
-                formatter,
-                "compile cache key requires the Code fingerprint of dependency {identity}"
             ),
             Self::ConeRecord(error) => error.fmt(formatter),
             Self::Hash(error) => error.fmt(formatter),

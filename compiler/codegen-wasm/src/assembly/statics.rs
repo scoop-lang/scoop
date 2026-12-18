@@ -18,6 +18,7 @@ enum Location {
 pub(super) struct Statics {
     locations: BTreeMap<StaticRef, Location>,
     cursor: u32,
+    base: linear::Base,
     pub needs_init: bool,
 }
 
@@ -57,7 +58,8 @@ impl Statics {
                     let padding = memory.reserve(0)?.wrapping_neg() & (alignment - 1);
                     memory.reserve(padding)?;
                     let address = memory.reserve((*size).max(1))?;
-                    data.active(0, &Expr::i32_const(address as i32), bytes.iter().copied());
+                    memory.alignment = memory.alignment.max(alignment);
+                    memory.bytes_at(data, address, bytes.iter().copied())?;
                     locations.insert(id, Location::Linear(address));
                     continue;
                 }
@@ -66,7 +68,7 @@ impl Statics {
                 }
                 _ => return Err(Error::InvalidGlobal(id)),
             };
-            let start = globals.len();
+            let start = memory.base.global(globals.len())?;
             if !values.is_empty() && values.len() != types.len() {
                 return Err(Error::InvalidGlobal(id));
             }
@@ -80,7 +82,7 @@ impl Statics {
                         }
                         indices
                             .constant(init, key)?
-                            .instruction(&Op::GlobalSet(globals.len()));
+                            .instruction(&Op::GlobalSet(memory.base.global(globals.len())?));
                         needs_init = true;
                         0
                     }
@@ -101,15 +103,18 @@ impl Statics {
                 };
                 global(globals, ty, initial);
             }
-            let fields = start..globals.len();
+            let fields = start..memory.base.global(globals.len())?;
             let unit = if let Some(path) = unit {
                 let text = format!("{path} -> ");
                 let length = index(text.len())?;
                 longest = longest.max(length);
                 stack_size = stack_size.checked_add(length).ok_or(Error::IndexOverflow)?;
                 let name = memory.reserve(length)?;
-                data.active(0, &Expr::i32_const(name as i32), text.bytes());
-                let state = global(globals, ValType::I32, Expr::i32_const(0));
+                memory.bytes_at(data, name, text.bytes())?;
+                let state =
+                    memory
+                        .base
+                        .global(global(globals, ValType::I32, Expr::i32_const(0)))?;
                 Some(Unit {
                     state,
                     name,
@@ -128,12 +133,15 @@ impl Statics {
                     .checked_add(longest)
                     .ok_or(Error::IndexOverflow)?,
             )?;
-            global(globals, ValType::I32, Expr::i32_const(base as i32))
+            memory
+                .base
+                .global(global(globals, ValType::I32, Expr::i32_const(base as i32)))?
         } else {
             0
         };
         Ok(Self {
             locations,
+            base: memory.base,
             cursor,
             needs_init,
         })
@@ -149,7 +157,7 @@ impl Statics {
         let outcome = |x| lir::MachineScalarValue::InitializationOutcome(x).raw_bits() as i32;
         let (fields, unit) = match (&self.locations[&id], part) {
             (Location::Linear(address), Fragment::StaticAddress(_)) => {
-                return Ok(body.instruction(&Op::I32Const(*address as i32)));
+                return Ok(self.base.address(body, *address));
             }
             (Location::Linear(_), _) | (_, Fragment::StaticAddress(_)) => {
                 return Err(Error::InvalidGlobal(id));
@@ -174,8 +182,10 @@ impl Statics {
         let unit = unit.as_ref().ok_or(Error::InvalidGlobal(id))?;
         let state = unit.state;
         let append = |body: &mut enc::Function, length: u32| {
-            body.instruction(&Op::GlobalGet(self.cursor))
-                .instruction(&Op::I32Const(unit.name as i32))
+            self.base
+                .absolute(body.instruction(&Op::GlobalGet(self.cursor)));
+            self.base
+                .address(body, unit.name)
                 .instruction(&Op::I32Const(length as i32))
                 .instruction(&Op::MemoryCopy {
                     src_mem: 0,
@@ -221,8 +231,8 @@ impl Statics {
             Fragment::Cycle(_) => {
                 let length = unit.length - 4;
                 append(body, length);
-                body.instruction(&Op::GlobalGet(state))
-                    .instruction(&Op::GlobalGet(self.cursor))
+                self.base.absolute(body.instruction(&Op::GlobalGet(state)));
+                body.instruction(&Op::GlobalGet(self.cursor))
                     .instruction(&Op::I32Const(length as i32))
                     .instruction(&Op::I32Add)
                     .instruction(&Op::GlobalGet(state))

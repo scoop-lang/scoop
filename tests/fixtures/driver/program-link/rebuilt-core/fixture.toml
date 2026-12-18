@@ -29,13 +29,19 @@ checks = []
 
 [[steps]]
 name = "link"
-argv = ["${scoop}", "link", "--root-slib", "${work}/artifacts/root.slib", "--dependency-slib", "${work}/artifacts/0.slib", "--runtime-objects", "${build.result.runtime_index}", "--sysroot", "${sysroot}", {"each" = "${link_args}"}, "--message-format", "json", "-o", "${work}/program", "--dump-plan", "--cache-dir", "${cache}"]
+argv = ["${scoop}", "link", "--root-slib", "${work}/artifacts/root.slib", "--dependency-slib", "${work}/artifacts/0.slib", "--runtime-objects", "${build.result.runtime_index}", "--sysroot", "${sysroot}", {"each" = "${link_args}"}, "--message-format", "json", "-o", "${work}/program", "--cache-dir", "${cache}"]
 exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}]
+
+[[steps]]
+name = "run_original"
+argv = ["${link.result.output}"]
+exit = 0
+stdout = "42\n"
+stderr = ""
 
 [[steps]]
 name = "prepare_core"
@@ -49,8 +55,6 @@ checks = []
 name = "relocate_string"
 argv = ["${python}", "${fixture}/relocate.py", "${work}/core-source/src", "${fixture}/string-prefix.scoop"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "compile_core"
@@ -99,17 +103,12 @@ checks = []
 
 [[steps]]
 name = "rebuilt_link"
-argv = ["${scoop}", "link", "--root-slib", "${work}/rebuilt-artifacts/root.slib", "--dependency-slib", "${work}/rebuilt-artifacts/1.slib", "--dependency-slib", "${work}/rebuilt-artifacts/0.slib", "--runtime-objects", "${rebuilt.result.runtime_index}", "--sysroot", "${sysroot}", {"each" = "${link_args}"}, "--message-format", "json", "--dump-plan", "-o", "${work}/program", "--cache-dir", "${cache}"]
+argv = ["${scoop}", "link", "--root-slib", "${work}/rebuilt-artifacts/root.slib", "--dependency-slib", "${work}/rebuilt-artifacts/1.slib", "--dependency-slib", "${work}/rebuilt-artifacts/0.slib", "--runtime-objects", "${rebuilt.result.runtime_index}", "--sysroot", "${sysroot}", {"each" = "${link_args}"}, "--message-format", "json", "-o", "${work}/program", "--cache-dir", "${cache}"]
 exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${rebuilt_link.result.link_plan_fingerprint}", "equals" = "${rebuilt.result.link_plan_fingerprint}"}, {"actual" = "${rebuilt_link.result.link_plan}", "not_contains" = "alias ${symbol_prefix}scoop_td_String -> ${symbol_prefix}scoop$1$td$ad3ae7a719e82101f547257b8a8ac185f05531c14504be81962250566a3ee868"}]
-
-[[steps]]
-name = "actual_string_owner"
-checks = [{"actual" = "${rebuilt_link.result.link_plan}", "contains" = "alias ${symbol_prefix}scoop_td_String -> ${symbol_prefix}scoop$1$td$0245432d5c318ba49a6d2061c5c93ed1a5ba0828b5207170631cc670db031b91"}]
 
 [[steps]]
 name = "run_linked"

@@ -27,8 +27,6 @@ files = [
 name = "compile"
 argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_link_args}"}, "-Wall", "-Wextra", "-Werror", "${root}", "-o", "${work}/selected root/libexec/scoop/commands/scoop-probe"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "forward"

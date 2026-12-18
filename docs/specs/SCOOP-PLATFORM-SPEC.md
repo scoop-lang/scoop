@@ -1,5 +1,7 @@
 # Scoop 平台库规范
 
+wasm32 GC 选入图形资源及窗口所需的应用实例内归属检查、单调时钟、目标信息与路径值。该目标的操作系统为 Unknown，架构为 Wasm32，不根据浏览器宿主猜测原生 ABI。`OsString`、`Path` 只提供值操作，路径按斜线分隔。窗口可以传递应用内拖放数据，构造路径不授予文件访问能力。混合应用另提供 `scoop.platform.resources.resourceBytes(name: String): Array<Byte>`，按发布基名复制本实例的外部资源，未声明的名称抛出 IllegalArgumentException。数据在启动阶段装入，后续查询不访问网络或文件系统。在单线程实例内归属保持稳定。不同实例各自持有资源，不能互传句柄。该目标不提供阻塞、系统线程和原生内存接口。
+
 Unix 文件身份和 FIFO、FSEvents、eventfd、Windows 注册表与 UIKit 受保护数据由独立的目标库提供。见[操作系统扩展库规范](SCOOP-OS-SPEC.md)。
 
 本文件规定普通 `scoop.platform` 库的公共合同，实施进度与三目标验收见 [M45](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone45/DESIGN.md)。语言、core、GC、FFI 与构建规则分别以 [语言规范](SCOOP-SPEC.md)、[运行时规范](SCOOP-RUNTIME-SPEC.md)和[实现规范](SCOOP-IMPL-SPEC.md)为准；平台无关的数据类型沿用[标准基础库规范](SCOOP-STDLIB-SPEC.md)。
@@ -252,7 +254,7 @@ currentDirectory(): Path 查询实际 cwd，不读取 PWD；POSIX 的 homeDirect
 
 Windows 的 currentDirectory 使用 GetCurrentDirectoryW；homeDirectory 优先使用非空 USERPROFILE，否则通过当前进程的 TOKEN_QUERY handle 查询 GetUserProfileDirectoryW，并关闭该临时 handle。空 profile 返回 None，实际查询失败保留 Win32 code；不读取 HOME、PWD 或把不存在的用户配置拼成路径。查询结果无损保留 UTF-16，路径存在性仍由后续实际文件系统操作判断。POSIX 的 HOME／passwd 规则保持。
 
-`scoop.platform.system` 提供 OperatingSystem(Darwin/Linux/Windows/Hmos)、Architecture(Aarch64/X86_64)、operatingSystem 与 architecture 只读值，标识当前构建目标。HMOS 保持独立 OS 身份，不因采用 Linux 内核而返回 Linux。POSIX 的 systemVersion(): String 返回 uname 的系统 release，logicalProcessorCount: Long 返回 OS 报告的在线逻辑 CPU 数；失败照常抛系统错误，不推导容器配额或调度能力。
+`scoop.platform.system` 提供 OperatingSystem(Darwin/Linux/Windows/Hmos/Unknown)、Architecture(Aarch64/X86_64/Wasm32)、operatingSystem 与 architecture 只读值，标识当前构建目标。HMOS 保持独立 OS 身份，不因采用 Linux 内核而返回 Linux。POSIX 的 systemVersion(): String 返回 uname 的系统 release，logicalProcessorCount: Long 返回 OS 报告的在线逻辑 CPU 数；失败照常抛系统错误，不推导容器配额或调度能力。
 
 Windows 的 systemVersion 使用 [RtlGetVersion](https://learn.microsoft.com/en-us/windows/win32/devnotes/rtlgetversion)，将实际 major、minor 与 build 以十进制 `major.minor.build` 返回，不追加产品名称或补丁 revision，也不根据此字符串推断 API 可用性。logicalProcessorCount 使用 [GetActiveProcessorCount](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getactiveprocessorcount) 的 ALL_PROCESSOR_GROUPS，返回全部处理器组的活动逻辑 CPU 总数，不缩减为当前线程 affinity 或进程配额。版本查询失败保存 NtStatus，CPU 查询失败保存 Win32 code；原生调用在返回时携带本次结果与错误，managed 分配不改变错误来源。
 

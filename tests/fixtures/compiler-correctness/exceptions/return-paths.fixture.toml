@@ -19,8 +19,6 @@ diagnostics = []
 name = "control_flow"
 argv = ["${python}", "${fixture}/inspect_returns.py", "${work}/dump/${build.result.root.identity}/mir.txt", "${work}/returns.txt"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = [{file = "${work}/returns.txt", snapshot = "return-paths.control-flow.txt"}]
 
 [[steps]]

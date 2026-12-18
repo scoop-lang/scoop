@@ -15,36 +15,26 @@ checks = []
 name = "simulator-object"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${fixture}/probe.c", "-o", "${work}/simulator.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "device-object"
 argv = ["${cc}", "-target", "arm64-apple-ios17.0", "-c", "${fixture}/probe.c", "-o", "${work}/device.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "simulator-archive"
 argv = ["${ar}", "rcs", "${work}/simulator/libprobe.a", "${work}/simulator.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "device-archive"
 argv = ["${ar}", "rcs", "${work}/device/libprobe.a", "${work}/device.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "device-dylib"
 argv = ["xcrun", "--sdk", "iphoneos", "clang", "-target", "arm64-apple-ios17.0", "-dynamiclib", "${work}/device.o", "-install_name", "@rpath/libprobe.dylib", "-o", "${work}/device-dylib/libprobe.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "emit-slib"

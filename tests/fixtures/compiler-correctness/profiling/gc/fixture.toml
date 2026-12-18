@@ -8,15 +8,11 @@ tags = ["profiling", "runtime", "compiler-correctness"]
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-c", "${fixture}/native.c", "-o", "${work}/gc.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libprofiling_gc.a", "${work}/gc.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "instrumented"
@@ -33,4 +29,3 @@ argv = ["${python}", "${fixture}/probe.py", "${instrumented.result.output}", "${
 timeout = 180
 exit = 0
 stdout = "profiling GC timeline passed\n"
-stderr = ""

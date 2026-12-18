@@ -16,22 +16,16 @@ files = [
 name = "entry"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/entry.c", "-o", "${work}/__.SYMDEF_extra.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "helper"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/helper.c", "-o", "${work}/a_long_native_helper_member.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/native/libm50_archive.a", "${work}/a_long_native_helper_member.o", "${work}/__.SYMDEF_extra.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = { ZERO_AR_DATE = "1" }
 
 [[steps]]

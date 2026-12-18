@@ -2,6 +2,8 @@
 
 2026-12-18。依据[目标设计](DESIGN.md)和[LIR 与模块重构](LIR-REFACTOR.md)记录各阶段依赖与验收条件。下述计划保留交付顺序，已执行范围、数据和限制集中在[验证记录](VALIDATION.md)。
 
+W0～W6 和 R0～R7 之后的工作见 [C/C++ Cone 与浏览器 UI 实施计划](web/IMPLEMENTATION-PLAN.md)。同一 wasm32 GC 目标上，B1～B2 依次交付 math 标量调用、regex 与共用线性内存。B3～B4 以静态函数指针和 C++ 打通 Skia 离屏绘制。B5～B6 再交付托管回调、常驻窗口、组件和文本编辑。
+
 **当前进展。** W0 已修订目标合同。原生跨挂起地址用例在主线复现后通过 [#403](https://github.com/scoop-lang/scoop/pull/403) 修复，交错恢复可分别读回 42、91。W1 已拆分值、存储、整签名请求和控制流整理，并将原生函数、模块及导出数据移出共享主体。32 位数据指针配合 4 与 8 字节的 Long 对齐分别得到 12 与 16 字节的 Buffer。上述验证覆盖本机原生 core 冷构建和消费、Rust 中的目标布局、ABI、GC、发射及产物测试。
 
 **W2 已验证。** [Counter 专测](../../compiler/lir-lower/src/tests/wasm.rs)从有类型的 MIR 开始，通过真实调用规划、共享 lowering、Wasm 成员发射与组装。wasmparser 校验通过，同一份字节码在 Node.js/V8 与 macOS JavaScriptCore 上分别给出 42、62、7，覆盖负数与截断。用 `SCOOP_TEST_WASM_JS` 指定按系统路径分隔符连接的 JS 命令路径，各命令从标准输入读取脚本。未配置引擎时 Rust 测试只校验结构和原生 lowering。

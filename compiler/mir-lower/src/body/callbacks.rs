@@ -106,16 +106,21 @@ impl BodyLowerer<'_> {
         debug_assert!(!signature.is_suspend);
 
         let adapter_index = self.foreign_callback_adapters.len();
-        let throwable = mir::Type::Class(
-            self.foreign_callback_families[family]
-                .failure_result
-                .throwable(),
-        );
+        let failure = self.foreign_callback_families[family].failure_result;
+        let abi = match self.module.platform {
+            scoop_identity::SourcePlatform::Native => {
+                mir::ForeignCallbackStorageAbi::ClosureContextResultRootsThrowableToStatus
+            }
+            scoop_identity::SourcePlatform::WasmGc => {
+                mir::ForeignCallbackStorageAbi::ClosureContextResultValuesToFailure
+            }
+        };
         let function = self.functions.alloc(adapter::build(
             crate::context::core_provider(self.module),
             managed_signature,
             &signature,
-            throwable,
+            failure,
+            abi,
             adapter_index,
             span,
         ));
@@ -149,7 +154,7 @@ impl BodyLowerer<'_> {
             registration.application,
             self.foreign_callback_adapters[adapter].signature_subject(),
             exact_managed_signature,
-            mir::ForeignCallbackStorageAbi::ClosureContextResultRootsThrowableToStatus,
+            abi,
             callback_mode,
         );
         let bridge = self

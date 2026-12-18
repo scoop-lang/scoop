@@ -111,15 +111,15 @@ fn normalize_direct(
     let target = if let Some(scoop_lir::CompilationTarget::WasmGc(profile)) =
         scoop_target_data::compilation_target(triple)
     {
-        if options.c_toolchain.has_native_options() {
+        if options.c_toolchain.has_machine_options() {
             return Err(BuildRequestNormalizationError::Target(
                 scoop_toolchain::ToolchainError::new(
                     scoop_source::DiagnosticCode::E2001,
-                    "Wasm GC does not accept native compiler or deployment options".into(),
+                    "Wasm GC does not accept native sysroot or deployment options".into(),
                 ),
             ));
         }
-        target::SelectedTarget::WasmGc(profile)
+        target::SelectedTarget::WasmGc(profile, Box::new(options.c_toolchain))
     } else if matches!(output, SingleConeOutput::Check) {
         target::SelectedTarget::Frontend(
             scoop_toolchain::select_target(triple)

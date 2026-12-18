@@ -114,6 +114,8 @@
 
 其他初等函数首版使用所支持目标的 libm。其有限结果精度采用对应 libm 的保证；**不承诺统一的最大 ULP 误差、Java Math 的逐项精度界或 StrictMath 的跨平台位级一致性**。API 文档须说明这一边界；同一算法的 NaN payload 也不作跨目标承诺。系统数学入口保留所选实现的行为，已知舍入或特别值差异在本节明确记录，不在 Scoop 库中增加修正算法。`min`、`max`、`round` 等由 Scoop 自身实现的 API 仍遵守各自的明确合同。
 
+Wasm GC 经 Emscripten 的 `math.h` 与 libm 调用相同的标量入口和 `hypot` 包装。融合乘加沿用单次舍入测试。纯 Scoop 的整数与十进制计算保持原有精度合同。
+
 Windows 的数学入口使用完整 target 所选的 CRT 与 LLVM-MinGW 配套数学实现，不额外请求 Unix 的 `libm`。`Float.hypot` 经目标 `math.h` 的 C wrapper 调用 `hypotf`，保留 Microsoft headers 将其映射到 `_hypotf` 的规则。不能混用另一 CRT 的数学 archive；纯 Scoop 大整数／十进制语义保持。
 
 已知差异：LLVM-MinGW 20260616 的 MSVCRT 配套 `fma`／`fmaf` 不保证单次舍入，`fma(MAX_VALUE, 2, -MAX_VALUE)` 在 Double 与 Float 上均返回正无穷，而 UCRT 的对应调用返回 `MAX_VALUE`。另外，系统 `pow(1, NaN)` 与 `pow(±1, ±Infinity)` 返回 1，与 Java Math 的 NaN 结果不同。Scoop 原样保留这些系统结果；依赖融合舍入或 Java 特殊值规则的程序须考虑这一限制。Scoop 自身不把 fma 展开为普通乘加，也不将用户独立的乘法、加法合并为 fma。

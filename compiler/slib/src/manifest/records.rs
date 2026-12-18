@@ -302,6 +302,7 @@ pub struct SemanticFingerprintRecord {
     lir: LirFingerprint,
     code: FingerprintAvailability<CodeFingerprint>,
     runtime_image: FingerprintAvailability<RuntimeImageFingerprint>,
+    publication: FingerprintAvailability<scoop_wire::Digest256>,
 }
 
 impl SemanticFingerprintRecord {
@@ -316,6 +317,7 @@ impl SemanticFingerprintRecord {
             lir,
             code: FingerprintAvailability::Unavailable,
             runtime_image: FingerprintAvailability::Unavailable,
+            publication: FingerprintAvailability::Unavailable,
         }
     }
 
@@ -332,7 +334,20 @@ impl SemanticFingerprintRecord {
             lir,
             code,
             runtime_image,
+            publication: FingerprintAvailability::Unavailable,
         }
+    }
+
+    pub(crate) fn with_publication(
+        mut self,
+        value: FingerprintAvailability<scoop_wire::Digest256>,
+    ) -> Self {
+        self.publication = value;
+        self
+    }
+
+    pub const fn publication(self) -> FingerprintAvailability<scoop_wire::Digest256> {
+        self.publication
     }
 
     pub const fn hir(self) -> HirFingerprint {
@@ -358,7 +373,7 @@ impl SemanticFingerprintRecord {
 
 impl WireEncode for SemanticFingerprintRecord {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(5)?;
+        encoder.map(6)?;
         encoder.field(1)?;
         self.hir.encode(encoder)?;
         encoder.field(2)?;
@@ -368,7 +383,9 @@ impl WireEncode for SemanticFingerprintRecord {
         encoder.field(4)?;
         self.code.encode(encoder)?;
         encoder.field(5)?;
-        self.runtime_image.encode(encoder)
+        self.runtime_image.encode(encoder)?;
+        encoder.field(6)?;
+        self.publication.encode(encoder)
     }
 }
 

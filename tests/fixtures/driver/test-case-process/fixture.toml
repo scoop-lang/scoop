@@ -19,5 +19,3 @@ diagnostics = []
 name = "verify"
 argv = ["${python}", "${fixture}/verify.py", "${build.result.output}", "${work}", "${scoop}", "test", {each = "${link_args}"}, "${fixture}/suite", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--lockfile", "${work}/suite.lock", "--target-dir", "${work}/output", "--message-format", "json"]
 exit = 0
-stdout = ""
-stderr = ""

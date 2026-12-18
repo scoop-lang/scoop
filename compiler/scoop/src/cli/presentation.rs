@@ -177,6 +177,10 @@ impl Reporter {
         if matches!(outcome, BuildOutcome::Artifact(_)) {
             record["kind"] = json!("artifact");
         }
+        if let BuildOutcome::Executable { layout, .. } = outcome {
+            record["output_layout"] = json!(layout);
+            record["entry"] = path_value(&layout.entry(&build.output));
+        }
         let product = match outcome {
             BuildOutcome::Executable {
                 runtime_index,
@@ -225,6 +229,8 @@ impl Reporter {
                     "root": artifact(&outcome.root.summary, &outcome.root.path),
                     "dependencies": outcome.dependencies.iter().map(|dependency| artifact(&dependency.summary, &dependency.path)).collect::<Vec<_>>(),
                     "link_plan_fingerprint": outcome.link_plan_fingerprint.to_string(),
+                    "output_layout": outcome.layout,
+                    "entry": path_value(&outcome.layout.entry(&outcome.output)),
                 });
                 if let Some(index) = &outcome.runtime_index {
                     record["runtime_index"] = path_value(index);

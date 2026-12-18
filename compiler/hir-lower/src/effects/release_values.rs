@@ -14,24 +14,29 @@ pub(crate) struct ReleaseValueFacts {
 
 impl ReleaseValueFacts {
     pub(super) fn infer(lowerer: &Lowerer) -> Self {
-        let forbidden = match &lowerer.core {
-            CoreLoweringAuthority::Defined => [
-                lowerer.ffi_pinned_ptr,
-                lowerer.ffi_gc_handle,
-                lowerer.ffi_foreign_callback,
-            ]
-            .into_iter()
-            .flatten()
-            .map(|id| lowerer.nominal_identity(Owner::Struct(id)).declaration_id())
-            .collect::<Vec<_>>(),
-            CoreLoweringAuthority::Imported(core) => core.native().map_or_else(Vec::new, |n| {
-                vec![
-                    hir::SourceNominalId::GenericTemplate(n.pinned_ptr().persistent()),
-                    hir::SourceNominalId::GenericTemplate(n.gc_handle().persistent()),
-                    hir::SourceNominalId::GenericTemplate(n.callback().persistent()),
+        let forbidden =
+            match &lowerer.core {
+                CoreLoweringAuthority::Defined => [
+                    lowerer.ffi_pinned_ptr,
+                    lowerer.ffi_gc_handle,
+                    lowerer.ffi_foreign_callback,
                 ]
-            }),
-        };
+                .into_iter()
+                .flatten()
+                .map(|id| lowerer.nominal_identity(Owner::Struct(id)).declaration_id())
+                .collect::<Vec<_>>(),
+                CoreLoweringAuthority::Imported(core) => {
+                    let mut excluded = vec![hir::SourceNominalId::GenericTemplate(
+                        core.ffi().callback().persistent(),
+                    )];
+                    if let Some(n) = core.native() {
+                        excluded.extend([n.pinned_ptr(), n.gc_handle()].map(|handle| {
+                            hir::SourceNominalId::GenericTemplate(handle.persistent())
+                        }));
+                    }
+                    excluded
+                }
+            };
         let mut fields = HashMap::new();
         for (id, definition) in lowerer
             .structs

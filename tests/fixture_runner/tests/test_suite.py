@@ -24,6 +24,24 @@ def fixture(base, name, steps):
 
 
 class SuiteTests(unittest.TestCase):
+    def test_exit_checks_keep_tool_output_available_without_requiring_silence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            code = "import sys; print('progress'); print('tool message', file=sys.stderr)"
+            step = {"name": "tool", "argv": ["${python}", "-c", code], "exit": 0}
+            check = {"actual": "${tool.stderr}", "contains": "tool message"}
+            cases = [
+                fixture(base, "prepare", [step]),
+                fixture(base, "specific", [dict(step, checks=[check])]),
+                fixture(base, "stdout-only", [dict(step, stdout={"regex": r"progress\r?\n"})]),
+                fixture(base, "wrong-output", [dict(step, stderr="")]),
+                fixture(base, "wrong-exit", [dict(step, exit=1)]),
+            ]
+            with contextlib.redirect_stdout(io.StringIO()):
+                results = run_suite(cases, {"python": sys.executable}, base, False, 1)
+            self.assertEqual([r.status for r in results], ["passed"] * 3 + ["failed"] * 2)
+            self.assertIn("tool message", results[-1].message)
+
     def test_target_conditions_select_complete_fixtures(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

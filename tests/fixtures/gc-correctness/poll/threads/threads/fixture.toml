@@ -9,15 +9,11 @@ variants = [{name = "debug", vars = {profile = "debug"}}, {name = "release", var
 name = "threads"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-c", "${fixture}/../../../../language/callback/native.c", "-o", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libm34_poll_threads.a", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"

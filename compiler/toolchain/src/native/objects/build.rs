@@ -7,16 +7,16 @@ use super::*;
 
 pub(super) fn build(
     manifest: &LoadedConeManifest,
-    target: &crate::ResolvedTargetProfile,
+    resolve: impl FnOnce() -> Result<NativeToolchain, ToolchainError>,
     optimization: OptimizationMode,
     sysroot: &Path,
     directory: &Path,
     workers: &scoop_process::WorkerSlots,
 ) -> Result<Record<Outputs>, ToolchainError> {
     let preparation_slot = workers.acquire();
-    let compiler = NativeToolchain::resolve_target(target, manifest)?;
+    let compiler = resolve()?;
     let preparation =
-        prepare::Preparation::new(manifest, target.id(), &compiler, optimization, sysroot)?
+        prepare::Preparation::new(manifest, compiler.id(), &compiler, optimization, sysroot)?
             .expect("native object work has selected translation units");
     let temporary = tempfile::Builder::new()
         .prefix("objects-")

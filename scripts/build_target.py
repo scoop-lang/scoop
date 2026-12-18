@@ -60,11 +60,11 @@ def build(args, target, part):
 
 
 def prepare(args, target, part, work, sysroot):
-    if target == WASM_GC and part != "system":
-        raise ValueError(f"{target} only provides the system component")
+    if target == WASM_GC and part not in ("system", "vendor-base", "vendor-gui"):
+        raise ValueError(f"{target} provides system, vendor-base and vendor-gui only")
     if part == "profiling" and target not in PROFILING_TARGETS:
         raise ValueError(f"{target} has no profiling component")
-    if part in ("gui", "vendor-gui") and not cone_groups(args, target)[1]:
+    if target != WASM_GC and part in ("gui", "vendor-gui") and not cone_groups(args, target)[1]:
         raise ValueError(f"{target} provides base libraries only")
     host = release_build.host_work(args)
     root = host / "root"
@@ -116,6 +116,9 @@ def prepare(args, target, part, work, sysroot):
 
     compiler = ["--cc", cc] if cc else []
     if part == "vendor-base":
+        if target == WASM_GC:
+            dependency("build_pcre2.py", "pcre2", lib, [])
+            return
         flags = native if target == HMOS_TARGET else compiler
         openssl = (
             package_windows.openssl_arguments(args, target) if facts["os"] == "windows" else []

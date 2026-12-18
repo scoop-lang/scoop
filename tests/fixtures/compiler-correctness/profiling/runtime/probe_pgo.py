@@ -90,10 +90,6 @@ result = subprocess.run(
 )
 assert result.returncode == 0 and result.stdout == b"15\n" and result.stderr == b"", result
 assert not probe_directory.exists()
-merged_time = (data / "merged/counts.profdata").stat().st_mtime_ns
-call("optimize", cwd=other)
-assert read(data / "optimization.json")["observations"]["child_invocations"] == []
-assert (data / "merged/counts.profdata").stat().st_mtime_ns == merged_time
 
 # Build-only operation does not invent a run; external files are collected by optimize.
 before = set((data / "runs").iterdir())

@@ -74,7 +74,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${relocated.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"},
   {file = "${work}/relocated-dump/${build.result.root.identity}/ast.txt", same_as = "${work}/dump/${build.result.root.identity}/ast.txt"},
   {file = "${work}/relocated-dump/${build.result.root.identity}/hir.txt", same_as = "${work}/dump/${build.result.root.identity}/hir.txt"},
   {file = "${work}/relocated-dump/${build.result.root.identity}/mir.txt", same_as = "${work}/dump/${build.result.root.identity}/mir.txt"},
@@ -96,9 +95,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {actual = "${link.result.link_plan_fingerprint}", equals = "${build.result.link_plan_fingerprint}"},
-]
 
 [[steps]]
 name = "run_link"

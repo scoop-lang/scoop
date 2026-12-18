@@ -12,12 +12,19 @@ use crate::{
 use scoop_lir::wasm::{GcTarget, Interface, Members};
 use scoop_wire::{decode_canonical, encode};
 
+mod link;
+use link::{DecodedPayload, Payload};
+type Requirements = scoop_lir::CanonicalNativeExternalRequirementSurfaceV1<GcTarget>;
+
 pub struct WasmArtifactInput<'section, 'ir> {
     pub producer: ProducerRecord,
     pub cone: ConeRecord,
     pub dependencies: Vec<DependencyRecord>,
     pub source: SourceMetadataInput<'section, 'ir>,
     pub members: &'section Members,
+    pub objects: Vec<crate::UncompressedObjectMember>,
+    pub libraries: Vec<scoop_lir::CanonicalNativeLibraryRequirementV1>,
+    pub cxx: bool,
     pub tests: Option<&'section TestDirectory>,
 }
 
@@ -31,6 +38,7 @@ pub enum WasmArtifactError {
     Metadata(Box<CompileSectionDecodeError>),
     Code(scoop_wire::WireError),
     CodeDirectory,
+    Contract(String),
 }
 
 impl From<WriteError> for WasmArtifactError {
@@ -49,6 +57,7 @@ impl std::fmt::Display for WasmArtifactError {
             Self::Read(e) => e.fmt(f),
             Self::Metadata(e) => e.fmt(f),
             Self::Code(e) => e.fmt(f),
+            Self::Contract(e) => f.write_str(e),
             Self::CodeDirectory => f.write_str("inconsistent Wasm definition directory"),
         }
     }
@@ -64,6 +73,9 @@ pub fn write_wasm_artifact(
         dependencies,
         source,
         members,
+        objects,
+        mut libraries,
+        cxx,
         tests,
     } = input;
     let target =
@@ -83,6 +95,7 @@ pub fn write_wasm_artifact(
         &members.interface,
     )
     .map_err(WriteError::from)?;
+    let interface_digest = scoop_wire::sha256(interface.payload());
     let lir =
         LayerAssembly::new(MetadataLocation::Lir, vec![interface]).map_err(WriteError::from)?;
     let fingerprints = SemanticFingerprintRecord::from_metadata_sections(
@@ -93,7 +106,24 @@ pub fn write_wasm_artifact(
         lir.sections(),
     )
     .map_err(WriteError::SemanticFingerprints)?;
+    let native = &members.native_externals;
+    libraries.extend_from_slice(native.link_requirements());
+    let requirements =
+        Requirements::from_wasm(target, identity, native.contracts(), &libraries, cxx)
+            .map_err(link::contract_error)?;
     let code = encode(&members.code).map_err(|source| WriteError::Encoding {
+        section: StrongArtifactSectionV1::WasmCode,
+        source,
+    })?;
+    let native_objects = crate::member::encode_object_members(identity, objects)
+        .map_err(WriteError::ObjectMembers)?;
+    let fingerprint = link::fingerprint(interface_digest, &code, &requirements, &native_objects)?;
+    let code = encode(&Payload {
+        code: &code,
+        contracts: native.contracts(),
+        requirements: &requirements,
+    })
+    .map_err(|source| WriteError::Encoding {
         section: StrongArtifactSectionV1::WasmCode,
         source,
     })?;
@@ -107,17 +137,16 @@ pub fn write_wasm_artifact(
         fingerprints.hir(),
         fingerprints.mir(),
         fingerprints.lir(),
-        FingerprintAvailability::Available(CodeFingerprint::from_array(
-            *code.record().sha256().as_array(),
-        )),
+        FingerprintAvailability::Available(fingerprint),
         FingerprintAvailability::Unavailable,
     );
-    let members = [
+    let mut members = vec![
         hir.into_member(identity).map_err(WriteError::from)?,
         mir.into_member(identity).map_err(WriteError::from)?,
         lir.into_member(identity).map_err(WriteError::from)?,
         code,
     ];
+    members.extend(native_objects);
     let sections = tests
         .map(|directory| directory.section())
         .transpose()
@@ -136,8 +165,8 @@ pub fn write_wasm_artifact(
     )
     .map_err(WriteError::Manifest)?;
     let summary = crate::CrossConeArtifactSummary::from_layout(&manifest, target, tests.cloned());
-    let archive = CanonicalSlibArchive::write_bootstrap(&manifest, Vec::from(members))
-        .map_err(WriteError::Archive)?;
+    let archive =
+        CanonicalSlibArchive::write_bootstrap(&manifest, members).map_err(WriteError::Archive)?;
     Ok(super::AssembledCrossConeLayoutArtifactV1 { archive, summary })
 }
 
@@ -165,7 +194,7 @@ impl DecodedSlibEnvelope<'_, GcTarget> {
         .map_err(|e| WasmArtifactError::Metadata(Box::new(e)))
     }
 
-    pub fn wasm_members(&self) -> Result<Members, WasmArtifactError> {
+    pub fn wasm_members(&self) -> Result<(Members, Requirements), WasmArtifactError> {
         let interface = self.wasm_interface()?;
         let mut entries = self
             .manifest()
@@ -180,16 +209,22 @@ impl DecodedSlibEnvelope<'_, GcTarget> {
             .transient_member(record.id())
             .map_err(|e| WasmArtifactError::Read(Box::new(e)))?
             .ok_or(WasmArtifactError::CodeDirectory)?;
-        let code: scoop_lir::wasm::Code =
-            decode_canonical(&code).map_err(WasmArtifactError::Code)?;
+        let payload: DecodedPayload = decode_canonical(&code).map_err(WasmArtifactError::Code)?;
+        let cone = self.manifest().cone().identity();
+        let (native_externals, requirements, code) =
+            payload.resolve(cone, self.target_selection())?;
         if code.functions.keys().ne(interface.definitions.keys()) {
             return Err(WasmArtifactError::CodeDirectory);
         }
-        Ok(Members {
-            cone: self.manifest().cone().identity(),
-            target: self.target_selection().id,
-            interface,
-            code,
-        })
+        Ok((
+            Members {
+                native_externals,
+                cone,
+                target: self.target_selection().id,
+                interface,
+                code,
+            },
+            requirements,
+        ))
     }
 }

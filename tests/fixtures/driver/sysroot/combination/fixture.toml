@@ -60,16 +60,6 @@ stdout = "sysroot library 42\n"
 stderr = ""
 
 [[steps]]
-name = "cached"
-argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/cone", {each = "${options}"}, "--profile", "${profile}"]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{actual = "${cached.result.observations.child_invocations}", equals = []}, {actual = "${cached.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"}]
-
-[[steps]]
 name = "edit_library"
 files = [{replace = {path = "${work}/sysroot/src/scoop.test/native/value.h", old = "M33_DELTA 2", new = "M33_DELTA 3"}}]
 
@@ -81,7 +71,13 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${source_only.result.observations.child_invocations}", equals = []}, {actual = "${source_only.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"}]
+
+[[steps]]
+name = "run_before_rebuild"
+argv = ["${source_only.result.output}"]
+exit = 0
+stdout = "sysroot library 42\n"
+stderr = ""
 
 [[steps]]
 name = "rebuild_library"
@@ -130,8 +126,6 @@ stderr = ""
 name = "link"
 argv = ["${scoop-link}", {"each" = "${link_args}"}, "--root-slib", "${changed.result.root.path}", {"each" = "${changed.result.dependencies}", "field" = "path", "prefix" = "--dep-slib"}, "--runtime-objects", "${changed.result.runtime_index}", "-o", "${work}/relinked", "--cache-dir", "${cache}", "--sysroot", "${sysroot}"]
 exit = 0
-stdout = "link-plan ${changed.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "relinked"

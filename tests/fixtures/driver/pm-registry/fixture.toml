@@ -10,19 +10,14 @@ tags = ["driver", "pm", "registry", "cache"]
 name = "compile"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${fixture}/answer.c", "-o", "${work}/answer.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/supplied.a", "${work}/answer.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "consume"
 argv = ["${python}", "${fixture}/consume.py", "${scoop}", "${scoopc}", "${scoop-pm}", "${work}", "${sysroot}", "${cache}", "${target}", {each = "${compile_args}"}]
 exit = 0
 stdout = "static registry consumption passed\n"
-stderr = ""

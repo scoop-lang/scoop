@@ -5,22 +5,25 @@ use lir::Terminator as T;
 mod regions;
 
 impl Writer<'_> {
-    pub(super) fn control(&mut self) -> Result<(), Error> {
-        let f = self.function;
-        let frame = f.execution.frame_size;
+    pub(super) fn reserve_frame(&mut self, frame: u32) {
         if frame > 0 {
             // Reserve address zero even when the linear stack is full.
-            self.op(Op::GlobalGet(0));
+            self.code.push(Fragment::StackLoad);
             self.op(Op::I32Const(frame as i32));
             self.op(Op::I32LeU);
             self.op(Op::If(Empty));
             self.op(Op::Unreachable);
             self.op(Op::End);
-            self.op(Op::GlobalGet(0));
+            self.code.push(Fragment::StackLoad);
             self.op(Op::I32Const(frame as i32));
             self.op(Op::I32Sub);
-            self.op(Op::GlobalSet(0));
+            self.code.push(Fragment::StackStore);
         }
+    }
+    pub(super) fn control(&mut self) -> Result<(), Error> {
+        let f = self.function;
+        let frame = f.execution.frame_size;
+        self.reserve_frame(frame);
         if let Some(stable) = f.execution.stable {
             self.enter_stable(stable);
         }
@@ -139,10 +142,10 @@ impl Writer<'_> {
         }
         Ok(())
     }
-    fn release_frame(&mut self, frame: u32) {
-        self.op(Op::GlobalGet(0));
+    pub(super) fn release_frame(&mut self, frame: u32) {
+        self.code.push(Fragment::StackLoad);
         self.op(Op::I32Const(frame as i32));
         self.op(Op::I32Add);
-        self.op(Op::GlobalSet(0));
+        self.code.push(Fragment::StackStore);
     }
 }

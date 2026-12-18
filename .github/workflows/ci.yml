@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -35,8 +36,8 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           cargo fmt --all --check
           python -m pip install -r tests/requirements-dev.txt
-          ruff format --check scripts tests/fixture_runner tests/run_fixtures.py
-          ruff check scripts tests/fixture_runner tests/run_fixtures.py
+          ruff format --check scripts tests/web tests/fixture_runner tests/run_fixtures.py
+          ruff check scripts tests/web tests/fixture_runner tests/run_fixtures.py
       - name: Test build scripts and fixture runner
         run: |
           python scripts/checkout_libraries.py
@@ -128,6 +129,36 @@ jobs:
           python scripts/prepare_sysroot.py --target wasm32-unknown-wasmgc --part system --scoop target/debug/scoop
           target/debug/scoop test --target wasm32-unknown-wasmgc --release sysroot/src/scoop.core/consumer-tests
           python tests/run_fixtures.py --target "$HOST_TRIPLE" --filter "wasm-gc*"
+      - name: Exercise Wasm GC with Emscripten
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        run: |
+          git clone --quiet --no-checkout https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout --quiet 7f4280111b8477703938110161e480c85229f710
+          "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
+          "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          python tests/run_fixtures.py --suite tests/wasm
+          python tests/run_fixtures.py --filter native-implementation
+      - name: Build and exercise Web UI from staged Cone packages
+        if: github.event_name == 'workflow_dispatch' && matrix.host == 'x86_64-unknown-linux-gnu'
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          export PATH="$PWD/target/debug:$PATH"
+          sudo apt-get install -y ninja-build
+          python -m pip install tomli-w==1.2.0
+          gn=$(PYTHONPATH=sysroot/libraries/base/scripts/registry python -c \
+            'import os, pathlib, build_native; print(build_native.fetch_gn(pathlib.Path(os.environ["RUNNER_TEMP"])))')
+          target=wasm32-unknown-wasmgc
+          python scripts/build_skia.py --target "$target" --gn "$gn" \
+            --build-dir "$RUNNER_TEMP/skia" --prefix "$SCOOP_SYSROOT/lib/$target"
+          web="$RUNNER_TEMP/browser"
+          python tests/web/prepare.py "$web/apps"
+          npm install --prefix "$web" --no-save playwright@1.66.1
+          "$web/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+          cp tests/web/browser.mjs "$web/"
+          for engine in chromium firefox webkit; do
+            node "$web/browser.mjs" "$engine" "$web/apps"
+          done
       - name: Test core
         run: |
           target/debug/scoop test --release sysroot/src/scoop.core/consumer-tests

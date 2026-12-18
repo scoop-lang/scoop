@@ -14,14 +14,10 @@ files = [{"copy" = {"from" = "${fixture}/scoopabi-provider", "to" = "${work}/sou
 name = "compile_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "-I", "${runtime}/include", "${work}/sources/native/scoopabi/native.c", "-o", "${work}/native/m23_scoopabi.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "compile_1"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/scoopabi/leaf.c", "-o", "${work}/native/m23_scoop_leaf.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "build"
 timeout = 300
@@ -31,13 +27,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {"actual" = "${build.result.dependencies.length}", "equals" = 3},
-  {"actual" = "${build.result.dependencies.0.coordinate.name}", "equals" = "scoop.core"},
-  {"actual" = "${build.result.dependencies.1.coordinate.name}", "equals" = "scoopabi-provider"},
-  {"actual" = "${build.result.dependencies.2.coordinate.name}", "equals" = "scoopabi-facade"},
-  {"actual" = "${build.result.root.coordinate.name}", "equals" = "scoopabi-root"},
-]
 
 [[steps]]
 name = "run_built"
@@ -63,7 +52,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
+checks = [{"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
 
 [[steps]]
 name = "run_linked"

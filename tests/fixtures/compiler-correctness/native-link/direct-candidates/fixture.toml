@@ -18,8 +18,6 @@ checks = []
 name = "compile_m23_math"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_m23_math"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]
@@ -73,7 +71,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${duplicate.result.link_plan}", "equals" = "${link.result.link_plan}"}, {"actual" = "${duplicate.result.link_plan_fingerprint}", "equals" = "${link.result.link_plan_fingerprint}"}, {"actual" = "${duplicate.result.link_plan}", "snapshot" = "duplicate.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
+checks = [{"actual" = "${duplicate.result.link_plan}", "equals" = "${link.result.link_plan}"}, {"actual" = "${duplicate.result.link_plan}", "snapshot" = "duplicate.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
 
 [[steps]]
 name = "prepare_different"
@@ -84,8 +82,6 @@ checks = []
 name = "different"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_different"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]

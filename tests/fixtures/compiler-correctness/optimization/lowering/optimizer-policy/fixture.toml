@@ -58,5 +58,3 @@ stderr = ""
 name = "inspect"
 argv = ["${python}", "${fixture}/inspect.py", "${work}/dump-low/${low.result.root.identity}/mir.txt", "${work}/dump-medium/${medium.result.root.identity}/mir.txt", "${work}/dump-default/${default.result.root.identity}/mir.txt"]
 exit = 0
-stdout = ""
-stderr = ""

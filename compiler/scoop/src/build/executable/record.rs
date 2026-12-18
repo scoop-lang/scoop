@@ -5,6 +5,7 @@ use std::io::{BufReader, BufWriter, Write};
 
 #[derive(Serialize, Deserialize)]
 struct Record {
+    layout: scoop_linker::OutputLayout,
     inputs: Vec<NativeInputMetadata>,
     executable: HostPathCarrier,
     runtime_index: Option<HostPathCarrier>,
@@ -35,8 +36,9 @@ pub(super) fn load(path: &Path) -> BuildResult<Option<Executable>> {
         .executable
         .to_path_buf()
         .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?;
-    if !path
-        .try_exists()
+    if !record
+        .layout
+        .complete(&path)
         .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?
     {
         return Ok(None);
@@ -72,6 +74,7 @@ pub(super) fn load(path: &Path) -> BuildResult<Option<Executable>> {
         return Ok(None);
     }
     Ok(Some(Executable {
+        layout: record.layout,
         native_outputs: record.native_outputs,
         path,
         runtime_index: record
@@ -93,6 +96,7 @@ pub(super) fn save(
     inputs: Vec<NativeInputMetadata>,
 ) -> BuildResult<()> {
     let record = Record {
+        layout: executable.layout,
         native_outputs: executable.native_outputs.clone(),
         inputs,
         import_library: executable

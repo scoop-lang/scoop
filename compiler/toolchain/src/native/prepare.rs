@@ -92,7 +92,7 @@ impl<'a> Preparation<'a> {
                 }
             }
         }
-        let target_root = crate::target_library_root(sysroot, compiler.c().target());
+        let target_root = crate::library_root(sysroot, target_facts.triple);
         let public = sysroot.join("share/scoop/include");
         let public = if public.is_dir() {
             public

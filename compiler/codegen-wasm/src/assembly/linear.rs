@@ -159,3 +159,65 @@ pub(super) fn release() -> enc::Function {
     }
     f
 }
+
+/// The first imported global, if present, is the immutable base of the
+/// aligned allocation made by the C runtime before GC module instantiation.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Base {
+    pub memory: Option<u32>,
+    pub table: Option<u32>,
+}
+
+impl Base {
+    pub(super) fn imported(self) -> bool {
+        self.memory.is_some()
+    }
+
+    pub(super) fn absolute(self, body: &mut enc::Function) -> &mut enc::Function {
+        if let Some(base) = self.memory {
+            body.instruction(&GlobalGet(base)).instruction(&I32Add);
+        }
+        body
+    }
+
+    pub(super) fn address(self, body: &mut enc::Function, offset: u32) -> &mut enc::Function {
+        self.absolute(body.instruction(&I32Const(offset as i32)))
+    }
+
+    pub(super) fn global(self, defined: u32) -> Result<u32, Error> {
+        defined
+            .checked_add(u32::from(self.imported()) + u32::from(self.table.is_some()))
+            .ok_or(Error::IndexOverflow)
+    }
+}
+
+/// Forward to the same allocator as C. Preserve the language's i64 size and
+/// non-null zero-size contract before narrowing to the unsigned C size_t.
+pub(super) fn reserve_in_c(memalign: u32) -> enc::Function {
+    let mut f = enc::Function::new([(1, I32)]);
+    for instruction in [
+        LocalGet(0),
+        I64Const(u32::MAX.into()),
+        I64GtU,
+        If(Empty),
+        Unreachable,
+        End,
+        I32Const(16),
+        LocalGet(0),
+        I32WrapI64,
+        LocalGet(0),
+        I64Eqz,
+        I32Add,
+        Call(memalign),
+        LocalTee(1),
+        I32Eqz,
+        If(Empty),
+        Unreachable,
+        End,
+        LocalGet(1),
+        End,
+    ] {
+        f.instruction(&instruction);
+    }
+    f
+}

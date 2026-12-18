@@ -269,7 +269,14 @@ pub(super) fn assemble(
             }
             let producer = slib::ProducerRecord::new(concat!("scoopc/", env!("CARGO_PKG_VERSION")))
                 .map_err(CurrentConeProductionFailure::Producer)?;
+            work.release_frontend();
+            let objects = native::compile(request.request, cone.identity(), work)
+                .map_err(CurrentConeProductionFailure::Native)?;
             let artifact = slib::write_wasm_artifact(slib::WasmArtifactInput {
+                objects,
+                libraries: native::libraries(request.request)
+                    .map_err(CurrentConeProductionFailure::Native)?,
+                cxx: native::cxx(request.request),
                 producer,
                 cone,
                 dependencies: request.dependencies().direct_dependencies().to_vec(),

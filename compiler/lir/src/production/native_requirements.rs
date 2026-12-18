@@ -74,9 +74,9 @@ impl CanonicalNativeExternalRequirementV1 {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CanonicalNativeExternalRequirementSurfaceV1 {
+pub struct CanonicalNativeExternalRequirementSurfaceV1<T = LirTargetProfile> {
     producer: ConeIdentity,
-    target: LirTargetProfile,
+    target: T,
     contracts: Vec<CanonicalNativeExternalRequirementV1>,
     library_requirements: Vec<CanonicalNativeLibraryRequirementV1>,
     cxx: bool,
@@ -87,9 +87,47 @@ impl CanonicalNativeExternalRequirementSurfaceV1 {
         target: LirTargetProfile,
         foundation: &ConeLirFoundation,
     ) -> Result<Self, CanonicalNativeExternalRequirementBuildError> {
-        let target_wire_id = target.wire_id();
+        Self::build(
+            target,
+            target.wire_id(),
+            foundation.producer(),
+            foundation.native_contracts(),
+            foundation.native_link_requirements(),
+            foundation.native_cxx(),
+        )
+    }
+}
+
+impl CanonicalNativeExternalRequirementSurfaceV1<crate::wasm::GcTarget> {
+    pub fn from_wasm(
+        target: crate::wasm::GcTarget,
+        producer: ConeIdentity,
+        contracts: &[scoop_identity::NativeExternalContractRecord],
+        libraries: &[CanonicalNativeLibraryRequirementV1],
+        cxx: bool,
+    ) -> Result<Self, CanonicalNativeExternalRequirementBuildError> {
+        Self::build(
+            target,
+            TargetProfileWireId::new(target.id),
+            producer,
+            contracts,
+            libraries,
+            cxx,
+        )
+    }
+}
+
+impl<T: Copy> CanonicalNativeExternalRequirementSurfaceV1<T> {
+    fn build(
+        target: T,
+        target_wire_id: TargetProfileWireId,
+        producer: ConeIdentity,
+        contracts: &[scoop_identity::NativeExternalContractRecord],
+        libraries: &[CanonicalNativeLibraryRequirementV1],
+        cxx: bool,
+    ) -> Result<Self, CanonicalNativeExternalRequirementBuildError> {
         let mut requirements = BTreeMap::new();
-        for record in foundation.native_link_requirements() {
+        for record in libraries {
             if record.key().target_profile() != &target_wire_id {
                 return Err(
                     CanonicalNativeExternalRequirementBuildError::LibraryTargetMismatch {
@@ -103,7 +141,7 @@ impl CanonicalNativeExternalRequirementSurfaceV1 {
         }
 
         let mut grouped = BTreeMap::<Vec<u8>, CanonicalNativeExternalRequirementV1>::new();
-        for record in foundation.native_contracts() {
+        for record in contracts {
             if record.symbol_key().target_profile() != &target_wire_id {
                 return Err(
                     CanonicalNativeExternalRequirementBuildError::ContractTargetMismatch {
@@ -163,11 +201,11 @@ impl CanonicalNativeExternalRequirementSurfaceV1 {
         }
 
         Ok(Self {
-            producer: foundation.producer(),
+            producer,
             target,
             contracts: grouped.into_values().collect(),
             library_requirements: requirements.into_values().collect(),
-            cxx: foundation.native_cxx(),
+            cxx,
         })
     }
 
@@ -175,7 +213,7 @@ impl CanonicalNativeExternalRequirementSurfaceV1 {
         self.producer
     }
 
-    pub const fn target(&self) -> LirTargetProfile {
+    pub const fn target(&self) -> T {
         self.target
     }
 

@@ -1,0 +1,15 @@
+schema = 1
+
+[cone]
+group = "scoop.tests"
+name = "web-lifecycle"
+kind = "executable"
+version = "0.1.0"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.platform" = "0.1.4"
+"scoop:scoop.graphics" = "0.1.4"
+"scoop:scoop.surface" = "0.1.4"
+"scoop:scoop.window" = "0.1.4"

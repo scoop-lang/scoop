@@ -23,8 +23,6 @@ checks = []
 name = "compile_m23_math"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_m23_math"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]

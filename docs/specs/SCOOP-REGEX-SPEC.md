@@ -111,7 +111,7 @@ escape 只生成模式字面量引用，正确处理输入中的 `\E`；不增�
 
 三个 Regex 异常继承 Exception；toRegexOrNone 仅转换 RegexSyntaxException。诊断 detail 从 native 复制，不承诺固定英文文案。
 
-Regex 实现 Closeable，close 幂等；使用与关闭同一实例由调用者串行化。编译/JIT 完成后的模式可以被并发只读查询，每次调用使用独立 match-data/context；不共享可变 Matcher。release block 只释放 native handle，遵守既有 GC-free 合同，不承诺回收时点。构造、结果复制、回调失败均释放其已取得的临时资源。
+Regex 实现 Closeable，close 幂等；使用与关闭同一实例由调用者串行化。编译/JIT 完成后的模式可以被并发只读查询，每次调用使用独立 match-data/context；不共享可变 Matcher。原生目标的 release block 只释放 native handle，遵守既有 GC-free 合同，不承诺回收时点。Wasm GC 由调用方显式关闭，使用 `use` 或 `finally` 保证清理。已复制的结果快照独立于句柄。构造、结果复制、回调失败均释放其已取得的临时资源。
 
 JIT 在构造、对象发布前尝试；JIT 不适用、不可用或生成失败时保持已编译模式的解释器能力。公共匹配调用 pcre2_match；match-time ANCHORED/ENDANCHORED 的入口使用解释器。JIT 不改变回溯复杂度。引擎限制原样映射，不提供硬超时、自动取消或跨库资源预算。
 
@@ -121,6 +121,6 @@ C 适配不访问 Scoop 对象头。编译、匹配和替换使用 NativeSafe，
 
 一次查询／iterator 的 byte↔scalar 定位按需建立并复用；不为每个捕获重新扫描输入，不用逐字符下标定位。Boolean 查询不建立结果索引表。复制捕获直接使用有效字节端点，不经反复的标量 slice。
 
-PCRE2 作为独立 C 静态库交付，只构建 8-bit 引擎及所需 JIT，按[实现规范](SCOOP-IMPL-SPEC.md)的当前完整 target 目录准备，包括 Darwin 的 AArch64／amd64。iOS 真机、模拟器与 HMOS 的 PCRE2 必须在构建时显式设置 `PCRE2_SUPPORT_JIT=OFF`，使用解释器；不能以运行时尝试 JIT 失败后回退代替这个目标构建要求。关闭 JIT 不改变公共正则语义。Windows 按所选 Microsoft／LLVM-MinGW 环境及 CRT 分别构建；Microsoft 环境使用动态 UCRT（`/MD`），C 适配显式声明 `PCRE2_STATIC`。维护脚本将上游静态 archive 安装为该 target 下的 `libpcre2-8.a`，保留实际 COFF 内容，不与其他环境共用。普通应用使用已有 sysroot 与 native.libraries，不下载或重建依赖；已验证范围见[目标扩展实施记录](../target-refactor/PROGRESS.md)，HMOS 的待接入工作与探针结果见[库移植调研](../harmonyos/LIBRARY-PORT.md)。
+PCRE2 作为独立 C 静态库交付，只构建 8-bit 引擎及所需 JIT，按[实现规范](SCOOP-IMPL-SPEC.md)的当前完整 target 目录准备，包括 Darwin 的 AArch64／amd64。iOS 真机、模拟器、HMOS 和 wasm32 GC 的 PCRE2 必须在构建时显式设置 `PCRE2_SUPPORT_JIT=OFF`，使用解释器；不能以运行时尝试 JIT 失败后回退代替这个目标构建要求。关闭 JIT 不改变公共正则语义。Windows 按所选 Microsoft／LLVM-MinGW 环境及 CRT 分别构建；Microsoft 环境使用动态 UCRT（`/MD`），C 适配显式声明 `PCRE2_STATIC`。维护脚本将上游静态 archive 安装为该 target 下的 `libpcre2-8.a`，保留实际 COFF 内容，不与其他环境共用。Wasm GC 使用 Emscripten 构建启用 Unicode 的 PCRE2-8，库的源码包提供配套头，目标归档提供 `libpcre2-8.a`。适配层在转为 32 位尺寸前检查长度、起点、容量和预留空间，保留未参与匹配的哨兵，扩容失败与无匹配分开报告。普通应用通过包管理器取得所选目标的依赖，无需自行编译 PCRE2；已验证范围见[目标扩展实施记录](../target-refactor/PROGRESS.md)，HMOS 的待接入工作与探针结果见[库移植调研](../harmonyos/LIBRARY-PORT.md)。
 
 测试使用所属 Cone 的 release scoop.test；覆盖本库选项、索引、快照、迭代、替换、分割、异常映射和生命周期。禁止新 fixture、底层补缺的正反例、上游 Unicode 兼容性／完备性测试、无关 HTTP 组合、全量回归或普通功能 GC stress。实际底层缺口先在对应层修复并独立提交，再继续本库；不在库中绕过。

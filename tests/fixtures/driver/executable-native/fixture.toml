@@ -15,8 +15,6 @@ files = [{mkdir = {path = "${work}/native"}}, {mkdir = {path = "${work}/extra"}}
 name = "compile_initial"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/value.c", "-o", "${work}/selected.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "select_object"
@@ -92,8 +90,6 @@ files = [{replace = {path = "${work}/value.c", old = "return 40", new = "return 
 name = "compile_changed"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/value.c", "-o", "${work}/selected.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "changed"
@@ -127,8 +123,6 @@ files = [{replace = {path = "${work}/value.c", old = "return 41", new = "return 
 name = "compile_alternative"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/value.c", "-o", "${work}/alternative.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "retarget"

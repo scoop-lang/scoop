@@ -1,0 +1,13 @@
+schema = 1
+
+[cone]
+group = "demo"
+name = "callbacks"
+kind = "executable"
+version = "0.1.0"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+
+[[native.sources]]
+path = "callback.c"

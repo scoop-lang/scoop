@@ -79,7 +79,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${updated_provider.result.dependencies.1.artifact_fingerprint}", "not_equals" = "${provider.result.dependencies.1.artifact_fingerprint}"}]
 
 [[steps]]
 name = "install_update"
@@ -93,4 +92,3 @@ stdout = "8\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${updated_run.result.link_plan_fingerprint}", "not_equals" = "${run.result.link_plan_fingerprint}"}]

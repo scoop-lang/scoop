@@ -69,6 +69,9 @@ struct Cli {
     /// Search these explicit roots for libraries required by the artifacts.
     #[arg(long = "library-path")]
     library_paths: Vec<PathBuf>,
+    /// Deploy a file by basename alongside a mixed Wasm application.
+    #[arg(long = "web-resource", value_name = "FILE")]
+    web_resources: Vec<PathBuf>,
     #[arg(short = 'o', long = "output")]
     output: PathBuf,
     /// Print the canonical input order and generated startup source.
@@ -140,6 +143,7 @@ fn run() -> io::Result<ExitCode> {
             sysroot: cli.sysroot,
             keep_symbols: cli.keep_symbols,
             emit_debug_file: cli.emit_debug_file,
+            web_resources: cli.web_resources,
             install_name: cli.install_name,
             soname: cli.soname,
             enable_stack_trace: cli.enable_stack_trace,

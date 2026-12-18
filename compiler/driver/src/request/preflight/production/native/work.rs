@@ -3,9 +3,10 @@
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 
+use crate::request::target::SelectedTarget;
 use scoop_process::{WorkerSlot, WorkerSlots};
 use scoop_protocol::CompilerInputV1;
-use scoop_toolchain::{PreparedNativeObjects, ResolvedTargetProfile, ToolchainError};
+use scoop_toolchain::{PreparedNativeObjects, ToolchainError};
 
 use super::{LoadedCurrentConeInput, LoadedSingleConeBuildRequest, error};
 
@@ -23,7 +24,7 @@ enum NativeWork {
 
 struct Job {
     manifest: Box<scoop_manifest::LoadedConeManifest>,
-    target: ResolvedTargetProfile,
+    target: SelectedTarget,
     optimization: scoop_lir::OptimizationMode,
     purpose: scoop_protocol::CompilationPurpose,
     sysroot: Option<PathBuf>,
@@ -50,22 +51,16 @@ impl Work {
             native: None,
             inputs: Vec::new(),
         };
-        if !produce
-            || request.output.artifact().is_none()
-            || matches!(
-                request.target.selection(),
-                scoop_lir::CompilationTarget::WasmGc(_)
-            )
-        {
+        if !produce || request.output.artifact().is_none() {
             return Ok(work);
         }
         let LoadedCurrentConeInput::Manifest { manifest } = &request.current else {
             return Ok(work);
         };
-        let target = request.target.production();
+        let target = &request.target;
         if scoop_toolchain::selected_native_object_sources(
             manifest,
-            target.lir_target(),
+            target.selection(),
             request.purpose,
         )
         .is_empty()
@@ -158,17 +153,29 @@ impl Job {
                 .expect("standalone native production has a cache")
                 .path()
         });
-        let objects = scoop_toolchain::prepare_native_objects(
-            &self.manifest,
-            self.target.lir_target(),
-            self.target.apple_minimum_os(),
-            || Ok(&self.target),
-            self.optimization,
-            &sysroot,
-            cache,
-            self.purpose,
-            &self.workers,
-        )?;
+        let objects = match &self.target {
+            SelectedTarget::WasmGc(profile, tools) => scoop_toolchain::prepare_wasm_objects(
+                &self.manifest,
+                profile,
+                tools,
+                self.optimization,
+                &sysroot,
+                cache,
+                &self.workers,
+            ),
+            SelectedTarget::Production(target) => scoop_toolchain::prepare_native_objects(
+                &self.manifest,
+                target.lir_target(),
+                target.apple_minimum_os(),
+                || Ok(target),
+                self.optimization,
+                &sysroot,
+                cache,
+                self.purpose,
+                &self.workers,
+            ),
+            SelectedTarget::Frontend(_) => unreachable!("frontend requests never produce objects"),
+        }?;
         Ok(Product {
             objects,
             _temporary: temporary,

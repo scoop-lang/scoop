@@ -179,20 +179,35 @@ fn select_manifest_input(
     let test_config = (purpose == scoop_protocol::CompilationPurpose::Test)
         .then(|| manifest.parsed().tests().clone());
     let manifest_semantic = manifest.parsed().semantic().clone();
-    let native_configuration = context
-        .target
-        .native_profile()
-        .map(|profile| {
-            scoop_toolchain::native_configuration_key(
-                manifest,
-                profile,
-                context.optimization,
-                context.sysroot.as_path(),
-                purpose,
+    let selection = context.target.lir_target_selection();
+    let native_configuration =
+        if selection.native().is_some() || manifest_semantic.native().has_inputs(selection.id()) {
+            let tools = match selection {
+                scoop_lir::CompilationTarget::Native(_) => None,
+                scoop_lir::CompilationTarget::WasmGc(_) => Some(
+                    scoop_toolchain::CToolchainOptions::from_request(
+                        &context
+                            .target
+                            .request()
+                            .map_err(PrepareBuildGraphError::Native)?,
+                    )
+                    .map_err(PrepareBuildGraphError::Native)?,
+                ),
+            };
+            Some(
+                scoop_toolchain::native_configuration_key(
+                    manifest,
+                    selection,
+                    tools.as_ref(),
+                    context.optimization,
+                    context.sysroot.as_path(),
+                    purpose,
+                )
+                .map_err(PrepareBuildGraphError::Native)?,
             )
-        })
-        .transpose()
-        .map_err(PrepareBuildGraphError::Native)?;
+        } else {
+            None
+        };
     Ok(ManifestSourceInput {
         identity,
         coordinate,

@@ -1,0 +1,8 @@
+package demo.receive
+
+import demo.cpp.*
+
+@Unsafe fun main() {
+    val f = getInt()
+    println(f(2))
+}

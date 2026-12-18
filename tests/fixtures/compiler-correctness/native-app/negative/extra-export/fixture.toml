@@ -13,15 +13,11 @@ files = [{write = {path = "${work}/product.dll", data = "previous-product\n"}}]
 name = "compile-native"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/extra.c", "-o", "${work}/extra-native.obj"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/extra.lib", "${work}/extra-native.obj"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "reject"
@@ -36,5 +32,3 @@ diagnostics = [{code = "E2305", phase = "FinalLink", severity = "error", message
 name = "preserve-product"
 argv = ["${python}", "-c", "from pathlib import Path; import sys; assert Path(sys.argv[1]).read_bytes() == b'previous-product\\n'", "${work}/product.dll"]
 exit = 0
-stdout = ""
-stderr = ""

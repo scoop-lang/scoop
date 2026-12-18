@@ -1,0 +1,14 @@
+schema = 1
+name = "wasm-records"
+inputs = ["app"]
+tools = ["scoop", "scoopc"]
+tags = ["wasm", "ffi", "abi"]
+
+[[steps]]
+name = "records"
+argv = ["${scoop}", "run", "${fixture}/app", "--release", "--target", "wasm32-unknown-wasmgc", "--target-dir", "${work}/target", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--message-format", "json"]
+exit = 0
+stdout = "-1.5\n40\n42\n251\n65530\nfalse\n42\n3\n8\n42\n42\n"
+stderr = ""
+json = "stderr"
+diagnostics = []

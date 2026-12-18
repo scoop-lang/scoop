@@ -11,6 +11,7 @@ mod control;
 mod floating;
 mod frames;
 mod integer;
+mod intervals;
 mod records;
 mod storage;
 mod strings;
@@ -72,7 +73,36 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
             return Err(Error::DuplicateFunction(body.into()));
         }
     }
+    for entry in info.c_entries.values() {
+        let identity = &info.identity[&entry.body];
+        let callable = Callable {
+            source: identity.source.clone(),
+            effect: match entry.kind {
+                CEntryKind::Static => lir::GcEffect::NoGc,
+                CEntryKind::Callback { .. } => lir::GcEffect::Managed,
+            },
+            abi: info.member_abi(&entry.plan.abi),
+        };
+        if interface
+            .definitions
+            .insert(
+                entry.body.into(),
+                Definition {
+                    linkage: identity.linkage,
+                    callable,
+                },
+            )
+            .is_some()
+        {
+            return Err(Error::DuplicateFunction(entry.body.into()));
+        }
+    }
     let mut code = Code {
+        c_signatures: info
+            .c_signatures
+            .iter()
+            .map(|(&symbol, abi)| (symbol, info.member_abi(&abi.abi)))
+            .collect(),
         globals: info
             .globals
             .iter()
@@ -82,9 +112,15 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         ..Code::default()
     };
     for function in &module.functions {
+        if let Some(entry) = info.c_entries.get(&function.execution.body) {
+            code.functions.insert(
+                entry.body.into(),
+                Writer::emit(info, function, &interface, Some(entry))?,
+            );
+        }
         code.functions.insert(
             function.execution.body.into(),
-            Writer::emit(info, function, &interface).map_err(|e| match e {
+            Writer::emit(info, function, &interface, None).map_err(|e| match e {
                 Error::InvalidBody(reason) => {
                     Error::InvalidBody(format!("{}: {reason}", function.debug_name))
                 }
@@ -93,6 +129,7 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         );
     }
     Ok(Members {
+        native_externals: info.native_externals.clone(),
         target: info.target.id,
         cone: module.cone,
         interface,
@@ -117,6 +154,7 @@ impl<'a> Writer<'a> {
         info: &'a ModuleInfo,
         f: &'a lir::Function<Execution>,
         interface: &'a Interface,
+        entry: Option<&CEntry>,
     ) -> Result<FunctionMember, Error> {
         let mut writer = Self {
             interface,
@@ -129,8 +167,12 @@ impl<'a> Writer<'a> {
             types: vec![],
             parameter_count: 0,
         };
-        writer.allocate()?;
-        writer.control()?;
+        if let Some(entry) = entry {
+            writer.c_entry(entry)?;
+        } else {
+            writer.allocate()?;
+            writer.control()?;
+        }
         writer.op(Op::End);
 
         let mut locals = writer.types.split_off(writer.parameter_count as usize);
@@ -308,6 +350,17 @@ impl<'a> Writer<'a> {
                 state,
             } => self.end_borrow(owner, object, state)?,
             Operation::AllocationOverflow => self.op(Op::Unreachable),
+            Operation::C {
+                out,
+                symbol,
+                ref arguments,
+            } => {
+                let plan = &self.info.c_signatures[&symbol];
+                self.c_arguments(plan, arguments)?;
+                self.code.push(Fragment::C(symbol));
+                self.c_result(plan)?;
+                self.save(out);
+            }
             Operation::Host {
                 out,
                 import,
@@ -562,6 +615,48 @@ impl<'a> Writer<'a> {
                 }
                 self.save(out);
             }
+            Operation::RegisterCallback {
+                out,
+                target,
+                closure,
+                snapshot,
+                one_shot,
+            } => {
+                self.code.push(Fragment::FunctionAddress(target.into()));
+                self.op(Op::I32Const(i32::from(one_shot)));
+                self.value(closure)?;
+                self.value(snapshot)?;
+                self.code.push(Fragment::Callback(CallbackOp::Register));
+                self.save(out);
+            }
+            Operation::RetainCallback { callback } | Operation::ReleaseCallback { callback } => {
+                self.value(callback)?;
+                let action = if matches!(op, Operation::RetainCallback { .. }) {
+                    CallbackOp::Retain
+                } else {
+                    CallbackOp::Release
+                };
+                self.code.push(Fragment::Callback(action));
+            }
+            Operation::CallbackState { out, callback } => {
+                self.value(callback)?;
+                self.code.push(Fragment::Callback(CallbackOp::State));
+                if self.types[self.temps[out].start as usize] == MemberType::I64 {
+                    self.op(Op::I64ExtendI32U);
+                }
+                self.save(out);
+            }
+            Operation::CallbackFailure { out, callback } => {
+                self.value(callback)?;
+                self.code.push(Fragment::Callback(CallbackOp::Failure));
+                let MemberType::Ref(ty) = self.types[self.temps[out].start as usize] else {
+                    return Err(Error::InvalidSignature(
+                        "callback error must be a reference",
+                    ));
+                };
+                self.code.push(Fragment::CastNullable(ty.heap));
+                self.save(out);
+            }
             Operation::FunctionAddress { out, target } => {
                 self.code.push(Fragment::FunctionAddress(target.into()));
                 self.save(out);
@@ -572,11 +667,12 @@ impl<'a> Writer<'a> {
                 ref arguments,
                 ref signature,
             } => {
-                self.call_arguments(arguments, &signature.parameters)?;
+                self.c_arguments(signature, arguments)?;
                 self.value(receiver)?;
                 self.code.push(Fragment::Indirect(Box::new(
-                    self.info.member_abi(signature),
+                    self.info.member_abi(&signature.abi),
                 )));
+                self.c_result(signature)?;
                 self.save(out);
             }
             Operation::Dispatch {

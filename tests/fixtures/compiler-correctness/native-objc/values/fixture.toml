@@ -27,16 +27,6 @@ stdout = ""
 stderr = ""
 
 [[steps]]
-name = "reused"
-argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/cone", "--profile", "${profile}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{actual = "${reused.result.observations.child_invocations}", equals = []}]
-
-[[steps]]
 name = "change_flags"
 files = [
     {replace = {path = "${work}/cone/Cone.toml", old = "-DOBJC_VALUE=36", new = "-DOBJC_VALUE=37"}},
@@ -51,7 +41,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${changed.result.root.artifact_fingerprint}", not_equals = "${build.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "run_changed"

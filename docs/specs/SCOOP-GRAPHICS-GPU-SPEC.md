@@ -1,5 +1,7 @@
 # Scoop 原生 GPU buffer 接入
 
+wasm32 GC 的绘制基线为 CPU Raster。此处的原生 GPU 设备、外部纹理及同步接口只适用于对应机器目标。浏览器提交的帧使用显式像素格式、行距与尺寸，读取前重新取得当前线性内存视图。
+
 本规范扩展 [Surface 的 graphics 资源合同](SCOOP-SURFACE-SPEC.md#7-原生资源与错误)。接口属于普通 `scoop.graphics.native`，不改变 UI 的 Element、布局、输入或帧调度 API。这里管理用于绘图与合成的二维 GPU 像素 buffer，适用于外部渲染器、解码帧、相机、计算输出及离屏处理；原生生产者仍使用所属设备的 API 管理其内部顶点、命令与 staging 资源。
 
 ## 1. 设备与格式

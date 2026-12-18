@@ -1,0 +1,16 @@
+schema = 1
+
+[cone]
+group = "demo"
+name = "archives"
+version = "0.1.0"
+kind = "executable"
+supported-targets = ["wasm32-unknown-wasmgc"]
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+
+[[native.libraries]]
+name = "answer"
+kind = "static"
+files = { "wasm32-unknown-wasmgc" = "libanswer.a" }

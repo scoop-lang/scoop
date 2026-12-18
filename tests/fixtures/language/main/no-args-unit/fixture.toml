@@ -10,8 +10,6 @@ variants = [{"name" = "release", "vars" = {"profile" = "release"}}]
 name = "launcher"
 argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_link_args}"}, "-std=c11", "-Wall", "-Wextra", "-Werror", "${fixture}/launcher.c", "-o", "${work}/launcher"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "prepare"
@@ -32,8 +30,6 @@ checks = []
 name = "link"
 argv = ["${scoop-link}", {"each" = "${link_args}"}, "--library-path", "${work}", "--root-slib", "${build.result.root.path}", {"each" = "${build.result.dependencies}", "field" = "path", "prefix" = "--dep-slib"}, "--runtime-objects", "${build.result.runtime_index}", "-o", "${work}/relinked", "--cache-dir", "${cache}", "--sysroot", "${sysroot}"]
 exit = 0
-stdout = "link-plan ${build.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "run"

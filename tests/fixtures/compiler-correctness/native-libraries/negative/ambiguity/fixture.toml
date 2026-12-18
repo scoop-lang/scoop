@@ -12,29 +12,21 @@ files = [{copy = {from = "${fixture}/cone", to = "${work}/cone"}}, {mkdir = {pat
 name = "compile_first"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-DVALUE=1", "-c", "${fixture}/native.c", "-o", "${work}/first/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_first"
 argv = ["${ar}", "rcs", "${work}/first/libm.a", "${work}/first/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "compile_second"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-DVALUE=2", "-c", "${fixture}/native.c", "-o", "${work}/second/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_second"
 argv = ["${ar}", "rcs", "${work}/second/libm.a", "${work}/second/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "reject"

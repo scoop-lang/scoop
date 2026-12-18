@@ -122,11 +122,15 @@ impl WireEncode for CallableSignatureRecord {
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ForeignCallbackStorageAbi {
     ClosureContextResultRootsThrowableToStatus,
+    ClosureContextResultValuesToFailure,
 }
 
 impl WireEncode for ForeignCallbackStorageAbi {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.unsigned(2)
+        encoder.unsigned(match self {
+            Self::ClosureContextResultRootsThrowableToStatus => 2,
+            Self::ClosureContextResultValuesToFailure => 3,
+        })
     }
 }
 
@@ -134,6 +138,7 @@ impl WireDecode for ForeignCallbackStorageAbi {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         match decoder.unsigned()? {
             2 => Ok(Self::ClosureContextResultRootsThrowableToStatus),
+            3 => Ok(Self::ClosureContextResultValuesToFailure),
             tag => Err(wire_error(decoder, WireErrorKind::UnknownTag { tag })),
         }
     }

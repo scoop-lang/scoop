@@ -5,8 +5,8 @@ use scoop_linker::{ResolvedLinkPlanFingerprint, RuntimeObjectSet, link_program};
 use scoop_slib::{ArtifactFile, ArtifactManifestSummaryV1};
 use scoop_toolchain::ResolvedTargetProfile;
 
-use crate::materialize::OutputLocation;
 use crate::{BuildFailure, BuildFailurePhase, BuildResult};
+use scoop_linker::OutputLocation;
 
 mod resolve;
 
@@ -35,6 +35,7 @@ pub struct LocatedLinkArtifact {
 
 #[derive(Debug)]
 pub struct LinkOutcome {
+    pub layout: scoop_linker::OutputLayout,
     pub output: PathBuf,
     pub root: LocatedLinkArtifact,
     pub dependencies: Vec<LocatedLinkArtifact>,
@@ -59,19 +60,30 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
             request.runtime_index.as_deref(),
             request.enable_gc_stress,
             request.enable_startup_stats,
-            &request.library_paths,
         )
         .map_err(BuildFailure::link)?;
-        let linked = scoop_linker::link_wasm(&root.file, &inputs, target, &request.output)
-            .map_err(BuildFailure::link)?;
+        let linked = scoop_linker::link_wasm(
+            &root.file,
+            &inputs,
+            target,
+            &request.c_toolchain,
+            scoop_linker::WasmInputs {
+                library_paths: &request.library_paths,
+                outputs: &[],
+                resources: &request.final_link.web_resources,
+            },
+            &request.output,
+        )
+        .map_err(BuildFailure::link)?;
         return Ok(LinkOutcome {
+            layout: linked.layout,
             output: linked.path,
             root,
             dependencies,
             runtime_index: None,
             link_plan_fingerprint: linked.fingerprint,
             link_plan: linked.plan_dump,
-            native_outputs: Vec::new(),
+            native_outputs: linked.native_outputs,
         });
     }
     let target = ResolvedTargetProfile::resolve_with(&request.target, &request.c_toolchain)
@@ -152,6 +164,7 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
         .publish(&linked.path, None)
         .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
     Ok(LinkOutcome {
+        layout: linked.layout,
         native_outputs,
         output: output.path().to_owned(),
         root,

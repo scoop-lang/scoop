@@ -19,14 +19,10 @@ checks = []
 name = "compile_m23_math"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/build-m23_math.c", "-o", "${work}/objects/build-m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "dylib_m23_math"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/build-m23_math.o", "-install_name", "@rpath/libm23_math.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-Wl,-headerpad_max_install_names", "-o", "${work}/native/libm23_math.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "build"
 argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/sources/paths", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--runtime-root", "${runtime}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json", "--library-path", "${work}/native"]
@@ -75,7 +71,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${relocated.result.link_plan}", "not_equals" = "${link.result.link_plan}"}, {"actual" = "${relocated.result.link_plan}", "contains" = "moved/native"}, {"actual" = "${relocated.result.link_plan_fingerprint}", "not_equals" = "${link.result.link_plan_fingerprint}"}, {"actual" = "${relocated.result.link_plan}", "snapshot" = "relocated.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
+checks = [{"actual" = "${relocated.result.link_plan}", "not_equals" = "${link.result.link_plan}"}, {"actual" = "${relocated.result.link_plan}", "contains" = "moved/native"}, {"actual" = "${relocated.result.link_plan}", "snapshot" = "relocated.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
 
 [[steps]]
 name = "run_relocated"
@@ -88,8 +84,6 @@ stderr = ""
 name = "change_install_name"
 argv = ["/usr/bin/install_name_tool", "-id", "${work}/moved/native/libm23_math.dylib", "${work}/moved/native/libm23_math.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "renamed"
@@ -99,7 +93,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${renamed.result.link_plan}", "not_equals" = "${relocated.result.link_plan}"}, {"actual" = "${renamed.result.link_plan}", "not_contains" = "rpath "}, {"actual" = "${renamed.result.link_plan_fingerprint}", "not_equals" = "${relocated.result.link_plan_fingerprint}"}]
+checks = [{"actual" = "${renamed.result.link_plan}", "not_equals" = "${relocated.result.link_plan}"}, {"actual" = "${renamed.result.link_plan}", "not_contains" = "rpath "}]
 
 [[steps]]
 name = "run_renamed"

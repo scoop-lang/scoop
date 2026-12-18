@@ -49,6 +49,8 @@ def process_expectations(step, result, context, base, update=False):
     )
     snapshots = 0
     for stream in ("stdout", "stderr"):
+        if stream not in step:
+            continue
         criterion = step[stream]
         if isinstance(criterion, dict) and set(criterion) == {"snapshot"}:
             snapshots += check_all(

@@ -1,8 +1,8 @@
 use super::*;
 use crate::{NativeLinkObject, SlibMemberRole, ValidatedGraphArtifact};
 
-pub(super) fn read(
-    graph: &mut ValidatedGraphArtifact<'_>,
+pub(super) fn read<T: Copy + Into<scoop_lir::CompilationTarget>>(
+    graph: &ValidatedGraphArtifact<'_, T>,
 ) -> Result<Vec<NativeLinkObject>, ProgramLinkReadError> {
     let records: Vec<_> = graph
         .envelope

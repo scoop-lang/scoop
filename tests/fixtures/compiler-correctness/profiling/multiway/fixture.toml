@@ -9,5 +9,3 @@ name = "case-weights"
 argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-profdata}", "${fixture}/program.scoop", "${work}", "${cache}", "${sysroot}", {each = "${link_args}"}]
 timeout = 300
 exit = 0
-stdout = ""
-stderr = ""

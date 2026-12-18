@@ -11,22 +11,16 @@ tags = ["native-link", "unwind", "compiler-correctness"]
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-x", "c++", "-std=c++17", "-O1", "-fno-omit-frame-pointer", "-funwind-tables", "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/native.cpp", "-o", "${work}/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "handlers"
 argv = ["${llc}", "-mtriple=${llvm_target}", "-filetype=obj", "-relocation-model=pic", "-emit-compact-unwind-non-canonical=true", "${fixture}/handlers.ll", "-o", "${work}/handlers.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libnative_three.a", "${work}/native.o", "${work}/handlers.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "save_archive"
@@ -68,6 +62,4 @@ stderr = ""
 name = "unwind"
 argv = ["${python}", "${fixture}/check_unwind.py", "${debug.result.output}", "${release.result.output}"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = [{file = "${work}/libnative_three.a", same_as = "${work}/archive-before.a"}]

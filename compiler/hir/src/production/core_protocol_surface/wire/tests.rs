@@ -22,16 +22,10 @@ fn decoded_protocol_roles_reject_incompatible_wire_subjects() {
     );
 
     let mut wrong_signature_type = decoded;
-    wrong_signature_type
-        .native_protocol
-        .as_mut()
-        .unwrap()
-        .0
-        .entries
-        .swap(9, 10);
+    wrong_signature_type.ffi_protocol.0.entries.swap(25, 26);
     assert_eq!(
         wrong_signature_type.validate_against(&foundation),
-        Err(CoreCompilerProtocolSurfaceValidationError::RoleKindMismatch { index: 9 })
+        Err(CoreCompilerProtocolSurfaceValidationError::RoleKindMismatch { index: 25 })
     );
 }
 

@@ -1,0 +1,367 @@
+// Run the built applications at a non-root URL with real Wasm GC, EH and C imports.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { basename, join } from "node:path";
+import { chromium, firefox, webkit } from "playwright";
+
+const [engine, root, ...selected] = process.argv.slice(2);
+const mime = { wasm: "application/wasm", mjs: "text/javascript", json: "application/json" };
+const server = createServer(async ({ url }, response) => {
+    const { pathname } = new URL(url, "http://localhost");
+    if (pathname === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end('<!doctype html><title>Scoop</title><link rel="icon" href="data:,">' +
+            '<style>canvas{display:block;width:500px;height:300px}</style><canvas></canvas><canvas></canvas>');
+        return;
+    }
+    const match = /^\/sub\/([a-z]+\.web)\/([^/]+)$/.exec(pathname);
+    if (match) {
+        const name = decodeURIComponent(match[2]);
+        if (name === basename(name) && !name.includes("\\")) {
+            try {
+                const bytes = await readFile(join(root, match[1], name));
+                response.writeHead(200, { "content-type": mime[name.split(".").pop()] || "application/octet-stream" });
+                response.end(bytes);
+                return;
+            } catch (error) {
+                if (error.code !== "ENOENT") console.error(error);
+            }
+        }
+    }
+    response.writeHead(404);
+    response.end();
+});
+
+async function open(page, url) {
+    await page.goto(url);
+    await page.evaluate(() => {
+        window.canvas = document.querySelector("canvas");
+        window.framesSeen = 0;
+        const submit = CanvasRenderingContext2D.prototype.putImageData;
+        CanvasRenderingContext2D.prototype.putImageData = function (...args) {
+            const result = submit.apply(this, args);
+            if (this.canvas === canvas) ++framesSeen;
+            return result;
+        };
+        window.start = async (name, target = canvas) => {
+            const { default: run } = await import("/sub/" + name + ".web/app.mjs");
+            const instance = await run({
+                canvas: target, write(fd, bytes) { console.log(fd, new TextDecoder().decode(bytes)); },
+            });
+            if (typeof instance === "number") throw Error("unexpected exit " + instance);
+            instance.done.catch(error => console.error(error.stack));
+            return instance;
+        };
+        window.blue = (x, y, target = canvas) => {
+            const { data } = target.getContext("2d").getImageData(x * devicePixelRatio, y * devicePixelRatio, 1, 1);
+            return data[2] - data[0] > 80;
+        };
+    });
+}
+
+async function mount(page, name) {
+    await page.evaluate(async name => { window.app = await start(name); }, name);
+    await page.waitForFunction(() => framesSeen > 0);
+}
+
+async function close(page) {
+    assert.equal(await page.evaluate(() => {
+        app.close();
+        app.close();
+        return app.done;
+    }), 0);
+    assert.equal(await page.locator("textarea,[role],canvas[tabindex]").count(), 0);
+}
+
+async function quiet(page) {
+    // An idle UI should produce no more paints while the page still receives RAF.
+    await page.evaluate(async () => {
+        const before = framesSeen;
+        for (let i = 0; i < 8; ++i) await new Promise(requestAnimationFrame);
+        if (framesSeen !== before) throw Error("unexpected redraw while idle");
+    });
+}
+
+async function counter(page) {
+    await mount(page, "custom");
+    await page.waitForFunction(() => blue(225, 150) && !blue(184, 224));
+    await page.evaluate(async () => {
+        window.otherCanvas = document.querySelectorAll("canvas")[1];
+        window.other = await start("custom", otherCanvas);
+    });
+    await page.waitForFunction(() => blue(225, 150, otherCanvas));
+    if (engine === "chromium" && await page.evaluate(() => devicePixelRatio === 1)) {
+        const session = await page.context().newCDPSession(page);
+        await session.send("Emulation.setDeviceMetricsOverride", {
+            width: 1000, height: 850, deviceScaleFactor: 1.5, mobile: false,
+        });
+        await page.mouse.move(233, 155);
+        await page.waitForFunction(() => canvas.width === 750 && blue(225, 150));
+    }
+    await page.mouse.click(240, 155);
+    await page.waitForFunction(() => blue(184, 224) && !blue(196, 224));
+    const apple = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+    await page.keyboard.press(apple ? "Meta+i" : "Control+i");
+    await page.waitForFunction(() => blue(196, 224));
+    assert.equal(await page.evaluate(() => blue(184, 224, otherCanvas)), false);
+    assert.equal(await page.evaluate(() => { other.close(); return other.done; }), 0);
+    await page.evaluate(() => {
+        canvas.style.width = "510px";
+        canvas.style.width = "560px";
+        canvas.style.height = "340px";
+    });
+    await page.waitForFunction(() => canvas.width === 560 * devicePixelRatio &&
+        canvas.height === 340 * devicePixelRatio && blue(226, 244));
+    await page.evaluate(() => { canvas.style.display = "none"; });
+    await page.waitForFunction(() => !canvas.width && !canvas.height);
+    await quiet(page);
+    await page.evaluate(() => {
+        canvas.style.display = "block";
+        canvas.style.width = "560.125px";
+    });
+    await page.waitForFunction(() => canvas.width === Math.ceil(560.125 * devicePixelRatio) && blue(226, 244));
+    await page.mouse.click(287, 166);
+    await page.waitForFunction(() => blue(238, 244));
+    await page.waitForFunction(() => {
+        if (window.lastFrame !== framesSeen) {
+            window.lastFrame = framesSeen;
+            window.lastChange = performance.now();
+        }
+        return performance.now() - window.lastChange > 250;
+    });
+    await quiet(page);
+    await close(page);
+    await page.evaluate(() => {
+        canvas.style.width = canvas.style.height = "";
+        canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "i", ctrlKey: true }));
+    });
+    await quiet(page);
+    await page.evaluate(() => { window.framesSeen = 0; });
+    await mount(page, "custom");
+    assert.equal(await page.evaluate(() => blue(184, 224)), false);
+    await close(page);
+}
+
+async function lifecycle(page) {
+    const failed = await page.evaluate(async () => {
+        const { default: run } = await import("/sub/lifecycle.web/app.mjs");
+        let error = "";
+        const code = await run({ argv: ["normal"], write(fd, bytes) {
+            if (fd === 2) error += new TextDecoder().decode(bytes);
+        } });
+        return { code, error };
+    });
+    assert.notEqual(failed.code, 0);
+    assert.match(failed.error, /WindowException/);
+    for (const mode of ["normal", "failure", "exit", "host", "key", "close"]) {
+        const { text, errors, result } = await page.evaluate(async mode => {
+            const { default: run } = await import("/sub/lifecycle.web/app.mjs");
+            let text = "", errors = "", app;
+            app = await run({
+                argv: [mode], canvas, write(fd, bytes) {
+                    const value = new TextDecoder().decode(bytes);
+                    if (fd === 2) errors += value;
+                    else text += value;
+                    if (text.includes("paint")) {
+                        if (mode === "host") throw new Error("write failed");
+                        if (mode === "close") app.close();
+                    }
+                },
+            });
+            const outcome = app.done.then(code => ({ code }), e => ({ exception: e.name, message: e.message }));
+            if (mode === "key") canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "q", code: "KeyQ" }));
+            if (mode === "normal") {
+                for (let i = 0; i < 60 && (!text.includes("timer") || text.split("paint").length < 3); ++i)
+                    await new Promise(requestAnimationFrame);
+                app.close();
+            }
+            const result = await Promise.race([outcome, new Promise((_, reject) =>
+                setTimeout(() => reject(Error("window did not close: " + mode)), 10000))]);
+            app.close();
+            return { text, errors, result };
+        }, mode);
+        assert.match(text, /^main\nconnected\nposted\n/);
+        if (mode === "failure" || mode === "key") {
+            assert.equal(result.exception, "ScoopError");
+            assert.equal(errors.split("IllegalStateException").length, 2);
+        } else {
+            assert.equal(errors, "");
+            if (mode === "host") assert.deepEqual(result, { exception: "Error", message: "write failed" });
+            else assert.equal(result.code, mode === "exit" ? 23 : 0);
+        }
+        if (mode !== "host" && mode !== "exit") assert.match(text, /closing\ndestroyed\nexiting\n$/);
+        if (mode === "normal") {
+            assert.equal(text.split("paint").length, 3);
+            assert.equal(text.split("timer").length, 2);
+        }
+        if (mode === "close") assert.equal(text.split("paint").length, 2);
+        await quiet(page);
+    }
+}
+
+async function pointer(page, name, options = {}) {
+    const box = await page.locator('[aria-label="' + name + '"]').first().boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, options);
+}
+
+async function state(page) {
+    await mount(page, "state");
+    const counters = expected => page.waitForFunction(list => {
+        const actual = Array.from(document.querySelectorAll('[role=button][aria-label^="Counter "]'),
+            node => node.getAttribute("aria-label").slice(8));
+        return JSON.stringify(actual) === JSON.stringify(list);
+    }, expected);
+    await counters(["1: 0", "2: 0"]);
+    await pointer(page, "Counter 1: 0");
+    await counters(["1: 1", "2: 0"]);
+    await page.getByRole("button", { name: "Add" }).evaluate(el => el.click());
+    await counters(["1: 1", "2: 0", "3: 0"]);
+    await page.getByRole("button", { name: "Reverse" }).focus();
+    await page.keyboard.press("Enter");
+    await counters(["3: 0", "2: 0", "1: 1"]);
+    await pointer(page, "Remove");
+    await counters(["2: 0", "1: 1"]);
+    await close(page);
+}
+
+
+async function editor(page) {
+    // Failure during preloading must leave the host canvas reusable.
+    const font = "**/Roboto-Regular.ttf";
+    await page.route(font, route => route.fulfill({ status: 404, body: "" }));
+    await assert.rejects(page.evaluate(async () => { await start("editor"); }), /404/);
+    await page.unroute(font);
+    assert.equal(await page.locator("canvas[tabindex]").count(), 0);
+    await mount(page, "editor");
+
+    const text = page.locator("textarea");
+    const check = page.getByRole("checkbox", { name: "Receive updates" });
+    assert.equal(await check.getAttribute("aria-checked"), "true");
+    // Scoop and the UA must not both advance focus on the same Tab.
+    await page.locator("canvas").first().focus();
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.activeElement.tagName === "TEXTAREA");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.activeElement.getAttribute("role") === "checkbox");
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => document.querySelector('[role=checkbox]').getAttribute("aria-checked") === "false");
+    await check.evaluate(el => el.click());
+    await page.waitForFunction(() => document.querySelector('[role=checkbox]').getAttribute("aria-checked") === "true");
+    await pointer(page, "Display name");
+    await page.waitForFunction(() => {
+        const el = document.activeElement;
+        return el.tagName === "TEXTAREA" && el.value === "Alex" && el.getBoundingClientRect().top > 60;
+    });
+    assert.equal(await text.getAttribute("aria-label"), "Display name");
+    const box = await page.locator('[role="textbox"]').boundingBox();
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 18, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 95, y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => {
+        const el = document.querySelector("textarea");
+        return el.selectionStart === 0 && el.selectionEnd === 4;
+    });
+    const apple = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+    await page.keyboard.press(apple ? "Meta+a" : "Control+a");
+    await page.keyboard.type("Bob");
+    assert.equal(await text.inputValue(), "Bob");
+    // Dispatch both the composition and the follow-up DOM notification.
+    const compose = (preview, commit) => text.evaluate((el, [preview, commit]) => {
+        for (const [type, data] of [["start", ""], ["update", preview], ["end", commit]])
+            el.dispatchEvent(new CompositionEvent("composition" + type, { data }));
+        if (commit) el.dispatchEvent(new InputEvent("beforeinput", {
+            data: commit, inputType: "insertText", cancelable: true,
+        }));
+    }, [preview, commit]);
+    if (engine === "chromium") {
+        const session = await page.context().newCDPSession(page);
+        await session.send("Input.imeSetComposition", { text: "shi", selectionStart: 3, selectionEnd: 3 });
+        await session.send("Input.insertText", { text: "是" });
+    } else await compose("shi", "是");
+    await compose("ni", "");
+    assert.equal(await text.inputValue(), "Bob是");
+    // Use the event's DataTransfer, independent of the OS clipboard and site permissions.
+    const clip = (kind, value) => text.evaluate((el, [kind, value]) => {
+        const transfer = new DataTransfer();
+        if (value) transfer.setData("text/plain", value);
+        const event = new Event(kind, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "clipboardData", { value: transfer });
+        el.dispatchEvent(event);
+        if (!event.defaultPrevented) throw Error("unhandled " + kind);
+        return transfer.getData("text/plain");
+    }, [kind, value]);
+    const extra = "😄e\u0301אב";
+    await clip("paste", extra);
+    assert.equal(await text.inputValue(), "Bob是" + extra);
+    const select = (start, end) => text.evaluate((el, [start, end]) => {
+        el.setSelectionRange(start, end, "backward");
+        el.dispatchEvent(new Event("select"));
+    }, [start, end]);
+    await select(4, 6);
+    assert.equal(await clip("copy"), "😄");
+    await select(6, 8);
+    assert.equal(await clip("copy"), "e\u0301");
+    await select(8, 10);
+    assert.equal(await clip("cut"), "אב");
+    assert.equal(await text.inputValue(), "Bob是😄e\u0301");
+    await pointer(page, "Receive updates");
+    await page.waitForFunction(() => document.querySelector('[role=checkbox]').getAttribute("aria-checked") === "false");
+    assert.equal(await text.count(), 0);
+    await pointer(page, "Save");
+    await page.waitForFunction(() => Array.from(document.querySelectorAll("[role=paragraph]"))
+        .some(el => el.textContent === "Saved Bob是😄e\u0301"));
+    await pointer(page, "Display name");
+    await page.waitForFunction(() => document.activeElement.tagName === "TEXTAREA");
+    // A menu paste has no synchronous ClipboardEvent. Exercise rejection and
+    // close while the asynchronous operation is still pending.
+    await page.evaluate(() => {
+        window.clipboardErrors = [];
+        canvas.addEventListener("scoopclipboarderror", e => clipboardErrors.push(e.detail));
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+            readText() { return Promise.reject(Error("denied")); },
+        } });
+    });
+    const menuPaste = async () => {
+        await page.mouse.click(box.x + 30, y, { button: "right" });
+        await page.getByRole("menuitem", { name: "Paste", exact: true }).click();
+    };
+    await menuPaste();
+    await page.waitForFunction(() => clipboardErrors.length > 0);
+    assert.deepEqual(await page.evaluate(() => clipboardErrors), ["read"]);
+    await page.evaluate(() => {
+        navigator.clipboard.readText = () => new Promise(resolve => { window.latePaste = resolve; });
+    });
+    await menuPaste();
+    await close(page);
+    await page.evaluate(() => latePaste("late"));
+    await quiet(page);
+    assert.deepEqual(await page.evaluate(() => clipboardErrors), ["read"]);
+}
+
+const tests = { lifecycle, counter, state, editor };
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+let browser;
+try {
+    browser = await ({ chromium, firefox, webkit })[engine].launch(
+        engine === "chromium" && process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+    console.log(engine, browser.version());
+    for (const name of selected.length ? selected : Object.keys(tests)) {
+        for (const ratio of name === "counter" ? [1, 2] : [2]) {
+            const page = await browser.newPage({ viewport: { width: 1000, height: 850 }, deviceScaleFactor: ratio });
+            const errors = [];
+            page.on("pageerror", error => { console.error(error); errors.push(error.message); });
+            page.on("console", m => { if (m.type() !== "warning") console.log(m.text()); });
+            await open(page, "http://127.0.0.1:" + server.address().port + "/");
+            console.log(name, "DPR", ratio);
+            await tests[name](page);
+            assert.deepEqual(errors, []);
+            await page.close();
+        }
+    }
+} finally {
+    await browser?.close();
+    server.close();
+}

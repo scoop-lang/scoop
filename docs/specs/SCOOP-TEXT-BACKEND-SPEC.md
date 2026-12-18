@@ -1,5 +1,7 @@
 # Scoop 共享 Unicode 基础库规范
 
+wasm32 GC 只选入字符边界和大小写折叠直接依赖的 Unicode 实现及数据。
+
 普通 Cone `scoop.text.backend` 依赖 core 和 std，为 charset 和 IDNA 提供共用的 Unicode 算法及固定数据。必要的跨 Cone 入口标注 `@DocHidden public`，位于 `scoop.text.backend` package；它们不进入默认导入。迁移范围与实施顺序见[设计](../text-backend/DESIGN.md)。
 
 ## 1. 数据和实现

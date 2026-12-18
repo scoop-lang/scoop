@@ -12,8 +12,6 @@ files = [{ copy = { from = "${fixture}/program", to = "${work}/program" } }]
 name = "collect"
 argv = ["${python}", "${fixture}/feedback.py", "collect", "${work}/program/Cone.toml"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "train"
@@ -36,8 +34,6 @@ stderr = ""
 name = "use"
 argv = ["${python}", "${fixture}/feedback.py", "use", "${work}/program/Cone.toml", "${work}/counts.toml", "${work}/train/${train.result.root.identity}/mir.txt"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "optimized"
@@ -52,8 +48,6 @@ diagnostics = []
 name = "check-fast"
 argv = ["${python}", "${fixture}/feedback.py", "check-fast", "${work}/program/Cone.toml", "${work}/optimized/${optimized.result.root.identity}/mir.txt"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "hit"
@@ -75,8 +69,6 @@ stderr = ""
 name = "missing"
 argv = ["${python}", "${fixture}/feedback.py", "missing", "${work}/program/Cone.toml"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "unmatched"
@@ -91,8 +83,6 @@ diagnostics = []
 name = "check-missing"
 argv = ["${python}", "${fixture}/feedback.py", "check-missing", "${work}/program/Cone.toml", "${work}/unmatched/${unmatched.result.root.identity}/mir.txt"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "ordinary"

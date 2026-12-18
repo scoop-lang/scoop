@@ -315,33 +315,6 @@ impl ImportedCoreFfiProtocol {
     pub fn fun_ptr_as_gc_leaf(&self) -> &ImportedCoreProtocolCallable {
         &self.fun_ptr_as_gc_leaf
     }
-}
-
-impl ImportedCoreNativeProtocol {
-    pub fn pinned_ptr(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
-        self.pinned_ptr
-    }
-
-    pub fn gc_handle(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
-        self.gc_handle
-    }
-
-    pub fn gc_pin_raw(&self) -> &ImportedCoreProtocolCallable {
-        &self.gc_pin_raw
-    }
-
-    pub fn gc_unpin_raw(&self) -> &ImportedCoreProtocolCallable {
-        &self.gc_unpin_raw
-    }
-
-    pub fn gc_get_handle_raw(&self) -> &ImportedCoreProtocolCallable {
-        &self.gc_get_handle_raw
-    }
-
-    pub fn gc_release_handle_raw(&self) -> &ImportedCoreProtocolCallable {
-        &self.gc_release_handle_raw
-    }
-
     pub fn callback(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
         self.callback
     }
@@ -400,6 +373,32 @@ impl ImportedCoreNativeProtocol {
 
     pub fn failure(&self) -> &ImportedCoreProtocolCallable {
         &self.failure
+    }
+}
+
+impl ImportedCoreNativeProtocol {
+    pub fn pinned_ptr(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
+        self.pinned_ptr
+    }
+
+    pub fn gc_handle(&self) -> ImportedHirNominal<PersistentGenericTypeId> {
+        self.gc_handle
+    }
+
+    pub fn gc_pin_raw(&self) -> &ImportedCoreProtocolCallable {
+        &self.gc_pin_raw
+    }
+
+    pub fn gc_unpin_raw(&self) -> &ImportedCoreProtocolCallable {
+        &self.gc_unpin_raw
+    }
+
+    pub fn gc_get_handle_raw(&self) -> &ImportedCoreProtocolCallable {
+        &self.gc_get_handle_raw
+    }
+
+    pub fn gc_release_handle_raw(&self) -> &ImportedCoreProtocolCallable {
+        &self.gc_release_handle_raw
     }
 }
 

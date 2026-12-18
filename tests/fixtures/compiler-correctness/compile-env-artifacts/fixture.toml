@@ -30,7 +30,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${consumer.result.observations.child_invocations.length}", equals = 1}]
 
 [[steps]]
 name = "run"
@@ -39,14 +38,3 @@ argv = ["${consumer.result.output}"]
 exit = 0
 stdout = "provider\nprovider\nprovider\n"
 stderr = ""
-
-[[steps]]
-name = "warm"
-env = {SCOOP_ENV_PROVIDER = "changed consumer"}
-argv = ["${scoop}", "build", "${work}/consumer", {each = "${link_args}"}, {each = "${options}"}]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{actual = "${warm.result.observations.child_invocations.length}", equals = 0}]

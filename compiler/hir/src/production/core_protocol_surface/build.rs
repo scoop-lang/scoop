@@ -180,6 +180,11 @@ impl CoreCompilerProtocolSurfaceV1 {
         };
 
         let ffi = protocols.ffi;
+        let callback = protocols.callbacks;
+        let callback_mode = callback.modes;
+        let callback_state = callback.states;
+        let failure_type =
+            export.enum_applications[callback.failure_result.application()].canonical_type;
         let ffi_protocol = CoreFfiProtocolV1 {
             ptr: generic(struct_nominal(export, ffi.ptr)?)?,
             fun_ptr: generic(struct_nominal(export, ffi.fun_ptr)?)?,
@@ -201,18 +206,27 @@ impl CoreCompilerProtocolSurfaceV1 {
                 ffi.gc_leaf_fun_ptr_as_fun_ptr,
             )?,
             fun_ptr_as_gc_leaf: callable(export, protocols, ffi.fun_ptr_as_gc_leaf)?,
+            callback: generic(struct_nominal(export, callback.callback)?)?,
+            mode: concrete(enum_nominal(export, callback_mode.enumeration())?)?,
+            reusable: applied_variant(export, callback_mode.reusable()),
+            one_shot: applied_variant(export, callback_mode.one_shot()),
+            state: concrete(enum_nominal(export, callback_state.enumeration())?)?,
+            registered: applied_variant(export, callback_state.registered()),
+            active: applied_variant(export, callback_state.active()),
+            completed: applied_variant(export, callback_state.completed()),
+            failed: applied_variant(export, callback_state.failed()),
+            failure_result: exact_type(export, failure_type)?,
+            register: callable(export, protocols, callback.register)?,
+            retain: callable(export, protocols, callback.retain)?,
+            release: callable(export, protocols, callback.release)?,
+            query_state: callable(export, protocols, callback.query_state)?,
+            failure: callable(export, protocols, callback.failure)?,
         };
 
         let native_protocol = protocols
             .native
             .map(
                 |native| -> Result<_, CoreCompilerProtocolSurfaceBuildError> {
-                    let callback = native.callbacks;
-                    let callback_mode = callback.modes;
-                    let callback_state = callback.states;
-                    let failure_type = export.enum_applications
-                        [callback.failure_result.application()]
-                    .canonical_type;
                     Ok(CoreNativeProtocolV1 {
                         pinned_ptr: generic(struct_nominal(export, native.pinned_ptr)?)?,
                         gc_handle: generic(struct_nominal(export, native.gc_handle)?)?,
@@ -224,21 +238,6 @@ impl CoreCompilerProtocolSurfaceV1 {
                             protocols,
                             native.gc_release_handle_raw,
                         )?,
-                        callback: generic(struct_nominal(export, callback.callback)?)?,
-                        mode: concrete(enum_nominal(export, callback_mode.enumeration())?)?,
-                        reusable: applied_variant(export, callback_mode.reusable()),
-                        one_shot: applied_variant(export, callback_mode.one_shot()),
-                        state: concrete(enum_nominal(export, callback_state.enumeration())?)?,
-                        registered: applied_variant(export, callback_state.registered()),
-                        active: applied_variant(export, callback_state.active()),
-                        completed: applied_variant(export, callback_state.completed()),
-                        failed: applied_variant(export, callback_state.failed()),
-                        failure_result: exact_type(export, failure_type)?,
-                        register: callable(export, protocols, callback.register)?,
-                        retain: callable(export, protocols, callback.retain)?,
-                        release: callable(export, protocols, callback.release)?,
-                        query_state: callable(export, protocols, callback.query_state)?,
-                        failure: callable(export, protocols, callback.failure)?,
                     })
                 },
             )

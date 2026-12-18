@@ -63,15 +63,15 @@ pub struct CAbiValueInput {
 }
 
 #[derive(Clone, Debug)]
-pub enum LogicalCAbiResult {
+pub enum LogicalCAbiResult<V = CAbiValueInput> {
     Void,
-    Value(CAbiValueInput),
+    Value(V),
 }
 
 #[derive(Clone, Debug)]
-pub struct CAbiRequest {
-    pub arguments: Vec<CAbiValueInput>,
-    pub result: LogicalCAbiResult,
+pub struct CAbiRequest<V = CAbiValueInput> {
+    pub arguments: Vec<V>,
+    pub result: LogicalCAbiResult<V>,
 }
 
 pub type CAbiRequestId = Idx<CAbiRequest>;

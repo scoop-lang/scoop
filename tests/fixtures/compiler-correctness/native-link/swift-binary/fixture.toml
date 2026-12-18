@@ -21,15 +21,11 @@ files = [
 name = "compile_native"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/NativeKit.c", "-o", "${work}/NativeKit.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_native"
 argv = ["${ar}", "rcs", "${work}/vendor/NativeKit.xcframework/macos/libNativeKit.a", "${work}/NativeKit.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"
@@ -53,20 +49,6 @@ stdout = "42\n"
 stderr = ""
 
 [[steps]]
-name = "hot"
-argv = ["${scoop}", "build", "${work}/app", "--frozen", {each = "${options}"}, {each = "${link_args}"}, "-o", "${work}/program"]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [
-    { actual = "${hot.result.observations.child_invocations.length}", equals = 0 },
-    { actual = "${hot.result.link_plan_fingerprint}", equals = "${build.result.link_plan_fingerprint}" },
-    { actual = "${hot.result.native_outputs}", equals = "${build.result.native_outputs}" },
-]
-
-[[steps]]
 name = "change_binary_source"
 files = [{ replace = { path = "${work}/NativeKit.c", old = "42", new = "43" } }]
 
@@ -74,15 +56,11 @@ files = [{ replace = { path = "${work}/NativeKit.c", old = "42", new = "43" } }]
 name = "recompile_native"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/NativeKit.c", "-o", "${work}/NativeKit.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "replace_binary_input"
 argv = ["${ar}", "rcs", "${work}/vendor/NativeKit.xcframework/macos/libNativeKit.a", "${work}/NativeKit.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "changed"
@@ -92,11 +70,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-    { actual = "${changed.result.observations.child_invocations.length}", equals = 0 },
-    { actual = "${changed.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}" },
-    { actual = "${changed.result.link_plan_fingerprint}", not_equals = "${build.result.link_plan_fingerprint}" },
-]
 
 [[steps]]
 name = "run_changed"

@@ -219,6 +219,13 @@ pub(super) fn install_with_intrinsics_at(
     let handle = builder.generic_nominal(SourceNominalKind::Struct);
     let ffi_callables: [CoreProtocolCallableV1; 17] =
         std::array::from_fn(|_| builder.function(scoop_identity::Effect::Ordinary).0);
+    let callback = builder.generic_nominal(SourceNominalKind::Struct);
+    let mode = builder.concrete_enum_with_variants(2);
+    let state = builder.concrete_enum_with_variants(4);
+    let option_id = builder.existing.option.id();
+    let failure_exact = builder.exact_application(option_id, exception_classes[0]);
+    let callback_callables: [CoreProtocolCallableV1; 5] =
+        std::array::from_fn(|_| builder.function(scoop_identity::Effect::Ordinary).0);
     let mut ffi_protocol = CoreFfiProtocolV1 {
         ptr,
         fun_ptr,
@@ -236,22 +243,6 @@ pub(super) fn install_with_intrinsics_at(
         align_of: ffi_callables[10].clone(),
         gc_leaf_fun_ptr_as_fun_ptr: ffi_callables[15].clone(),
         fun_ptr_as_gc_leaf: ffi_callables[16].clone(),
-    };
-
-    let callback = builder.generic_nominal(SourceNominalKind::Struct);
-    let mode = builder.concrete_enum_with_variants(2);
-    let state = builder.concrete_enum_with_variants(4);
-    let option_id = builder.existing.option.id();
-    let failure_exact = builder.exact_application(option_id, exception_classes[0]);
-    let callback_callables: [CoreProtocolCallableV1; 5] =
-        std::array::from_fn(|_| builder.function(scoop_identity::Effect::Ordinary).0);
-    let mut native_protocol = CoreNativeProtocolV1 {
-        pinned_ptr: pinned,
-        gc_handle: handle,
-        gc_pin_raw: ffi_callables[11].clone(),
-        gc_unpin_raw: ffi_callables[12].clone(),
-        gc_get_handle_raw: ffi_callables[13].clone(),
-        gc_release_handle_raw: ffi_callables[14].clone(),
         callback,
         mode: mode.owner,
         reusable: mode.variants[0],
@@ -267,6 +258,15 @@ pub(super) fn install_with_intrinsics_at(
         release: callback_callables[2].clone(),
         query_state: callback_callables[3].clone(),
         failure: callback_callables[4].clone(),
+    };
+
+    let mut native_protocol = CoreNativeProtocolV1 {
+        pinned_ptr: pinned,
+        gc_handle: handle,
+        gc_pin_raw: ffi_callables[11].clone(),
+        gc_unpin_raw: ffi_callables[12].clone(),
+        gc_get_handle_raw: ffi_callables[13].clone(),
+        gc_release_handle_raw: ffi_callables[14].clone(),
     };
 
     let source_location = builder.concrete_nominal(SourceNominalKind::Struct);
@@ -420,23 +420,23 @@ pub(super) fn install_with_intrinsics_at(
     }
     for (callable, kind) in [
         (
-            &mut native_protocol.register,
+            &mut ffi_protocol.register,
             IntrinsicFunctionKind::ForeignCallbackRegister,
         ),
         (
-            &mut native_protocol.retain,
+            &mut ffi_protocol.retain,
             IntrinsicFunctionKind::ForeignCallbackRetain,
         ),
         (
-            &mut native_protocol.release,
+            &mut ffi_protocol.release,
             IntrinsicFunctionKind::ForeignCallbackRelease,
         ),
         (
-            &mut native_protocol.query_state,
+            &mut ffi_protocol.query_state,
             IntrinsicFunctionKind::ForeignCallbackState,
         ),
         (
-            &mut native_protocol.failure,
+            &mut ffi_protocol.failure,
             IntrinsicFunctionKind::ForeignCallbackFailure,
         ),
     ] {

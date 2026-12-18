@@ -51,6 +51,53 @@ const code = runScoop(app, {
 
 这里的控制台示例按片段显示文本。要精确保留标准流，请同步消费或复制每次回调收到的字节。`argv[0]` 是模块显示名，`code` 为本次运行的有符号 32 位返回值。每次 `runScoop` 都创建新实例。普通应用通过 [Scoop 宿主接口](../../docs/wasm/DESIGN.md#62-模块和宿主之间的最小接口)取得参数和输出。
 
+<a name="wasm-web"></a>
+### 混合应用
+
+在 PATH 中提供配套的 Emscripten，或用 `--cc`、`--cxx` 指定 emcc 与 em++。选中的源码含 C 或 C++ 时，冷构建会调用相应编译器。只有程序实际调用 C 时才需要再用 SDK 链接。此时默认输出 `<name>.web/`。显式 `-o` 指定整个目录，JSON 的 `entry` 指向装载入口。用可重复的 `--web-resource FILE` 添加字体等资源。同名输入会冲突。只换资源时可复用链接结果。请保留整个目录，包括 `resources.json` 和列表中的文件。使用 HTTP 为 `.mjs` 提供 JavaScript MIME，为 `.wasm` 提供 `application/wasm`。运行已有应用无需 SDK。
+
+```js
+import run from "./demo.web/app.mjs"
+
+const decoder = new TextDecoder()
+const code = await run({
+    argv: ["demo", "3"],
+    write(fd, bytes) {
+        const message = decoder.decode(bytes, { stream: true })
+        if (message) (fd === 1 ? console.log : console.error)(message)
+    },
+})
+```
+
+### 挂载浏览器窗口
+
+浏览器中的 `scoop.ui` 应用使用同一个入口。页面提供一张画布并设置 CSS 宽高，Scoop 通过 `runUiApplication` 挂载。下例与[编辑器](https://github.com/scoop-lang/scoop-ui/tree/codex/wasmgc-web/examples/wasm-editor)使用相同的目录结构。
+
+```html
+<canvas id="profile" style="display:block;width:100%;height:320px"></canvas>
+<script type="module">
+  import run from "./editor.web/app.mjs"
+  const app = await run({
+    canvas: document.querySelector("#profile"),
+    write(fd, bytes) {
+      const text = new TextDecoder().decode(bytes)
+      if (fd === 1) console.log(text)
+      else console.error(text)
+    },
+  })
+  if (typeof app === "number") throw Error("Application exited with code " + app)
+  window.addEventListener("pagehide", event => {
+    if (!event.persisted) app.close()
+  })
+  await app.done
+</script>
+```
+
+- 每个实例关联一张画布。和上面的一次性程序一样，初始化失败会产生异常或立即返回退出码。挂载成功时 `run` 返回持有 `close()` 和 `done` 的对象。单页应用在移除画布前也应主动调用 `close()`，可重复调用。`done` 在正常关闭时解析为 0，显式退出时返回给定退出码，未处理的回调异常、宿主错误和引擎 trap 会使它拒绝。
+- 页面负责布局，避免用位图属性反推 CSS 大小。窗口维护 DPR 和位图尺寸。Skia 以 CPU 光栅化，Surface 在有绘制请求时把 RGBA 帧交给 Canvas 2D。Web 输入法和辅助功能需要在画布旁挂载 DOM 元素，不能只传离屏画布。
+- 使用 `--web-resource` 随应用部署字体。默认字体集合在首次绘制前注册扩展名为 `.ttf`、`.ttc`、`.otf`、`.otc` 的资源。字体名按文件基名匹配。同一站点可在不同子目录部署多个应用。部署时保留字体、Skia 和所用第三方库的许可。
+- 浏览器可能拦截快捷键或拒绝剪贴板权限。复制、剪切和粘贴优先使用本次浏览器事件的数据。菜单异步请求失败时，画布通过 `scoopclipboarderror` 事件的 `detail` 报告 `read` 或 `write`。
+
 ## 工具与项目
 
 使用 `scoop-install` 切换版本时，默认和显式 `--cache-dir` 都按明确工具链发行身份选择独立目录；无需清理其他版本的缓存。目录内继续跟踪实际源码、有效清单配置和依赖产物，不监控工具文件或 SDK 状态。

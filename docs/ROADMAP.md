@@ -17,10 +17,11 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 - HTTP/1、HTTP/2 的解析、帧、HPACK、流控和消息状态已迁入普通 Scoop，帧与窗口使用值类型，增量输入及输出复用 unmanaged byte buffer。旧 C 协议后端和生产依赖已退出；独立对端、完整协议／连接／客户端／服务端测试及性能对照见[迁移设计](http-backend/DESIGN.md)与[性能报告](http-backend/REPORT.md)。
 - JSON／CLI 的精确浮点解析复用 std 的普通 Scoop 正文，缓存十进制幂的整数上下界覆盖常见输入，边界与长输入使用精确整数舍入。URL 的 URI／IRI 结构、IP 地址与相对引用解析也已迁入 Scoop；gdtoa、平台 numeric locale、浮点返回适配和 uriparser 生产依赖退役，Ryu 字符串化保留。协程跨挂起取址使用可回收的稳定帧。runtime ABI contract 为 38，metadata ABI 保持 12。[数值解析](specs/SCOOP-STDLIB-SPEC.md#42-数值与布尔解析) · [URL 规范](specs/SCOOP-URL-SPEC.md)
 
-- `wasm32-unknown-wasmgc` 支持源码检查、预编译 `scoop.core` 与 `scoop.test`、跨 Cone 编译与重链、Node.js 运行和测试。对象由引擎回收，裸数据地址与函数表索引各占 32 位。原生与 Wasm 复用 MIR 到 LIR 的函数遍历、值与签名规划输入、动态调用绑定与求值、控制流整理和定义选择。模块及平台限制见[目标设计](wasm/DESIGN.md)、[LIR 与模块重构](wasm/LIR-REFACTOR.md)、[分阶段实施计划](wasm/IMPLEMENTATION-PLAN.md)和[验证记录](wasm/VALIDATION.md)。
+- `wasm32-unknown-wasmgc` 支持源码检查、预编译 `scoop.core` 与 `scoop.test`、跨 Cone 编译与重链、Node.js 运行和测试。对象由引擎回收，裸数据地址与函数表索引各占 32 位。原生与 Wasm 复用 MIR 到 LIR 的函数遍历、值与签名规划输入、动态调用绑定与求值、控制流整理和定义选择。支持借助 Emscripten 构建 C/C++ Cone，共用线性内存、函数表和托管回调。`scoop.math`、`scoop.regex` 及浏览器上的 `scoop.ui` 已从本地 registry 按版本验证。见[互操作和 Web UI 验收](wasm/web/VALIDATION.md)。模块及平台限制见[目标设计](wasm/DESIGN.md)、[LIR 与模块重构](wasm/LIR-REFACTOR.md)、[分阶段实施计划](wasm/IMPLEMENTATION-PLAN.md)和[验证记录](wasm/VALIDATION.md)。
 
 ## 后续工作
 
+- wasm32 GC 已用 `scoop.math` 在本地 registry 验证 C 标量调用和增量构建，见[验收记录](wasm/web/VALIDATION.md)。继续用 `scoop.regex` 接入共用线性内存、记录 ABI 与随包 PCRE2。接着以 C++ 和静态函数指针支持 Skia 离屏绘制，再接入托管回调，在浏览器运行 `scoop.ui` 和文本编辑。[调研记录](wasm/web/INVESTIGATION.md) · [设计](wasm/web/DESIGN.md) · [分阶段计划](wasm/web/IMPLEMENTATION-PLAN.md)
 - 普通 wasm32 暂缓。wasm64 和 32 位原生目标用于检查位宽、调用与存储的复用边界，尚未登记为编译目标。
 - 编译器性能优先处理真实工程中耗时或内存占用最大的阶段。冷编译、缓存命中和最终链接分别测量。[编译性能记录与后续优先级](compiler-performance/PROGRESS.md)
 - PGO 已保留循环分块、按内联副本评分、使用实测分支与接收者分布，并减少训练原子更新。后续先接入全程序热度、验证热库重编，再做多场景配权、多路分支与值分布、低扰动采集。[原型实测](profiling/VALIDATION.md#2026-12-08-反馈构建的循环分块与调用上下文) · [五项改进的顺序与验收](profiling/DESIGN.md#116-五项缺口的实施顺序与验收)

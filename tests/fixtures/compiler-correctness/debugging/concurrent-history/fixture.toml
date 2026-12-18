@@ -18,5 +18,3 @@ diagnostics = []
 name = "observe"
 argv = ["${python}", "${fixture}/verify.py", "${build.result.output}"]
 exit = 0
-stdout = ""
-stderr = ""

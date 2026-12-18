@@ -2,6 +2,8 @@
 
 本文记录[共享 LIR 与 wasm32 GC 目标设计](DESIGN.md)的实现分工和复审要求。重构前的对照以主线 `eb7e7685c` 为基线。实施顺序见[分阶段实施计划](IMPLEMENTATION-PLAN.md)，实测结果见[验证记录](VALIDATION.md)。
 
+后续的 [C FFI 设计](web/DESIGN.md#abi)沿用这里的值、存储、调用规划和定义选择。B1 提取两类目标共同的 C 签名请求和链接需求。B3 在[生产 SLIB 时确定函数指针 ABI](web/DESIGN.md#pointer-abi)。B5 在 [MIR 回调适配器](web/DESIGN.md#callbacks)分开调用语义与存储，使 Wasm 的异常始终保留为引擎引用。以下仍记录首版实现。
+
 首先看三个入口。共享的[函数遍历](../../compiler/lir-lower/src/function/operations.rs)决定求值和控制流顺序，[原生投影](../../compiler/lir-lower/src/function/native.rs)与 [Wasm 投影](../../compiler/lir-lower/src/function/wasm.rs)提供不同的内存和调用操作。输出都是 [Module](../../compiler/lir/src/module.rs) 与 [Function](../../compiler/lir/src/function.rs)，以类型参数绑定完整的目标载荷。Wasm 的目标类型、值分量、操作和调用计划见 [lir::wasm](../../compiler/lir/src/wasm.rs)。
 
 ## 1. 边界与取舍

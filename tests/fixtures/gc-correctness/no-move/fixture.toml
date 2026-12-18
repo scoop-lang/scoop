@@ -14,15 +14,11 @@ variants = [
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", "${runtime}/include", "-c", "${fixture}/native.c", "-o", "${work}/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libno_move.a", "${work}/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "run"

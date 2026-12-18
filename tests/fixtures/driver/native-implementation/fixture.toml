@@ -1,0 +1,52 @@
+schema = 1
+name = "native-implementation"
+inputs = ["app", "provider"]
+tools = ["scoop", "scoopc"]
+when = { os = ["linux", "darwin"] }
+tags = ["driver", "link"]
+
+[vars]
+options = ["--target", "${target}", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--target-dir", "${work}/target", "--message-format", "json"]
+
+[[steps]]
+name = "prepare"
+files = [
+    {copy = {from = "${fixture}/app", to = "${work}/app"}},
+    {copy = {from = "${fixture}/provider", to = "${work}/provider"}},
+]
+
+[[steps]]
+name = "original"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}, {each = "${native_sysroot_args}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${original.result.output}", exists = true}]
+
+[[steps]]
+name = "change_header"
+files = [{replace = {path = "${work}/provider/private.h", old = "OFFSET 1", new = "OFFSET 2"}}]
+
+[[steps]]
+name = "header"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}, {each = "${native_sysroot_args}"}]
+exit = 0
+stdout = "42\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "change_c"
+files = [{replace = {path = "${work}/provider/used.c", old = "+ OFFSET", new = "+ 1 + OFFSET"}}]
+
+[[steps]]
+name = "body"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}, {each = "${native_sysroot_args}"}]
+exit = 0
+stdout = "43\n"
+stderr = ""
+json = "stderr"
+diagnostics = []

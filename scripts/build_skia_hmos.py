@@ -7,10 +7,6 @@ from pathlib import Path
 from build_support import cpu_flag, gn_cpu
 from target_catalog import native_configuration
 
-FREETYPE = "264b5fbf5b912b39f98d038bf75d39be0a73f21b"
-PACKAGES = ((f"freetype-{FREETYPE}", f"freetype-{FREETYPE}", "third_party/externals/freetype"),)
-HEADERS = ("third_party/externals/icu/source/common/unicode",)
-
 
 def configuration(args, release):
     target = native_configuration(args.target)

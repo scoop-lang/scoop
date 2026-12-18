@@ -3,6 +3,7 @@ use crate::ImportedCoreProtocolCallable;
 
 #[derive(Debug, Clone)]
 pub struct Module {
+    pub platform: scoop_identity::SourcePlatform,
     /// Producer Cone preserved from Export HIR. Generated definitions must
     /// use this identity rather than a request-local source or arena id.
     pub cone: scoop_identity::ConeIdentity,
@@ -136,7 +137,7 @@ pub struct DefinedConcreteCoreProtocols {
     pub program_arguments: FunctionId,
     pub option: Vec<OptionCore>,
     pub exceptions: CompilerExceptionCore,
-    pub foreign_callbacks: Option<ForeignCallbackCore>,
+    pub foreign_callbacks: ForeignCallbackCore,
     /// Nominal owners of the fixed compiler-represented types. Generic
     /// intrinsic families are represented by each concrete class instance,
     /// so no parameterized template can leak into this local graph.

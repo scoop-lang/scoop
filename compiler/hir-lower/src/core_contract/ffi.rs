@@ -132,7 +132,6 @@ impl Lowerer {
     }
 
     pub(crate) fn validate_native_core(&mut self, files: &[ast::Span]) -> Option<hir::NativeCore> {
-        let callbacks = self.validate_foreign_callback_core(files);
         let pinned_ptr = self.ffi_pinned_ptr;
         let gc_handle = self.ffi_gc_handle;
         if let Some(id) = pinned_ptr {
@@ -166,7 +165,6 @@ impl Lowerer {
             gc_unpin_raw: gc_unpin_raw?,
             gc_get_handle_raw: gc_get_handle_raw?,
             gc_release_handle_raw: gc_release_handle_raw?,
-            callbacks: callbacks?,
         })
     }
 }

@@ -45,8 +45,8 @@ impl Lowerer {
             if self.source_target.platform == scoop_identity::SourcePlatform::Native {
                 self.ffi_pinned_ptr = self.require_core_struct("PinnedPtr", files);
                 self.ffi_gc_handle = self.require_core_struct("GcHandle", files);
-                self.ffi_foreign_callback = self.require_core_struct("ForeignCallback", files);
             }
+            self.ffi_foreign_callback = self.require_core_struct("ForeignCallback", files);
             self.validate_option_enum(files);
         }
         self.deferred_type_bounds = Some(Vec::new());
@@ -294,7 +294,9 @@ impl Lowerer {
         } else {
             None
         };
-        self.foreign_callback_core = native_core.map(|n| n.callbacks);
+        self.foreign_callback_core = defines_core
+            .then(|| self.validate_foreign_callback_core(files))
+            .flatten();
         PhaseFailure::check(check)?;
         self.resolve_globals(pending_globals, pending_objects, pending_enums);
         PhaseFailure::check(check)?;

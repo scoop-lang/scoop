@@ -172,7 +172,25 @@ pub struct Execution {
     pub frame_size: u32,
 }
 
+/// Definition-owned C entry, separate from the internal multi-value body.
+pub enum CEntryKind {
+    Static,
+    Callback {
+        context_index: u32,
+        result: LinearLayout,
+    },
+}
+
+pub struct CEntry {
+    pub kind: CEntryKind,
+    pub body: PersistentCallableBodyId,
+    pub plan: std::sync::Arc<CCallPlan>,
+}
+
 pub struct ModuleInfo {
+    pub c_entries: std::collections::BTreeMap<PersistentCallableBodyId, CEntry>,
+    pub native_externals: crate::NativeExternalMetadata,
+    pub c_signatures: std::collections::BTreeMap<CRef, std::sync::Arc<CCallPlan>>,
     pub relations: TypeRelations,
     pub globals: std::collections::BTreeMap<StaticRef, (StaticLayout, StaticImage)>,
     pub constants: std::collections::BTreeMap<ConstantRef, Constant>,
@@ -204,6 +222,27 @@ pub struct ColumnStart(pub u32);
 
 #[derive(Debug)]
 pub enum Operation {
+    RegisterCallback {
+        out: TempId,
+        target: PersistentCallableBodyId,
+        closure: Value,
+        snapshot: Value,
+        one_shot: bool,
+    },
+    RetainCallback {
+        callback: Value,
+    },
+    ReleaseCallback {
+        callback: Value,
+    },
+    CallbackState {
+        out: TempId,
+        callback: Value,
+    },
+    CallbackFailure {
+        out: TempId,
+        callback: Value,
+    },
     BeginBorrow {
         owner: HeapTypeId,
         object: Value,
@@ -215,6 +254,11 @@ pub enum Operation {
         state: Value,
     },
     AllocationOverflow,
+    C {
+        out: TempId,
+        symbol: CRef,
+        arguments: Vec<Value>,
+    },
     Host {
         out: TempId,
         import: HostImport,
@@ -388,7 +432,7 @@ pub enum Operation {
         out: TempId,
         receiver: Value,
         arguments: Vec<Value>,
-        signature: std::sync::Arc<CallAbi>,
+        signature: std::sync::Arc<CCallPlan>,
     },
     Dispatch {
         out: TempId,
@@ -412,14 +456,62 @@ pub struct PlanningInput {
     pub requests: Arena<CallRequest>,
 }
 
-pub struct CallRequest {
-    pub name: String,
-    pub parameters: Vec<crate::AbiPlanningValueId<crate::LirType>>,
-    pub result: crate::AbiPlanningValueId<crate::LirType>,
+pub enum CallRequest {
+    Scoop {
+        name: String,
+        parameters: Vec<crate::AbiPlanningValueId<crate::LirType>>,
+        result: crate::AbiPlanningValueId<crate::LirType>,
+    },
+    C {
+        name: String,
+        signature: crate::CAbiRequest<CValueInput>,
+    },
 }
 
 pub type CallRequestId = Idx<CallRequest>;
-pub type CallPlans = la_arena::ArenaMap<CallRequestId, std::sync::Arc<CallAbi>>;
+pub type CallPlans = la_arena::ArenaMap<CallRequestId, CallPlan>;
+
+/// A single-field wrapper may have a different lane type from its field.
+/// Retain the field's value binding to classify it using the target layout.
+pub struct CValueInput {
+    pub value: crate::AbiPlanningValueId<crate::LirType>,
+    pub leaf: Option<crate::AbiPlanningValueId<crate::LirType>>,
+}
+
+#[derive(Debug)]
+pub enum CallPlan {
+    Scoop(std::sync::Arc<CallAbi>),
+    C(std::sync::Arc<CCallPlan>),
+}
+
+impl CallPlan {
+    pub fn abi(&self) -> &CallAbi {
+        match self {
+            Self::Scoop(abi) => abi,
+            Self::C(plan) => &plan.abi,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CCallPlan {
+    pub abi: CallAbi,
+    pub parameters: Vec<CTransfer>,
+    pub result: Option<CTransfer>,
+    pub frame_size: u32,
+}
+
+#[derive(Debug, Clone)]
+pub enum CTransfer {
+    Scalar(Conversion),
+    Boolean,
+    FloatBits,
+    DoubleBits,
+    Indirect {
+        offset: u32,
+        fields: Vec<LinearField>,
+    },
+}
 
 mod members;
 mod wire;
@@ -428,7 +520,7 @@ pub use members::*;
 /// The member encoding is independent of the engine runtime ABI.
 pub fn backend_id() -> scoop_identity::BackendProfileWireId {
     let id =
-        scoop_identity::BackendProfileId::new("wasm-gc", 2).expect("canonical backend profile");
+        scoop_identity::BackendProfileId::new("wasm-gc", 6).expect("canonical backend profile");
     scoop_identity::BackendProfileWireId::new(id)
 }
 

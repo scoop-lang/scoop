@@ -11,12 +11,24 @@ use scoop_wire::Digest256;
 
 use crate::ToolchainError;
 
+/// The C, C++ and final SDK invocations must agree on the exception proposal.
+pub fn emscripten_flags(cxx: bool) -> [&'static str; 2] {
+    [
+        if cxx {
+            "-fwasm-exceptions"
+        } else {
+            "-sSUPPORT_LONGJMP=wasm"
+        },
+        "-sWASM_LEGACY_EXCEPTIONS=0",
+    ]
+}
+
 mod command;
 mod includes;
 pub use includes::strip_native_include_observations;
 mod objects;
 pub use objects::{
-    PreparedNativeObjects, native_configuration_key, prepare_native_objects,
+    PreparedNativeObjects, native_configuration_key, prepare_native_objects, prepare_wasm_objects,
     selected_native_object_sources,
 };
 mod paths;

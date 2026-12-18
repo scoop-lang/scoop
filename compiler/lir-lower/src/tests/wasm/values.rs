@@ -560,7 +560,7 @@ fn empty_product_call_preserves_its_result_type_and_observable_store() {
         .unwrap();
     assert_eq!(*result, T::Aggregate(vec![T::Aggregate(vec![])]));
     let members = codegen::emit(&output).unwrap();
-    let bytes = codegen::assemble(&[members], entry(id)).unwrap();
+    let bytes = codegen::assemble(&[members], entry(id)).unwrap().module;
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     run_engines(
         &bytes,

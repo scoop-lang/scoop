@@ -6,7 +6,14 @@ use super::*;
 use crate::ValidatedCxxToolchain;
 use crate::native_driver::{NativeDriver, NativeDriverKind};
 
-pub struct NativeToolchain {
+pub struct NativeToolchain(Driver);
+
+enum Driver {
+    Machine(Box<MachineDrivers>),
+    Emscripten(scoop_lir::wasm::GcTarget, crate::CToolchainOptions),
+}
+
+struct MachineDrivers {
     c: ValidatedCBridgeToolchainInvocation,
     cxx: Option<ValidatedCxxToolchain>,
     windows_c: Option<NativeDriver>,
@@ -20,14 +27,7 @@ impl NativeToolchain {
         sysroot: &Path,
         scratch: &Path,
     ) -> Result<PreparedNativeInputs, ToolchainError> {
-        prepare::prepare(
-            manifest,
-            self.c.profile().contract().target().id(),
-            self,
-            optimization,
-            sysroot,
-            scratch,
-        )
+        prepare::prepare(manifest, self.id(), self, optimization, sysroot, scratch)
     }
 
     pub fn resolve(
@@ -74,7 +74,7 @@ impl NativeToolchain {
         let paired_cxx = crate::windows_native::is_windows_target(c).then(|| {
             crate::windows_native::paired_driver(c, NativeSourceLanguage::Cxx, selected_c)
         });
-        Ok(Self {
+        Ok(Self(Driver::Machine(Box::new(MachineDrivers {
             c: c.clone(),
             windows_c,
             cxx: cxx
@@ -88,17 +88,34 @@ impl NativeToolchain {
                         format!("{err}; C++ required by {}", manifest.coordinate()),
                     )
                 })?,
-        })
+        }))))
+    }
+
+    pub(super) fn emscripten(
+        profile: scoop_lir::wasm::GcTarget,
+        tools: &crate::CToolchainOptions,
+    ) -> Self {
+        Self(Driver::Emscripten(profile, tools.clone()))
+    }
+
+    pub(super) fn id(&self) -> TargetProfileId {
+        match &self.0 {
+            Driver::Machine(drivers) => drivers.c.target().id(),
+            Driver::Emscripten(profile, _) => profile.id,
+        }
     }
 
     pub(super) fn kind(&self, language: NativeSourceLanguage) -> NativeDriverKind {
+        let Driver::Machine(drivers) = &self.0 else {
+            return NativeDriverKind::Gnu;
+        };
         match language {
             NativeSourceLanguage::ObjectiveC => NativeDriverKind::Gnu,
-            NativeSourceLanguage::C => self
+            NativeSourceLanguage::C => drivers
                 .windows_c
                 .as_ref()
                 .map_or(NativeDriverKind::Gnu, NativeDriver::kind),
-            NativeSourceLanguage::Cxx => self
+            NativeSourceLanguage::Cxx => drivers
                 .cxx
                 .as_ref()
                 .map_or(NativeDriverKind::Gnu, ValidatedCxxToolchain::kind),
@@ -130,8 +147,11 @@ impl NativeToolchain {
         Ok(false)
     }
 
-    pub(super) fn c(&self) -> &ValidatedCBridgeToolchainInvocation {
-        &self.c
+    pub(super) fn machine(&self) -> Option<&ValidatedCBridgeToolchainInvocation> {
+        match &self.0 {
+            Driver::Machine(drivers) => Some(&drivers.c),
+            Driver::Emscripten(..) => None,
+        }
     }
 
     pub(super) fn command(
@@ -139,16 +159,24 @@ impl NativeToolchain {
         language: NativeSourceLanguage,
         preprocessed: bool,
     ) -> Result<Command, ToolchainError> {
+        let drivers = match &self.0 {
+            Driver::Machine(drivers) => drivers,
+            Driver::Emscripten(_, tools) => {
+                return Ok(Command::new(
+                    tools.emscripten_driver(language == NativeSourceLanguage::Cxx),
+                ));
+            }
+        };
         match language {
-            NativeSourceLanguage::C => Ok(self.windows_c.as_ref().map_or_else(
-                || self.c.driver_command(),
-                |driver| driver.command(&self.c, language, preprocessed),
+            NativeSourceLanguage::C => Ok(drivers.windows_c.as_ref().map_or_else(
+                || drivers.c.driver_command(),
+                |driver| driver.command(&drivers.c, language, preprocessed),
             )),
-            NativeSourceLanguage::ObjectiveC => Ok(self.c.driver_command()),
-            NativeSourceLanguage::Cxx => self
+            NativeSourceLanguage::ObjectiveC => Ok(drivers.c.driver_command()),
+            NativeSourceLanguage::Cxx => drivers
                 .cxx
                 .as_ref()
-                .map(|cxx| cxx.command_for_input(&self.c, preprocessed))
+                .map(|cxx| cxx.command_for_input(&drivers.c, preprocessed))
                 .ok_or_else(|| {
                     error(
                         scoop_source::DiagnosticCode::E2017,

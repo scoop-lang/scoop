@@ -1,5 +1,6 @@
 use super::*;
 mod arrays;
+mod callbacks;
 mod constants;
 mod dispatch;
 mod hierarchy;
@@ -14,10 +15,21 @@ use selection::{Selected, select};
 use enc::{Instruction as Op, ValType};
 use std::collections::BTreeMap;
 
+/// The selected external roots and the GC module come from one reachability walk.
+#[derive(Debug)]
+pub struct Assembly {
+    pub module: Vec<u8>,
+    pub fixed_size: u32,
+    /// Some(0) means this program calls C slots but contributes none.
+    pub table_entries: Option<u32>,
+    pub fixed_alignment: u32,
+    pub c_imports: BTreeMap<String, CallAbi<TypeRef>>,
+}
+
 /// Resolve selected definitions in persistent identity order. A relocation
 /// contributes its final LEB width to the newly encoded body and section.
 /// Supply the members in the graph's canonical dependency-first order.
-pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, Error> {
+pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, Error> {
     let startup = startup::Startup::new(objects, entry);
     let layouts = selection::layouts(objects)?;
     let mut tests = hierarchy::TypeTests::new(objects, &layouts)?;
@@ -26,6 +38,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     let Selected {
         pointers,
         scratch,
+        callbacks,
         globals: storages,
         heap,
         functions,
@@ -34,23 +47,39 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
         keys,
         tag,
         host,
+        c,
         constants,
     } = selected;
-    let task_global = index(constants.len() + 1)?;
+    let mixed = !c.is_empty();
+    let share_table = mixed && pointers.is_some();
+    let base = linear::Base {
+        memory: mixed.then_some(0),
+        table: share_table.then_some(1),
+    };
+    let stack = base.global(0)?;
+    let task_global = base.global(index(constants.len() + 1)?)?;
+    let allocator = (base.imported() && scratch).then_some(index(host.len())?);
+    let c_start = host.len() + if allocator.is_some() { 2 } else { 0 };
     let keys = numbered(keys.into_iter())?;
     let order = hierarchy::order(&heap)?;
     let mut functions_by_id = numbered(functions.keys().copied())?;
-    let import_count = index(host.len())?;
+    let import_count = index(c_start + c.len())?;
     for i in functions_by_id.values_mut() {
         *i = i.checked_add(import_count).ok_or(Error::IndexOverflow)?;
     }
     let mut indices = Indices {
+        function_import_count: import_count,
+        c_imports: c
+            .keys()
+            .enumerate()
+            .map(|(n, &id)| Ok((id, index(c_start + n)?)))
+            .collect::<Result<_, Error>>()?,
         imports: numbered(host.into_iter())?,
         columns: Default::default(),
         constants: constants
             .keys()
             .enumerate()
-            .map(|(i, &id)| Ok((id, index(i + 1)?)))
+            .map(|(i, &id)| Ok((id, base.global(index(i + 1)?)?)))
             .collect::<Result<_, Error>>()?,
         nominal: numbered(heap.keys().copied())?,
         heap: numbered(order.iter().copied())?,
@@ -63,11 +92,53 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
         .map(|id| indices.subtype(heap[id]))
         .collect::<Result<Vec<_>, Error>>()?;
     indices.arrays(&heap, &mut group)?;
-    dispatch.types(&indices, &mut group)?;
+    dispatch.types(&indices, &mut group, usize::from(share_table))?;
     let mut next_type = index(group.len())?;
     type_groups::emit(group, &mut types, &mut indices, &mut dispatch);
-    let imports = indices.imports(&mut types, &mut next_type)?;
+    let mut imports = indices.imports(&mut types, &mut next_type)?;
+    if share_table {
+        imports.import(
+            "scoop_memory",
+            "table",
+            enc::EntityType::Table(pointer_table_type(None)),
+        );
+    }
+    for name in [
+        base.memory.map(|_| "base"),
+        base.table.map(|_| "table_base"),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        imports.import(
+            "scoop_memory",
+            name,
+            enc::EntityType::Global(enc::GlobalType {
+                val_type: ValType::I32,
+                mutable: false,
+                shared: false,
+            }),
+        );
+    }
+    if allocator.is_some() {
+        types
+            .ty()
+            .function([ValType::I32, ValType::I32], [ValType::I32]);
+        imports.import(
+            "scoop_memory",
+            "memalign",
+            enc::EntityType::Function(host::reserve(&mut next_type)?),
+        );
+        types.ty().function([ValType::I32], []);
+        imports.import(
+            "scoop_memory",
+            "free",
+            enc::EntityType::Function(host::reserve(&mut next_type)?),
+        );
+    }
     let mut diagnostics = host::Diagnostics::default();
+    diagnostics.base = base;
+    diagnostics.alignment = 16;
     let mut declarations = enc::FunctionSection::new();
     let mut code = enc::CodeSection::new();
     let mut data = enc::DataSection::new();
@@ -107,12 +178,23 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     )?;
 
     let reserve = indices.function_index(index(functions.len())?)?;
-    let pointer_table = dispatch.table_count()?;
+    let release = allocator
+        .unwrap_or(reserve)
+        .checked_add(1)
+        .ok_or(Error::IndexOverflow)?;
+    let callback_start = reserve
+        .checked_add(if allocator.is_some() { 1 } else { 2 })
+        .ok_or(Error::IndexOverflow)?;
+    let pointer_table = if share_table {
+        0
+    } else {
+        dispatch.table_count()?
+    };
     let addresses = pointers
         .map(|set| {
             set.into_iter()
                 .enumerate()
-                .map(|(n, id)| Ok((id, index(n + 1)?)))
+                .map(|(n, id)| Ok((id, index(n + usize::from(!share_table))?)))
                 .collect::<Result<BTreeMap<_, _>, Error>>()
         })
         .transpose()?;
@@ -130,12 +212,22 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
             }
         })
     };
+    let mut c_imports = BTreeMap::new();
+    for (name, abi) in c.into_values() {
+        imports.import(
+            "scoop_c",
+            &name,
+            enc::EntityType::Function(function_type(abi)?),
+        );
+        c_imports.insert(name, abi.clone());
+    }
     for &(definition, member) in functions.values() {
         let abi = &definition.callable.abi;
         declarations.function(function_type(abi)?);
         let mut body = enc::Function::new_with_locals_types(indices.types(&member.locals)?);
         for part in &member.code {
             match part {
+                Fragment::C(symbol) => body.instruction(&Op::Call(indices.c_imports[symbol])),
                 Fragment::Host(import) => body.instruction(&Op::Call(indices.imports[import])),
                 Fragment::PrintTrace { owner, local } => {
                     diagnostics.print(&mut body, &mut data, &indices, &heap, *owner, *local)?
@@ -172,9 +264,10 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
                 | Fragment::Finish(id, _)
                 | Fragment::Cycle(id) => statics.access(&mut body, *id, part)?,
                 Fragment::ReserveLinear => body.instruction(&Op::Call(reserve)),
-                Fragment::ReleaseLinear => body.instruction(&Op::Call(
-                    reserve.checked_add(1).ok_or(Error::IndexOverflow)?,
-                )),
+                Fragment::ReleaseLinear => body.instruction(&Op::Call(release)),
+                Fragment::StackLoad => body.instruction(&Op::GlobalGet(stack)),
+                Fragment::StackStore => body.instruction(&Op::GlobalSet(stack)),
+                Fragment::StackAddress => base.absolute(body.instruction(&Op::GlobalGet(stack))),
                 Fragment::TaskLoad(_) => body.instruction(&Op::GlobalGet(task_global)),
                 Fragment::TaskStore(_) => body.instruction(&Op::GlobalSet(task_global)),
                 Fragment::Bytes(bytes) => body.raw(bytes.iter().copied()),
@@ -194,6 +287,14 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
                 }),
                 Fragment::InterfaceTable(id) => dispatch.lookup(&mut body, *id),
                 Fragment::Dispatch { view, slot, .. } => dispatch.call(&mut body, *view, *slot),
+                Fragment::Callback(op) => body.instruction(&Op::Call(
+                    callback_start
+                        .checked_add(*op as u32)
+                        .ok_or(Error::IndexOverflow)?,
+                )),
+                Fragment::CastNullable(id) => body.instruction(&Op::RefCastNullable(
+                    enc::HeapType::Concrete(indices.heap(*id)?),
+                )),
                 Fragment::Cast(id) => body.instruction(&Op::RefCastNonNull(
                     enc::HeapType::Concrete(indices.heap(*id)?),
                 )),
@@ -208,9 +309,16 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
                     struct_type_index: indices.heap(*id)?,
                     field_index: field.checked_add(1).ok_or(Error::IndexOverflow)?,
                 }),
-                Fragment::FunctionAddress(id) => body.instruction(&Op::I32Const(
-                    addresses.as_ref().expect("selected address")[id] as i32,
-                )),
+                Fragment::FunctionAddress(id) => {
+                    body.instruction(&Op::I32Const(
+                        addresses.as_ref().expect("selected address")[id] as i32,
+                    ));
+                    if let Some(global) = base.table {
+                        body.instruction(&Op::GlobalGet(global))
+                            .instruction(&Op::I32Add);
+                    }
+                    &mut body
+                }
                 Fragment::Indirect(abi) => body.instruction(&Op::CallIndirect {
                     type_index: function_type(abi)?,
                     table_index: pointer_table,
@@ -226,7 +334,12 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
         code.function(&body);
     }
 
-    let sentinel = if scratch {
+    let sentinel = if let Some(memalign) = allocator {
+        types.ty().function([ValType::I64], [ValType::I32]);
+        declarations.function(host::reserve(&mut next_type)?);
+        code.function(&linear::reserve_in_c(memalign));
+        None
+    } else if scratch {
         let sentinel = diagnostics.reserve(16)?;
         types.ty().function([ValType::I64], [ValType::I32]);
         declarations.function(host::reserve(&mut next_type)?);
@@ -238,25 +351,55 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     } else {
         None
     };
+    if callbacks {
+        let registry = callbacks::Registry {
+            table: dispatch
+                .table_count()?
+                .checked_add(u32::from(addresses.is_some()))
+                .ok_or(Error::IndexOverflow)?,
+            head: base.global(globals.len())?,
+            reserve,
+            release,
+        };
+        registry.emit(
+            &mut types,
+            &mut next_type,
+            &mut globals,
+            &mut declarations,
+            &mut code,
+        )?;
+    }
     let (mut tables, mut elements) =
         dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
+    let mut table_entries = None;
     if let Some(addresses) = addresses {
-        let size = u64::from(index(addresses.len() + 1)?);
-        tables.table(enc::TableType {
-            element_type: enc::RefType::FUNCREF,
-            table64: false,
-            minimum: size,
-            maximum: Some(size),
-            shared: false,
-        });
+        let offset = if let Some(global) = base.table {
+            table_entries = Some(index(addresses.len())?);
+            enc::ConstExpr::global_get(global)
+        } else {
+            tables.table(pointer_table_type(Some(u64::from(index(
+                addresses.len() + 1,
+            )?))));
+            enc::ConstExpr::i32_const(1)
+        };
         let entries: Vec<_> = addresses.keys().map(|id| indices.functions[id]).collect();
         if !entries.is_empty() {
             elements.active(
                 Some(pointer_table),
-                &enc::ConstExpr::i32_const(1),
+                &offset,
                 enc::Elements::Functions(entries.into()),
             );
         }
+    }
+    if callbacks {
+        // Slot zero terminates the free list. An i31 can name every slot.
+        tables.table(enc::TableType {
+            element_type: enc::RefType::ANYREF,
+            minimum: 1,
+            maximum: Some(1 << 31),
+            table64: false,
+            shared: false,
+        });
     }
     let entry_index = if let Some(gateway) = gateway {
         let index = indices.function_index(declarations.len())?;
@@ -279,13 +422,23 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
         );
     }
     let mut memory = enc::MemorySection::new();
-    memory.memory(enc::MemoryType {
+    let memory_type = enc::MemoryType {
         minimum: diagnostics.pages(),
         maximum: None,
         memory64: false,
         shared: false,
         page_size_log2: None,
-    });
+    };
+    if base.imported() {
+        imports.import(
+            "scoop_memory",
+            "memory",
+            enc::EntityType::Memory(memory_type),
+        );
+        diagnostics.initialize(&mut init);
+    } else {
+        memory.memory(memory_type);
+    }
     let mut tags = enc::TagSection::new();
     if let Some(tag) = tag {
         let func_type_idx = host::reserve(&mut next_type)?;
@@ -299,7 +452,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
             func_type_idx,
         });
     }
-    let start = if !constants.is_empty() || statics.needs_init {
+    let start = if !constants.is_empty() || statics.needs_init || !diagnostics.segments.is_empty() {
         let function_index = indices.function_index(declarations.len())?;
         let ty = host::reserve(&mut next_type)?;
         types.ty().function([], []);
@@ -337,7 +490,23 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     if !data.is_empty() {
         module.section(&data);
     }
-    Ok(module.finish())
+    Ok(Assembly {
+        module: module.finish(),
+        fixed_size: diagnostics.reserve(0)?,
+        table_entries,
+        fixed_alignment: diagnostics.alignment,
+        c_imports,
+    })
+}
+
+fn pointer_table_type(size: Option<u64>) -> enc::TableType {
+    enc::TableType {
+        element_type: enc::RefType::FUNCREF,
+        table64: false,
+        minimum: size.unwrap_or(1),
+        maximum: size,
+        shared: false,
+    }
 }
 
 fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, Error> {
@@ -345,7 +514,9 @@ fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, E
 }
 
 struct Indices {
+    function_import_count: u32,
     imports: BTreeMap<HostImport, u32>,
+    c_imports: BTreeMap<CRef, u32>,
     constants: BTreeMap<ConstantRef, u32>,
     columns: BTreeMap<TypeRef, Vec<(u32, bool)>>,
     nominal: BTreeMap<TypeRef, u32>,

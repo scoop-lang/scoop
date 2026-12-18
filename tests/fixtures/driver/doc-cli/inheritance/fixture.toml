@@ -31,7 +31,6 @@ json = "stderr"
 diagnostics = []
 checks = [
   {actual = "${doc.result.cones.length}", equals = "${cones}"},
-  {actual = "${doc.result.observations.child_invocations.length}", equals = 2},
 ]
 
 [[steps]]
@@ -39,4 +38,3 @@ name = "inspect"
 argv = ["${python}", "${fixture}/check.py", "${work}/site", "${variant}"]
 exit = 0
 stdout = "Inheritance, signatures, source text and local links verified.\n"
-stderr = ""

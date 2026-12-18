@@ -69,3 +69,200 @@ impl Writer<'_> {
         Ok(())
     }
 }
+
+impl Writer<'_> {
+    /// Reverse the same C transfers as a call. The hidden destination
+    /// stays under the internal multi-value results until the final store.
+    pub(super) fn c_entry(&mut self, entry: &CEntry) -> Result<(), Error> {
+        let plan = &entry.plan;
+        for parameter in &plan.abi.parameters {
+            for &ty in &parameter.components {
+                self.types.push(self.info.member_type(ty));
+            }
+        }
+        self.parameter_count = index(self.types.len())?;
+        if let CEntryKind::Callback {
+            context_index,
+            result,
+        } = &entry.kind
+        {
+            return self.callback_entry(entry, *context_index, result);
+        }
+        let indirect = matches!(plan.result, Some(CTransfer::Indirect { .. }));
+        if indirect {
+            self.op(Op::LocalGet(0));
+        }
+        self.incoming(plan, indirect, None)?;
+        self.code
+            .push(Fragment::Call(self.function.execution.body.into()));
+        if let Some(result) = &plan.result {
+            if let CTransfer::Indirect { fields, .. } = result {
+                self.memory(fields, 0, true)?;
+            } else {
+                self.c_scalar(result, true);
+            }
+        }
+        Ok(())
+    }
+
+    fn incoming(
+        &mut self,
+        plan: &CCallPlan,
+        indirect: bool,
+        skip: Option<u32>,
+    ) -> Result<(), Error> {
+        for (i, transfer) in plan.parameters.iter().enumerate() {
+            let slot = index(i + usize::from(indirect))?;
+            if Some(slot) == skip {
+                continue;
+            }
+            self.op(Op::LocalGet(slot));
+            if let CTransfer::Indirect { fields, .. } = transfer {
+                self.memory(fields, 0, false)?;
+            } else {
+                self.c_scalar(transfer, false);
+            }
+        }
+        Ok(())
+    }
+
+    // Use the caller's hidden destination directly for structs. A direct
+    // scalar needs one aligned stack slot until the managed adapter returns.
+    fn callback_entry(
+        &mut self,
+        entry: &CEntry,
+        context_index: u32,
+        result: &LinearLayout,
+    ) -> Result<(), Error> {
+        let plan = &entry.plan;
+        let indirect = matches!(plan.result, Some(CTransfer::Indirect { .. }));
+        let slot = context_index + u32::from(indirect);
+        let spill = plan.result.is_some() && !indirect;
+        let destination = |writer: &mut Self| {
+            if indirect {
+                writer.op(Op::LocalGet(0));
+            } else {
+                writer.code.push(Fragment::StackAddress);
+            }
+        };
+        if spill {
+            self.reserve_frame(16);
+        }
+        if plan.result.is_some() {
+            destination(self);
+            self.op(Op::I32Const(0));
+            self.op(Op::I32Const(result.geometry.size() as i32));
+            self.op(Op::MemoryFill(0));
+        }
+        self.code.push(Fragment::FunctionAddress(entry.body.into()));
+        self.op(Op::LocalGet(slot));
+        self.code.push(Fragment::Callback(CallbackOp::Enter));
+        self.op(Op::If(enc::BlockType::Empty));
+        self.op(Op::LocalGet(slot));
+        for (param, op) in [CallbackOp::Closure, CallbackOp::Snapshot]
+            .into_iter()
+            .enumerate()
+        {
+            self.op(Op::LocalGet(slot));
+            self.code.push(Fragment::Callback(op));
+            let [Component::Ref(ty)] = self.function.execution.signature.parameters[param]
+                .components
+                .as_slice()
+            else {
+                return Err(Error::InvalidSignature("managed callback parameter"));
+            };
+            let heap = self.info.heap[ty.heap].exact.into();
+            self.code.push(if ty.nullable {
+                Fragment::CastNullable(heap)
+            } else {
+                Fragment::Cast(heap)
+            });
+        }
+        destination(self);
+        self.incoming(plan, indirect, Some(slot))?;
+        self.code
+            .push(Fragment::Call(self.function.execution.body.into()));
+        self.code.push(Fragment::Callback(CallbackOp::Leave));
+        self.op(Op::End);
+        if spill {
+            destination(self);
+            self.memory(&result.fields, 0, false)?;
+            self.c_scalar(plan.result.as_ref().expect("direct result"), true);
+            self.release_frame(16);
+        }
+        Ok(())
+    }
+
+    fn c_address(&mut self, plan: &CCallPlan, offset: u32) -> Result<(), Error> {
+        let base = self
+            .function
+            .execution
+            .frame_size
+            .checked_sub(plan.frame_size)
+            .ok_or(Error::InvalidSignature("missing C call frame"))?;
+        self.code.push(Fragment::StackAddress);
+        self.op(Op::I32Const(
+            base.checked_add(offset).ok_or(Error::IndexOverflow)? as i32,
+        ));
+        self.op(Op::I32Add);
+        Ok(())
+    }
+
+    fn c_scalar(&mut self, transfer: &CTransfer, to_c: bool) {
+        match transfer {
+            CTransfer::Scalar(conversion) => self.convert(*conversion),
+            CTransfer::Boolean => {
+                self.op(Op::I32Eqz);
+                self.op(Op::I32Eqz);
+            }
+            CTransfer::FloatBits => self.op(if to_c {
+                Op::F32ReinterpretI32
+            } else {
+                Op::I32ReinterpretF32
+            }),
+            CTransfer::DoubleBits => self.op(if to_c {
+                Op::F64ReinterpretI64
+            } else {
+                Op::I64ReinterpretF64
+            }),
+            CTransfer::Indirect { .. } => unreachable!("record copied through linear storage"),
+        }
+    }
+
+    pub(super) fn c_arguments(
+        &mut self,
+        plan: &CCallPlan,
+        arguments: &[Value],
+    ) -> Result<(), Error> {
+        if arguments.len() != plan.parameters.len() {
+            return Err(Error::InvalidSignature("C call arity"));
+        }
+        if let Some(CTransfer::Indirect { offset, .. }) = plan.result {
+            self.c_address(plan, offset)?;
+        }
+        for (&value, transfer) in arguments.iter().zip(&plan.parameters) {
+            if let CTransfer::Indirect { offset, fields } = transfer {
+                self.c_address(plan, *offset)?;
+                self.value(value)?;
+                self.memory(fields, 0, true)?;
+                self.c_address(plan, *offset)?;
+            } else {
+                self.value(value)?;
+                self.c_scalar(transfer, true);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn c_result(&mut self, plan: &CCallPlan) -> Result<(), Error> {
+        if let Some(transfer) = &plan.result {
+            if let CTransfer::Indirect { offset, fields } = transfer {
+                self.c_address(plan, *offset)?;
+                self.memory(fields, 0, false)?;
+            } else {
+                self.c_scalar(transfer, false);
+            }
+        }
+        Ok(())
+    }
+}

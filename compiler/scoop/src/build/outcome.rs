@@ -52,6 +52,7 @@ pub enum BuildOutcome {
         link_plan_fingerprint: ResolvedLinkPlanFingerprint,
     },
     Executable {
+        layout: scoop_linker::OutputLayout,
         build: BuiltArtifacts,
         executable: PathBuf,
         runtime_index: Option<PathBuf>,

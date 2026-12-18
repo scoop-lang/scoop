@@ -37,8 +37,6 @@ diagnostics = []
 name = "inspect"
 argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${consumer.result.root.identity}/mir.txt"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "moving"

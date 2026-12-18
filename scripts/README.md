@@ -173,6 +173,8 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 ## Wasm GC 开发环境
 
+纯 Scoop 不依赖 Emscripten。使用 C/C++ 源或 SDK 数学库时激活 Emscripten 7.0.5，确保 `emcc` 和需要时的 `em++` 可执行。构建、检查及独立重链都可用 `--cc`、`--cxx` 指定驱动。准备以下系统库后，在仓库根运行 `python3 tests/run_fixtures.py --suite tests/wasm` 验证混合构建和增量更新。浏览器加载见[部署说明](distribution/README.md#wasm-web)。
+
 从仓库根目录构建配套命令。构建宿主编译器仍需上文的 LLVM SDK。生成 Wasm 目标资源仅使用 Scoop 源码和配套工具，无需目标 C 编译器、原生库或 profiling runtime。
 
 ```sh
@@ -186,6 +188,34 @@ python3 scripts/prepare_sysroot.py --part system --target "$target" --scoop "$to
 ```
 
 `run` 和 `test` 调用 PATH 中的 `node`。使用支持 Wasm GC、类型化函数引用、多值、块内存操作和标准异常处理的版本，例如 Node.js 26。应用依次输出 `共享`、`46`、`42`、`9`。Rust 的定向引擎测试可设置 `SCOOP_TEST_WASM_JS`，用系统路径分隔符列出从标准输入执行脚本的命令。目标的[安装与嵌入](distribution/README.md#wasm-gc)和[验证记录](../docs/wasm/VALIDATION.md)另列。
+
+本地准备 Wasm 图形库需在同一 Emscripten 环境中提供 GN、Ninja 和 vendored Skia 源码。构建工具会准备共享的 Skia 静态归档与配套头文件，供 graphics、graphics.text 和 graphics.svg 的发布流程使用。使用已发布的 Cone 时只需要 SDK。
+
+```sh
+python3 scripts/build_skia.py --target wasm32-unknown-wasmgc \
+  --build-dir /tmp/scoop-web-skia --prefix "$PWD/sysroot/lib/wasm32-unknown-wasmgc"
+```
+
+发布带 Wasm 目标的库时，用 [base 的共享工作流](https://github.com/scoop-lang/scoop-base-cones/blob/main/.github/workflows/publish-cone.yml)选择同一版 Scoop 命令、目标清单和构建脚本。CI 从官网发行索引读取版本号，经 `scoop-version` 传给共享工作流。原生归档作业的稀疏检出需要 `scripts`、`compiler/target-data` 和 `sysroot/libraries` 下的版本清单。先准备含此支持的工具链发行，再发布相应库。本地验证不要求向远端发版。
+
+### 浏览器集成测试
+
+准备上述目标系统库、Wasm Skia 和配套命令后，从仓库根执行以下命令。要求本地已检出配套的 base 与 UI 库。脚本用与发行一致的选源、归档及暂存逻辑在临时目录准备本地 registry，再在工作区之外按版本离线构建。示例启动不需要本机安装 UI 服务，也不会向公开 registry 发布。
+
+```sh
+export PATH="$toolbin:$PATH"
+web=$(mktemp -d)
+uv run --with tomli-w==1.2.0 python tests/web/prepare.py "$web/apps"
+npm install --prefix "$web" --no-save playwright@1.66.1
+"$web/node_modules/.bin/playwright" install chromium firefox webkit
+cp tests/web/browser.mjs "$web/"
+for engine in chromium firefox webkit; do
+  node "$web/browser.mjs" "$engine" "$web/apps"
+done
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$web/apps"
+```
+
+可把 `CHROME` 设为已有 Chrome 的可执行文件。浏览器测试仅在回环地址提供测试页面，包含资源加载失败、同页两实例、重绘、焦点、组合编辑、辅助功能与关闭。最后一条命令单独预览[编辑器页面](http://127.0.0.1:8080/)。示例使用的测试字体中文覆盖有限。发布多语言应用时请按实际文本选择字体。页面挂载和退出契约见[部署说明](distribution/README.md#挂载浏览器窗口)。CI 手动运行在 Linux amd64 的 Emscripten 步骤之后执行这套测试。普通 CI 只执行不需要浏览器和 Skia 的部分。
 
 ## 准备可选 profiling 系统库
 
@@ -205,7 +235,7 @@ python3 scripts/prepare_sysroot.py --part system \
 ```sh
 python3 scripts/checkout_libraries.py
 python3 scripts/package_toolchain.py --target aarch64-apple-darwin
-python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.0-alpha.8 --work-dir tmp/release-smoke
+python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.1 --work-dir tmp/release-smoke
 ```
 
 `--scope host` 构建当前 host 的二进制、扩展命令、生成器、公共头及示例，然后为负责的每个 triple 生产一个完整的 `target-<triple>`。示例模板取自固定的库仓库。各目标的日常与 profiling 库构建只使用 Scoop 仓库的两个系统 Cone。维护者准备其他库时仍可显式使用 `build_target.py --part vendor-base/base/vendor-gui/gui` 对应的单个步骤。
@@ -243,7 +273,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [CI](../.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时运行。它检查工作流、Rust 格式和 Python 脚本，运行维护脚本与 fixture runner 单测。Windows x64 运行编译器前端、各层 lowering 和 fixture runner 测试。macOS ARM64、Linux x86_64 和 Linux ARM64 在原生宿主上准备补丁版 LLVM、两个系统库和 runtime，运行 Clippy、Rust 工作区测试、core 测试及选定的 CLI fixture。Linux 另准备 GNU 和 musl 的展开库，ARM64 还运行 AAPCS64 参数传递用例。完整 fixture 验收仍按 [runner 说明](../tests/fixture_runner/README.md)单独执行。
 
-[发布工作流](../.github/workflows/release.yml) 仅在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.0-alpha.8` 生成预发布版，`v0.1.0` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
+[发布工作流](../.github/workflows/release.yml) 仅在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.1-rc.1` 生成预发布版，`v0.1.1` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
 
 在 Scoop 仓库的 **Settings → Secrets and variables → Actions** 配置以下 R2 设置，名称与安装器仓库一致：
 

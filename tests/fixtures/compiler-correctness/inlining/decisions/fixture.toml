@@ -19,8 +19,6 @@ diagnostics = []
 name = "inline-calls"
 argv = ["${python}", "${fixture}/../inspect_decisions.py", "${work}/dump/${build.result.root.identity}/mir.txt", "decisions", "${profile}"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "run"

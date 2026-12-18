@@ -32,12 +32,24 @@ pub(super) fn of(request: &Request<'_>) -> BuildResult<Digest256> {
         RuntimeInput::ObjectIndex(index) => Some(("index", path(index)?)),
         RuntimeInput::SourceRoot(root) => Some(("source", path(root)?)),
     };
+    let web = if request.target.native_profile().is_none() {
+        let tools = request.wasm_tools()?;
+        Some((
+            tools.sysroot.as_deref().map(path).transpose()?,
+            path(tools.emscripten_driver(false))?,
+            path(tools.emscripten_driver(true))?,
+            *sha256(scoop_linker::WEB_LOADER.as_bytes()).as_array(),
+        ))
+    } else {
+        None
+    };
     let configuration = (
         artifacts,
         encode(request.graph.root().artifact().summary().cone())
             .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?,
         (
             runtime,
+            web,
             request.enable_gc_stress,
             request.enable_startup_stats,
         ),

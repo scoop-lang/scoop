@@ -5,13 +5,14 @@ pub enum NativeSymbolNormalization {
     MachOExternalUnderscore,
     ElfIdentity,
     CoffIdentity,
+    WasmIdentity,
 }
 
 impl NativeSymbolNormalization {
     pub const fn external_prefix(self) -> &'static [u8] {
         match self {
             Self::MachOExternalUnderscore => b"_",
-            Self::ElfIdentity | Self::CoffIdentity => b"",
+            Self::ElfIdentity | Self::CoffIdentity | Self::WasmIdentity => b"",
         }
     }
 
@@ -22,7 +23,9 @@ impl NativeSymbolNormalization {
     pub fn compiler_generated_object_symbol(self, logical_symbol: &str) -> String {
         match self {
             Self::MachOExternalUnderscore => format!("_{logical_symbol}"),
-            Self::ElfIdentity | Self::CoffIdentity => logical_symbol.to_owned(),
+            Self::ElfIdentity | Self::CoffIdentity | Self::WasmIdentity => {
+                logical_symbol.to_owned()
+            }
         }
     }
 }
@@ -33,6 +36,7 @@ impl WireEncode for NativeSymbolNormalization {
             Self::MachOExternalUnderscore => 1,
             Self::ElfIdentity => 2,
             Self::CoffIdentity => 3,
+            Self::WasmIdentity => 4,
         })
     }
 }

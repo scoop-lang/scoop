@@ -8,6 +8,12 @@
 
 后续公共键位、编辑命令、剪贴板与 IME 合同的演进见 [控件基础平台设计](../ui/component-foundations/PLATFORM.md)，当前仅完成设计；本文件中的现行合同在对应实施批次开始时先行修订。
 
+## Web 画布窗口
+
+`wasm32-unknown-wasmgc` 通过混合程序的装载选项 `canvas` 关联本次实例的一张 HTMLCanvasElement。应用在该实例的浏览器事件线程运行，支持一个逻辑窗口。页面负责元素位置与 CSS 尺寸。窗口观察元素、可见性和设备像素比变化，发布逻辑尺寸、按 LogicalSize.toPhysical 规则向上取整的非负物理尺寸和实际 DPR。零尺寸或隐藏时暂停呈现。输入以画布内容区为原点，按 CSS 坐标和 DPR 提供逻辑及物理位置。指针捕获丢失或失焦时取消对应交互。键盘和修饰键进入现有快捷键匹配，浏览器保留的组合键可能不投递。Web 的 `Window.preventBrowserKeyDefault()` 在窗口同步派发可取消按键期间阻止这一次 DOM 默认动作，不影响后续输入。编辑控件处理的导航和删除等命令避免再经浏览器执行一次。窗口后端为 WindowBackend.Web，无法映射的键以 NativeKeyCode.Web 保存 DOM 键名。
+
+挂载发出首批启动事件，随后返回宿主。代理投递、截止时间、重绘需求分别唤醒下一轮工作，复用同一事件队列、截止时间和窗口活动快照。重绘请求按窗口合并，在帧开始前消费本次需求。投递使用 §14.3 的托管回调，每次事件都恢复注册快照。关闭先禁止新事件，取消观察、计时和动画帧，在活动投递退出后通知窗口 Closing、Destroyed 和应用 Exiting，最终释放注册。重复关闭无害。原生多窗口、桌面菜单、模态对话框、系统拖放和原生句柄不在该后端的接口范围内。
+
 ## 1. 分层与目标
 
 window 依赖 core／std／platform；window.asyncio 另依赖 asyncio。Darwin AArch64／amd64 的 AppKit 后端和三个 Windows x86_64 target 的 Win32 后端已实现；Windows 窗口 API 要求 Windows 10 1703 起的 Per-Monitor V2。Linux GNU x86_64 的 Wayland／X11 接入按第 12 节实施，进展与实际验证范围见 [Linux GUI 实施记录](../linux-gui/PROGRESS.md)。两个库及其原生薄层、测试、示例均以普通 Cone 组织，窗口逻辑不进入编译器或 runtime。

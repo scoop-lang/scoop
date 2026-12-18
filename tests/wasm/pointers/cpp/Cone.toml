@@ -1,0 +1,21 @@
+schema = 1
+
+[cone]
+group = "demo"
+name = "cpp"
+version = "0.1.0"
+kind = "library"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"demo:provider" = { version = "0.1.0", path = "../provider" }
+
+[native]
+cxx = true
+cxx_flags = ["-Wextra", "-Werror"]
+
+[[native.sources]]
+path = "entry.cpp"
+
+[[native.sources]]
+path = "unused.cpp"

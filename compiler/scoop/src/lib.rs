@@ -16,7 +16,6 @@ mod discovery;
 mod document;
 mod graph;
 mod locator;
-mod materialize;
 pub mod options;
 mod program_link;
 mod progress;

@@ -2,6 +2,8 @@
 
 2026-12-18。配套阅读 [LIR 与模块重构](LIR-REFACTOR.md)和[分阶段实施计划](IMPLEMENTATION-PLAN.md)。当前已交付的行为以[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)和[编译器与产物规范](../specs/SCOOP-IMPL-SPEC.md)为准。[验证记录](VALIDATION.md)列出已运行的命令、环境与限制。
 
+本文记录首版目标。后续新增的按需 C/C++ 链接、共享内存与函数表、托管回调、浏览器挂载及其现行限制见[互操作与 Web 设计](web/DESIGN.md)和[验收记录](web/VALIDATION.md)。
+
 ## 1. 目标与范围
 
 首个新目标是 **wasm32 GC**。Scoop 继续按 Cone 独立编译，消费目标专用的预编译 `scoop.core.slib` 和普通库，输出单个可实例化的 WebAssembly 核心模块。浏览器和 Node.js 共用模块与同一组宿主接口。普通程序的对象、数组、装箱值、闭包和协程帧由 Wasm 引擎回收。程序内保留语言所需的类型信息、分派、初始化和异常逻辑。
@@ -12,7 +14,9 @@
 2. 把值的组成（`ValueShape`）、存储位置与布局（`LocalStorage`、`StorageLayout`、`wasm::Place`）、调用传递（`CallAbi`）分别建模。同一个值可以同时有分量表示和可观察的字节布局。按每项操作需要的事实选择实现，不能由目标名或“机器字长”推导全部表示。
 3. 预览阶段允许直接修改源码合同、ABI、`.slib`、工具协议和缓存格式。变更时更新所有生产者和消费者，重建受影响的资源。只维护当前格式，不做新旧双读、旧入口转发或跨版本互通。同一次构建仍须检查真实的目标、类型和 ABI 相容性。
 
-普通 wasm32 暂缓。wasm64 GC、普通 wasm64、32 位原生目标均用作设计对照。首版不为它们登记 triple、构建 runtime 或增加空实现。WASI、组件模型、跨实例共享托管堆、通用 JS 互操作、任意 C 库链接和浏览器应用框架另行立项。
+普通 wasm32 暂缓。wasm64 GC、普通 wasm64、32 位原生目标均用作设计对照。首版不为它们登记 triple、构建 runtime 或增加空实现。WASI、组件模型、跨实例共享托管堆和通用 JS 互操作另行立项。
+
+首版的单模块输出和外部调用限制仍适用于当前工具链。[C/C++ Cone 与浏览器 UI 设计](web/DESIGN.md)规划在同一目标上按可达的 C 入口选择纯模块或双模块应用。先以 math 验证标量调用，regex 阶段再统一混合程序的线性内存。函数指针 ABI、离屏绘制和常驻浏览器宿主的后续验收见[实施计划](web/IMPLEMENTATION-PLAN.md)。
 
 ## 2. 用不同目标检验边界
 
@@ -224,7 +228,7 @@ MIR 先按源码顺序求值并完成逻辑边界检查。多分量写入使用�
 | [十进制整数](../../sysroot/src/scoop.core/src/integer_decimal.scoop)、[浮点文本](../../sysroot/src/scoop.core/src/floating_text.scoop) | 整数复用 GC-free 局部取址。浮点保留既有拼写和最短表示规则，[Ryu 数字生成](../../sysroot/src/scoop.core/platform/wasmgc/ryu.scoop)移植自仓库内的 C 实现，避免依赖 JS 数字转字符串 |
 | [UTF-8](../../sysroot/src/scoop.core/src/utf8.scoop)、[字节借用](../../sysroot/src/scoop.core/src/data_borrow.scoop)、[C 字符串](../../sysroot/src/scoop.core/src/cstrings.scoop) | 复用严格／宽松解码、复制和 `withCString` 正文。保留其嵌入 NUL 检查和末尾补零。将 `strlen` 依赖从公共声明拆出，按需在合法线性地址上读取 |
 | [ArrayList](../../sysroot/src/scoop.core/src/array_list.scoop)、[原生原子值](../../sysroot/src/scoop.core/platform/native/atomic_values.scoop)、[Wasm 原子值](../../sysroot/src/scoop.core/platform/wasmgc/atomic_values.scoop) | 覆盖未初始化槽和引用清除。把 `coreAllocationOverflow` 接到同一目标的分配溢出路径，去除原生 `scoop_rt_allocation_overflow` 依赖。单线程原子操作保留原语义，去除系统 `sched_yield` 依赖 |
-| [GC 接口](../../sysroot/src/scoop.core/platform/native/gc.scoop)、[回调](../../sysroot/src/scoop.core/platform/native/foreign_callback.scoop)、[阻塞协程](../../sysroot/src/scoop.core/platform/native/coroutine_blocking.scoop) | 按目标选择源和 HIR 必需声明集。[Wasm 版 gcAdjustPressure](../../sysroot/src/scoop.core/platform/wasmgc/gc.scoop) 为无操作，参数仍求值一次。首版不提供 pin、显式 GC handle、强制收集／统计、nursery 参数、native 回调及依赖它们的 blocking 操作。保留普通 suspend、任务与取消。[任务执行](../../sysroot/src/scoop.core/platform/wasmgc/executor_task.scoop)沿用公共 executor 协议 |
+| [GC 接口](../../sysroot/src/scoop.core/platform/native/gc.scoop)、[回调](../../sysroot/src/scoop.core/src/foreign_callback.scoop)、[阻塞协程](../../sysroot/src/scoop.core/platform/native/coroutine_blocking.scoop) | 按目标选择源和 HIR 必需声明集。[Wasm 版 gcAdjustPressure](../../sysroot/src/scoop.core/platform/wasmgc/gc.scoop) 为无操作，参数仍求值一次。首版不提供 pin、显式 GC handle、强制收集／统计、nursery 参数、native 回调及依赖它们的 blocking 操作。保留普通 suspend、任务与取消。[任务执行](../../sysroot/src/scoop.core/platform/wasmgc/executor_task.scoop)沿用公共 executor 协议 |
 | [scoop.test](../../sysroot/src/scoop.test/Cone.toml) | 保留断言、测试目录、选择、事件和失败语义。测试宿主按用例创建实例并收集输出，实例外控制超时及异常终止。移除该目标对 POSIX／Windows 进程及捕获 C 源的要求 |
 
 首版显式诊断不支持的 `release` 块、任意外部库及原生声明、native-app、动态库、原生调试栈、GC stress 和 PGO 选项。目标默认关闭原生栈快照，`printStackTrace` 采用已有关闭时的行为。`dispose/close/use` 和 finally 保持可用。GC 不提供原生对象销毁时回调，不能把宿主的非确定性 finalizer 当作 release。涉及移除的公共入口以条件选源和普通名称解析体现，不能用返回假地址或伪造 GC 数据的实现维持接口。

@@ -20,22 +20,16 @@ files = [
 name = "threads"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-c", "${fixture}/../../../language/callback/native.c", "-o", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "metrics"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-I", "${runtime}/include", "-c", "${fixture}/../../gc-writes/native.c", "-o", "${work}/metrics.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libm34_poll_threads.a", "${work}/threads.o", "${work}/metrics.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"
@@ -50,8 +44,6 @@ diagnostics = []
 name = "inspect"
 argv = ["${python}", "${fixture}/../../../compiler-correctness/optimization/lowering/reference-arrays/inspect.py", "${work}/dump/${build.result.root.identity}/mir.txt", "release", "gc"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "moving"

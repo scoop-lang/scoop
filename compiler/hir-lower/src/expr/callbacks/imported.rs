@@ -6,11 +6,9 @@ impl Lowerer {
         let crate::CoreLoweringAuthority::Imported(core) = &self.core else {
             return Ok(());
         };
-        let native = core
-            .native()
-            .ok_or("foreign callbacks require a native target")?;
-        let mode = native.mode().persistent();
-        let state = native.state().persistent();
+        let ffi = core.ffi();
+        let mode = ffi.mode().persistent();
+        let state = ffi.state().persistent();
         let throwable = core.exceptions().throwable().persistent();
         let option = core.option().option().persistent();
         for signature in [

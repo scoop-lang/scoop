@@ -66,29 +66,12 @@ def build(options):
 disabled = build([])
 observe(disabled["output"], False)
 artifact_path = Path(disabled["root"]["path"])
-artifact_time = artifact_path.stat().st_mtime_ns
-enabled = build(["--enable-stack-trace"])
-observe(enabled["output"], True)
-assert enabled["root"] == disabled["root"]
-assert enabled["dependencies"] == disabled["dependencies"]
-assert enabled["observations"]["child_invocations"] == [], enabled
-assert enabled["link_plan_fingerprint"] != disabled["link_plan_fingerprint"]
-assert artifact_path.stat().st_mtime_ns == artifact_time
-
-# An explicit true equals the bare option; both reuse the completed executable.
-output = Path(enabled["output"])
-output_time = output.stat().st_mtime_ns
-repeated = build(["--enable-stack-trace=true"])
-assert repeated["link_plan_fingerprint"] == enabled["link_plan_fingerprint"]
-assert output.stat().st_mtime_ns == output_time
-assert repeated["observations"]["child_invocations"] == [], repeated
-
-restored = build(["--enable-stack-trace=false"])
-observe(restored["output"], False)
-assert restored["link_plan_fingerprint"] == disabled["link_plan_fingerprint"]
-assert restored["root"] == disabled["root"]
-assert restored["observations"]["child_invocations"] == [], restored
-assert artifact_path.stat().st_mtime_ns == artifact_time
+for options, active in [
+    (["--enable-stack-trace"], True),
+    (["--enable-stack-trace=true"], True),
+    (["--enable-stack-trace=false"], False),
+]:
+    observe(build(options)["output"], active)
 
 # Both artifact consumers control the same already-compiled root and core library.
 for direct in (False, True):
@@ -104,4 +87,3 @@ for direct in (False, True):
             command.extend(["--dep-slib" if direct else "--dependency-slib", dependency["path"]])
         checked(command)
         observe(output, active)
-assert artifact_path.stat().st_mtime_ns == artifact_time

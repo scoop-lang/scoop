@@ -158,16 +158,6 @@ pub struct ImportedCoreFfiProtocol {
     align_of: ImportedCoreProtocolCallable,
     gc_leaf_fun_ptr_as_fun_ptr: ImportedCoreProtocolCallable,
     fun_ptr_as_gc_leaf: ImportedCoreProtocolCallable,
-}
-
-#[derive(Clone, Debug)]
-pub struct ImportedCoreNativeProtocol {
-    pinned_ptr: ImportedHirNominal<PersistentGenericTypeId>,
-    gc_handle: ImportedHirNominal<PersistentGenericTypeId>,
-    gc_pin_raw: ImportedCoreProtocolCallable,
-    gc_unpin_raw: ImportedCoreProtocolCallable,
-    gc_get_handle_raw: ImportedCoreProtocolCallable,
-    gc_release_handle_raw: ImportedCoreProtocolCallable,
     callback: ImportedHirNominal<PersistentGenericTypeId>,
     mode: ImportedHirNominal<PersistentTypeId>,
     reusable: ImportedHirId<PersistentEnumVariantId>,
@@ -183,6 +173,16 @@ pub struct ImportedCoreNativeProtocol {
     release: ImportedCoreProtocolCallable,
     query_state: ImportedCoreProtocolCallable,
     failure: ImportedCoreProtocolCallable,
+}
+
+#[derive(Clone, Debug)]
+pub struct ImportedCoreNativeProtocol {
+    pinned_ptr: ImportedHirNominal<PersistentGenericTypeId>,
+    gc_handle: ImportedHirNominal<PersistentGenericTypeId>,
+    gc_pin_raw: ImportedCoreProtocolCallable,
+    gc_unpin_raw: ImportedCoreProtocolCallable,
+    gc_get_handle_raw: ImportedCoreProtocolCallable,
+    gc_release_handle_raw: ImportedCoreProtocolCallable,
 }
 
 #[derive(Clone, Debug)]

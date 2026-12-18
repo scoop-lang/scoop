@@ -35,7 +35,14 @@ pub(super) fn prepare<'root>(
     enums: &lir::EnumDefs,
     materialized_types: impl IntoIterator<Item = &'root mir::Type>,
 ) -> StorageResult<PreparedNativeAbi> {
-    let mut builder = CanonicalCAbiBuilder::new(context.target_profile(), module, structs, enums);
+    let mut builder = CanonicalCAbiBuilder::new(
+        module,
+        CLayoutSource::Native {
+            target: context.target_profile(),
+            structs,
+            enums,
+        },
+    );
 
     // An exported C-layout representation needs its complete canonical
     // contract even when no native callable mentions it.
@@ -76,11 +83,59 @@ pub(super) fn prepare<'root>(
     Ok(builder.finish())
 }
 
+pub(super) type CallbackSignatures =
+    HashMap<mir::FunctionTypeId, identity::CanonicalCAbiSignatureFingerprint>;
+
+pub(super) fn wasm_externals(
+    module: &mir::Module,
+    target: lir::wasm::GcTarget,
+    projection: &crate::wasm::Projection,
+) -> StorageResult<(lir::NativeExternalMetadata, CallbackSignatures)> {
+    let mut builder = CanonicalCAbiBuilder::new(module, CLayoutSource::Wasm(target, projection));
+    for (id, external) in module.extern_functions.iter() {
+        if matches!(external.abi, mir::ExternAbi::C(_)) {
+            builder.add_external_function(id, external)?;
+        }
+    }
+    for (_, callback) in module.foreign_callback_bridges.iter() {
+        builder.add_callback_signature(callback.native_signature)?;
+    }
+    let externals =
+        lir::NativeExternalMetadata::checked(builder.contracts, builder.link_requirements)
+            .map_err(|_| {
+                StorageLoweringError::InvalidRepresentation("conflicting Wasm extern declarations")
+            })?;
+    Ok((externals, builder.callback_signatures))
+}
+
+#[derive(Clone, Copy)]
+enum CLayoutSource<'a> {
+    Native {
+        target: lir::LirTargetProfile,
+        structs: &'a lir::StructDefs,
+        enums: &'a lir::EnumDefs,
+    },
+    Wasm(lir::wasm::GcTarget, &'a crate::wasm::Projection),
+}
+
+impl CLayoutSource<'_> {
+    fn target(self) -> identity::TargetProfileWireId {
+        match self {
+            Self::Native { target, .. } => target.wire_id(),
+            Self::Wasm(target, _) => identity::TargetProfileWireId::new(target.id),
+        }
+    }
+    fn normalization(self) -> identity::NativeSymbolNormalization {
+        match self {
+            Self::Native { target, .. } => target.contract().native_symbol_normalization(),
+            Self::Wasm(..) => identity::NativeSymbolNormalization::WasmIdentity,
+        }
+    }
+}
+
 struct CanonicalCAbiBuilder<'module> {
     module: &'module mir::Module,
-    structs: &'module lir::StructDefs,
-    enums: &'module lir::EnumDefs,
-    target_profile: lir::LirTargetProfile,
+    source: CLayoutSource<'module>,
     signatures: Vec<identity::CanonicalCAbiSignatureFingerprintRecord>,
     layouts: Vec<identity::CanonicalCAbiLayoutFingerprintRecord>,
     contracts: Vec<identity::NativeExternalContractRecord>,
@@ -92,17 +147,10 @@ struct CanonicalCAbiBuilder<'module> {
 }
 
 impl<'module> CanonicalCAbiBuilder<'module> {
-    fn new(
-        target_profile: lir::LirTargetProfile,
-        module: &'module mir::Module,
-        structs: &'module lir::StructDefs,
-        enums: &'module lir::EnumDefs,
-    ) -> Self {
+    fn new(module: &'module mir::Module, source: CLayoutSource<'module>) -> Self {
         Self {
             module,
-            structs,
-            enums,
-            target_profile,
+            source,
             signatures: Vec::new(),
             layouts: Vec::new(),
             contracts: Vec::new(),
@@ -186,8 +234,8 @@ impl<'module> CanonicalCAbiBuilder<'module> {
         symbol: &identity::SourceNativeSymbol,
     ) -> identity::NativeExternalSymbolKey {
         identity::NativeExternalSymbolKey::for_target(
-            self.target_profile.wire_id(),
-            self.target_profile.contract().native_symbol_normalization(),
+            self.source.target(),
+            self.source.normalization(),
             symbol,
         )
         .expect("validated source native symbols normalize for the selected target")
@@ -204,7 +252,7 @@ impl<'module> CanonicalCAbiBuilder<'module> {
             identity::SourceNativeLibraryBinding::LogicalLibrary(name) => {
                 let record = NativeLinkRequirementRecord::from_key(
                     identity::NativeLinkRequirementKey::for_target(
-                        self.target_profile.wire_id(),
+                        self.source.target(),
                         name.clone(),
                         identity::NativeLibraryKind::TargetDefault,
                         identity::NativeLibraryGrouping::Independent,

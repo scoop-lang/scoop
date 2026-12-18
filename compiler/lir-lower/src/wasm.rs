@@ -25,6 +25,8 @@ pub(crate) struct Projection {
     pub interfaces: crate::dispatch::InterfaceLayouts,
     pub captures: HashMap<mir::ClosureClassId, Vec<Field>>,
     pub bodies: HashMap<mir::FunctionId, BodyId>,
+    bridge_bodies: HashMap<mir::FunctionId, BodyId>,
+    callbacks: native_abi::CallbackSignatures,
     pub external: HashMap<mir::ExternalCallableUseId, BodyId>,
 }
 
@@ -58,6 +60,9 @@ pub fn prepare<'a>(
     let module = input.module();
     let roots = IdentityRoots::new(input);
     let mut info = ModuleInfo {
+        native_externals: Default::default(),
+        c_signatures: Default::default(),
+        c_entries: Default::default(),
         relations: Default::default(),
         globals: Default::default(),
         constants: Default::default(),
@@ -78,6 +83,8 @@ pub fn prepare<'a>(
         interfaces: crate::dispatch::InterfaceLayouts::new(module)?,
         captures: HashMap::new(),
         bodies: HashMap::new(),
+        bridge_bodies: HashMap::new(),
+        callbacks: Default::default(),
         fields: HashMap::new(),
         external: HashMap::new(),
     };
@@ -136,6 +143,8 @@ pub fn prepare<'a>(
         }
     }
     projection.bind_records(module)?;
+    (info.native_externals, projection.callbacks) =
+        native_abi::wasm_externals(module, target, &projection)?;
     for (id, definition) in module.classes.iter() {
         if matches!(
             definition.representation,
@@ -220,6 +229,24 @@ pub fn prepare<'a>(
         }
     }
     let mut external_signatures = HashMap::new();
+    // Storage-bridge identities name the provider's C entry when the target
+    // needs a conversion. Its physical signature is checked after C planning.
+    let mut imported_bridges = std::collections::HashSet::new();
+    let mut local_bridges = std::collections::HashSet::new();
+    for (_, callback) in module.callback_bridges.iter() {
+        match callback.target {
+            mir::StaticCallbackTarget::External {
+                bridge_function, ..
+            } => {
+                imported_bridges.insert(bridge_function);
+            }
+            mir::StaticCallbackTarget::Local {
+                bridge_function, ..
+            } => {
+                local_bridges.insert(bridge_function);
+            }
+        }
+    }
     for (index, root) in input
         .materialization()
         .external_callable_roots()
@@ -232,12 +259,29 @@ pub fn prepare<'a>(
         let id = BodyId::from_key(&key).expect("validated external function");
         let definition = dependencies
             .get(&provider)
-            .and_then(|view| view.definitions.get(&id.into()))
-            .ok_or(LirLoweringError::MissingExternalCallable {
-                index,
-                provider,
-                target,
-            })?;
+            .and_then(|view| view.definitions.get(&id.into()));
+        if imported_bridges.contains(&root.callable()) {
+            projection.external.insert(root.callable(), id);
+            if let Some(definition) = definition {
+                if definition.linkage != Linkage::Strong
+                    || definition.callable.source != root.signature().into()
+                    || definition.callable.effect != lir::GcEffect::NoGc
+                {
+                    return Err(LirLoweringError::ExternalCallableMismatch {
+                        index,
+                        provider,
+                        target,
+                    });
+                }
+                info.imports.insert(id.into(), definition.callable.clone());
+            }
+            continue;
+        }
+        let definition = definition.ok_or(LirLoweringError::MissingExternalCallable {
+            index,
+            provider,
+            target,
+        })?;
         let callable = &definition.callable;
         let (parameters, result) = external_callables::external_signature(module, index, root)?;
         let mismatch = || LirLoweringError::ExternalCallableMismatch {
@@ -296,7 +340,11 @@ pub fn prepare<'a>(
         }
         let owner = lowering::definition_owner(root.subject());
         let body = BodyId::from_key(&owner.body_key()).expect("validated callable identity");
-        projection.bodies.insert(id, body);
+        if !local_bridges.contains(&id) {
+            projection.bodies.insert(id, body);
+        } else {
+            projection.bridge_bodies.insert(id, body);
+        }
         let linkage = match owner {
             scoop_identity::CallableDefinitionOwner::Strong(_) => Linkage::Strong,
             scoop_identity::CallableDefinitionOwner::Odr(member) => {
@@ -317,7 +365,13 @@ pub fn prepare<'a>(
             },
         );
     }
-    let (planning, requests) = calls::prepare(module, &projection, target, &external_signatures)?;
+    let (planning, requests) = calls::prepare(
+        module,
+        &projection,
+        target,
+        &external_signatures,
+        &info.native_externals,
+    )?;
     projection.dispatch(module, &roots, &mut info)?;
     projection.context_fields(module, &mut info)?;
     projection.constants(input, &mut info)?;
@@ -336,7 +390,10 @@ impl Prepared<'_> {
         &self.planning
     }
 
-    pub fn complete(self, plans: CallPlans) -> StorageResult<lir::ConeLirOutput<ModuleInfo>> {
+    pub fn complete(mut self, plans: CallPlans) -> StorageResult<lir::ConeLirOutput<ModuleInfo>> {
+        self.info.c_signatures = self.requests.c_signatures(&plans)?;
+        self.requests
+            .bind_addresses(self.module, &self.projection, &mut self.info, &plans)?;
         let mut functions = Vec::with_capacity(self.projection.bodies.len());
         for &id in &self.module.top_level {
             let Some(&body) = self.projection.bodies.get(&id) else {

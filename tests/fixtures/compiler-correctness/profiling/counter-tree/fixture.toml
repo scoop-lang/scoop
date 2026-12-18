@@ -8,20 +8,14 @@ tags = ["profiling", "runtime", "compiler-correctness"]
 name = "threads"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-c", "${fixture}/../../../language/callback/native.c", "-o", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libprofiling_threads.a", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "compare-exact-layouts"
 argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-profdata}", "${fixture}/program.scoop", "${work}", "${cache}", "${sysroot}", {each = "${link_args}"}]
 timeout = 900
 exit = 0
-stdout = ""
-stderr = ""

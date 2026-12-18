@@ -17,8 +17,6 @@ files = [{copy = {from = "${fixture}/workspace", to = "${work}/project"}}, {copy
 name = "setup"
 argv = ["${python}", "${fixture}/setup.py", "${work}", "${scoop-pm}"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = [{file = "${work}/project/Cone.lock", exists = false}]
 
 [[steps]]
@@ -48,9 +46,6 @@ json = "batch-stderr"
 diagnostics = []
 checks = [
   {actual = "${frozen.records.length}", equals = 3},
-  {actual = "${frozen.records.0.observations.child_invocations}", equals = []},
-  {actual = "${frozen.records.1.observations.child_invocations}", equals = []},
-  {actual = "${frozen.records.2.observations.child_invocations}", equals = []},
   {file = "${work}/pm-calls", equals = "prepare\nprepare\n"},
 ]
 

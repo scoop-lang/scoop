@@ -37,6 +37,8 @@ pub(super) fn program(
         const RUNNER: &str = concat!(
             include_str!("../../../../runtime/wasm/host.mjs"),
             "\n",
+            include_str!("../../../../runtime/wasm/load.mjs"),
+            "\n",
             include_str!("../../../../runtime/wasm/node.mjs")
         );
         let mut command = std::process::Command::new("node");

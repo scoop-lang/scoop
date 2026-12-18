@@ -53,11 +53,13 @@ pub(super) struct Selected<'a> {
     pub globals: BTreeMap<StaticRef, (&'a StaticLayout, &'a StaticImage)>,
     pub pointers: Option<std::collections::BTreeSet<BodyRef>>,
     pub scratch: bool,
+    pub callbacks: bool,
     pub dispatch: Dispatch,
     pub tag: Option<TypeRef>,
     pub task: Option<TypeRef>,
     pub keys: std::collections::BTreeSet<TypeRef>,
     pub host: std::collections::BTreeSet<HostImport>,
+    pub c: BTreeMap<CRef, (String, &'a CallAbi<TypeRef>)>,
     pub constants: BTreeMap<ConstantRef, &'a Constant>,
     pub heap: BTreeMap<TypeRef, &'a HeapLayout>,
     pub functions: BTreeMap<BodyRef, (&'a Definition, &'a FunctionMember)>,
@@ -120,11 +122,23 @@ pub(super) fn select<'a>(
     }
     let mut pointers = None;
     let mut scratch = false;
+    let mut callbacks = false;
     let mut dispatch = Dispatch::default();
     let mut tag = None;
     let mut task = None;
     let mut keys = std::collections::BTreeSet::new();
     let mut host = std::collections::BTreeSet::new();
+    let mut c = BTreeMap::new();
+    let symbols: BTreeMap<CRef, _> = objects
+        .iter()
+        .flat_map(|m| m.native_externals.contracts())
+        .map(|contract| {
+            (
+                contract.symbol_id().into(),
+                contract.symbol_key().native_link_symbol().as_bytes(),
+            )
+        })
+        .collect();
     let mut types = Vec::new();
     let functions = reachable(roots, |id, queue| {
         let provider = providers.get(&id).ok_or(Error::MissingFunction(id))?;
@@ -145,8 +159,15 @@ pub(super) fn select<'a>(
         );
         for part in &member.code {
             match *part {
+                Fragment::Callback(_) => {
+                    callbacks = true;
+                    scratch = true;
+                }
                 Fragment::ReserveLinear | Fragment::ReleaseLinear => scratch = true,
-                Fragment::Bytes(_) => {}
+                Fragment::Bytes(_)
+                | Fragment::StackLoad
+                | Fragment::StackStore
+                | Fragment::StackAddress => {}
                 Fragment::ContextKey(key) => {
                     keys.insert(key);
                 }
@@ -155,6 +176,25 @@ pub(super) fn select<'a>(
                         return Err(Error::ConflictingHeapType(ty));
                     }
                     types.push(ty);
+                }
+                Fragment::C(symbol) => {
+                    let name = symbols
+                        .get(&symbol)
+                        .ok_or(Error::InvalidSignature("unknown C symbol"))?;
+                    let abi = provider
+                        .code
+                        .c_signatures
+                        .get(&symbol)
+                        .ok_or(Error::InvalidSignature("missing C signature"))?;
+                    let name = std::str::from_utf8(name)
+                        .map_err(|_| Error::InvalidSignature("invalid C symbol"))?;
+                    if let Some((_, previous)) = c.insert(symbol, (name.to_owned(), abi))
+                        && previous != abi
+                    {
+                        return Err(Error::InvalidBody(format!(
+                            "conflicting C signatures for {name}"
+                        )));
+                    }
                 }
                 Fragment::Host(import) => {
                     host.insert(import);
@@ -223,6 +263,7 @@ pub(super) fn select<'a>(
                 | Fragment::ArrayWrite(owner, _)
                 | Fragment::ArrayCopy(owner, _)
                 | Fragment::Column(owner, _)
+                | Fragment::CastNullable(owner)
                 | Fragment::Cast(owner)
                 | Fragment::ClassIndex(owner)
                 | Fragment::Matches { target: owner, .. }
@@ -296,6 +337,7 @@ pub(super) fn select<'a>(
     Ok(Selected {
         pointers,
         scratch,
+        callbacks,
         globals,
         heap,
         functions,
@@ -304,6 +346,7 @@ pub(super) fn select<'a>(
         keys,
         tag,
         host,
+        c,
         constants,
     })
 }

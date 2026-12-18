@@ -57,7 +57,7 @@ fn parallel_failures_report_the_first_source_and_leave_no_partial_outputs() {
         .unwrap_err();
         failures.push((failure.code(), failure.to_string()));
         assert!(
-            std::fs::read_dir(cache.join("native-objects-v3"))
+            std::fs::read_dir(cache.join(super::super::objects::CACHE_DIRECTORY))
                 .unwrap()
                 .all(|entry| {
                     let path = entry.unwrap().path();
@@ -217,7 +217,7 @@ fn native_compilation_failure_does_not_publish_a_record() {
         .is_err()
     );
     assert!(
-        std::fs::read_dir(cache.join("native-objects-v3"))
+        std::fs::read_dir(cache.join(super::super::objects::CACHE_DIRECTORY))
             .unwrap()
             .all(|entry| entry
                 .unwrap()
@@ -225,4 +225,40 @@ fn native_compilation_failure_does_not_publish_a_record() {
                 .extension()
                 .is_none_or(|e| e != "json"))
     );
+}
+
+#[test]
+#[ignore = "requires an activated Emscripten SDK"]
+fn wasm_c_objects_track_local_headers_and_keep_relocations() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("cone");
+    let manifest = manifest(
+        &root,
+        "#include <math.h>\n#include <value.h>\n#ifndef SCOOP_TARGET_ENV_WASMGC\n#error wrong target\n#endif\ndouble answer(double x) { return hypot(x, VALUE + EXTRA); }\n",
+    );
+    let header = root.join("include/value.h");
+    std::fs::write(&header, "#define VALUE 3\n").unwrap();
+    let tools = crate::CToolchainOptions::default();
+    let workers = scoop_process::WorkerSlots::new(std::num::NonZeroUsize::new(2).unwrap());
+    let build = || {
+        prepare_wasm_objects(
+            &manifest,
+            scoop_target_data::WASM32_GC,
+            &tools,
+            OptimizationMode::Release,
+            &crate::development_runtime_root(),
+            &directory.path().join("cache"),
+            &workers,
+        )
+        .unwrap()
+    };
+    let cold = build();
+    assert_eq!(cold, build());
+    let object = std::fs::read(&cold.objects()[0]).unwrap();
+    assert!(object.starts_with(b"\0asm"));
+    assert!(object.windows(10).any(|w| w == b"reloc.CODE"));
+    std::fs::write(header, "#define VALUE 40\n").unwrap();
+    let changed = build();
+    assert_ne!(changed.key(), cold.key());
+    assert_ne!(std::fs::read(&changed.objects()[0]).unwrap(), object);
 }

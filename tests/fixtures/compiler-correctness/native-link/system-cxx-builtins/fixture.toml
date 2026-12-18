@@ -10,15 +10,11 @@ tags = ["native-link", "compiler-correctness"]
 name = "builtins"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/../system-archive-builtins/builtins.c", "-o", "${work}/builtins.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["/usr/bin/ar", "rcs", "${work}/libscoop_test_builtins.a", "${work}/builtins.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"

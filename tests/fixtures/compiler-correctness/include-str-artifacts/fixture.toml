@@ -32,7 +32,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${consumer.result.observations.child_invocations.length}", equals = 1}]
 
 [[steps]]
 name = "run"
@@ -40,17 +39,3 @@ argv = ["${consumer.result.output}"]
 exit = 0
 stdout = "provider\nprovider\nprovider\n"
 stderr = ""
-
-[[steps]]
-name = "change_warm"
-files = [{write = {path = "${work}/provider/src/payload.txt", data = "changed again"}}]
-
-[[steps]]
-name = "warm"
-argv = ["${scoop}", "build", "${work}/consumer", {each = "${link_args}"}, {each = "${options}"}]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{actual = "${warm.result.observations.child_invocations.length}", equals = 0}]

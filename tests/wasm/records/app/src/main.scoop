@@ -1,0 +1,54 @@
+package demo
+
+@Global private var state: Int = 7
+
+@CLayout struct Scalar(val x: Float)
+
+@CLayout struct Wrapper(val s: Scalar)
+
+@CLayout struct Part(val n: Long, val b: UInt8)
+
+@CLayout struct Record(val flag: Boolean, val value: Part, val tail: Int)
+
+@Extern(name = "negate")
+private fun negate(value: Wrapper): Wrapper
+
+@Extern(name = "transform")
+private fun transform(left: Record, right: Record, increment: Int8, amount: UInt16): Record
+
+@Extern(name = "grow")
+private fun grow(local: Ptr<Int>, global: Ptr<Int>, first: Ptr<Int>, alias: Ptr<Int>): Int
+
+@Unsafe
+fun main() {
+    println(negate(Wrapper(Scalar(1.5f))).s.x)
+    val input = Record(true, Part(40L, 251u), 4)
+    val result = transform(input, input, -2, 65530u)
+    println(input.value.n)
+    println(result.value.n)
+    println(result.value.b)
+    println(result.tail)
+    println(result.flag)
+    val array = MutableArray<Int>(1L) { 33 }
+    val alias = array
+    try {
+        array
+            .withDataPointer<Int, Unit> { first, _ ->
+                @Unsafe {
+                    array
+                        .withDataPointer<Int, Unit> { second, _ ->
+                            @Unsafe {
+                                var local = 2
+                                println(grow(addressOf(local), addressOf(state), first, second))
+                                println(local)
+                                println(state)
+                                println(alias[0L])
+                                throw IllegalStateException()
+                            }
+                        }
+                }
+            }
+    } catch (_: IllegalStateException) {
+        println(array[0L])
+    }
+}

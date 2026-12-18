@@ -83,14 +83,15 @@ impl WireDecode for ArtifactManifestSummaryV1 {
 }
 
 fn semantic(d: &mut Decoder<'_>) -> Result<SemanticFingerprintRecord, WireError> {
-    d.expect_map(5)?;
+    d.expect_map(6)?;
     Ok(SemanticFingerprintRecord::from_digests(
         crate::HirFingerprint::from_array(*d.field(1, Digest256::decode)?.as_array()),
         crate::MirFingerprint::from_array(*d.field(2, Digest256::decode)?.as_array()),
         crate::LirFingerprint::from_array(*d.field(3, Digest256::decode)?.as_array()),
         d.field(4, |d| availability(d, crate::CodeFingerprint::from_array))?,
         d.field(5, |d| availability(d, RuntimeImageFingerprint::from_array))?,
-    ))
+    )
+    .with_publication(d.field(6, |d| availability(d, Digest256::from_array))?))
 }
 
 fn availability<T>(

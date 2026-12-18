@@ -41,14 +41,12 @@ name = "single-slice"
 argv = ["xcrun", "lipo", "-archs", "${framework}/MobileKit"]
 exit = 0
 stdout = "arm64\n"
-stderr = ""
 
 [[steps]]
 name = "install-name"
 argv = ["xcrun", "otool", "-D", "${framework}/MobileKit"]
 exit = 0
 stdout = { regex = "(?s).*\\n@rpath/MobileKit\\.framework/MobileKit\\n" }
-stderr = ""
 
 [[steps]]
 name = "select-static-library"

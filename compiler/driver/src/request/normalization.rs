@@ -60,10 +60,7 @@ pub fn normalize_protocol_build_request(
         scoop_target_data::compilation_target(build.target().canonical_triple())
     {
         let tools = build.target();
-        if build.native_build().is_some()
-            || tools.compiler().is_some()
-            || tools.cxx_compiler().is_some()
-            || tools.native_sysroot().is_some()
+        if tools.native_sysroot().is_some()
             || tools.apple_minimum_os().is_some()
             || tools.resolved_toolchain().is_some()
         {
@@ -74,7 +71,13 @@ pub fn normalize_protocol_build_request(
                 ),
             ));
         }
-        target::SelectedTarget::WasmGc(profile)
+        target::SelectedTarget::WasmGc(
+            profile,
+            Box::new(
+                scoop_toolchain::CToolchainOptions::from_request(tools)
+                    .map_err(BuildRequestNormalizationError::Target)?,
+            ),
+        )
     } else if output.artifact().is_none() {
         target::SelectedTarget::Frontend(
             scoop_toolchain::select_target(build.target().canonical_triple())

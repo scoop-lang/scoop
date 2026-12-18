@@ -7,10 +7,18 @@ use crate::Lowerer;
 impl Lowerer {
     pub(super) fn wasm_extern(&self, ext: &hir::ExternFunction) -> Result<(), String> {
         let symbol = &ext.native_symbol;
-        if ext.abi.is_c() || !ext.library.is_empty() {
+        if !ext.library.is_empty() {
             return Err(format!(
                 "wasm32 GC does not support native extern `{symbol}`"
             ));
+        }
+        if ext.abi.is_c() {
+            return match ext.result {
+                ExternResult::Direct(_) => Ok(()),
+                _ => Err(format!(
+                    "wasm32 GC does not support captureErrno for `{symbol}`"
+                )),
+            };
         }
         let (params, result) = if let Some(import) = WasmHostImport::from_symbol(symbol) {
             (import.parameters(), import.result())

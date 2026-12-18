@@ -17,6 +17,34 @@ struct Deployment {
     required: Vec<PathBuf>,
 }
 
+/// Native bundles and Web files share the same basename and conflict rules.
+pub fn resource_files<'a>(
+    parent: &Path,
+    resources: impl Iterator<Item = &'a PathBuf>,
+) -> Result<BTreeMap<PathBuf, PathBuf>, ToolchainError> {
+    let mut copies = BTreeMap::new();
+    let mut names = BTreeMap::new();
+    for resource in resources {
+        let basename = resource
+            .file_name()
+            .ok_or_else(|| error("resource has no basename"))?;
+        let destination = parent.join(basename);
+        let name = basename.to_string_lossy().to_lowercase();
+        if let Some(previous) = names.insert(name, resource)
+            && previous != resource
+        {
+            return Err(error(format!(
+                "conflicting native resource {}: {} and {}",
+                destination.display(),
+                previous.display(),
+                resource.display()
+            )));
+        }
+        copies.insert(destination, resource.clone());
+    }
+    Ok(copies)
+}
+
 pub fn deploy_native_resources(
     outputs: &[NativeLibraryOutput],
     executable: &Path,
@@ -31,34 +59,16 @@ pub fn deploy_native_resources(
     let directory = cache.join("native-resources-v1");
     let record_path = directory.join(format!("{key}.json"));
     let mut outputs = outputs.to_vec();
-    let mut copies = BTreeMap::new();
-    let mut names = BTreeMap::new();
+    let mut copies = resource_files(parent, outputs.iter().flat_map(|o| &o.resources))?;
+    if copies.contains_key(&executable) {
+        return Err(error(format!(
+            "native resource conflicts with executable {}",
+            executable.display()
+        )));
+    }
+    copies.retain(|destination, source| destination != source);
     for resource in outputs.iter_mut().flat_map(|output| &mut output.resources) {
-        let basename = resource
-            .file_name()
-            .ok_or_else(|| error("resource has no basename"))?;
-        let destination = parent.join(basename);
-        if destination == executable {
-            return Err(error(format!(
-                "native resource conflicts with executable {}",
-                executable.display()
-            )));
-        }
-        let name = basename.to_string_lossy().to_lowercase();
-        if let Some(previous) = names.insert(name, resource.clone())
-            && previous != *resource
-        {
-            return Err(error(format!(
-                "conflicting native resource {}: {} and {}",
-                destination.display(),
-                previous.display(),
-                resource.display()
-            )));
-        }
-        if *resource != destination {
-            copies.insert(destination.clone(), resource.clone());
-        }
-        *resource = destination;
+        *resource = parent.join(resource.file_name().expect("validated resource basename"));
     }
     if copies.is_empty() && !record_path.try_exists().map_err(error)? {
         return Ok(outputs);

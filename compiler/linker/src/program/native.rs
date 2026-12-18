@@ -5,10 +5,10 @@ use crate::native_input::{NativeContent, NativeObjectId};
 use crate::{NativeSymbolDefinition, NativeSymbolKind};
 
 mod contracts;
-pub(super) mod declarations;
+pub(crate) mod declarations;
 mod selection;
 
-pub(super) struct Declarations<'a> {
+pub(crate) struct Declarations<'a> {
     contract: &'a NativeExternalContract,
     origins: Vec<String>,
     difference: Option<String>,

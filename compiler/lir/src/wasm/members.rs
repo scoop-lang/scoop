@@ -1,5 +1,5 @@
 //! Stable cross-Cone type and callable references. A link member contains
-//! no MIR, local arena ids, native symbols or engine-specific module indices.
+//! no MIR, local arena ids or engine-specific module indices.
 use super::*;
 use scoop_identity::{
     ConeIdentity, DecodedExactCallableSignature, DecodedPersistentId, OdrGroupId,
@@ -32,6 +32,7 @@ pub enum StaticImage {
     Linear(Vec<u8>),
 }
 
+pub type CRef = DecodedPersistentId<scoop_identity::PersistentNativeExternalSymbolId>;
 pub type BodyRef = DecodedPersistentId<PersistentCallableBodyId>;
 pub type TypeRef = DecodedPersistentId<PersistentExactTypeId>;
 /// Only the type tests and concrete closures in this Cone require signatures.
@@ -100,9 +101,17 @@ pub struct Interface {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Fragment {
+    Callback(CallbackOp),
+    CastNullable(TypeRef),
+    /// The top is relative to the activation's stack region. Only a
+    /// materialized address includes the base of the instance's storage.
+    StackLoad,
+    StackStore,
+    StackAddress,
     ReserveLinear,
     ReleaseLinear,
     Host(HostImport),
+    C(CRef),
     Bytes(Vec<u8>),
     Constant(ConstantRef),
     PrintTrace {
@@ -154,6 +163,7 @@ pub struct FunctionMember {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Code {
+    pub c_signatures: BTreeMap<CRef, CallAbi<TypeRef>>,
     pub globals: BTreeMap<StaticRef, StaticImage>,
     pub functions: BTreeMap<BodyRef, FunctionMember>,
     pub constants: BTreeMap<ConstantRef, Constant>,
@@ -161,6 +171,7 @@ pub struct Code {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Members {
+    pub native_externals: crate::NativeExternalMetadata,
     pub target: TargetProfileId,
     pub cone: ConeIdentity,
     pub interface: Interface,
@@ -216,4 +227,33 @@ pub struct Library {
     pub provider: ConeIdentity,
     pub target: TargetProfileId,
     pub interface: Interface,
+}
+
+/// Private Wasm functions for an instance's managed callback table.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum CallbackOp {
+    Register,
+    Enter,
+    Closure,
+    Snapshot,
+    Leave,
+    Retain,
+    Release,
+    State,
+    Failure,
+}
+
+impl CallbackOp {
+    pub const ALL: [Self; 9] = [
+        Self::Register,
+        Self::Enter,
+        Self::Closure,
+        Self::Snapshot,
+        Self::Leave,
+        Self::Retain,
+        Self::Release,
+        Self::State,
+        Self::Failure,
+    ];
 }

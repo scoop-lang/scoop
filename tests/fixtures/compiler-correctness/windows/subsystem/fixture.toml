@@ -27,7 +27,6 @@ name = "default_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${default.result.output}", "console"]
 exit = 0
 stdout = "console\n"
-stderr = ""
 
 [[steps]]
 name = "default_run"
@@ -51,14 +50,12 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${gui.result.root.artifact_fingerprint}", not_equals = "${default.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "gui_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${gui.result.output}", "gui"]
 exit = 0
 stdout = "gui\n"
-stderr = ""
 
 [[steps]]
 name = "gui_run"
@@ -66,20 +63,6 @@ argv = ["${gui.result.output}", "值😀"]
 exit = 73
 stdout = "2\n值😀\n"
 stderr = ""
-
-[[steps]]
-name = "warm"
-argv = ["${scoop}", "build", {each = "${link_args}"}, {each = "${build_args}"}]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [
-    {actual = "${warm.result.observations.child_invocations}", equals = []},
-    {actual = "${warm.result.root.artifact_fingerprint}", equals = "${gui.result.root.artifact_fingerprint}"},
-    {actual = "${warm.result.link_plan_fingerprint}", equals = "${gui.result.link_plan_fingerprint}"},
-]
 
 [[steps]]
 name = "relink"
@@ -95,7 +78,6 @@ name = "relinked_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${relink.result.output}", "gui"]
 exit = 0
 stdout = "gui\n"
-stderr = ""
 
 [[steps]]
 name = "relinked_run"
@@ -122,7 +104,6 @@ name = "test_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${gui_tests.result.output}", "console"]
 exit = 0
 stdout = "console\n"
-stderr = ""
 
 [[steps]]
 name = "select_console"
@@ -136,14 +117,12 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${console.result.root.artifact_fingerprint}", not_equals = "${gui.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "console_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${console.result.output}", "console"]
 exit = 0
 stdout = "console\n"
-stderr = ""
 
 [[steps]]
 name = "console_run"

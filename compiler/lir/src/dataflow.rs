@@ -3,6 +3,9 @@
 
 use crate::*;
 
+mod liveness;
+pub use liveness::{BlockLiveness, block_liveness};
+
 /// A parameter or body-local storage slot, independent of its GC representation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ValueSlot {
@@ -39,6 +42,16 @@ pub fn visit_instruction_uses(
 ) {
     match instruction {
         Instruction::Wasm(operation) => match operation {
+            wasm::Operation::RegisterCallback {
+                closure, snapshot, ..
+            } => {
+                visit(*closure);
+                visit(*snapshot);
+            }
+            wasm::Operation::RetainCallback { callback }
+            | wasm::Operation::ReleaseCallback { callback }
+            | wasm::Operation::CallbackState { callback, .. }
+            | wasm::Operation::CallbackFailure { callback, .. } => visit(*callback),
             wasm::Operation::EndBorrow { object, state, .. } => {
                 visit(*object);
                 visit(*state);
@@ -121,9 +134,9 @@ pub fn visit_instruction_uses(
                 arguments.iter().copied().for_each(visit)
             }
             wasm::Operation::AllocationOverflow => {}
-            wasm::Operation::Host { arguments, .. } | wasm::Operation::Call { arguments, .. } => {
-                arguments.iter().copied().for_each(visit)
-            }
+            wasm::Operation::C { arguments, .. }
+            | wasm::Operation::Host { arguments, .. }
+            | wasm::Operation::Call { arguments, .. } => arguments.iter().copied().for_each(visit),
         },
         Instruction::AtomicLoad { location, .. } => {
             visit(location.object);
@@ -352,7 +365,13 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             wasm::Operation::ArrayAllocate { out, .. } => Some(*out),
             wasm::Operation::ArrayAccess { access, .. } => access.out(),
             wasm::Operation::StaticSet { .. } | wasm::Operation::Finish { .. } => None,
-            wasm::Operation::FunctionAddress { out, .. }
+            wasm::Operation::RetainCallback { .. } | wasm::Operation::ReleaseCallback { .. } => {
+                None
+            }
+            wasm::Operation::RegisterCallback { out, .. }
+            | wasm::Operation::CallbackState { out, .. }
+            | wasm::Operation::CallbackFailure { out, .. }
+            | wasm::Operation::FunctionAddress { out, .. }
             | wasm::Operation::StaticAddress { out, .. }
             | wasm::Operation::StaticGet { out, .. }
             | wasm::Operation::Enter { out, .. }
@@ -371,7 +390,8 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             | wasm::Operation::StructGet { out, .. } => Some(*out),
             wasm::Operation::Raise { .. } | wasm::Operation::StructSet { .. } => None,
             wasm::Operation::AllocationOverflow => None,
-            wasm::Operation::Host { out, .. }
+            wasm::Operation::C { out, .. }
+            | wasm::Operation::Host { out, .. }
             | wasm::Operation::Call { out, .. }
             | wasm::Operation::Indirect { out, .. }
             | wasm::Operation::Dispatch { out, .. } => Some(*out),

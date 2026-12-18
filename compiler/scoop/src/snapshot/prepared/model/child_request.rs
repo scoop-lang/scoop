@@ -105,11 +105,11 @@ impl PreparedBuildGraph {
         output_kind: NodeOutput<'_>,
     ) -> Result<ChildInvocationPlanV1, ChildRequestPlanError> {
         let completed = completed_map(identity, completed)?;
-        let production = if self.context.target.native_profile().is_none()
-            || matches!(
-                output_kind,
-                NodeOutput::Check | NodeOutput::Documentation(_, false)
-            ) {
+        let artifact = matches!(
+            output_kind,
+            NodeOutput::Artifact | NodeOutput::Documentation(_, true)
+        );
+        let production = if self.context.target.native_profile().is_none() || !artifact {
             None
         } else {
             Some(
@@ -122,6 +122,11 @@ impl PreparedBuildGraph {
         let target = match &production {
             Some(target) => target
                 .child_request()
+                .map_err(ChildRequestPlanError::Toolchain)?,
+            None if artifact => self
+                .context
+                .target
+                .request()
                 .map_err(ChildRequestPlanError::Toolchain)?,
             None => scoop_protocol::TargetSelectionRequestV1::new(
                 self.context.target.canonical_triple().into(),
@@ -173,10 +178,7 @@ impl PreparedBuildGraph {
             }
             None => return Err(ChildRequestPlanError::UnknownNode(identity)),
         };
-        let output_path = if matches!(
-            output_kind,
-            NodeOutput::Artifact | NodeOutput::Documentation(_, true)
-        ) {
+        let output_path = if artifact {
             Some(
                 self.staging
                     .plan_output(&identity.to_string())
@@ -185,8 +187,8 @@ impl PreparedBuildGraph {
         } else {
             None
         };
-        let native_build = match (production.as_ref(), self.nodes.get(&identity)) {
-            (Some(_), Some(PreparedGraphNode::ManifestSource(_))) => {
+        let native_build = match (artifact, self.nodes.get(&identity)) {
+            (true, Some(PreparedGraphNode::ManifestSource(_))) => {
                 Some(scoop_protocol::NativeBuildPathsV1 {
                     sysroot: path_carrier(self.context.sysroot.as_path())?,
                     cache: path_carrier(self.context.cache_root.as_path())?,
@@ -198,6 +200,8 @@ impl PreparedBuildGraph {
         io.report_progress = self.context.diagnostics == crate::DiagnosticsPolicy::Human;
         if let Some(target) = production {
             io = io.with_toolchain(target.c_bridge_toolchain());
+        } else if native_build.is_some() {
+            io = io.with_emscripten();
         }
         let output = match output_kind {
             NodeOutput::Check => scoop_protocol::ScoopcOutputRequestV1::Check,

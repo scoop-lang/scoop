@@ -195,15 +195,40 @@ pub(super) fn exact_option_payload<'a>(
     argument
 }
 
+/// Leaves whose C representation does not depend on a target's aggregate layout.
+pub(super) fn c_scalar_type(module: &mir::Module, ty: &mir::Type) -> Option<lir::CType> {
+    match ty {
+        mir::Type::Integer(kind) => Some(lir::CType::Integer(integer_kind(*kind))),
+        mir::Type::Boolean => Some(lir::CType::Boolean),
+        mir::Type::Struct(id) => match module.structs[*id].representation {
+            mir::StructRepresentation::Intrinsic(mir::IntrinsicStructRepresentation::Float(
+                kind,
+            )) => Some(lir::CType::Float(kind)),
+            mir::StructRepresentation::Intrinsic(mir::IntrinsicStructRepresentation::Char) => {
+                Some(lir::CType::Integer(lir::IntegerKind::UNSIGNED_32))
+            }
+            mir::StructRepresentation::Declared(mir::DeclaredStruct {
+                c_abi: mir::StructCAbi::UInt64Field { .. },
+                ..
+            }) => Some(lir::CType::Integer(lir::IntegerKind::UNSIGNED_64)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 pub(super) fn c_ffi_type(
     module: &mir::Module,
     structs: &lir::StructDefs,
     enums: &lir::EnumDefs,
     ty: &mir::Type,
 ) -> lir::CType {
+    if let Some(scalar) = c_scalar_type(module, ty) {
+        return scalar;
+    }
     match ty {
         mir::Type::Unit => unreachable!("Unit has no C object representation"),
-        mir::Type::Integer(kind) => lir::CType::Integer(integer_kind(*kind)),
+        mir::Type::Integer(_) | mir::Type::Boolean => unreachable!("handled by c_scalar_type"),
         mir::Type::Enum(id, _) if module.enums[*id].representation.integer_kind().is_some() => {
             let kind = module.enums[*id]
                 .representation
@@ -217,7 +242,6 @@ pub(super) fn c_ffi_type(
         mir::Type::MachineScalar(kind) => {
             unreachable!("internal machine scalar {kind:?} cannot cross source C FFI")
         }
-        mir::Type::Boolean => lir::CType::Boolean,
         mir::Type::Ptr(pointee) => lir::CType::DataPointer {
             pointee: c_data_pointee(module, structs, enums, pointee),
             storage: lir::CDataPointerStorage::Direct,
@@ -228,35 +252,11 @@ pub(super) fn c_ffi_type(
                 storage: lir::CCodePointerStorage::Direct,
             }
         }
-        mir::Type::Struct(id) => {
-            if let mir::StructRepresentation::Intrinsic(
-                mir::IntrinsicStructRepresentation::Float(kind),
-            ) = module.structs[*id].representation
-            {
-                return lir::CType::Float(kind);
-            }
-            if matches!(
-                module.structs[*id].representation,
-                mir::StructRepresentation::Intrinsic(mir::IntrinsicStructRepresentation::Char)
-            ) {
-                return lir::CType::Integer(lir::IntegerKind::UNSIGNED_32);
-            }
-            if matches!(
-                module.structs[*id].representation,
-                mir::StructRepresentation::Declared(mir::DeclaredStruct {
-                    c_abi: mir::StructCAbi::UInt64Field { .. },
-                    ..
-                })
-            ) {
-                lir::CType::Integer(lir::IntegerKind::UNSIGNED_64)
-            } else {
-                lir::CType::Struct(
-                    structs
-                        .c_ref(struct_def_id(*id))
-                        .expect("C struct storage requires an explicit C layout"),
-                )
-            }
-        }
+        mir::Type::Struct(id) => lir::CType::Struct(
+            structs
+                .c_ref(struct_def_id(*id))
+                .expect("C struct storage requires an explicit C layout"),
+        ),
         mir::Type::Enum(id, args) if module.option_core(*id).is_some() => {
             match exact_option_payload(module, *id, args) {
                 mir::Type::Ptr(pointee) => {

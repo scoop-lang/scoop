@@ -74,6 +74,8 @@ fn run_cases(
         const RUNNER: &str = concat!(
             include_str!("../../../../runtime/wasm/host.mjs"),
             "\n",
+            include_str!("../../../../runtime/wasm/load.mjs"),
+            "\n",
             include_str!("../../../../runtime/wasm/test.mjs")
         );
         command

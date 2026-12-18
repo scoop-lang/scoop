@@ -237,13 +237,7 @@ fn rich_input() -> ConeCompileCacheInputV1 {
             modified: UNIX_EPOCH,
             role: SourceRole::Production,
         }],
-        vec![CompileDependencyInputV1::new(
-            core.cone().clone(),
-            semantic.hir(),
-            semantic.mir(),
-            semantic.lir(),
-            CodeFingerprint::from_array([10; 32]),
-        )],
+        vec![CompileDependencyInputV1::new(core.cone().clone(), semantic)],
         selection.target().fingerprint().unwrap(),
         selection.backend().fingerprint().unwrap(),
         Some(scoop_lir::DarwinPackedVersionV1::from_components(15, 0, 0).unwrap()),
@@ -267,23 +261,31 @@ fn source_metadata_changes_the_compile_key() {
 }
 
 #[test]
-fn dependency_code_changes_the_cache_key_without_changing_semantic_requirements() {
+fn dependency_link_code_does_not_invalidate_compilation_but_odr_availability_does() {
     let original = rich_input();
     let mut changed = original.clone();
-    changed.dependencies[0].code = CodeFingerprint::from_array([11; 32]);
-    assert_ne!(original.key().unwrap(), changed.key().unwrap());
-    assert_eq!(
-        original.dependencies[0].hir(),
-        changed.dependencies[0].hir()
-    );
-    assert_eq!(
-        original.dependencies[0].mir(),
-        changed.dependencies[0].mir()
-    );
-    assert_eq!(
-        original.dependencies[0].lir(),
-        changed.dependencies[0].lir()
-    );
+    let dep = &original.dependencies[0];
+    let input = |byte| {
+        CompileDependencyInputV1::new(
+            dep.cone.clone(),
+            SemanticFingerprintRecord::from_digests(
+                dep.hir(),
+                dep.mir(),
+                dep.lir(),
+                FingerprintAvailability::Available(scoop_slib::CodeFingerprint::from_array(
+                    [byte; 32],
+                )),
+                FingerprintAvailability::Unavailable,
+            ),
+        )
+    };
+    changed.dependencies[0] = input(10);
+    let first = changed.key().unwrap();
+    changed.dependencies[0] = input(11);
+    assert_eq!(first, changed.key().unwrap());
+    changed.dependencies[0].publication =
+        FingerprintAvailability::Available(sha256(b"ODR candidate"));
+    assert_ne!(first, changed.key().unwrap());
 }
 
 #[test]

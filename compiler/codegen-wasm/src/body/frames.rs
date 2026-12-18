@@ -6,7 +6,7 @@ use enc::BlockType::Empty;
 impl Writer<'_> {
     pub(super) fn linear_base(&mut self, id: lir::LocalId) -> Result<(), Error> {
         match self.function.locals[id].lifetime() {
-            lir::LocalPlaceLifetime::FunctionActivation => self.op(Op::GlobalGet(0)),
+            lir::LocalPlaceLifetime::FunctionActivation => self.code.push(Fragment::StackAddress),
             lir::LocalPlaceLifetime::CoroutineFrame { parameter, .. } => {
                 let frame = self
                     .function

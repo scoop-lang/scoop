@@ -60,8 +60,6 @@ stderr = ""
 name = "link"
 argv = ["${scoop-link}", {"each" = "${link_args}"}, {"each" = "${symbol_args}"}, "--root-slib", "${build.result.root.path}", {"each" = "${build.result.dependencies}", "field" = "path", "prefix" = "--dep-slib"}, "--runtime-objects", "${build.result.runtime_index}", "-o", "${work}/programs/link/program", "--cache-dir", "${cache}", "--sysroot", "${sysroot}", "--enable-stack-trace=${stack_trace}"]
 exit = 0
-stdout = "link-plan ${build.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "run_linked"

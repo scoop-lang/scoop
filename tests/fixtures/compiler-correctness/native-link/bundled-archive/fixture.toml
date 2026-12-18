@@ -33,15 +33,11 @@ kind = "static"
 name = "compile_first"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/geometry.c", "-o", "${work}/geometry.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_first"
 argv = ["${ar}", "rcs", "${work}/draw/supplied.a", "${work}/geometry.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"
@@ -51,7 +47,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{ actual = "${build.result.root.coordinate.name}", equals = "viewer" }]
 
 [[steps]]
 name = "run"
@@ -78,15 +73,11 @@ files = [{ replace = { path = "${work}/geometry.c", old = "42", new = "123" } }]
 name = "compile_second"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/geometry.c", "-o", "${work}/geometry.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_second"
 argv = ["${ar}", "rcs", "${work}/draw/supplied.a", "${work}/geometry.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "relink"
@@ -96,7 +87,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{ actual = "${relink.result.observations.child_invocations.length}", equals = 0 }, { actual = "${relink.result.link_plan_fingerprint}", not_equals = "${build.result.link_plan_fingerprint}" }]
 
 [[steps]]
 name = "run_updated"

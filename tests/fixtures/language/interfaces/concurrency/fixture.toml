@@ -8,15 +8,11 @@ variants = [{"name" = "release", "vars" = {"profile" = "release"}}]
 name = "threads"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-c", "${fixture}/../../callback/native.c", "-o", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libm34_interface_threads.a", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"

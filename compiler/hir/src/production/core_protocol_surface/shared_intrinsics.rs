@@ -22,11 +22,6 @@ impl CoreCompilerProtocolSurfaceV1 {
                     | IntrinsicFunctionKind::GcReleaseHandleRaw
                     | IntrinsicFunctionKind::GcStats
                     | IntrinsicFunctionKind::GcCollect
-                    | IntrinsicFunctionKind::ForeignCallbackRegister
-                    | IntrinsicFunctionKind::ForeignCallbackRetain
-                    | IntrinsicFunctionKind::ForeignCallbackRelease
-                    | IntrinsicFunctionKind::ForeignCallbackState
-                    | IntrinsicFunctionKind::ForeignCallbackFailure
             )
         {
             return Err(IntrinsicCallableContractError::CallableKind(kind));

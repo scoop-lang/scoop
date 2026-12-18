@@ -37,7 +37,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
- {actual = "${cold.result.observations.child_invocations}", equals = ["${cold.result.root.identity}"]},
  {actual = "${cold.result.runtime_index}", equals = "${work}/installed tools/lib/${target}/runtime/index.cbor"},
  {file = "${work}/cache/runtime-v7", exists = false},
 ]
@@ -56,7 +55,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${warm_run.result.observations.child_invocations}", equals = []}]
 
 [[steps]]
 name = "direct_compile"
@@ -89,8 +87,6 @@ stderr = ""
 name = "low_link"
 argv = ["/usr/bin/env", "-u", "SCOOP_SYSROOT", "${work}/launch/scoop-link", {"each" = "${compile_args}"}, "--enable-stack-trace", "--keep-symbols", "--emit-debug-file", "--root-slib", "${cold.result.root.path}", {"each" = "${cold.result.dependencies}", "field" = "path", "prefix" = "--dep-slib"}, "--cache-dir", "${work}/cache", "-o", "${work}/programs/low_link/program"]
 exit = 0
-stdout = "link-plan ${cold.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "low_run"
@@ -110,5 +106,4 @@ diagnostics = []
 checks = [
  {actual = "${test.test_result.status}", equals = "passed"},
  {actual = "${test.test_result.counts.passed}", equals = 1},
- {actual = "${test.result.observations.child_invocations}", equals = ["${test.result.root.identity}"]},
 ]

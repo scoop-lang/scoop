@@ -84,21 +84,21 @@ impl CoreCompilerProtocolSurfaceV1 {
                 (12, &self.ffi_protocol.align_of),
                 (14, &self.ffi_protocol.gc_leaf_fun_ptr_as_fun_ptr),
                 (15, &self.ffi_protocol.fun_ptr_as_gc_leaf),
+                (26, &self.ffi_protocol.register),
+                (27, &self.ffi_protocol.retain),
+                (28, &self.ffi_protocol.release),
+                (29, &self.ffi_protocol.query_state),
+                (30, &self.ffi_protocol.failure),
             ],
         )?;
         if let Some(native) = &self.native_protocol {
             require_source_callables(
                 CoreProtocolProductKindV1::Native,
                 &[
-                    (10, &native.register),
-                    (11, &native.retain),
-                    (12, &native.release),
-                    (13, &native.query_state),
-                    (14, &native.failure),
-                    (17, &native.gc_pin_raw),
-                    (18, &native.gc_unpin_raw),
-                    (19, &native.gc_get_handle_raw),
-                    (20, &native.gc_release_handle_raw),
+                    (2, &native.gc_pin_raw),
+                    (3, &native.gc_unpin_raw),
+                    (4, &native.gc_get_handle_raw),
+                    (5, &native.gc_release_handle_raw),
                 ],
             )?;
         }
@@ -197,39 +197,30 @@ impl CoreCompilerProtocolSurfaceV1 {
                 IntrinsicFunctionKind::CurrentSourceLocation,
                 &location.current,
             ),
+            (
+                IntrinsicFunctionKind::ForeignCallbackRegister,
+                &ffi.register,
+            ),
+            (IntrinsicFunctionKind::ForeignCallbackRetain, &ffi.retain),
+            (IntrinsicFunctionKind::ForeignCallbackRelease, &ffi.release),
+            (
+                IntrinsicFunctionKind::ForeignCallbackState,
+                &ffi.query_state,
+            ),
+            (IntrinsicFunctionKind::ForeignCallbackFailure, &ffi.failure),
         ]
         .into_iter()
-        .chain(self.native_protocol.iter().flat_map(|callback| {
+        .chain(self.native_protocol.iter().flat_map(|native| {
             [
-                (IntrinsicFunctionKind::GcPinRaw, &callback.gc_pin_raw),
-                (IntrinsicFunctionKind::GcUnpinRaw, &callback.gc_unpin_raw),
+                (IntrinsicFunctionKind::GcPinRaw, &native.gc_pin_raw),
+                (IntrinsicFunctionKind::GcUnpinRaw, &native.gc_unpin_raw),
                 (
                     IntrinsicFunctionKind::GcGetHandleRaw,
-                    &callback.gc_get_handle_raw,
+                    &native.gc_get_handle_raw,
                 ),
                 (
                     IntrinsicFunctionKind::GcReleaseHandleRaw,
-                    &callback.gc_release_handle_raw,
-                ),
-                (
-                    IntrinsicFunctionKind::ForeignCallbackRegister,
-                    &callback.register,
-                ),
-                (
-                    IntrinsicFunctionKind::ForeignCallbackRetain,
-                    &callback.retain,
-                ),
-                (
-                    IntrinsicFunctionKind::ForeignCallbackRelease,
-                    &callback.release,
-                ),
-                (
-                    IntrinsicFunctionKind::ForeignCallbackState,
-                    &callback.query_state,
-                ),
-                (
-                    IntrinsicFunctionKind::ForeignCallbackFailure,
-                    &callback.failure,
+                    &native.gc_release_handle_raw,
                 ),
             ]
         }))

@@ -164,6 +164,7 @@ impl BlockConstants {
                 lir::wasm::Operation::Call { .. }
                 | lir::wasm::Operation::Dispatch { .. }
                 | lir::wasm::Operation::Indirect { .. }
+                | lir::wasm::Operation::C { .. }
                 | lir::wasm::Operation::Host { .. }
                 | lir::wasm::Operation::PrintTrace { .. },
             ) => clobber_addresses = true,

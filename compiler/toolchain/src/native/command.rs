@@ -63,7 +63,13 @@ pub(super) fn base(
     if language == NativeSourceLanguage::ObjectiveC {
         command.arg("-fobjc-arc");
     }
-    if crate::windows_native::is_windows_target(compiler.c()) {
+    let Some(machine) = compiler.machine() else {
+        command.args(super::emscripten_flags(
+            language == NativeSourceLanguage::Cxx,
+        ));
+        return Ok(command);
+    };
+    if crate::windows_native::is_windows_target(machine) {
         if optimization == OptimizationMode::Debug {
             command.arg("-gcodeview");
         }
@@ -142,8 +148,18 @@ pub(super) fn run(
     checked_output(
         command
             .scoop_output()
-            .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?,
+            .map_err(|cause| command_error(command, source, cause))?,
         source,
+    )
+}
+
+fn command_error(command: &Command, source: &str, cause: std::io::Error) -> ToolchainError {
+    error(
+        scoop_source::DiagnosticCode::E2202,
+        format!(
+            "{source}: cannot run {}: {cause}",
+            Path::new(command.get_program()).display()
+        ),
     )
 }
 
@@ -172,9 +188,10 @@ pub(super) fn system_roots(
     compiler: &NativeToolchain,
     language: NativeSourceLanguage,
 ) -> Result<Vec<std::path::PathBuf>, ToolchainError> {
-    if compiler.kind(language).microsoft() {
-        return compiler
-            .c()
+    if let Some(machine) = compiler.machine()
+        && compiler.kind(language).microsoft()
+    {
+        return machine
             .windows_environment()
             .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?
             .includes
@@ -214,7 +231,9 @@ pub(super) fn system_roots(
         ));
     }
     // Apple Clang records SDKSettings.json alongside included headers.
-    if let Ok(sdk) = compiler.c().sdk_root() {
+    if let Some(machine) = compiler.machine()
+        && let Ok(sdk) = machine.sdk_root()
+    {
         roots.push(
             sdk.canonicalize()
                 .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?,
@@ -239,7 +258,10 @@ pub(super) fn compile(
     let language = input.language();
     let mut command = base(compiler, language, optimization, true)?;
     let kind = compiler.kind(language);
-    if super::split_sections(compiler.c().target(), optimization) {
+    if compiler
+        .machine()
+        .is_some_and(|machine| super::split_sections(machine.target(), optimization))
+    {
         command.args(if kind.microsoft() {
             ["/Gy", "/Gw"]
         } else {
@@ -301,7 +323,7 @@ pub(super) fn compile(
             }
             let output = command
                 .scoop_output_with_input(input.preprocessed())
-                .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?;
+                .map_err(|cause| command_error(&command, input.path().as_str(), cause))?;
             checked_output(output, input.path().as_str())?;
         }
     }

@@ -1,0 +1,137 @@
+schema = 1
+name = "wasm-native-objects"
+inputs = ["../../fixtures/driver/native-implementation/app", "../../fixtures/driver/native-implementation/provider"]
+tools = ["scoop", "scoopc", "scoop-link"]
+when = { os = ["linux", "darwin"] }
+tags = ["wasm", "driver", "link"]
+
+[vars]
+options = ["--target", "wasm32-unknown-wasmgc", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--message-format", "json", "--target-dir", "${work}/target"]
+
+[[steps]]
+name = "prepare"
+files = [
+    {copy = {from = "${fixture}/../../fixtures/driver/native-implementation/app", to = "${work}/app"}},
+    {copy = {from = "${fixture}/../../fixtures/driver/native-implementation/provider", to = "${work}/provider"}},
+]
+
+[[steps]]
+name = "app"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${app.result.output}/app.mjs", exists = true},
+    {file = "${app.result.output}/app.wasm", exists = true},
+    {file = "${app.result.output}/native.wasm", exists = true},
+]
+
+[[steps]]
+name = "write_initial"
+files = [{write = {path = "${work}/font.bin", data = "a"}}]
+
+[[steps]]
+name = "initial"
+argv = ["${scoop}", "run", "${work}/app", "--web-resource", "${work}/font.bin", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${initial.result.output}/font.bin", same_as = "${work}/font.bin"},
+    {file = "${initial.result.output}/resources.json", contains = "font.bin"},
+]
+
+[[steps]]
+name = "write_updated"
+files = [{write = {path = "${work}/font.bin", data = "hello"}}]
+
+[[steps]]
+name = "updated"
+argv = ["${scoop}", "run", "${work}/app", "--web-resource", "${work}/font.bin", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${updated.result.output}/font.bin", same_as = "${work}/font.bin"},
+    {file = "${updated.result.output}/resources.json", contains = "font.bin"},
+]
+
+[[steps]]
+name = "relink"
+argv = ["${scoop}", "link", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--root-slib", "${app.result.root.path}", {each = "${app.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "--web-resource", "${work}/font.bin", "-o", "${work}/linked.web", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${work}/linked.web/font.bin", same_as = "${work}/font.bin"}]
+
+[[steps]]
+name = "run_relink"
+argv = ["node", "--input-type=module", "-e", "import run from './linked.web/app.mjs'; import {writeSync} from 'node:fs'; process.exitCode = await run({write: writeSync})"]
+exit = 0
+stdout = "41\n"
+
+[[steps]]
+name = "standalone"
+argv = ["${scoop-link}", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--root-slib", "${app.result.root.path}", {each = "${app.result.dependencies}", field = "path", prefix = "--dep-slib"}, "--web-resource", "${work}/font.bin", "-o", "${work}/standalone.web"]
+exit = 0
+checks = [{file = "${work}/standalone.web/font.bin", same_as = "${work}/font.bin"}]
+
+[[steps]]
+name = "run_standalone"
+argv = ["node", "--input-type=module", "-e", "import run from './standalone.web/app.mjs'; import {writeSync} from 'node:fs'; process.exitCode = await run({write: writeSync})"]
+exit = 0
+stdout = "41\n"
+
+[[steps]]
+name = "change_header"
+files = [{replace = {path = "${work}/provider/private.h", old = "OFFSET 1", new = "OFFSET 2"}}]
+
+[[steps]]
+name = "header"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "42\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${updated.result.output}/font.bin", exists = false},
+]
+
+[[steps]]
+name = "change_c"
+files = [{replace = {path = "${work}/provider/used.c", old = "+ OFFSET", new = "+ 1 + OFFSET"}}]
+
+[[steps]]
+name = "body"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "43\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "pure"
+files = [
+    {replace = {path = "${work}/app/src/main.scoop", old = "result(40)", new = "increment(40)"}},
+]
+
+[[steps]]
+name = "pure_run"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${pure_run.result.output}", type = "file"}]

@@ -135,7 +135,9 @@ fn compile(builder: Builder, run: mir::FunctionId) -> Vec<u8> {
 fn compile_module(module: mir::Module, run: mir::FunctionId) -> Vec<u8> {
     let input = seal_strong_input(module);
     let members = codegen::emit(&lower_wasm(&input)).unwrap();
-    let bytes = codegen::assemble(&[members], entry(body(&input, run))).unwrap();
+    let bytes = codegen::assemble(&[members], entry(body(&input, run)))
+        .unwrap()
+        .module;
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     bytes
 }
@@ -198,7 +200,9 @@ fn typed_counter_uses_engine_fields_and_a_linear_alias() {
             .iter()
             .any(|part| matches!(part, Fragment::StructGet(_, 0)))
     );
-    let bytes = codegen::assemble(&[members], self::entry(entry_id)).unwrap();
+    let bytes = codegen::assemble(&[members], self::entry(entry_id))
+        .unwrap()
+        .module;
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     let mut saw_load = false;
     let mut saw_store = false;
@@ -273,16 +277,19 @@ fn physical_signature_limits_count_components_and_ignore_zero_sized_values() {
     let empty = tuple(0);
     let full = tuple(1000);
     let over = tuple(1001);
-    let id = input.requests.alloc(CallRequest {
+    let id = input.requests.alloc(CallRequest::Scoop {
         name: "boundary".into(),
         parameters: vec![empty, full],
         result: full,
     });
     let plans = codegen::plan(&input).unwrap();
-    assert!(plans[id].parameters[0].components.is_empty());
-    assert_eq!(plans[id].parameters[1].components.len(), 1000);
-    assert_eq!(plans[id].result.components.len(), 1000);
-    input.requests[id].result = over;
+    assert!(plans[id].abi().parameters[0].components.is_empty());
+    assert_eq!(plans[id].abi().parameters[1].components.len(), 1000);
+    assert_eq!(plans[id].abi().result.components.len(), 1000);
+    let CallRequest::Scoop { result, .. } = &mut input.requests[id] else {
+        unreachable!()
+    };
+    *result = over;
     assert_eq!(
         codegen::plan(&input).unwrap_err(),
         codegen::Error::SignatureLimit {
@@ -339,12 +346,12 @@ fn memory64_and_table32_stay_distinct_in_source_calls_columns_and_byte_storage()
         shape: lir::ValueShape::Physical(storage.clone()),
         storage,
     });
-    let call = input.requests.alloc(CallRequest {
+    let call = input.requests.alloc(CallRequest::Scoop {
         name: "pair".into(),
         parameters: vec![id],
         result: id,
     });
     let plans = codegen::plan(&input).unwrap();
-    assert_eq!(plans[call].parameters[0].components, components);
-    assert_eq!(plans[call].result.components, components);
+    assert_eq!(plans[call].abi().parameters[0].components, components);
+    assert_eq!(plans[call].abi().result.components, components);
 }

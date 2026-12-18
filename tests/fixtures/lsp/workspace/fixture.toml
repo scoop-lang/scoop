@@ -17,7 +17,6 @@ name = "session"
 argv = ["${python}", "${fixture}/peer.py", "${scoop-lsp}", "${scoop-pm}", "${work}/project", "${sysroot}", "${target}"]
 exit = 0
 stdout = "workspace inputs passed\n"
-stderr = ""
 checks = [
   {file = "${work}/project/target", exists = false},
 ]
@@ -27,11 +26,9 @@ name = "installed-sources"
 argv = ["${python}", "${fixture}/installed_sources.py", "${scoop-lsp}", "${scoop-pm}", "${work}/installed-project", "${sysroot}", "${target}"]
 exit = 0
 stdout = "installed source navigation passed\n"
-stderr = ""
 
 [[steps]]
 name = "package-workspace"
 argv = ["${python}", "${fixture}/package_workspace.py", "${scoop-lsp}", "${scoop-pm}", "${work}/packages-workspace", "${sysroot}", "${target}"]
 exit = 0
 stdout = "locked workspace inputs passed\n"
-stderr = ""

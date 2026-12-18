@@ -164,8 +164,8 @@ pub struct CanonicalNativeExternalContractCodeSetV1 {
 }
 
 impl CanonicalNativeExternalContractCodeSetV1 {
-    pub fn from_requirement_surface(
-        surface: &CanonicalNativeExternalRequirementSurfaceV1,
+    pub fn from_requirement_surface<T: Copy>(
+        surface: &CanonicalNativeExternalRequirementSurfaceV1<T>,
     ) -> Result<Self, NativeExternalContractCodeSetBuildError> {
         let mut contracts = surface
             .contracts()

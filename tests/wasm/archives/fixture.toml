@@ -1,0 +1,64 @@
+schema = 1
+name = "wasm-archive-update"
+inputs = ["app", "answer.c"]
+tools = ["scoop", "scoopc"]
+tags = ["wasm", "link"]
+
+[vars]
+options = ["--target", "wasm32-unknown-wasmgc", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--message-format", "json"]
+
+[[steps]]
+name = "prepare"
+files = [{copy = {from = "${fixture}/app", to = "${work}/app"}}]
+
+[[steps]]
+name = "compile41"
+argv = ["emcc", "-DVALUE=41", "-c", "${fixture}/answer.c", "-o", "${work}/answer.o"]
+exit = 0
+checks = [{file = "${work}/answer.o", exists = true}]
+
+[[steps]]
+name = "archive41"
+argv = ["emar", "rcs", "${work}/app/libanswer.a", "${work}/answer.o"]
+exit = 0
+checks = [{file = "${work}/app/libanswer.a", exists = true}]
+
+[[steps]]
+name = "run41"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${run41.result.output}/app.mjs", exists = true},
+    {file = "${run41.result.output}/app.wasm", exists = true},
+    {file = "${run41.result.output}/native.wasm", exists = true},
+]
+
+[[steps]]
+name = "compile42"
+argv = ["emcc", "-DVALUE=42", "-c", "${fixture}/answer.c", "-o", "${work}/answer.o"]
+exit = 0
+checks = [{file = "${work}/answer.o", exists = true}]
+
+[[steps]]
+name = "archive42"
+argv = ["emar", "rcs", "${work}/app/libanswer.a", "${work}/answer.o"]
+exit = 0
+checks = [{file = "${work}/app/libanswer.a", exists = true}]
+
+[[steps]]
+name = "run42"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "42\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${run42.result.output}/app.mjs", exists = true},
+    {file = "${run42.result.output}/app.wasm", exists = true},
+    {file = "${run42.result.output}/native.wasm", exists = true},
+]

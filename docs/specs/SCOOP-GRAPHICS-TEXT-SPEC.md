@@ -1,5 +1,7 @@
 # Scoop 文本排版库规范
 
+wasm32 GC 使用同一份 SkParagraph、SkShaper、HarfBuzz 与 ICU，应用以字体字节显式构建字体集合，使用 FreeType 解析。排版、字形回退、基线、绘制、命中与选区遵守下文的坐标和标量索引合同。该目标不提供原生文件路径、系统字体枚举及变化监控。调用者负责按依赖关系显式关闭资源。
+
 日期：2026-11-03。状态：原有独立文本能力及 UI 接入已完成 macOS aarch64 实施和 x86_64 补验，包括字体、StyledText／TextSpan／SpanStyle、Paragraph／TextLayout、行内对象及文字绘制查询。原有 x86_64 使用 Apple Silicon 上的 Rosetta，范围见 [UI 实施记录](../ui/PROGRESS.md)；第 6.1 节新增导航按[基础交互实施记录](../ui/foundations/PROGRESS.md)先验证 aarch64。取舍、迁移和调研依据见 [文本排版设计](../graphics/text/DESIGN.md)。UI 接入见 [UI 规范第 7.5 节](SCOOP-UI-SPEC.md#75-公共文本接入)。
 
 ## 1. 定位与依赖
@@ -140,7 +142,7 @@ width 是有限非负逻辑宽度；无界请求用 layoutUnwrapped，保留显�
 
 ### 4.1 字体目录、字面与可变字体
 
-FontCollection 提供 `systemFonts(): FontCatalog`，显式取得系统字体目录快照；关闭 systemFallback 不影响查询，也不会因查询而启用 fallback。`FontCatalog.fromData(Array<Byte>)` 复制并打开 TTF／OTF／TTC／OTC 数据，`FontCatalog.load(Path)` 复用 `Path.readAllBytes()`。这些入口不安装字体或改变进程外状态。
+原生目标通过扩展为 FontCollection 提供 `systemFonts(): FontCatalog`，显式取得系统字体目录快照；关闭 systemFallback 不影响查询，也不会因查询而启用 fallback。`FontCatalog.fromData(Array<Byte>)` 复制并打开 TTF／OTF／TTC／OTC 数据，`FontCatalog.Companion.load(Path)` 复用 `Path.readAllBytes()`。这些入口不安装字体或改变进程外状态。
 
 ```text
 FontCatalog.families(): Array<FontFamilyInfo>

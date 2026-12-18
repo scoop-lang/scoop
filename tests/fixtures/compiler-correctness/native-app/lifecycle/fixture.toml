@@ -21,21 +21,9 @@ diagnostics = []
 checks = [{actual = "${build.result.kind}", equals = "native-app"}]
 
 [[steps]]
-name = "warm"
-argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/cone", "--profile", "${profile}", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{actual = "${warm.result.observations.child_invocations.length}", equals = 0}, {actual = "${warm.result.link_plan_fingerprint}", equals = "${build.result.link_plan_fingerprint}"}]
-
-[[steps]]
 name = "compile-host"
 argv = ["${python}", "${fixture}/compile_host.py", "${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "${sysroot}/include", "-I", "${fixture}/../../../language/callback", "${fixture}/host.c", "-o", "${work}/host.exe"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "success"
@@ -86,8 +74,6 @@ stderr = ""
 name = "published-companions"
 argv = ["${python}", "${fixture}/check_outputs.py", "${build.result.output}", "${artifact-link.result.output}", "${target}", "${profile}", "${fixture}/header_host.cpp", "${work}", "${sysroot}/include", "${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "reject-run"

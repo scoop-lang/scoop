@@ -10,7 +10,7 @@ mod publish;
 pub use publish::publish_native_outputs;
 mod files;
 mod resources;
-pub use resources::deploy_native_resources;
+pub use resources::{deploy_native_resources, resource_files};
 mod descriptor;
 pub use descriptor::{NativeOutputsDescriptor, read_native_outputs};
 

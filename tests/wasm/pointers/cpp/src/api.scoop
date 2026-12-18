@@ -1,0 +1,23 @@
+package demo.cpp
+
+import demo.data.Pair
+
+@CLayout public struct Ops(val n: Int, val update: FunPtr<(Pair) -> Pair>)
+
+@Extern(name = "apply_pair")
+public fun applyPair(ops: Ops, input: Pair): Pair
+
+@Extern(name = "apply_int")
+public fun applyInt(op: FunPtr<(Int) -> Int>, value: Int): Int
+
+@Extern(name = "get_int")
+public fun getInt(): GCLeafFunPtr<(Int) -> Int>
+
+@Extern(name = "get_pair")
+public fun getPair(): FunPtr<(Pair) -> Pair>
+
+@Extern(name = "init_count")
+public fun initCount(): Int
+
+@Extern(name = "caught")
+public fun caught(value: Int): Int

@@ -13,6 +13,7 @@ pub use release_hooks::*;
 
 #[derive(Debug, Clone)]
 pub struct Module {
+    pub platform: scoop_identity::SourcePlatform,
     /// Cone whose declarations and generated definitions this module emits.
     /// Imported/core sources may also be present, so this cannot be inferred
     /// from the source table.

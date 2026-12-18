@@ -19,8 +19,6 @@ files = [
 name = "fifo"
 argv = ["/usr/bin/mkfifo", "${work}/pipe.scoop"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = []
 
 [[steps]]

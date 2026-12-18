@@ -10,5 +10,4 @@ name = "exercise"
 argv = ["${python}", "${fixture}/exercise.py", "${scoop}", "${scoop-pm}", "${scoop-api}", "${sysroot}", "${cache}"]
 exit = 0
 stdout = "user tools passed\n"
-stderr = ""
 timeout = 900

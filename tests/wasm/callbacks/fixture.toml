@@ -1,0 +1,26 @@
+schema = 1
+name = "wasm-managed-callbacks"
+inputs = ["app", "pure"]
+tools = ["scoop", "scoopc"]
+tags = ["wasm", "link", "abi"]
+
+[vars]
+options = ["--target", "wasm32-unknown-wasmgc", "--release", "--target-dir", "${work}/target", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--message-format", "json"]
+
+[[steps]]
+name = "pure"
+argv = ["${scoop}", "run", "${fixture}/pure", {each = "${options}"}]
+exit = 0
+stdout = "100\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "app"
+argv = ["${scoop}", "run", "${fixture}/app", {each = "${options}"}]
+exit = 0
+stdout = "41\n-1\ndone\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
