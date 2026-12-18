@@ -46,14 +46,51 @@ pub fn check_manifest_target(
     let config = manifest.semantic();
     let reason = if config.requested_kind() == scoop_manifest::RequestedConeKind::NativeApp {
         "native-app"
-    } else if config.native().has_inputs(profile.id) {
-        "native sources or libraries"
+    } else if config.native().swift_libraries(profile.id).next().is_some() {
+        "Swift libraries"
+    } else if config.native().cxx(profile.id) {
+        "C++"
+    } else if let Some(unsupported) = config
+        .native()
+        .library_requirements(profile.id)
+        .map_err(|e| {
+            crate::ToolchainError::new(scoop_source::DiagnosticCode::E2017, e.to_string())
+        })?
+        .into_iter()
+        .find(|req| {
+            req.key().kind() != scoop_identity::NativeLibraryKind::TargetDefault
+                || req.key().library().as_str() != "m"
+        })
+    {
+        return Err(crate::ToolchainError::new(
+            scoop_source::DiagnosticCode::E2001,
+            format!(
+                "Wasm GC does not support {:?} library '{}' for {}",
+                unsupported.key().kind(),
+                unsupported.key().library().as_str(),
+                profile.canonical
+            ),
+        ));
     } else if !matches!(
         config.receiver_profile(),
         scoop_manifest::ReceiverProfile::Off
     ) {
         "receiver profiling"
     } else {
+        let facts = source_target(profile.id)?;
+        for source in config
+            .native()
+            .sources()
+            .iter()
+            .filter(|s| s.predicate().matches(profile.id))
+        {
+            config
+                .native()
+                .source_language(source.path(), facts)
+                .map_err(|cause| {
+                    crate::ToolchainError::new(scoop_source::DiagnosticCode::E2017, cause)
+                })?;
+        }
         return Ok(());
     };
     Err(crate::ToolchainError::new(

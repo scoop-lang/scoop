@@ -4,11 +4,20 @@ use scoop_protocol::{HostPathCarrier, TargetSelectionRequestV1};
 use crate::{CToolchainOptions, ResolvedTargetProfile, ToolchainError};
 
 impl CToolchainOptions {
-    pub fn has_native_options(&self) -> bool {
-        self.compiler.is_some()
-            || self.cxx_compiler.is_some()
-            || self.native_sysroot.is_some()
-            || self.deployment.explicit_argument().is_some()
+    pub fn emscripten_driver(&self, cxx: bool) -> &std::path::Path {
+        if cxx {
+            self.cxx_compiler
+                .as_deref()
+                .unwrap_or_else(|| std::path::Path::new("em++"))
+        } else {
+            self.compiler
+                .as_deref()
+                .unwrap_or_else(|| std::path::Path::new("emcc"))
+        }
+    }
+
+    pub fn has_machine_options(&self) -> bool {
+        self.native_sysroot.is_some() || self.deployment.explicit_argument().is_some()
     }
 
     pub fn request(&self, triple: String) -> Result<TargetSelectionRequestV1, ToolchainError> {
@@ -34,10 +43,10 @@ impl CToolchainOptions {
                 self.deployment.minimum_os(selection.target())?
             }
             scoop_lir::CompilationTarget::WasmGc(_) => {
-                if self.has_native_options() {
+                if self.has_machine_options() {
                     return Err(ToolchainError::new(
                         scoop_source::DiagnosticCode::E2001,
-                        "Wasm GC does not accept native compiler or deployment options".into(),
+                        "Wasm GC does not accept native sysroot or deployment options".into(),
                     ));
                 }
                 None

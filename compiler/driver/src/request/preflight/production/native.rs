@@ -18,7 +18,7 @@ pub(super) fn compile(
     };
     let selected = scoop_toolchain::selected_native_object_sources(
         manifest,
-        request.target.production().lir_target(),
+        request.target.selection(),
         request.purpose,
     );
     let objects = product.objects.objects();
@@ -61,12 +61,12 @@ pub(super) fn libraries(
             .parsed()
             .semantic()
             .native()
-            .library_requirements(request.target.production().id())
+            .library_requirements(request.target.selection().id())
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2017, cause)),
         LoadedCurrentConeInput::SingleFile { .. } => Ok(Vec::new()),
     }
 }
 
 pub(super) fn cxx(request: &LoadedSingleConeBuildRequest) -> bool {
-    matches!(&request.current, LoadedCurrentConeInput::Manifest { manifest } if manifest.parsed().semantic().native().cxx(request.target.production().id()))
+    matches!(&request.current, LoadedCurrentConeInput::Manifest { manifest } if manifest.parsed().semantic().native().cxx(request.target.selection().id()))
 }

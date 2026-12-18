@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 mod build;
 mod inputs;
 
+pub(super) const CACHE_DIRECTORY: &str = "native-objects-v4";
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PreparedNativeObjects {
     key: Digest256,
@@ -46,9 +48,10 @@ pub fn prepare_native_objects<'a>(
     let workers = workers.into();
     let mut prepared = prepare_c_objects(
         manifest,
-        target,
+        target.id(),
+        None,
         apple_minimum_os,
-        &resolve,
+        || NativeToolchain::resolve_target(resolve()?, manifest),
         optimization,
         sysroot,
         cache,
@@ -66,7 +69,7 @@ pub fn prepare_native_objects<'a>(
 
 pub fn selected_native_object_sources(
     manifest: &LoadedConeManifest,
-    target: scoop_lir::LirTargetProfile,
+    target: scoop_lir::CompilationTarget,
     purpose: scoop_protocol::CompilationPurpose,
 ) -> Vec<ConeRelativePath> {
     let mut sources: Vec<_> = manifest
@@ -79,29 +82,56 @@ pub fn selected_native_object_sources(
         .map(|source| source.path().clone())
         .collect();
     sources.sort();
-    sources.extend(crate::windows_resource::source(manifest, target, purpose).cloned());
+    if let Some(selection) = target.native() {
+        sources.extend(
+            crate::windows_resource::source(manifest, selection.target(), purpose).cloned(),
+        );
+    }
     sources
 }
 
-#[allow(clippy::too_many_arguments)]
-fn prepare_c_objects<'a>(
+pub fn prepare_wasm_objects(
     manifest: &LoadedConeManifest,
-    target: scoop_lir::LirTargetProfile,
-    apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
-    resolve: &impl Fn() -> Result<&'a crate::ResolvedTargetProfile, ToolchainError>,
+    target: scoop_lir::wasm::GcTarget,
+    tools: &crate::CToolchainOptions,
     optimization: OptimizationMode,
     sysroot: &Path,
     cache: &Path,
     workers: &scoop_process::WorkerSlots,
 ) -> Result<PreparedNativeObjects, ToolchainError> {
-    let key = inputs::configuration(manifest, target, optimization, sysroot)?;
+    prepare_c_objects(
+        manifest,
+        target.id,
+        Some(tools),
+        None,
+        || Ok(NativeToolchain::emscripten(target, tools)),
+        optimization,
+        sysroot,
+        cache,
+        workers,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prepare_c_objects(
+    manifest: &LoadedConeManifest,
+    target: TargetProfileId,
+    tools: Option<&crate::CToolchainOptions>,
+    apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
+    resolve: impl Fn() -> Result<NativeToolchain, ToolchainError>,
+    optimization: OptimizationMode,
+    sysroot: &Path,
+    cache: &Path,
+    workers: &scoop_process::WorkerSlots,
+) -> Result<PreparedNativeObjects, ToolchainError> {
+    let key = inputs::configuration(manifest, target, tools, optimization, sysroot)?;
     if !manifest
         .parsed()
         .semantic()
         .native()
         .sources()
         .iter()
-        .any(|source| source.predicate().matches(target.id()))
+        .any(|source| source.predicate().matches(target))
     {
         return Ok(PreparedNativeObjects {
             key,
@@ -113,7 +143,7 @@ fn prepare_c_objects<'a>(
         Some(minimum) => fingerprint(&(key.as_array(), minimum.packed()))?,
         None => key,
     };
-    let directory = cache.join("native-objects-v3");
+    let directory = cache.join(CACHE_DIRECTORY);
     let record = cached(
         &directory,
         key,
@@ -133,7 +163,7 @@ fn prepare_c_objects<'a>(
         || {
             build::build(
                 manifest,
-                resolve()?,
+                resolve,
                 optimization,
                 sysroot,
                 &directory,
@@ -160,13 +190,16 @@ fn prepare_c_objects<'a>(
 /// checked through the completed Cone's compiler input record.
 pub fn native_configuration_key(
     manifest: &LoadedConeManifest,
-    target: scoop_lir::LirTargetProfile,
+    target: scoop_lir::CompilationTarget,
+    tools: Option<&crate::CToolchainOptions>,
     optimization: OptimizationMode,
     sysroot: &Path,
     purpose: scoop_protocol::CompilationPurpose,
 ) -> Result<Digest256, ToolchainError> {
-    let c = inputs::configuration(manifest, target, optimization, sysroot)?;
-    let resource = crate::windows_resource::source(manifest, target, purpose);
+    let c = inputs::configuration(manifest, target.id(), tools, optimization, sysroot)?;
+    let resource = target.native().and_then(|selection| {
+        crate::windows_resource::source(manifest, selection.target(), purpose)
+    });
     let includes = if resource.is_some() {
         manifest
             .parsed()

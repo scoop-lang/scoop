@@ -3,16 +3,17 @@ use scoop_manifest::{NativeCompileFlag, NativeSourceLanguage};
 
 pub(super) fn configuration(
     manifest: &LoadedConeManifest,
-    target: scoop_lir::LirTargetProfile,
+    target: TargetProfileId,
+    tools: Option<&crate::CToolchainOptions>,
     optimization: OptimizationMode,
     sysroot: &Path,
 ) -> Result<Digest256, ToolchainError> {
     let config = manifest.parsed().semantic().native();
-    let target_facts = crate::manifest::source_target(target.id())?;
+    let target_facts = crate::manifest::source_target(target)?;
     let mut sources: Vec<_> = config
         .sources()
         .iter()
-        .filter(|s| s.predicate().matches(target.id()))
+        .filter(|s| s.predicate().matches(target))
         .map(|s| {
             config
                 .source_language(s.path(), target_facts)
@@ -29,14 +30,14 @@ pub(super) fn configuration(
         }
     };
     let libraries = config
-        .library_requirements(target.id())
+        .library_requirements(target)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2017, cause))?
         .iter()
         .map(scoop_wire::encode)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?;
     let include: Vec<_> = config
-        .includes(target.id())
+        .includes(target)
         .filter(|_| !sources.is_empty())
         .collect();
     let configuration = (
@@ -47,7 +48,7 @@ pub(super) fn configuration(
         flags(NativeSourceLanguage::C),
         flags(NativeSourceLanguage::Cxx),
         flags(NativeSourceLanguage::ObjectiveC),
-        config.cxx(target.id()),
+        config.cxx(target),
         libraries,
         scoop_wire::encode(&optimization)
             .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
@@ -55,11 +56,22 @@ pub(super) fn configuration(
             .then(|| HostPathCarrier::from_path(sysroot))
             .transpose()
             .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
-        target.contract().canonical_triple(),
+        target_facts.triple,
     );
-    if !sources.is_empty() && split_sections(target, optimization) {
-        fingerprint(&(configuration, "function-and-data-sections"))
-    } else {
-        fingerprint(&configuration)
-    }
+    let driver = |language: NativeSourceLanguage| {
+        tools
+            .filter(|_| sources.iter().any(|(_, l)| *l == language.input_name()))
+            .map(|tools| {
+                HostPathCarrier::from_path(
+                    tools.emscripten_driver(language == NativeSourceLanguage::Cxx),
+                )
+            })
+            .transpose()
+            .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))
+    };
+    fingerprint(&(
+        configuration,
+        driver(NativeSourceLanguage::C)?,
+        driver(NativeSourceLanguage::Cxx)?,
+    ))
 }

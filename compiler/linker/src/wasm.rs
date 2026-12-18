@@ -11,7 +11,7 @@ pub fn check_wasm_link_options(
     startup_stats: bool,
     library_paths: &[std::path::PathBuf],
 ) -> Result<(), LinkError> {
-    if compiler.has_native_options()
+    if compiler.has_machine_options()
         || link.requires_native_linker()
         || runtime_index.is_some()
         || gc_stress

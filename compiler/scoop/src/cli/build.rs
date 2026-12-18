@@ -131,7 +131,7 @@ pub(super) fn plan(
     let mut inputs = prepare(PrepareInput {
         install,
         diagnostics,
-        require_native: native,
+        require_native: true,
         cwd: &cwd,
         input: args.root_input,
         options: args.packages,
