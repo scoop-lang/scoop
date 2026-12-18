@@ -194,6 +194,9 @@ impl ModuleData for ModuleInfo {
     type Exports = Exports;
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ColumnStart(pub u32);
+
 #[derive(Debug)]
 pub enum Operation {
     BeginBorrow {
@@ -303,9 +306,14 @@ pub enum Operation {
         exception: Value,
         tag: HeapTypeId,
     },
-    Array {
+    ArrayAllocate {
         owner: HeapTypeId,
-        action: crate::ArrayAction<HeapTypeId>,
+        out: TempId,
+        allocation: crate::ArrayAllocation<HeapTypeId>,
+    },
+    ArrayAccess {
+        owner: HeapTypeId,
+        access: crate::ArrayAccess<ColumnStart>,
     },
     /// A cast narrows an already checked source reference. A test uses
     /// nominal identity, including views whose fields happen to coincide.

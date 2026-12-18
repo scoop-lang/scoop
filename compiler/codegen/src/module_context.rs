@@ -54,12 +54,9 @@ pub(crate) fn root_storage_sources(function: &Function) -> Vec<scoop_lir::Caller
                     sources.extend(site.live.as_slice().iter().map(|value| value.source));
                 }
                 Instruction::BoxValue { live, .. }
-                | Instruction::ArrayAllocDynamic { live, .. }
-                | Instruction::ArrayAlloc { live, .. }
-                | Instruction::ArrayAssembly { live, .. }
+                | Instruction::ArrayAllocate { live, .. }
                 | Instruction::StringConcat { live, .. }
-                | Instruction::StringCopy { live, .. }
-                | Instruction::ArrayClone { live, .. } => {
+                | Instruction::StringCopy { live, .. } => {
                     sources.extend(live.as_slice().iter().map(|value| value.source));
                 }
                 Instruction::Call { site } => match site {

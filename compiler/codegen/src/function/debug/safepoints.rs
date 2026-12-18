@@ -53,12 +53,9 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             Instruction::Call {
                 site: CallSite::Managed(site),
             } => live_roots(&site.live),
-            Instruction::ArrayAllocDynamic { live, .. }
-            | Instruction::ArrayAlloc { live, .. }
-            | Instruction::ArrayAssembly { live, .. }
+            Instruction::ArrayAllocate { live, .. }
             | Instruction::StringConcat { live, .. }
             | Instruction::StringCopy { live, .. }
-            | Instruction::ArrayClone { live, .. }
             | Instruction::BoxValue { live, .. } => live_roots(live),
             Instruction::Call {
                 site: CallSite::NativeSafe(site),

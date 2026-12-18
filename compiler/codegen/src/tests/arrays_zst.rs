@@ -44,20 +44,24 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
                 out: value,
                 elements: vec![],
             },
-            Instruction::ArrayAlloc {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Literal {
+                    elements: vec![Value::Temp(value); 3],
+                },
                 out: literal,
-                elements: vec![Value::Temp(value); 3],
                 array_type: source,
                 safepoint: test_safepoint(1),
                 live: Default::default(),
             },
-            Instruction::ArrayAssembly {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Assembly {
+                    overflow_message,
+                    parts: vec![
+                        scoop_lir::ArrayAssemblyPart::CopyArray(Value::Temp(literal)),
+                        scoop_lir::ArrayAssemblyPart::Element(Value::Temp(value)),
+                    ],
+                },
                 out: assembled,
-                overflow_message,
-                parts: vec![
-                    scoop_lir::ArrayAssemblyPart::CopyArray(Value::Temp(literal)),
-                    scoop_lir::ArrayAssemblyPart::Element(Value::Temp(value)),
-                ],
                 array_type: source,
                 safepoint: test_safepoint(2),
                 live: statepoint_live(vec![statepoint_value(
@@ -65,23 +69,29 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
                     &[0],
                 )]),
             },
-            Instruction::ArrayGet {
-                out: loaded,
-                array: Value::Temp(assembled),
-                index: signed64(0),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Get {
+                    out: loaded,
+                    array: Value::Temp(assembled),
+                    index: signed64(0),
+                },
                 array_type: source,
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Temp(assembled),
-                index: signed64(1),
-                value: Value::Temp(loaded),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Temp(assembled),
+                    index: signed64(1),
+                    value: Value::Temp(loaded),
+                },
                 array_type: source,
             },
-            Instruction::ArrayClone {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Clone {
+                    operand: Value::Temp(assembled),
+                    source_type: source,
+                },
                 out: cloned,
-                operand: Value::Temp(assembled),
-                source_type: source,
                 array_type: target,
                 safepoint: test_safepoint(3),
                 live: statepoint_live(vec![statepoint_value(

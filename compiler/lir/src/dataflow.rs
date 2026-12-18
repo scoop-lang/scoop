@@ -73,36 +73,10 @@ pub fn visit_instruction_uses(
                 visit(*a);
                 visit(*b);
             }
-            wasm::Operation::Array { action, .. } => {
-                use crate::ArrayAction as A;
-                match action {
-                    A::AllocDynamic { count, .. }
-                    | A::Clone { operand: count, .. }
-                    | A::Len { operand: count, .. } => visit(*count),
-                    A::Get { array, index, .. } => {
-                        visit(*array);
-                        visit(*index)
-                    }
-                    A::Set {
-                        array,
-                        index,
-                        value,
-                        ..
-                    } => {
-                        visit(*array);
-                        visit(*index);
-                        visit(*value)
-                    }
-                    A::Alloc { elements, .. } => elements.iter().copied().for_each(visit),
-                    A::Assembly { parts, .. } => {
-                        for part in parts {
-                            let (crate::ArrayAssemblyPart::CopyArray(v)
-                            | crate::ArrayAssemblyPart::Element(v)) = part;
-                            visit(*v)
-                        }
-                    }
-                }
+            wasm::Operation::ArrayAllocate { allocation, .. } => {
+                allocation.operands().for_each(visit)
             }
+            wasm::Operation::ArrayAccess { access, .. } => access.operands().for_each(visit),
             wasm::Operation::StaticSet { value, .. } => visit(*value),
             wasm::Operation::FunctionAddress { .. }
             | wasm::Operation::StaticAddress { .. }
@@ -225,7 +199,6 @@ pub fn visit_instruction_uses(
         }
         | Instruction::BeginCatch { raw: operand, .. }
         | Instruction::Throw { exception: operand }
-        | Instruction::ArrayAllocDynamic { count: operand, .. }
         | Instruction::PushPinFrame {
             object: operand, ..
         }
@@ -239,8 +212,6 @@ pub fn visit_instruction_uses(
         | Instruction::BorrowDataLength {
             object: operand, ..
         }
-        | Instruction::ArrayLen { operand, .. }
-        | Instruction::ArrayClone { operand, .. }
         | Instruction::EnumTag { operand, .. }
         | Instruction::EnumField { operand, .. }
         | Instruction::VariantTest { operand, .. }
@@ -258,7 +229,7 @@ pub fn visit_instruction_uses(
             .copied()
             .into_iter()
             .for_each(&mut visit),
-        Instruction::MakeAggregate { elements, .. } | Instruction::ArrayAlloc { elements, .. } => {
+        Instruction::MakeAggregate { elements, .. } => {
             elements.iter().copied().for_each(&mut visit)
         }
         Instruction::StringCopy { source, .. } => source.operands().for_each(&mut visit),
@@ -288,12 +259,8 @@ pub fn visit_instruction_uses(
             .iter()
             .filter_map(StringConcatPart::value)
             .for_each(&mut visit),
-        Instruction::ArrayAssembly { parts, .. } => parts
-            .iter()
-            .map(|part| match part {
-                ArrayAssemblyPart::Element(value) | ArrayAssemblyPart::CopyArray(value) => *value,
-            })
-            .for_each(&mut visit),
+        Instruction::ArrayAllocate { allocation, .. } => allocation.operands().for_each(visit),
+        Instruction::ArrayAccess { access, .. } => access.operands().for_each(visit),
         Instruction::CopyValue { value, .. }
         | Instruction::Store { value, .. }
         | Instruction::TaskContextStore { value }
@@ -334,20 +301,6 @@ pub fn visit_instruction_uses(
         }
         Instruction::LocalAddress { local, .. } => {
             visit(Value::Local(*local));
-        }
-        Instruction::ArrayGet { array, index, .. } => {
-            visit(*array);
-            visit(*index);
-        }
-        Instruction::ArraySet {
-            array,
-            index,
-            value,
-            ..
-        } => {
-            visit(*array);
-            visit(*index);
-            visit(*value);
         }
         Instruction::EnumWrap { fields, .. } => fields.iter().copied().for_each(&mut visit),
         Instruction::ReleaseFieldLoad { .. }
@@ -396,18 +349,8 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             | wasm::Operation::Concat { out, .. }
             | wasm::Operation::Character { out, .. }
             | wasm::Operation::Compare { out, .. } => Some(*out),
-            wasm::Operation::Array { action, .. } => {
-                use crate::ArrayAction as A;
-                match action {
-                    A::AllocDynamic { out, .. }
-                    | A::Clone { out, .. }
-                    | A::Len { out, .. }
-                    | A::Get { out, .. }
-                    | A::Alloc { out, .. }
-                    | A::Assembly { out, .. } => Some(*out),
-                    A::Set { .. } => None,
-                }
-            }
+            wasm::Operation::ArrayAllocate { out, .. } => Some(*out),
+            wasm::Operation::ArrayAccess { access, .. } => access.out(),
             wasm::Operation::StaticSet { .. } | wasm::Operation::Finish { .. } => None,
             wasm::Operation::FunctionAddress { out, .. }
             | wasm::Operation::StaticAddress { out, .. }
@@ -443,7 +386,9 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
                 }
             };
         }
-        Instruction::CopyValue { out, .. }
+        Instruction::ArrayAccess { access, .. } => access.out(),
+        Instruction::ArrayAllocate { out, .. }
+        | Instruction::CopyValue { out, .. }
         | Instruction::BoxValue { out, .. }
         | Instruction::BinOp { out, .. }
         | Instruction::UnaryOp { out, .. }
@@ -480,9 +425,6 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
         | Instruction::PtrOffset { out, .. }
         | Instruction::LocalAddress { out, .. }
         | Instruction::BeginCatch { out, .. }
-        | Instruction::ArrayAllocDynamic { out, .. }
-        | Instruction::ArrayAlloc { out, .. }
-        | Instruction::ArrayAssembly { out, .. }
         | Instruction::StringConcat { out, .. }
         | Instruction::StringCopy { out, .. }
         | Instruction::StringByteLoad { out, .. }
@@ -490,9 +432,6 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
         | Instruction::ArrayDataPointer { out, .. }
         | Instruction::StringDataPointer { out, .. }
         | Instruction::BorrowDataLength { out, .. }
-        | Instruction::ArrayLen { out, .. }
-        | Instruction::ArrayGet { out, .. }
-        | Instruction::ArrayClone { out, .. }
         | Instruction::EnumWrap { out, .. }
         | Instruction::EnumTag { out, .. }
         | Instruction::EnumField { out, .. }
@@ -521,7 +460,6 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
         | Instruction::MachineAtomicStore { .. }
         | Instruction::AtomicStore { .. }
         | Instruction::RawStore { .. }
-        | Instruction::ArraySet { .. }
         | Instruction::ManagedPoll { .. }
         | Instruction::PopPinFrame { .. }
         | Instruction::EndCatch
@@ -566,16 +504,24 @@ pub fn visit_terminator_uses(
     }
 }
 
-pub fn terminator_def(terminator: &Terminator) -> Option<ValueSlot> {
-    match terminator {
-        Terminator::Invoke { site } => call_def(site.result()),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exception_payload_only_defines_the_unwind_edge() {
+        let next = BlockId::from_raw(0.into());
+        let exception = LocalId::from_raw(1.into());
+        let term = Terminator::WasmTry {
+            normal: next,
+            unwind: next,
+            exception,
+        };
+        assert_eq!(
+            term.successor_edges().collect::<Vec<_>>(),
+            [(next, None), (next, Some(ValueSlot::Local(exception)))]
+        );
+    }
 
     #[test]
     fn indirect_result_storage_is_a_call_definition() {

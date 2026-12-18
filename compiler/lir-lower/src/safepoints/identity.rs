@@ -126,9 +126,11 @@ mod tests {
         blocks[entry] = lir::BasicBlock {
             terminator_origin: Default::default(),
             name: "entry".to_string(),
-            instructions: vec![lir::Instruction::ArrayAlloc {
+            instructions: vec![lir::Instruction::ArrayAllocate {
+                allocation: lir::ArrayAllocation::Literal {
+                    elements: Vec::new(),
+                },
                 out: array,
-                elements: Vec::new(),
                 array_type,
                 safepoint: entry_site,
                 live: lir::StatepointLiveSet::default(),

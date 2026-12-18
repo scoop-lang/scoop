@@ -142,6 +142,16 @@ pub(super) fn exceptions_module() -> Module {
             site: managed_invoke(first_invoke, normal, lpad),
         },
     };
+    assert_eq!(
+        blocks[entry]
+            .terminator
+            .successor_edges()
+            .collect::<Vec<_>>(),
+        [
+            (normal, Some(scoop_lir::dataflow::ValueSlot::Temp(t0))),
+            (lpad, None)
+        ]
+    );
     blocks[normal] = BasicBlock {
         terminator_origin: Default::default(),
         name: "normal".to_string(),

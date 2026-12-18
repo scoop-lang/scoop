@@ -208,12 +208,9 @@ fn stackmap_semantics(
             site: crate::CallSite::Managed(site),
         } => Some(&site.live),
         Instruction::BoxValue { live, .. }
-        | Instruction::ArrayAllocDynamic { live, .. }
-        | Instruction::ArrayAlloc { live, .. }
-        | Instruction::ArrayAssembly { live, .. }
+        | Instruction::ArrayAllocate { live, .. }
         | Instruction::StringConcat { live, .. }
-        | Instruction::StringCopy { live, .. }
-        | Instruction::ArrayClone { live, .. } => Some(live),
+        | Instruction::StringCopy { live, .. } => Some(live),
         Instruction::Call {
             site: crate::CallSite::NativeSafe(_) | crate::CallSite::NativeBorrowed(_),
         }

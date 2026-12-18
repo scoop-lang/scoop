@@ -24,11 +24,13 @@ fn fixture(element: LirType, size: u64, scan: RefScan) -> Module {
     function.entry = function.blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
         name: "entry".into(),
-        instructions: vec![Instruction::ArraySet {
-            field: None,
-            array: Value::Param(0),
-            index: Value::Param(1),
-            value: Value::Param(2),
+        instructions: vec![Instruction::ArrayAccess {
+            access: scoop_lir::ArrayAccess::Set {
+                field: None,
+                array: Value::Param(0),
+                index: Value::Param(1),
+                value: Value::Param(2),
+            },
             array_type,
         }]
         .into(),
@@ -123,16 +125,20 @@ fn unchanged_and_null_references_remove_marks_but_keep_scalar_updates() {
         let old = function.temps.alloc(Temp { ty: wide_element() });
         let reference = function.temps.alloc(Temp { ty: MANAGED_PTR });
         let new = function.temps.alloc(Temp { ty: wide_element() });
-        let Instruction::ArraySet { array_type, .. } =
-            function.blocks[function.entry].instructions[0]
+        let Instruction::ArrayAccess {
+            access: scoop_lir::ArrayAccess::Set { .. },
+            array_type,
+        } = function.blocks[function.entry].instructions[0]
         else {
             unreachable!()
         };
         function.blocks[function.entry].instructions = vec![
-            Instruction::ArrayGet {
-                out: old,
-                array: Value::Param(0),
-                index: Value::Param(1),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Get {
+                    out: old,
+                    array: Value::Param(0),
+                    index: Value::Param(1),
+                },
                 array_type,
             },
             Instruction::ExtractValue {
@@ -152,11 +158,13 @@ fn unchanged_and_null_references_remove_marks_but_keep_scalar_updates() {
                     signed64(23),
                 ],
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Param(0),
-                index: Value::Param(1),
-                value: Value::Temp(new),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Param(0),
+                    index: Value::Param(1),
+                    value: Value::Temp(new),
+                },
                 array_type,
             },
         ]

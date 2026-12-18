@@ -213,12 +213,12 @@ where
                 let array = self.lower_expr(array)?;
                 let index = self.lower_expr(index)?;
                 let value = self.lower_expr(value)?;
-                self.array(
+                self.array_access(
                     *array_type,
-                    lir::ArrayAction::Set {
+                    lir::ArrayAccess::Set {
                         array,
                         index,
-                        field: *field,
+                        field: field.map(lir::ArrayField),
                         value,
                     },
                 )?;

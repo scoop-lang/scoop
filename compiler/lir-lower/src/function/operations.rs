@@ -3,14 +3,7 @@
 use super::strings::ByteWrite;
 use super::*;
 
-pub(super) trait Operations<'a>: fields::Fields + task_context::ContextOps {
-    type ArrayId;
-    fn array_id(&self, id: mir::ClassId) -> Self::ArrayId;
-    fn array(
-        &mut self,
-        class: mir::ClassId,
-        action: lir::ArrayAction<Self::ArrayId>,
-    ) -> StorageResult<()>;
+pub(super) trait Operations<'a>: Arrays + fields::Fields + task_context::ContextOps {
     fn borrow(
         &mut self,
         source: mir::BorrowDataSource,
@@ -92,18 +85,6 @@ where
 }
 
 impl<'a> Operations<'a> for FunctionLowerer<'a> {
-    type ArrayId = lir::ArrayTypeId;
-    fn array_id(&self, id: mir::ClassId) -> Self::ArrayId {
-        self.array_type_id(id)
-    }
-    fn array(
-        &mut self,
-        class: mir::ClassId,
-        action: lir::ArrayAction<Self::ArrayId>,
-    ) -> StorageResult<()> {
-        self.native_array(class, action);
-        Ok(())
-    }
     fn borrow(
         &mut self,
         source: mir::BorrowDataSource,

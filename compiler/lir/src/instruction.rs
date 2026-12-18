@@ -1,5 +1,7 @@
 use super::*;
 
+mod arrays;
+pub use arrays::*;
 mod list;
 pub use list::{InstructionList, InstructionRecord};
 
@@ -456,37 +458,17 @@ pub enum Instruction {
     Throw {
         exception: Value,
     },
-    /// Array operations. Every instruction names the complete concrete array
-    /// metadata it consumes; no downstream pass recovers it from operand or
-    /// result layouts.
-    /// Allocate an array object and store the elements in order.
-    /// Allocate zeroed storage using a Long count dominated by MIR's nonnegative
-    /// guard. The allocation instruction converts it to the internal u64 count.
-    ArrayAllocDynamic {
+    /// All array allocations own a native collecting site. Accesses never do.
+    ArrayAllocate {
         out: TempId,
-        count: Value,
         array_type: ArrayTypeId,
-        overflow_message: GlobalId,
+        allocation: ArrayAllocation<ArrayTypeId, GlobalId>,
         safepoint: SafepointSiteRef,
         live: StatepointLiveSet,
     },
-    ArrayAlloc {
-        out: TempId,
-        elements: Vec<Value>,
+    ArrayAccess {
         array_type: ArrayTypeId,
-        safepoint: SafepointSiteRef,
-        live: StatepointLiveSet,
-    },
-    /// Allocate one fresh array and fill it from already evaluated element
-    /// values and source arrays. Source arrays are copied in order.
-    ArrayAssembly {
-        out: TempId,
-        parts: Vec<ArrayAssemblyPart>,
-        /// A callable-owned C string for checked allocation-size overflow.
-        overflow_message: GlobalId,
-        array_type: ArrayTypeId,
-        safepoint: SafepointSiteRef,
-        live: StatepointLiveSet,
+        access: ArrayAccess<ArrayField>,
     },
     /// One fresh String, with its inputs rooted across allocation and copied in order.
     StringConcat {
@@ -512,39 +494,6 @@ pub enum Instruction {
         target: Value,
         start: Value,
         array_type: ArrayTypeId,
-    },
-    /// `array.size` (canonical source `Long`, represented by `I64`).
-    ArrayLen {
-        out: TempId,
-        operand: Value,
-        array_type: ArrayTypeId,
-    },
-    /// Element read after MIR's language-level bounds check.
-    ArrayGet {
-        out: TempId,
-        array: Value,
-        index: Value,
-        array_type: ArrayTypeId,
-    },
-    /// Element write after MIR's language-level bounds check.
-    ArraySet {
-        array: Value,
-        index: Value,
-        /// Logical field index for a partial store into an initialized struct.
-        field: Option<u32>,
-        value: Value,
-        array_type: ArrayTypeId,
-    },
-    /// `Array(m)` / `MutableArray(a)` conversion with fresh reference identity.
-    ArrayClone {
-        out: TempId,
-        operand: Value,
-        /// Exact source array application, checked before reading its payload.
-        source_type: ArrayTypeId,
-        /// Target array application (`Array<T>` or `MutableArray<T>`).
-        array_type: ArrayTypeId,
-        safepoint: SafepointSiteRef,
-        live: StatepointLiveSet,
     },
     /// Enum operations. The representation (niche pointer or tagged
     /// union) is fixed by `EnumDef::repr`, so codegen translates these
@@ -646,12 +595,9 @@ impl Instruction {
                 | CallSite::ReleaseNativeLeaf(_) => None,
             },
             Self::ManagedPoll { site } => Some((SafepointSiteRole::ManagedPoll, site.safepoint)),
-            Self::ArrayAllocDynamic { safepoint, .. }
-            | Self::ArrayAlloc { safepoint, .. }
-            | Self::ArrayAssembly { safepoint, .. }
+            Self::ArrayAllocate { safepoint, .. }
             | Self::StringConcat { safepoint, .. }
             | Self::StringCopy { safepoint, .. }
-            | Self::ArrayClone { safepoint, .. }
             | Self::BoxValue { safepoint, .. } => {
                 Some((SafepointSiteRole::ManagedCall, *safepoint))
             }
@@ -810,23 +756,46 @@ impl Terminator {
     }
 
     pub fn successors(&self) -> impl Iterator<Item = BlockId> {
+        self.successor_edges().map(|(block, _)| block)
+    }
+
+    /// Each edge may define a value on arrival. Keep the two entries distinct
+    /// even when normal and exceptional control flow have the same successor.
+    pub fn successor_edges(&self) -> impl Iterator<Item = (BlockId, Option<dataflow::ValueSlot>)> {
+        let plain = |block| Some((block, None));
         let (fixed, cases): (_, &[(u64, BlockId)]) = match self {
-            Self::WasmTry { normal, unwind, .. } => ([Some(*normal), Some(*unwind)], &[]),
-            Self::Br(target) => ([Some(*target), None], &[]),
+            Self::WasmTry {
+                normal,
+                unwind,
+                exception,
+            } => (
+                [
+                    plain(*normal),
+                    Some((*unwind, Some(dataflow::ValueSlot::Local(*exception)))),
+                ],
+                &[],
+            ),
+            Self::Br(target) => ([plain(*target), None], &[]),
             Self::CondBr {
                 then_block,
                 else_block,
                 ..
-            } => ([Some(*then_block), Some(*else_block)], &[]),
+            } => ([plain(*then_block), plain(*else_block)], &[]),
             Self::Switch {
                 cases, otherwise, ..
-            } => ([Some(*otherwise), None], cases),
-            Self::Invoke { site } => ([Some(site.normal()), Some(site.unwind())], &[]),
+            } => ([plain(*otherwise), None], cases),
+            Self::Invoke { site } => (
+                [
+                    Some((site.normal(), dataflow::call_def(site.result()))),
+                    plain(site.unwind()),
+                ],
+                &[],
+            ),
             Self::Return { .. } | Self::Resume { .. } | Self::Unreachable => ([None, None], &[]),
         };
         cases
             .iter()
-            .map(|(_, target)| *target)
+            .map(|(_, target)| (*target, None))
             .chain(fixed.into_iter().flatten())
     }
 }
@@ -838,42 +807,4 @@ impl BasicBlock {
             .filter_map(Instruction::safepoint)
             .chain(self.terminator.safepoint())
     }
-}
-
-/// Array operands after source-order evaluation and bounds checks, before
-/// native allocation sites or engine storage projections are attached.
-#[derive(Debug)]
-pub enum ArrayAction<A> {
-    AllocDynamic {
-        out: TempId,
-        count: Value,
-    },
-    Alloc {
-        out: TempId,
-        elements: Vec<Value>,
-    },
-    Assembly {
-        out: TempId,
-        parts: Vec<ArrayAssemblyPart>,
-    },
-    Len {
-        out: TempId,
-        operand: Value,
-    },
-    Get {
-        out: TempId,
-        array: Value,
-        index: Value,
-    },
-    Set {
-        array: Value,
-        index: Value,
-        field: Option<u32>,
-        value: Value,
-    },
-    Clone {
-        out: TempId,
-        operand: Value,
-        source_type: A,
-    },
 }

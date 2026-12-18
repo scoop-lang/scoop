@@ -28,10 +28,12 @@ pub(super) fn reference_clone_module() -> Module {
     let entry = blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
         name: "entry".into(),
-        instructions: vec![Instruction::ArrayClone {
+        instructions: vec![Instruction::ArrayAllocate {
+            allocation: scoop_lir::ArrayAllocation::Clone {
+                operand: Value::Param(0),
+                source_type: source,
+            },
             out: copy,
-            operand: Value::Param(0),
-            source_type: source,
             array_type: target,
             safepoint: test_safepoint(1),
             live: statepoint_live(vec![statepoint_value(

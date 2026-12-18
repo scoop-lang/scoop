@@ -98,11 +98,13 @@ fn barrier_module() -> Module {
                 offset: 16,
                 value: signed64(42),
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Param(1),
-                index: signed64(0),
-                value: signed64(7),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Param(1),
+                    index: signed64(0),
+                    value: signed64(7),
+                },
                 array_type: int_array,
             },
         ]
@@ -278,11 +280,13 @@ fn reference_array_module(meta: LirMeta) -> Module {
         RefScan::References(vec![0]),
     );
     let function = &mut module.functions[0];
-    function.blocks[function.entry].instructions[3] = Instruction::ArraySet {
-        field: None,
-        array: Value::Param(1),
-        index: signed64(0),
-        value: Value::Param(1),
+    function.blocks[function.entry].instructions[3] = Instruction::ArrayAccess {
+        access: scoop_lir::ArrayAccess::Set {
+            field: None,
+            array: Value::Param(1),
+            index: signed64(0),
+            value: Value::Param(1),
+        },
         array_type: refs,
     };
     module

@@ -179,7 +179,7 @@ MIR allocation
 
 ### 4.2 保留已有数组操作，更换布局输入
 
-[共享数组 lowering](../../compiler/lir-lower/src/function/arrays.rs) 绑定 `ArrayAction<A>` 中的一次求值、索引、源值与目的位置。原生使用 [ArrayLayoutV1](../../compiler/lir/src/metadata/arrays.rs) 和 `TypeInstanceShapeV1::inline_array`。Wasm 使用 `HeapLayout.columns` 和 `Column`，按分量选择 packed 字节、短整数或普通值。
+[共享数组 lowering](../../compiler/lir-lower/src/function/arrays.rs) 将按顺序求值的操作数绑定到 [ArrayAllocation 与 ArrayAccess](../../compiler/lir/src/instruction/arrays.rs)。两种投影共享分配、克隆、组装和访问的操作数遍历。原生只为分配附加安全点与根，普通访问保留 `ArrayField`。Wasm 把字段投影成 `ColumnStart`，有字节布局的记录则先替换相应字节再整值写入。原生使用 [ArrayLayoutV1](../../compiler/lir/src/metadata/arrays.rs) 和 `TypeInstanceShapeV1::inline_array`。Wasm 使用 `HeapLayout.columns` 和 `Column`，按分量选择 packed 字节、短整数或普通值。
 
 | 存储方式 | 所需数据 | 分配及访问 |
 | --- | --- | --- |
@@ -187,7 +187,7 @@ MIR allocation
 | 引擎槽 | 包装类型、实际分量到后备数组的映射、packed 读规则、计数转换 | 一个分量用一个 GC 数组。多个分量用同一容器下的多列，GC-free 聚合与含引用聚合共用同一套访问和快照算法 |
 | 零大小元素 | 元素身份、对齐、容器身份与 i64 长度 | 只分配容器。保留逻辑检查、初始化调用和 RHS 副作用 |
 
-[MIR 数组 lowering](../../compiler/mir-lower/src/body/arrays.rs) 已经完成一次求值和语言级 bounds check，异常后继由 MIR 决定。沿用 [ArrayGet / ArraySet](../../compiler/lir/src/instruction.rs) 的检查前提，包含优化后已经证明安全的访问。LIR 只处理具体后备存储的范围、下标转换和安全的地址计算。不能在 emitter 再发一遍语言检查，也不能将越界异常替换为引擎 trap。
+[MIR 数组 lowering](../../compiler/mir-lower/src/body/arrays.rs) 已经完成一次求值和语言级 bounds check，异常后继由 MIR 决定。沿用 [ArrayAccess 的 Get / Set](../../compiler/lir/src/instruction/arrays.rs) 的检查前提，包含优化后已经证明安全的访问。LIR 只处理具体后备存储的范围、下标转换和安全的地址计算。不能在 emitter 再发一遍语言检查，也不能将越界异常替换为引擎 trap。
 
 以 `MutableArray<Buffer>` 为例，可以用两列 i64 保留各元素的完整记录。分配时分别验证每列能容纳逻辑元素数。仅当确实需要连续区时检查 `count × 16` 是否可表示、对齐和实际容量是否足够。不能把单个 GC 字节数组的长度上限套在所有多分量数组上。普通数组不为每种 GC-free 复合值增加独立的字节后备实现。可观察的 padding 同样参与整值复制。ZST 继续按 i64 计数。
 

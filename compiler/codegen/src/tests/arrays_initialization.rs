@@ -5,7 +5,8 @@ fn reference_arrays() -> Vec<Module> {
     let clone = arrays_clone::reference_clone_module();
     let mut literal = arrays_clone::reference_clone_module();
     let function = &mut literal.functions[0];
-    let Instruction::ArrayClone {
+    let Instruction::ArrayAllocate {
+        allocation: scoop_lir::ArrayAllocation::Clone { .. },
         out,
         array_type,
         safepoint,
@@ -16,11 +17,13 @@ fn reference_arrays() -> Vec<Module> {
     };
     let element = LirType::Aggregate(vec![MANAGED_PTR, LirType::I64]);
     function.execution.signature = plain_scoop_signature(vec![element.clone()], MANAGED_PTR);
-    function.blocks[function.entry].instructions = vec![Instruction::ArrayAlloc {
+    function.blocks[function.entry].instructions = vec![Instruction::ArrayAllocate {
+        allocation: scoop_lir::ArrayAllocation::Literal {
+            elements: vec![Value::Param(0); 3],
+        },
         out,
         array_type,
         safepoint,
-        elements: vec![Value::Param(0); 3],
         live: statepoint_live(vec![statepoint_value(
             scoop_lir::CallerRootSource::Param(0),
             &[0],
@@ -35,10 +38,10 @@ fn reference_arrays() -> Vec<Module> {
         .find_map(|(id, global)| matches!(global.init, GlobalInit::CString { .. }).then_some(id))
         .unwrap();
     let function = &mut assembly.functions[0];
-    let Instruction::ArrayClone {
+    let Instruction::ArrayAllocate {
+        allocation: scoop_lir::ArrayAllocation::Clone { source_type, .. },
         out,
         safepoint,
-        source_type,
         ..
     } = function.blocks[function.entry].instructions[0]
     else {
@@ -46,16 +49,18 @@ fn reference_arrays() -> Vec<Module> {
     };
     function.execution.signature =
         plain_scoop_signature(vec![MANAGED_PTR, element.clone()], MANAGED_PTR);
-    function.blocks[function.entry].instructions = vec![Instruction::ArrayAssembly {
+    function.blocks[function.entry].instructions = vec![Instruction::ArrayAllocate {
+        allocation: scoop_lir::ArrayAllocation::Assembly {
+            overflow_message,
+            parts: vec![
+                scoop_lir::ArrayAssemblyPart::Element(Value::Param(1)),
+                scoop_lir::ArrayAssemblyPart::CopyArray(Value::Param(0)),
+                scoop_lir::ArrayAssemblyPart::Element(Value::Param(1)),
+            ],
+        },
         out,
         array_type: source_type,
         safepoint,
-        overflow_message,
-        parts: vec![
-            scoop_lir::ArrayAssemblyPart::Element(Value::Param(1)),
-            scoop_lir::ArrayAssemblyPart::CopyArray(Value::Param(0)),
-            scoop_lir::ArrayAssemblyPart::Element(Value::Param(1)),
-        ],
         live: statepoint_live(vec![
             statepoint_value(scoop_lir::CallerRootSource::Param(0), &[0]),
             statepoint_value(scoop_lir::CallerRootSource::Param(1), &[0]),
@@ -133,8 +138,10 @@ fn scalar_and_empty_arrays_do_not_gain_initialization_guards() {
 
     let mut module = reference_arrays().remove(1);
     let function = &mut module.functions[0];
-    let Instruction::ArrayAlloc { elements, .. } =
-        &mut function.blocks[function.entry].instructions[0]
+    let Instruction::ArrayAllocate {
+        allocation: scoop_lir::ArrayAllocation::Literal { elements },
+        ..
+    } = &mut function.blocks[function.entry].instructions[0]
     else {
         unreachable!()
     };

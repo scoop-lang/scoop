@@ -404,7 +404,12 @@ impl<'a> Writer<'a> {
                 self.code
                     .push(Fragment::Throw(self.info.heap[tag].exact.into()));
             }
-            Operation::Array { owner, ref action } => self.array(owner, action)?,
+            Operation::ArrayAllocate {
+                owner,
+                out,
+                ref allocation,
+            } => self.allocate_array(owner, out, allocation)?,
+            Operation::ArrayAccess { owner, access } => self.array_access(owner, access)?,
             Operation::Cast {
                 out,
                 object,

@@ -568,17 +568,21 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
                 aggregate: Value::Temp(outer_value),
                 index: 1,
             },
-            Instruction::ArrayAlloc {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Literal {
+                    elements: vec![Value::Temp(outer_value)],
+                },
                 out: array,
-                elements: vec![Value::Temp(outer_value)],
                 array_type: outer_array,
                 safepoint: test_safepoint(1),
                 live: scoop_lir::StatepointLiveSet::default(),
             },
-            Instruction::ArrayGet {
-                out: loaded,
-                array: Value::Temp(array),
-                index: signed64(0),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Get {
+                    out: loaded,
+                    array: Value::Temp(array),
+                    index: signed64(0),
+                },
                 array_type: outer_array,
             },
         ]

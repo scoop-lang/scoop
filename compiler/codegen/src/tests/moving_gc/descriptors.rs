@@ -51,16 +51,16 @@ fn type_descriptors_carry_the_gc_scan_descriptors() {
         terminator_origin: Default::default(),
         name: "entry".to_string(),
         instructions: vec![
-            Instruction::ArrayAlloc {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Literal { elements: vec![] },
                 out: array,
-                elements: vec![],
                 array_type: ref_array_type,
                 safepoint: test_safepoint(1),
                 live: scoop_lir::StatepointLiveSet::default(),
             },
-            Instruction::ArrayAlloc {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Literal { elements: vec![] },
                 out: nested_array,
-                elements: vec![],
                 array_type: nested_array_type,
                 safepoint: test_safepoint(2),
                 live: scoop_lir::StatepointLiveSet::default(),

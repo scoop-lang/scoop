@@ -1,7 +1,7 @@
 //! Array indices remain Long through the MIR bounds checks. Only physical
 //! column accesses consume an i32 index. A ZST never needs that conversion.
 use super::*;
-use lir::{ArrayAction as A, ArrayAssemblyPart as Part};
+use lir::{ArrayAccess as A, ArrayAllocation as Alloc, ArrayAssemblyPart as Part};
 
 impl Writer<'_> {
     pub(super) fn scratch(&mut self, ty: MemberType) -> Result<u32, Error> {
@@ -155,26 +155,16 @@ impl Writer<'_> {
         Ok(())
     }
 
-    pub(super) fn array(&mut self, id: HeapTypeId, action: &A<HeapTypeId>) -> Result<(), Error> {
+    pub(super) fn array_access(
+        &mut self,
+        id: HeapTypeId,
+        access: A<lir::wasm::ColumnStart>,
+    ) -> Result<(), Error> {
         let owner = self.info.heap[id].exact.into();
-        match *action {
+        match access {
             A::Len { out, operand } => {
                 self.length(id, operand)?;
                 self.save(out);
-            }
-            A::AllocDynamic { out, count } => {
-                self.value(count)?;
-                self.new_array(id, out)?;
-            }
-            A::Alloc { out, ref elements } => {
-                self.op(Op::I64Const(index(elements.len())?.into()));
-                self.new_array(id, out)?;
-                for (i, &value) in elements.iter().enumerate() {
-                    self.set(id, Value::Temp(out), 0, value, |w| {
-                        w.op(Op::I32Const(index(i)? as i32));
-                        Ok(())
-                    })?;
-                }
             }
             A::Get {
                 out,
@@ -199,15 +189,39 @@ impl Writer<'_> {
                 if field.is_some() {
                     self.sync_array(id, array, Some(at), false)?;
                 }
-                self.set(id, array, field.unwrap_or(0), value, |w| {
+                self.set(id, array, field.map_or(0, |start| start.0), value, |w| {
                     w.value(at)?;
                     w.op(Op::I32WrapI64);
                     Ok(())
                 })?;
                 self.sync_array(id, array, Some(at), true)?;
             }
-            A::Clone {
-                out,
+        }
+        Ok(())
+    }
+
+    pub(super) fn allocate_array(
+        &mut self,
+        id: HeapTypeId,
+        out: lir::TempId,
+        allocation: &Alloc<HeapTypeId>,
+    ) -> Result<(), Error> {
+        match *allocation {
+            Alloc::Dynamic { count, .. } => {
+                self.value(count)?;
+                self.new_array(id, out)?;
+            }
+            Alloc::Literal { ref elements } => {
+                self.op(Op::I64Const(index(elements.len())?.into()));
+                self.new_array(id, out)?;
+                for (i, &value) in elements.iter().enumerate() {
+                    self.set(id, Value::Temp(out), 0, value, |w| {
+                        w.op(Op::I32Const(index(i)? as i32));
+                        Ok(())
+                    })?;
+                }
+            }
+            Alloc::Clone {
                 source_type,
                 operand,
             } => {
@@ -215,7 +229,7 @@ impl Writer<'_> {
                 self.new_array(id, out)?;
                 self.copy((id, Value::Temp(out)), (source_type, operand), None)?;
             }
-            A::Assembly { out, ref parts } => self.assembly(id, out, parts)?,
+            Alloc::Assembly { ref parts, .. } => self.assembly(id, out, parts)?,
         }
         Ok(())
     }

@@ -2,6 +2,7 @@ use super::*;
 use std::collections::HashSet;
 
 mod arrays;
+use arrays::Arrays;
 mod atomics;
 pub(crate) use atomics::atomic_payload;
 mod bindings;

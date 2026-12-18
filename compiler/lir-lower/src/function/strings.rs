@@ -158,7 +158,7 @@ where
         self.emit_string_copy(out, source, result);
         Ok(lir::Value::Temp(out))
     }
-    fn byte_copy_array_type(&self, array: &mir::Expr) -> <Self as Operations<'a>>::ArrayId {
+    fn byte_copy_array_type(&self, array: &mir::Expr) -> <Self as Arrays>::ArrayId {
         let mir::Type::Class(class) = array.ty else {
             unreachable!("byte copies consume an exact byte array");
         };

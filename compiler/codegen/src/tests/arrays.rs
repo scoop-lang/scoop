@@ -86,9 +86,11 @@ pub(super) fn arrays_module() -> Module {
         terminator_origin: Default::default(),
         name: "entry".to_string(),
         instructions: vec![
-            Instruction::ArrayAlloc {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Literal {
+                    elements: vec![signed64(1), signed64(2), signed64(3)],
+                },
                 out: t0,
-                elements: vec![signed64(1), signed64(2), signed64(3)],
                 array_type: int_array,
                 safepoint: test_safepoint(1),
                 live: scoop_lir::StatepointLiveSet::default(),
@@ -97,28 +99,36 @@ pub(super) fn arrays_module() -> Module {
                 local: numbers,
                 value: Value::Temp(t0),
             },
-            Instruction::ArrayLen {
-                out: t1,
-                operand: Value::Local(numbers),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Len {
+                    out: t1,
+                    operand: Value::Local(numbers),
+                },
                 array_type: int_array,
             },
-            Instruction::ArrayGet {
-                out: t2,
-                array: Value::Local(numbers),
-                index: signed64(1),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Get {
+                    out: t2,
+                    array: Value::Local(numbers),
+                    index: signed64(1),
+                },
                 array_type: int_array,
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Local(numbers),
-                index: signed64(0),
-                value: Value::Temp(t2),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Local(numbers),
+                    index: signed64(0),
+                    value: Value::Temp(t2),
+                },
                 array_type: int_array,
             },
-            Instruction::ArrayClone {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Clone {
+                    operand: Value::Local(numbers),
+                    source_type: int_array,
+                },
                 out: t3,
-                operand: Value::Local(numbers),
-                source_type: int_array,
                 array_type: mutable_int_array,
                 safepoint: test_safepoint(2),
                 live: statepoint_live(vec![statepoint_value(
@@ -130,9 +140,11 @@ pub(super) fn arrays_module() -> Module {
                 out: t4,
                 elements: vec![Value::Temp(t2), Value::Temp(t1)],
             },
-            Instruction::ArrayAlloc {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Literal {
+                    elements: vec![Value::Temp(t4), Value::Temp(t4)],
+                },
                 out: t5,
-                elements: vec![Value::Temp(t4), Value::Temp(t4)],
                 array_type: point_array,
                 safepoint: test_safepoint(3),
                 live: statepoint_live(vec![statepoint_value(
@@ -140,10 +152,12 @@ pub(super) fn arrays_module() -> Module {
                     &[0],
                 )]),
             },
-            Instruction::ArrayGet {
-                out: t6,
-                array: Value::Temp(t5),
-                index: signed64(0),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Get {
+                    out: t6,
+                    array: Value::Temp(t5),
+                    index: signed64(0),
+                },
                 array_type: point_array,
             },
             Instruction::ExtractValue {
@@ -151,17 +165,21 @@ pub(super) fn arrays_module() -> Module {
                 aggregate: Value::Temp(t6),
                 index: 1,
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Temp(t5),
-                index: Value::Temp(t1),
-                value: Value::Temp(t6),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Temp(t5),
+                    index: Value::Temp(t1),
+                    value: Value::Temp(t6),
+                },
                 array_type: point_array,
             },
-            Instruction::ArrayClone {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Clone {
+                    operand: Value::Temp(t5),
+                    source_type: point_array,
+                },
                 out: t8,
-                operand: Value::Temp(t5),
-                source_type: point_array,
                 array_type: mutable_point_array,
                 safepoint: test_safepoint(4),
                 live: statepoint_live(vec![
@@ -176,27 +194,33 @@ pub(super) fn arrays_module() -> Module {
                 lhs: Value::Temp(t1),
                 rhs: Value::Temp(t7),
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Temp(t3),
-                index: signed64(0),
-                value: signed64(0),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Temp(t3),
+                    index: signed64(0),
+                    value: signed64(0),
+                },
                 array_type: mutable_int_array,
             },
-            Instruction::ArraySet {
-                field: None,
-                array: Value::Temp(t8),
-                index: signed64(0),
-                value: Value::Temp(t6),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Set {
+                    field: None,
+                    array: Value::Temp(t8),
+                    index: signed64(0),
+                    value: Value::Temp(t6),
+                },
                 array_type: mutable_point_array,
             },
-            Instruction::ArrayAssembly {
+            Instruction::ArrayAllocate {
+                allocation: scoop_lir::ArrayAllocation::Assembly {
+                    overflow_message,
+                    parts: vec![
+                        scoop_lir::ArrayAssemblyPart::Element(signed64(9)),
+                        scoop_lir::ArrayAssemblyPart::CopyArray(Value::Local(numbers)),
+                    ],
+                },
                 out: t10,
-                overflow_message,
-                parts: vec![
-                    scoop_lir::ArrayAssemblyPart::Element(signed64(9)),
-                    scoop_lir::ArrayAssemblyPart::CopyArray(Value::Local(numbers)),
-                ],
                 array_type: int_array,
                 safepoint: test_safepoint(5),
                 live: statepoint_live(vec![statepoint_value(
@@ -204,9 +228,11 @@ pub(super) fn arrays_module() -> Module {
                     &[0],
                 )]),
             },
-            Instruction::ArrayLen {
-                out: t11,
-                operand: Value::Temp(t10),
+            Instruction::ArrayAccess {
+                access: scoop_lir::ArrayAccess::Len {
+                    out: t11,
+                    operand: Value::Temp(t10),
+                },
                 array_type: int_array,
             },
         ]
@@ -322,8 +348,10 @@ fn array_codegen_error(module: &Module) -> CodegenError {
 fn array_alloc_rejects_wrong_element_domain() {
     let mut module = arrays_module();
     let function = &mut module.functions[0];
-    let Instruction::ArrayAlloc { elements, .. } =
-        &mut function.blocks[function.entry].instructions[0]
+    let Instruction::ArrayAllocate {
+        allocation: scoop_lir::ArrayAllocation::Literal { elements },
+        ..
+    } = &mut function.blocks[function.entry].instructions[0]
     else {
         panic!("array fixture must start with ArrayAlloc")
     };
@@ -343,7 +371,10 @@ fn array_get_rejects_machine_scalar_result_for_i64_element() {
     let mut module = arrays_module();
     let function = &mut module.functions[0];
     let out = match &function.blocks[function.entry].instructions[3] {
-        Instruction::ArrayGet { out, .. } => *out,
+        Instruction::ArrayAccess {
+            access: scoop_lir::ArrayAccess::Get { out, .. },
+            ..
+        } => *out,
         _ => panic!("array fixture must get its first element"),
     };
     function.temps[out].ty = LirType::MachineScalar(MachineScalarKind::EnumTag);
@@ -361,7 +392,10 @@ fn array_get_rejects_machine_scalar_result_for_i64_element() {
 fn array_set_rejects_machine_scalar_for_i64_element() {
     let mut module = arrays_module();
     let function = &mut module.functions[0];
-    let Instruction::ArraySet { value, .. } = &mut function.blocks[function.entry].instructions[4]
+    let Instruction::ArrayAccess {
+        access: scoop_lir::ArrayAccess::Set { value, .. },
+        ..
+    } = &mut function.blocks[function.entry].instructions[4]
     else {
         panic!("array fixture must set its first element")
     };
@@ -380,8 +414,10 @@ fn array_set_rejects_machine_scalar_for_i64_element() {
 fn array_assembly_rejects_wrong_element_domain() {
     let mut module = arrays_module();
     let function = &mut module.functions[0];
-    let Instruction::ArrayAssembly { parts, .. } =
-        &mut function.blocks[function.entry].instructions[15]
+    let Instruction::ArrayAllocate {
+        allocation: scoop_lir::ArrayAllocation::Assembly { parts, .. },
+        ..
+    } = &mut function.blocks[function.entry].instructions[15]
     else {
         panic!("array fixture must assemble its spread array")
     };

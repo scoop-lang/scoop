@@ -683,13 +683,16 @@ pub(super) fn dump_instruction(
         Instruction::Throw { exception } => {
             buf.push_str(&format!("    throw {}\n", value_name(*exception)))
         }
-        Instruction::ArrayAllocDynamic {
+        Instruction::ArrayAllocate {
+            allocation:
+                crate::ArrayAllocation::Dynamic {
+                    count,
+                    overflow_message,
+                },
             out,
-            count,
             array_type,
             safepoint,
             live,
-            overflow_message,
         } => buf.push_str(&format!(
             "    t{} = array_alloc_dynamic array{} count {} overflow {} sp{} live {} : {}\n",
             out.into_raw(),
@@ -700,9 +703,9 @@ pub(super) fn dump_instruction(
             live_set_name(function, live),
             function.temps[*out].ty.dump()
         )),
-        Instruction::ArrayAlloc {
+        Instruction::ArrayAllocate {
+            allocation: crate::ArrayAllocation::Literal { elements },
             out,
-            elements,
             array_type,
             safepoint,
             live,
@@ -718,10 +721,13 @@ pub(super) fn dump_instruction(
                 function.temps[*out].ty.dump()
             ))
         }
-        Instruction::ArrayAssembly {
+        Instruction::ArrayAllocate {
+            allocation:
+                crate::ArrayAllocation::Assembly {
+                    parts,
+                    overflow_message,
+                },
             out,
-            parts,
-            overflow_message,
             array_type,
             safepoint,
             live,
@@ -748,9 +754,8 @@ pub(super) fn dump_instruction(
                 function.temps[*out].ty.dump()
             ))
         }
-        Instruction::ArrayLen {
-            out,
-            operand,
+        Instruction::ArrayAccess {
+            access: crate::ArrayAccess::Len { out, operand },
             array_type,
         } => buf.push_str(&format!(
             "    t{} = array_len array{} {} : {}\n",
@@ -759,10 +764,8 @@ pub(super) fn dump_instruction(
             value_name(*operand),
             function.temps[*out].ty.dump()
         )),
-        Instruction::ArrayGet {
-            out,
-            array,
-            index,
+        Instruction::ArrayAccess {
+            access: crate::ArrayAccess::Get { out, array, index },
             array_type,
         } => buf.push_str(&format!(
             "    t{} = array_get array{} {} {} : {}\n",
@@ -772,11 +775,14 @@ pub(super) fn dump_instruction(
             value_name(*index),
             function.temps[*out].ty.dump()
         )),
-        Instruction::ArraySet {
-            array,
-            index,
-            field,
-            value,
+        Instruction::ArrayAccess {
+            access:
+                crate::ArrayAccess::Set {
+                    array,
+                    index,
+                    field,
+                    value,
+                },
             array_type,
         } => buf.push_str(&format!(
             "    array_set array{} {} {} {}{}\n",
@@ -784,12 +790,15 @@ pub(super) fn dump_instruction(
             value_name(*array),
             value_name(*index),
             value_name(*value),
-            field.map(|i| format!(" field {i}")).unwrap_or_default()
+            field.map(|i| format!(" field {}", i.0)).unwrap_or_default()
         )),
-        Instruction::ArrayClone {
-            source_type,
+        Instruction::ArrayAllocate {
+            allocation:
+                crate::ArrayAllocation::Clone {
+                    source_type,
+                    operand,
+                },
             out,
-            operand,
             array_type,
             safepoint,
             live,

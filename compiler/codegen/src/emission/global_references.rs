@@ -165,33 +165,30 @@ impl GlobalReferences {
             }
             Instruction::BoxValue { payload, .. } => self.descriptor(payload.descriptor()),
             Instruction::UnboxValue { result, .. } => self.descriptor(result.descriptor()),
-            Instruction::ArrayAllocDynamic {
+            Instruction::ArrayAllocate {
                 array_type,
-                overflow_message,
-                ..
-            }
-            | Instruction::ArrayAssembly {
-                array_type,
-                overflow_message,
+                allocation,
                 ..
             } => {
                 self.arrays.insert(*array_type);
-                self.globals.insert(*overflow_message);
+                match allocation {
+                    scoop_lir::ArrayAllocation::Dynamic {
+                        overflow_message, ..
+                    }
+                    | scoop_lir::ArrayAllocation::Assembly {
+                        overflow_message, ..
+                    } => {
+                        self.globals.insert(*overflow_message);
+                    }
+                    scoop_lir::ArrayAllocation::Clone { source_type, .. } => {
+                        self.arrays.insert(*source_type);
+                    }
+                    scoop_lir::ArrayAllocation::Literal { .. } => {}
+                }
             }
-            Instruction::ArrayAlloc { array_type, .. }
-            | Instruction::ArrayLen { array_type, .. }
-            | Instruction::ArrayGet { array_type, .. }
-            | Instruction::ArraySet { array_type, .. }
+            Instruction::ArrayAccess { array_type, .. }
             | Instruction::ArrayDataPointer { array_type, .. } => {
                 self.arrays.insert(*array_type);
-            }
-            Instruction::ArrayClone {
-                array_type,
-                source_type,
-                ..
-            } => {
-                self.arrays.insert(*array_type);
-                self.arrays.insert(*source_type);
             }
             _ => {}
         }

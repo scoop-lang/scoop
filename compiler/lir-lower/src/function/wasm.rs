@@ -4,6 +4,7 @@ use crate::wasm::Projection;
 use StorageLoweringError::InvalidRepresentation as Invalid;
 use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
 
+mod arrays;
 mod atomics;
 mod calls;
 mod context;
@@ -208,60 +209,6 @@ impl<'a> fields::Fields for FunctionLowerer<'a, Wasm<'a>> {
 }
 
 impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
-    type ArrayId = lir::wasm::HeapTypeId;
-    fn array_id(&self, id: mir::ClassId) -> Self::ArrayId {
-        self.target
-            .projection
-            .heap_id(self.module, &mir::Type::Class(id))
-    }
-    fn array(
-        &mut self,
-        class: mir::ClassId,
-        mut action: lir::ArrayAction<Self::ArrayId>,
-    ) -> StorageResult<()> {
-        if let lir::ArrayAction::Set {
-            array,
-            index,
-            value,
-            field: Some(field),
-        } = &mut action
-        {
-            let (_, element) = mir::array_type(self.module, &mir::Type::Class(class))
-                .ok_or(Invalid("missing array element"))?;
-            let ty = self.value_type(element);
-            if matches!(ty, lir::LirType::WasmRecord(_)) {
-                let source = self.new_temp(ty.clone());
-                self.emit(Operation::Array {
-                    owner: self.array_id(class),
-                    action: lir::ArrayAction::Get {
-                        out: source,
-                        array: *array,
-                        index: *index,
-                    },
-                });
-                let out = self.new_temp(ty);
-                self.emit(Operation::ReplaceBytes {
-                    out,
-                    source: lir::Value::Temp(source),
-                    field: *field,
-                    value: *value,
-                });
-                action = lir::ArrayAction::Set {
-                    array: *array,
-                    index: *index,
-                    field: None,
-                    value: lir::Value::Temp(out),
-                };
-            } else {
-                *field = values::field_start(&ty, *field as usize)?;
-            }
-        }
-        self.emit(Operation::Array {
-            owner: self.array_id(class),
-            action,
-        });
-        Ok(())
-    }
     fn borrow(
         &mut self,
         source: mir::BorrowDataSource,

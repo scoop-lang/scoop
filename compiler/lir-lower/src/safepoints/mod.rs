@@ -31,8 +31,8 @@ mod dataflow_tests;
 use crate::control_flow::arena_index;
 use identity::*;
 use lir::dataflow::{
-    ValueSlot as LiveValue, call_def, terminator_def, visit_instruction_defs,
-    visit_instruction_uses, visit_terminator_uses,
+    ValueSlot as LiveValue, call_def, visit_instruction_defs, visit_instruction_uses,
+    visit_terminator_uses,
 };
 use plans::*;
 use polls::insert_polls;
