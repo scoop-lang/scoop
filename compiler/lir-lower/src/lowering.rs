@@ -34,12 +34,6 @@ pub(super) fn lower_graph(
     let module = input.module();
     let signatures = abi::plans::Signatures { requests, plans };
     let native_abi = native_abi.complete(module, &enums, &signatures);
-    let function_signatures = signatures
-        .requests
-        .functions
-        .iter()
-        .map(|(&id, &request)| (id, signatures.plans.scoop(request).clone()))
-        .collect::<HashMap<_, _>>();
     let externs::LoweredExternFunctions {
         functions: extern_functions,
         references: extern_function_refs,
@@ -132,7 +126,7 @@ pub(super) fn lower_graph(
             let gateway = lower_initialization_startup_gateway(
                 unit.identity.id(),
                 ensure,
-                &function_signatures[&unit.ensure],
+                signatures.definition(unit.ensure),
                 signatures.plans.scoop(signatures.requests.startup),
             );
             (reference, gateway)
@@ -149,7 +143,7 @@ pub(super) fn lower_graph(
                 bridge.source(),
                 production::RootMain {
                     target: local_function_map[&entry],
-                    signature: &function_signatures[&entry],
+                    signature: signatures.definition(entry),
                     arguments: production::RootArguments::NativePointers,
                 },
                 globals::static_storage_layout(
@@ -175,7 +169,7 @@ pub(super) fn lower_graph(
             let arguments = match arguments {
                 mir::ProgramArguments::Unused => production::RootArguments::Unused,
                 mir::ProgramArguments::Local(builder) => {
-                    let builder_signature = &function_signatures[&builder];
+                    let builder_signature = signatures.definition(builder);
                     let lir::LocalFunctionRef::Managed(builder) = local_function_map[&builder]
                     else {
                         unreachable!("the core argument builder has managed effect")
@@ -195,7 +189,7 @@ pub(super) fn lower_graph(
                 bridge.source(),
                 production::RootMain {
                     target: local_function_map[&entry],
-                    signature: &function_signatures[&entry],
+                    signature: signatures.definition(entry),
                     arguments,
                 },
                 globals::static_storage_layout(
@@ -246,7 +240,6 @@ pub(super) fn lower_graph(
         array_types: &array_type_map,
         type_descriptors: &type_descriptor_refs,
         local_function_map: &local_function_map,
-        function_signatures: &function_signatures,
         external_callables: &external_callables,
         external_callable_map: &external_callable_map,
         callback_map: &callback_map,

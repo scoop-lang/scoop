@@ -30,6 +30,10 @@ pub(crate) struct Signatures {
 }
 
 impl Signatures {
+    pub(crate) fn definition(&self, id: mir::FunctionId) -> &lir::ScoopAbiSignature {
+        self.plans.scoop(self.requests.functions[&id])
+    }
+
     pub(crate) fn dynamic(&self, key: &DynamicCall) -> &lir::ScoopAbiSignature {
         self.plans.scoop(self.requests.dynamic[key])
     }

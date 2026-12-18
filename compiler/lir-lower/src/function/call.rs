@@ -99,7 +99,7 @@ impl<'a> FunctionLowerer<'a> {
         arguments: &[mir::Expr],
         result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        let signature = self.target.projection.function_signatures[&id].clone();
+        let signature = self.target.projection.signatures.definition(id);
         assert_eq!(
             arguments.len(),
             signature.logical_argument_count(),
@@ -108,7 +108,7 @@ impl<'a> FunctionLowerer<'a> {
         let args = self.lower_operands(arguments)?;
         self.emit_non_native_call_with_signature(
             LoweredCallDestination::local(self.target.projection.local_function_map[&id]),
-            &signature,
+            signature,
             args,
             result_slot,
         )
@@ -127,11 +127,11 @@ impl<'a> FunctionLowerer<'a> {
             "external call arity"
         );
         let effect = callable.gc_effect();
-        let signature = callable.signature().clone();
+        let signature = callable.signature();
         let args = self.lower_operands(arguments)?;
         self.emit_non_native_call_with_signature(
             LoweredCallDestination::external(id, effect),
-            &signature,
+            signature,
             args,
             result_slot,
         )

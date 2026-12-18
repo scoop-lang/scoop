@@ -3,9 +3,37 @@ use super::*;
 use crate::abi::logical::{self, DynamicCall, Signature};
 
 #[derive(Default)]
-pub(super) struct Bindings {
-    pub(super) definitions: HashMap<BodyId, CallRequestId>,
-    pub(super) dynamic: HashMap<DynamicCall, CallRequestId>,
+pub(crate) struct Bindings {
+    definitions: HashMap<BodyId, CallRequestId>,
+    dynamic: HashMap<DynamicCall, CallRequestId>,
+}
+
+impl Bindings {
+    pub(crate) fn definition(
+        &self,
+        plans: &CallPlans,
+        body: BodyId,
+    ) -> StorageResult<std::sync::Arc<CallAbi>> {
+        plans
+            .get(self.definitions[&body])
+            .cloned()
+            .ok_or(Invalid("missing Wasm function signature"))
+    }
+
+    pub(crate) fn dynamic(
+        &self,
+        plans: &CallPlans,
+        key: &DynamicCall,
+    ) -> StorageResult<std::sync::Arc<CallAbi>> {
+        let id = self
+            .dynamic
+            .get(key)
+            .ok_or(Invalid("unplanned Wasm dispatch"))?;
+        plans
+            .get(*id)
+            .cloned()
+            .ok_or(Invalid("missing Wasm dispatch plan"))
+    }
 }
 
 pub(super) fn prepare(

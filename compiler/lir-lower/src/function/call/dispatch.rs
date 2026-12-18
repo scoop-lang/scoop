@@ -69,7 +69,7 @@ impl<'a> FunctionLowerer<'a> {
         let projection = self.target.projection;
         match method {
             MethodCallable::Local(id) => (
-                &projection.function_signatures[&id],
+                projection.signatures.definition(id),
                 self.module.functions[id].gc_effect,
             ),
             MethodCallable::External(id) => {

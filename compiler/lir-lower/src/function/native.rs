@@ -25,7 +25,6 @@ pub(crate) struct Projection<'a> {
     /// Complete typed TypeDescriptor graph built before body lowering.
     pub(crate) type_descriptors: &'a TypeDescriptorRefs,
     pub(crate) local_function_map: &'a HashMap<mir::FunctionId, lir::LocalFunctionRef>,
-    pub(crate) function_signatures: &'a HashMap<mir::FunctionId, lir::ScoopAbiSignature>,
     pub(crate) external_callables: &'a Arena<lir::ExternalCallable>,
     pub(crate) external_callable_map:
         &'a HashMap<mir::ExternalCallableUseId, lir::ExternalCallableId>,
@@ -48,7 +47,7 @@ impl Projection<'_> {
         let (function, signature, id) = match body {
             Body::Function(id) => (
                 &module.functions[id],
-                &self.function_signatures[&id],
+                self.signatures.definition(id),
                 Some(id),
             ),
             Body::ReleaseHook(hook) => (

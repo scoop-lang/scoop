@@ -154,12 +154,7 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             }
         };
         let key = site.request(self.module, &call.args, ty);
-        let signature = self
-            .target
-            .dynamic
-            .get(&key)
-            .ok_or(Invalid("unplanned Wasm dispatch"))?
-            .clone();
+        let signature = self.target.requests.dynamic(self.target.plans, &key)?;
         let out = self.new_temp(projection.ty(self.module, ty));
         self.emit(match dispatch {
             Some((view, slot)) => Operation::Dispatch {

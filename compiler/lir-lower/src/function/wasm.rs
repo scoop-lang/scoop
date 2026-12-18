@@ -1,8 +1,8 @@
 //! Physical operations for the shared MIR function walk.
 use super::*;
-use crate::wasm::Projection;
+use crate::wasm::{Bindings, Projection};
 use StorageLoweringError::InvalidRepresentation as Invalid;
-use lir::wasm::{CallAbi, Execution, Field, Operation, Place, components};
+use lir::wasm::{CallPlans, Execution, Field, Operation, Place, components};
 
 mod arrays;
 mod atomics;
@@ -13,10 +13,9 @@ mod globals;
 mod references;
 mod values;
 
-type DynamicPlans = HashMap<abi::logical::DynamicCall, std::sync::Arc<CallAbi>>;
-
 struct Wasm<'a> {
-    dynamic: &'a DynamicPlans,
+    requests: &'a Bindings,
+    plans: &'a CallPlans,
     projection: &'a Projection,
     exceptions: exceptions::Handlers,
 }
@@ -24,11 +23,12 @@ struct Wasm<'a> {
 pub(crate) fn lower(
     module: &mir::Module,
     projection: &Projection,
-    dynamic: &DynamicPlans,
+    requests: &Bindings,
+    plans: &CallPlans,
     id: mir::FunctionId,
     body: scoop_identity::PersistentCallableBodyId,
-    signature: std::sync::Arc<CallAbi>,
 ) -> StorageResult<lir::Function<Execution>> {
+    let signature = requests.definition(plans, body)?;
     let function = &module.functions[id];
     let frame = projection.frames.get(&id);
     let required = bindings::addresses(function, frame.map(|(p, _)| &p.locals)).required;
@@ -129,7 +129,8 @@ pub(crate) fn lower(
         module,
         function,
         Wasm {
-            dynamic,
+            requests,
+            plans,
             projection,
             exceptions,
         },

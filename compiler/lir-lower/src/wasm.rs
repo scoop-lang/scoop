@@ -337,30 +337,23 @@ impl Prepared<'_> {
     }
 
     pub fn complete(self, plans: CallPlans) -> StorageResult<lir::ConeLirOutput<ModuleInfo>> {
-        let dynamic = self
-            .requests
-            .dynamic
-            .into_iter()
-            .map(|(key, id)| {
-                let plan = plans.get(id).ok_or(Invalid("missing Wasm dispatch plan"))?;
-                Ok((key, plan.clone()))
-            })
-            .collect::<StorageResult<_>>()?;
         let mut functions = Vec::with_capacity(self.projection.bodies.len());
         for &id in &self.module.top_level {
             let Some(&body) = self.projection.bodies.get(&id) else {
                 continue;
             };
-            let signature = plans
-                .get(self.requests.definitions[&body])
-                .cloned()
-                .ok_or(Invalid("missing Wasm function signature"))?;
-            let mut function =
-                function::wasm::lower(self.module, &self.projection, &dynamic, id, body, signature)
-                    .map_err(|error| StorageLoweringError::Function {
-                        name: self.module.functions[id].name.clone(),
-                        error: Box::new(error),
-                    })?;
+            let mut function = function::wasm::lower(
+                self.module,
+                &self.projection,
+                &self.requests,
+                &plans,
+                id,
+                body,
+            )
+            .map_err(|error| StorageLoweringError::Function {
+                name: self.module.functions[id].name.clone(),
+                error: Box::new(error),
+            })?;
             control_flow::normalize(&mut function, |_| {});
             functions.push(function);
         }
@@ -397,6 +390,7 @@ impl Prepared<'_> {
 }
 
 mod calls;
+pub(crate) use calls::Bindings;
 mod constants;
 mod dispatch;
 mod globals;
