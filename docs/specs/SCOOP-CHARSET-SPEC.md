@@ -1,5 +1,7 @@
 # Scoop 字符集库规范
 
+wasm32 GC 的图形文本子集仅提供 `graphemeBoundaries` 和 `unicodeCasefold` 所需的共享逻辑及 Unicode 数据，不选入平台内存与流式转码。
+
 普通 Cone `scoop.charset` 提供字符集识别、内存转换、增量转换和 NFC 规范化。HTTP 文本、字段参数和认证凭据使用这些能力。公共依赖为 core、std、platform 和共享 Unicode 基础库 `scoop.text.backend`。
 
 ## 1. 后端与范围

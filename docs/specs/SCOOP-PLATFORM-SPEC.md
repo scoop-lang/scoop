@@ -1,5 +1,7 @@
 # Scoop 平台库规范
 
+wasm32 GC 仅选入图形资源及窗口所需的应用实例内归属检查和单调时钟。在单线程实例内归属保持稳定。不同实例各自持有资源，不能互传句柄。该目标不提供阻塞、系统线程和原生内存接口。
+
 Unix 文件身份和 FIFO、FSEvents、eventfd、Windows 注册表与 UIKit 受保护数据由独立的目标库提供。见[操作系统扩展库规范](SCOOP-OS-SPEC.md)。
 
 本文件规定普通 `scoop.platform` 库的公共合同，实施进度与三目标验收见 [M45](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone45/DESIGN.md)。语言、core、GC、FFI 与构建规则分别以 [语言规范](SCOOP-SPEC.md)、[运行时规范](SCOOP-RUNTIME-SPEC.md)和[实现规范](SCOOP-IMPL-SPEC.md)为准；平台无关的数据类型沿用[标准基础库规范](SCOOP-STDLIB-SPEC.md)。

@@ -3105,7 +3105,7 @@ Apple 目标（macOS 和 iOS）选中的 `.m` 使用同一目标的 Apple Clang�
 
 #### 12.2.2 Scoop 源码选择与平台条件
 
-`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C 翻译单元、头文件、编译选项、目标静态归档和 SDK 的数学库 `m`。不接受原生应用入口、平台框架、动态库或 Swift 包。
+`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C/C++ 翻译单元、头文件、编译选项、目标静态归档和 SDK 的数学库 `m`。不接受原生应用入口、平台框架、动态库或 Swift 包。
 
 平台条件的允许 os/arch/env 值来自 driver 提供给 manifest 解析器的实际支持目标目录，不由公共身份类型或 LLVM 枚举推导；条件始终按构建 target 选择，与宿主平台无关。HarmonyOS ARM64 的正式目标为 `aarch64-unknown-linux-ohos`，条件为 `os = "hmos"`、`arch = "aarch64"`、`env = "ohos"`；不匹配 Linux GNU 或 musl 条件。对应 native 宏为 `SCOOP_TARGET_OS_HMOS`、`SCOOP_TARGET_ARCH_AARCH64` 和 `SCOOP_TARGET_ENV_OHOS`。该目标支持 native C / C++，以 OHOS libc 和 libc++ 为原生环境，复用第 13 章的 C ABI 及 12.4.4 的 native-app 入口。
 
@@ -3350,7 +3350,7 @@ fun buildTag(): Option<String> {
 
 12.2.5 的 Swift 原生库设计沿用 `.slib` 的逻辑 native 需求与 C ABI 声明，不把 Swift package 或其机器库当作新的 Cone。Swift 二进制和资源作为配套原生文件交付，`.slib` 单文件不承诺包含它们；source 构建自动传递生产绑定，artifact-only 消费显式提供原生库。Swift 生产配置和内容变化的更新判断由实现规范 2.7.1～2.8.1 管理。
 
-Wasm GC 的 C 翻译单元以可重定位的目标对象随 Cone 交付，系统库保留逻辑需求。只有实际引用外部 C 入口的程序才生成配套 C 模块。
+Wasm GC 的 C/C++ 翻译单元以可重定位的目标对象随 Cone 交付，系统库保留逻辑需求。只有实际引用外部 C 入口的程序才生成配套 C 模块。
 
 每个 Cone 产生 target-specific、版本化、确定性的 `.slib`，包含独立编译、下游类型检查、泛型实例化及链接所需的信息。library 的构建结果为 `.slib`；executable 也先产生完整 `.slib`，再与依赖闭包链接为程序。容器、metadata、版本、ABI、指纹与链接合同见编译器与产物规范 2.6～2.8。
 
@@ -3505,7 +3505,7 @@ annotation class Safe
 
 ### 13.4 `@Extern` 与 `@CallingConvention`
 
-在 Wasm GC 上，Scoop ABI 外部调用仅支持[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)列出的同步宿主入口及 core 的分配溢出入口。声明使用空库名、规定的参数与结果类型。普通 C ABI 函数采用空库名和默认 C 调用约定，类型范围见 §13.8。非空库名、外部数据、TLS、`captureErrno` 和不匹配的签名在声明处诊断，未使用的声明也适用。
+在 Wasm GC 上，Scoop ABI 外部调用仅支持[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)列出的同步宿主入口及 core 的分配溢出入口。声明使用空库名、规定的参数与结果类型。普通 C ABI 函数采用空库名和默认 C 调用约定，类型范围见 §13.8。C++ 库通过 C 链接名提供调用入口，异常由库在边界内转换为错误返回。非空库名、外部数据、TLS、`captureErrno` 和不匹配的签名在声明处诊断，未使用的声明也适用。
 
 ```
 annotation class Extern(val lib: String = "", val name: String = "", val abi: String = "c", val captureErrno: Boolean = false)
@@ -3623,7 +3623,7 @@ struct、enum 和 tuple 按值复制。对两个已经复制的值分别取址�
 
 ### 13.8 FFI ABI
 
-Wasm GC 外部函数按 WebAssembly Basic C ABI 传参和返回。布尔值归一为 0 或 1，窄整数按实际符号扩展到 i32，整型枚举采用底层类型。`Int`、`UInt`、数据指针和可空数据指针为 i32，空指针为 0。`Long`、`ULong` 为 i64，`Float`、`Double` 为 f32、f64。`Unit` 仅用于空结果。C 的 long 和 size_t 为 32 位。托管引用不能跨越 C 边界。外部函数的函数指针参数和返回值留待共用函数表可用时开放。
+Wasm GC 外部函数按 WebAssembly Basic C ABI 传参和返回。布尔值归一为 0 或 1，窄整数按实际符号扩展到 i32，整型枚举采用底层类型。`Int`、`UInt`、数据指针和可空数据指针为 i32，空指针为 0。`Long`、`ULong` 为 i64，`Float`、`Double` 为 f32、f64。`Unit` 仅用于空结果。C 的 long 和 size_t 为 32 位。托管引用不能跨越 C 边界。函数指针在参数、结果和嵌套记录中均表示为本实例的 i32 表索引。函数指针调用与声明使用相同的 C ABI，包含间接结果地址和按值副本。
 
 可按值传递符合本节规则的 `@CLayout` 记录，包括嵌套记录。恰好包裹一个标量且布局与该标量相同的记录直接传递该标量。其他非空记录的每个实参使用独立、对齐的副本，间接结果由调用方提供独立的首个地址参数。字节位置和尾部填充遵守目标的可取址布局。调用的临时存储在返回或异常退出时失效。指针的借用遵守 §13.11，即使地址在本次实例的共用内存内，也不能延长借用期。
 
@@ -3672,7 +3672,7 @@ needValue("hello")    // 编译错误：String 不是值类型
 
 `Ptr`、`FunPtr` 与 `GCLeafFunPtr` 定义于 `scoop.core`，是 FFI 的基础辅助类型，均为值类型。
 
-数据地址和函数指针各自遵守目标表示。现有原生目标均为 64 位。wasm32 GC 的 `Ptr<T>` 是 32 位线性内存偏移，`FunPtr<F>` 和 `GCLeafFunPtr<F>` 是模块内静态函数表索引，三者均为 4 字节、对齐 4。各自保留零值表示空位。托管引用不属于这两个地址域。两种函数指针均没有整数构造或整数转换。`ULong` 始终为 64 位。
+数据地址和函数指针各自遵守目标表示。现有原生目标均为 64 位。wasm32 GC 的 `Ptr<T>` 是 32 位线性内存偏移，`FunPtr<F>` 和 `GCLeafFunPtr<F>` 是应用实例的 C 函数表索引，三者均为 4 字节、对齐 4。各自保留零值表示空位。托管引用不属于这两个地址域。两种函数指针均没有整数构造或整数转换。`ULong` 始终为 64 位。
 
 #### `Ptr<T>`
 
@@ -3754,7 +3754,7 @@ public fun <T : value> alignOf(): ULong
 
 #### `FunPtr<F>` 与 `GCLeafFunPtr<F>`
 
-两种类型在原生目标声明 C code pointer，在 wasm32 GC 只允许模块内静态函数及已有合法值的调用，保留签名及调用模式检查，`F` 是 8.1 定义的**无 receiver、非挂起且完全具体化**的普通函数类型；调用模式是类型身份的一部分：
+两种类型在原生目标声明 C code pointer，在 wasm32 GC 表示同一应用实例的静态入口或从 C 取得的函数指针，保留签名及调用模式检查，`F` 是 8.1 定义的**无 receiver、非挂起且完全具体化**的普通函数类型；调用模式是类型身份的一部分：
 
 ```
 @Intrinsic("core_fun_ptr")
