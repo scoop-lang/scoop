@@ -408,6 +408,8 @@ return/throw 与 Elvis 复用正常值和终止路径的封闭表示；只有正
 
 ### 2.3 MIR
 
+托管回调共用 §2.2 确定的注册身份与协议、Context 切换、闭包调用和异常捕获。原生适配器保留五参数存储桥。Wasm GC 的适配器直接接收闭包、快照和去掉 context 的参数，返回异常时保持托管引用，只有 C 结果可以经线性内存写回。
+
 MIR 决定地址可观察期、求值与异常次序、数组逻辑边界和借用作用域。在协程选择保存项和复用帧槽前处理仍可通过指针观察的位置，不能只按后续直接读取保存值。循环识别和已经证明安全的通用变换独立于原生轮询。MIR 记录规范化循环头。原生轮询位置默认为该循环头，已证明有界的短循环可以另记进入轮询的位置，保留原始循环头。通用循环融合与无需额外条件的检查消除可独立使用。依赖额外 guard 的消除保留原检查路径。只在需要协作轮询的目标生成相应的循环分块及计数器。
 
 按值传递与捕获按源顺序取得快照。已知直调可采用只读存储字段的私有入口。首次取址的路径将 binding 的快照物化到独立位置，后续读写与异常后继使用实际存储。闭包的创建、invoke 与扫描共享具体化正文确定的捕获投影。
@@ -537,6 +539,8 @@ release 可以复用同一函数内已成功返回的 object／companion 初始�
 输出为 Library、携带本模块非可选 executable entry 的 Executable，或携带非可选 native-app entry 的 NativeApp，不能由 `Option<Entry>` 与独立 kind 拼成矛盾状态。executable entry 保留 HIR 已确定的四种形态、本层 main target 和完整签名；生成的 root gateway 明确区分成功退出码与失败状态，有参数形态包含受检 argv 构造与 main 调用的完整正常／异常路径。native-app entry 保留独立身份、本层 appInit target 和两个 opaque pointer 的完整签名；其 gateway 返回初始化成功／失败状态，不生成 argv 或进程退出码。两种 gateway 与相关 helper 都是实际需要发射的 typed callable，不能留到 program-link 阶段生成 managed 语义。
 
 ### 2.4 LIR
+
+Wasm 托管回调沿用完整 C 签名指纹及 context 位置共享入口。不同注册可以指向同一入口，由 context 指定本次闭包与快照。§2.5 用与静态入口相同的 C 计划处理参数和结果。§2.6 将注册协议纳入共用 FFI 记录，需重建两端系统库及所有依赖。§2.8 只为可达入口分配 C 表槽。
 
 同一目标的一次 lowering 共用 MIR 遍历和 LIR 函数、基本块及操作。driver 按 `lir-lower` 根据已绑定的 MIR 与导出视图生成的依赖需求选择实际导入。准备、整签名分类、完成仍使用同一套 LIR 数据。
 
@@ -695,7 +699,7 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 
 在 HIR 中，Wasm GC 的 `sizeOf` 和 `alignOf` 与 `Ptr` 复用递归 GC-free 的类型条件推导。默认值、泛型正文、构造器和跨 Cone 的传递调用使用同一组条件。已确定的含引用类型在表达式处报错，依赖参数的条件在实际应用处检查。模板和名义声明的条件按原 binder 顺序保存每个受限参数和触发这一条件的操作（指针、大小或对齐），以便导入后仍能指出查询种类。该条件独立于函数的 `@NoGC` 效果。语言服务在请求文件的正文分析完成后，使用已解析正文和依赖导出的相同条件报告布局错误，不启动完整编译。未请求的其他文件正文继续按需分析。
 
-core 的源声明、HIR 实例化和 `.slib` 使用同一目标投影。指针与静态函数指针、布局查询、数据借用及单线程协程是共同协议。原生目标另有一组完整的 pin、handle 和外部回调协议，要求提供主动 GC 控制和阻塞任务接口。Wasm GC 省去整组原生协议、声明与调用面。导入方只解析该目标发布的实体。普通库不能凭缺少某一声明来选择目标。
+core 的源声明、HIR 实例化和 `.slib` 使用同一目标投影。指针、静态函数指针、托管回调、布局查询、数据借用及单线程协程是共同协议。原生目标另有一组完整的 pin 和 handle 协议，要求提供主动 GC 控制和阻塞任务接口。Wasm GC 省去整组原生协议、声明与调用面。导入方只解析该目标发布的实体。普通库不能凭缺少某一声明来选择目标。
 
 Wasm 目标的内置库以 `@Extern(abi = "scoop")` 绑定[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)的封闭入口。`scoop_host_` 加导入名对应同名的模块导入，线性区间参数使用 `Ptr<UInt8>` 与 `UInt`，流、下标、退出码及参数数量使用 `Int`。`scoop_wasm_allocation_overflow` 与数组后备分配溢出共用不可恢复的 trap，不产生宿主导入。签名在声明处确定。普通 C 声明沿用共享的 C 类型投影、调用模式和冲突检查，另按语言规范 §13.8 的 Wasm C ABI 规划，复用值的线性布局和帧中的可取址临时存储。标量直接传递，记录区分单标量、按值副本和间接结果。实参按源码顺序只求值一次，结果与入参不能共用临时区。
 
@@ -2167,6 +2171,8 @@ release 的短插值复用上述 MIR 融合，二至八段一次分配最终结�
 ArrayList 以普通 MutableArray<MaybeUninit<T>> 实现容量存储，elementCount 与扩容、插删、清零均为 core 正文；编译器不按 ArrayList 名称提供特殊 shape、分配或 initialized-length 字段。ArrayList 将容量检查与冷扩容正文分开，扩容先取得清零数组，再复制有效前缀；循环可捕获稳定的 backing 与计数，以复用普通范围分析。StringBuilder 以普通 MutableArray<UInt8> 和 byteCount 保存内容，公开容量参数、primitive 重载和快照行为见语言规范 11.6。整数重载复用既有 writer，先格式化到 GC-free 栈缓冲，再按实际长度复制；不得将可移动数组的未固定内部地址传入 managed formatter。
 
 ### 2.16 Task-local Context
+
+托管回调在所有目标复用注册时捕获的快照和每次进入的独立任务，遵循[运行时规范 §4.3、§9.4](SCOOP-RUNTIME-SPEC.md)。
 
 Context 的语言行为见语言规范 8.3，运行时 key、scope、task 与 callback ABI 见运行时规范第 9 章。HIR 保存 exact key、完整绑定值类型及已选 Context 操作；泛型条件在实际 application 中替换，不按运行期对象类型猜 key。
 

@@ -25,7 +25,7 @@ M42 的平台无关标准基础库按 [标准基础库规范](SCOOP-STDLIB-SPEC.
 - 各 Cone 共用模块内的类型、分派表、静态函数表与单个 Scoop 异常 tag。引擎通过类型化 struct、array、global、local 和调用栈追踪活引用。引用不能保存在线性内存中。失活变体、未初始化槽和不再使用的帧引用清空。对象实际类型必须可区分同形的不同声明。接口视图保留对象与表，身份和判空仅检查对象。引擎负责收集与写屏障，无需 Immix、栈图、线程握手、显式注册或原生 pin。
 - 线性内存使用非共享 memory32，保留地址 0。全局、临时位置和借用区间遵守对齐、别名与生命周期。纯程序自行分配区间。混合程序的取址栈、全局字节及诊断区均位于固定区中。临时借用与跨挂起区间从同一个 C 分配器取得，尺寸按 i64 检查后缩窄，保证至少 16 字节对齐，零长度也取得独立的非零地址。分配失败通过语言已有的溢出或资源失败路径传播。普通返回及异常退出恢复临时栈。跨挂起仍可观察的位置从首次取址起保持稳定，帧保存独立区间的偏移，完成、失败或取消实际离开作用域时释放一次。挂起只退出当次物理调用。放弃且永不恢复的 continuation 所持区间可保留到实例销毁。原生目标同样不得暴露已退出栈帧或可移动对象内部的地址。
 - 语言级数组长度与下标保持 i64。先检查逻辑边界，才转换为 GC 数组的 i32 下标。按各后备数组元素数检查分配，连续借用另查字节总量。超出可表示范围走分配溢出路径。引擎资源耗尽属于宿主失败。容器保留可变借用期间唯一可写的线性区间，最外层清理在正常与异常路径按同一映射完成提交，不调用用户代码或重新分配托管后备。
-- 抛出与重抛保持原 Throwable 引用。标准 Wasm EH 按既有异常边执行类型匹配与清理。语言规定的可捕获错误须先显式检查。引擎 trap、宿主异常和进程退出均不能伪装成语言异常。初始化、任务切换、取消、Context 恢复遵循 §7～9 的语义。每个实例有独立的当前 Context。单线程原子访问保留求值、返回值及引用身份，读改写内部不允许回调。只支持运行入口内由程序驱动的恢复。首版 Wasm GC 关闭物理栈采集，异常报告输出动态类型和 `  <stack trace unavailable: disabled>`。
+- 抛出与重抛保持原 Throwable 引用。标准 Wasm EH 按既有异常边执行类型匹配与清理。语言规定的可捕获错误须先显式检查。引擎 trap、宿主异常和进程退出均不能伪装成语言异常。初始化、任务切换、取消、Context 恢复遵循 §7～9 的语义。每个实例有独立的当前 Context。单线程原子访问保留求值、返回值及引用身份，读改写内部不允许回调。活动实例的主入口和已注册的同步回调均可驱动恢复。首版 Wasm GC 关闭物理栈采集，异常报告输出动态类型和 `  <stack trace unavailable: disabled>`。
 - [语言规范 §14.1](SCOOP-SPEC.md) 的 `gcAdjustPressure` 在 Wasm GC 上只保留实参求值，不请求引擎收集，不维护外部内存计数。
 - 与宿主同名的 Scoop 声明使用 `scoop_host_` 前缀。流、索引、参数数量与退出码用 Int，偏移用 `Ptr<UInt8>`，字节数用 UInt。`exit` 返回 Nothing，其他无值调用返回 Unit。`scoop_wasm_allocation_overflow()` 是直接降低的无参 Unit 入口，不引入宿主依赖。
 - 宿主先实例化并绑定导出的 `memory`，再调用一次 `scoop_main() → i32`，实例化时不运行用户代码。导入按实际引用选择，`scoop_host` 提供 `write(stream, offset, size)`、`flush(stream)`、`arg_count() → i32`、`arg_size(index) → i32`、`arg_read(index, offset, size)` 和不返回的 `exit(code)`。测试可另用 `test_event(offset, size)`。所有参数均为 i32，无结果的导入返回空元组。字节区间按无符号数检查，内存增长后重取视图。流 1 与 2 分别是标准输出与错误输出。参数 0 为模块显示名。宿主同步复制 UTF-8 字节，不保留视图或回调。按 §7 区分正常返回、未捕获异常与宿主终止。
@@ -868,6 +868,8 @@ generated managed caller 使用 NoGC、nounwind、有限时间的私有 leaf roo
 
 ### 4.3 Managed callback
 
+Wasm GC 按[语言规范 §14.3](SCOOP-SPEC.md)管理所有权、状态和失败。函数表槽与独立的 context 地址成对使用。地址处仅保存实例内索引。引擎可见的注册项持有闭包、Context 快照和首个 Throwable。进入前确认入口匹配、未完成并记录活动次数。每次进入和离开都按 §9.4 切换。最后一次释放与活动次数归零后清空引用并释放地址。C 边界只接触 GC-free 的值，失败时清零返回值的全部字节。外部使用者在撤销注册后不得继续调用。下文的锁、线程、Immix 和原生 token 协议限于原生目标。
+
 callback 注册直接接收 ordinary、非 suspend closure，返回 GC-free opaque cookie。cookie 非零，可按目标契约在 uintptr_t/void* 间往返，但绝不解引用；slot 复用必须能检测 stale cookie。
 
 注册持有 closure、binding snapshot 与首个失败的 managed 保活引用，以及完整 adapter/signature、mode、owner/active 数量和状态。整数 ABI 的 mode 为 Reusable=0、OneShot=1；state 为 Registered=0、Active=1、Completed=2、Failed=3。未知值为 fatal ABI error，这些 wire codes 不直接等于语言 enum tag。
@@ -963,6 +965,8 @@ native exception record 不能跨线程共享或跨挂起保存；可以保存�
 跨挂起或线程发布前必须保存 managed 引用并结束 native catch，不能保存 native record。后续传播重新调用 throw，为同一个对象建立新 record；同步 rethrow 保持原 record。不存在额外的异常物化 runtime API。
 
 ### 5.5 依赖与 FFI 边界
+
+Wasm GC 中静态与托管回调共用 §1.1 的 C 函数表与同一套 C 值传递规则。注册项按 §4.3 保活。GCLeaf 边界禁止反向进入。
 
 Wasm GC 上的 C/C++ 使用标准 Wasm EH，C++ 异常与 longjmp 只能在 C/C++ 代码内处理，不得穿越 Scoop 调用帧。静态函数指针遵循[语言规范 §13.10](SCOOP-SPEC.md) 的签名、调用模式和取址约束。C 调用者和 Scoop 调用者看到相同的外部参数、返回与内存布局。
 
@@ -1155,6 +1159,8 @@ ContextKey 直接使用 PersistentExactTypeId，不另算类型身份。每个�
 cell 与 callable 一起选择，通过 callable record 的 Context key uses 登记。先验证全部 key/cell 的格式、地址、归属与唯一性，再写入 cells；首个 gateway 前完成。不同 body 的 cells 可以映射到同一 exact key slot，不能依赖名称或装载顺序区分类型。
 
 ### 9.4 任务与 callback 边界
+
+Wasm GC 实例中的回调与 §7 的程序入口共享实例状态。每次回调从注册快照派生新任务，正常返回与捕获异常均先恢复外层任务。按 §8 的规则可驱动既有 continuation，回调自身不得挂起。
 
 root Context 在首个 managed poll 后创建；普通同步 native 往返保留外层 Context。callback 注册捕获当时的不可变 binding snapshot，retain 共享快照。每次 invocation 独立保存 previous 并安装本次 Context，execution 为空。非空快照使用本次新建的 TaskContext。空快照可用空的当前根槽表示独立的空 Context，即使调用者已有绑定或 execution 也须覆盖原槽。此时查询及再捕获均得到空值，无需分配对象。
 

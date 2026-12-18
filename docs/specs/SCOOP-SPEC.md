@@ -8,7 +8,7 @@
 
 本文的字节位置、C ABI、对象地址和线程协议适用于对应的原生目标。`wasm32-unknown-wasmgc` 的托管引用由 WebAssembly 引擎持有。其值复制、求值、动态类型、异常、初始化与挂起语义遵守同一语言规则。与具体存储有关的差异见 §7.4、§10.1、§13.10～13.11 及[运行时规范 §1](SCOOP-RUNTIME-SPEC.md)。该目标的交付状态见[路线图](../ROADMAP.md)。
 
-在该目标上，core 保留单线程原子操作、任务与协程、Context、显式关闭和 finally。禁止声明 `release` 块、原生 extern 或 native-app 入口。按目标选源移除显式对象 pin、GC handle、原生 GC 控制、ForeignCallback 与依赖原生线程的 blocking 接口。普通 API 按名称解析诊断，专属声明在声明处诊断。§14 的原生 runtime functions 不构成该目标的宿主接口。测试断言与测试生命周期遵循 §16，进程隔离由测试宿主提供。
+在该目标上，core 保留单线程原子操作、任务与协程、Context、显式关闭和 finally。禁止声明 `release` 块和 native-app 入口。extern 受 §13.4 的限制。按目标选源移除显式对象 pin、GC handle、原生 GC 控制与依赖原生线程的 blocking 接口。普通 API 按名称解析诊断，专属声明在声明处诊断。§14 的原生 runtime functions 不构成该目标的宿主接口。测试断言与测试生命周期遵循 §16，进程隔离由测试宿主提供。
 
 Scoop 是一门静态类型、编译到原生代码的编程语言。其语法以 Kotlin 的**核心语法**为基础，目标是：
 
@@ -3672,7 +3672,7 @@ needValue("hello")    // 编译错误：String 不是值类型
 
 `Ptr`、`FunPtr` 与 `GCLeafFunPtr` 定义于 `scoop.core`，是 FFI 的基础辅助类型，均为值类型。
 
-数据地址和函数指针各自遵守目标表示。现有原生目标均为 64 位。wasm32 GC 的 `Ptr<T>` 是 32 位线性内存偏移，`FunPtr<F>` 和 `GCLeafFunPtr<F>` 是应用实例的 C 函数表索引，三者均为 4 字节、对齐 4。各自保留零值表示空位。托管引用不属于这两个地址域。两种函数指针均没有整数构造或整数转换。`ULong` 始终为 64 位。
+数据地址和函数指针各自遵守目标表示。现有原生目标均为 64 位。wasm32 GC 的 `Ptr<T>` 是 32 位线性内存偏移，`FunPtr<F>` 和 `GCLeafFunPtr<F>` 是应用实例的 C 函数表索引，三者均为 4 字节、对齐 4。各自保留零值表示空位。托管引用不属于这两个地址域。两种函数指针均没有整数构造或整数转换。`ForeignCallback.function` 在该表中使用与 C 签名对应的入口，须同时传递同一注册的 `context`。`ULong` 始终为 64 位。
 
 #### `Ptr<T>`
 
@@ -3930,6 +3930,8 @@ Scoop ABI extern 使用普通 Scoop typed ABI。普通引用用单个 managed po
 - native 通过静态 C ABI trampoline 和显式 context/user-data 参数携带 token。callback 入口为未注册 foreign thread 建立线程状态，进入 managed 执行并调用实际 closure，返回时恢复原线程状态。参数与结果必须满足 C-FFI-safe；closure 内可正常分配及 GC。
 - token 遵守显式 retain/release；callback 异常在反向边界内转换为状态和受管异常，不穿越 C frame。已释放 token 或 runtime 终止后调用属于 ABI 错误。native API 必须提供显式 context/user-data 参数。
 - `FunPtr` 的静态 callback 仍仅允许同步、同线程、NoGC 调用。允许 foreign thread 和 managed closure 的注册协议不开放 suspend callback 或 suspend FFI。
+
+Wasm GC 同样提供下列注册接口。仅支持在同一活动实例所属的事件线程中同步进入，允许嵌套重入。外部代码必须停止投递再释放，活动调用可完成后退出。OneShot 入口领取并在结束时消耗一份所有权。首次失败后 Reusable 调用返回全零值并保留首个异常。线程注册、握手与原生根操作只适用于原生目标。
 
 注册成功前捕获当前有效 Context binding 的不可变快照；retain 共享快照。每次 invocation 从快照进入独立的逻辑 TaskContext，遮蔽调用者的 binding 和 execution，返回或异常转换后恢复原 Context；Reusable 并发调用不共享可变绑定。全部 ownership 与活动调用结束后释放 closure、快照和 failure 引用。同步 native 往返保持外层 Context，反向 callback 使用注册时快照（8.3.5）。
 
