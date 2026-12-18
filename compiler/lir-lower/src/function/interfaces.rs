@@ -96,7 +96,14 @@ impl FunctionLowerer<'_> {
             match table {
                 interface_tables::CachedTable::Slots(table) => table,
                 interface_tables::CachedTable::CheckedEntry(entry) => {
-                    let table = self.load_at_offset(lir::Value::Local(entry), 8, lir::METADATA_PTR);
+                    let offset = self
+                        .target
+                        .projection
+                        .context
+                        .target_profile()
+                        .interface_table_offset(0);
+                    let table =
+                        self.load_at_offset(lir::Value::Local(entry), offset, lir::METADATA_PTR);
                     let table = lir::Value::Temp(table);
                     self.target
                         .interface_tables
@@ -125,7 +132,12 @@ impl FunctionLowerer<'_> {
             element_offset: lir::Value::MachineScalar(
                 lir::MachineScalarValue::PointerElementOffset(u64::from(offset)),
             ),
-            element_size: std::num::NonZeroU64::new(8).unwrap(),
+            element_size: self
+                .target
+                .projection
+                .context
+                .target_profile()
+                .dispatch_slot_stride(),
             subtract: false,
         });
         lir::Value::Temp(out)
@@ -160,7 +172,11 @@ impl FunctionLowerer<'_> {
             );
             let table = self.load_at_offset(
                 lir::Value::Temp(directory),
-                index as u64 * 16 + 8,
+                self.target
+                    .projection
+                    .context
+                    .target_profile()
+                    .interface_table_offset(index),
                 lir::METADATA_PTR,
             );
             return Ok(lir::Value::Temp(table));

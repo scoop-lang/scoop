@@ -258,12 +258,15 @@ impl NullNicheKind {
         }
     }
 
-    pub const fn layout(self, profile: LirTargetProfile) -> (u64, u64) {
+    pub fn layout(self, profile: LirTargetProfile) -> (u64, u64) {
         let layout = match self {
             Self::Managed => profile.managed_pointer_layout(),
             Self::Raw => profile.data_pointer().layout(),
             Self::Code => profile.code_pointer().layout(),
-            Self::Interface => return (16, 8),
+            Self::Interface => {
+                let pair = profile.interface_layout().storage;
+                return (pair.size(), pair.alignment().get());
+            }
         };
         (layout.size_bytes(), layout.alignment_bytes())
     }

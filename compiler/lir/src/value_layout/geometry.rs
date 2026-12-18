@@ -176,32 +176,61 @@ pub struct NativeInterfaceLayout {
 
 impl crate::LirTargetProfile {
     pub fn interface_layout(self) -> NativeInterfaceLayout {
-        NativeInterfaceLayout::place(
-            self.data_layout(),
+        let (storage, table_offset) = self.scalar_pair(
             self.managed_pointer_layout(),
             self.metadata_pointer_layout(),
-        )
-        .expect("two native pointers fit their data layout")
+        );
+        NativeInterfaceLayout {
+            storage,
+            table_offset,
+        }
     }
-}
 
-impl NativeInterfaceLayout {
-    fn place(
-        data: &'static crate::TargetDataLayout,
-        object: crate::ScalarLayout,
-        table: crate::ScalarLayout,
-    ) -> Result<Self, TypeInstanceShapeError> {
+    /// A directory entry stores the interface descriptor and its table.
+    /// Neither slot contains a managed object reference.
+    pub fn interface_table_offset(self, entry: usize) -> u64 {
+        let metadata = self.metadata_pointer_layout();
+        let (record, table) = self.scalar_pair(metadata, metadata);
+        entry as u64 * record.size() + table
+    }
+
+    pub fn dispatch_slot_stride(self) -> std::num::NonZeroU64 {
+        std::num::NonZeroU64::new(self.code_pointer().layout().size_bytes())
+            .expect("a code pointer occupies a slot")
+    }
+
+    pub fn object_header_layout(self) -> StorageGeometryV1 {
+        self.scalar_pair(
+            self.metadata_pointer_layout(),
+            self.scalar_layout(crate::BackendScalarKind::I64),
+        )
+        .0
+    }
+
+    fn scalar_pair(
+        self,
+        first: crate::ScalarLayout,
+        second: crate::ScalarLayout,
+    ) -> (StorageGeometryV1, u64) {
+        let data = self.data_layout();
         let slot = |field: crate::ScalarLayout| {
             StorageGeometryV1::new(data, field.size_bytes(), field.alignment_bytes())
+                .expect("valid native scalar")
         };
         let mut cursor =
-            StorageLayoutCursorV1::new(data, crate::StoragePlacementPolicyV1::Ordinary)?;
-        cursor.push(slot(object)?)?;
-        let table_offset = cursor.push(slot(table)?)?.offset();
-        Ok(Self {
-            storage: cursor.finish()?,
-            table_offset,
-        })
+            StorageLayoutCursorV1::new(data, crate::StoragePlacementPolicyV1::Ordinary)
+                .expect("ordinary aggregate");
+        cursor.push(slot(first)).expect("first scalar fits");
+        let offset = cursor
+            .push(slot(second))
+            .expect("second scalar fits")
+            .offset();
+        (
+            cursor
+                .finish()
+                .expect("two native scalars fit their data layout"),
+            offset,
+        )
     }
 }
 

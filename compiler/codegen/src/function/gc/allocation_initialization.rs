@@ -66,7 +66,12 @@ impl FnEmitter<'_, '_> {
         out: TempId,
         size: u64,
     ) -> Result<u64, CodegenError> {
-        if size == 16 || size > self.allocation_initialization_limit {
+        let header = self
+            .profile
+            .lir_target_profile()
+            .object_header_layout()
+            .size();
+        if size <= header || size > self.allocation_initialization_limit {
             return Ok(size);
         }
         self.prepare_initialization_aliases();
@@ -94,7 +99,7 @@ impl FnEmitter<'_, '_> {
                     let Some(end) = offset.checked_add(bytes).filter(|end| *end <= size) else {
                         break 'path;
                     };
-                    if *offset < 16 {
+                    if *offset < header {
                         break 'path;
                     }
                     covered[*offset as usize..end as usize].fill(true);
@@ -113,7 +118,7 @@ impl FnEmitter<'_, '_> {
         // Keep one memset for the header and every unproven byte. All omitted
         // reference writes complete before the first observation or safepoint.
         let mut clear_size = size;
-        while clear_size > 16 && covered[clear_size as usize - 1] {
+        while clear_size > header && covered[clear_size as usize - 1] {
             clear_size -= 1;
         }
         Ok(clear_size)
@@ -131,8 +136,21 @@ impl FnEmitter<'_, '_> {
             LirType::I1 | LirType::I8 => Some(1),
             LirType::I16 => Some(2),
             LirType::I32 | LirType::F32 => Some(4),
-            LirType::I64 | LirType::F64 | LirType::Ptr(_) => Some(8),
-            LirType::Interface => Some(16),
+            LirType::I64 | LirType::F64 => Some(8),
+            LirType::Ptr(kind) => Some(
+                self.profile
+                    .lir_target_profile()
+                    .pointer_layout(*kind)
+                    .size_bytes(),
+            ),
+            LirType::Interface => {
+                let profile = self.profile.lir_target_profile();
+                let pair = profile.interface_layout();
+                let object = profile.managed_pointer_layout().size_bytes();
+                let table = profile.metadata_pointer_layout().size_bytes();
+                (pair.table_offset == object && pair.storage.size() == object + table)
+                    .then_some(pair.storage.size())
+            }
             LirType::Enum(id) => match &self.enums[*id].repr {
                 EnumRepr::Niche { kind, .. } => self.dense_store_size(&kind.storage_type())?,
                 EnumRepr::Tagged { .. } | EnumRepr::Integral { .. } => None,

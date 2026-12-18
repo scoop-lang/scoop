@@ -44,6 +44,7 @@ pub(crate) fn emit_dispatch_view_v1<'ctx>(
     llvm: &LlvmModule<'ctx>,
     surface: &ObjectSymbolSurfaceV1,
     table: &scoop_lir::ItableRecord,
+    profile: scoop_lir::LirTargetProfile,
     emitted: &mut EmittedStrongShapeDefinitionsV1<'ctx>,
 ) -> Result<EmittedDispatchDefinitionV1<'ctx>, CodegenError> {
     use inkwell::{types::AsTypeRef, values::AsValueRef};
@@ -62,9 +63,10 @@ pub(crate) fn emit_dispatch_view_v1<'ctx>(
                 table.layout().storage()
             ))
         })?;
-    let offset = context
-        .i64_type()
-        .const_int(u64::from(table.layout().offset()) * 8, false);
+    let offset = context.i64_type().const_int(
+        u64::from(table.layout().offset()) * profile.dispatch_slot_stride().get(),
+        false,
+    );
     let mut indices = [offset.as_value_ref()];
     let pointer = unsafe {
         llvm_sys::core::LLVMConstGEP2(

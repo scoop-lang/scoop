@@ -62,6 +62,7 @@ pub(super) fn emit<'ctx>(
             emission.llvm,
             emission.surface,
             table,
+            emission.module.target.meta.target_profile,
             shapes,
         )?
         .runtime_pointer()

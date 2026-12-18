@@ -87,19 +87,16 @@ impl LoweringContext {
 
     /// Runtime object header `{ metadata-ptr td, i64 gc-word }`.
     pub(crate) fn object_header_layout(self) -> PhysicalLayout {
-        self.aggregate_layout([
-            self.pointer_layout(lir::PointerKind::Metadata),
-            self.scalar_layout(lir::BackendScalarKind::I64),
-        ])
-        .1
+        let geometry = self.target_profile.object_header_layout();
+        PhysicalLayout {
+            size: geometry.size(),
+            align: geometry.alignment().get(),
+        }
     }
 
     pub(crate) fn object_type_descriptor_offset(self) -> u64 {
-        self.aggregate_layout([
-            self.pointer_layout(lir::PointerKind::Metadata),
-            self.scalar_layout(lir::BackendScalarKind::I64),
-        ])
-        .0[0]
+        // The descriptor is the first header field on all native targets.
+        0
     }
 
     /// Runtime String fixed prefix `{ object-header, i64 length }`.
@@ -124,7 +121,7 @@ impl LoweringContext {
     /// default-address-space pointer slots rooted at the object address.
     pub(crate) fn closure_invoke_dispatch_slot(self) -> u32 {
         let (invoke_offset, _) = self.closure_prefix();
-        let pointer_stride = self.pointer_layout(lir::PointerKind::Raw).size;
+        let pointer_stride = self.target_profile.dispatch_slot_stride().get();
         assert_eq!(
             invoke_offset % pointer_stride,
             0,

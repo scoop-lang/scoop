@@ -144,13 +144,35 @@ fn memory32_rejects_unrepresentable_offsets_and_tail_padding() {
 
 #[test]
 fn interface_slots_use_their_own_pointer_layouts() {
-    let slot = crate::ScalarLayout::new;
-    for (object, table, offset, size, alignment) in [
-        (slot(4, 4), slot(4, 4), 4, 8, 4),
-        (slot(4, 4), slot(8, 8), 8, 16, 8),
-        (slot(8, 4), slot(4, 4), 8, 12, 4),
-    ] {
-        let pair = NativeInterfaceLayout::place(TARGET.data_layout(), object, table).unwrap();
+    const fn profile(
+        object: u8,
+        object_align: u8,
+        table: u8,
+        table_align: u8,
+    ) -> crate::TargetLayoutDescription {
+        crate::TargetLayoutDescription {
+            managed_pointer: crate::ScalarLayout::new(object, object_align),
+            metadata_pointer: crate::ScalarLayout::new(table, table_align),
+            ..*TARGET.description()
+        }
+    }
+    const CASES: &[(crate::TargetLayoutDescription, u64, u64, u64)] = &[
+        (profile(4, 4, 4, 4), 4, 8, 4),
+        (profile(4, 4, 8, 8), 8, 16, 8),
+        (profile(8, 4, 4, 4), 8, 12, 4),
+    ];
+    for (description, offset, size, alignment) in CASES {
+        let (offset, size, alignment) = (*offset, *size, *alignment);
+        let table = description.metadata_pointer;
+        const ID: crate::TargetProfileId = TARGET.id();
+        let target = crate::LirTargetProfile::new(&ID, description);
+        let pair = target.interface_layout();
+        assert_eq!(
+            crate::NullNicheKind::Interface.layout(target),
+            (size, alignment)
+        );
+        assert_eq!(target.interface_table_offset(2), 5 * table.size_bytes());
+        assert_eq!(target.dispatch_slot_stride().get(), 8);
         assert_eq!(
             (
                 pair.table_offset,
@@ -160,4 +182,43 @@ fn interface_slots_use_their_own_pointer_layouts() {
             (offset, size, alignment)
         );
     }
+}
+
+#[test]
+fn byte_offsets_after_a_native32_interface_niche_follow_the_declared_fields() {
+    const ID: crate::TargetProfileId = TARGET.id();
+    const WORD: crate::ScalarLayout = crate::ScalarLayout::new(4, 4);
+    const DESCRIPTION: crate::TargetLayoutDescription = crate::TargetLayoutDescription {
+        data_layout: word32(4),
+        managed_pointer: WORD,
+        metadata_pointer: WORD,
+        ..*TARGET.description()
+    };
+    let target = crate::LirTargetProfile::new(&ID, &DESCRIPTION);
+    assert_eq!(target.object_header_layout().size(), 12);
+    let mut enums = crate::EnumDefs::default();
+    let id = enums.alloc(crate::EnumDef {
+        exact_type: crate::tests::test_physical_exact(
+            "OptionalInterface",
+            scoop_identity::SourceNominalKind::Enum,
+        ),
+        name: "OptionalInterface".into(),
+        repr: crate::EnumRepr::Niche {
+            kind: crate::NullNicheKind::Interface,
+            payload_variant: 1,
+        },
+        scan: crate::RefScan::References(vec![0]),
+    });
+    let offsets = target
+        .native_field_offsets(
+            &[
+                crate::LirType::Enum(id),
+                crate::MANAGED_PTR,
+                crate::CODE_PTR,
+            ],
+            &crate::StructDefs::default(),
+            &enums,
+        )
+        .unwrap();
+    assert_eq!(offsets, [0, 8, 16]);
 }
