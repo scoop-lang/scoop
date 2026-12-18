@@ -138,6 +138,16 @@ impl AssembledCrossConeLayoutArtifactV1 {
             &direct_dependencies,
         )?;
 
+        let publication = odr_reuse::publication_fingerprint(
+            &link_objects,
+            link_identity_closure.defined_symbols(),
+            code.production().projection().odr_members(),
+        )
+        .map_err(|error| {
+            CrossConeLayoutArtifactWriteError::SemanticFingerprints(
+                crate::SemanticFingerprintError::Hash(error),
+            )
+        })?;
         let foundation_fingerprints = metadata.fingerprints;
         let semantic_fingerprints = SemanticFingerprintRecord::from_digests(
             foundation_fingerprints.hir(),
@@ -147,7 +157,8 @@ impl AssembledCrossConeLayoutArtifactV1 {
             FingerprintAvailability::Available(
                 code.production().projection().runtime_image_fingerprint(),
             ),
-        );
+        )
+        .with_publication(FingerprintAvailability::Available(publication));
 
         let mut members = Vec::with_capacity(3 + link_objects.len());
         members.push(metadata.hir);

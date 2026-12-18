@@ -6,13 +6,16 @@ use scoop_identity::{ConeCoordinate, RequestedConeKind, SourceIdentity, SourceRo
 use scoop_lir::{BackendProfileFingerprint, TargetProfileFingerprint};
 use scoop_manifest::SourceSelection;
 use scoop_protocol::CompilationPurpose;
-use scoop_slib::{CodeFingerprint, ConeRecord, HirFingerprint, LirFingerprint, MirFingerprint};
+use scoop_slib::{
+    ConeRecord, FingerprintAvailability, HirFingerprint, LirFingerprint, MirFingerprint,
+    SemanticFingerprintRecord,
+};
 use scoop_wire::{Encoder, HashError, WireEncode, domain_separated_cbor_hash};
 
 mod testing;
 pub use testing::TestCompileConfiguration;
 
-const CACHE_KEY_DOMAIN: &str = "scoop-cone-compile-cache-v17";
+const CACHE_KEY_DOMAIN: &str = "scoop-cone-compile-cache-v18";
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ConeCompileCacheKeyV1([u8; 32]);
@@ -99,23 +102,17 @@ pub struct CompileDependencyInputV1 {
     hir: HirFingerprint,
     mir: MirFingerprint,
     lir: LirFingerprint,
-    code: CodeFingerprint,
+    publication: FingerprintAvailability<scoop_wire::Digest256>,
 }
 
 impl CompileDependencyInputV1 {
-    pub(crate) const fn new(
-        cone: ConeRecord,
-        hir: HirFingerprint,
-        mir: MirFingerprint,
-        lir: LirFingerprint,
-        code: CodeFingerprint,
-    ) -> Self {
+    pub(crate) const fn new(cone: ConeRecord, fingerprints: SemanticFingerprintRecord) -> Self {
         Self {
             cone,
-            hir,
-            mir,
-            lir,
-            code,
+            hir: fingerprints.hir(),
+            mir: fingerprints.mir(),
+            lir: fingerprints.lir(),
+            publication: fingerprints.publication(),
         }
     }
 
@@ -134,10 +131,6 @@ impl CompileDependencyInputV1 {
     pub const fn lir(&self) -> LirFingerprint {
         self.lir
     }
-
-    pub const fn code(&self) -> CodeFingerprint {
-        self.code
-    }
 }
 
 impl WireEncode for CompileDependencyInputV1 {
@@ -152,7 +145,7 @@ impl WireEncode for CompileDependencyInputV1 {
         encoder.field(4)?;
         self.lir.encode(encoder)?;
         encoder.field(5)?;
-        self.code.encode(encoder)
+        self.publication.encode(encoder)
     }
 }
 

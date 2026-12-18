@@ -282,6 +282,7 @@ pub(super) struct DecodedSemanticFingerprintRecord {
     lir: Digest256,
     code: DecodedFingerprintAvailability,
     runtime_image: DecodedFingerprintAvailability,
+    publication: DecodedFingerprintAvailability,
 }
 
 impl DecodedSemanticFingerprintRecord {
@@ -297,7 +298,13 @@ impl DecodedSemanticFingerprintRecord {
             LirFingerprint::from_array(*self.lir.as_array()),
             code,
             runtime_image,
-        ))
+        )
+        .with_publication(match self.publication {
+            DecodedFingerprintAvailability::Available(value) => {
+                FingerprintAvailability::Available(value)
+            }
+            DecodedFingerprintAvailability::Unavailable => FingerprintAvailability::Unavailable,
+        }))
     }
 }
 
@@ -334,7 +341,7 @@ fn validate_runtime_availability(
 
 impl WireEncode for DecodedSemanticFingerprintRecord {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(5)?;
+        encoder.map(6)?;
         encoder.field(1)?;
         self.hir.encode(encoder)?;
         encoder.field(2)?;
@@ -344,19 +351,22 @@ impl WireEncode for DecodedSemanticFingerprintRecord {
         encoder.field(4)?;
         self.code.encode(encoder)?;
         encoder.field(5)?;
-        self.runtime_image.encode(encoder)
+        self.runtime_image.encode(encoder)?;
+        encoder.field(6)?;
+        self.publication.encode(encoder)
     }
 }
 
 impl WireDecode for DecodedSemanticFingerprintRecord {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(5)?;
+        decoder.expect_map(6)?;
         Ok(Self {
             hir: decoder.field(1, Digest256::decode)?,
             mir: decoder.field(2, Digest256::decode)?,
             lir: decoder.field(3, Digest256::decode)?,
             code: decoder.field(4, DecodedFingerprintAvailability::decode)?,
             runtime_image: decoder.field(5, DecodedFingerprintAvailability::decode)?,
+            publication: decoder.field(6, DecodedFingerprintAvailability::decode)?,
         })
     }
 }
@@ -480,6 +490,7 @@ mod tests {
             lir: Digest256::from_array([3; 32]),
             code,
             runtime_image,
+            publication: DecodedFingerprintAvailability::Unavailable,
         }
     }
 }

@@ -67,6 +67,30 @@ impl CrossConePublicationDependencies {
     }
 }
 
+/// Exactly the inputs a consumer uses in from_links(), after producer-side omissions.
+pub(super) fn publication_fingerprint(
+    objects: &[UncompressedObjectMember],
+    defined: &CanonicalDefinedLinkSymbolOwnerSetV1,
+    odr: &CanonicalOdrMemberDirectoryV1,
+) -> Result<Digest256, scoop_wire::HashError> {
+    let mut hash = scoop_wire::CanonicalHashStream::new();
+    hash.update_byte_span(b"scoop-publication-v1")?;
+    hash.update_canonical_cbor(defined)?;
+    let candidates = bundles(defined, odr);
+    for object in objects {
+        let content = object.content();
+        if let Some(bundle) = candidates.get(&content.id()) {
+            hash.update_canonical_cbor(&content.id())?;
+            hash.update_canonical_cbor(&content.sha256())?;
+            for (group, member) in bundle {
+                hash.update_canonical_cbor(group)?;
+                hash.update_canonical_cbor(member)?;
+            }
+        }
+    }
+    Ok(hash.finalize())
+}
+
 fn bundles(
     defined: &CanonicalDefinedLinkSymbolOwnerSetV1,
     odr: &CanonicalOdrMemberDirectoryV1,
