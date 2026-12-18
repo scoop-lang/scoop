@@ -4,7 +4,7 @@
 
 **目标是从同一份 Cone 工程生成可以直接运行的应用。** 先让 `scoop.math` 的原始 C 函数和数学库进入正式编译链，再让 `scoop.regex` 消费按目标发布的 PCRE2，最后让浏览器中的用户操作真正的 `scoop.ui` 组件。各阶段交付可独立使用的库和工具。
 
-本文描述待实施行为。当前[语言规范](../../specs/SCOOP-SPEC.md) §13.4、[运行时规范](../../specs/SCOOP-RUNTIME-SPEC.md) §1.1、[实现规范](../../specs/SCOOP-IMPL-SPEC.md) §1 和[包管理规范](../../specs/SCOOP-PACKAGE-SPEC.md) §1 仍限制 Wasm 外部调用和 native 输入。每阶段先修改对应条款，再实施和重建。实验结果与正式 CLI 验收分开记录。
+本文按阶段描述目标行为。[语言规范](../../specs/SCOOP-SPEC.md) §13.4、[运行时规范](../../specs/SCOOP-RUNTIME-SPEC.md) §1.1、[实现规范](../../specs/SCOOP-IMPL-SPEC.md) §1 和[包管理规范](../../specs/SCOOP-PACKAGE-SPEC.md) §1 规定各阶段开放的 Wasm 外部调用和 native 输入。每阶段先修改对应条款，再实施和重建。实验结果与正式 CLI 验收分开记录。
 
 ## 1. 交付边界
 

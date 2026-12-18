@@ -3105,7 +3105,7 @@ Apple 目标（macOS 和 iOS）选中的 `.m` 使用同一目标的 Apple Clang�
 
 #### 12.2.2 Scoop 源码选择与平台条件
 
-`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。
+`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C 翻译单元、头文件、编译选项和 SDK 的数学库 `m`。不接受原生应用入口、平台框架、动态库或 Swift 包。
 
 平台条件的允许 os/arch/env 值来自 driver 提供给 manifest 解析器的实际支持目标目录，不由公共身份类型或 LLVM 枚举推导；条件始终按构建 target 选择，与宿主平台无关。HarmonyOS ARM64 的正式目标为 `aarch64-unknown-linux-ohos`，条件为 `os = "hmos"`、`arch = "aarch64"`、`env = "ohos"`；不匹配 Linux GNU 或 musl 条件。对应 native 宏为 `SCOOP_TARGET_OS_HMOS`、`SCOOP_TARGET_ARCH_AARCH64` 和 `SCOOP_TARGET_ENV_OHOS`。该目标支持 native C / C++，以 OHOS libc 和 libc++ 为原生环境，复用第 13 章的 C ABI 及 12.4.4 的 native-app 入口。
 
@@ -3350,6 +3350,8 @@ fun buildTag(): Option<String> {
 
 12.2.5 的 Swift 原生库设计沿用 `.slib` 的逻辑 native 需求与 C ABI 声明，不把 Swift package 或其机器库当作新的 Cone。Swift 二进制和资源作为配套原生文件交付，`.slib` 单文件不承诺包含它们；source 构建自动传递生产绑定，artifact-only 消费显式提供原生库。Swift 生产配置和内容变化的更新判断由实现规范 2.7.1～2.8.1 管理。
 
+Wasm GC 的 C 翻译单元以可重定位的目标对象随 Cone 交付，系统库保留逻辑需求。只有实际引用外部 C 入口的程序才生成配套 C 模块。
+
 每个 Cone 产生 target-specific、版本化、确定性的 `.slib`，包含独立编译、下游类型检查、泛型实例化及链接所需的信息。library 的构建结果为 `.slib`；executable 也先产生完整 `.slib`，再与依赖闭包链接为程序。容器、metadata、版本、ABI、指纹与链接合同见编译器与产物规范 2.6～2.8。
 
 跨 Cone 的声明保留原身份、可见性、签名、默认值、const、注解和完整类型关系。为继承、接口调用或泛型实例化保留的支持声明不扩大源码可见性；re-export 只增加名称 binding。透明 alias 不产生新的 exact type。
@@ -3503,7 +3505,7 @@ annotation class Safe
 
 ### 13.4 `@Extern` 与 `@CallingConvention`
 
-在 Wasm GC 上，外部调用仅支持[运行时规范 §1](SCOOP-RUNTIME-SPEC.md)列出的同步宿主入口及 core 的分配溢出入口。声明使用 Scoop ABI、空库名、规定的参数与结果类型。非空库名、C ABI、其他外部符号或不匹配的签名在声明处诊断，未使用的声明也适用。
+在 Wasm GC 上，Scoop ABI 外部调用仅支持[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)列出的同步宿主入口及 core 的分配溢出入口。声明使用空库名、规定的参数与结果类型。普通 C ABI 函数采用空库名和默认 C 调用约定，类型范围见 §13.8。非空库名、外部数据、TLS、`captureErrno` 和不匹配的签名在声明处诊断，未使用的声明也适用。
 
 ```
 annotation class Extern(val lib: String = "", val name: String = "", val abi: String = "c", val captureErrno: Boolean = false)
@@ -3620,6 +3622,8 @@ struct、enum 和 tuple 按值复制。对两个已经复制的值分别取址�
 值字段含有 class 引用时，复制该字段会得到指向同一对象的引用。例如 `val` 字段保存 `AtomicInt` 时，各个副本都访问同一原子对象。每次 load、store 和读改写操作遵守该次调用指定的内存序。
 
 ### 13.8 FFI ABI
+
+Wasm GC 的外部 C 函数允许 `Int`、`Float`、`Double` 参数和返回值，物理类型分别为 i32、f32、f64。`Unit` 仅用于空结果。沿用本节的符号、调用模式及同名声明规则，托管引用不跨越 C 边界。
 
 C 调用先按声明作合法的 C 值投影，再按完整签名分类。影响传法的前序参数包含隐藏结果指针。普通 Scoop 聚合复用目标分类算法时仍按自身布局存储，FFI 可用类型遵循本节规则。
 

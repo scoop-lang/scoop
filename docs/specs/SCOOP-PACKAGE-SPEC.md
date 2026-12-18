@@ -16,7 +16,7 @@ Swift 生产声明、两套锁文件的职责、driver 交接与失效规则分�
 
 ## 1. 职责与交付边界
 
-`wasm32-unknown-wasmgc` 按[语言规范 §12.2.2](SCOOP-SPEC.md) 的 `wasm32 / none / wasmgc` 条件选择源码、依赖与目标资源。仍使用常规的依赖解析和锁文件，按目标消费预编译 core 与 test。该目标不接收选中的原生源、静态库、Swift 产物或系统链接项。未命中的条件不要求准备原生依赖。运行 provider 由执行命令选择，不参与目标库解析或编译缓存键。
+`wasm32-unknown-wasmgc` 按[语言规范 §12.2.2](SCOOP-SPEC.md) 的 `wasm32 / none / wasmgc` 条件选择源码、依赖与目标资源。仍使用常规的依赖解析和锁文件，按目标消费预编译 core 与 test。该目标按语言规范 §12.2 选择 C 源和 SDK 数学库。未命中的条件不要求准备原生依赖。运行 provider 由执行命令选择，不参与目标库解析或编译缓存键。
 
 | 组件 | 负责的输入与输出 |
 | --- | --- |
@@ -531,6 +531,8 @@ Swift 原生库第一阶段实现后，源码包同样包含 `native.swift.packa
 正式 registry 以 Cloudflare R2 bucket 为发布存储。维护工具从桶中读取当前单包索引，复用上述命令生成候选。先以仅创建方式写入全部新增归档，再按读取时的 ETag 条件替换该包索引。首次创建索引要求对象尚不存在。并发冲突后重新读取索引再应用操作。撤回和恢复只条件更新索引。读取协议只使用公开 base，bucket 名、S3 API endpoint 和维护者的写入配置属于部署环境。
 
 ### 9.1 按目标分发随包静态库
+
+是否取得目标文件由命令用途决定。包括 Wasm GC 在内，构建、运行、测试与交付 SLIB 均按所选 triple 取得已绑定归档。没有文件绑定的 SDK 系统库无需下载。根检查只要求前端输入，冷依赖生产需要的头文件随源码或 SDK 提供。
 
 本节定义随包静态库的声明、发布与消费合同。schema 1 的 `Cone.toml` 新增可选的 `[cone].supported-targets`，表示该版本支持的消费目标。值为非空数组，各元素取自 Scoop 目标目录的 canonical triple，重复或使用别名均报错。省略表示版本本身未限制目标。依赖和源码条目的 `when` 仍在所选目标内筛选各自的输入。工作区成员、path、Git 和 registry 源码 Cone 使用相同语义。[目标目录](../../compiler/target-data/targets.toml)
 
