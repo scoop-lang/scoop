@@ -4,6 +4,9 @@ use scoop_process::CommandExt;
 use std::process::Command;
 
 pub(super) struct Link<'a> {
+    pub bindings: crate::native_input::produced::Bindings,
+    pub roots: &'a [std::path::PathBuf],
+    pub inputs: &'a mut Vec<std::path::PathBuf>,
     pub directory: &'a Path,
     pub driver: &'a Path,
     pub libraries: &'a crate::program::native::declarations::Libraries,
@@ -61,20 +64,61 @@ impl Link<'_> {
             }
             command.arg("-Wl,--end-lib");
         }
-        for (library, origins) in self.libraries.values() {
+        let mut libraries = self.libraries.iter().collect::<Vec<_>>();
+        libraries.sort_by_key(|(id, (key, _))| (key.grouping(), **id));
+        for (_, (library, origins)) in libraries {
             let name = library.library().as_str();
-            if library.kind() != scoop_identity::NativeLibraryKind::TargetDefault || name != "m" {
-                return Err(error(
-                    DiagnosticCode::E2306,
-                    format!(
-                        "unsupported Wasm library {name} from {}",
-                        origins.join(", ")
-                    ),
-                ));
+            let origins = origins.join(", ");
+            match library.kind() {
+                scoop_identity::NativeLibraryKind::TargetDefault if name == "m" => {
+                    command.arg("-lm");
+                    self.plan
+                        .push_str(&format!("SDK library m from {origins}\n"));
+                }
+                scoop_identity::NativeLibraryKind::StaticArchive => {
+                    let path = if let Some((path, _)) = self.bindings.for_key(library)? {
+                        path.to_owned()
+                    } else {
+                        let mut found = None;
+                        for root in self.roots {
+                            let path = root.join(format!("lib{name}.a"));
+                            self.inputs.push(path.clone());
+                            if path.try_exists().map_err(io)? {
+                                if let Some(previous) = &found
+                                    && path != *previous
+                                {
+                                    return Err(error(
+                                        DiagnosticCode::E2306,
+                                        format!(
+                                            "ambiguous Wasm archive {name} from {origins}: {previous:?} and {}",
+                                            path.display()
+                                        ),
+                                    ));
+                                }
+                                found = Some(path);
+                            }
+                        }
+                        found.ok_or_else(|| {
+                            error(
+                                DiagnosticCode::E2306,
+                                format!("missing Wasm archive {name} from {origins}"),
+                            )
+                        })?
+                    };
+                    self.plan.push_str(&format!(
+                        "archive {name} from {origins}: {}\n",
+                        path.display()
+                    ));
+                    command.arg(std::path::absolute(&path).map_err(io)?);
+                    self.inputs.push(path);
+                }
+                _ => {
+                    return Err(error(
+                        DiagnosticCode::E2306,
+                        format!("unsupported Wasm library {name} from {origins}"),
+                    ));
+                }
             }
-            command.arg(format!("-l{name}"));
-            self.plan
-                .push_str(&format!("SDK library {name} from {}\n", origins.join(", ")));
         }
         command.arg("-o").arg(self.directory.join("native.mjs"));
         let result = command.scoop_output().map_err(|e| {
@@ -87,9 +131,18 @@ impl Link<'_> {
             return Err(error(
                 DiagnosticCode::E2306,
                 format!(
-                    "{} failed ({}): {}",
+                    "{} failed ({}) linking {}: {}",
                     driver.display(),
                     result.status,
+                    self.libraries
+                        .values()
+                        .map(|(k, origins)| format!(
+                            "{} from {}",
+                            k.library().as_str(),
+                            origins.join(", ")
+                        ))
+                        .collect::<Vec<_>>()
+                        .join(", "),
                     String::from_utf8_lossy(&result.stderr).trim()
                 ),
             ));

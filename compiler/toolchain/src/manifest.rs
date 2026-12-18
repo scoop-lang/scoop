@@ -58,8 +58,9 @@ pub fn check_manifest_target(
         })?
         .into_iter()
         .find(|req| {
-            req.key().kind() != scoop_identity::NativeLibraryKind::TargetDefault
-                || req.key().library().as_str() != "m"
+            req.key().kind() != scoop_identity::NativeLibraryKind::StaticArchive
+                && (req.key().kind() != scoop_identity::NativeLibraryKind::TargetDefault
+                    || req.key().library().as_str() != "m")
         })
     {
         return Err(crate::ToolchainError::new(

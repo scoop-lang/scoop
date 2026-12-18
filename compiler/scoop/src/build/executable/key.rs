@@ -35,6 +35,7 @@ pub(super) fn of(request: &Request<'_>) -> BuildResult<Digest256> {
     let web = if request.target.native_profile().is_none() {
         let tools = request.wasm_tools()?;
         Some((
+            tools.sysroot.as_deref().map(path).transpose()?,
             path(tools.emscripten_driver(false))?,
             path(tools.emscripten_driver(true))?,
             *sha256(scoop_linker::WEB_LOADER.as_bytes()).as_array(),

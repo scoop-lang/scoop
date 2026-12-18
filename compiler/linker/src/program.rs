@@ -111,24 +111,13 @@ impl<'a> ProgramInputs<'a> {
             }
         }
         let (declarations, libraries) = native::declarations::read(closure)?;
-        let selected_names: BTreeSet<_> = libraries
-            .values()
-            .map(|(key, _)| key.library().as_str())
-            .collect();
-        let source_names: BTreeSet<_> = outputs.iter().map(|output| output.name.as_str()).collect();
-        let mut outputs = outputs.to_vec();
         let mut descriptors = Vec::new();
-        if !selected_names.is_empty() {
-            for root in library_paths {
-                descriptors.push(root.join("native-outputs.json"));
-                if let Some(entries) = scoop_toolchain::native_output::read_native_outputs(root)? {
-                    outputs.extend(entries.into_iter().filter(|output| {
-                        selected_names.contains(output.name.as_str())
-                            && !source_names.contains(output.name.as_str())
-                    }));
-                }
-            }
-        }
+        let outputs = crate::native_input::produced::select(
+            &libraries,
+            library_paths,
+            outputs,
+            &mut descriptors,
+        )?;
         let mut native = NativeInputs::read(libraries, library_paths, profile, &outputs)?;
         let mut roots = library_paths.to_vec();
         for output in &outputs {

@@ -60,7 +60,6 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
             request.runtime_index.as_deref(),
             request.enable_gc_stress,
             request.enable_startup_stats,
-            &request.library_paths,
         )
         .map_err(BuildFailure::link)?;
         let linked = scoop_linker::link_wasm(
@@ -68,6 +67,8 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
             &inputs,
             target,
             &request.c_toolchain,
+            &request.library_paths,
+            &[],
             &request.output,
         )
         .map_err(BuildFailure::link)?;
@@ -79,7 +80,7 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
             runtime_index: None,
             link_plan_fingerprint: linked.fingerprint,
             link_plan: linked.plan_dump,
-            native_outputs: Vec::new(),
+            native_outputs: linked.native_outputs,
         });
     }
     let target = ResolvedTargetProfile::resolve_with(&request.target, &request.c_toolchain)

@@ -19,14 +19,12 @@ pub fn check_wasm_link_options(
     runtime_index: Option<&Path>,
     gc_stress: bool,
     startup_stats: bool,
-    library_paths: &[std::path::PathBuf],
 ) -> Result<(), LinkError> {
     if compiler.has_machine_options()
         || link.requires_native_linker()
         || runtime_index.is_some()
         || gc_stress
         || startup_stats
-        || !library_paths.is_empty()
     {
         return Err(error(
             DiagnosticCode::E2001,
@@ -41,6 +39,8 @@ pub fn link_wasm(
     dependencies: &[&scoop_slib::ArtifactFile],
     target: scoop_lir::wasm::GcTarget,
     tools: &scoop_toolchain::CToolchainOptions,
+    library_paths: &[std::path::PathBuf],
+    outputs: &[scoop_toolchain::NativeLibraryOutput],
     output: &Path,
 ) -> Result<ProgramLinkOutput, LinkError> {
     let program = scoop_slib::read_wasm_program(root, dependencies, target)
@@ -72,6 +72,8 @@ pub fn link_wasm(
     let mut hash = scoop_wire::CanonicalHashStream::new();
     let digest = |bytes: &[u8]| scoop_wire::sha256(bytes);
     hash.update_raw(digest(&assembly.module).as_array());
+    let mut input_paths = Vec::new();
+    let mut native_outputs = Vec::new();
     let layout = if assembly.c_imports.is_empty() {
         fs::write(&application, &assembly.module).map_err(io)?;
         OutputLayout::File
@@ -83,7 +85,22 @@ pub fn link_wasm(
             .iter()
             .any(|(_, surface)| surface.cxx());
         let driver = tools.emscripten_driver(cxx);
+        native_outputs = crate::native_input::produced::select(
+            &libraries,
+            library_paths,
+            outputs,
+            &mut input_paths,
+        )?;
+        let mut bindings = crate::native_input::produced::Bindings::default();
+        bindings.bind_outputs(&native_outputs)?;
+        let mut roots = library_paths.to_vec();
+        if let Some(sysroot) = &tools.sysroot {
+            roots.push(scoop_toolchain::library_root(sysroot, target.canonical));
+        }
         let mut link = emscripten::Link {
+            bindings,
+            roots: &roots,
+            inputs: &mut input_paths,
             directory: &application,
             driver,
             libraries: &libraries,
@@ -119,8 +136,8 @@ pub fn link_wasm(
         plan_dump,
         debug_file: None,
         import_library: None,
-        native_outputs: vec![],
-        input_paths: vec![],
+        native_outputs,
+        input_paths,
     })
 }
 

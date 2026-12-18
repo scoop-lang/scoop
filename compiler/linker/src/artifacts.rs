@@ -34,7 +34,6 @@ impl ArtifactLinkRequest {
                 self.runtime_index.as_deref(),
                 self.enable_gc_stress,
                 self.enable_startup_stats,
-                &self.library_paths,
             )?;
             let (root, deps) = open_inputs(&self.root_slib, &self.dependency_slibs, target.into())?;
             return crate::link_wasm(
@@ -42,6 +41,8 @@ impl ArtifactLinkRequest {
                 &deps.iter().collect::<Vec<_>>(),
                 target,
                 &self.c_toolchain,
+                &self.library_paths,
+                &[],
                 &self.output,
             );
         }

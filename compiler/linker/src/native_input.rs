@@ -19,7 +19,7 @@ pub(crate) mod elf_dynamic;
 mod embedded;
 mod objects;
 mod plan;
-mod produced;
+pub(crate) mod produced;
 pub(crate) use objects::{NativeArchiveMemberId, NativeObjectId};
 #[cfg(all(test, target_os = "linux", target_arch = "x86_64"))]
 mod elf_tests;
@@ -113,7 +113,7 @@ pub(crate) struct NativeInputs {
     pub libraries: BTreeMap<NativeLinkRequirementId, LibraryInput>,
     pub selected: BTreeMap<NativeObjectId, String>,
     compiler_builtins: Option<NativeInputId>,
-    bindings: BTreeMap<String, (PathBuf, NativeFileKind)>,
+    bindings: produced::Bindings,
     runtime_archives: Vec<NativeInputId>,
     embedded: BTreeMap<(scoop_identity::ConeIdentity, scoop_slib::SlibMemberId), NativeInputId>,
 }
@@ -126,7 +126,7 @@ impl NativeInputs {
         outputs: &[scoop_toolchain::NativeLibraryOutput],
     ) -> Result<Self, LinkError> {
         let mut result = Self::default();
-        result.bind_outputs(outputs)?;
+        result.bindings.bind_outputs(outputs)?;
         let mut positions = BTreeMap::new();
         for (id, (key, origins)) in requirements {
             if let NativeLibraryGrouping::OrderedGroup { name, position } = key.grouping()
@@ -181,8 +181,8 @@ impl NativeInputs {
                 },
             );
             return Ok(false);
-        } else if let Some((path, kind)) = self.bindings.get(key.library().as_str()) {
-            produced::read(&key, path, *kind, profile)
+        } else if let Some((path, kind)) = self.bindings.for_key(&key)? {
+            produced::read(path, kind, profile)
         } else {
             locate::library(&key, roots, profile, &mut self.observed_paths)
         }

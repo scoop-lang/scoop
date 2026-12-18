@@ -26,15 +26,17 @@ from build_support import (
 )
 from library_sources import BASE
 from target_catalog import (
+    COMPILATION_TARGETS,
     HMOS_NATIVE_TARGETS,
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
     NATIVE_TARGETS,
+    WASM_GC,
     ios_sdk,
     native_configuration,
 )
 
-TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS | {WASM_GC: (None, "emcc")}
 
 VERSION = "10.49"
 
@@ -58,13 +60,15 @@ def prepare(args):
     build = args.build_dir
     prefix = args.prefix
     host, default_cc = TARGETS[args.target]
+    wasm = args.target == WASM_GC
+    configuration = COMPILATION_TARGETS[args.target] if wasm else native_configuration(args.target)
     inputs = {
         "archive": metadata(archive),
         "scripts": [
             metadata(path) for path in (__file__, RELEASE_CONFIG, ROOT / "scripts/build_support.py")
         ],
         "target": args.target,
-        "target_configuration": native_configuration(args.target),
+        "target_configuration": configuration,
         "prefix": str(prefix),
         "cc": args.cc or default_cc,
         "native_sysroot": str(args.native_sysroot) if args.target == HMOS_TARGET else None,
@@ -106,12 +110,20 @@ def prepare(args):
             package.extractall(build, filter="data")
         source_record.write_text(json.dumps(inputs["archive"]) + "\n")
 
-    release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
     options = dict(OPTIONS, CMAKE_C_COMPILER=cc)
-    options["CMAKE_C_FLAGS"] = cpu_flag(native_configuration(args.target)["arch"], release["cpu"])
+    configure = [cmake]
+    if wasm:
+        emcmake = shutil.which("emcmake")
+        if not emcmake:
+            raise ValueError("Wasm PCRE2 preparation requires emcmake in PATH")
+        configure.insert(0, emcmake)
+        options["PCRE2_SUPPORT_JIT"] = "OFF"
+    else:
+        release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
+        options["CMAKE_C_FLAGS"] = cpu_flag(configuration["arch"], release["cpu"])
     if ninja:
         options["CMAKE_MAKE_PROGRAM"] = ninja
-    msvc = native_configuration(args.target)["native_environment"] == "MicrosoftUcrt"
+    msvc = not wasm and configuration["native_environment"] == "MicrosoftUcrt"
     if host == "Windows":
         options["CMAKE_SYSTEM_NAME"] = "Windows"
         options["PCRE2_STATIC_PIC"] = "OFF"
@@ -141,7 +153,7 @@ def prepare(args):
     objects = build / "objects"
     configure_cmake(
         [
-            cmake,
+            *configure,
             "-G",
             "Ninja" if windows_host else "Unix Makefiles",
             "-S",
@@ -177,7 +189,7 @@ def prepare(args):
         temporary = output.with_suffix(output.suffix + ".new")
         shutil.copy2(built, temporary)
         temporary.replace(output)
-    tools = [cc, cmake]
+    tools = [cc, *configure]
     if args.target == HMOS_TARGET:
         tools += [options["CMAKE_AR"], options["CMAKE_RANLIB"]]
     if ninja:

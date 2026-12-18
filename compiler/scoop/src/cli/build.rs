@@ -96,11 +96,10 @@ pub(super) fn plan(
             || enable_startup_stats
             || args.runtime_objects.is_some()
             || args.runtime_root.is_some()
-            || !args.library_path.is_empty()
             || debug_info != scoop_lir::DebugInfoLevel::None)
     {
         return Err(config(
-            "Wasm GC does not accept PGO, native runtime, library, stress or debug options",
+            "Wasm GC does not accept PGO, native runtime, stress or debug options",
         ));
     }
     let sysroot = absolute(

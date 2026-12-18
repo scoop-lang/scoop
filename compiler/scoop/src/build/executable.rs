@@ -127,6 +127,8 @@ fn link(
                 &dependencies,
                 target,
                 &request.wasm_tools()?,
+                request.libraries,
+                request.native_outputs,
                 &directory.path().join("program"),
             )
             .map_err(BuildFailure::link)?;
