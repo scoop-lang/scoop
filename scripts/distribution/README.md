@@ -69,6 +69,35 @@ const code = await run({
 })
 ```
 
+### 挂载浏览器窗口
+
+浏览器中的 `scoop.ui` 应用使用同一个入口。页面提供一张画布并设置 CSS 宽高，Scoop 通过 `runUiApplication` 挂载。下例与[编辑器](https://github.com/scoop-lang/scoop-ui/tree/codex/wasmgc-web/examples/wasm-editor)使用相同的目录结构。
+
+```html
+<canvas id="profile" style="display:block;width:100%;height:320px"></canvas>
+<script type="module">
+  import run from "./editor.web/app.mjs"
+  const app = await run({
+    canvas: document.querySelector("#profile"),
+    write(fd, bytes) {
+      const text = new TextDecoder().decode(bytes)
+      if (fd === 1) console.log(text)
+      else console.error(text)
+    },
+  })
+  if (typeof app === "number") throw Error("Application exited with code " + app)
+  window.addEventListener("pagehide", event => {
+    if (!event.persisted) app.close()
+  })
+  await app.done
+</script>
+```
+
+- 每个实例关联一张画布。和上面的一次性程序一样，初始化失败会产生异常或立即返回退出码。挂载成功时 `run` 返回持有 `close()` 和 `done` 的对象。单页应用在移除画布前也应主动调用 `close()`，可重复调用。`done` 在正常关闭时解析为 0，显式退出时返回给定退出码，未处理的回调异常、宿主错误和引擎 trap 会使它拒绝。
+- 页面负责布局，避免用位图属性反推 CSS 大小。窗口维护 DPR 和位图尺寸。Skia 以 CPU 光栅化，Surface 在有绘制请求时把 RGBA 帧交给 Canvas 2D。Web 输入法和辅助功能需要在画布旁挂载 DOM 元素，不能只传离屏画布。
+- 使用 `--web-resource` 随应用部署字体。默认字体集合在首次绘制前注册扩展名为 `.ttf`、`.ttc`、`.otf`、`.otc` 的资源。字体名按文件基名匹配。同一站点可在不同子目录部署多个应用。部署时保留字体、Skia 和所用第三方库的许可。
+- 浏览器可能拦截快捷键或拒绝剪贴板权限。复制、剪切和粘贴优先使用本次浏览器事件的数据。菜单异步请求失败时，画布通过 `scoopclipboarderror` 事件的 `detail` 报告 `read` 或 `write`。
+
 ## 工具与项目
 
 使用 `scoop-install` 切换版本时，默认和显式 `--cache-dir` 都按明确工具链发行身份选择独立目录；无需清理其他版本的缓存。目录内继续跟踪实际源码、有效清单配置和依赖产物，不监控工具文件或 SDK 状态。

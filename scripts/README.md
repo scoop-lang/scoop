@@ -196,6 +196,27 @@ python3 scripts/build_skia.py --target wasm32-unknown-wasmgc \
   --build-dir /tmp/scoop-web-skia --prefix "$PWD/sysroot/lib/wasm32-unknown-wasmgc"
 ```
 
+发布带 Wasm 目标的库时，用 [base 的共享工作流](https://github.com/scoop-lang/scoop-base-cones/blob/main/.github/workflows/publish-cone.yml)选择同一版 Scoop 命令、目标清单和构建脚本。仓库变量 `SCOOP_VERSION` 或调用参数 `scoop-version` 指定版本号，不含 `v` 前缀。原生归档作业的稀疏检出需要 `scripts`、`compiler/target-data` 和 `sysroot/libraries` 下的版本清单。先准备含此支持的工具链发行，再发布相应库。本地验证不要求向远端发版。
+
+### 浏览器集成测试
+
+准备上述目标系统库、Wasm Skia 和配套命令后，从仓库根执行以下命令。要求本地已检出配套的 base 与 UI 库。脚本用与发行一致的选源、归档及暂存逻辑在临时目录准备本地 registry，再在工作区之外按版本离线构建。示例启动不需要本机安装 UI 服务，也不会向公开 registry 发布。
+
+```sh
+export PATH="$toolbin:$PATH"
+web=$(mktemp -d)
+uv run --with tomli-w==1.2.0 python tests/web/prepare.py "$web/apps"
+npm install --prefix "$web" --no-save playwright@1.66.1
+"$web/node_modules/.bin/playwright" install chromium firefox webkit
+cp tests/web/browser.mjs "$web/"
+for engine in chromium firefox webkit; do
+  node "$web/browser.mjs" "$engine" "$web/apps"
+done
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$web/apps"
+```
+
+可把 `CHROME` 设为已有 Chrome 的可执行文件。浏览器测试仅在回环地址提供测试页面，包含资源加载失败、同页两实例、重绘、焦点、组合编辑、辅助功能与关闭。最后一条命令单独预览[编辑器页面](http://127.0.0.1:8080/)。示例使用的测试字体中文覆盖有限。发布多语言应用时请按实际文本选择字体。页面挂载和退出契约见[部署说明](distribution/README.md#挂载浏览器窗口)。CI 手动运行在 Linux amd64 的 Emscripten 步骤之后执行这套测试。普通 CI 只执行不需要浏览器和 Skia 的部分。
+
 ## 准备可选 profiling 系统库
 
 将目标对应的 LLVM 22.1 compiler-rt profile archive 传给开发 sysroot 准备脚本。
