@@ -19,7 +19,9 @@ pub struct GcTargetProfile {
 
 pub use scoop_identity::WasmHostImport as HostImport;
 
+mod columns;
 mod linear;
+pub use columns::*;
 pub use linear::*;
 pub type GcTarget = &'static GcTargetProfile;
 
@@ -423,59 +425,6 @@ mod members;
 mod wire;
 pub use members::*;
 
-fn address_component(pointer: crate::PointerRepresentation) -> Component {
-    match pointer.carrier() {
-        crate::InternalPointerCarrier::BitPreservingU32 => Component::I32,
-        crate::InternalPointerCarrier::BitPreservingU64 => Component::I64,
-    }
-}
-
-/// Flatten the already chosen representation. Heap references remain typed,
-/// even when the same representation occurs inside an aggregate.
-pub fn components(
-    data: &TargetDataLayout,
-    ty: &crate::LirType,
-) -> Result<Vec<Component>, &'static str> {
-    use crate::{LirType as T, PointerKind as P};
-    fn append(
-        data: &TargetDataLayout,
-        ty: &T,
-        out: &mut Vec<Component>,
-    ) -> Result<(), &'static str> {
-        let scalar = match ty {
-            T::I1 | T::I8 | T::I16 | T::I32 => Component::I32,
-            T::Ptr(P::Raw) => address_component(data.data_pointer),
-            T::Ptr(P::Code) => address_component(data.code_pointer),
-            T::I64 | T::MachineScalar(_) => Component::I64,
-            T::F32 => Component::F32,
-            T::F64 => Component::F64,
-            T::EngineRef(r) => Component::Ref(*r),
-            T::WasmRecord(record) => {
-                for lane in record.lanes() {
-                    out.push(if lane.width > 4 {
-                        Component::I64
-                    } else {
-                        Component::I32
-                    });
-                }
-                return Ok(());
-            }
-            T::Aggregate(parts) => {
-                for part in parts {
-                    append(data, part, out)?;
-                }
-                return Ok(());
-            }
-            _ => return Err("no Wasm component projection for a native physical type"),
-        };
-        out.push(scalar);
-        Ok(())
-    }
-    let mut result = Vec::new();
-    append(data, ty, &mut result)?;
-    Ok(result)
-}
-
 /// The member encoding is independent of the engine runtime ABI.
 pub fn backend_id() -> scoop_identity::BackendProfileWireId {
     let id =
@@ -513,41 +462,4 @@ pub fn dump(module: &crate::Module<ModuleInfo>) -> String {
         }
     }
     out
-}
-
-/// Each column is a GC array of scalar values or traced references.
-/// A present, empty column list represents an array of zero-sized values.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum Column<H = HeapTypeId> {
-    Byte,
-    Short,
-    Value(Component<H>),
-}
-impl<H: Copy> Column<H> {
-    pub fn map<K>(self, f: impl FnOnce(H) -> K) -> Column<K> {
-        match self {
-            Self::Byte => Column::Byte,
-            Self::Short => Column::Short,
-            Self::Value(ty) => Column::Value(ty.map(f)),
-        }
-    }
-}
-pub fn columns(data: &TargetDataLayout, ty: &crate::LirType) -> Result<Vec<Column>, &'static str> {
-    use crate::LirType as T;
-    fn append(data: &TargetDataLayout, ty: &T, out: &mut Vec<Column>) -> Result<(), &'static str> {
-        match ty {
-            T::Aggregate(parts) => {
-                for part in parts {
-                    append(data, part, out)?
-                }
-            }
-            T::I1 | T::I8 => out.push(Column::Byte),
-            T::I16 => out.push(Column::Short),
-            _ => out.extend(components(data, ty)?.into_iter().map(Column::Value)),
-        }
-        Ok(())
-    }
-    let mut out = vec![];
-    append(data, ty, &mut out)?;
-    Ok(out)
 }

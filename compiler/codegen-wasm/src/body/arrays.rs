@@ -20,10 +20,17 @@ impl Writer<'_> {
         )
     }
 
-    pub(super) fn length(&mut self, id: HeapTypeId, array: Value) -> Result<(), Error> {
+    pub(super) fn length(&mut self, array: Value) -> Result<(), Error> {
+        let id = self.owner(array)?;
         self.value(array)?;
         self.code
             .push(Fragment::StructGet(self.info.heap[id].exact.into(), 0));
+        Ok(())
+    }
+
+    pub(super) fn length32(&mut self, value: Value) -> Result<(), Error> {
+        self.length(value)?;
+        self.op(Op::I32WrapI64);
         Ok(())
     }
 
@@ -101,8 +108,7 @@ impl Writer<'_> {
             }
             self.column(source, operand, n)?;
             self.op(Op::I32Const(0));
-            self.length(source, operand)?;
-            self.op(Op::I32WrapI64);
+            self.length32(operand)?;
             self.code
                 .push(Fragment::ArrayCopy(self.info.heap[id].exact.into(), n));
         }
@@ -112,7 +118,7 @@ impl Writer<'_> {
     fn part_len(&mut self, part: Part) -> Result<(), Error> {
         match part {
             Part::Element(_) => self.op(Op::I64Const(1)),
-            Part::CopyArray(value) => self.length(self.owner(value)?, value)?,
+            Part::CopyArray(value) => self.length(value)?,
         }
         Ok(())
     }
@@ -163,7 +169,7 @@ impl Writer<'_> {
         let owner = self.info.heap[id].exact.into();
         match access {
             A::Len { out, operand } => {
-                self.length(id, operand)?;
+                self.length(operand)?;
                 self.save(out);
             }
             A::Get {
@@ -225,7 +231,7 @@ impl Writer<'_> {
                 source_type,
                 operand,
             } => {
-                self.length(source_type, operand)?;
+                self.length(operand)?;
                 self.new_array(id, out)?;
                 self.copy((id, Value::Temp(out)), (source_type, operand), None)?;
             }

@@ -134,13 +134,16 @@ fn compile(builder: Builder, run: mir::FunctionId) -> Vec<u8> {
 }
 fn compile_module(module: mir::Module, run: mir::FunctionId) -> Vec<u8> {
     let input = seal_strong_input(module);
-    let prepared = crate::wasm::prepare(&input, scoop_target_data::WASM32_GC, &[]).unwrap();
-    let plans = codegen::plan(prepared.abi_input()).unwrap();
-    let module = prepared.complete(plans).unwrap();
-    let members = codegen::emit(&module).unwrap();
+    let members = emit_members(&input);
     let bytes = codegen::assemble(&[members], entry(body(&input, run))).unwrap();
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     bytes
+}
+
+fn emit_members(input: &mir::ConeMirInput) -> lir::wasm::Members {
+    let prepared = crate::wasm::prepare(input, scoop_target_data::WASM32_GC, &[]).unwrap();
+    let plans = codegen::plan(prepared.abi_input()).unwrap();
+    codegen::emit(&prepared.complete(plans).unwrap()).unwrap()
 }
 
 #[test]

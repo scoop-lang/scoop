@@ -57,7 +57,7 @@ impl Projection {
                     initializer,
                 } => {
                     self.image(module, initializer, &mut values)?;
-                    let layout = self.linear_storage(module, &g.ty)?;
+                    let layout = self.linear_layout(&self.ty(module, &g.ty))?;
                     if layout.fields.len() != values.len() {
                         return Err(Invalid("linear static field mismatch"));
                     }
@@ -102,10 +102,6 @@ impl Projection {
         Ok(())
     }
 
-    fn linear_storage(&self, module: &mir::Module, ty: &mir::Type) -> StorageResult<LinearLayout> {
-        LinearLayout::project(self.data, &self.ty(module, ty))?
-            .ok_or(Invalid("reference in linear static"))
-    }
     fn byte_storage(layout: &LinearLayout) -> StorageResult<StaticStorage> {
         Ok(StaticStorage::Linear {
             size: layout
@@ -129,7 +125,7 @@ impl Projection {
         linear: bool,
     ) -> StorageResult<StaticStorage> {
         if linear {
-            Self::byte_storage(&self.linear_storage(module, ty)?)
+            Self::byte_storage(&self.linear_layout(&self.ty(module, ty))?)
         } else {
             Ok(StaticStorage::Globals(fields))
         }

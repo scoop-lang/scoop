@@ -28,6 +28,27 @@ pub(crate) struct Projection {
     pub external: HashMap<mir::ExternalCallableUseId, BodyId>,
 }
 
+fn array_layout(
+    data: &'static lir::TargetDataLayout,
+    layout: &mut HeapType,
+    element: &lir::LirType,
+    mutable: bool,
+) -> StorageResult<()> {
+    layout.fields.push(Component::I64);
+    layout.columns = Some(
+        if let Some(element) = LinearLayout::project(data, element)? {
+            // Borrowable arrays have a linear address and exactly one GC column per lane.
+            let columns = element.fields.iter().map(|field| field.kind).collect();
+            layout.fields.push(Component::I32);
+            layout.borrow = Some(BorrowLayout { element, mutable });
+            columns
+        } else {
+            columns(data, element).map_err(Invalid)?
+        },
+    );
+    Ok(())
+}
+
 pub fn prepare<'a>(
     input: &'a mir::ConeMirInput,
     target: GcTarget,
@@ -145,33 +166,23 @@ pub fn prepare<'a>(
             info.heap[owner].fields = components(target.layout, &nullable(ty)).map_err(Invalid)?;
         } else if let Some((kind, element)) = mir::array_type(module, &mir::Type::Class(id)) {
             let owner = projection.heap_id(module, &mir::Type::Class(id));
-            let layout = &mut info.heap[owner];
-            layout.fields.push(Component::I64);
             let ty = nullable(projection.ty(module, element));
-            layout.columns = Some(columns(target.layout, &ty).map_err(Invalid)?);
-            if let Some(transfer) =
-                LinearLayout::project(target.layout, &ty).map_err(StorageLoweringError::Shape)?
-            {
-                layout.fields.push(Component::I32);
-                layout.borrow = Some(BorrowLayout {
-                    element: transfer,
-                    mutable: kind == mir::ArrayKind::Mutable,
-                });
-            }
+            array_layout(
+                target.layout,
+                &mut info.heap[owner],
+                &ty,
+                kind == mir::ArrayKind::Mutable,
+            )?;
         }
     }
     if let Some(record) = module.meta.source_exact_types.get(&mir::Type::String) {
         let owner = projection.heap[&record.identity_record().id()];
-        info.heap[owner]
-            .fields
-            .extend([Component::I64, Component::I32]);
-        info.heap[owner].borrow = Some(BorrowLayout {
-            element: LinearLayout::project(target.layout, &lir::LirType::I8)
-                .map_err(StorageLoweringError::Shape)?
-                .expect("byte element"),
-            mutable: false,
-        });
-        info.heap[owner].columns = Some(vec![Column::Byte]);
+        array_layout(
+            target.layout,
+            &mut info.heap[owner],
+            &lir::LirType::I8,
+            false,
+        )?;
     }
     for (driver, frame) in crate::frame_places::addressed_frames(module) {
         let owner = projection.heap_id(module, &mir::Type::Class(frame.class));

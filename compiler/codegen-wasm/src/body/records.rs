@@ -62,7 +62,7 @@ impl<'a> Writer<'a> {
         self.value(value)?;
         let base = self.temps[out].start;
         for field in fields.iter().rev() {
-            let kind = self.column_type(field.kind);
+            let kind = self.info.member_type(field.kind.component());
             match kind {
                 MemberType::F32 => {
                     self.op(I32ReinterpretF32);
@@ -144,7 +144,7 @@ impl<'a> Writer<'a> {
                 self.op(I64Const((u64::MAX >> (8 * (8 - field.width))) as i64));
                 self.op(I64And);
             }
-            match self.column_type(field.kind) {
+            match self.info.member_type(field.kind.component()) {
                 MemberType::F32 => {
                     self.op(I32WrapI64);
                     self.op(F32ReinterpretI32);

@@ -156,8 +156,36 @@ fn copies_decode_utf8_and_compare_bytes_after_an_embedded_zero() {
             local_expr(number, scalar),
         ),
     );
+    let input = seal_strong_input(b.finish(run));
+    let members = emit_members(&input);
+    let exact = |ty: &M| {
+        lir::wasm::TypeRef::from(
+            input
+                .module()
+                .meta
+                .source_exact_types
+                .get(ty)
+                .unwrap()
+                .identity_record()
+                .id(),
+        )
+    };
+    // String and the destination array can be structurally equivalent to the
+    // engine. Check the nominal owner before assembly canonicalizes the types.
+    let code = &members.code.functions[&body(&input, run).into()].code;
+    let copy = code
+        .iter()
+        .position(|op| matches!(op, Fragment::ArrayNew(owner, _) if *owner == exact(&buffer)))
+        .unwrap();
+    let length = code[..copy].iter().rev().find_map(|op| match op {
+        Fragment::StructGet(owner, 0) => Some(*owner),
+        _ => None,
+    });
+    assert_eq!(length, Some(exact(&M::String)));
+    let module = codegen::assemble(&[members], entry(body(&input, run))).unwrap();
+    wasmparser::Validator::new().validate_all(&module).unwrap();
     run_engines(
-        &compile(b, run),
+        &module,
         r#"
         let {scoop_main,memory}=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
         let m=new DataView(memory.buffer);

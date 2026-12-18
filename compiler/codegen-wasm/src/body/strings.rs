@@ -15,12 +15,6 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn length32(&mut self, value: Value) -> Result<(), Error> {
-        self.length(self.owner(value)?, value)?;
-        self.op(Op::I32WrapI64);
-        Ok(())
-    }
-
     fn read_byte(&mut self, string: Value, offset: u32, extra: u32) -> Result<(), Error> {
         let id = self.owner(string)?;
         self.heap_bytes(id, string)?;
@@ -36,7 +30,7 @@ impl Writer<'_> {
 
     fn byte_index(&mut self, string: Value, idx: Value) -> Result<u32, Error> {
         self.value(idx)?;
-        self.length(self.owner(string)?, string)?;
+        self.length(string)?;
         self.op(Op::I64GeU);
         self.guard();
         let offset = self.scratch(MemberType::I32)?;
@@ -170,7 +164,7 @@ impl Writer<'_> {
         self.op(Op::I64Const(0));
         for part in parts {
             match part {
-                Part::Value(value) => self.length(id, *value)?,
+                Part::Value(value) => self.length(*value)?,
                 Part::Literal(text) => self.op(Op::I64Const(index(text.len())?.into())),
             }
             self.op(Op::I64Add);
@@ -220,8 +214,7 @@ impl Writer<'_> {
                 self.value(start)?;
                 self.op(Op::I64Sub);
             }
-            S::String(value) => self.length(id, value)?,
-            S::Bytes { array, array_type } => self.length(array_type, array)?,
+            S::String(value) | S::Bytes { array: value, .. } => self.length(value)?,
         }
         self.new_array(id, out)?;
         let target = Value::Temp(out);
@@ -306,8 +299,7 @@ impl Writer<'_> {
         match length {
             Some(length) => self.offset(length)?,
             None => {
-                self.length(owner, array)?;
-                self.op(Op::I32WrapI64);
+                self.length32(array)?;
             }
         }
         self.code

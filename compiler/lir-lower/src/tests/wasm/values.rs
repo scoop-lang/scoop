@@ -453,3 +453,53 @@ fn virtual_override_and_inherited_interface_slot_use_the_concrete_receiver() {
     "#,
     );
 }
+
+#[test]
+fn nested_fields_share_the_component_order_of_packed_columns_and_record_lanes() {
+    use lir::wasm::{
+        ByteRecord, Column, HeapRef, HeapTypeId, LinearLayout, columns, components, field_start,
+    };
+    use lir::{LirType as T, StoragePlacementPolicyV1 as Policy};
+    let data = scoop_target_data::WASM32_GC.layout;
+    let policy = Policy::CLayout(lir::LirCLayoutContract {
+        aligned: lir::LirCLayoutValue::Natural,
+        packed: lir::LirCLayoutValue::A1,
+    });
+    let record = |bytes| ByteRecord::declared(data, vec![T::I8; bytes], policy).unwrap();
+    let reference = HeapRef {
+        heap: HeapTypeId::from_raw(0.into()),
+        nullable: true,
+    };
+    let ty = T::Aggregate(vec![
+        T::Aggregate(vec![T::I8, T::I16]),
+        T::Aggregate(vec![]),
+        record(3),
+        record(5),
+        T::EngineRef(reference),
+    ]);
+    assert!(LinearLayout::project(data, &ty).unwrap().is_none());
+    assert_eq!(
+        columns(data, &ty).unwrap(),
+        [
+            Column::Byte,
+            Column::Short,
+            Column::Value(Component::I32),
+            Column::Value(Component::I64),
+            Column::Value(Component::Ref(reference)),
+        ]
+    );
+    assert_eq!(
+        components(data, &ty).unwrap(),
+        [
+            Component::I32,
+            Component::I32,
+            Component::I32,
+            Component::I64,
+            Component::Ref(reference),
+        ]
+    );
+    for (index, start) in [0, 2, 2, 3, 4].into_iter().enumerate() {
+        assert_eq!(field_start(data, &ty, index), Ok(start));
+    }
+    assert!(field_start(data, &ty, 5).is_err());
+}

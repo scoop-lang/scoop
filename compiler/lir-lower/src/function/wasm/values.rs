@@ -32,7 +32,8 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             self.emit(Operation::ExtractBytes { out, value, fields });
             return Ok(Value::Temp(out));
         }
-        let start = self.field_start(aggregate, field)?;
+        let start = lir::wasm::field_start(self.target.projection.data, aggregate, field)
+            .map_err(Invalid)?;
         Ok(self.project(ty, value, start))
     }
 
@@ -128,24 +129,5 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             .sum::<usize>();
         let parts = self.value_type(&operand.ty);
         self.project_field(ty, value, &parts, start + index as usize)
-    }
-
-    pub(super) fn field_start(&self, aggregate: &T, field: usize) -> StorageResult<u32> {
-        let T::Aggregate(fields) = aggregate else {
-            return Err(Invalid("field projection on a non-product"));
-        };
-        let prefix = fields
-            .get(..field)
-            .ok_or(Invalid("invalid product field"))?;
-        let mut start = 0u32;
-        for part in prefix {
-            let n = components(self.target.projection.data, part)
-                .map_err(Invalid)?
-                .len();
-            start = start
-                .checked_add(u32::try_from(n).map_err(|_| Invalid("Wasm field count overflow"))?)
-                .ok_or(Invalid("Wasm field offset overflow"))?;
-        }
-        Ok(start)
     }
 }

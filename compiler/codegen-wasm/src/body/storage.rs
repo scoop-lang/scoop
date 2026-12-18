@@ -204,7 +204,7 @@ impl<'a> Writer<'a> {
         let values = if write {
             let first = index(self.types.len())?;
             for field in fields {
-                self.scratch(self.column_type(field.kind))?;
+                self.scratch(self.info.member_type(field.kind.component()))?;
             }
             for i in (first..index(self.types.len())?).rev() {
                 self.op(Op::LocalSet(i));
@@ -222,13 +222,6 @@ impl<'a> Writer<'a> {
             self.linear_field(field, offset, write)?;
         }
         Ok(())
-    }
-
-    pub(super) fn column_type(&self, kind: Column) -> MemberType {
-        match kind {
-            Column::Byte | Column::Short => MemberType::I32,
-            Column::Value(c) => self.info.member_type(c),
-        }
     }
 
     pub(super) fn linear_field(

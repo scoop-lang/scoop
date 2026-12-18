@@ -39,7 +39,7 @@ impl<'a> Writer<'a> {
         self.op(Op::Else);
         // The largest addressable alignment of the profile is 16.
         // The backing columns have already checked the element count.
-        self.length(owner, object)?;
+        self.length(object)?;
         self.op(Op::I64Const(width as i64));
         self.op(Op::I64Mul);
         self.code.push(Fragment::ReserveLinear);
@@ -128,8 +128,7 @@ impl<'a> Writer<'a> {
         self.op(Op::Block(Empty));
         self.op(Op::Loop(Empty));
         self.op(Op::LocalGet(i));
-        self.length(owner, object)?;
-        self.op(Op::I32WrapI64);
+        self.length32(object)?;
         self.op(Op::I32GeU);
         self.op(Op::BrIf(1));
         self.transfer_element(owner, object, start, i, to_memory)?;

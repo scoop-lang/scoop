@@ -59,7 +59,14 @@ impl<'a> Arrays for FunctionLowerer<'a, Wasm<'a>> {
                         (None, lir::Value::Temp(out))
                     } else {
                         (
-                            Some(ColumnStart(self.field_start(&ty, field as usize)?)),
+                            Some(ColumnStart(
+                                lir::wasm::field_start(
+                                    self.target.projection.data,
+                                    &ty,
+                                    field as usize,
+                                )
+                                .map_err(Invalid)?,
+                            )),
                             value,
                         )
                     }
