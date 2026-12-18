@@ -165,7 +165,7 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             Target::NativePointer { receiver, .. } => (receiver.as_ref(), None),
             Target::Virtual { receiver, slot, .. } => (
                 receiver.as_ref(),
-                Some((&receiver.ty, View::Virtual(heap(&receiver.ty)), *slot)),
+                Some((View::Virtual(heap(&receiver.ty)), *slot)),
             ),
             Target::Interface {
                 receiver,
@@ -178,7 +178,7 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
                     .call_receiver(receiver, *interface, *slot);
                 (
                     receiver,
-                    Some((&M::Any, View::Interface(heap(&M::Interface(id))), slot)),
+                    Some((View::Interface(heap(&M::Interface(id))), slot)),
                 )
             }
             Target::Closure {
@@ -190,33 +190,28 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
                 function_type,
             } => (
                 receiver.as_ref(),
-                Some((
-                    &M::Any,
-                    View::Closure(heap(&M::Function(*function_type))),
-                    0,
-                )),
+                Some((View::Closure(heap(&M::Function(*function_type))), 0)),
             ),
             _ => return Err(Invalid("expected dynamic call")),
         };
-        let plan = |ty: &M| projection.plan(self.module, ty);
-        let parameters = dispatch
-            .map(|(ty, ..)| ty)
-            .into_iter()
-            .chain(call.args.iter().map(|arg| &arg.ty))
-            .map(plan)
-            .collect::<StorageResult<_>>()?;
-        let result = plan(ty)?;
+        let key = abi::logical::DynamicCall::bind(self.module, call, ty)
+            .ok_or(Invalid("expected a dynamic call"))?;
+        let signature = self
+            .target
+            .dynamic
+            .get(&key)
+            .ok_or(Invalid("unplanned Wasm dispatch"))?
+            .clone();
         let receiver = self.lower_expr(receiver)?;
         let arguments = call
             .args
             .iter()
             .map(|arg| self.lower_expr(arg))
             .collect::<StorageResult<_>>()?;
-        let out =
-            (!result.components.is_empty()).then(|| self.new_temp(projection.ty(self.module, ty)));
-        let signature = Box::new(CallAbi { parameters, result });
+        let out = (!signature.result.components.is_empty())
+            .then(|| self.new_temp(projection.ty(self.module, ty)));
         self.emit(match dispatch {
-            Some((_, view, slot)) => Operation::Dispatch {
+            Some((view, slot)) => Operation::Dispatch {
                 out,
                 view,
                 slot,

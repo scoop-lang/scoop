@@ -3,18 +3,12 @@
 use crate::{
     EnumDefId, IntegerKind, LirType, MachineScalarKind, ScalarRepresentationKindV1, StructDefId,
 };
-use la_arena::Idx;
 use scoop_identity::{CAbiCallMode, ContextStorageRole, ContextStorageType, PersistentExactTypeId};
 
-pub type ValueSignatureId = Idx<ValueSignature>;
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ValueSignature<V = ValueShape> {
-    pub receiver: Option<V>,
-    pub parameters: Vec<V>,
-    pub result: V,
-    pub is_suspend: bool,
-}
+/// Local identity of the bound function type. Nominal relations and actual
+/// call requests carry their own types, without a duplicate signature table.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct ValueSignatureId(pub la_arena::RawIdx);
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FunctionValueMode {

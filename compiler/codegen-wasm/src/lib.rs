@@ -24,13 +24,30 @@ pub enum Error {
     ConflictingSignature(BodyRef),
     TargetMismatch,
     IndexOverflow,
+    SignatureLimit {
+        name: String,
+        vector: &'static str,
+        actual: usize,
+        limit: usize,
+    },
     InvalidSignature(&'static str),
     InvalidBody(String),
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "WebAssembly GC: {self:?}")
+        match self {
+            Self::SignatureLimit {
+                name,
+                vector,
+                actual,
+                limit,
+            } => write!(
+                f,
+                "WebAssembly GC function `{name}` requires {actual} physical {vector}, exceeding the supported engine limit of {limit}"
+            ),
+            _ => write!(f, "WebAssembly GC: {self:?}"),
+        }
     }
 }
 

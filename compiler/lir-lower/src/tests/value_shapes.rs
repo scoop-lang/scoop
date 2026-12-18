@@ -23,12 +23,7 @@ fn logical_abi_operands_remain_distinct_when_native_carriers_match() {
     let context = LoweringContext::new(scoop_target_data::DARWIN_AARCH64);
     let structs = Default::default();
     let enums = Default::default();
-    let mut planner = abi::prepare::SignatureBuilder::new(
-        &context,
-        &structs,
-        &enums,
-        representation::signatures(&module),
-    );
+    let mut planner = abi::prepare::SignatureBuilder::new(&context, &structs, &enums);
     let parameters = [
         mir::Type::Integer(mir::IntegerKind::SIGNED_8),
         mir::Type::Integer(mir::IntegerKind::UNSIGNED_8),
@@ -63,11 +58,7 @@ fn logical_abi_operands_remain_distinct_when_native_carriers_match() {
     let lir::ValueShape::Function { signature, .. } = plan.values[args[8]].shape else {
         panic!("expected a suspension signature")
     };
-    assert!(plan.signatures[signature].is_suspend);
-    assert_eq!(
-        plan.signatures[signature].parameters[0],
-        plan.values[args[2]].shape
-    );
+    assert_eq!(signature, lir::ValueSignatureId(suspend.into_raw()));
     let physical = scoop_abi_plan::plan(plan).unwrap();
     assert_eq!(physical.scoop(request).arguments().len(), parameters.len());
 }

@@ -3,25 +3,9 @@
 use super::*;
 use lir::{FunctionValueMode, ScalarRepresentationKindV1 as Scalar, ValueShape};
 
-pub(crate) fn signatures(module: &mir::Module) -> Arena<lir::ValueSignature> {
-    module
-        .function_types
-        .values()
-        .map(|signature| {
-            let shape = |ty| value_shape(module, ty);
-            lir::ValueSignature {
-                receiver: signature.receiver.as_ref().map(shape),
-                parameters: signature.parameter_types.iter().map(shape).collect(),
-                result: shape(&signature.return_type),
-                is_suspend: signature.is_suspend,
-            }
-        })
-        .collect()
-}
-
 pub(crate) fn value_shape(module: &mir::Module, ty: &mir::Type) -> ValueShape {
     let function = |id: mir::FunctionTypeId, mode| ValueShape::Function {
-        signature: lir::ValueSignatureId::from_raw(id.into_raw()),
+        signature: lir::ValueSignatureId(id.into_raw()),
         mode,
     };
     match ty {

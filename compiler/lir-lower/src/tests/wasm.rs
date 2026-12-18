@@ -251,3 +251,44 @@ fn body(
     )
     .unwrap()
 }
+
+#[test]
+fn physical_signature_limits_count_components_and_ignore_zero_sized_values() {
+    use lir::wasm::{CallRequest, PlanningInput};
+    let mut input = PlanningInput {
+        target: scoop_target_data::WASM32_GC,
+        values: Arena::new(),
+        requests: Arena::new(),
+    };
+    let mut tuple = |n| {
+        let shape = lir::ValueShape::Scalar(lir::ScalarRepresentationKindV1::Integer(
+            lir::IntegerKind::SIGNED_32,
+        ));
+        input.values.alloc(lir::AbiPlanningValue {
+            shape: lir::ValueShape::Tuple(vec![shape; n]),
+            storage: lir::LirType::Aggregate(vec![lir::LirType::I32; n]),
+        })
+    };
+    let empty = tuple(0);
+    let full = tuple(1000);
+    let over = tuple(1001);
+    let id = input.requests.alloc(CallRequest {
+        name: "boundary".into(),
+        parameters: vec![empty, full],
+        result: full,
+    });
+    let plans = codegen::plan(&input).unwrap();
+    assert!(plans[id].parameters[0].components.is_empty());
+    assert_eq!(plans[id].parameters[1].components.len(), 1000);
+    assert_eq!(plans[id].result.components.len(), 1000);
+    input.requests[id].result = over;
+    assert_eq!(
+        codegen::plan(&input).unwrap_err(),
+        codegen::Error::SignatureLimit {
+            name: "boundary".into(),
+            vector: "results",
+            actual: 1001,
+            limit: 1000,
+        }
+    );
+}

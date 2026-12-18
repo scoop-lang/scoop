@@ -4,6 +4,7 @@ use scoop_mir as mir;
 use crate::{LoweringContext, StorageResult, storage, value_shape};
 
 mod leaves;
+pub(crate) mod logical;
 pub(crate) mod plans;
 pub(crate) mod prepare;
 pub(crate) use leaves::scalar_carrier;

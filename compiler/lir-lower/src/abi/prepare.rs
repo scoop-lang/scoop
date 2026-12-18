@@ -19,13 +19,11 @@ impl<'a> SignatureBuilder<'a> {
         context: &'a LoweringContext,
         structs: &'a lir::StructDefs,
         enums: &'a lir::EnumDefs,
-        signatures: la_arena::Arena<lir::ValueSignature>,
     ) -> Self {
         Self {
             input: lir::AbiPlanningInput {
                 target: context.target_profile(),
                 values: Default::default(),
-                signatures,
                 scoop: Default::default(),
                 c: Default::default(),
             },
@@ -109,11 +107,17 @@ impl<'a> SignatureBuilder<'a> {
         parameters: impl IntoIterator<Item = &'ty mir::Type>,
         result: &mir::Type,
     ) -> StorageResult<lir::ScoopAbiRequestId> {
-        let arguments = parameters
-            .into_iter()
-            .map(|ty| crate::value_shape(module, ty));
-        let result = (result != &mir::Type::Unit).then(|| crate::value_shape(module, result));
-        self.logical_scoop(arguments, result)
+        self.bound_scoop(logical::Signature::new(module, parameters, result))
+    }
+
+    pub(crate) fn bound_scoop(
+        &mut self,
+        signature: logical::Signature,
+    ) -> StorageResult<lir::ScoopAbiRequestId> {
+        self.logical_scoop(
+            signature.parameters,
+            (signature.result != lir::ValueShape::Unit).then_some(signature.result),
+        )
     }
 
     pub(crate) fn c(

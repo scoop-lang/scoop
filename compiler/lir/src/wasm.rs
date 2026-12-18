@@ -163,7 +163,7 @@ pub enum StepCompletion {
 pub struct Execution {
     pub stable: Option<StableFrame>,
     pub body: PersistentCallableBodyId,
-    pub signature: CallAbi,
+    pub signature: std::sync::Arc<CallAbi>,
     pub frame_size: u32,
 }
 
@@ -375,7 +375,7 @@ pub enum Operation {
         out: Option<TempId>,
         receiver: Value,
         arguments: Vec<Value>,
-        signature: Box<CallAbi>,
+        signature: std::sync::Arc<CallAbi>,
     },
     Dispatch {
         out: Option<TempId>,
@@ -383,7 +383,7 @@ pub enum Operation {
         slot: u32,
         receiver: Value,
         arguments: Vec<Value>,
-        signature: Box<CallAbi>,
+        signature: std::sync::Arc<CallAbi>,
     },
     Call {
         out: Option<TempId>,
@@ -396,14 +396,17 @@ pub enum Operation {
 pub struct PlanningInput {
     pub target: GcTarget,
     pub values: Arena<crate::AbiPlanningValue<crate::LirType>>,
-    pub signatures: Arena<crate::ValueSignature>,
-    pub bodies: std::collections::BTreeMap<
-        PersistentCallableBodyId,
-        crate::ValueSignature<crate::AbiPlanningValueId<crate::LirType>>,
-    >,
+    pub requests: Arena<CallRequest>,
 }
 
-pub type CallPlans = std::collections::BTreeMap<PersistentCallableBodyId, CallAbi>;
+pub struct CallRequest {
+    pub name: String,
+    pub parameters: Vec<crate::AbiPlanningValueId<crate::LirType>>,
+    pub result: crate::AbiPlanningValueId<crate::LirType>,
+}
+
+pub type CallRequestId = Idx<CallRequest>;
+pub type CallPlans = la_arena::ArenaMap<CallRequestId, std::sync::Arc<CallAbi>>;
 
 mod members;
 mod wire;

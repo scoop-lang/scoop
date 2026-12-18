@@ -84,6 +84,7 @@ impl LayoutProductionError {
             | Self::Registration(_)
             | Self::LayoutExports(_)
             | Self::LayoutUses(_) => C::ICE1201,
+            Self::Wasm(scoop_codegen_wasm::Error::SignatureLimit { .. }) => C::E2205,
             Self::Wasm(_) | Self::WasmArtifact(_) => C::ICE1201,
             Self::Codegen(e) => e.code(),
             Self::Artifact(e) => e.code(),

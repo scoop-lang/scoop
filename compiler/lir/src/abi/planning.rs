@@ -80,7 +80,6 @@ pub type CAbiRequestId = Idx<CAbiRequest>;
 pub struct AbiPlanningInput {
     pub target: LirTargetProfile,
     pub values: Arena<AbiPlanningValue>,
-    pub signatures: Arena<crate::ValueSignature>,
     pub scoop: Arena<ScoopAbiRequest>,
     pub c: Arena<CAbiRequest>,
 }

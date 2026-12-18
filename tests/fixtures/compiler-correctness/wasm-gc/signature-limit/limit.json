@@ -1,0 +1,11 @@
+[
+  {
+    "code": "E2205",
+    "message": "cannot produce the current Cone layout artifact: WebAssembly GC function `main (indirect call)` requires 1001 physical parameters, exceeding the supported engine limit of 1000",
+    "notes": [],
+    "origin": {
+      "kind": "none"
+    },
+    "severity": "error"
+  }
+]

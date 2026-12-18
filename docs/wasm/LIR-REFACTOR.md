@@ -206,7 +206,7 @@ MIR 的 `DataBorrowOperation` 保留借用种类、源对象与既有回调、�
 [原生编排](../../compiler/driver/src/lir_pipeline.rs)调用 `prepare → scoop_codegen::plan_abi → complete`。[Wasm 编排](../../compiler/driver/src/request/preflight/production/layout.rs)调用 `wasm::prepare → scoop_codegen_wasm::plan → complete`。两边的请求以逻辑值和整签名为单位，原生的过程 ABI 与 Wasm 的分量布局在各自的分类器内处理。
 
 1. **准备。** 逻辑实参和结果引用 §3 的 `ValueShape`，保留 ZST、标量、聚合、接口和确切调用种类。对 Wasm 提供有序分量和打包映射。隐藏 receiver、闭包环境、continuation 仍由相应 callable 绑定产生。[请求构造](../../compiler/lir-lower/src/abi/plans.rs) 中遍历 `RuntimeAbiSymbolV1::ALL` 以及构造 release、root、native-app 请求的步骤归入原生分支，Wasm 只请求实际需要的入口。
-2. **分类。** [原生规划器](../../compiler/codegen/abi-plan/src/lib.rs)处理寄存器、间接传参与 C 调用约定。[Wasm 规划器](../../compiler/codegen-wasm/src/abi.rs)按有序分量产生 `ValuePlan` 及 `CallAbi`。两者复用 `AbiPlanningValue<S>` 和 `ValueSignature<V>` 的形状，保留各自所需的数据。
+2. **分类。** [原生规划器](../../compiler/codegen/abi-plan/src/lib.rs)处理寄存器、间接传参与 C 调用约定。[Wasm 规划器](../../compiler/codegen-wasm/src/abi.rs)按有序分量产生 `ValuePlan` 及 `CallAbi`。两者共用 `abi::logical` 的声明绑定和 `AbiPlanningValue<S>`，仅为实际使用的入口建立请求。
 3. **绑定。** 结果保留一个逻辑参数对应 0 至多个物理参数的精确范围、进出转换、结果恢复及完整函数类型。定义、直接调用、间接调用、虚表项、函数引用和适配 thunk 都引用同一个计划。跨 Cone 按持久 callable 身份关联 provider 签名，不由 consumer 重新猜参数分类。完成后不得留下未分类请求或缺少存储的间接参数。
 4. **发射。** LLVM 消费已有物理属性，Wasm emitter 直接使用签名、参数绑定和打包映射。模块编号留到链接。类型或 ABI 不相容在消费相应的真实边时报告，发射器不做第二轮分类。
 

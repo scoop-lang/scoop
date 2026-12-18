@@ -9,7 +9,7 @@ pub(crate) fn classify_signature(
     structs: &lir::StructDefs,
     enums: &lir::EnumDefs,
 ) -> StorageResult<lir::ScoopAbiSignature> {
-    let mut builder = prepare::SignatureBuilder::new(context, structs, enums, Default::default());
+    let mut builder = prepare::SignatureBuilder::new(context, structs, enums);
     let request = builder.scoop(parameters, result)?;
     Ok(scoop_abi_plan::plan(&builder.input)?.scoop(request).clone())
 }
@@ -42,8 +42,7 @@ fn large_tagged_payload_remains_one_shared_storage_node() {
         scan: lir::RefScan::None,
     });
     let structs = lir::StructDefs::default();
-    let mut builder =
-        prepare::SignatureBuilder::new(&context, &structs, &enums, Default::default());
+    let mut builder = prepare::SignatureBuilder::new(&context, &structs, &enums);
     let ty = lir::LirType::Enum(id);
     let request = builder.scoop([ty.clone(), ty.clone()], Some(ty)).unwrap();
     assert_eq!(builder.input.values.len(), 1);

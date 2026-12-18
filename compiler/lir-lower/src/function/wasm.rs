@@ -12,7 +12,10 @@ mod globals;
 mod references;
 mod values;
 
+type DynamicPlans = HashMap<abi::logical::DynamicCall, std::sync::Arc<CallAbi>>;
+
 struct Wasm<'a> {
+    dynamic: &'a DynamicPlans,
     projection: &'a Projection,
     exceptions: exceptions::Handlers,
 }
@@ -20,9 +23,10 @@ struct Wasm<'a> {
 pub(crate) fn lower(
     module: &mir::Module,
     projection: &Projection,
+    dynamic: &DynamicPlans,
     id: mir::FunctionId,
     body: scoop_identity::PersistentCallableBodyId,
-    signature: CallAbi,
+    signature: std::sync::Arc<CallAbi>,
 ) -> StorageResult<lir::Function<Execution>> {
     let function = &module.functions[id];
     let frame = projection.frames.get(&id);
@@ -124,6 +128,7 @@ pub(crate) fn lower(
         module,
         function,
         Wasm {
+            dynamic,
             projection,
             exceptions,
         },

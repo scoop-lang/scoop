@@ -24,7 +24,6 @@ fn input(target: LirTargetProfile) -> AbiPlanningInput {
     AbiPlanningInput {
         target,
         values: Default::default(),
-        signatures: Default::default(),
         scoop: Default::default(),
         c: Default::default(),
     }

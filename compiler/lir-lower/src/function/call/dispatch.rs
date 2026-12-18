@@ -91,13 +91,16 @@ impl FunctionLowerer<'_> {
             MethodDispatch::Interface(_, slot) => {
                 let table = self.interface_component(receiver, 1);
                 let receiver = self.interface_component(receiver, 0);
-                let key = abi::plans::InterfaceCallable::new(self.module, callee);
+                let key = abi::plans::DynamicCall::Interface(abi::plans::MethodCallable::new(
+                    self.module,
+                    callee,
+                ));
                 signature = self
                     .target
                     .projection
                     .signatures
                     .plans
-                    .scoop(self.target.projection.signatures.requests.interfaces[&key])
+                    .scoop(self.target.projection.signatures.requests.dynamic[&key])
                     .clone();
                 (table, lir::DispatchKind::Interface, slot, receiver)
             }
@@ -128,7 +131,10 @@ impl FunctionLowerer<'_> {
             .projection
             .signatures
             .plans
-            .scoop(self.target.projection.signatures.requests.function_values[&key])
+            .scoop(
+                self.target.projection.signatures.requests.dynamic
+                    [&abi::plans::DynamicCall::Function(key)],
+            )
             .clone();
         let receiver = self.lower_expr(receiver)?;
         let arguments = arguments

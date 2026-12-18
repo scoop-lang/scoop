@@ -7,6 +7,7 @@ use scoop_identity::PersistentCallableBodyId as BodyId;
 pub struct Prepared<'a> {
     module: &'a mir::Module,
     planning: PlanningInput,
+    requests: calls::Bindings,
     projection: Projection,
     info: ModuleInfo,
 }
@@ -207,6 +208,7 @@ pub fn prepare<'a>(
             return Err(Invalid("imported Wasm instance fields disagree with MIR").into());
         }
     }
+    let mut external_signatures = HashMap::new();
     for (index, root) in input
         .materialization()
         .external_callable_roots()
@@ -270,18 +272,12 @@ pub fn prepare<'a>(
                 return Err(mismatch());
             }
         }
+        external_signatures.insert(root.callable(), (parameters, result));
         projection.external.insert(root.callable(), id);
         info.imports
             .entry(id.into())
             .or_insert_with(|| callable.clone());
     }
-    let mut planning = PlanningInput {
-        target,
-        values: Arena::new(),
-        signatures: representation::signatures(module),
-        bodies: Default::default(),
-    };
-    let mut values = HashMap::new();
     for root in input.materialization().callable_roots() {
         let id = root.function();
         if !roots.emits_function(id) {
@@ -309,24 +305,8 @@ pub fn prepare<'a>(
                 source: source.into(),
             },
         );
-        let function = &module.functions[id];
-        let mut shape = |ty: &mir::Type| {
-            let shape = value_shape(module, ty);
-            *values.entry(shape.clone()).or_insert_with(|| {
-                let storage = projection.bound(module, &shape);
-                planning
-                    .values
-                    .alloc(lir::AbiPlanningValue { shape, storage })
-            })
-        };
-        let signature = lir::ValueSignature {
-            receiver: None,
-            parameters: function.params.iter().map(|p| shape(&p.ty)).collect(),
-            result: shape(&function.return_ty),
-            is_suspend: source.effect() == scoop_identity::Effect::Suspend,
-        };
-        planning.bodies.insert(body, signature);
     }
+    let (planning, requests) = calls::prepare(module, &projection, target, &external_signatures)?;
     projection.dispatch(module, &roots, &mut info)?;
     projection.context_fields(module, &mut info)?;
     projection.constants(input, &mut info)?;
@@ -335,6 +315,7 @@ pub fn prepare<'a>(
         module,
         projection,
         planning,
+        requests,
         info,
     })
 }
@@ -344,22 +325,31 @@ impl Prepared<'_> {
         &self.planning
     }
 
-    pub fn complete(self, mut plans: CallPlans) -> StorageResult<lir::ConeLirOutput<ModuleInfo>> {
+    pub fn complete(self, plans: CallPlans) -> StorageResult<lir::ConeLirOutput<ModuleInfo>> {
+        let dynamic = self
+            .requests
+            .dynamic
+            .into_iter()
+            .map(|(key, id)| {
+                let plan = plans.get(id).ok_or(Invalid("missing Wasm dispatch plan"))?;
+                Ok((key, plan.clone()))
+            })
+            .collect::<StorageResult<_>>()?;
         let mut functions = Vec::with_capacity(self.projection.bodies.len());
         for &id in &self.module.top_level {
             let Some(&body) = self.projection.bodies.get(&id) else {
                 continue;
             };
             let signature = plans
-                .remove(&body)
+                .get(self.requests.definitions[&body])
+                .cloned()
                 .ok_or(Invalid("missing Wasm function signature"))?;
             let mut function =
-                function::wasm::lower(self.module, &self.projection, id, body, signature).map_err(
-                    |error| StorageLoweringError::Function {
+                function::wasm::lower(self.module, &self.projection, &dynamic, id, body, signature)
+                    .map_err(|error| StorageLoweringError::Function {
                         name: self.module.functions[id].name.clone(),
                         error: Box::new(error),
-                    },
-                )?;
+                    })?;
             control_flow::normalize(&mut function, |_| {});
             functions.push(function);
         }
@@ -395,6 +385,7 @@ impl Prepared<'_> {
     }
 }
 
+mod calls;
 mod constants;
 mod dispatch;
 mod globals;
