@@ -60,11 +60,11 @@ def build(args, target, part):
 
 
 def prepare(args, target, part, work, sysroot):
-    if target == WASM_GC and part not in ("system", "vendor-base"):
-        raise ValueError(f"{target} provides system and vendor-base only")
+    if target == WASM_GC and part not in ("system", "vendor-base", "vendor-gui"):
+        raise ValueError(f"{target} provides system, vendor-base and vendor-gui only")
     if part == "profiling" and target not in PROFILING_TARGETS:
         raise ValueError(f"{target} has no profiling component")
-    if part in ("gui", "vendor-gui") and not cone_groups(args, target)[1]:
+    if target != WASM_GC and part in ("gui", "vendor-gui") and not cone_groups(args, target)[1]:
         raise ValueError(f"{target} provides base libraries only")
     host = release_build.host_work(args)
     root = host / "root"

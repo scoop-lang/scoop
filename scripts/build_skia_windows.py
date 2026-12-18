@@ -10,7 +10,6 @@ from target_catalog import native_configuration
 
 D3D_ALLOCATOR = "169895d529dfce00390a20e69c2f516066fe7a3b"
 SPIRV_CROSS = "b8fcf307f1f347089e3c46eb4451d27f32ebc8d3"
-ZLIB = "646b7f569718921d7d4b5b8e22572ff6c76f2596"
 PACKAGES = (
     (
         f"D3D12MemoryAllocator-{D3D_ALLOCATOR}",
@@ -22,7 +21,6 @@ PACKAGES = (
         f"SPIRV-Cross-{SPIRV_CROSS}",
         "third_party/externals/spirv-cross",
     ),
-    (f"zlib-{ZLIB}", "", "third_party/externals/zlib"),
 )
 ARCHIVES = ("d3d12allocator", "spirv_cross", "zlib")
 

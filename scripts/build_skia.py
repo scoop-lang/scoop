@@ -29,7 +29,13 @@ from build_support import (
     source_patch_environment,
 )
 from library_sources import UI
-from target_catalog import HMOS_TARGET, IOS_TARGETS, native_configuration
+from target_catalog import (
+    COMPILATION_TARGETS,
+    HMOS_TARGET,
+    IOS_TARGETS,
+    WASM_GC,
+    native_configuration,
+)
 from target_catalog import TARGETS as CATALOG_TARGETS
 
 REVISION = "f326a1e25fc736704063922b9ce76b527b1c5efe"
@@ -40,6 +46,15 @@ DISTRIBUTION_TARGETS = tuple(
     or target["native_environment"] == "LinuxGnu"
 )
 LIBRARY = "libscoop_skia.a"
+ZLIB = "646b7f569718921d7d4b5b8e22572ff6c76f2596"
+FREETYPE = "264b5fbf5b912b39f98d038bf75d39be0a73f21b"
+ZLIB_PACKAGE = (f"zlib-{ZLIB}", "", "third_party/externals/zlib")
+FREETYPE_PACKAGE = (
+    f"freetype-{FREETYPE}",
+    f"freetype-{FREETYPE}",
+    "third_party/externals/freetype",
+)
+ICU_HEADERS = "third_party/externals/icu/source/common/unicode"
 PACKAGES = (
     (f"skia-{REVISION}", f"skia-{REVISION}", "."),
     (
@@ -157,13 +172,16 @@ OPTIONS = {
 
 def prepare(args):
     vendor = UI / "vendor/skia"
-    target_configuration = native_configuration(args.target)
+    wasm = args.target == WASM_GC
+    target_configuration = (
+        COMPILATION_TARGETS[args.target] if wasm else native_configuration(args.target)
+    )
     windows = target_configuration["os"] == "windows"
     linux = target_configuration["os"] == "linux"
     hmos = args.target == HMOS_TARGET
     platform_patch = (
         []
-        if linux or hmos
+        if linux or hmos or wasm
         else [
             vendor
             / "patches"
@@ -200,10 +218,14 @@ def prepare(args):
         "skcms",
     )
     packages = (*PACKAGES, *build_skia_windows.PACKAGES) if windows else PACKAGES
-    if hmos:
-        packages = (*packages, *build_skia_hmos.PACKAGES)
+    if windows or wasm:
+        packages = (*packages, ZLIB_PACKAGE)
+    if wasm:
+        libraries = (*libraries, "zlib", "wuffs")
+    if hmos or wasm:
+        packages = (*packages, FREETYPE_PACKAGE)
         libraries = (*libraries, "freetype2")
-    headers_to_stage = (*HEADERS, *build_skia_hmos.HEADERS) if hmos else HEADERS
+    headers_to_stage = (*HEADERS, ICU_HEADERS) if hmos or wasm else HEADERS
     archives = [vendor / f"{name}.tar.xz" for name, _, _ in packages]
     sources = [metadata(path) for path in (*archives, *patches)]
     inputs = {
@@ -259,8 +281,10 @@ def prepare(args):
     if any(tool is None for tool in tools):
         raise ValueError("Skia preparation requires GN, Ninja and Git")
     gn, ninja, git = tools
-    release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
-    if windows:
+    release = None if wasm else tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
+    if wasm:
+        platform_options, platform_tools = wasm_configuration(args)
+    elif windows:
         platform_options, platform_tools = build_skia_windows.configuration(args, release)
     elif hmos:
         platform_options, platform_tools = build_skia_hmos.configuration(args, release)
@@ -309,6 +333,23 @@ def prepare(args):
         build_skia_windows.combine(
             args, objects, staged, (*libraries, *build_skia_windows.ARCHIVES), platform_tools[-1]
         )
+    elif wasm:
+        # GN's Wasm archives include overlapping source sets. Ask Ninja for
+        # their transitive object inputs and archive each path exactly once.
+        paths = subprocess.check_output(
+            [ninja, "-t", "inputs", *(f"lib{name}.a" for name in libraries)],
+            cwd=objects,
+            text=True,
+        ).splitlines()
+        members = sorted({path for path in paths if path.endswith(".o")})
+        if not members:
+            raise ValueError("No Wasm objects for the selected Skia targets")
+        response = objects / "skia-objects.rsp"
+        response.write_text("\n".join(json.dumps(path) for path in members) + "\n")
+        staged.unlink(missing_ok=True)
+        subprocess.run(
+            [platform_tools[-1], "qcs", staged, "@" + response.name], cwd=objects, check=True
+        )
     elif linux or hmos:
         staged.unlink(missing_ok=True)
         subprocess.run(
@@ -342,11 +383,58 @@ def prepare(args):
         else:
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(origin, destination)
+    if wasm:
+        # Apply the same public settings as GN to all users of these headers.
+        # SkUserConfig is Skia's supported configuration point for embedders.
+        path = headers / "include/config/SkUserConfig.h"
+        settings = [
+            "SK_FORCE_8_BYTE_ALIGNMENT",
+            "SKVX_DISABLE_SIMD",
+            "SK_DISABLE_TRACING",
+            "SK_ASSUME_WEBGL",
+            "SK_GL",
+        ]
+        path.write_text("".join(f"#define {name} 1\n" for name in settings) + path.read_text())
     temporary = args.prefix / (LIBRARY + ".new")
     shutil.copy2(staged, temporary)
     temporary.replace(args.prefix / LIBRARY)
     save_record(record, inputs, objects, tools=[*tools, *platform_tools])
     print(f"Prepared {args.target} Skia {REVISION}: {args.prefix}", flush=True)
+
+
+def wasm_configuration(args):
+    cc = shutil.which(args.cc or "emcc")
+    if not cc:
+        raise ValueError("Wasm Skia preparation requires an active Emscripten SDK")
+    directory = Path(cc).resolve().parent
+    cxx = shutil.which(args.cxx or str(directory / "em++"))
+    ar = shutil.which(str(directory / "emar"))
+    if not cxx or not ar or Path(cxx).resolve().parent != directory:
+        raise ValueError("emcc, em++ and emar must belong to the same SDK")
+    # The CanvasKit toolchain uses the supplied SDK without fetching another
+    # one. Only the static libraries named in gn_targets are built.
+    return {
+        "target_os": "wasm",
+        "target_cpu": "wasm",
+        "is_canvaskit": True,
+        "skia_emsdk_dir": directory.parent.parent.as_posix(),
+        "skia_use_metal": False,
+        "skia_use_gl": True,
+        "skia_use_webgl": True,
+        "skia_use_webgpu": False,
+        "skia_use_freetype": True,
+        "skia_use_system_freetype2": False,
+        "skia_use_freetype_woff2": False,
+        "skia_enable_fontmgr_custom_directory": False,
+        "skia_enable_fontmgr_custom_empty": True,
+        "skia_enable_fontmgr_custom_embedded": True,
+        "skia_use_system_zlib": False,
+        "skia_use_client_icu": False,
+        "skia_enable_skshaper": True,
+        "skia_enable_skparagraph": True,
+        "extra_cflags_c": ["-sSUPPORT_LONGJMP=wasm", "-sWASM_LEGACY_EXCEPTIONS=0"],
+        "extra_cflags_cc": ["-fwasm-exceptions", "-sWASM_LEGACY_EXCEPTIONS=0"],
+    }, [cc, cxx, ar]
 
 
 def linux_configuration(args, release):
@@ -428,7 +516,9 @@ def apple_configuration(args, release):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=(*DISTRIBUTION_TARGETS, *IOS_TARGETS), required=True)
+    parser.add_argument(
+        "--target", choices=(*DISTRIBUTION_TARGETS, *IOS_TARGETS, WASM_GC), required=True
+    )
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--gn", default="gn")
@@ -438,7 +528,10 @@ def main():
     parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
-    if args.target == HMOS_TARGET:
+    if args.target == WASM_GC:
+        if args.native_sysroot or args.sdk:
+            parser.error("the Wasm toolchain uses the Emscripten sysroot")
+    elif args.target == HMOS_TARGET:
         args.native_sysroot = (
             args.native_sysroot
             or (args.prefix or ROOT / "sysroot/lib" / args.target) / "native/sysroot"
