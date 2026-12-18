@@ -1,0 +1,51 @@
+package scoop.tests.web
+
+import scoop.graphics.Color
+import scoop.platform.time.MonotonicTimeSource
+import scoop.surface.*
+import scoop.window.*
+
+private class Scene(private val mode: String) : ApplicationHandler {
+    private var count = 0
+    private val surfaces = SurfaceHost { host, active, event ->
+        when (event) {
+            case SceneConnected(val window) -> {
+                println("connected")
+                active.proxy().post { _ -> println("posted") }
+                window.createDeadline { println("timer") }.schedule(MonotonicTimeSource.now())
+                host
+                    .attach(window) { frame ->
+                        count += 1
+                        println("paint")
+                        if (mode == "failure") throw IllegalStateException(Some("paint failed"))
+                        if (mode == "exit") exit(23)
+                        frame.canvas.clear(Color.White)
+                        if (count == 1) {
+                            frame.window.requestFrame()
+                            frame.window.requestFrame()
+                        }
+                    }
+            }
+
+            case Window(_, WindowEvent.Keyboard(_)) -> {
+                if (mode == "key") throw IllegalStateException(Some("keyboard failed"))
+            }
+
+            else -> {}
+        }
+    }
+    public override fun onEvent(application: ActiveApplication, event: ApplicationEvent) {
+        when (event) {
+            case Window(_, WindowEvent.Closing) -> println("closing")
+            case Window(_, WindowEvent.Destroyed) -> println("destroyed")
+            case Exiting -> println("exiting")
+            else -> {}
+        }
+        surfaces.onEvent(application, event)
+    }
+}
+
+fun main(args: Array<String>) {
+    println("main")
+    mountWindow("Lifecycle", Scene(args[0L]))
+}
