@@ -149,9 +149,7 @@ impl Lowerer {
         }
         let raw = self.adapt_to(raw, ulong);
         if let Some(value) = crate::globals::evaluate_hir_integer_constant(&raw, sink)
-            && (value.raw_bits() == 0
-                || (self.platform == scoop_identity::SourcePlatform::WasmGc
-                    && value.raw_bits() > u64::from(u32::MAX)))
+            && (value.raw_bits() == 0 || value.raw_bits() > self.source_target.maximum_address)
         {
             self.error(
                 scoop_source::DiagnosticCode::E1215,
@@ -159,7 +157,10 @@ impl Lowerer {
                 if value.raw_bits() == 0 {
                     "`Ptr` raw address must be nonzero".to_string()
                 } else {
-                    "`Ptr` raw address exceeds the wasm32 maximum 0xffff_ffff".to_string()
+                    format!(
+                        "`Ptr` raw address exceeds the target maximum {:#x}",
+                        self.source_target.maximum_address
+                    )
                 },
             );
             // Keep the candidate applicable. Only the selected entry commits

@@ -8,7 +8,10 @@ pub fn plan(input: &PlanningInput) -> Result<CallPlans, Error> {
     let mut plans = CallPlans::default();
     let mut values = la_arena::ArenaMap::default();
     for (id, value) in input.values.iter() {
-        values.insert(id, ValuePlan::new(value).map_err(Error::InvalidSignature)?);
+        values.insert(
+            id,
+            ValuePlan::new(input.target.layout, value).map_err(Error::InvalidSignature)?,
+        );
     }
     let value = |id: lir::AbiPlanningValueId<lir::LirType>| &values[id];
     for (id, request) in input.requests.iter() {

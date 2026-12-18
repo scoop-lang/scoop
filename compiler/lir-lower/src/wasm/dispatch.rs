@@ -130,8 +130,10 @@ impl Projection {
                 let index = u32::try_from(heap.fields.len())
                     .map_err(|_| Invalid("Wasm capture index overflow"))?;
                 fields.push(Field { owner, index });
-                heap.fields
-                    .extend(components(&nullable(self.ty(module, &field.ty))).map_err(Invalid)?);
+                heap.fields.extend(
+                    components(self.data, &nullable(self.ty(module, &field.ty)))
+                        .map_err(Invalid)?,
+                );
             }
             self.captures.insert(id, fields);
             let invoke = module.closure_invoke_functions[class.invoke].function;

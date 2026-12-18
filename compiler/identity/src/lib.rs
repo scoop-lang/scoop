@@ -51,7 +51,7 @@ pub use capability::{
     ArtifactCapabilityProfileId, ArtifactCapabilityProfileRefinementError, BackendProfileId,
     BackendProfileWireId, CBridgeToolchainProfileId, CapabilityId, CapabilityIdError,
     CapabilityLabelError, CapabilityRefinementError, DecodedCapabilityId, ObjectFormatId,
-    SourcePlatform, TargetProfileId, TargetProfileWireId,
+    SourcePlatform, SourceTarget, TargetProfileId, TargetProfileWireId,
 };
 pub use cone::{
     ConeCoordinate, ConeCoordinateComponent, ConeCoordinateError, ConeCoordinateTextError,

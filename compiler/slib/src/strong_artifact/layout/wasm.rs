@@ -66,10 +66,8 @@ pub fn write_wasm_artifact(
         members,
         tests,
     } = input;
-    let target = scoop_target_data::WASM32_GC;
-    if members.target != target.id {
-        return Err(WasmArtifactError::Target);
-    }
+    let target =
+        scoop_target_data::wasm_gc_target(members.target).ok_or(WasmArtifactError::Target)?;
     let identity = cone.identity();
     if identity != members.cone {
         return Err(WasmArtifactError::Cone);

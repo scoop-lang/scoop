@@ -17,8 +17,8 @@ impl<'a> Writer<'a> {
         }
         for (id, temp) in f.temps.iter() {
             let start = index(self.types.len())?;
-            let parts =
-                components(&temp.ty).map_err(|message| Error::InvalidBody(message.into()))?;
+            let parts = components(self.info.target.layout, &temp.ty)
+                .map_err(|message| Error::InvalidBody(message.into()))?;
             self.components(&parts)?;
 
             self.temps.insert(id, start..index(self.types.len())?);

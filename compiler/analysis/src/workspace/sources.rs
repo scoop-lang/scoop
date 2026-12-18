@@ -50,7 +50,7 @@ impl FileInputs {
             })
             .collect::<Result<_, _>>()?;
         Ok(SourceConeInput {
-            platform: configuration.target.source_platform(),
+            source_target: configuration.target.source_target(),
             manifest,
             sources,
             test_dependencies,

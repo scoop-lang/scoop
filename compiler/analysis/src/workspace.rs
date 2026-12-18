@@ -54,7 +54,7 @@ pub struct ProjectSource {
 
 #[derive(Clone, Debug)]
 pub struct SourceConeInput {
-    pub platform: scoop_identity::SourcePlatform,
+    pub source_target: scoop_identity::SourceTarget,
     pub manifest: Arc<LoadedConeManifest>,
     pub sources: Vec<ProjectSource>,
     pub test_dependencies: Vec<ConeIdentity>,
@@ -74,7 +74,7 @@ impl SourceConeInput {
 impl PartialEq for SourceConeInput {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.manifest, &other.manifest)
-            && self.platform == other.platform
+            && self.source_target == other.source_target
             && self.sources == other.sources
             && self.test_dependencies == other.test_dependencies
     }

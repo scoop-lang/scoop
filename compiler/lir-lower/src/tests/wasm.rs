@@ -292,3 +292,58 @@ fn physical_signature_limits_count_components_and_ignore_zero_sized_values() {
         }
     );
 }
+
+#[test]
+fn memory64_and_table32_stay_distinct_in_source_calls_columns_and_byte_storage() {
+    use lir::wasm::{
+        CallRequest, Column, Component, GcTargetProfile, LinearLayout, PlanningInput, columns,
+    };
+    const DATA: lir::TargetDataLayout = lir::TargetDataLayout {
+        data_pointer: lir::PointerRepresentation::new(
+            lir::ScalarLayout::new(8, 8),
+            lir::PointerNullEncoding::AllZeroBits,
+            lir::InternalPointerCarrier::BitPreservingU64,
+        ),
+        ..*scoop_target_data::WASM32_GC.layout
+    };
+    const TARGET: GcTargetProfile = GcTargetProfile {
+        layout: &DATA,
+        ..*scoop_target_data::WASM32_GC
+    };
+    let source = lir::CompilationTarget::WasmGc(&TARGET).source_target();
+    assert_eq!(source.maximum_address, u64::MAX);
+    assert_eq!(source.platform, scoop_identity::SourcePlatform::WasmGc);
+    let mut input = PlanningInput {
+        target: &TARGET,
+        values: Arena::new(),
+        requests: Arena::new(),
+    };
+    let storage = lir::LirType::Aggregate(vec![lir::RAW_PTR, lir::CODE_PTR]);
+    let fields = LinearLayout::project(&DATA, &storage)
+        .unwrap()
+        .unwrap()
+        .fields;
+    assert_eq!((fields[0].offset, fields[0].width), (0, 8));
+    assert_eq!((fields[1].offset, fields[1].width), (8, 4));
+    let components = [Component::I64, Component::I32];
+    assert_eq!(
+        columns(&DATA, &storage).unwrap(),
+        components.map(Column::Value)
+    );
+    assert_eq!(
+        fields.iter().map(|f| f.kind).collect::<Vec<_>>(),
+        components.map(Column::Value)
+    );
+    let id = input.values.alloc(lir::AbiPlanningValue {
+        shape: lir::ValueShape::Physical(storage.clone()),
+        storage,
+    });
+    let call = input.requests.alloc(CallRequest {
+        name: "pair".into(),
+        parameters: vec![id],
+        result: id,
+    });
+    let plans = codegen::plan(&input).unwrap();
+    assert_eq!(plans[call].parameters[0].components, components);
+    assert_eq!(plans[call].result.components, components);
+}

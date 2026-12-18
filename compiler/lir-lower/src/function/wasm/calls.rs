@@ -144,7 +144,10 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             .map(|arg| self.lower_expr(arg))
             .collect::<StorageResult<_>>()?;
         let ty = self.value_type(ty);
-        let out = (!components(&ty).map_err(Invalid)?.is_empty()).then(|| self.new_temp(ty));
+        let out = (!components(self.target.projection.data, &ty)
+            .map_err(Invalid)?
+            .is_empty())
+        .then(|| self.new_temp(ty));
         self.emit(Operation::Call {
             out,
             target,

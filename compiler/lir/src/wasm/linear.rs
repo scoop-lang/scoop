@@ -61,7 +61,7 @@ impl LinearLayout {
             },
         };
         let geometry = StorageGeometryV1::new(data, scalar.size_bytes(), scalar.alignment_bytes())?;
-        let kind = columns(ty).expect("linear scalar has one Wasm column")[0];
+        let kind = columns(data, ty).expect("linear scalar has one Wasm column")[0];
         Ok(Some(Self {
             geometry,
             fields: vec![LinearField {

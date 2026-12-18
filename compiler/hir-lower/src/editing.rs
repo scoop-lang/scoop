@@ -93,7 +93,7 @@ pub fn analyze_declarations(
         core,
         world,
         test_dependencies,
-        scoop_identity::SourcePlatform::Native,
+        scoop_identity::SourceTarget::NATIVE64,
         None,
         is_cancelled,
     )
@@ -105,7 +105,7 @@ pub fn analyze_declarations_with_inputs(
     core: &CoreProtocolInput,
     world: &hir::ImportedSemanticWorld<'_>,
     test_dependencies: &[ConeIdentity],
-    platform: scoop_identity::SourcePlatform,
+    source_target: scoop_identity::SourceTarget,
     inputs: Option<std::sync::Arc<dyn hir::CompileTimeInputHost>>,
     is_cancelled: impl Fn() -> bool,
 ) -> Result<DeclarationAnalysis, EditingAnalysisError> {
@@ -164,7 +164,7 @@ pub fn analyze_declarations_with_inputs(
         .collect();
     let mut lowerer = crate::current_lowering::prepare_current_lowerer(providers, world)
         .map_err(input_failure)?;
-    lowerer.platform = platform;
+    lowerer.source_target = source_target;
     lowerer.compile_time_inputs = inputs;
     if sources.iter().any(|source| source.documentation.is_some()) {
         lowerer.documentation = Some(
@@ -220,7 +220,7 @@ impl DeclarationAnalysis {
     pub fn checked_diagnostics(&mut self) -> Vec<ast::SourceDiagnostic> {
         let mut diagnostics = self.diagnostics();
         if self.declarations_ready
-            && self.lowerer.platform == scoop_identity::SourcePlatform::WasmGc
+            && self.lowerer.source_target.platform == scoop_identity::SourcePlatform::WasmGc
         {
             let layouts = self.layout_diagnostics.get_or_insert_with(|| {
                 let mut candidate = self.lowerer.clone();

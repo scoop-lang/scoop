@@ -68,7 +68,7 @@ pub(crate) fn lower(
                 }
             }
         } else {
-            Place::Components(components(&ty).map_err(Invalid)?)
+            Place::Components(components(projection.data, &ty).map_err(Invalid)?)
         };
         let mut slot = lir::Local::new(&local.name, lir::LocalStorage::Wasm { ty, place });
         if saved {

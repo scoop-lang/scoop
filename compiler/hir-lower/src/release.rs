@@ -25,7 +25,7 @@ impl Lowerer {
                     _ => None,
                 });
             let Some(block) = blocks.next() else { continue };
-            if self.platform == scoop_identity::SourcePlatform::WasmGc {
+            if self.source_target.platform == scoop_identity::SourcePlatform::WasmGc {
                 self.error(
                     scoop_source::DiagnosticCode::E1109,
                     block.span,

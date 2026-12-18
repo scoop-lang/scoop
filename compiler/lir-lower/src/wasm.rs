@@ -133,7 +133,7 @@ pub fn prepare<'a>(
                         .map_err(|_| Invalid("Wasm field index overflow"))?,
                 });
                 let ty = projection.ty(module, &field.ty);
-                fields.extend(components(&nullable(ty)).map_err(Invalid)?);
+                fields.extend(components(target.layout, &nullable(ty)).map_err(Invalid)?);
             }
             projection.fields.insert(id, indices);
         } else if let mir::ClassRepresentation::Intrinsic(
@@ -142,13 +142,13 @@ pub fn prepare<'a>(
         {
             let owner = projection.heap_id(module, &mir::Type::Class(id));
             let ty = projection.ty(module, &crate::function::atomic_payload(storage));
-            info.heap[owner].fields = components(&nullable(ty)).map_err(Invalid)?;
+            info.heap[owner].fields = components(target.layout, &nullable(ty)).map_err(Invalid)?;
         } else if let Some((kind, element)) = mir::array_type(module, &mir::Type::Class(id)) {
             let owner = projection.heap_id(module, &mir::Type::Class(id));
             let layout = &mut info.heap[owner];
             layout.fields.push(Component::I64);
             let ty = nullable(projection.ty(module, element));
-            layout.columns = Some(columns(&ty).map_err(Invalid)?);
+            layout.columns = Some(columns(target.layout, &ty).map_err(Invalid)?);
             if let Some(transfer) =
                 LinearLayout::project(target.layout, &ty).map_err(StorageLoweringError::Shape)?
             {
@@ -394,7 +394,7 @@ pub(crate) use values::nullable;
 
 impl Projection {
     fn parts(&self, module: &mir::Module, ty: &mir::Type) -> StorageResult<Vec<Component>> {
-        components(&self.ty(module, ty)).map_err(Invalid)
+        components(self.data, &self.ty(module, ty)).map_err(Invalid)
     }
 
     pub fn linear_layout(&self, ty: &lir::LirType) -> StorageResult<LinearLayout> {

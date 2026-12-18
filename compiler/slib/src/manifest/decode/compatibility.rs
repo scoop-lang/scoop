@@ -43,7 +43,11 @@ impl DecodedCompatibilityRecord {
                     .apple_platform()
                     .is_some()
             }
-            CompilationTarget::WasmGc(gc) if gc == scoop_target_data::WASM32_GC => false,
+            CompilationTarget::WasmGc(gc)
+                if scoop_target_data::wasm_gc_target(gc.id) == Some(gc) =>
+            {
+                false
+            }
             CompilationTarget::WasmGc(_) => {
                 return Err(CompatibilityValidationError::UnsupportedSelection);
             }

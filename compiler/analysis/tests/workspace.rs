@@ -153,7 +153,11 @@ fn targets_purposes_and_unsaved_files_share_text_but_keep_project_membership() {
     assert_eq!(first.sources.len(), 2);
     assert_eq!(second.sources.len(), 4);
     let third = inputs.projects[2].source_cone(id).unwrap().1;
-    assert_eq!(third.platform, scoop_identity::SourcePlatform::WasmGc);
+    assert_eq!(
+        third.source_target.platform,
+        scoop_identity::SourcePlatform::WasmGc
+    );
+    assert_eq!(third.source_target.maximum_address, u64::from(u32::MAX));
     assert_eq!(third.sources.len(), 3);
     assert!(third.sources.iter().any(|source| source.path == engine));
     assert!(

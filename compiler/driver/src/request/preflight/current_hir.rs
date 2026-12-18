@@ -43,7 +43,7 @@ impl CurrentConeHirArtifacts {
         let source = CurrentConeHir::lower_with_documentation(
             requested,
             sources,
-            scoop_identity::SourcePlatform::Native,
+            scoop_identity::SourceTarget::NATIVE64,
             protocols,
             world,
             source_names,

@@ -94,7 +94,10 @@ impl Conversion {
 }
 
 impl ValuePlan {
-    pub fn new(value: &crate::AbiPlanningValue<crate::LirType>) -> Result<Self, &'static str> {
+    pub fn new(
+        data: &TargetDataLayout,
+        value: &crate::AbiPlanningValue<crate::LirType>,
+    ) -> Result<Self, &'static str> {
         use crate::{ScalarRepresentationKindV1 as Scalar, ValueShape as S};
         let conversion = match &value.shape {
             S::Scalar(Scalar::Integer(kind)) | S::IntegralEnum(_, kind) => {
@@ -103,7 +106,7 @@ impl ValuePlan {
             _ => Conversion::Identity,
         };
         Ok(Self {
-            components: components(&value.storage)?,
+            components: components(data, &value.storage)?,
             conversion,
         })
     }
@@ -420,13 +423,29 @@ mod members;
 mod wire;
 pub use members::*;
 
+fn address_component(pointer: crate::PointerRepresentation) -> Component {
+    match pointer.carrier() {
+        crate::InternalPointerCarrier::BitPreservingU32 => Component::I32,
+        crate::InternalPointerCarrier::BitPreservingU64 => Component::I64,
+    }
+}
+
 /// Flatten the already chosen representation. Heap references remain typed,
 /// even when the same representation occurs inside an aggregate.
-pub fn components(ty: &crate::LirType) -> Result<Vec<Component>, &'static str> {
+pub fn components(
+    data: &TargetDataLayout,
+    ty: &crate::LirType,
+) -> Result<Vec<Component>, &'static str> {
     use crate::{LirType as T, PointerKind as P};
-    fn append(ty: &T, out: &mut Vec<Component>) -> Result<(), &'static str> {
+    fn append(
+        data: &TargetDataLayout,
+        ty: &T,
+        out: &mut Vec<Component>,
+    ) -> Result<(), &'static str> {
         let scalar = match ty {
-            T::I1 | T::I8 | T::I16 | T::I32 | T::Ptr(P::Raw | P::Code) => Component::I32,
+            T::I1 | T::I8 | T::I16 | T::I32 => Component::I32,
+            T::Ptr(P::Raw) => address_component(data.data_pointer),
+            T::Ptr(P::Code) => address_component(data.code_pointer),
             T::I64 | T::MachineScalar(_) => Component::I64,
             T::F32 => Component::F32,
             T::F64 => Component::F64,
@@ -443,7 +462,7 @@ pub fn components(ty: &crate::LirType) -> Result<Vec<Component>, &'static str> {
             }
             T::Aggregate(parts) => {
                 for part in parts {
-                    append(part, out)?;
+                    append(data, part, out)?;
                 }
                 return Ok(());
             }
@@ -453,7 +472,7 @@ pub fn components(ty: &crate::LirType) -> Result<Vec<Component>, &'static str> {
         Ok(())
     }
     let mut result = Vec::new();
-    append(ty, &mut result)?;
+    append(data, ty, &mut result)?;
     Ok(result)
 }
 
@@ -513,22 +532,22 @@ impl<H: Copy> Column<H> {
         }
     }
 }
-pub fn columns(ty: &crate::LirType) -> Result<Vec<Column>, &'static str> {
+pub fn columns(data: &TargetDataLayout, ty: &crate::LirType) -> Result<Vec<Column>, &'static str> {
     use crate::LirType as T;
-    fn append(ty: &T, out: &mut Vec<Column>) -> Result<(), &'static str> {
+    fn append(data: &TargetDataLayout, ty: &T, out: &mut Vec<Column>) -> Result<(), &'static str> {
         match ty {
             T::Aggregate(parts) => {
                 for part in parts {
-                    append(part, out)?
+                    append(data, part, out)?
                 }
             }
             T::I1 | T::I8 => out.push(Column::Byte),
             T::I16 => out.push(Column::Short),
-            _ => out.extend(components(ty)?.into_iter().map(Column::Value)),
+            _ => out.extend(components(data, ty)?.into_iter().map(Column::Value)),
         }
         Ok(())
     }
     let mut out = vec![];
-    append(ty, &mut out)?;
+    append(data, ty, &mut out)?;
     Ok(out)
 }

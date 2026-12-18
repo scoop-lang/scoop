@@ -240,7 +240,7 @@ impl Lowerer {
             self.current_file = self.function_files[function_id];
             let function = self.functions[*function_id].clone();
             let extern_ = self.extern_functions[*extern_id].clone();
-            if self.platform == scoop_identity::SourcePlatform::WasmGc {
+            if self.source_target.platform == scoop_identity::SourcePlatform::WasmGc {
                 if let Err(message) = self.wasm_extern(&extern_) {
                     self.error(scoop_source::DiagnosticCode::E1201, function.span, message);
                 }

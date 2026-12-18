@@ -112,7 +112,7 @@ pub(super) fn assemble(
         || {
             scoop_mir::dump(
                 mir.strong.module(),
-                request.target_selection().source_platform(),
+                request.target_selection().source_target().platform,
             )
         },
     ));

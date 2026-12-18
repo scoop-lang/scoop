@@ -59,7 +59,7 @@ impl<'a> Arrays for FunctionLowerer<'a, Wasm<'a>> {
                         (None, lir::Value::Temp(out))
                     } else {
                         (
-                            Some(ColumnStart(values::field_start(&ty, field as usize)?)),
+                            Some(ColumnStart(self.field_start(&ty, field as usize)?)),
                             value,
                         )
                     }

@@ -8,10 +8,15 @@ pub enum CompilationTarget {
 }
 
 impl CompilationTarget {
-    pub const fn source_platform(self) -> scoop_identity::SourcePlatform {
-        match self {
-            Self::Native(_) => scoop_identity::SourcePlatform::Native,
-            Self::WasmGc(_) => scoop_identity::SourcePlatform::WasmGc,
+    pub const fn source_target(self) -> scoop_identity::SourceTarget {
+        use scoop_identity::{SourcePlatform, SourceTarget};
+        let (platform, layout) = match self {
+            Self::Native(native) => (SourcePlatform::Native, native.target().data_layout()),
+            Self::WasmGc(gc) => (SourcePlatform::WasmGc, gc.layout),
+        };
+        SourceTarget {
+            platform,
+            maximum_address: layout.maximum_byte_extent(),
         }
     }
 

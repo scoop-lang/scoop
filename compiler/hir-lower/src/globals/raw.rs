@@ -58,7 +58,7 @@ impl Lowerer {
             ty
         };
         let checked = self.check_global_annotations(decl);
-        if self.platform == scoop_identity::SourcePlatform::WasmGc
+        if self.source_target.platform == scoop_identity::SourcePlatform::WasmGc
             && (checked.storage == Some(true) || checked.extern_.is_some())
         {
             self.error(

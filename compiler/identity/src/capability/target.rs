@@ -9,6 +9,22 @@ pub enum SourcePlatform {
     WasmGc,
 }
 
+/// Only the source contracts needed by lowering. Address range is independent
+/// of the heap and function pointer representations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SourceTarget {
+    pub platform: SourcePlatform,
+    pub maximum_address: u64,
+}
+
+impl SourceTarget {
+    /// Default used by standalone front-end callers without a build selection.
+    pub const NATIVE64: Self = Self {
+        platform: SourcePlatform::Native,
+        maximum_address: u64::MAX,
+    };
+}
+
 const NAMESPACE: &str = "org.scoop-lang.target-profile";
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

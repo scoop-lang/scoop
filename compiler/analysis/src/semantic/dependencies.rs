@@ -97,7 +97,7 @@ impl ArtifactInputs {
             let sources = scoop_hir_lower::CurrentConeSources::try_new(&parsed, core, &world)
                 .and_then(|sources| sources.with_documentation(comments))
                 .map_err(|error| Error::Dependency(error.to_string()))?
-                .with_platform(input.platform)
+                .with_source_target(input.source_target)
                 .with_compile_time_inputs(compiler_inputs);
             let cancellation = check.clone();
             let output = scoop_hir_lower::lower_current_export_with_cancellation(

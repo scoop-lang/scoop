@@ -47,7 +47,7 @@ impl Projection {
     pub(crate) fn plan(&self, module: &mir::Module, ty: &M) -> StorageResult<ValuePlan> {
         let shape = value_shape(module, ty);
         let storage = self.bound(module, &shape);
-        ValuePlan::new(&lir::AbiPlanningValue { shape, storage }).map_err(Invalid)
+        ValuePlan::new(self.data, &lir::AbiPlanningValue { shape, storage }).map_err(Invalid)
     }
 
     fn project(&self, module: &mir::Module, shape: &lir::ValueShape) -> StorageResult<T> {

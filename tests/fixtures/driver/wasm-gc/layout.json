@@ -1,7 +1,7 @@
 [
   {
     "code": "E1215",
-    "message": "`Ptr` raw address exceeds the wasm32 maximum 0xffff_ffff",
+    "message": "`Ptr` raw address exceeds the target maximum 0xffffffff",
     "notes": [],
     "origin": {
       "cone": "b3338e8aa307ccaba1c07ffceec406764d4b0e4b73a04894f1fe323ff9bca3e4",
