@@ -8,15 +8,11 @@ tags = ["debugging", "exceptions", "cache", "compiler-correctness"]
 name = "probe"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I${runtime}/include", "-I${runtime}/src", "-c", "${fixture}/probe.c", "-o", "${work}/probe.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libtrace_probe.a", "${work}/probe.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "verify"

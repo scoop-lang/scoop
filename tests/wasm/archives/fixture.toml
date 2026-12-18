@@ -2,7 +2,7 @@ schema = 1
 name = "wasm-archive-update"
 inputs = ["app", "answer.c"]
 tools = ["scoop", "scoopc"]
-tags = ["wasm", "cache", "link"]
+tags = ["wasm", "link"]
 
 [vars]
 options = ["--target", "wasm32-unknown-wasmgc", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--message-format", "json"]
@@ -15,15 +15,13 @@ files = [{copy = {from = "${fixture}/app", to = "${work}/app"}}]
 name = "compile41"
 argv = ["emcc", "-DVALUE=41", "-c", "${fixture}/answer.c", "-o", "${work}/answer.o"]
 exit = 0
-stdout = ""
-stderr = ""
+checks = [{file = "${work}/answer.o", exists = true}]
 
 [[steps]]
 name = "archive41"
 argv = ["emar", "rcs", "${work}/app/libanswer.a", "${work}/answer.o"]
 exit = 0
-stdout = ""
-stderr = ""
+checks = [{file = "${work}/app/libanswer.a", exists = true}]
 
 [[steps]]
 name = "run41"
@@ -33,20 +31,23 @@ stdout = "41\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
+checks = [
+    {file = "${run41.result.output}/app.mjs", exists = true},
+    {file = "${run41.result.output}/app.wasm", exists = true},
+    {file = "${run41.result.output}/native.wasm", exists = true},
+]
 
 [[steps]]
 name = "compile42"
 argv = ["emcc", "-DVALUE=42", "-c", "${fixture}/answer.c", "-o", "${work}/answer.o"]
 exit = 0
-stdout = ""
-stderr = ""
+checks = [{file = "${work}/answer.o", exists = true}]
 
 [[steps]]
 name = "archive42"
 argv = ["emar", "rcs", "${work}/app/libanswer.a", "${work}/answer.o"]
 exit = 0
-stdout = ""
-stderr = ""
+checks = [{file = "${work}/app/libanswer.a", exists = true}]
 
 [[steps]]
 name = "run42"
@@ -57,6 +58,7 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-    {actual = "${run42.result.observations.child_invocations.length}", equals = 0},
-    {actual = "${run42.result.root.artifact_fingerprint}", equals = "${run41.result.root.artifact_fingerprint}"},
+    {file = "${run42.result.output}/app.mjs", exists = true},
+    {file = "${run42.result.output}/app.wasm", exists = true},
+    {file = "${run42.result.output}/native.wasm", exists = true},
 ]

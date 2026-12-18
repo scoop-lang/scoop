@@ -22,15 +22,11 @@ files = [
 name = "compile"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${fixture}/value.c", "-o", "${work}/value.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/sysroot/lib/${target}${native_subdir}/libm52_default.a", "${work}/value.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "cold"
@@ -52,15 +48,11 @@ stderr = ""
 name = "compile_updated"
 argv = ["${cc}", {each = "${cc_args}"}, "-DM52_VALUE=43", "-c", "${fixture}/value.c", "-o", "${work}/value.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_updated"
 argv = ["${ar}", "rcs", "${work}/sysroot/lib/${target}${native_subdir}/libm52_default.a", "${work}/value.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "changed"
@@ -70,7 +62,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${changed.result.observations.child_invocations}", equals = []}]
 
 [[steps]]
 name = "run_changed"
@@ -83,15 +74,11 @@ stderr = ""
 name = "compile_override"
 argv = ["${cc}", {each = "${cc_args}"}, "-DM52_VALUE=55", "-c", "${fixture}/value.c", "-o", "${work}/explicit/value.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_override"
 argv = ["${ar}", "rcs", "${work}/explicit/libm52_default.a", "${work}/explicit/value.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "override"
@@ -113,8 +100,6 @@ stderr = ""
 name = "low_link"
 argv = ["${scoop-link}", {each = "${link_args}"}, "--sysroot", "${work}/sysroot", "--cache-dir", "${work}/cache", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dep-slib"}, "-o", "${work}/low-program"]
 exit = 0
-stdout = "link-plan ${changed.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "low_run"

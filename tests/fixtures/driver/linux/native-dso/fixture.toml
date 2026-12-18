@@ -14,22 +14,16 @@ files = [{ mkdir = { path = "${work}/libs/deps" } }]
 name = "leaf"
 argv = ["${cc}", {each = "${cc_args}"}, "-shared", "-static-libgcc", "${fixture}/leaf.c", "-Wl,-soname,libm28_leaf.so.1", "-Wl,--version-script=${fixture}/leaf.map", "-o", "${work}/libs/deps/libm28_leaf.so.1"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "versions"
 argv = ["${cc}", {each = "${cc_args}"}, "-shared", "-static-libgcc", "${fixture}/versions.c", "-L${work}/libs/deps", "-l:libm28_leaf.so.1", "-Wl,-rpath,$$ORIGIN/deps", "-Wl,-soname,libm28_versions.so.2", "-Wl,--version-script=${fixture}/versions.map", "-o", "${work}/libs/libm28_versions.so.2"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "plain"
 argv = ["${cc}", {each = "${cc_args}"}, "-shared", "-static-libgcc", "${fixture}/plain.c", "-o", "${work}/libs/libm28_plain.so"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "alias"
@@ -39,22 +33,16 @@ files = [{ symlink = { from = "${work}/libs/libm28_versions.so.2", to = "${work}
 name = "host"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${fixture}/host.c", "-o", "${work}/host.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "marker"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${fixture}/marker.c", "-o", "${work}/marker.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "crs", "${work}/libs/libm28_archive.a", "${work}/marker.o", "${work}/host.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"
@@ -78,8 +66,6 @@ name = "link"
 argv = ["${scoop-link}", "--sysroot", "${sysroot}", "--root-slib", "${build.result.root.path}", { each = "${build.result.dependencies}", field = "path", prefix = "--dep-slib" }, "--runtime-objects", "${build.result.runtime_index}", {each = "${link_args}"}, "--link-mode", "dynamic", "--library-path", "${work}/libs", "-o", "${work}/relinked"]
 timeout = 300
 exit = 0
-stdout = "link-plan ${build.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "run-relinked"
@@ -99,8 +85,6 @@ files = [
 name = "replace-version"
 argv = ["${cc}", {each = "${cc_args}"}, "-shared", "-static-libgcc", "${fixture}/leaf.c", "-Wl,-soname,libm28_leaf.so.1", "-Wl,--version-script=${work}/wrong-version.map", "-o", "${work}/libs/deps/libm28_leaf.so.1"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "reject-version"

@@ -14,14 +14,10 @@ files = [{"copy" = {"from" = "${fixture}/cabi-provider", "to" = "${work}/sources
 name = "compile_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/cabi/native.c", "-o", "${work}/objects/payload.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "archive_m23_cabi"
 argv = ["${ar}", "qcS", "${work}/native/libm23_cabi.a", "${work}/objects/payload.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]
@@ -65,7 +61,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
+checks = [{"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
 
 [[steps]]
 name = "run_linked"

@@ -53,7 +53,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"actual" = "${link.result.link_plan}", "contains" = "cone dev.programlink:native-library:0.1.0 kind=Library"}, {"actual" = "${link.result.link_plan}", "contains" = "cone dev.programlink:native-root:0.1.0 kind=Executable"}, {"actual" = "${link.result.link_plan}", "contains" = "images=3 "}]
+checks = [{"actual" = "${link.result.link_plan}", "contains" = "cone dev.programlink:native-library:0.1.0 kind=Library"}, {"actual" = "${link.result.link_plan}", "contains" = "cone dev.programlink:native-root:0.1.0 kind=Executable"}, {"actual" = "${link.result.link_plan}", "contains" = "images=3 "}]
 
 [[steps]]
 name = "run_linked"

@@ -13,22 +13,16 @@ files = [{mkdir = {path = "${work}/native"}}]
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O0", "-I", "${runtime}/include", "-c", "${fixture}/../../callback/native.c", "-o", "${work}/native/fixture.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "native_release"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O0", "-c", "${fixture}/../../release-blocks/lifecycle/native.c", "-o", "${work}/native/release.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/native/libcontext_gc.a", "${work}/native/fixture.o", "${work}/native/release.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"

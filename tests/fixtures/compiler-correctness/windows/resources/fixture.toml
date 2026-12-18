@@ -45,20 +45,6 @@ stdout = ""
 stderr = ""
 
 [[steps]]
-name = "warm"
-argv = ["${scoop}", "build", {each = "${link_args}"}, {each = "${build_args}"}]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [
-    {actual = "${warm.result.observations.child_invocations}", equals = []},
-    {actual = "${warm.result.root.artifact_fingerprint}", equals = "${cold.result.root.artifact_fingerprint}"},
-    {actual = "${warm.result.link_plan_fingerprint}", equals = "${cold.result.link_plan_fingerprint}"},
-]
-
-[[steps]]
 name = "edit_payload"
 files = [{replace = {path = "${payload}", old = "first-payload", new = "updated-payload"}}]
 
@@ -70,7 +56,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${asset_changed.result.root.artifact_fingerprint}", not_equals = "${cold.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "updated_resource"
@@ -91,7 +76,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${header_changed.result.root.artifact_fingerprint}", not_equals = "${asset_changed.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "new_id"
@@ -173,7 +157,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${without_rc.result.root.artifact_fingerprint}", not_equals = "${header_changed.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "no_resource"

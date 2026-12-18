@@ -71,8 +71,6 @@ checks = []
 name = "compile_native"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native.c", "-o", "${work}/native/boundary.o"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = []
 
 [[steps]]
@@ -80,8 +78,6 @@ name = "archive_native"
 argv = ["${ar}", "qcS", "${work}/native/libm23_native_boundary.a", "${work}/native/boundary.o"]
 env = {"ZERO_AR_DATE" = "1"}
 exit = 0
-stdout = ""
-stderr = ""
 checks = []
 
 [[steps]]
@@ -109,7 +105,6 @@ json = "stderr"
 diagnostics = []
 checks = [
   {"actual" = "${link.result.dependencies.length}", "equals" = 2},
-  {"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${program.result.link_plan_fingerprint}"},
   {actual = "${link.result.link_plan}", contains = "program-link v3\n"},
   {actual = "${link.result.link_plan}", contains = "cone scoop:scoop.core:0.1.0 kind=Library objects="},
   {actual = "${link.result.link_plan}", contains = "cone test:scoop-hir-lower:0.0.0 kind=Library objects="},

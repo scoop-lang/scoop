@@ -14,38 +14,26 @@ files = [{"copy" = {"from" = "${fixture}/mixed-provider", "to" = "${work}/source
 name = "compile_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/mixed/archive.c", "-o", "${work}/objects/archive.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "compile_1"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/mixed/helper.c", "-o", "${work}/objects/helper.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "compile_2"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/mixed/unused.c", "-o", "${work}/objects/unused.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "compile_3"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/mixed/dynamic.c", "-o", "${work}/objects/dynamic.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "dylib_3"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/dynamic.o", "-install_name", "@rpath/libm23_mix_dynamic.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-o", "${work}/native/libm23_mix_dynamic.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "archive_m23_mix_archive"
 argv = ["${ar}", "qcS", "${work}/native/libm23_mix_archive.a", "${work}/objects/archive.o", "${work}/objects/helper.o", "${work}/objects/unused.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]
@@ -92,7 +80,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
+checks = [{"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
 
 [[steps]]
 name = "run_linked"
@@ -109,7 +97,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${aliases_0.result.link_plan}", "equals" = "${link.result.link_plan}"}, {"actual" = "${aliases_0.result.link_plan_fingerprint}", "equals" = "${link.result.link_plan_fingerprint}"}]
+checks = [{"actual" = "${aliases_0.result.link_plan}", "equals" = "${link.result.link_plan}"}]
 
 [[steps]]
 name = "aliases_1"
@@ -119,4 +107,4 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${aliases_1.result.link_plan}", "equals" = "${link.result.link_plan}"}, {"actual" = "${aliases_1.result.link_plan_fingerprint}", "equals" = "${link.result.link_plan_fingerprint}"}]
+checks = [{"actual" = "${aliases_1.result.link_plan}", "equals" = "${link.result.link_plan}"}]

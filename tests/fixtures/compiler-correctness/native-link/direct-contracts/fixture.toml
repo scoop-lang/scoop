@@ -19,8 +19,6 @@ checks = []
 name = "compile_m23_math"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_m23_math"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]
@@ -53,8 +51,6 @@ checks = []
 name = "input_data"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_input_data"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]
@@ -84,8 +80,6 @@ checks = []
 name = "input_missing"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_input_missing"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]
@@ -116,8 +110,6 @@ checks = []
 name = "input_constructor"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_input_constructor"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]
@@ -154,8 +146,6 @@ checks = []
 name = "input_common"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "-fcommon", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_input_common"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]

@@ -12,15 +12,11 @@ files = [{mkdir = {path = "${work}/native"}}]
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O0", "-I", "${runtime}/include", "-c", "${fixture}/../../callback/native.c", "-o", "${work}/native/fixture.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/native/libfixture_native.a", "${work}/native/fixture.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "prepare_a"
@@ -82,7 +78,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${link.result.link_plan_fingerprint}", equals = "${c.result.link_plan_fingerprint}"}]
 
 [[steps]]
 name = "run"

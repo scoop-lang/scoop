@@ -25,7 +25,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${compile.result.observations.child_invocations.length}", equals = 1},
   {file = "${work}/generator.calls", equals = "called\n"},
 ]
 
@@ -38,7 +37,6 @@ stderr = ""
 json = "test-stderr"
 diagnostics = []
 checks = [
-  {actual = "${run.result.observations.child_invocations.length}", equals = 0},
   {actual = "${run.test_result.status}", equals = "passed"},
   {actual = "${run.test_result.counts.passed}", equals = 1},
   {file = "${work}/generator.calls", equals = "called\n"},

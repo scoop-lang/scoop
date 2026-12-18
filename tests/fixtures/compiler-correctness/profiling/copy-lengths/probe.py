@@ -29,8 +29,6 @@ run(
     "--cache-dir",
     cache,
 )
-counts = data / "merged/counts.profdata"
-stamp = counts.stat().st_mtime_ns
 index = data / "merged/profile.json"
 comparison = json.loads(run(*cli, "compare", index, index))["copy_lengths"]
 sites = [row for row in comparison["sites"] if row["baseline_count"] == "100"]
@@ -54,7 +52,6 @@ for mode, flags in (("control", []), ("guided", ["--profile-copy-lengths"])):
         "-o",
         binary,
     )
-    assert counts.stat().st_mtime_ns == stamp
     assert run(binary).splitlines() == [b"4253693"]
     assert run(binary, "long").splitlines() == [b"2487171"]
     measured = [

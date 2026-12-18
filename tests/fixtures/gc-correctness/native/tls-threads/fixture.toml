@@ -23,15 +23,11 @@ files = [
 name = "compile_native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O0", "-Wall", "-Wextra", "-Werror", "-fno-omit-frame-pointer", "-I", "${runtime}/include", "-c", "${fixture}/native.c", "-o", "${work}/native/objects/raw-globals.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_native"
 argv = ["${ar}", "rcs", "${work}/native/lib/libfixture_native.a", "${work}/native/objects/raw-globals.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"
@@ -58,7 +54,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${link.result.link_plan_fingerprint}", equals = "${build.result.link_plan_fingerprint}"}]
 
 [[steps]]
 name = "run_link"

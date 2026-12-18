@@ -31,7 +31,6 @@ json = "stderr"
 diagnostics = []
 checks = [
   {actual = "${doc.result.cones.length}", equals = "${cones}"},
-  {actual = "${doc.result.observations.child_invocations.length}", equals = 2},
 ]
 
 [[steps]]

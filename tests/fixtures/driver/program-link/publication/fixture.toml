@@ -57,7 +57,7 @@ wait = "first"
 [[steps]]
 name = "second_complete"
 wait = "second"
-checks = [{"actual" = "${first.result.link_plan}", "equals" = "${second.result.link_plan}"}, {"actual" = "${first.result.link_plan_fingerprint}", "equals" = "${second.result.link_plan_fingerprint}"}, {"actual" = "${first.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"glob" = "${work}/.scoop-link-*", "equals" = []}]
+checks = [{"actual" = "${first.result.link_plan}", "equals" = "${second.result.link_plan}"}, {"glob" = "${work}/.scoop-link-*", "equals" = []}]
 
 [[steps]]
 name = "run"

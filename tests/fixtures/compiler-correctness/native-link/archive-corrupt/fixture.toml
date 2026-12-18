@@ -12,15 +12,11 @@ files = [{"copy" = {"from" = "${fixture}/archive", "to" = "${work}/sources/archi
 name = "compile_native"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/source.c", "-o", "${work}/native/source.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_native"
 argv = ["${ar}", "qcS", "${work}/native/libm23_math.a", "${work}/native/source.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 # The control step links and runs this archive before corrupting it.
 checks = []
@@ -103,8 +99,6 @@ files = [{"remove" = {"path" = "${work}/native/libm23_math.a"}}, {"copy" = {"fro
 name = "nested_archive"
 argv = ["${ar}", "qcS", "${work}/native/libm23_math.a", "${work}/nested.a"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]

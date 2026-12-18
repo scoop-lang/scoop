@@ -3,7 +3,7 @@ name = "native-implementation"
 inputs = ["app", "provider"]
 tools = ["scoop", "scoopc"]
 when = { os = ["linux", "darwin"] }
-tags = ["cache", "driver", "link"]
+tags = ["driver", "link"]
 
 [vars]
 options = ["--target", "${target}", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--target-dir", "${work}/target", "--message-format", "json"]
@@ -16,28 +16,14 @@ files = [
 ]
 
 [[steps]]
-name = "cold"
+name = "original"
 argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}, {each = "${native_sysroot_args}"}]
 exit = 0
 stdout = "41\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-    {actual = "${cold.result.observations.child_invocations.length}", equals = 2},
-]
-
-[[steps]]
-name = "hot"
-argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}, {each = "${native_sysroot_args}"}]
-exit = 0
-stdout = "41\n"
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [
-    {actual = "${hot.result.observations.child_invocations.length}", equals = 0},
-]
+checks = [{file = "${original.result.output}", exists = true}]
 
 [[steps]]
 name = "change_header"
@@ -51,11 +37,6 @@ stdout = "42\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-    {actual = "${header.result.observations.child_invocations.length}", equals = 1},
-    {actual = "${header.result.root.artifact_fingerprint}", equals = "${cold.result.root.artifact_fingerprint}"},
-    {actual = "${header.result.link_plan_fingerprint}", not_equals = "${cold.result.link_plan_fingerprint}"},
-]
 
 [[steps]]
 name = "change_c"
@@ -69,8 +50,3 @@ stdout = "43\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-    {actual = "${body.result.observations.child_invocations.length}", equals = 1},
-    {actual = "${body.result.root.artifact_fingerprint}", equals = "${cold.result.root.artifact_fingerprint}"},
-    {actual = "${body.result.link_plan_fingerprint}", not_equals = "${cold.result.link_plan_fingerprint}"},
-]

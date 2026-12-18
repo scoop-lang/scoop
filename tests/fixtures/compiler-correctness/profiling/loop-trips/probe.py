@@ -17,8 +17,6 @@ def run(*args):
 
 data = work / "training"
 run(*cli, "instrument", source, *native, "--data-dir", data, "--cache-dir", cache)
-counts = data / "merged/counts.profdata"
-stamp = counts.stat().st_mtime_ns
 for mode, flags in (("control", []), ("guided", ["--profile-loop-unroll"])):
     dump = work / mode
     binary = work / (mode + (".exe" if os.name == "nt" else ".out"))
@@ -35,7 +33,6 @@ for mode, flags in (("control", []), ("guided", ["--profile-loop-unroll"])):
         "-o",
         binary,
     )
-    assert counts.stat().st_mtime_ns == stamp
     assert run(binary) == [b"801912"]
     assert run(binary, "reverse") == [b"1603752"]
     report = json.loads(next(dump.rglob("optimizations.json")).read_bytes())

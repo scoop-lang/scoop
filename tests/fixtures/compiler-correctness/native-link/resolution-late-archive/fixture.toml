@@ -19,14 +19,10 @@ checks = []
 name = "compile_m23_late_dynamic"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/build-m23_late_dynamic.c", "-o", "${work}/objects/build-m23_late_dynamic.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "dylib_m23_late_dynamic"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/build-m23_late_dynamic.o", "-install_name", "@rpath/libm23_late_dynamic.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-o", "${work}/native/libm23_late_dynamic.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "prepare_compile_control"
 files = [{"copy" = {"from" = "${fixture}/native-sources/compile_control.c", "to" = "${work}/sources/native/control.c"}}, {"mkdir" = {"path" = "${work}/objects"}}]
@@ -36,14 +32,10 @@ checks = []
 name = "compile_control"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/control.c", "-o", "${work}/objects/control.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "archive_m23_late_archive"
 argv = ["${ar}", "qcS", "${work}/native/libm23_late_archive.a", "${work}/objects/control.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]
@@ -80,8 +72,6 @@ checks = []
 name = "compile_archive"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/archive.c", "-o", "${work}/objects/archive.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "replace_archive"
 files = [{"remove" = {"path" = "${work}/native/libm23_late_archive.a"}}]
@@ -91,8 +81,6 @@ checks = []
 name = "conflicting_archive"
 argv = ["${ar}", "qcS", "${work}/native/libm23_late_archive.a", "${work}/objects/archive.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]

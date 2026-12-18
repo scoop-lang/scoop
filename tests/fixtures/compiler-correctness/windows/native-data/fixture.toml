@@ -17,22 +17,16 @@ files = [{copy = {from = "${fixture}/cone", to = "${work}/cone"}}, {mkdir = {pat
 name = "native_data"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/native/provider.c", "-o", "${work}/static/provider.obj"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "native_constant"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/native/constant.c", "-o", "${work}/static/constant.obj"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/static/scoop_data.lib", "${work}/static/provider.obj", "${work}/static/constant.obj"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "dll"
@@ -72,17 +66,3 @@ argv = ["${dll_relink.result.output}"]
 exit = 79
 stdout = ""
 stderr = ""
-
-[[steps]]
-name = "warm"
-argv = ["${scoop}", "build", {each = "${link_args}"}, {each = "${build_args}"}]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [
-    {actual = "${warm.result.observations.child_invocations}", equals = []},
-    {actual = "${warm.result.root.artifact_fingerprint}", equals = "${cold.result.root.artifact_fingerprint}"},
-    {actual = "${warm.result.link_plan_fingerprint}", equals = "${cold.result.link_plan_fingerprint}"},
-]

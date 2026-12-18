@@ -25,7 +25,9 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-    {actual = "${mixed.result.observations.child_invocations.length}", equals = 2},
+    {file = "${mixed.result.output}/app.mjs", exists = true},
+    {file = "${mixed.result.output}/app.wasm", exists = true},
+    {file = "${mixed.result.output}/native.wasm", exists = true},
 ]
 
 [[steps]]

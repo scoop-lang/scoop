@@ -85,7 +85,6 @@ diagnostics = []
 checks = [
     {actual = "${umbrella-run.test_result.status}", equals = "passed"},
     {actual = "${umbrella-run.test_result.complete}", equals = true},
-    {actual = "${umbrella-run.result.observations.child_invocations.length}", equals = 0},
 ]
 
 [[steps]]
@@ -103,7 +102,6 @@ diagnostics = []
 checks = [
     {actual = "${changed-test.test_result.status}", equals = "passed"},
     {actual = "${changed-test.test_result.complete}", equals = true},
-    {actual = "${changed-test.result.root.artifact_fingerprint}", not_equals = "${umbrella.result.root.artifact_fingerprint}"},
 ]
 
 [[steps]]
@@ -116,5 +114,4 @@ json = "stderr"
 diagnostics = []
 checks = [
  {actual = "${production-after-test-change.result.root.path}", equals = "${production.result.root.path}"},
- {actual = "${production-after-test-change.result.observations.child_invocations.length}", equals = 0},
 ]

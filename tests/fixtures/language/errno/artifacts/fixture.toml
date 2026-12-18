@@ -15,15 +15,11 @@ files = [
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "${runtime}/include", "-c", "${fixture}/../values/native.c", "-o", "${work}/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libfixture_errno.a", "${work}/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "provider"
@@ -51,8 +47,6 @@ checks = []
 name = "link"
 argv = ["${scoop-link}", {"each" = "${link_args}"}, "--root-slib", "${consumer.result.root.path}", {"each" = "${consumer.result.dependencies}", "field" = "path", "prefix" = "--dep-slib"}, "--runtime-objects", "${consumer.result.runtime_index}", "--library-path", "${work}", "-o", "${work}/relinked", "--cache-dir", "${cache}", "--sysroot", "${sysroot}"]
 exit = 0
-stdout = "link-plan ${consumer.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "run"

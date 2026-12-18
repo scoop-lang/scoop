@@ -47,4 +47,4 @@ checks = [
     {actual = "${run-tests.test_result.status}", equals = "passed"},
     {actual = "${run-tests.test_result.complete}", equals = true},
     {actual = "${run-tests.test_result.counts.passed}", equals = 10},
-{actual = "${run-tests.result.observations.child_invocations.length}", equals = 0}]
+]

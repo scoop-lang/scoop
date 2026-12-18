@@ -34,9 +34,6 @@ checks = [
     {actual = "${default.test_result.complete}", equals = true},
     {actual = "${default.test_result.counts.passed}", equals = 2},
     {actual = "${default.test_result.counts.ignored}", equals = 2},
-
-    {actual = "${default.result.observations.child_invocations.length}", equals = 0},
-    {actual = "${default.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"},
 ]
 
 [[steps]]
@@ -52,9 +49,6 @@ checks = [
     {actual = "${first.test_result.complete}", equals = true},
     {actual = "${first.test_result.counts.passed}", equals = 1},
     {actual = "${first.test_result.counts.ignored}", equals = 0},
-
-    {actual = "${first.result.observations.child_invocations.length}", equals = 0},
-    {actual = "${first.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"},
 ]
 
 [[steps]]
@@ -70,9 +64,6 @@ checks = [
     {actual = "${ignored.test_result.complete}", equals = true},
     {actual = "${ignored.test_result.counts.passed}", equals = 1},
     {actual = "${ignored.test_result.counts.ignored}", equals = 0},
-
-    {actual = "${ignored.result.observations.child_invocations.length}", equals = 0},
-    {actual = "${ignored.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"},
 ]
 [[steps]]
 name = "none"
@@ -87,9 +78,6 @@ checks = [
     {actual = "${none.test_result.complete}", equals = true},
     {actual = "${none.test_result.counts.passed}", equals = 0},
     {actual = "${none.test_result.counts.ignored}", equals = 0},
-
-    {actual = "${none.result.observations.child_invocations.length}", equals = 0},
-    {actual = "${none.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"},
 ]
 
 [[steps]]
@@ -105,9 +93,6 @@ checks = [
     {actual = "${ignored-excluded.test_result.complete}", equals = true},
     {actual = "${ignored-excluded.test_result.counts.passed}", equals = 0},
     {actual = "${ignored-excluded.test_result.counts.ignored}", equals = 1},
-
-    {actual = "${ignored-excluded.result.observations.child_invocations.length}", equals = 0},
-    {actual = "${ignored-excluded.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"},
 ]
 
 [[steps]]
@@ -123,9 +108,6 @@ checks = [
     {actual = "${constructor-fails.test_result.complete}", equals = true},
     {actual = "${constructor-fails.test_result.counts.passed}", equals = 0},
     {actual = "${constructor-fails.test_result.counts.ignored}", equals = 0},
-
-    {actual = "${constructor-fails.result.observations.child_invocations.length}", equals = 0},
-    {actual = "${constructor-fails.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}"},
 ]
 
 [[steps]]

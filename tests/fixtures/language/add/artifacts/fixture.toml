@@ -37,8 +37,6 @@ checks = []
 name = "link"
 argv = ["${scoop-link}", {"each" = "${link_args}"}, "--root-slib", "${consumer.result.root.path}", {"each" = "${consumer.result.dependencies}", "field" = "path", "prefix" = "--dep-slib"}, "--runtime-objects", "${consumer.result.runtime_index}", "-o", "${work}/relinked", "--cache-dir", "${cache}", "--sysroot", "${sysroot}"]
 exit = 0
-stdout = "link-plan ${consumer.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "run"

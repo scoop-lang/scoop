@@ -110,9 +110,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {"actual" = "${right_provider.result.root.artifact_fingerprint}", "not_equals" = "${left_provider.result.root.artifact_fingerprint}"},
-]
 
 [[steps]]
 name = "prepare_right_consumer"

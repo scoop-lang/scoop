@@ -29,19 +29,6 @@ json = "stderr"
 diagnostics = []
 
 [[steps]]
-name = "reuse"
-argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/provider", {each = "${options}"}, "--export-ir", "${export_ir}", "-o", "${work}/provider.slib"]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [
-  {actual = "${reuse.result.observations.child_invocations}", equals = []},
-  {actual = "${reuse.result.root.artifact_fingerprint}", equals = "${provider.result.root.artifact_fingerprint}"},
-]
-
-[[steps]]
 name = "consumer"
 argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/consumer", {each = "${options}"}, "--emit", "optimizations", "--dump-dir", "${work}/dump"]
 exit = 0

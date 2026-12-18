@@ -24,16 +24,12 @@ checks = []
 name = "compile_m23_a"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/build-m23_a.c", "-o", "${work}/objects/build-m23_a.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"PATH" = "/usr/bin:/bin"}
 
 [[steps]]
 name = "dylib_m23_a"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/build-m23_a.o", "-install_name", "@rpath/libm23_a.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-o", "${work}/native/libm23_a.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"PATH" = "/usr/bin:/bin"}
 
 [[steps]]
@@ -45,16 +41,12 @@ checks = []
 name = "compile_m23_b"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/build-m23_b.c", "-o", "${work}/objects/build-m23_b.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"PATH" = "/usr/bin:/bin"}
 
 [[steps]]
 name = "dylib_m23_b"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/build-m23_b.o", "-install_name", "@rpath/libm23_b.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-o", "${work}/native/libm23_b.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"PATH" = "/usr/bin:/bin"}
 
 [[steps]]
@@ -76,16 +68,12 @@ checks = []
 name = "compile_second_provider"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/build-second_provider.c", "-o", "${work}/objects/build-second_provider.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"PATH" = "/usr/bin:/bin"}
 
 [[steps]]
 name = "dylib_second_provider"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/build-second_provider.o", "-install_name", "@rpath/libm23_b.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-o", "${work}/native/libm23_b.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"PATH" = "/usr/bin:/bin"}
 
 [[steps]]

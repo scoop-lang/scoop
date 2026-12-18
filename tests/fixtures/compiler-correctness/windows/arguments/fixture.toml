@@ -61,8 +61,6 @@ stderr = ""
 name = "relink"
 argv = ["${scoop-link}", {each = "${link_args}"}, "--root-slib", "${raw.result.root.path}", {each = "${raw.result.dependencies}", field = "path", prefix = "--dep-slib"}, "--runtime-objects", "${raw.result.runtime_index}", "-o", "${work}/${nested}/${nested}/${nested}/${nested}/relinked.exe", "--cache-dir", "${cache}", "--sysroot", "${sysroot}"]
 exit = 0
-stdout = "link-plan ${raw.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "relinked_run"

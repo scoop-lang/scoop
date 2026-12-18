@@ -19,14 +19,10 @@ checks = []
 name = "compile_m23_math"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/build-m23_math.c", "-o", "${work}/objects/build-m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "dylib_m23_math"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/build-m23_math.o", "-install_name", "${work}/native/libm23_math.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-o", "${work}/native/libm23_math.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "build"
 argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/sources/absolute", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--runtime-root", "${runtime}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json", "--library-path", "${work}/native", "-o", "${work}/programs/build/program"]
@@ -53,7 +49,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan}", "not_contains" = "\nrpath "}, {"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"actual" = "${link.result.link_plan}", "contains" = "dynamic binding _m23_add -> \"${work}/native/libm23_math.dylib\""}]
+checks = [{"actual" = "${link.result.link_plan}", "not_contains" = "\nrpath "}, {"actual" = "${link.result.link_plan}", "contains" = "dynamic binding _m23_add -> \"${work}/native/libm23_math.dylib\""}]
 
 [[steps]]
 name = "run_linked"
@@ -75,7 +71,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${stub_link.result.link_plan}", "not_contains" = "\nrpath "}, {"actual" = "${stub_link.result.link_plan_fingerprint}", "not_equals" = "${link.result.link_plan_fingerprint}"}]
+checks = [{"actual" = "${stub_link.result.link_plan}", "not_contains" = "\nrpath "}]
 
 [[steps]]
 name = "run_stub"

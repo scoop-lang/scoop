@@ -29,8 +29,6 @@ name = "link"
 argv = ["${scoop-link}", "--cache-dir", "${cache}", "--sysroot", "${sysroot}", "--root-slib", "${build.result.root.path}", { each = "${build.result.dependencies}", field = "path", prefix = "--dep-slib" }, "--runtime-objects", "${build.result.runtime_index}", {each = "${link_args}"}, "--link-mode", "dynamic", "-o", "${work}/relinked"]
 timeout = 300
 exit = 0
-stdout = "link-plan ${build.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "run-relinked"

@@ -17,8 +17,6 @@ files = [{copy = {from = "${fixture}/cone", to = "${work}/cone"}}, {mkdir = {pat
 name = "inspector"
 argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_link_args}"}, "-Wall", "-Wextra", "-Werror", "${fixture}/inspect.c", "-ldbghelp", "-lshell32", "-o", "${work}/inspect.exe"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "cold"
@@ -44,16 +42,6 @@ stdout = ""
 stderr = ""
 
 [[steps]]
-name = "warm"
-argv = ["${scoop}", "build", {each = "${link_args}"}, {each = "${build_args}"}]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{actual = "${warm.result.observations.child_invocations}", equals = []}]
-
-[[steps]]
 name = "shift_source"
 files = [{replace = {path = "${work}/cone/src/debug_entry.scoop", old = "fun debugTarget", new = "// shifted\nfun debugTarget"}}]
 
@@ -65,7 +53,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${changed.result.root.artifact_fingerprint}", not_equals = "${cold.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "changed_line"

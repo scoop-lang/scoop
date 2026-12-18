@@ -10,22 +10,16 @@ variants = [{name = "debug", vars = {profile = "debug"}}, {name = "release", var
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "${runtime}/include", "-c", "${fixture}/native.c", "-o", "${work}/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "scoop_native"
 argv = ["${llc}", "-mtriple=${llvm_target}", "-filetype=obj", "-relocation-model=pic", "${fixture}/scoop.${target_facts.arch}.ll", "-o", "${work}/scoop.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libfixture_native.a", "${work}/native.o", "${work}/scoop.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"

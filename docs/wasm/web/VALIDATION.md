@@ -8,7 +8,7 @@
 
 - math 的 release 测试 40 项和 consumer 测试 2 项通过。源码包列有 `native/hypot.c`。完整测试程序有 50 个 C 导入。
 - 独立应用用命令行参数个数计算 `hypot(3f, 4f)`。直接运行及复用相同 SLIB 的两种重链在 Node 和本机 Chrome 的 HTTP 子目录各运行两实例，均输出 `5.0` 并返回 5。应用 WAT 只导入 `scoop_math_hypot_float`。
-- [混合构建用例](../../../tests/wasm/interop/fixture.toml)验证显式驱动、根检查与依赖生产、冷/热运行、跨翻译单元引用、未用构造、两个独立重链命令和去除 C 调用后的单模块输出。[原生用例](../../../tests/fixtures/driver/native-implementation/fixture.toml)共用源码。两端改变 C 正文及私有头后均仅重编生产者，根 SLIB 不变，链接结果和进程输出更新。
+- [混合构建用例](../../../tests/wasm/interop/fixture.toml)验证跨翻译单元引用、未用构造及去除 C 调用后的单模块输出。两种独立重链命令交付的应用分别由 Node 加载，均输出 41。[原生用例](../../../tests/fixtures/driver/native-implementation/fixture.toml)共用源码。两个目标上，依次修改私有头和 C 正文，应用输出依次为 41、42、43。
 - 开发环境的复现命令见[工具说明](../../../scripts/README.md#wasm-gc-开发环境)。自动化浏览器跨引擎、公开发布与独立安装复验另行记录。
 
 ## B2　scoop.regex
@@ -17,11 +17,11 @@
 
 - Wasm 和原生各通过 19 项库测试。consumer 分别通过 2 项和含多线程用例在内的 3 项。长度和增长边界分别用 emcc 与 Apple Clang 严格编译并运行。
 - math 与 regex 组合应用和两个独立重链结果都在 Node、Chrome 中各运行两个实例。hypot 得到 5.0，含 NUL 的输入中命中「中」的标量区间 [2,3)，可选捕获未参与。扩容后的替换长 306 字节，错误模式的标量偏移为 2。
-- [记录 ABI](../../../tests/wasm/records/fixture.toml) 验证按值副本、嵌套记录、单字段浮点、窄整数、布尔、嵌套借用、内存增长后取址及异常清理。[归档更新](../../../tests/wasm/archives/fixture.toml) 仅替换静态库，输出由 41 变为 42，根 SLIB 指纹不变，未调用 scoopc。
+- [记录 ABI](../../../tests/wasm/records/fixture.toml) 验证按值副本、嵌套记录、单字段浮点、窄整数、布尔、嵌套借用、内存增长后取址及异常清理。[归档更新](../../../tests/wasm/archives/fixture.toml) 检查对象、静态库和 Web 应用文件。替换同一路径下的静态库后，应用输出由 41 变为 42。
 
 ## B3　C++ 与函数指针
 
-- [跨 Cone 专测](../../../tests/wasm/pointers/fixture.toml) 先构建纯 Scoop 程序，随后用相同的提供者 SLIB 构建混合程序。后者只编译 C++ 库和应用。多字段记录的静态入口、C 返回的入口及记录字段的函数指针均能往返。只接收 C 槽的程序同样通过。
+- [跨 Cone 专测](../../../tests/wasm/pointers/fixture.toml) 先构建纯 Scoop 程序，随后用同一提供者构建并运行混合程序，检查 Web 入口与两个 Wasm 模块。多字段记录的静态入口、C 返回的入口及记录字段的函数指针均能往返。只接收 C 槽的程序同样通过。
 - Node 和 Chrome 各开两个混合实例。每次构造计数保持 1，未选对象对缺失函数的引用未参与链接。C 槽、Scoop 槽与再次使用的 C 槽依次返回 −38、42、−38。C++ 在边界内捕获异常并返回 −7。原生 FFI 等回归共 17 组通过。
 - 基础库分支 `d8bf508` 以 0.1.4 在本地 registry 暂存 platform、text.backend 与 charset。Wasm 定向测试覆盖单调读数、线程归属、完整大小写映射及组合字素标量边界。原生端在本地源码工作区运行，分别通过 140、7 和 36 项测试。
 

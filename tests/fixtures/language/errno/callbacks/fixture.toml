@@ -9,29 +9,21 @@ variants = [{"name" = "release", "vars" = {"profile" = "release"}}]
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "${runtime}/include", "-c", "${fixture}/native.c", "-o", "${work}/native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "values"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "${runtime}/include", "-c", "${fixture}/../values/native.c", "-o", "${work}/values.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "threads"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-c", "${fixture}/../../callback/native.c", "-o", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/libfixture_errno.a", "${work}/native.o", "${work}/values.o", "${work}/threads.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"

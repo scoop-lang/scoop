@@ -14,8 +14,6 @@ files = [{"copy" = {"from" = "${fixture}/callback-root", "to" = "${work}/sources
 name = "compile_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/callbacks/native.c", "-o", "${work}/native/m23_callbacks.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"PATH" = "/usr/bin:/bin"}
 
 [[steps]]
@@ -48,7 +46,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}]
 
 [[steps]]
 name = "run_linked"

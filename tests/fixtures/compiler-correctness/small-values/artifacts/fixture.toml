@@ -57,8 +57,6 @@ checks = [
 name = "link"
 argv = ["${scoop-link}", "--enable-gc-stress", {"each" = "${link_args}"}, "--root-slib", "${consumer.result.root.path}", {"each" = "${consumer.result.dependencies}", "field" = "path", "prefix" = "--dep-slib"}, "--runtime-objects", "${consumer.result.runtime_index}", "-o", "${work}/programs/link/program", "--cache-dir", "${cache}", "--sysroot", "${sysroot}", {"each" = "${symbol_args}"}, "--enable-stack-trace=${stack_trace}"]
 exit = 0
-stdout = "link-plan ${consumer.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "run"

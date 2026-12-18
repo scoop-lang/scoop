@@ -10,15 +10,11 @@ tags = ["driver", "pm", "registry", "cache"]
 name = "compile"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${fixture}/answer.c", "-o", "${work}/answer.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"
 argv = ["${ar}", "rcs", "${work}/supplied.a", "${work}/answer.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "consume"

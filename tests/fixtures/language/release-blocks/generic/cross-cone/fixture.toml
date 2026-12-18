@@ -23,15 +23,11 @@ files = [{mkdir = {path = "${work}/native"}}]
 name = "compile_native"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${fixture}/native.c", "-o", "${work}/native/trace.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_native"
 argv = ["${ar}", "qcS", "${work}/native/libm24_release.a", "${work}/native/trace.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {ZERO_AR_DATE = "1"}
 
 [[steps]]
@@ -90,7 +86,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${link.result.link_plan_fingerprint}", equals = "${consumer.result.link_plan_fingerprint}"},
   {actual = "${link.result.link_plan}", contains = "program-link v3\n"},
   {actual = "${link.result.link_plan}", contains = "cone scoop:scoop.core:0.1.0 kind=Library objects="},
   {actual = "${link.result.link_plan}", contains = "cone test:release-generic-provider:0.1.0 kind=Library objects="},

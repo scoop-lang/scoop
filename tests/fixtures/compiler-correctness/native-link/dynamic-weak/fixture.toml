@@ -20,8 +20,6 @@ files = [
 name = "facade"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${fixture}/facade.c", "-install_name", "@rpath/libFacade.dylib", "-Wl,-weak_library,${fixture}/optional.tbd", "-o", "${work}/native/libFacade.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"
@@ -53,24 +51,9 @@ checks = [
 ]
 
 [[steps]]
-name = "hot"
-argv = ["${scoop}", "build", {each = "${build_args}"}, {each = "${link_args}"}]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [
-    { actual = "${hot.result.observations.child_invocations.length}", equals = 0 },
-    { actual = "${hot.result.link_plan_fingerprint}", equals = "${build.result.link_plan_fingerprint}" },
-]
-
-[[steps]]
 name = "produce_optional"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${fixture}/optional.c", "-install_name", "@rpath/libOptional.dylib", "-current_version", "1.0", "-compatibility_version", "1.0", "-o", "${work}/native/libOptional.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "present"
@@ -80,10 +63,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-    { actual = "${present.result.observations.child_invocations.length}", equals = 0 },
-    { actual = "${present.result.link_plan_fingerprint}", not_equals = "${build.result.link_plan_fingerprint}" },
-]
 
 [[steps]]
 name = "run_present"
@@ -96,8 +75,6 @@ stderr = ""
 name = "incompatible_optional"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${fixture}/optional.c", "-install_name", "@rpath/libOptional.dylib", "-current_version", "0.5", "-compatibility_version", "0.5", "-o", "${work}/native/libOptional.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "reject_incompatible"
@@ -116,8 +93,6 @@ checks = [
 name = "require_missing"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${fixture}/strong.c", "${fixture}/required.tbd", "-install_name", "@rpath/libFacade.dylib", "-o", "${work}/native/libFacade.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "reject_required"

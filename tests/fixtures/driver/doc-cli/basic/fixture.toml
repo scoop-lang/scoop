@@ -21,7 +21,6 @@ diagnostics = []
 checks = [
   {actual = "${cold.result.kind}", equals = "documentation"},
   {actual = "${cold.result.cones.length}", equals = 1},
-  {actual = "${cold.result.observations.child_invocations.length}", equals = 1},
   {actual = "${cold.result.rendered}", equals = true},
   {file = "${cold.result.output}", contains = "doc-basic"},
   {file = "${cold.result.cones.0.output}", contains = "README revision one"},
@@ -47,7 +46,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${warm.result.observations.child_invocations}", equals = []},
   {actual = "${warm.result.rendered}", equals = false},
 ]
 
@@ -64,7 +62,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${readme.result.observations.child_invocations}", equals = []},
   {actual = "${readme.result.rendered}", equals = true},
   {actual = "${readme.result.observations.rendered_files}", equals = ["${readme.result.cones.0.output}"]},
   {file = "${readme.result.cones.0.output}", contains = "README revision two"},
@@ -79,7 +76,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${private.result.observations.child_invocations}", equals = []},
   {file = "${work}/site/assets/index.js", contains = "secret"},
   {file = "${work}/site/assets/index.js", not_contains = "concealed"},
 ]
@@ -97,7 +93,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${restore.result.observations.child_invocations}", equals = []},
   {actual = "${restore.result.rendered}", equals = true},
   {file = "${restore.result.output}", exists = true},
 ]

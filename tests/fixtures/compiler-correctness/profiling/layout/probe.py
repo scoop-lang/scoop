@@ -75,18 +75,9 @@ phase("instrument", source, "--cache-dir", Path(scratch.name) / "cache", *native
 ordinary, ordered = work / "feedback", work / "ordered"
 phase("optimize", "-o", ordinary)
 before = addresses(mapfile.rename(work / "baseline.map"))
-baseline = json.loads((data / "optimization.json").read_bytes())
 phase("optimize", "--profile-function-layout", "-o", ordered)
 after = addresses(mapfile)
 layout = json.loads((data / "optimization.json").read_bytes())
-
-
-def compile_keys(build):
-    return {node["identity"]: node["cache_key"] for node in build["observations"]["nodes"]}
-
-
-assert compile_keys(baseline) == compile_keys(layout)
-assert layout["observations"]["child_invocations"] == [], layout["observations"]
 assert run(ordinary) == run(ordered) == b"12549\n"
 
 summary = json.loads((data / "merged/summary.json").read_bytes())

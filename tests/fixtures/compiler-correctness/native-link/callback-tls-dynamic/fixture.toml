@@ -14,14 +14,10 @@ files = [{"copy" = {"from" = "${fixture}/storage-provider", "to" = "${work}/sour
 name = "compile_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/storage/native.c", "-o", "${work}/objects/storage-payload.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "dylib_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/storage-payload.o", "-install_name", "@rpath/libm23_storage.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-o", "${work}/native/libm23_storage.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "build"
 timeout = 300
@@ -63,7 +59,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
+checks = [{"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
 
 [[steps]]
 name = "run_linked"

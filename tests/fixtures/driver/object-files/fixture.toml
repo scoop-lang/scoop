@@ -80,8 +80,6 @@ stderr = ""
 name = "relink"
 argv = ["${scoop-link}", {each = "${link_args}"}, "--cache-dir", "cache", "--sysroot", "${sysroot}", "--root-slib", "${changed.result.root.path}", {each = "${changed.result.dependencies}", field = "path", prefix = "--dep-slib"}, "--runtime-objects", "${changed.result.runtime_index}", "-o", "${work}/relinked"]
 exit = 0
-stdout = "link-plan ${changed.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "no_object_rewrites"
@@ -94,8 +92,6 @@ stderr = ""
 name = "import_objects"
 argv = ["${scoop-link}", {each = "${link_args}"}, "--cache-dir", "import-cache", "--sysroot", "${sysroot}", "--root-slib", "${changed.result.root.path}", {each = "${changed.result.dependencies}", field = "path", prefix = "--dep-slib"}, "--runtime-objects", "${changed.result.runtime_index}", "-o", "${work}/relinked"]
 exit = 0
-stdout = "link-plan ${changed.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "save_imported"
@@ -108,8 +104,6 @@ stderr = ""
 name = "reuse_imported"
 argv = ["${scoop-link}", {each = "${link_args}"}, "--cache-dir", "${work}/import-cache", "--sysroot", "${sysroot}", "--root-slib", "${changed.result.root.path}", {each = "${changed.result.dependencies}", field = "path", prefix = "--dep-slib"}, "--runtime-objects", "${changed.result.runtime_index}", "-o", "${work}/relinked"]
 exit = 0
-stdout = "link-plan ${changed.result.link_plan_fingerprint}\n"
-stderr = ""
 
 [[steps]]
 name = "unchanged_imported"

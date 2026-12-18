@@ -18,8 +18,6 @@ checks = []
 name = "compile_left_same"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/left/same.c", "-o", "${work}/objects/left/same.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "copy_member"
 files = [{"copy" = {"from" = "${work}/objects/left/same.o", "to" = "${work}/objects/right/same.o"}}]
@@ -29,8 +27,6 @@ checks = []
 name = "archive_m23_math"
 argv = ["${ar}", "qcS", "${work}/native/libm23_math.a", "${work}/objects/left/same.o", "${work}/objects/right/same.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]

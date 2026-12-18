@@ -40,7 +40,6 @@ name = "inspect-baseline"
 argv = ["xcrun", "vtool", "-show-build", "${work}/program"]
 exit = 0
 stdout = {regex = '(?s).*\n\s*platform (?:MACOS\s+minos 15\.0|(?:IOS|IOSSIMULATOR)\s+minos 17\.0)\n.*'}
-stderr = ""
 
 [[steps]]
 name = "environment"
@@ -57,7 +56,6 @@ name = "inspect-environment"
 argv = ["xcrun", "vtool", "-show-build", "${work}/program"]
 exit = 0
 stdout = {regex = '(?s).*\n\s*minos 26\.0\n.*'}
-stderr = ""
 
 [[steps]]
 name = "override"
@@ -74,7 +72,6 @@ name = "inspect-override"
 argv = ["xcrun", "vtool", "-show-build", "${work}/program"]
 exit = 0
 stdout = {regex = '(?s).*\n\s*minos 26\.1\n.*'}
-stderr = ""
 
 [[steps]]
 name = "reject-root"

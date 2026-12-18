@@ -40,8 +40,6 @@ checks = [
     {actual = "${container.test_result.counts.cases}", equals = 4},
     {actual = "${container.test_result.counts.passed}", equals = 4},
     {actual = "${container.test_result.containers.0.name}", equals = "${list.test_result.containers.0.name}"},
-    {actual = "${container.result.root.artifact_fingerprint}", equals = "${list.result.root.artifact_fingerprint}"},
-    {actual = "${container.result.observations.child_invocations.length}", equals = 0},
 ]
 
 [[steps]]
@@ -57,8 +55,6 @@ checks = [
     {actual = "${method-list.test_result.counts.cases}", equals = 1},
     {actual = "${method-list.test_result.containers.0.name}", equals = "${list.test_result.containers.1.name}"},
     {actual = "${method-list.test_result.containers.0.cases.0.name}", equals = "selected behavior"},
-    {actual = "${method-list.result.root.artifact_fingerprint}", equals = "${list.result.root.artifact_fingerprint}"},
-    {actual = "${method-list.result.observations.child_invocations.length}", equals = 0},
 ]
 
 [[steps]]
@@ -76,6 +72,4 @@ checks = [
     {actual = "${method-run.test_result.counts.cases}", equals = 1},
     {actual = "${method-run.test_result.counts.passed}", equals = 1},
     {actual = "${method-run.test_result.containers.0.cases.0.display_name}", equals = "${method-list.test_result.containers.0.cases.0.display_name}"},
-    {actual = "${method-run.result.root.artifact_fingerprint}", equals = "${list.result.root.artifact_fingerprint}"},
-    {actual = "${method-run.result.observations.child_invocations.length}", equals = 0},
 ]

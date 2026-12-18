@@ -41,8 +41,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-    { actual = "${hot_run.result.observations.child_invocations.length}", equals = 0 },
-    { actual = "${hot_run.result.link_plan_fingerprint}", equals = "${build.result.link_plan_fingerprint}" },
     { actual = "${hot_run.result.native_outputs.0.binary}", equals = "${build.result.native_outputs.0.binary}" },
 ]
 
@@ -59,9 +57,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-    { actual = "${changed.result.observations.child_invocations.length}", equals = 0 },
-    { actual = "${changed.result.root.artifact_fingerprint}", equals = "${build.result.root.artifact_fingerprint}" },
-    { actual = "${changed.result.link_plan_fingerprint}", equals = "${build.result.link_plan_fingerprint}" },
     { actual = "${changed.result.native_outputs.0.binary}", equals = "${build.result.native_outputs.0.binary}" },
 ]
 

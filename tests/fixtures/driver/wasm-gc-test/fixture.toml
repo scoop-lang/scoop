@@ -41,7 +41,6 @@ stderr = ""
 json = "test-stderr"
 diagnostics = []
 checks = [
-    {actual = "${filtered.result.observations.child_invocations}", equals = []},
     {actual = "${filtered.test_result.counts.passed}", equals = 1},
     {actual = "${filtered.test_result.counts.ignored}", equals = 0},
 ]

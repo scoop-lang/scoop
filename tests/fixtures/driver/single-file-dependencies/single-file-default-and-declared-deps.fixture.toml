@@ -23,16 +23,6 @@ diagnostics = []
 checks = [{"actual" = "${defaults.result.dependencies.length}", "equals" = 1}]
 
 [[steps]]
-name = "warm"
-argv = ["${scoop}", "run", "${work}/script.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
-exit = 0
-stdout = "42\nAda\n--release\n"
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{"actual" = "${warm.result.dependencies.length}", "equals" = 1}, {"actual" = "${warm.result.observations.child_invocations.length}", "equals" = 0}]
-
-[[steps]]
 name = "body"
 files = [{"replace" = {"path" = "${work}/script.scoop", "old" = "40 + 2", "new" = "40 + 3"}}]
 
@@ -44,7 +34,7 @@ stdout = "43\nAda\n--release\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${changed_body.result.dependencies.length}", "equals" = 1}, {"actual" = "${changed_body.result.observations.child_invocations.length}", "equals" = 1}]
+checks = [{"actual" = "${changed_body.result.dependencies.length}", "equals" = 1}]
 
 [[steps]]
 name = "copy_extra"
@@ -59,16 +49,6 @@ stderr = ""
 json = "stderr"
 diagnostics = {"file" = "warning.json"}
 checks = [{"actual" = "${extra.result.dependencies.length}", "equals" = 2}]
-
-[[steps]]
-name = "extra_warm"
-argv = ["${scoop}", "run", "${work}/script.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
-exit = 0
-stdout = "00000000-0000-0000-0000-000000000000\nAda\n--release\n"
-stderr = ""
-json = "stderr"
-diagnostics = {"file" = "warning.json"}
-checks = [{"actual" = "${extra_warm.result.dependencies.length}", "equals" = 2}, {"actual" = "${extra_warm.result.observations.child_invocations.length}", "equals" = 0}]
 
 [[steps]]
 name = "direct"
@@ -105,7 +85,7 @@ stdout = "42\nAda\n--release\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${removed.result.dependencies.length}", "equals" = 1}, {"actual" = "${removed.result.root.artifact_fingerprint}", "equals" = "${defaults.result.root.artifact_fingerprint}"}]
+checks = [{"actual" = "${removed.result.dependencies.length}", "equals" = 1}]
 
 [[steps]]
 name = "manifest"

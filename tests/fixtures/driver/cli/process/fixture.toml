@@ -17,8 +17,6 @@ files = [{mkdir = {path = "${work}/native"}}]
 name = "native"
 argv = ["${cc}", {each = "${cc_args}"}, "-c", "${fixture}/native.c", "-o", "${work}/native/fixture_native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "arguments"

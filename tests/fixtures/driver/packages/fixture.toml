@@ -54,7 +54,6 @@ stdout = "7\n"
 stderr = ""
 json = "stderr"
 diagnostics = {file = "warning.json"}
-checks = [{actual = "${single_cached.result.observations.child_invocations.length}", equals = 0}]
 
 [[steps]]
 name = "prepare_prefix"

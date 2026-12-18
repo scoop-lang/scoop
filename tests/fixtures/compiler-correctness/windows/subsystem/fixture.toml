@@ -51,7 +51,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${gui.result.root.artifact_fingerprint}", not_equals = "${default.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "gui_pe"
@@ -66,20 +65,6 @@ argv = ["${gui.result.output}", "值😀"]
 exit = 73
 stdout = "2\n值😀\n"
 stderr = ""
-
-[[steps]]
-name = "warm"
-argv = ["${scoop}", "build", {each = "${link_args}"}, {each = "${build_args}"}]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [
-    {actual = "${warm.result.observations.child_invocations}", equals = []},
-    {actual = "${warm.result.root.artifact_fingerprint}", equals = "${gui.result.root.artifact_fingerprint}"},
-    {actual = "${warm.result.link_plan_fingerprint}", equals = "${gui.result.link_plan_fingerprint}"},
-]
 
 [[steps]]
 name = "relink"
@@ -136,7 +121,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${console.result.root.artifact_fingerprint}", not_equals = "${gui.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "console_pe"

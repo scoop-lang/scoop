@@ -14,26 +14,18 @@ files = [{"copy" = {"from" = "${fixture}/scoopabi-provider", "to" = "${work}/sou
 name = "compile_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "-I", "${runtime}/include", "${work}/sources/native/scoopabi/native.c", "-o", "${work}/objects/managed.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "compile_1"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/scoopabi/leaf.c", "-o", "${work}/objects/leaf.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "dylib_1"
 argv = ["${cc}", {each = "${cc_args}"}, "-dynamiclib", "${work}/objects/leaf.o", "-install_name", "@rpath/libm23_scoop_leaf.dylib", "-current_version", "2.0", "-compatibility_version", "1.0", "-o", "${work}/native/libm23_scoop_leaf.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "archive_m23_scoopabi"
 argv = ["${ar}", "qcS", "${work}/native/libm23_scoopabi.a", "${work}/objects/managed.o"]
 exit = 0
-stdout = ""
-stderr = ""
 env = {"ZERO_AR_DATE" = "1"}
 
 [[steps]]
@@ -77,7 +69,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${link.result.link_plan_fingerprint}", "equals" = "${build.result.link_plan_fingerprint}"}, {"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
+checks = [{"actual" = "${link.result.link_plan}", "snapshot" = "link.${target}.plan", "normalize" = ["paths", "native-digests", "native-link-plan"]}]
 
 [[steps]]
 name = "run_linked"

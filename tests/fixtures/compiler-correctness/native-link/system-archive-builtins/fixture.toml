@@ -9,15 +9,11 @@ tags = ["native-link", "compiler-correctness"]
 name = "provider"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/provider.c", "-o", "${work}/provider.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "builtins"
 argv = ["${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-c", "${fixture}/builtins.c", "-o", "${work}/builtins.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive"

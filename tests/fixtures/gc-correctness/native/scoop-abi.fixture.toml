@@ -21,15 +21,11 @@ files = [
 name = "compile_native"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O0", "-Wall", "-Wextra", "-Werror", "-fno-omit-frame-pointer", "-I", "${runtime}/include", "-c", "${fixture}/../../language/extern-scoop/native.c", "-o", "${work}/native/objects/scoop-abi.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_native"
 argv = ["${ar}", "rcs", "${work}/native/lib/libfixture_native.a", "${work}/native/objects/scoop-abi.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"

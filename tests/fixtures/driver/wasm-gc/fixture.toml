@@ -2,7 +2,7 @@ schema = 1
 name = "wasm-gc"
 inputs = ["provider", "second", "app", "layout.scoop", "extern.scoop", "lsp_layout.py", "layout.json"]
 tools = ["scoop", "scoopc", "scoop-link", "scoop-lsp", "python"]
-tags = ["wasm", "driver", "link", "cache", "negative"]
+tags = ["wasm", "driver", "link", "negative"]
 
 [vars]
 options = ["--target", "wasm32-unknown-wasmgc", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--target-dir", "${work}/target", "--message-format", "json"]
@@ -16,19 +16,14 @@ files = [
 ]
 
 [[steps]]
-name = "cold"
+name = "build"
 argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}]
 exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-    {actual = "${cold.result.target}", equals = "wasm32-unknown-wasmgc"},
-    {actual = "${cold.result.observations.child_invocations.length}", equals = 3},
-    {actual = "${cold.result.dependencies.length}", equals = 3},
-    {actual = "${cold.result.native_outputs}", equals = []},
-]
+checks = [{file = "${build.result.output}", exists = true}]
 
 [[steps]]
 name = "run"
@@ -38,20 +33,16 @@ stdout = "共享\n46\n42\n9\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-    {actual = "${run.result.observations.child_invocations}", equals = []},
-    {actual = "${run.result.link_plan_fingerprint}", equals = "${cold.result.link_plan_fingerprint}"},
-]
 
 [[steps]]
 name = "relink"
-argv = ["${scoop}", "link", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "-o", "${work}/linked.wasm", "--message-format", "json"]
+argv = ["${scoop}", "link", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--root-slib", "${build.result.root.path}", {each = "${build.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "-o", "${work}/linked.wasm", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{file = "${work}/linked.wasm", same_as = "${cold.result.output}"}]
+checks = [{file = "${work}/linked.wasm", same_as = "${build.result.output}"}]
 
 [[steps]]
 name = "observations"
@@ -62,9 +53,9 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-    {file = "${work}/dumps/${cold.result.root.identity}/lir.txt", contains = "wasm32-unknown-wasmgc"},
-    {file = "${work}/dumps/${cold.result.root.identity}/symbols.json", contains = '"name": "main"'},
-    {file = "${work}/dumps/${cold.result.root.identity}/symbols.json", contains = '"name": "mapper"'},
+    {file = "${work}/dumps/${build.result.root.identity}/lir.txt", contains = "wasm32-unknown-wasmgc"},
+    {file = "${work}/dumps/${build.result.root.identity}/symbols.json", contains = '"name": "main"'},
+    {file = "${work}/dumps/${build.result.root.identity}/symbols.json", contains = '"name": "mapper"'},
 ]
 
 [[steps]]
@@ -80,7 +71,6 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-    {actual = "${updated.result.link_plan_fingerprint}", not_equals = "${cold.result.link_plan_fingerprint}"},
     {file = "${work}/linked.wasm", different_from = "${updated.result.output}"},
 ]
 

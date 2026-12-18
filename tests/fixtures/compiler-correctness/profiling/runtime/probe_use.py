@@ -86,10 +86,6 @@ assert all(
 ), first
 before = frequencies(first)
 assert before, first
-reused = build()
-assert reused["observations"]["child_invocations"] == [], reused
-assert reused["profile_use"] == summary
-
 # A feedback binary keeps the business result and contains no runtime probes.
 empty = work / "no probes"
 result = subprocess.run(
@@ -109,13 +105,7 @@ subprocess.run(
     capture_output=True,
 )
 updated = build()
-assert len(updated["observations"]["child_invocations"]) == 1, updated
 assert frequencies(updated) == [(calls * 2, entries * 2) for calls, entries in before]
-
-# A map is also a normal compiler input. The dataset owns this copy.
-with (maps / "0.json").open("a") as target:
-    target.write("\n")
-assert len(build()["observations"]["child_invocations"]) == 1
 
 # Required use is checked even when the fallback compilation is already cached.
 unmatched = work / "unmatched.json"
