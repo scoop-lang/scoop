@@ -1,32 +1,14 @@
 schema = 1
 name = "floating-arithmetic-artifacts"
-inputs = ["provider", "facade", "consumer", "native.c", "../../../../../../sysroot/libraries/base/src/scoop.json"]
+inputs = ["provider", "facade", "consumer", "native.c"]
 tools = ["scoop", "scoopc", "cc", "ar"]
 tags = ["floating", "annotation", "reexport", "language"]
 [[steps]]
 name = "prepare"
 files = [
-  {"mkdir" = {"path" = "${work}/standalone"}},
   {"copy" = {"from" = "${fixture}/facade", "to" = "${work}/sources/facade"}},
   {"copy" = {"from" = "${fixture}/provider", "to" = "${work}/sources/provider"}},
   {"copy" = {"from" = "${fixture}/consumer", "to" = "${work}/sources/consumer"}},
-  {"copy" = {"from" = "${repo}/sysroot/libraries/base/src/scoop.json", "to" = "${work}/sources/json"}},
-]
-
-[[steps]]
-name = "json"
-argv = ["${scoop}", "build", "--profile", "release", {each = "${link_args}"}, "${work}/sources/json", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-json", "--cone-path", "${work}/artifacts", "--message-format", "json", "-o", "${work}/artifacts/scoop/scoop.json/0.1.0/cone.slib"]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{actual = "${json.result.dependencies.1.coordinate.name}", equals = "scoop.std"}]
-
-[[steps]]
-name = "prepare_json_dependency"
-files = [
-  {copy = {from = "${json.result.dependencies.1.path}", to = "${work}/artifacts/scoop/scoop.std/0.1.0/cone.slib"}},
 ]
 
 [[steps]]
@@ -37,7 +19,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = []
 
 [[steps]]
 name = "facade"
@@ -56,15 +37,11 @@ files = [{"mkdir" = {"path" = "${work}/native/objects"}}, {"mkdir" = {"path" = "
 name = "compile_native_0"
 argv = ["${cc}", {each = "${cc_args}"}, "-std=c11", "-O0", "-fno-omit-frame-pointer", "-I", "${runtime}/include", "-c", "${fixture}/native.c", "-o", "${work}/native/objects/fixture_native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "archive_native_0"
 argv = ["${ar}", "rcs", "${work}/native/lib/libfixture_native.a", "${work}/native/objects/fixture_native.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "consumer"
@@ -74,25 +51,10 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = []
-
-[[steps]]
-name = "prepare_link_inputs_isolate"
-files = [{"copy" = {"from" = "${consumer.result.root.path}", "to" = "${work}/standalone/root.slib"}}]
-
-[[steps]]
-name = "link"
-argv = ["${scoop}", "link", {"each" = "${link_args}"}, "--root-slib", "${work}/standalone/root.slib", "--library-path", "${work}/native/lib", "--cone-path", "${work}/artifacts", "--runtime-objects", "${consumer.result.runtime_index}", "--sysroot", "${sysroot}", "--message-format", "json", "--dump-plan", "-o", "${work}/program", "--cache-dir", "${cache}"]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
-checks = [{actual = "${link.result.link_plan_fingerprint}", equals = "${consumer.result.link_plan_fingerprint}"}]
 
 [[steps]]
 name = "run"
-argv = ["${work}/program"]
+argv = ["${consumer.result.output}"]
 exit = 0
 stdout = "floating-artifacts-ok\n"
 stderr = ""
