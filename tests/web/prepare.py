@@ -1,0 +1,130 @@
+"""Publish the browser example dependencies locally and build standalone Web applications."""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LIBS = ROOT / "sysroot/libraries"
+TARGET = "wasm32-unknown-wasmgc"
+BASE = ("math", "platform", "text.backend", "charset")
+UI = (
+    "graphics",
+    "graphics.text",
+    "graphics.svg",
+    "window",
+    "surface",
+    "ui",
+    "icons.lucide",
+    "ui.style",
+    "ui.style.material",
+    "ui.component",
+)
+APPS = {
+    "custom": LIBS / "ui/src/scoop.ui/examples/custom",
+    "state": LIBS / "ui/src/scoop.ui.component/examples/state",
+    "editor": LIBS / "ui/examples/wasm-editor",
+    "lifecycle": ROOT / "tests/web/lifecycle",
+}
+
+
+def publish(project):
+    subprocess.run(
+        ["scoop", "pm", "publish", project, "--registry", "local", "--offline"], check=True
+    )
+
+
+def publish_libraries(work):
+    # Use the ordinary release selection and staging code. Keep the checkout
+    # intact and select the local registry for all staged packages.
+    sys.path.insert(0, str(LIBS / "base/scripts/registry"))
+    from release import plan, stage
+
+    ignore = shutil.ignore_patterns("target", "Cone.lock", ".scoop")
+    std = work / "std"
+    shutil.copytree(LIBS / "base/src/scoop.std", std, ignore=ignore)
+    publish(std)
+    for repo, names in (("base", BASE), ("ui", UI)):
+        source = LIBS / repo
+        project = work / repo
+        shutil.copytree(source / "src", project / "src", ignore=ignore)
+        for file in ("LICENSE-MIT", "LICENSE-APACHE"):
+            shutil.copyfile(source / file, project / file)
+        (project / "vendor").symlink_to(source / "vendor", target_is_directory=True)
+        (project / "Cone.toml").write_text(
+            'schema = 1\n[workspace]\nmembers = []\n[registry]\ndefault = "local"\n'
+        )
+        for part in names:
+            name = "scoop." + part
+            manifest = tomllib.loads((source / "src" / name / "Cone.toml").read_text())
+            version = manifest["cone"]["version"]
+            data = plan(source, ROOT, f"scoop/{name}/v{version}")
+            data["targets"] = [TARGET]
+            data["facts"] = {TARGET: data["facts"][TARGET]}
+            stage(project, data, ROOT / "sysroot/lib")
+            publish(project)
+
+
+def build_apps(work, output):
+    fonts = LIBS / "ui/src/scoop.graphics.text/tests/data"
+    for name, source in APPS.items():
+        app = work / name
+        shutil.copytree(source, app, ignore=shutil.ignore_patterns("target", "Cone.lock"))
+        command = [
+            "scoop",
+            "build",
+            "--target",
+            TARGET,
+            "--release",
+            "--offline",
+            "--cache-dir",
+            work / "cache",
+            "--target-dir",
+            work / "target",
+            app,
+            "-o",
+            output / (name + ".web"),
+        ]
+        if name in ("state", "editor"):
+            for font in ("Roboto-Regular.ttf", "NotoSansCJK-VF-subset.otf.ttc"):
+                command.extend(["--web-resource", fonts / font])
+        subprocess.run(command, check=True)
+    shutil.copyfile(APPS["editor"] / "index.html", output / "index.html")
+    licenses = output / "licenses"
+    licenses.mkdir(exist_ok=True)
+    for name in ("Roboto-LICENSE.txt", "Noto-LICENSE.txt"):
+        shutil.copyfile(fonts / name, licenses / name)
+    for source in (LIBS / "ui/vendor/skia").glob("*LICENSE*"):
+        shutil.copyfile(source, licenses / source.name)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory).resolve()
+        home = work / "home"
+        os.environ.update(
+            HOME=str(home),
+            XDG_CONFIG_HOME=str(home / ".config"),
+            SCOOP_HOME=str(work / "scoop"),
+            SCOOP_SYSROOT=str(ROOT / "sysroot"),
+        )
+        for root in (home / ".config", home / "Library/Application Support"):
+            config = root / "scoop/config.toml"
+            config.parent.mkdir(parents=True, exist_ok=True)
+            config.write_text('[registry]\ndefault = "local"\n')
+        publish_libraries(work)
+        build_apps(work, output)
+
+
+if __name__ == "__main__":
+    main()

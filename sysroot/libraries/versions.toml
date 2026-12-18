@@ -3,8 +3,8 @@ bundled_cones = ["scoop.core", "scoop.test"]
 
 [base]
 repository = "https://github.com/scoop-lang/scoop-base-cones.git"
-revision = "d6fa80a4fed00a4f8e0c6b7805ebeeb90ab35f9d4ad422e8025c1cdf45cf80a4"
+revision = "22e70515606575487418fff1b79a4b88ecaee6b49faf3a7f16e4c99e8a196af9"
 
 [ui]
 repository = "https://github.com/scoop-lang/scoop-ui.git"
-revision = "4b5b4f04ad0f326f4836ba3522e9bd402741b50924ed69fb6dd5551d44fcd242"
+revision = "37f6e4e2caa5e88402ed6a6bbee263a0a6a0e2b0e086a6e517aeaaf7e5cdebf0"
