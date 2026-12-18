@@ -161,6 +161,7 @@ def host_inputs(args, release, python):
         ROOT / "Cargo.toml",
         ROOT / "Cargo.lock",
         ROOT / "compiler",
+        ROOT / "runtime/wasm",
         ROOT / "scripts/runtime_builder",
         ROOT / "tooling/scoop-pgo",
         ROOT / "tooling/scoop-bundle",
