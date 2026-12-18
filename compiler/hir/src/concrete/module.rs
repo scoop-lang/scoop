@@ -3,6 +3,7 @@ use crate::ImportedCoreProtocolCallable;
 
 #[derive(Debug, Clone)]
 pub struct Module {
+    pub platform: scoop_identity::SourcePlatform,
     /// Producer Cone preserved from Export HIR. Generated definitions must
     /// use this identity rather than a request-local source or arena id.
     pub cone: scoop_identity::ConeIdentity,

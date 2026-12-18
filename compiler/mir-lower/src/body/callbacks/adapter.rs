@@ -8,16 +8,19 @@ pub(super) fn build(
     core: mir::ConeIdentity,
     managed_signature: mir::FunctionTypeId,
     signature: &mir::FunctionType,
-    throwable: mir::Type,
+    failure: mir::ForeignCallbackFailureResult,
+    abi: mir::ForeignCallbackStorageAbi,
     index: usize,
     span: mir::SourceSpan,
 ) -> mir::Function {
+    let throwable = mir::Type::Class(failure.throwable());
     let mut locals = Arena::new();
     let storage = storage::Storage::new(
         core,
         managed_signature,
         signature,
-        throwable.clone(),
+        failure,
+        abi,
         &mut locals,
     );
     let exception = locals.alloc(mir::Local {
@@ -36,32 +39,31 @@ pub(super) fn build(
     let state = exception_states.alloc(mir::ExceptionState);
     let switch =
         crate::task_context::TaskSwitch::new(core, &mut locals, &mut blocks, &mut exception_states);
+    let mut failure = vec![
+        statement(mir::StatementKind::Eh(mir::EhStatement::LandingPad {
+            cleanup: false,
+            state,
+        })),
+        statement(mir::StatementKind::Eh(mir::EhStatement::BeginCatch {
+            state,
+        })),
+        statement(mir::StatementKind::ValDecl {
+            local: exception,
+            init: mir::Expr::new(throwable.clone(), mir::ExprKind::CaughtException { state }),
+        }),
+        statement(mir::StatementKind::Eh(mir::EhStatement::EndCatch)),
+        switch.leave(),
+    ];
     let catch = blocks.alloc(mir::BasicBlock {
         profile: None,
         terminator_origin: Default::default(),
         name: "callback.failure".to_string(),
-        statements: vec![
-            statement(mir::StatementKind::Eh(mir::EhStatement::LandingPad {
-                cleanup: false,
-                state,
-            })),
-            statement(mir::StatementKind::Eh(mir::EhStatement::BeginCatch {
-                state,
-            })),
-            statement(mir::StatementKind::ValDecl {
-                local: exception,
-                init: mir::Expr::new(throwable.clone(), mir::ExprKind::CaughtException { state }),
-            }),
-            statement(mir::StatementKind::Eh(mir::EhStatement::EndCatch)),
-            switch.leave(),
-            // The C output slot is unrooted. Keep the exception in a managed
-            // local until cleanup is complete, then return without a safepoint.
-            statement(mir::StatementKind::Expr(store(
-                storage.exception.clone(),
-                mir::Expr::local(exception, throwable),
-            ))),
-        ],
-        terminator: status(mir::ForeignCallbackStatus::Threw),
+        terminator: storage.outcome.finish(
+            Some(mir::Expr::local(exception, throwable)),
+            &mut failure,
+            span,
+        ),
+        statements: failure,
         unwind: Some(switch.catch_unwind),
     });
 
@@ -71,7 +73,7 @@ pub(super) fn build(
             function_type: managed_signature,
             receiver: Box::new(storage.closure.clone()),
         },
-        args: storage.call_arguments(signature),
+        args: storage.arguments,
     };
     let mut success = Vec::new();
     if signature.return_type == mir::Type::Unit {
@@ -101,8 +103,8 @@ pub(super) fn build(
         profile: None,
         terminator_origin: Default::default(),
         name: "callback.invoke".to_string(),
+        terminator: storage.outcome.finish(None, &mut success, span),
         statements: success,
-        terminator: status(mir::ForeignCallbackStatus::Returned),
         unwind: Some(catch),
     });
     let (fork, task) = crate::task_context::fork(core, storage.snapshot, &mut locals);
@@ -120,7 +122,7 @@ pub(super) fn build(
         gc_effect: mir::GcEffect::Managed,
         name: format!("foreign callback adapter {index}"),
         params: storage.params,
-        return_ty: mir::Type::MachineScalar(mir::MachineScalarKind::ForeignCallbackStatus),
+        return_ty: storage.outcome.ty(),
         body: mir::Body {
             profile_entry: None,
             exception_states,
@@ -142,10 +144,4 @@ fn store(pointer: mir::Expr, value: mir::Expr) -> mir::Expr {
             value: Box::new(value),
         },
     )
-}
-
-fn status(status: mir::ForeignCallbackStatus) -> mir::Terminator {
-    mir::Terminator::Return {
-        value: mir::Expr::machine_scalar(mir::MachineScalarValue::ForeignCallbackStatus(status)),
-    }
 }
