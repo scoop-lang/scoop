@@ -13,7 +13,7 @@ fn elf_stackmaps_read_actual_roots_and_callables() {
             moving_gc::qualification::stackmap_qualification_module(),
             target,
         );
-        module.output = scoop_lir::LirOutput::Library;
+        module.target.output = scoop_lir::LirOutput::Library;
         let fixture = SlibObjects::new(module, directory.path());
         let objects = &fixture.objects;
         let verify = |objects: &[(SlibMemberId, Vec<u8>)]| {

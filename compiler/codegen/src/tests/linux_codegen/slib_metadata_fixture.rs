@@ -6,7 +6,7 @@ use scoop_lir::{CallableBodyIdentity, LayoutIdentity, MaterializationRoot, Stati
 
 pub(super) fn module(target: TargetProfileId) -> Module {
     let mut module = for_target(values_module(), target);
-    let string = module.globals.iter().next().unwrap().0;
+    let string = module.target.globals.iter().next().unwrap().0;
     add_storage(
         &mut module,
         "encodedInteger",
@@ -48,7 +48,7 @@ pub(super) fn module(target: TargetProfileId) -> Module {
 
 pub(super) fn encoded_only(target: TargetProfileId, initial: u64) -> Module {
     let mut module = for_target(values_module(), target);
-    module.globals = Arena::default();
+    module.target.globals = Arena::default();
     module.functions.clear();
     add_storage(
         &mut module,
@@ -64,11 +64,11 @@ pub(super) fn encoded_only(target: TargetProfileId, initial: u64) -> Module {
 
 pub(super) fn zeroed_odr_only(target: TargetProfileId) -> Module {
     let mut module = for_target(values_module(), target);
-    module.globals = Arena::default();
+    module.target.globals = Arena::default();
     module.functions.clear();
-    module.globals.alloc(storage(
-        module.meta.target_profile,
-        &module.structs,
+    module.target.globals.alloc(storage(
+        module.target.meta.target_profile,
+        &module.target.structs,
         "zeroedOdr",
         odr_static_storage_identity("zeroedOdr"),
         LirType::I64,
@@ -80,6 +80,7 @@ pub(super) fn zeroed_odr_only(target: TargetProfileId) -> Module {
 
 fn module_empty_struct(module: &mut Module) -> scoop_lir::StructDefId {
     module
+        .target
         .structs
         .alloc_scoop(
             test_physical_exact("EmptyStatic", scoop_identity::SourceNominalKind::Struct),
@@ -98,9 +99,9 @@ fn add_storage(
     scan: RefScan,
     initial_state: LirStaticInitialState,
 ) -> scoop_lir::GlobalId {
-    module.globals.alloc(storage(
-        module.meta.target_profile,
-        &module.structs,
+    module.target.globals.alloc(storage(
+        module.target.meta.target_profile,
+        &module.target.structs,
         name,
         static_storage_identity(name),
         ty,
@@ -156,9 +157,9 @@ fn add_initialization(module: &mut Module, name: &str) {
         .unwrap();
     let identity = CborIdentityRecord::from_key(InitializationUnitKey::Object(owner)).unwrap();
     let id = identity.id();
-    let value = module.globals.alloc(storage(
-        module.meta.target_profile,
-        &module.structs,
+    let value = module.target.globals.alloc(storage(
+        module.target.meta.target_profile,
+        &module.target.structs,
         name,
         StaticStorageIdentity::singleton_published_root(owner, MaterializationRoot::cone_owned())
             .unwrap(),
@@ -166,9 +167,9 @@ fn add_initialization(module: &mut Module, name: &str) {
         RefScan::References(vec![0]),
         LirStaticInitialState::ZeroedForRuntimeUnit,
     ));
-    let failure = module.globals.alloc(storage(
-        module.meta.target_profile,
-        &module.structs,
+    let failure = module.target.globals.alloc(storage(
+        module.target.meta.target_profile,
+        &module.target.structs,
         &format!("{name}Failure"),
         StaticStorageIdentity::initialization_failure_root(id, MaterializationRoot::cone_owned())
             .unwrap(),
@@ -192,6 +193,7 @@ fn add_initialization(module: &mut Module, name: &str) {
         ));
     }
     module
+        .target
         .initialization_units
         .alloc(scoop_lir::InitializationUnit {
             identity,

@@ -12,7 +12,8 @@ fn elf_exception_personality_pointer_belongs_to_its_callable() {
             let mut module = for_target(exceptions_module(), target);
             if odr {
                 for (index, function) in module.functions.iter_mut().enumerate() {
-                    function.callable_body = odr_callable_body(&format!("elf_eh_{index}"));
+                    function.execution.callable_body =
+                        odr_callable_body(&format!("elf_eh_{index}"));
                     refresh_test_safepoints(function);
                 }
             }

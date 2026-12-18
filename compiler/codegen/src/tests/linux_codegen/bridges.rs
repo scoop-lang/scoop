@@ -43,9 +43,12 @@ fn linux_generated_c_functions_tls_and_callback_link_and_run() {
     let directory = tempfile::tempdir().unwrap();
     for target in native_linux_targets().map(|target| target.id()) {
         let (module, harness) = fixture(target);
-        let invocation =
-            scoop_toolchain::resolve_linux_c_toolchain(module.meta.target_profile, None, None)
-                .unwrap();
+        let invocation = scoop_toolchain::resolve_linux_c_toolchain(
+            module.target.meta.target_profile,
+            None,
+            None,
+        )
+        .unwrap();
         let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
         let emitted = emit_c_bridge_object_set(
             &input,
@@ -65,7 +68,7 @@ fn linux_generated_c_functions_tls_and_callback_link_and_run() {
         let partition =
             scoop_lir::ProducerUnitPartitionV1::from_foundation(input.foundation()).unwrap();
         let members = scoop_slib::PlannedLinkObjectMemberSetV1::new(
-            input.module().meta.target_profile,
+            input.module().target.meta.target_profile,
             &partition,
             vec![
                 scoop_slib::CanonicalScoopLirObjectUnitSetV1::new(
@@ -89,7 +92,7 @@ fn linux_generated_c_functions_tls_and_callback_link_and_run() {
         )
         .unwrap();
         let symbols = scoop_slib::PlannedStrongObjectSymbolSetV1::new(
-            input.module().meta.target_profile,
+            input.module().target.meta.target_profile,
             &surface,
             &members,
         )
@@ -217,23 +220,26 @@ fn fixture(target: TargetProfileId) -> (Module, String) {
         scoop_identity::CResultAdaptation::Direct,
     ));
     install_test_c_signature_record(&mut module, outbound_signature);
-    module.extern_functions.alloc_c(scoop_lir::CExternFunction {
-        call_mode: scoop_identity::CAbiCallMode::NativeSafe,
-        identity: scoop_lir::ExternFunctionIdentity {
-            source_name: "transform".into(),
-            native_symbol: "native_transform".into(),
-            library: String::new(),
-            calling_convention: scoop_lir::CallingConvention::Cdecl,
-        },
-        call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
-            entry: Box::new(outbound.clone()),
-            result: scoop_identity::CResultAdaptation::Direct,
-        },
-        signature: scoop_lir::CFunctionType {
-            params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_64)],
-            return_type: c_value(scoop_lir::CType::Integer(IntegerKind::SIGNED_64)),
-        },
-    });
+    module
+        .target
+        .extern_functions
+        .alloc_c(scoop_lir::CExternFunction {
+            call_mode: scoop_identity::CAbiCallMode::NativeSafe,
+            identity: scoop_lir::ExternFunctionIdentity {
+                source_name: "transform".into(),
+                native_symbol: "native_transform".into(),
+                library: String::new(),
+                calling_convention: scoop_lir::CallingConvention::Cdecl,
+            },
+            call_plan: scoop_lir::CAbiCallPlan::StorageBridge {
+                entry: Box::new(outbound.clone()),
+                result: scoop_identity::CResultAdaptation::Direct,
+            },
+            signature: scoop_lir::CFunctionType {
+                params: vec![scoop_lir::CType::Integer(IntegerKind::SIGNED_64)],
+                return_type: c_value(scoop_lir::CType::Integer(IntegerKind::SIGNED_64)),
+            },
+        });
     let tls = native_record(
         &module,
         "native_tls",
@@ -244,24 +250,28 @@ fn fixture(target: TargetProfileId) -> (Module, String) {
     let write = bridge(GeneratedBridgeUnitKey::GlobalWrite(tls.fingerprint()));
     let address = bridge(GeneratedBridgeUnitKey::GlobalAddress(tls.fingerprint()));
     let get = module
+        .target
         .native_global_bridges
         .gets
         .alloc(scoop_lir::NativeGlobalGetBridge {
             identity: read.clone(),
         });
     let set = module
+        .target
         .native_global_bridges
         .sets
         .alloc(scoop_lir::NativeGlobalSetBridge {
             identity: write.clone(),
         });
-    let addr = module
-        .native_global_bridges
-        .addresses
-        .alloc(scoop_lir::NativeGlobalAddressBridge {
-            identity: address.clone(),
-        });
-    module.native_globals.alloc(scoop_lir::NativeGlobal {
+    let addr =
+        module
+            .target
+            .native_global_bridges
+            .addresses
+            .alloc(scoop_lir::NativeGlobalAddressBridge {
+                identity: address.clone(),
+            });
+    module.target.native_globals.alloc(scoop_lir::NativeGlobal {
         source_name: "tls".into(),
         native_symbol: "native_tls".into(),
         library: String::new(),
@@ -273,7 +283,7 @@ fn fixture(target: TargetProfileId) -> (Module, String) {
             address: addr,
         },
     });
-    module.meta.native_externals =
+    module.target.meta.native_externals =
         scoop_lir::NativeExternalMetadata::checked(vec![function, tls], Vec::new()).unwrap();
     let callback_signature = signature(&[integer, pointer], integer);
     let trampoline = scoop_lir::ManagedCallbackTrampolineIdentity::new(
@@ -289,6 +299,7 @@ fn fixture(target: TargetProfileId) -> (Module, String) {
         .functions
         .push(c_layout::foreign_callback_adapter("elfCallbackAdapter"));
     module
+        .target
         .foreign_callback_bridges
         .alloc(scoop_lir::ForeignCallbackBridge {
             application: callback_application(0),
@@ -301,7 +312,9 @@ fn fixture(target: TargetProfileId) -> (Module, String) {
             ],
             return_type: c_value(scoop_lir::CType::Integer(IntegerKind::SIGNED_64)),
             context_index: 1,
-            mode: module.foreign_callback_families[family].modes.reusable(),
+            mode: module.target.foreign_callback_families[family]
+                .modes
+                .reusable(),
         });
     let harness = format!(
         r#"
@@ -386,7 +399,7 @@ fn native_record(
     NativeExternalContractRecord::new(
         PersistentSourceNativeExternalContractId::from_key(&key).unwrap(),
         NativeExternalSymbolKey::for_target(
-            module.meta.target_profile.wire_id(),
+            module.target.meta.target_profile.wire_id(),
             scoop_identity::NativeSymbolNormalization::ElfIdentity,
             &SourceNativeSymbol::new(name).unwrap(),
         )
