@@ -179,7 +179,10 @@ AST/HIR/MIR/LIR 的 typed IR 测试同样可承担结构职责；不要求每个
 字符串中的 `$$` 表示一个字面 `$`，只展开一遍：`$${name}` 匹配诊断中的 `${name}`，
 `$$${name}` 表示字面 `$` 后接 name 的值。预检忽略已转义的引用；引用所得的值不再展开。
 
-每个进程必须声明 `exit` 或 `signal`（如 `"SIGABRT"`）之一，以及完整 stdout/stderr。
+每个进程必须声明 `exit` 或 `signal`（如 `"SIGABRT"`）之一。
+用外部工具准备输入时可只写 `exit = 0`，用文件检查和后续运行验证产物。只检查相关输出流时可单独写 `stdout` 或 `stderr`。省略的流依然捕获，可用 `checks` 的 `contains` 匹配特定错误信息。不要依赖第三方工具在成功时保持静默。
+声明 `json` 或 `signal` 时须同时给出 `stdout` 和 `stderr` 的完整期望。
+端到端用例验证交付产物、运行结果和用户可见的错误。编译器调用次数、缓存键、内部指纹和构建过程只在专门验证缓存或 CLI 协议的测试中断言。
 stdin 默认空；cwd 默认 `${work}`；env 继承调用者并应用显式键；timeout 默认 300 秒，以容纳 Linux 上完整的 core 冷构建。
 每个变体开始时去掉调用者环境中的 `SCOOP_GC_STRESS_MOVE` 和 `SCOOP_GC_STRESS_MINOR`，
 再应用变体和步骤的显式设置；其他环境变量继续继承。GC 正确性专测显式编入支持并

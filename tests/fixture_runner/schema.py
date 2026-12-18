@@ -253,7 +253,8 @@ def validate_step(step):
     if action == "argv":
         if ("exit" in step) == ("signal" in step):
             raise ConfigurationError("process must declare exactly one of exit or signal")
-        fields(step, allowed, {"stdout", "stderr", "argv"}, "process")
+        if "json" in step or "signal" in step:
+            fields(step, allowed, {"stdout", "stderr"}, "process")
         if not isinstance(step["argv"], list) or not step["argv"]:
             raise ConfigurationError("argv must be a nonempty array")
         for argument in step["argv"]:

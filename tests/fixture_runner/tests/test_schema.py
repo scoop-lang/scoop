@@ -33,8 +33,9 @@ class CriteriaTests(unittest.TestCase):
             with self.assertRaises(ConfigurationError):
                 validate(data)
         data = copy.deepcopy(self.data)
+        data["steps"][0].update(json="stderr", diagnostics=[])
         del data["steps"][0]["stderr"]
-        with self.assertRaises(ConfigurationError):
+        with self.assertRaisesRegex(ConfigurationError, "missing fields.*stderr"):
             validate(data)
 
     def test_target_execution_requirement_is_boolean(self):
