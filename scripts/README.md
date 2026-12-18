@@ -196,7 +196,7 @@ python3 scripts/build_skia.py --target wasm32-unknown-wasmgc \
   --build-dir /tmp/scoop-web-skia --prefix "$PWD/sysroot/lib/wasm32-unknown-wasmgc"
 ```
 
-发布带 Wasm 目标的库时，用 [base 的共享工作流](https://github.com/scoop-lang/scoop-base-cones/blob/main/.github/workflows/publish-cone.yml)选择同一版 Scoop 命令、目标清单和构建脚本。仓库变量 `SCOOP_VERSION` 或调用参数 `scoop-version` 指定版本号，不含 `v` 前缀。原生归档作业的稀疏检出需要 `scripts`、`compiler/target-data` 和 `sysroot/libraries` 下的版本清单。先准备含此支持的工具链发行，再发布相应库。本地验证不要求向远端发版。
+发布带 Wasm 目标的库时，用 [base 的共享工作流](https://github.com/scoop-lang/scoop-base-cones/blob/main/.github/workflows/publish-cone.yml)选择同一版 Scoop 命令、目标清单和构建脚本。CI 从官网发行索引读取版本号，经 `scoop-version` 传给共享工作流。原生归档作业的稀疏检出需要 `scripts`、`compiler/target-data` 和 `sysroot/libraries` 下的版本清单。先准备含此支持的工具链发行，再发布相应库。本地验证不要求向远端发版。
 
 ### 浏览器集成测试
 

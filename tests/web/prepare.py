@@ -64,8 +64,9 @@ def publish_libraries(work):
             manifest = tomllib.loads((source / "src" / name / "Cone.toml").read_text())
             version = manifest["cone"]["version"]
             data = plan(source, ROOT, f"scoop/{name}/v{version}")
-            data["targets"] = [TARGET]
-            data["facts"] = {TARGET: data["facts"][TARGET]}
+            if data["targets"] is not None:
+                data["targets"] = [TARGET]
+                data["facts"] = {TARGET: data["facts"][TARGET]}
             stage(project, data, ROOT / "sysroot/lib")
             publish(project)
 
