@@ -186,7 +186,27 @@ fn unknown_subject_and_storage_tags_are_rejected() {
     bytes[subject_tag] = 3;
     assert!(decode_canonical::<DecodedCallableSignatureRecord>(&bytes).is_err());
     assert!(decode_canonical::<ForeignCallbackStorageAbi>(&[1]).is_err());
-    assert!(decode_canonical::<ForeignCallbackStorageAbi>(&[3]).is_err());
+    assert!(decode_canonical::<ForeignCallbackStorageAbi>(&[4]).is_err());
+}
+
+#[test]
+fn callback_storage_tags_keep_native_and_wasm_adapters_distinct() {
+    for (abi, tag) in [
+        (
+            ForeignCallbackStorageAbi::ClosureContextResultRootsThrowableToStatus,
+            2,
+        ),
+        (
+            ForeignCallbackStorageAbi::ClosureContextResultValuesToFailure,
+            3,
+        ),
+    ] {
+        assert_eq!(encode(&abi).unwrap(), [tag]);
+        assert_eq!(
+            decode_canonical::<ForeignCallbackStorageAbi>(&[tag]).unwrap(),
+            abi
+        );
+    }
 }
 
 #[test]
