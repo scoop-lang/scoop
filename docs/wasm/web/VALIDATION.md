@@ -24,3 +24,9 @@
 - [跨 Cone 专测](../../../tests/wasm/pointers/fixture.toml) 先构建纯 Scoop 程序，随后用相同的提供者 SLIB 构建混合程序。后者只编译 C++ 库和应用。多字段记录的静态入口、C 返回的入口及记录字段的函数指针均能往返。只接收 C 槽的程序同样通过。
 - Node 和 Chrome 各开两个混合实例。每次构造计数保持 1，未选对象对缺失函数的引用未参与链接。C 槽、Scoop 槽与再次使用的 C 槽依次返回 −38、42、−38。C++ 在边界内捕获异常并返回 −7。原生 FFI 等回归共 17 组通过。
 - 基础库分支 `d8bf508` 以 0.1.4 在本地 registry 暂存 platform、text.backend 与 charset。Wasm 定向测试覆盖单调读数、线程归属、完整大小写映射及组合字素标量边界。原生端在本地源码工作区运行，分别通过 140、7 和 36 项测试。
+
+## B4　Skia 离屏图形
+
+- 基础库 `a8309f4`、UI 库 `4b5b4f0`。由 graphics 单独携带 28 MiB 的 Wasm Skia 静态归档，graphics.text 和 graphics.svg 共用它。Wasm 图形、文字、SVG 测试分别通过 32、26、14 项，含原生布局命中和带函数指针的选区 visitor。Apple Silicon 相应测试分别通过 104、68、16 项。
+- [离屏程序](https://github.com/scoop-lang/scoop-ui/tree/codex/wasmgc-web/examples/wasm-graphics)从本地 registry 离线消费 std、math、platform 和三个图形包。Node、Chrome HTTP 子目录各开两个实例。两帧中 `Scoop 是` 的末尾字节偏移为 9，选区有一个矩形，红色圆心的绿通道为 0，色块从黑变白。在额外的本地测试中，两帧间创建并关闭 4096 × 4096 的 RasterSurface，原布局及第二帧仍可正常读取。
+- 此程序 GC 模块约 152 KiB，C++ 模块 5.3 MiB，两个 JS 文件合计约 72 KiB，原始字体约 43 KiB。仅将 Roboto 替换为 Variable 后，文字区统计由 80640 变为 48918，JS、两个 Wasm 及资源列表逐字节相同，无编译和链接子进程。[混合构建](../../../tests/wasm/interop/fixture.toml)覆盖两种重链命令与资源增删改。链接器单测覆盖重名、复制失败保留旧输出和恢复发布。
