@@ -1,5 +1,7 @@
 # Skia SVG 图形库规范
 
+wasm32 GC 通过同一 Skia 目标归档使用 SVG DOM，接受调用者传入的文档字节，在 CPU 画布按相同视口规则绘制。资源由应用显式关闭。外部资源不隐式访问浏览器网络或文件系统。
+
 本库按 [GUI 扩展设计](../desktop-ui/GUI-EXTENSIONS.md) 的 G1 实施，以普通 `scoop.graphics.svg` Cone 依赖 graphics、platform 和 std；不增加语言、runtime 或编译流水线机制。后端为仓库固定版本 Skia 的 SVG DOM。
 
 ## 1. 支持范围
