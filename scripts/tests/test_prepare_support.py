@@ -108,6 +108,17 @@ class SupportTests(unittest.TestCase):
                 for name, data in files.items():
                     self.assertEqual((prefix / name).read_bytes(), data)
 
+    def test_host_tracks_embedded_wasm_scripts(self):
+        args = package_toolchain.argument_parser().parse_args(
+            ["--llvm-prefix", str(self.root), "--debugger-prefix", str(self.root)]
+        )
+        args.host, args.version, args.revision = MAC, "1", "test"
+        inputs = build_host.host_inputs(args, {}, None)
+        scripts = build_host.ROOT / "runtime/wasm"
+        files = {Path(name).name for name, *_ in inputs["files"] if Path(name).parent == scripts}
+        for script in ("host.mjs", "node.mjs", "test.mjs"):
+            self.assertIn(script, files)
+
     def test_incompatible_debugger_python_is_reported_before_cargo(self):
         args = package_toolchain.argument_parser().parse_args(
             ["--llvm-prefix", str(self.root), "--debugger-prefix", str(self.root)]
