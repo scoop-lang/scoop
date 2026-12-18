@@ -462,10 +462,7 @@ fn storage_shape(
                 return Err(StaticStorageShapeFailureV1::UnknownEnum);
             }
             match &enums[*id].repr {
-                EnumRepr::Niche { .. } => {
-                    let layout = target.metadata_pointer_layout();
-                    (layout.size_bytes(), layout.alignment_bytes())
-                }
+                EnumRepr::Niche { kind, .. } => kind.layout(target),
                 EnumRepr::Tagged { size, align, .. } => (*size, *align),
                 EnumRepr::Integral { kind, .. } => scalar(kind.width().backend_scalar_kind()),
             }

@@ -130,3 +130,49 @@ fn static_enum_constants_keep_nested_relocations_and_float_bits() {
     assert_eq!(unit.initial_state().initial_template(), &[0]);
     assert!(unit.initial_state().immortal_relocations().is_empty());
 }
+
+#[test]
+fn optional_interface_reserves_both_fields_before_the_next_static_root() {
+    let mut enums = crate::EnumDefs::default();
+    let option = enums.alloc(crate::EnumDef {
+        exact_type: crate::tests::test_physical_exact("Option<Label>", SourceNominalKind::Enum),
+        name: "Option<Label>".into(),
+        repr: EnumRepr::Niche {
+            kind: crate::NullNicheKind::Interface,
+            payload_variant: 1,
+        },
+        scan: RefScan::References(vec![0]),
+    });
+    let mut globals = Arena::new();
+    let text = globals.alloc(string_global(0, "ok"));
+    globals.alloc(storage_global(
+        "tuple",
+        LirType::Aggregate(vec![LirType::Enum(option), crate::MANAGED_PTR]),
+        RefScan::References(vec![0, 16]),
+        LirStaticInitialState::EncodedStaticValue {
+            payload: LirConstantImage::Aggregate(vec![
+                LirConstantImage::Enum {
+                    variant: enums.variant_ref(option, 0).unwrap(),
+                    fields: vec![],
+                },
+                LirConstantImage::GlobalPointer {
+                    global: text,
+                    kind: PointerKind::Managed,
+                },
+            ]),
+        },
+    ));
+    let plans = StrongStaticStorageSemanticPlanSetV1::from_parts(
+        ConeIdentity::SINGLE_FILE,
+        crate::target_fixtures::DARWIN_AARCH64,
+        &globals,
+        &crate::StructDefs::default(),
+        &enums,
+    )
+    .unwrap();
+    let plan = &plans.storages()[0];
+    assert_eq!(plan.byte_size(), 24);
+    let relocations = plan.initial_state().immortal_relocations();
+    assert_eq!(relocations.len(), 1);
+    assert_eq!(relocations[0].pointer_offset(), 16);
+}
