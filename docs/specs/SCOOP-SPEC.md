@@ -3105,7 +3105,7 @@ Apple 目标（macOS 和 iOS）选中的 `.m` 使用同一目标的 Apple Clang�
 
 #### 12.2.2 Scoop 源码选择与平台条件
 
-`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C 翻译单元、头文件、编译选项和 SDK 的数学库 `m`。不接受原生应用入口、平台框架、动态库或 Swift 包。
+`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C 翻译单元、头文件、编译选项、目标静态归档和 SDK 的数学库 `m`。不接受原生应用入口、平台框架、动态库或 Swift 包。
 
 平台条件的允许 os/arch/env 值来自 driver 提供给 manifest 解析器的实际支持目标目录，不由公共身份类型或 LLVM 枚举推导；条件始终按构建 target 选择，与宿主平台无关。HarmonyOS ARM64 的正式目标为 `aarch64-unknown-linux-ohos`，条件为 `os = "hmos"`、`arch = "aarch64"`、`env = "ohos"`；不匹配 Linux GNU 或 musl 条件。对应 native 宏为 `SCOOP_TARGET_OS_HMOS`、`SCOOP_TARGET_ARCH_AARCH64` 和 `SCOOP_TARGET_ENV_OHOS`。该目标支持 native C / C++，以 OHOS libc 和 libc++ 为原生环境，复用第 13 章的 C ABI 及 12.4.4 的 native-app 入口。
 
@@ -3623,7 +3623,9 @@ struct、enum 和 tuple 按值复制。对两个已经复制的值分别取址�
 
 ### 13.8 FFI ABI
 
-Wasm GC 的外部 C 函数允许 `Int`、`Float`、`Double` 参数和返回值，物理类型分别为 i32、f32、f64。`Unit` 仅用于空结果。沿用本节的符号、调用模式及同名声明规则，托管引用不跨越 C 边界。
+Wasm GC 外部函数按 WebAssembly Basic C ABI 传参和返回。布尔值归一为 0 或 1，窄整数按实际符号扩展到 i32，整型枚举采用底层类型。`Int`、`UInt`、数据指针和可空数据指针为 i32，空指针为 0。`Long`、`ULong` 为 i64，`Float`、`Double` 为 f32、f64。`Unit` 仅用于空结果。C 的 long 和 size_t 为 32 位。托管引用不能跨越 C 边界。外部函数的函数指针参数和返回值留待共用函数表可用时开放。
+
+可按值传递符合本节规则的 `@CLayout` 记录，包括嵌套记录。恰好包裹一个标量且布局与该标量相同的记录直接传递该标量。其他非空记录的每个实参使用独立、对齐的副本，间接结果由调用方提供独立的首个地址参数。字节位置和尾部填充遵守目标的可取址布局。调用的临时存储在返回或异常退出时失效。指针的借用遵守 §13.11，即使地址在本次实例的共用内存内，也不能延长借用期。
 
 C 调用先按声明作合法的 C 值投影，再按完整签名分类。影响传法的前序参数包含隐藏结果指针。普通 Scoop 聚合复用目标分类算法时仍按自身布局存储，FFI 可用类型遵循本节规则。
 

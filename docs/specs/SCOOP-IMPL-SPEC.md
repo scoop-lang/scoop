@@ -697,7 +697,7 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 
 core 的源声明、HIR 实例化和 `.slib` 使用同一目标投影。指针与静态函数指针、布局查询、数据借用及单线程协程是共同协议。原生目标另有一组完整的 pin、handle 和外部回调协议，要求提供主动 GC 控制和阻塞任务接口。Wasm GC 省去整组原生协议、声明与调用面。导入方只解析该目标发布的实体。普通库不能凭缺少某一声明来选择目标。
 
-Wasm 目标的内置库以 `@Extern(abi = "scoop")` 绑定[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)的封闭入口。`scoop_host_` 加导入名对应同名的模块导入，线性区间参数使用 `Ptr<UInt8>` 与 `UInt`，流、下标、退出码及参数数量使用 `Int`。`scoop_wasm_allocation_overflow` 与数组后备分配溢出共用不可恢复的 trap，不产生宿主导入。签名在声明处确定。普通 C 声明沿用共享的 C 类型投影、调用模式和冲突检查，另按语言规范 §13.8 的 Wasm C ABI 规划，直接传递标量。
+Wasm 目标的内置库以 `@Extern(abi = "scoop")` 绑定[运行时规范 §1.1](SCOOP-RUNTIME-SPEC.md)的封闭入口。`scoop_host_` 加导入名对应同名的模块导入，线性区间参数使用 `Ptr<UInt8>` 与 `UInt`，流、下标、退出码及参数数量使用 `Int`。`scoop_wasm_allocation_overflow` 与数组后备分配溢出共用不可恢复的 trap，不产生宿主导入。签名在声明处确定。普通 C 声明沿用共享的 C 类型投影、调用模式和冲突检查，另按语言规范 §13.8 的 Wasm C ABI 规划，复用值的线性布局和帧中的可取址临时存储。标量直接传递，记录区分单标量、按值副本和间接结果。实参按源码顺序只求值一次，结果与入参不能共用临时区。
 
 Wasm 的托管全局存储按值分量放在实例 global 中。可取址的 `@Global` 在实例线性内存中有唯一的对齐位置，初始字节由定义 Cone 生成，读、写、取址及跨 Cone 引用共享这一位置。零大小存储保留独立非零地址。外部全局与线程局部存储不属于该目标。
 
@@ -1161,7 +1161,7 @@ MIR `identity-foundation/6` 与 LIR foundation 保存实际实现的实体目录
 
 ### 2.7 `scoop` 与 single-Cone `scoopc`
 
-Wasm 按目标 ID 选择 C 源、include、flags 与库，复用对象工作单元、依赖文件及更新记录。将显式工具选择和构建路径传给产物生产者。默认在需要编译或链接时从 PATH 使用 emcc，不把 Scoop triple 传给 Clang。根检查只做前端检查，缺失或过期的源码依赖仍生产完整产物。
+Wasm 按目标 ID 选择 C 源、include、flags 与库，复用对象工作单元、依赖文件及更新记录。将显式工具选择和构建路径传给产物生产者。通过普通静态库需求与文件绑定消费目标归档，沿用目标资源、伴随目录、库名冲突及输入更新规则。默认在需要编译或链接时从 PATH 使用 emcc，不把 Scoop triple 传给 Clang。根检查只做前端检查，缺失或过期的源码依赖仍生产完整产物。
 
 **IR template 导出。** 源码构建接受 `--export-ir off|default|full`，默认 `default`，同一构建图中实际生产的源码 Cone 使用选定模式；预编译依赖保持其已有正文。该配置与 build profile、优化模式和 debug info 独立，进入编译请求、正常构建更新输入和产物生产配置，不改变 Cone/实体身份、源码可见性或目标 ABI。`off` 不额外导出普通优化正文，但保留泛型单态化、默认实参及其所需局部 callable/初始化模板；因此不承诺禁止所有跨 Cone 展开。`default` 沿用当前完整可移植普通正文及 helper 依赖闭包，不按尺寸预先裁剪。`full` 导出本 Cone 所有具有 Scoop 正文的函数、方法、构造器和访问器，以及其所需 private/internal 支持声明、局部函数、闭包、Context、协程和异常结构；无正文的 extern/抽象声明不制造模板。导出及完整导入不以当前内联器的处理能力筛掉 full 正文，实际使用处仍由 MIR 的合法性、递归及 cost 规则决定是否展开。未使用模板不强制具体化，不复制 provider 的普通 Strong 定义，也不增加运行时 roots 或使未使用机器成员保活。cross-cone-interface/97 的 field 15 保存实际 IrTemplateExport（off=1、default=2、full=3）。初始化模板的 owner 使用 SourceNominalId 区分 Concrete 与 GenericTemplate；full 的非泛型构造器与泛型构造器共用完整初始化结构，普通 Strong 仍归 provider。compiler protocol 38 的 build request field 14 传递相同导出模式。完整设计与实施状态见 [Profiling / PGO 设计](../profiling/DESIGN.md)及[实施记录](../profiling/PROGRESS.md)。
 
@@ -1561,7 +1561,7 @@ SwiftPM scratch 按 package／实际编译配置保持以复用其内部增量�
 
 ### 2.8 程序链接与最终结果复用
 
-Wasm 链接先合并闭包内全部声明合同，在 Strong／ODR 选择及可达遍历中取得实际 C 根。仅在有根时按归档语义提供嵌入对象，使用 Emscripten 一次链接无 main 的 ES 模块，核对所需导出与物理类型。纯程序默认输出 `<name>.wasm`，混合程序默认输出 `<name>.web/`，内含 `app.wasm`、`native.wasm`、`native.mjs` 与装载入口 `app.mjs`。显式输出路径保持原值。报告和更新记录区分文件、目录、入口和必需成员。链接键包含代码指纹、工具选择、实际库输入和装载模板。在输出锁内发布成功结果，禁止覆盖无关目录或以不同类型替换已有路径。
+Wasm 链接先合并闭包内全部声明合同，在 Strong／ODR 选择及可达遍历中取得实际 C 根。仅在有根时按归档语义提供嵌入对象，使用 Emscripten 一次链接无 main 的 ES 模块，核对所需导出与物理类型。按运行时规范 §1.1，混合应用导入 C 内存和固定区基址，使用同一分配器。成员以重定位表示栈顶读写及局部地址，链接时统一分配函数和全局量索引。栈界和初始化状态在相对坐标中计算，公开地址只加一次基址。混合程序的固定字节用被动数据段在用户初始化之前写入，固定区覆盖实际数据尾端且满足全部对齐要求。纯程序默认输出 `<name>.wasm`，混合程序默认输出 `<name>.web/`，内含 `app.wasm`、`native.wasm`、`native.mjs` 与装载入口 `app.mjs`。显式输出路径保持原值。报告和更新记录区分文件、目录、入口和必需成员。链接键包含代码指纹、工具选择、实际库输入和装载模板。在输出锁内发布成功结果，禁止覆盖无关目录或以不同类型替换已有路径。
 
 最终链接从程序入口、原生符号引用及 eager 启动登记沿引用判活。归属具体初始化单元的 cell、结果与失败存储、initializer、ensure 及其登记随单元按需保留。任何存活实体对这些成员的引用，以及存活单元的已声明依赖，都保留所需单元与对应 GC 根。无法归属到初始化单元的普通静态存储仍按原规则保留。
 
