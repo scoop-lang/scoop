@@ -7,7 +7,7 @@ def check(peer, root):
     project = root / "structure-refactors"
     manifest(project, "structure-refactors")
     with (project / "Cone.toml").open("a") as handle:
-        handle.write('"scoop:scoop.std" = "=0.1.0"\n')
+        handle.write('"scoop:scoop.std" = "0.1.0"\n')
     source = "src/original.scoop"
     destination = "src/destination.scoop"
     support = "src/support.scoop"

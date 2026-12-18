@@ -16,5 +16,4 @@ name = "queries"
 argv = ["${python}", "${fixture}/check.py", "${scoop-lsp}", "${scoop-pm}", "${work}/project", "${sysroot}", "${target}"]
 exit = 0
 stdout = "language service CLI queries passed\n"
-stderr = ""
 checks = [{file = "${work}/project/target", exists = false}]

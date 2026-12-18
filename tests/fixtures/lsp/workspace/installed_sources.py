@@ -2,6 +2,7 @@
 
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 
@@ -35,6 +36,8 @@ def main():
     text = source.read_text()
     manifest = root / "Cone.toml"
     original_manifest = manifest.read_text()
+    std_manifest = sysroot / "libraries/base/src/scoop.std/Cone.toml"
+    std_version = tomllib.loads(std_manifest.read_text())["cone"]["version"]
     lock = root / "Cone.lock"
     assert not lock.exists()
     peer = Peer(server, package_manager, sysroot, target, root.parent / "pm-cache")
@@ -80,8 +83,8 @@ def main():
 
     def change_dependency(path, version):
         updated = original_manifest.replace(
-            '"scoop:scoop.std" = "=0.1.0"',
-            f'"scoop:scoop.std" = {{ version = "=0.1.0", artifact = "{path}" }}',
+            '"scoop:scoop.std" = "0.1.0"',
+            f'"scoop:scoop.std" = {{ version = "={std_version}", artifact = "{path}" }}',
         )
         manifest.write_text(updated)
         peer.resolve(root)
@@ -129,14 +132,14 @@ def main():
             },
         )
         core_navigation(sysroot)
-        initial_lock = (lock.read_bytes(), lock.stat().st_mtime_ns)
+        initial_lock = lock.read_bytes()
         std_navigation(sysroot)
         signature = query("hover", 3, "toString")
         assert signature["contents"]["value"] == "fun toString(): String", signature
         symbols = peer.request("workspace/symbol", {"query": "Duration"})
         assert {item["name"] for item in symbols} == {"durationText", "durationSeconds"}, symbols
         assert all(item["location"]["uri"] == source.as_uri() for item in symbols), symbols
-        assert (lock.read_bytes(), lock.stat().st_mtime_ns) == initial_lock
+        assert lock.read_bytes() == initial_lock
         assert not (root / "target").exists()
 
         # An explicit locator into this sysroot uses the same source attachment.

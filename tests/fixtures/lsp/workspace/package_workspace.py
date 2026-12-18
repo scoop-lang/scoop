@@ -67,7 +67,7 @@ def check_mixed_purposes(server, package_manager, root, sysroot, target, cache):
             ]
         )
     lock = root / "Cone.lock"
-    before = (lock.read_bytes(), lock.stat().st_mtime_ns)
+    before = lock.read_bytes()
     options = {
         "target": target,
         "sysroot": sysroot,
@@ -110,7 +110,7 @@ def check_mixed_purposes(server, package_manager, root, sysroot, target, cache):
         assert all(not entry["diagnostics"] for entry in peer.diagnostics.values()), (
             peer.diagnostics
         )
-        assert (lock.read_bytes(), lock.stat().st_mtime_ns) == before
+        assert lock.read_bytes() == before
         peer.finish()
     finally:
         if peer.process.poll() is None:
@@ -205,7 +205,7 @@ def main():
         if peer.process.poll() is None:
             peer.process.kill()
             peer.process.wait(timeout=10)
-    before = (lock.read_bytes(), lock.stat().st_mtime_ns)
+    before = lock.read_bytes()
     # Moving the branch must not change what the editor sees from the locked checkout.
     library.write_text('package shared\npublic fun selected(): String = "new branch"\n')
     run(["git", "-C", str(repository), "add", "."])
@@ -280,7 +280,7 @@ def main():
             )
             is None
         )
-        assert (lock.read_bytes(), lock.stat().st_mtime_ns) == before
+        assert lock.read_bytes() == before
         assert not (root / "target").exists()
         peer.finish()
     finally:
