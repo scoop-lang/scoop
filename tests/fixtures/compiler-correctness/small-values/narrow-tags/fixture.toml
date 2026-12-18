@@ -17,8 +17,6 @@ files = [
 name = "boundary-sources"
 argv = ["${python}", "${fixture}/provider_source.py", "${work}/sources/provider"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "provider"

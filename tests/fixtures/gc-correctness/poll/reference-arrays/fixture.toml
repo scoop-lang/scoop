@@ -44,8 +44,6 @@ diagnostics = []
 name = "inspect"
 argv = ["${python}", "${fixture}/../../../compiler-correctness/optimization/lowering/reference-arrays/inspect.py", "${work}/dump/${build.result.root.identity}/mir.txt", "release", "gc"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "moving"

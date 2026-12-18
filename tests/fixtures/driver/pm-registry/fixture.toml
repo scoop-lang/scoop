@@ -21,4 +21,3 @@ name = "consume"
 argv = ["${python}", "${fixture}/consume.py", "${scoop}", "${scoopc}", "${scoop-pm}", "${work}", "${sysroot}", "${cache}", "${target}", {each = "${compile_args}"}]
 exit = 0
 stdout = "static registry consumption passed\n"
-stderr = ""

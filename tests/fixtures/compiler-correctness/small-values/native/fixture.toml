@@ -34,8 +34,6 @@ diagnostics = []
 name = "native-abi"
 argv = ["${python}", "${fixture}/../inspect_abi.py", "native", "${work}/dump/${build.result.root.identity}", "${work}/native.abi.txt"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = [
   {file = "${work}/native.abi.txt", snapshot = "native.${target_facts.arch}.abi.txt"},
 ]

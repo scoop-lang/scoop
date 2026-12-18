@@ -36,4 +36,3 @@ name = "inspect"
 argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${build.result.root.identity}/symbols.json", "${build.result.output}", "${relink.result.output}"]
 exit = 0
 stdout = "unreachable callables removed; dispatch and roots preserved\n"
-stderr = ""

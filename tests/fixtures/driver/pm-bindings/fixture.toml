@@ -24,8 +24,6 @@ files = [
 name = "registry"
 argv = ["${python}", "${fixture}/registry.py", "${scoop-pm}", "${work}", "${sysroot}", "${target}"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"
@@ -84,7 +82,6 @@ name = "inspect_docs"
 argv = ["${python}", "${fixture}/check_docs.py", "${work}/docs"]
 exit = 0
 stdout = "Root bindings and local links verified.\n"
-stderr = ""
 
 [[steps]]
 name = "root_readme"
@@ -140,7 +137,6 @@ name = "inspect_artifact_docs"
 argv = ["${python}", "${fixture}/check_docs.py", "${work}/docs", "mixed"]
 exit = 0
 stdout = "Root bindings and local links verified.\n"
-stderr = ""
 
 [[steps]]
 name = "run_one"

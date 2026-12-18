@@ -62,6 +62,4 @@ stderr = ""
 name = "unwind"
 argv = ["${python}", "${fixture}/check_unwind.py", "${debug.result.output}", "${release.result.output}"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = [{file = "${work}/libnative_three.a", same_as = "${work}/archive-before.a"}]

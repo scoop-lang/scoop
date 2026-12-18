@@ -36,7 +36,6 @@ name = "inspect_cold"
 argv = ["${python}", "${fixture}/check.py", "${work}/site"]
 exit = 0
 stdout = "Versions, diamond reexports and local links verified.\n"
-stderr = ""
 
 [[steps]]
 name = "revise"
@@ -91,7 +90,6 @@ name = "inspect_final"
 argv = ["${python}", "${fixture}/check.py", "${work}/site"]
 exit = 0
 stdout = "Versions, diamond reexports and local links verified.\n"
-stderr = ""
 
 [[steps]]
 name = "save"
@@ -166,4 +164,3 @@ name = "inspect_resources"
 argv = ["${python}", "${fixture}/check.py", "${work}/site", "resources"]
 exit = 0
 stdout = "Versions, diamond reexports and local links verified.\n"
-stderr = ""

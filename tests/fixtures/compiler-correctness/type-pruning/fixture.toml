@@ -45,4 +45,3 @@ name = "inspect"
 argv = ["${python}", "${fixture}/inspect.py", "${work}/dump", "${build.result.output}", "${relink.result.output}"]
 exit = 0
 stdout = "unreachable types removed; live generic, boxed and interface types preserved\n"
-stderr = ""

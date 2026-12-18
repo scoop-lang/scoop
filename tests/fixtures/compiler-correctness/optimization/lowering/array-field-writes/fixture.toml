@@ -19,8 +19,6 @@ diagnostics = []
 name = "inspect"
 argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${build.result.root.identity}/mir.txt"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "moving"
@@ -35,5 +33,3 @@ name = "minor"
 argv = ["${python}", "${fixture}/minor.py", "${build.result.output}"]
 env = {SCOOP_GC_STRESS_MINOR = "1", SCOOP_GC_STATS = "1"}
 exit = 0
-stdout = ""
-stderr = ""

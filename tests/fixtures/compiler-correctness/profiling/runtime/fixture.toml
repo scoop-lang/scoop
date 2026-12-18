@@ -52,7 +52,6 @@ argv = ["${python}", "${fixture}/probe.py", "${scoopc}", "${llvm-profdata}", "${
 timeout = 180
 exit = 0
 stdout = "profiling runtime passed\n"
-stderr = ""
 
 [[steps]]
 name = "feedback"
@@ -60,7 +59,6 @@ argv = ["${python}", "${fixture}/probe_use.py", "${scoop}", "${llvm-profdata}", 
 timeout = 300
 exit = 0
 stdout = "profiling feedback passed\n"
-stderr = ""
 
 [[steps]]
 name = "pgo"
@@ -68,4 +66,3 @@ argv = ["${python}", "${fixture}/probe_pgo.py", "${scoop}", "${scoop-pgo}", "${l
 timeout = 600
 exit = 0
 stdout = "profiling command passed\n"
-stderr = ""

@@ -81,4 +81,3 @@ name = "inspect"
 argv = ["${python}", "${fixture}/inspect.py", "${work}", "${profile}", "${zero.result.output}", "${work}/one-baseline.exe", "${many.result.output}", "${instrument.result.output}", "${expanded.result.output}"]
 exit = 0
 stdout = "unused resources and registrations removed; live object graphs survive GC\n"
-stderr = ""

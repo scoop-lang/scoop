@@ -29,4 +29,3 @@ argv = ["${python}", "${fixture}/probe.py", "${instrumented.result.output}", "${
 timeout = 180
 exit = 0
 stdout = "profiling GC timeline passed\n"
-stderr = ""

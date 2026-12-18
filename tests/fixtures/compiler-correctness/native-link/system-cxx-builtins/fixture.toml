@@ -15,8 +15,6 @@ exit = 0
 name = "archive"
 argv = ["/usr/bin/ar", "rcs", "${work}/libscoop_test_builtins.a", "${work}/builtins.o"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "build"

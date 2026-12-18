@@ -18,5 +18,3 @@ exit = 0
 name = "verify"
 argv = ["${python}", "${fixture}/verify.py", "${scoop}", "${scoopc}", "${scoop-link}", "${sysroot}", "${fixture}", "${work}", "${cache}", {each = "${link_args}"}]
 exit = 0
-stdout = ""
-stderr = ""

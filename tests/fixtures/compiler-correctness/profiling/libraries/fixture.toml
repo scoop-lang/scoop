@@ -8,5 +8,3 @@ tags = ["profiling", "link", "compiler-correctness"]
 name = "rebuild"
 argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-profdata}", "${fixture}", "${work}", "${sysroot}", {each = "${link_args}"}]
 exit = 0
-stdout = ""
-stderr = ""

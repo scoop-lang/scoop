@@ -27,7 +27,6 @@ name = "default_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${default.result.output}", "console"]
 exit = 0
 stdout = "console\n"
-stderr = ""
 
 [[steps]]
 name = "default_run"
@@ -57,7 +56,6 @@ name = "gui_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${gui.result.output}", "gui"]
 exit = 0
 stdout = "gui\n"
-stderr = ""
 
 [[steps]]
 name = "gui_run"
@@ -80,7 +78,6 @@ name = "relinked_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${relink.result.output}", "gui"]
 exit = 0
 stdout = "gui\n"
-stderr = ""
 
 [[steps]]
 name = "relinked_run"
@@ -107,7 +104,6 @@ name = "test_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${gui_tests.result.output}", "console"]
 exit = 0
 stdout = "console\n"
-stderr = ""
 
 [[steps]]
 name = "select_console"
@@ -127,7 +123,6 @@ name = "console_pe"
 argv = ["${python}", "${fixture}/inspect.py", "${console.result.output}", "console"]
 exit = 0
 stdout = "console\n"
-stderr = ""
 
 [[steps]]
 name = "console_run"

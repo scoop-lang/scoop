@@ -28,14 +28,12 @@ name = "resource"
 argv = ["${python}", "${fixture}/inspect.py", "${cold.result.output}", "73", "${payload}"]
 exit = 0
 stdout = "resource-ok\n"
-stderr = ""
 
 [[steps]]
 name = "gui"
 argv = ["${python}", "${fixture}/../subsystem/inspect.py", "${cold.result.output}", "gui"]
 exit = 0
 stdout = "gui\n"
-stderr = ""
 
 [[steps]]
 name = "run"
@@ -62,7 +60,6 @@ name = "updated_resource"
 argv = ["${python}", "${fixture}/inspect.py", "${asset_changed.result.output}", "73", "${payload}"]
 exit = 0
 stdout = "resource-ok\n"
-stderr = ""
 
 [[steps]]
 name = "edit_header"
@@ -82,14 +79,12 @@ name = "new_id"
 argv = ["${python}", "${fixture}/inspect.py", "${header_changed.result.output}", "74", "${payload}"]
 exit = 0
 stdout = "resource-ok\n"
-stderr = ""
 
 [[steps]]
 name = "old_id"
 argv = ["${python}", "${fixture}/inspect.py", "${header_changed.result.output}", "73", "-"]
 exit = 0
 stdout = "resource-absent\n"
-stderr = ""
 
 [[steps]]
 name = "relink"
@@ -105,14 +100,12 @@ name = "relinked_resource"
 argv = ["${python}", "${fixture}/inspect.py", "${relink.result.output}", "74", "${payload}"]
 exit = 0
 stdout = "resource-ok\n"
-stderr = ""
 
 [[steps]]
 name = "relinked_gui"
 argv = ["${python}", "${fixture}/../subsystem/inspect.py", "${relink.result.output}", "gui"]
 exit = 0
 stdout = "gui\n"
-stderr = ""
 
 [[steps]]
 name = "relinked_run"
@@ -136,14 +129,12 @@ name = "test_resource"
 argv = ["${python}", "${fixture}/inspect.py", "${tests.result.output}", "74", "-"]
 exit = 0
 stdout = "resource-absent\n"
-stderr = ""
 
 [[steps]]
 name = "test_console"
 argv = ["${python}", "${fixture}/../subsystem/inspect.py", "${tests.result.output}", "console"]
 exit = 0
 stdout = "console\n"
-stderr = ""
 
 [[steps]]
 name = "omit_rc"
@@ -163,4 +154,3 @@ name = "no_resource"
 argv = ["${python}", "${fixture}/inspect.py", "${without_rc.result.output}", "74", "-"]
 exit = 0
 stdout = "resource-absent\n"
-stderr = ""

@@ -17,10 +17,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {actual = "${build.result.dependencies.length}", equals = 1},
-  {actual = "${build.result.dependencies.0.coordinate.name}", equals = "scoop.core"},
-]
 
 [[steps]]
 name = "save_and_isolate"

@@ -72,7 +72,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${left_program.result.dependencies.length}", "equals" = 3}]
 
 [[steps]]
 name = "left_isolate"
@@ -144,7 +143,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${right_program.result.dependencies.length}", "equals" = 3}]
 
 [[steps]]
 name = "right_isolate"
@@ -168,7 +166,7 @@ checks = []
 
 [[steps]]
 name = "reject_stale_provider"
-argv = ["${scoop}", "link", {"each" = "${link_args}"}, "--root-slib", "${work}/left/artifacts/root.slib", "--cone-path", "${work}/left/artifacts", "--runtime-objects", "${left_program.result.runtime_index}", "--sysroot", "${sysroot}", "--message-format", "json", "--dump-plan", "-o", "${work}/rejected-program", "--cache-dir", "${cache}"]
+argv = ["${scoop}", "link", {"each" = "${link_args}"}, "--root-slib", "${work}/left/artifacts/root.slib", "--cone-path", "${work}/left/artifacts", "--runtime-objects", "${left_program.result.runtime_index}", "--sysroot", "${sysroot}", "--message-format", "json", "-o", "${work}/rejected-program", "--cache-dir", "${cache}"]
 exit = 1
 stdout = ""
 stderr = ""

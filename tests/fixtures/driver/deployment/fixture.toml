@@ -28,7 +28,6 @@ name = "check_default"
 argv = ["${python}", "${fixture}/check.py", "${deployment}", "${default.result.root.path}", "${default.result.output}", "${default.result.runtime_index}", "${zstd}", "${ar}"]
 exit = 0
 stdout = "deployment matches\n"
-stderr = ""
 
 [[steps]]
 name = "changed"
@@ -45,4 +44,3 @@ name = "check_changed"
 argv = ["${python}", "${fixture}/check.py", "27.0.2", "${changed.result.root.path}", "${changed.result.output}", "${changed.result.runtime_index}", "${zstd}", "${ar}"]
 exit = 0
 stdout = "deployment matches\n"
-stderr = ""

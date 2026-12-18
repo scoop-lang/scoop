@@ -37,8 +37,6 @@ diagnostics = []
 name = "dispatch"
 argv = ["${python}", "${fixture}/../inspect_dispatch.py", "${work}/dump/${consumer.result.root.identity}/mir.txt", "artifacts", "${profile}"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "link"

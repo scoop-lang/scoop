@@ -24,8 +24,6 @@ checks = [{actual = "${build.result.kind}", equals = "native-app"}]
 name = "compile-host"
 argv = ["${python}", "${fixture}/compile_host.py", "${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "${sysroot}/include", "-I", "${fixture}/../../../language/callback", "${fixture}/host.c", "-o", "${work}/host.exe"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "success"
@@ -76,8 +74,6 @@ stderr = ""
 name = "published-companions"
 argv = ["${python}", "${fixture}/check_outputs.py", "${build.result.output}", "${artifact-link.result.output}", "${target}", "${profile}", "${fixture}/header_host.cpp", "${work}", "${sysroot}/include", "${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "reject-run"

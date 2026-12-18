@@ -14,4 +14,3 @@ name = "query"
 argv = ["${python}", "${fixture}/check.py", "${scoop}", "${scoopc}", "${scoop-api}", "${work}", "${cache}", "${sysroot}", "${target}"]
 exit = 0
 stdout = "Published API queries passed.\n"
-stderr = ""

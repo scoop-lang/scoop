@@ -93,7 +93,6 @@ name = "no_orphan"
 argv = ["/bin/ps", "-p", "${ready.bytes}", "-o", "pid="]
 exit = 1
 stdout = ""
-stderr = ""
 
 [[steps]]
 name = "held"

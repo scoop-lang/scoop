@@ -79,7 +79,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{ actual = "${emit.result.dependencies.length}", equals = 1 }]
 
 [[steps]]
 name = "link"

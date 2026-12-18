@@ -39,7 +39,6 @@ name = "check-query"
 argv = ["${python}", "${fixture}/check_query.py", "${work}/dump/${consumer.result.root.identity}/lir.txt"]
 exit = 0
 stdout = "context queries use allocation-free NoGC lookups\n"
-stderr = ""
 
 [[steps]]
 name = "runner"

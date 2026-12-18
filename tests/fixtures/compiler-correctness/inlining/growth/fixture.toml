@@ -23,8 +23,6 @@ checks = []
 name = "inspect"
 argv = ["${python}", "${fixture}/inspect.py", "${profile}", "${work}/dump/${build.result.root.identity}"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "run"

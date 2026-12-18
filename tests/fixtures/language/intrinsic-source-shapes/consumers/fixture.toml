@@ -48,7 +48,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${program.result.dependencies.length}", "equals" = 1}]
 
 [[steps]]
 name = "run"

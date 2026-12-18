@@ -9,5 +9,3 @@ name = "scenarios"
 argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-profdata}", "${fixture}/program", "${work}", "${cache}", "${sysroot}", {each = "${link_args}"}]
 timeout = 420
 exit = 0
-stdout = ""
-stderr = ""

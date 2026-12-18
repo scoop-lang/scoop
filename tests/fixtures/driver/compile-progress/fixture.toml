@@ -14,4 +14,3 @@ name = "progress"
 argv = ["${python}", "${fixture}/verify.py", "${scoop}", "${scoopc}", "${work}", "${sysroot}", {each = "${compile_args}"}]
 exit = 0
 stdout = "per-cone progress passed\n"
-stderr = ""

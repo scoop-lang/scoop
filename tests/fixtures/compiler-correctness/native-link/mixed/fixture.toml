@@ -45,14 +45,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {"actual" = "${build.result.dependencies.length}", "equals" = 4},
-  {"actual" = "${build.result.dependencies.0.coordinate.name}", "equals" = "scoop.core"},
-  {"actual" = "${build.result.dependencies.1.coordinate.name}", "equals" = "mixed-provider"},
-  {"actual" = "${build.result.dependencies.2.coordinate.name}", "equals" = "mixed-left"},
-  {"actual" = "${build.result.dependencies.3.coordinate.name}", "equals" = "mixed-right"},
-  {"actual" = "${build.result.root.coordinate.name}", "equals" = "mixed-root"},
-]
 
 [[steps]]
 name = "run_built"

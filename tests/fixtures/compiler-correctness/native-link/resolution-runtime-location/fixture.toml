@@ -84,8 +84,6 @@ stderr = ""
 name = "change_install_name"
 argv = ["/usr/bin/install_name_tool", "-id", "${work}/moved/native/libm23_math.dylib", "${work}/moved/native/libm23_math.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "renamed"

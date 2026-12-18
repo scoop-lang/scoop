@@ -31,5 +31,3 @@ stderr = ""
 name = "provider-objects"
 argv = ["${python}", "${fixture}/inspect.py", "${work}/dump"]
 exit = 0
-stdout = ""
-stderr = ""

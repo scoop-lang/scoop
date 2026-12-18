@@ -39,8 +39,6 @@ stderr = ""
 name = "save_program_objects"
 argv = ["${python}", "${fixture}/state.py", "save", "${work}/cache", "${work}/state.json"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "edit_root"
@@ -59,8 +57,6 @@ diagnostics = []
 name = "retained_old_objects"
 argv = ["${python}", "${fixture}/state.py", "subset", "${work}/cache", "${work}/state.json"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "run_changed"
@@ -73,8 +69,6 @@ stderr = ""
 name = "save_current_objects"
 argv = ["${python}", "${fixture}/state.py", "save", "${work}/cache", "${work}/state.json"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "relink"
@@ -85,8 +79,6 @@ exit = 0
 name = "no_object_rewrites"
 argv = ["${python}", "${fixture}/state.py", "same", "${work}/cache", "${work}/state.json"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "import_objects"
@@ -97,8 +89,6 @@ exit = 0
 name = "save_imported"
 argv = ["${python}", "${fixture}/state.py", "save", "${work}/import-cache", "${work}/imported.json"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "reuse_imported"
@@ -109,8 +99,6 @@ exit = 0
 name = "unchanged_imported"
 argv = ["${python}", "${fixture}/state.py", "same", "${work}/import-cache", "${work}/imported.json"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "run_relinked"

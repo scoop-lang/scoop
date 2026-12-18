@@ -19,8 +19,6 @@ diagnostics = []
 name = "dispatch"
 argv = ["${python}", "${fixture}/../inspect_dispatch.py", "${work}/dump/${build.result.root.identity}/mir.txt", "locals", "${profile}"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "run"

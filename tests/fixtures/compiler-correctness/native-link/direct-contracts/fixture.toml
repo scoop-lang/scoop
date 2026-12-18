@@ -176,8 +176,6 @@ checks = []
 name = "input_target"
 argv = ["${python}", "${fixture}/compile_other_arch.py", "${target}", "${cc}", {each = "${cc_args}"}, "-Wall", "-Wextra", "-Werror", "-fno-common", "-c", "${work}/sources/native/m23_math.c", "-o", "${work}/objects/m23_math.o"]
 exit = 0
-stdout = ""
-stderr = ""
 [[steps]]
 name = "install_input_target"
 files = [{"copy" = {"from" = "${work}/objects/m23_math.o", "to" = "${work}/native/m23_math.o"}}]

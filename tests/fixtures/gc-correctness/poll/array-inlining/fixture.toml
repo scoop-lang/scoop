@@ -36,8 +36,6 @@ diagnostics = []
 name = "inspect"
 argv = ["${python}", "${fixture}/../../../compiler-correctness/optimization/lowering/array-inlining/inspect.py", "${work}/dump/${build.result.root.identity}", "release"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "moving"

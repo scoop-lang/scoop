@@ -78,4 +78,3 @@ name = "diagnostics"
 argv = ["${python}", "${fixture}/probe.py", "${ordinary.result.output}", "${ordinary_again.result.output}", "${stats.result.output}", "${combined.result.output}", "${link_stats.result.output}", "${work}/programs/low_link_stats/program"]
 exit = 0
 stdout = "startup metrics passed\n"
-stderr = ""

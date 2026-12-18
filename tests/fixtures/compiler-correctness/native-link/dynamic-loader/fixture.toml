@@ -45,8 +45,6 @@ exit = 0
 name = "change_leaf_id"
 argv = ["/usr/bin/install_name_tool", "-id", "@rpath/libm23_leaf.dylib", "${work}/native/libm23_leaf.dylib"]
 exit = 0
-stdout = ""
-stderr = ""
 
 [[steps]]
 name = "private_provider"

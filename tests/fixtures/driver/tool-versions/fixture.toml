@@ -9,4 +9,3 @@ name = "versions"
 argv = ["${python}", "${fixture}/check.py", "${scoop}", "${scoopc}", "${scoop-link}", "${scoop-lsp}", "${scoop-pm}"]
 exit = 0
 stdout = "matching versions\n"
-stderr = ""

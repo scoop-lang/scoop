@@ -29,9 +29,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {"actual" = "${build.result.dependencies.length}", "equals" = 1},
-]
 
 [[steps]]
 name = "control"

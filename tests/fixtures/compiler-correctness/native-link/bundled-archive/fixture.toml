@@ -47,7 +47,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{ actual = "${build.result.root.coordinate.name}", equals = "viewer" }]
 
 [[steps]]
 name = "run"

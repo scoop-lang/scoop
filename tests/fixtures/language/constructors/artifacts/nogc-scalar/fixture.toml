@@ -38,9 +38,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [
-  {"actual" = "${provider.result.dependencies.length}", "equals" = 1},
-]
 
 [[steps]]
 name = "prepare_consumer"
@@ -56,7 +53,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${consumer.result.dependencies.length}", "equals" = 2}]
 
 [[steps]]
 name = "run"

@@ -27,8 +27,6 @@ diagnostics = []
 name = "provider-abi"
 argv = ["${python}", "${fixture}/../inspect_abi.py", "provider", "${work}/dump/${provider.result.root.identity}", "${work}/provider.abi.txt"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = [
   {file = "${work}/provider.abi.txt", snapshot = "provider.${target_facts.arch}.abi.txt"},
 ]
@@ -47,8 +45,6 @@ diagnostics = []
 name = "consumer-abi"
 argv = ["${python}", "${fixture}/../inspect_abi.py", "consumer", "${work}/dump/${consumer.result.root.identity}", "${work}/consumer.abi.txt", "${target_facts.arch}"]
 exit = 0
-stdout = ""
-stderr = ""
 checks = [
   {file = "${work}/consumer.abi.txt", snapshot = "consumer.${target_facts.arch}.abi.txt"},
 ]

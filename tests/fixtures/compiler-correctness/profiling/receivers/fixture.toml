@@ -10,4 +10,3 @@ argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-
 timeout = 420
 exit = 0
 stdout = "receiver training passed\n"
-stderr = ""

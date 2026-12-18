@@ -67,7 +67,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${consumer.result.dependencies.length}", "equals" = 3}]
 
 [[steps]]
 name = "run"

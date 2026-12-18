@@ -32,5 +32,3 @@ diagnostics = [{code = "E2305", phase = "FinalLink", severity = "error", message
 name = "preserve-product"
 argv = ["${python}", "-c", "from pathlib import Path; import sys; assert Path(sys.argv[1]).read_bytes() == b'previous-product\\n'", "${work}/product.dll"]
 exit = 0
-stdout = ""
-stderr = ""

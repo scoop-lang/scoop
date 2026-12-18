@@ -42,5 +42,3 @@ diagnostics = []
 name = "observe"
 argv = ["${python}", "${fixture}/verify.py", "${history.result.output}", "${uncaught.result.output}", "${trap.result.output}", "${level}", "${fixture}", "${trace}"]
 exit = 0
-stdout = ""
-stderr = ""

@@ -110,5 +110,3 @@ checks = [{file = "${work}/invalid.wasm", exists = false}]
 name = "layout-lsp"
 argv = ["${python}", "${fixture}/lsp_layout.py", "${scoop-lsp}", "${work}/app", "${sysroot}"]
 exit = 0
-stdout = ""
-stderr = ""
