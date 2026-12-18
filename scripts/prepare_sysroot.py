@@ -60,6 +60,9 @@ def matches_target(condition, target):
 
 
 def has_target_sources(manifest, target):
+    supported = manifest.get("cone", {}).get("supported-targets")
+    if supported is not None and target not in supported:
+        return False
     sources = manifest.get("sources")
     return not sources or any(matches_target(source.get("when", {}), target) for source in sources)
 
