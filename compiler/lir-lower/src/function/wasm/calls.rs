@@ -153,34 +153,36 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
         let projection = self.target.projection;
         let (site, receiver, arguments) = self.dispatch_operands(call, &projection.interfaces)?;
         let heap = |ty| projection.heap_id(self.module, ty);
-        let dispatch = match site {
-            Dispatch::Pointer(..) => None,
-            Dispatch::Virtual { owner, slot, .. } => Some((View::Virtual(heap(owner)), slot)),
+        let out = self.new_temp(projection.ty(self.module, ty));
+        let (view, slot) = match site {
+            Dispatch::Pointer(id, _) => {
+                let signature = self.target.requests.pointer(self.target.plans, id)?;
+                self.target.c_frame = self.target.c_frame.max(signature.frame_size);
+                self.emit(Operation::Indirect {
+                    out,
+                    receiver,
+                    arguments,
+                    signature,
+                });
+                return Ok(Value::Temp(out));
+            }
+            Dispatch::Virtual { owner, slot, .. } => (View::Virtual(heap(owner)), slot),
             Dispatch::Interface {
                 interface, slot, ..
-            } => Some((View::Interface(heap(&M::Interface(interface))), slot)),
+            } => (View::Interface(heap(&M::Interface(interface))), slot),
             Dispatch::Closure(id) | Dispatch::Bridge(id) => {
-                Some((View::Closure(heap(&M::Function(id))), 0))
+                (View::Closure(heap(&M::Function(id))), 0)
             }
         };
         let key = site.request(self.module, &call.args, ty);
         let signature = self.target.requests.dynamic(self.target.plans, &key)?;
-        let out = self.new_temp(projection.ty(self.module, ty));
-        self.emit(match dispatch {
-            Some((view, slot)) => Operation::Dispatch {
-                out,
-                view,
-                slot,
-                receiver,
-                arguments,
-                signature,
-            },
-            None => Operation::Indirect {
-                out,
-                receiver,
-                arguments,
-                signature,
-            },
+        self.emit(Operation::Dispatch {
+            out,
+            view,
+            slot,
+            receiver,
+            arguments,
+            signature,
         });
         Ok(Value::Temp(out))
     }

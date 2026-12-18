@@ -72,6 +72,27 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
             return Err(Error::DuplicateFunction(body.into()));
         }
     }
+    for entry in info.static_entries.values() {
+        let identity = &info.identity[&entry.body];
+        let callable = Callable {
+            source: identity.source.clone(),
+            effect: lir::GcEffect::NoGc,
+            abi: info.member_abi(&entry.plan.abi),
+        };
+        if interface
+            .definitions
+            .insert(
+                entry.body.into(),
+                Definition {
+                    linkage: identity.linkage,
+                    callable,
+                },
+            )
+            .is_some()
+        {
+            return Err(Error::DuplicateFunction(entry.body.into()));
+        }
+    }
     let mut code = Code {
         c_signatures: info
             .c_signatures
@@ -87,9 +108,15 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         ..Code::default()
     };
     for function in &module.functions {
+        if let Some(entry) = info.static_entries.get(&function.execution.body) {
+            code.functions.insert(
+                entry.body.into(),
+                Writer::emit(info, function, &interface, Some(&entry.plan))?,
+            );
+        }
         code.functions.insert(
             function.execution.body.into(),
-            Writer::emit(info, function, &interface).map_err(|e| match e {
+            Writer::emit(info, function, &interface, None).map_err(|e| match e {
                 Error::InvalidBody(reason) => {
                     Error::InvalidBody(format!("{}: {reason}", function.debug_name))
                 }
@@ -123,6 +150,7 @@ impl<'a> Writer<'a> {
         info: &'a ModuleInfo,
         f: &'a lir::Function<Execution>,
         interface: &'a Interface,
+        entry: Option<&CCallPlan>,
     ) -> Result<FunctionMember, Error> {
         let mut writer = Self {
             interface,
@@ -135,8 +163,12 @@ impl<'a> Writer<'a> {
             types: vec![],
             parameter_count: 0,
         };
-        writer.allocate()?;
-        writer.control()?;
+        if let Some(plan) = entry {
+            writer.static_entry(plan)?;
+        } else {
+            writer.allocate()?;
+            writer.control()?;
+        }
         writer.op(Op::End);
 
         let mut locals = writer.types.split_off(writer.parameter_count as usize);
@@ -589,11 +621,12 @@ impl<'a> Writer<'a> {
                 ref arguments,
                 ref signature,
             } => {
-                self.call_arguments(arguments, &signature.parameters)?;
+                self.c_arguments(signature, arguments)?;
                 self.value(receiver)?;
                 self.code.push(Fragment::Indirect(Box::new(
-                    self.info.member_abi(signature),
+                    self.info.member_abi(&signature.abi),
                 )));
+                self.c_result(signature)?;
                 self.save(out);
             }
             Operation::Dispatch {

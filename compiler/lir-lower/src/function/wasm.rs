@@ -336,14 +336,12 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 Ok(lir::Value::Temp(out))
             }
             mir::ExprKind::FunctionAddress { callback } => {
-                use mir::StaticCallbackTarget as Target;
-                let p = self.target.projection;
-                let target = match self.module.callback_bridges[*callback].target {
-                    Target::Local { source, .. } => p.bodies.get(&source),
-                    Target::External { source, .. } => p.external.get(&source),
-                }
-                .copied()
-                .ok_or(Invalid("missing static function definition"))?;
+                let target = *self
+                    .target
+                    .requests
+                    .addresses
+                    .get(callback)
+                    .ok_or(Invalid("missing static function entry"))?;
                 let out = self.new_temp(ty);
                 self.emit(Operation::FunctionAddress { out, target });
                 Ok(lir::Value::Temp(out))

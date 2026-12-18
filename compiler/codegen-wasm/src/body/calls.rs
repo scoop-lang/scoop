@@ -71,6 +71,39 @@ impl Writer<'_> {
 }
 
 impl Writer<'_> {
+    /// Reverse the same C transfers as a call. The hidden destination
+    /// stays under the internal multi-value results until the final store.
+    pub(super) fn static_entry(&mut self, plan: &CCallPlan) -> Result<(), Error> {
+        for parameter in &plan.abi.parameters {
+            for &ty in &parameter.components {
+                self.types.push(self.info.member_type(ty));
+            }
+        }
+        self.parameter_count = index(self.types.len())?;
+        let indirect = matches!(plan.result, Some(CTransfer::Indirect { .. }));
+        if indirect {
+            self.op(Op::LocalGet(0));
+        }
+        for (i, transfer) in plan.parameters.iter().enumerate() {
+            self.op(Op::LocalGet(index(i + usize::from(indirect))?));
+            if let CTransfer::Indirect { fields, .. } = transfer {
+                self.memory(fields, 0, false)?;
+            } else {
+                self.c_scalar(transfer, false);
+            }
+        }
+        self.code
+            .push(Fragment::Call(self.function.execution.body.into()));
+        if let Some(result) = &plan.result {
+            if let CTransfer::Indirect { fields, .. } = result {
+                self.memory(fields, 0, true)?;
+            } else {
+                self.c_scalar(result, true);
+            }
+        }
+        Ok(())
+    }
+
     fn c_address(&mut self, plan: &CCallPlan, offset: u32) -> Result<(), Error> {
         let base = self
             .function

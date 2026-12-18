@@ -7,9 +7,86 @@ pub(crate) struct Bindings {
     definitions: HashMap<BodyId, CallRequestId>,
     externs: HashMap<mir::ExternFunctionId, (CRef, CallRequestId)>,
     dynamic: HashMap<DynamicCall, CallRequestId>,
+    pointers: HashMap<mir::FunctionTypeId, CallRequestId>,
+    pub(crate) addresses: HashMap<mir::CallbackBridgeId, BodyId>,
 }
 
 impl Bindings {
+    pub(super) fn bind_addresses(
+        &mut self,
+        module: &mir::Module,
+        projection: &Projection,
+        info: &mut ModuleInfo,
+        plans: &CallPlans,
+    ) -> StorageResult<()> {
+        use mir::StaticCallbackTarget as Target;
+        for (id, callback) in module.callback_bridges.iter() {
+            let plan = self.pointer(plans, callback.signature)?;
+            let direct = plan
+                .parameters
+                .iter()
+                .chain(&plan.result)
+                .all(|transfer| matches!(transfer, CTransfer::Scalar(Conversion::Identity)));
+            let target = match callback.target {
+                Target::Local {
+                    source,
+                    bridge_function,
+                } => {
+                    let Some(&source) = projection.bodies.get(&source) else {
+                        continue;
+                    };
+                    if direct {
+                        source
+                    } else {
+                        let Some(&body) = projection.bridge_bodies.get(&bridge_function) else {
+                            continue;
+                        };
+                        info.static_entries
+                            .insert(source, StaticEntry { body, plan });
+                        body
+                    }
+                }
+                Target::External {
+                    source,
+                    bridge_function,
+                } => {
+                    if direct {
+                        *projection
+                            .external
+                            .get(&source)
+                            .ok_or(Invalid("missing static function"))?
+                    } else {
+                        let body = *projection
+                            .external
+                            .get(&bridge_function)
+                            .ok_or(Invalid("missing external static bridge"))?;
+                        let import = info
+                            .imports
+                            .get(&body.into())
+                            .ok_or(Invalid("missing external C entry"))?;
+                        if import.abi != info.member_abi(&plan.abi) {
+                            return Err(Invalid("external static entry ABI mismatch"));
+                        }
+                        body
+                    }
+                }
+            };
+            self.addresses.insert(id, target);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pointer(
+        &self,
+        plans: &CallPlans,
+        id: mir::FunctionTypeId,
+    ) -> StorageResult<std::sync::Arc<CCallPlan>> {
+        match self.pointers.get(&id).and_then(|&key| plans.get(key)) {
+            Some(CallPlan::C(plan)) => Ok(plan.clone()),
+            _ => Err(Invalid("missing C pointer call plan")),
+        }
+    }
+
     pub(crate) fn c_call<'a>(
         &self,
         plans: &'a CallPlans,
@@ -111,6 +188,7 @@ pub(super) fn prepare(
                 .alloc(lir::AbiPlanningValue { shape, storage })
         })
     };
+    let mut pointers = std::collections::BTreeSet::new();
     let mut request = |name: String, signature: Signature| {
         planning.requests.alloc(CallRequest::Scoop {
             name,
@@ -130,6 +208,10 @@ pub(super) fn prepare(
             )
         });
         for key in logical::dynamic_calls(module, function) {
+            if let DynamicCall::Pointer(id) = key {
+                pointers.insert(id);
+                continue;
+            }
             let std::collections::hash_map::Entry::Vacant(entry) = bindings.dynamic.entry(key)
             else {
                 continue;
@@ -156,6 +238,15 @@ pub(super) fn prepare(
             ));
         }
     }
+    let mut c_request =
+        |name: String, params: &[mir::Type], result: &mir::Type| -> StorageResult<CallRequestId> {
+            let signature = crate::abi::prepare::c_request(
+                params,
+                (result != &mir::Type::Unit).then_some(result),
+                |ty| Ok(c_input(module, ty, &mut bind)),
+            )?;
+            Ok(planning.requests.alloc(CallRequest::C { name, signature }))
+        };
     for (id, ext) in module.extern_functions.iter() {
         if !matches!(ext.abi, mir::ExternAbi::C(_)) {
             continue;
@@ -163,19 +254,29 @@ pub(super) fn prepare(
         let contract = native
             .contract(ext.source_contract.id())
             .ok_or(Invalid("missing C contract"))?;
-        let result = ext.result.native_type();
-        let signature = crate::abi::prepare::c_request(
+        let request = c_request(
+            ext.native_symbol.clone(),
             &ext.params,
-            (result != &mir::Type::Unit).then_some(result),
-            |ty| Ok(c_input(module, ty, &mut bind)),
+            ext.result.native_type(),
         )?;
-        let request = planning.requests.alloc(CallRequest::C {
-            name: ext.native_symbol.clone(),
-            signature,
-        });
         bindings
             .externs
             .insert(id, (contract.symbol_id().into(), request));
+    }
+    pointers.extend(
+        module
+            .callback_bridges
+            .iter()
+            .map(|(_, callback)| callback.signature),
+    );
+    for id in pointers {
+        let ty = &module.function_types[id];
+        let request = c_request(
+            "C function pointer".into(),
+            &ty.parameter_types,
+            &ty.return_type,
+        )?;
+        bindings.pointers.insert(id, request);
     }
     Ok((planning, bindings))
 }

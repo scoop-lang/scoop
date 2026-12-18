@@ -1,0 +1,23 @@
+package demo.mixed
+
+import demo.cpp.*
+import demo.data.*
+
+@Unsafe fun main() {
+    println(initCount())
+    val f = getInt()
+    println(f(2))
+    println(applyInt(number(), 2))
+    println(f(2))
+    val v = applyPair(Ops(5, pointer()), Pair(40, 8L))
+    println(v.x)
+    println(v.y)
+    val g = getPair()
+    val r = g(v)
+    println(r.x)
+    println(r.y)
+    val p: FunPtr<(Pair) -> Pair> = ::update
+    println(p(r).y)
+    println(caught(7))
+    println(initCount())
+}

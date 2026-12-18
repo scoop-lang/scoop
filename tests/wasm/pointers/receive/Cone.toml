@@ -1,0 +1,12 @@
+schema = 1
+
+[cone]
+group = "demo"
+name = "receive"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"demo:provider" = { version = "0.1.0", path = "../provider" }
+"demo:cpp" = { version = "0.1.0", path = "../cpp" }

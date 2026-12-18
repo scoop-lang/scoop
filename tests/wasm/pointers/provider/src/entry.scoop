@@ -1,0 +1,11 @@
+package demo.data
+
+@CLayout public struct Pair(val x: Int, val y: Long)
+
+@NoGC public fun update(p: Pair): Pair = Pair(p.x + 2, p.y + 3L)
+
+@NoGC public fun add(x: Int): Int = x + 40
+
+public fun pointer(): FunPtr<(Pair) -> Pair> = ::update
+
+public fun number(): FunPtr<(Int) -> Int> = ::add
