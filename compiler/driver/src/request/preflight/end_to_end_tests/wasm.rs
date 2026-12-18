@@ -29,7 +29,7 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
         .unwrap()
         .wasm()
         .unwrap();
-    let members = artifact.wasm_members().unwrap();
+    let (members, _) = artifact.wasm_members().unwrap();
     assert_eq!(members.cone, ConeIdentity::CORE);
     assert!(!members.interface.definitions.is_empty());
     assert!(members.interface.entry.is_none());
@@ -91,7 +91,9 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
     let root = scoop_slib::ArtifactFile::open(&app, WASM32_GC).unwrap();
     let closure = scoop_slib::read_wasm_program(&root, &[&file], WASM32_GC).unwrap();
     assert_eq!(closure.members[0].cone, ConeIdentity::CORE);
-    let bytes = scoop_codegen_wasm::assemble(&closure.members, closure.entry).unwrap();
+    let bytes = scoop_codegen_wasm::assemble(&closure.members, closure.entry)
+        .unwrap()
+        .module;
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     run_engines(
         &bytes,

@@ -14,10 +14,17 @@ use selection::{Selected, select};
 use enc::{Instruction as Op, ValType};
 use std::collections::BTreeMap;
 
+/// The selected external roots and the GC module come from one reachability walk.
+#[derive(Debug)]
+pub struct Assembly {
+    pub module: Vec<u8>,
+    pub c_imports: BTreeMap<String, CallAbi<TypeRef>>,
+}
+
 /// Resolve selected definitions in persistent identity order. A relocation
 /// contributes its final LEB width to the newly encoded body and section.
 /// Supply the members in the graph's canonical dependency-first order.
-pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, Error> {
+pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, Error> {
     let startup = startup::Startup::new(objects, entry);
     let layouts = selection::layouts(objects)?;
     let mut tests = hierarchy::TypeTests::new(objects, &layouts)?;
@@ -34,17 +41,23 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
         keys,
         tag,
         host,
+        c,
         constants,
     } = selected;
     let task_global = index(constants.len() + 1)?;
     let keys = numbered(keys.into_iter())?;
     let order = hierarchy::order(&heap)?;
     let mut functions_by_id = numbered(functions.keys().copied())?;
-    let import_count = index(host.len())?;
+    let import_count = index(host.len() + c.len())?;
     for i in functions_by_id.values_mut() {
         *i = i.checked_add(import_count).ok_or(Error::IndexOverflow)?;
     }
     let mut indices = Indices {
+        c_imports: c
+            .keys()
+            .enumerate()
+            .map(|(n, &id)| Ok((id, index(host.len() + n)?)))
+            .collect::<Result<_, Error>>()?,
         imports: numbered(host.into_iter())?,
         columns: Default::default(),
         constants: constants
@@ -66,7 +79,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     dispatch.types(&indices, &mut group)?;
     let mut next_type = index(group.len())?;
     type_groups::emit(group, &mut types, &mut indices, &mut dispatch);
-    let imports = indices.imports(&mut types, &mut next_type)?;
+    let mut imports = indices.imports(&mut types, &mut next_type)?;
     let mut diagnostics = host::Diagnostics::default();
     let mut declarations = enc::FunctionSection::new();
     let mut code = enc::CodeSection::new();
@@ -130,12 +143,22 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
             }
         })
     };
+    let mut c_imports = BTreeMap::new();
+    for (name, abi) in c.into_values() {
+        imports.import(
+            "scoop_c",
+            &name,
+            enc::EntityType::Function(function_type(abi)?),
+        );
+        c_imports.insert(name, abi.clone());
+    }
     for &(definition, member) in functions.values() {
         let abi = &definition.callable.abi;
         declarations.function(function_type(abi)?);
         let mut body = enc::Function::new_with_locals_types(indices.types(&member.locals)?);
         for part in &member.code {
             match part {
+                Fragment::C(symbol) => body.instruction(&Op::Call(indices.c_imports[symbol])),
                 Fragment::Host(import) => body.instruction(&Op::Call(indices.imports[import])),
                 Fragment::PrintTrace { owner, local } => {
                     diagnostics.print(&mut body, &mut data, &indices, &heap, *owner, *local)?
@@ -337,7 +360,10 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Vec<u8>, E
     if !data.is_empty() {
         module.section(&data);
     }
-    Ok(module.finish())
+    Ok(Assembly {
+        module: module.finish(),
+        c_imports,
+    })
 }
 
 fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, Error> {
@@ -346,6 +372,7 @@ fn numbered<K: Ord>(keys: impl Iterator<Item = K>) -> Result<BTreeMap<K, u32>, E
 
 struct Indices {
     imports: BTreeMap<HostImport, u32>,
+    c_imports: BTreeMap<CRef, u32>,
     constants: BTreeMap<ConstantRef, u32>,
     columns: BTreeMap<TypeRef, Vec<(u32, bool)>>,
     nominal: BTreeMap<TypeRef, u32>,

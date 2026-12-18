@@ -105,7 +105,7 @@ fn read_artifact(
         selection,
     )
     .map_err(|cause| error(scoop_source::DiagnosticCode::E2409, cause))?;
-    let native_objects = super::native::read(&mut graph)?;
+    let native_objects = super::native::read(&graph)?;
     Ok((
         ProgramLinkArtifact {
             manifest: graph.envelope.into_manifest(),
@@ -123,6 +123,11 @@ fn read_artifact(
 /// The same ordered closure as the native link, with only the Wasm interface
 /// and relocatable members read from each file. No source or MIR decoding.
 pub struct WasmProgram {
+    pub requirements: Vec<(
+        scoop_identity::ConeCoordinate,
+        lir::CanonicalNativeExternalRequirementSurfaceV1<lir::wasm::GcTarget>,
+    )>,
+    pub objects: Vec<crate::NativeLinkObject>,
     pub members: Vec<lir::wasm::Members>,
     pub entry: lir::wasm::Entry<lir::wasm::BodyRef>,
 }
@@ -136,6 +141,8 @@ pub fn read_wasm_program(
     let graph = super::graph::read(root, dependencies, target, crate::DecodedSlibEnvelope::wasm)?;
     let mut members = Vec::with_capacity(graph.dependency_first.len());
     let mut entry = None;
+    let mut requirements = vec![];
+    let mut objects = vec![];
     for node in graph.dependency_first {
         let current = node.identity() == graph.current;
         if current && node.kind() != crate::ConeKind::Executable {
@@ -144,7 +151,7 @@ pub fn read_wasm_program(
                 "Wasm GC requires an executable root",
             ));
         }
-        let member = node.envelope.wasm_members().map_err(|cause| {
+        let (member, native) = node.envelope.wasm_members().map_err(|cause| {
             error(DiagnosticCode::E2409, cause).context(node.identity(), node.coordinate())
         })?;
         if member.interface.entry.is_some() != current {
@@ -156,9 +163,13 @@ pub fn read_wasm_program(
         if current {
             entry = member.interface.entry;
         }
+        requirements.push((node.coordinate().clone(), native));
+        objects.extend(super::native::read(&node)?);
         members.push(member);
     }
     Ok(WasmProgram {
+        objects,
+        requirements,
         members,
         entry: entry.ok_or_else(|| error(DiagnosticCode::E2409, "missing Wasm main"))?,
     })

@@ -243,8 +243,11 @@ impl Lowerer {
             if self.source_target.platform == scoop_identity::SourcePlatform::WasmGc {
                 if let Err(message) = self.wasm_extern(&extern_) {
                     self.error(scoop_source::DiagnosticCode::E1201, function.span, message);
+                    continue;
                 }
-                continue;
+                if !extern_.abi.is_c() {
+                    continue;
+                }
             }
             if extern_.abi.is_c()
                 && self.signatures[function_id].params.iter().any(|parameter| {

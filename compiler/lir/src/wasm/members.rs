@@ -1,5 +1,5 @@
 //! Stable cross-Cone type and callable references. A link member contains
-//! no MIR, local arena ids, native symbols or engine-specific module indices.
+//! no MIR, local arena ids or engine-specific module indices.
 use super::*;
 use scoop_identity::{
     ConeIdentity, DecodedExactCallableSignature, DecodedPersistentId, OdrGroupId,
@@ -32,6 +32,7 @@ pub enum StaticImage {
     Linear(Vec<u8>),
 }
 
+pub type CRef = DecodedPersistentId<scoop_identity::PersistentNativeExternalSymbolId>;
 pub type BodyRef = DecodedPersistentId<PersistentCallableBodyId>;
 pub type TypeRef = DecodedPersistentId<PersistentExactTypeId>;
 /// Only the type tests and concrete closures in this Cone require signatures.
@@ -103,6 +104,7 @@ pub enum Fragment {
     ReserveLinear,
     ReleaseLinear,
     Host(HostImport),
+    C(CRef),
     Bytes(Vec<u8>),
     Constant(ConstantRef),
     PrintTrace {
@@ -154,6 +156,7 @@ pub struct FunctionMember {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Code {
+    pub c_signatures: BTreeMap<CRef, CallAbi<TypeRef>>,
     pub globals: BTreeMap<StaticRef, StaticImage>,
     pub functions: BTreeMap<BodyRef, FunctionMember>,
     pub constants: BTreeMap<ConstantRef, Constant>,
@@ -161,6 +164,7 @@ pub struct Code {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Members {
+    pub native_externals: crate::NativeExternalMetadata,
     pub target: TargetProfileId,
     pub cone: ConeIdentity,
     pub interface: Interface,

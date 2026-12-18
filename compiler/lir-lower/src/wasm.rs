@@ -58,6 +58,8 @@ pub fn prepare<'a>(
     let module = input.module();
     let roots = IdentityRoots::new(input);
     let mut info = ModuleInfo {
+        native_externals: native_abi::wasm_externals(module, target)?,
+        c_signatures: Default::default(),
         relations: Default::default(),
         globals: Default::default(),
         constants: Default::default(),
@@ -317,7 +319,13 @@ pub fn prepare<'a>(
             },
         );
     }
-    let (planning, requests) = calls::prepare(module, &projection, target, &external_signatures)?;
+    let (planning, requests) = calls::prepare(
+        module,
+        &projection,
+        target,
+        &external_signatures,
+        &info.native_externals,
+    )?;
     projection.dispatch(module, &roots, &mut info)?;
     projection.context_fields(module, &mut info)?;
     projection.constants(input, &mut info)?;
@@ -336,7 +344,8 @@ impl Prepared<'_> {
         &self.planning
     }
 
-    pub fn complete(self, plans: CallPlans) -> StorageResult<lir::ConeLirOutput<ModuleInfo>> {
+    pub fn complete(mut self, plans: CallPlans) -> StorageResult<lir::ConeLirOutput<ModuleInfo>> {
+        self.info.c_signatures = self.requests.c_signatures(&plans)?;
         let mut functions = Vec::with_capacity(self.projection.bodies.len());
         for &id in &self.module.top_level {
             let Some(&body) = self.projection.bodies.get(&id) else {

@@ -126,8 +126,18 @@ impl CanonicalCAbiBuilder<'_> {
                 "C layouts cannot contain a by-value cycle",
             ));
         }
+        let CLayoutSource::Native {
+            target,
+            structs,
+            enums,
+        } = self.source
+        else {
+            return Err(StorageLoweringError::InvalidRepresentation(
+                "Wasm C ABI requires scalar storage",
+            ));
+        };
         if id.into_raw().into_u32() as usize >= self.module.structs.len()
-            || struct_def_id(id).into_raw().into_u32() as usize >= self.structs.len()
+            || struct_def_id(id).into_raw().into_u32() as usize >= structs.len()
         {
             return Err(StorageLoweringError::InvalidRepresentation(
                 "unknown C struct layout",
@@ -136,12 +146,15 @@ impl CanonicalCAbiBuilder<'_> {
 
         let ty = mir::Type::Struct(id);
         let exact_type = self.exact_type(&ty);
-        let reference = self.structs.c_ref(struct_def_id(id)).ok_or(
-            StorageLoweringError::InvalidRepresentation("C ABI storage requires a C-layout struct"),
-        )?;
-        let view = self.structs.c(reference);
+        let reference =
+            structs
+                .c_ref(struct_def_id(id))
+                .ok_or(StorageLoweringError::InvalidRepresentation(
+                    "C ABI storage requires a C-layout struct",
+                ))?;
+        let view = structs.c(reference);
         let geometry = lir::StorageGeometryV1::new(
-            self.target_profile.data_layout(),
+            target.data_layout(),
             view.definition.size,
             view.definition.align,
         )?;
@@ -162,9 +175,9 @@ impl CanonicalCAbiBuilder<'_> {
         if physical_fields.is_empty() {
             return Err(lir::StorageReplayError::EmptyCLayout.into());
         }
-        let context = LoweringContext::new(self.target_profile);
+        let context = LoweringContext::new(target);
         let mut cursor = lir::StorageLayoutCursorV1::new(
-            self.target_profile.data_layout(),
+            target.data_layout(),
             lir::StoragePlacementPolicyV1::CLayout(contract),
         )?;
         let fields = source_fields
@@ -177,14 +190,10 @@ impl CanonicalCAbiBuilder<'_> {
                     ));
                 }
                 let storage = self.storage(&source.ty)?;
-                let (size, alignment) = storage::lir_size_align(
-                    &context,
-                    &physical.ty.storage_type(),
-                    self.structs,
-                    self.enums,
-                )?;
+                let (size, alignment) =
+                    storage::lir_size_align(&context, &physical.ty.storage_type(), structs, enums)?;
                 let placement = cursor.push(lir::StorageGeometryV1::new(
-                    self.target_profile.data_layout(),
+                    target.data_layout(),
                     size,
                     alignment,
                 )?)?;

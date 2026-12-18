@@ -57,21 +57,21 @@ pub struct ScoopAbiRequest {
 pub type ScoopAbiRequestId = Idx<ScoopAbiRequest>;
 
 #[derive(Clone, Debug)]
-pub struct CAbiValueInput {
-    pub value: AbiPlanningValueId,
+pub struct CAbiValueInput<S = NativeAbiStorage> {
+    pub value: AbiPlanningValueId<S>,
     pub ty: CType,
 }
 
 #[derive(Clone, Debug)]
-pub enum LogicalCAbiResult {
+pub enum LogicalCAbiResult<S = NativeAbiStorage> {
     Void,
-    Value(CAbiValueInput),
+    Value(CAbiValueInput<S>),
 }
 
 #[derive(Clone, Debug)]
-pub struct CAbiRequest {
-    pub arguments: Vec<CAbiValueInput>,
-    pub result: LogicalCAbiResult,
+pub struct CAbiRequest<S = NativeAbiStorage> {
+    pub arguments: Vec<CAbiValueInput<S>>,
+    pub result: LogicalCAbiResult<S>,
 }
 
 pub type CAbiRequestId = Idx<CAbiRequest>;

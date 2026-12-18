@@ -239,6 +239,26 @@ pub struct DecodedNativeExternalContractRecord {
 }
 
 impl DecodedNativeExternalContractRecord {
+    /// The link-only projection compares opaque, typed references. It needs no
+    /// type definitions or source graph. Symbol and contract identities are
+    /// still derived from the complete declaration by the normal decoder.
+    pub fn into_link_declaration(
+        self,
+    ) -> Result<
+        NativeExternalContractRecord,
+        NativeExternalContractResolutionError<std::convert::Infallible>,
+    > {
+        struct LinkReferences;
+        impl<I: crate::PersistentId> PersistentIdResolver<I> for LinkReferences {
+            type Error = std::convert::Infallible;
+
+            fn resolve(&mut self, id: DecodedPersistentId<I>) -> Result<I, Self::Error> {
+                Ok(id.declared_identity())
+            }
+        }
+        self.resolve(&mut LinkReferences)
+    }
+
     pub const fn decoded_fingerprint(
         &self,
     ) -> DecodedPersistentId<NativeExternalContractFingerprint> {

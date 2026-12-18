@@ -173,6 +173,8 @@ pub struct Execution {
 }
 
 pub struct ModuleInfo {
+    pub native_externals: crate::NativeExternalMetadata,
+    pub c_signatures: std::collections::BTreeMap<CRef, std::sync::Arc<CallAbi>>,
     pub relations: TypeRelations,
     pub globals: std::collections::BTreeMap<StaticRef, (StaticLayout, StaticImage)>,
     pub constants: std::collections::BTreeMap<ConstantRef, Constant>,
@@ -215,6 +217,11 @@ pub enum Operation {
         state: Value,
     },
     AllocationOverflow,
+    C {
+        out: TempId,
+        symbol: CRef,
+        arguments: Vec<Value>,
+    },
     Host {
         out: TempId,
         import: HostImport,
@@ -412,10 +419,16 @@ pub struct PlanningInput {
     pub requests: Arena<CallRequest>,
 }
 
-pub struct CallRequest {
-    pub name: String,
-    pub parameters: Vec<crate::AbiPlanningValueId<crate::LirType>>,
-    pub result: crate::AbiPlanningValueId<crate::LirType>,
+pub enum CallRequest {
+    Scoop {
+        name: String,
+        parameters: Vec<crate::AbiPlanningValueId<crate::LirType>>,
+        result: crate::AbiPlanningValueId<crate::LirType>,
+    },
+    C {
+        name: String,
+        signature: crate::CAbiRequest<crate::LirType>,
+    },
 }
 
 pub type CallRequestId = Idx<CallRequest>;
@@ -428,7 +441,7 @@ pub use members::*;
 /// The member encoding is independent of the engine runtime ABI.
 pub fn backend_id() -> scoop_identity::BackendProfileWireId {
     let id =
-        scoop_identity::BackendProfileId::new("wasm-gc", 2).expect("canonical backend profile");
+        scoop_identity::BackendProfileId::new("wasm-gc", 3).expect("canonical backend profile");
     scoop_identity::BackendProfileWireId::new(id)
 }
 

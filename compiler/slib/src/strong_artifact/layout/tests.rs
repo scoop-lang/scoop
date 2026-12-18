@@ -183,12 +183,16 @@ fn wasm_library_shares_the_source_sections_and_round_trips_without_a_runtime_ima
     };
     let target = scoop_target_data::WASM32_GC;
     let members = scoop_lir::wasm::Members {
+        native_externals: Default::default(),
         target: target.id,
         cone: provider,
         interface: Default::default(),
         code: Default::default(),
     };
     let archive = write_wasm_artifact(WasmArtifactInput {
+        objects: vec![],
+        libraries: vec![],
+        cxx: false,
         producer: crate::ProducerRecord::new("layout-writer-test").unwrap(),
         cone,
         dependencies: vec![],
@@ -202,7 +206,7 @@ fn wasm_library_shares_the_source_sections_and_round_trips_without_a_runtime_ima
         envelope.wasm_library().unwrap().interface,
         members.interface
     );
-    assert_eq!(envelope.wasm_members().unwrap(), members);
+    assert_eq!(envelope.wasm_members().unwrap().0, members);
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("core.slib");
     std::fs::write(&path, archive.as_bytes()).unwrap();
@@ -245,7 +249,7 @@ fn wasm_library_shares_the_source_sections_and_round_trips_without_a_runtime_ima
         .unwrap()
         .wasm()
         .unwrap();
-    assert_eq!(decoded.wasm_members().unwrap(), members);
+    assert_eq!(decoded.wasm_members().unwrap().0, members);
     assert!(matches!(
         DecodedSlibEnvelope::from_file(&file),
         Err(crate::SlibReadError::WrongBackend)

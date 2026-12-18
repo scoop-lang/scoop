@@ -73,6 +73,11 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         }
     }
     let mut code = Code {
+        c_signatures: info
+            .c_signatures
+            .iter()
+            .map(|(&symbol, abi)| (symbol, info.member_abi(abi)))
+            .collect(),
         globals: info
             .globals
             .iter()
@@ -93,6 +98,7 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         );
     }
     Ok(Members {
+        native_externals: info.native_externals.clone(),
         target: info.target.id,
         cone: module.cone,
         interface,
@@ -308,6 +314,17 @@ impl<'a> Writer<'a> {
                 state,
             } => self.end_borrow(owner, object, state)?,
             Operation::AllocationOverflow => self.op(Op::Unreachable),
+            Operation::C {
+                out,
+                symbol,
+                ref arguments,
+            } => {
+                for &arg in arguments {
+                    self.value(arg)?;
+                }
+                self.code.push(Fragment::C(symbol));
+                self.save(out);
+            }
             Operation::Host {
                 out,
                 import,

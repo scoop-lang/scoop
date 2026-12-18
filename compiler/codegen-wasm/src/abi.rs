@@ -15,25 +15,55 @@ pub fn plan(input: &PlanningInput) -> Result<CallPlans, Error> {
     }
     let value = |id: lir::AbiPlanningValueId<lir::LirType>| &values[id];
     for (id, request) in input.requests.iter() {
-        let parameters = request
-            .parameters
-            .iter()
-            .map(|&id| value(id).components.len())
-            .sum();
-        let result = value(request.result);
-        check_limit(&request.name, "parameters", parameters)?;
-        check_limit(&request.name, "results", result.components.len())?;
-        plans.insert(
-            id,
-            std::sync::Arc::new(CallAbi {
-                parameters: request
-                    .parameters
-                    .iter()
-                    .map(|&id| value(id).clone())
-                    .collect(),
-                result: result.clone(),
-            }),
-        );
+        let (name, abi) = match request {
+            CallRequest::Scoop {
+                name,
+                parameters,
+                result,
+            } => (
+                name,
+                CallAbi {
+                    parameters: parameters.iter().map(|&id| value(id).clone()).collect(),
+                    result: value(*result).clone(),
+                },
+            ),
+            CallRequest::C { name, signature } => {
+                let scalar = |v: &lir::CAbiValueInput<lir::LirType>| {
+                    let plan = value(v.value);
+                    if !matches!(
+                        plan.components.as_slice(),
+                        [Component::I32 | Component::F32 | Component::F64]
+                    ) {
+                        return Err(Error::InvalidSignature("invalid C scalar"));
+                    }
+                    Ok(plan.clone())
+                };
+                (
+                    name,
+                    CallAbi {
+                        parameters: signature
+                            .arguments
+                            .iter()
+                            .map(scalar)
+                            .collect::<Result<_, _>>()?,
+                        result: match &signature.result {
+                            lir::LogicalCAbiResult::Value(v) => scalar(v)?,
+                            lir::LogicalCAbiResult::Void => ValuePlan {
+                                components: vec![],
+                                conversion: Conversion::Identity,
+                            },
+                        },
+                    },
+                )
+            }
+        };
+        check_limit(
+            name,
+            "parameters",
+            abi.parameters.iter().map(|v| v.components.len()).sum(),
+        )?;
+        check_limit(name, "results", abi.result.components.len())?;
+        plans.insert(id, std::sync::Arc::new(abi));
     }
     Ok(plans)
 }

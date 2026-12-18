@@ -10,7 +10,7 @@ pub(super) fn reserve(next: &mut u32) -> Result<u32, Error> {
 impl Indices {
     pub(super) fn function_index(&self, defined: u32) -> Result<u32, Error> {
         defined
-            .checked_add(index(self.imports.len())?)
+            .checked_add(index(self.imports.len() + self.c_imports.len())?)
             .ok_or(Error::IndexOverflow)
     }
     pub(super) fn imports(

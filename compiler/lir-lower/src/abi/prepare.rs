@@ -124,21 +124,29 @@ impl<'a> SignatureBuilder<'a> {
         &mut self,
         signature: &lir::CFunctionType,
     ) -> StorageResult<lir::CAbiRequestId> {
-        let mut value = |ty: &lir::CType| -> StorageResult<_> {
-            Ok(lir::CAbiValueInput {
-                value: self.value(lir::ValueShape::Physical(ty.storage_type()))?,
-                ty: ty.clone(),
-            })
-        };
-        let arguments = signature
-            .params
-            .iter()
-            .map(&mut value)
-            .collect::<StorageResult<_>>()?;
-        let result = match &signature.return_type {
-            lir::CReturnType::Void => lir::LogicalCAbiResult::Void,
-            lir::CReturnType::Value(ty) => lir::LogicalCAbiResult::Value(value(ty)?),
-        };
-        Ok(self.input.c.alloc(lir::CAbiRequest { arguments, result }))
+        let request = c_request(signature, |shape| self.value(shape))?;
+        Ok(self.input.c.alloc(request))
     }
+}
+
+pub(crate) fn c_request<S>(
+    signature: &lir::CFunctionType,
+    mut bind: impl FnMut(lir::ValueShape) -> StorageResult<lir::AbiPlanningValueId<S>>,
+) -> StorageResult<lir::CAbiRequest<S>> {
+    let mut value = |ty: &lir::CType| -> StorageResult<_> {
+        Ok(lir::CAbiValueInput {
+            value: bind(lir::ValueShape::Physical(ty.storage_type()))?,
+            ty: ty.clone(),
+        })
+    };
+    let arguments = signature
+        .params
+        .iter()
+        .map(&mut value)
+        .collect::<StorageResult<_>>()?;
+    let result = match &signature.return_type {
+        lir::CReturnType::Void => lir::LogicalCAbiResult::Void,
+        lir::CReturnType::Value(ty) => lir::LogicalCAbiResult::Value(value(ty)?),
+    };
+    Ok(lir::CAbiRequest { arguments, result })
 }

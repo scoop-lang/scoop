@@ -182,7 +182,9 @@ fn copies_decode_utf8_and_compare_bytes_after_an_embedded_zero() {
         _ => None,
     });
     assert_eq!(length, Some(exact(&M::String)));
-    let module = codegen::assemble(&[members], entry(body(&input, run))).unwrap();
+    let module = codegen::assemble(&[members], entry(body(&input, run)))
+        .unwrap()
+        .module;
     wasmparser::Validator::new().validate_all(&module).unwrap();
     run_engines(
         &module,

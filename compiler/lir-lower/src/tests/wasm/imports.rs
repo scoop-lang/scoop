@@ -110,6 +110,7 @@ fn imported_counter_is_linked_from_the_provider_and_keeps_its_type() {
         matches!(codegen::assemble(std::slice::from_ref(&client),entry),Err(codegen::Error::MissingFunction(id)) if id==get_id)
     );
     let loaded = Members {
+        native_externals: Default::default(),
         cone: provider.cone,
         target: provider.target,
         interface: library.interface,
@@ -117,11 +118,11 @@ fn imported_counter_is_linked_from_the_provider_and_keeps_its_type() {
     };
     assert_eq!(loaded, provider);
     let mut members = [loaded, client];
-    let bytes = codegen::assemble(&members, entry).unwrap();
+    let bytes = codegen::assemble(&members, entry).unwrap().module;
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     run_engines(&bytes, include_str!("counter.js"));
     members.reverse();
-    assert_eq!(bytes, codegen::assemble(&members, entry).unwrap());
+    assert_eq!(bytes, codegen::assemble(&members, entry).unwrap().module);
     let signature = &mut members[1]
         .interface
         .definitions

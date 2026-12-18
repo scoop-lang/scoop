@@ -9,7 +9,7 @@ mod assembly;
 mod body;
 
 pub use abi::plan;
-pub use assembly::assemble;
+pub use assembly::{Assembly, assemble};
 pub use body::emit;
 
 #[derive(Debug, Clone, Eq, PartialEq)]

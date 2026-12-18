@@ -91,8 +91,17 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             }
             mir::Callee::Extern(id) => {
                 let ext = &self.module.extern_functions[id];
-                if !matches!(ext.abi, mir::ExternAbi::Scoop) || !ext.library.is_empty() {
-                    return Err(Invalid("native call on WebAssembly GC"));
+                if matches!(ext.abi, mir::ExternAbi::C(_)) {
+                    let symbol = self.target.requests.c_symbol(id)?;
+                    let arguments = self.lower_operands(&call.args)?;
+                    let result = self.value_type(ty);
+                    let out = self.new_temp(result);
+                    self.emit(Operation::C {
+                        out,
+                        symbol,
+                        arguments,
+                    });
+                    return Ok(Value::Temp(out));
                 }
                 if ext.native_symbol == scoop_identity::WASM_ALLOCATION_OVERFLOW
                     && call.args.is_empty()

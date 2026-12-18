@@ -5,10 +5,36 @@ use crate::abi::logical::{self, DynamicCall, Signature};
 #[derive(Default)]
 pub(crate) struct Bindings {
     definitions: HashMap<BodyId, CallRequestId>,
+    externs: HashMap<mir::ExternFunctionId, (CRef, CallRequestId)>,
     dynamic: HashMap<DynamicCall, CallRequestId>,
 }
 
 impl Bindings {
+    pub(crate) fn c_symbol(&self, id: mir::ExternFunctionId) -> StorageResult<CRef> {
+        self.externs
+            .get(&id)
+            .map(|entry| entry.0)
+            .ok_or(Invalid("unbound external C function"))
+    }
+
+    pub(super) fn c_signatures(
+        &self,
+        plans: &CallPlans,
+    ) -> StorageResult<std::collections::BTreeMap<CRef, std::sync::Arc<CallAbi>>> {
+        self.externs
+            .values()
+            .map(|&(symbol, request)| {
+                Ok((
+                    symbol,
+                    plans
+                        .get(request)
+                        .cloned()
+                        .ok_or(Invalid("missing C call plan"))?,
+                ))
+            })
+            .collect()
+    }
+
     pub(crate) fn definition(
         &self,
         plans: &CallPlans,
@@ -41,6 +67,7 @@ pub(super) fn prepare(
     projection: &Projection,
     target: GcTarget,
     external: &HashMap<mir::ExternalCallableUseId, (Vec<mir::Type>, mir::Type)>,
+    native: &lir::NativeExternalMetadata,
 ) -> StorageResult<(PlanningInput, Bindings)> {
     let mut planning = PlanningInput {
         target,
@@ -58,7 +85,7 @@ pub(super) fn prepare(
         })
     };
     let mut request = |name: String, signature: Signature| {
-        planning.requests.alloc(CallRequest {
+        planning.requests.alloc(CallRequest::Scoop {
             name,
             parameters: signature.parameters.into_iter().map(&mut bind).collect(),
             result: bind(signature.result),
@@ -101,6 +128,35 @@ pub(super) fn prepare(
                 signature,
             ));
         }
+    }
+    for (id, ext) in module.extern_functions.iter() {
+        if !matches!(ext.abi, mir::ExternAbi::C(_)) {
+            continue;
+        }
+        let contract = native
+            .contract(ext.source_contract.id())
+            .ok_or(Invalid("missing C contract"))?;
+        let scalar =
+            |ty| crate::externs::c_scalar_type(module, ty).ok_or(Invalid("invalid Wasm C scalar"));
+        let signature = lir::CFunctionType {
+            params: ext
+                .params
+                .iter()
+                .map(scalar)
+                .collect::<StorageResult<_>>()?,
+            return_type: match ext.result.native_type() {
+                mir::Type::Unit => lir::CReturnType::Void,
+                ty => lir::CReturnType::Value(Box::new(scalar(ty)?)),
+            },
+        };
+        let signature = crate::abi::prepare::c_request(&signature, |shape| Ok(bind(shape)))?;
+        let request = planning.requests.alloc(CallRequest::C {
+            name: ext.native_symbol.clone(),
+            signature,
+        });
+        bindings
+            .externs
+            .insert(id, (contract.symbol_id().into(), request));
     }
     Ok((planning, bindings))
 }

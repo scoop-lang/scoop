@@ -34,8 +34,9 @@ pub fn link_wasm(
 ) -> Result<ProgramLinkOutput, LinkError> {
     let program = scoop_slib::read_wasm_program(root, dependencies, target)
         .map_err(|e| error(e.code(), e))?;
-    let bytes = scoop_codegen_wasm::assemble(&program.members, program.entry)
+    let assembly = scoop_codegen_wasm::assemble(&program.members, program.entry)
         .map_err(|e| error(DiagnosticCode::E2409, e))?;
+    let bytes = assembly.module;
     let fingerprint =
         ResolvedLinkPlanFingerprint::from_array(*scoop_wire::sha256(&bytes).as_array());
     let mut plan_dump = format!("{} dependency order\n", target.canonical);

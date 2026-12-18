@@ -474,6 +474,11 @@ impl WireEncode for Fragment {
                     32
                 })
             }
+            Self::C(symbol) => {
+                e.array(2)?;
+                e.unsigned(40)?;
+                symbol.encode(e)
+            }
             Self::Host(import) => {
                 e.array(2)?;
                 e.unsigned(30)?;
@@ -548,6 +553,7 @@ impl WireDecode for Fragment {
             (2, 29) => Self::Cycle(StaticRef::decode(d)?),
             (1, 31) => Self::ReserveLinear,
             (1, 32) => Self::ReleaseLinear,
+            (2, 40) => Self::C(CRef::decode(d)?),
             (2, 30) => Self::Host(match d.unsigned()? {
                 1 => HostImport::Write,
                 2 => HostImport::Flush,
@@ -607,7 +613,12 @@ impl WireDecode for Fragment {
 
 impl WireEncode for Code {
     fn encode(&self, e: &mut Encoder) -> Written {
-        e.array(3)?;
+        e.array(4)?;
+        table(e, &self.c_signatures, |e, abi| {
+            e.array(2)?;
+            sequence(e, &abi.parameters)?;
+            abi.result.encode(e)
+        })?;
         table(e, &self.globals, |e, init| {
             let (unit, values) = match init {
                 StaticImage::Globals { unit, values } => (unit, values),
@@ -667,7 +678,14 @@ impl WireEncode for Code {
 
 impl WireDecode for Code {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        tuple(d, 3)?;
+        tuple(d, 4)?;
+        let c_signatures = read_table(d, |d| {
+            tuple(d, 2)?;
+            Ok(CallAbi {
+                parameters: d.decode_array(|d, _| ValuePlan::decode(d))?,
+                result: ValuePlan::decode(d)?,
+            })
+        })?;
         let globals = read_table(d, |d| {
             match d.array()? {
                 1 => return Ok(StaticImage::Linear(d.owned_bytes()?)),
@@ -709,6 +727,7 @@ impl WireDecode for Code {
             Ok(FunctionMember { locals, code })
         })?;
         Ok(Self {
+            c_signatures,
             functions,
             globals,
             constants,
