@@ -1,10 +1,14 @@
 # 共享 LIR 与 wasm32 GC 分阶段实施计划
 
-2026-12-18 实施计划。设计依据为[目标设计](DESIGN.md)和[LIR 与模块重构](LIR-REFACTOR.md)。本文件说明交付顺序、可以删除的旧路径和完成判据。各节列出验收要求，已验证的范围单列于下。
+2026-12-18。依据[目标设计](DESIGN.md)和[LIR 与模块重构](LIR-REFACTOR.md)记录各阶段依赖与验收条件。下述计划保留交付顺序，已执行范围、数据和限制集中在[验证记录](VALIDATION.md)。
 
 **当前进展。** W0 已修订目标合同。原生跨挂起地址用例在主线复现后通过 [#403](https://github.com/scoop-lang/scoop/pull/403) 修复，交错恢复可分别读回 42、91。W1 已拆分值、存储、整签名请求和控制流整理，并将原生函数、模块及导出数据移出共享主体。32 位数据指针配合 4 与 8 字节的 Long 对齐分别得到 12 与 16 字节的 Buffer。上述验证覆盖本机原生 core 冷构建和消费、Rust 中的目标布局、ABI、GC、发射及产物测试。
 
-**W2 已验证。** [Counter 专测](../../compiler/lir-lower/src/tests/wasm.rs)从有类型的 MIR 开始，通过真实调用规划、共享 lowering、Wasm 成员发射与组装。wasmparser 校验通过，同一份字节码在 Node.js/V8 与 macOS JavaScriptCore 上分别给出 42、62、7，覆盖负数与截断。用 `SCOOP_TEST_WASM_JS` 指定按系统路径分隔符连接的 JS 命令路径，各命令从标准输入读取脚本。未配置引擎时 Rust 测试只校验结构和原生 lowering。W3 开始迁移依赖请求。源码目标、跨库、完整 core、安装和跨平台回归仍待验收。
+**W2 已验证。** [Counter 专测](../../compiler/lir-lower/src/tests/wasm.rs)从有类型的 MIR 开始，通过真实调用规划、共享 lowering、Wasm 成员发射与组装。wasmparser 校验通过，同一份字节码在 Node.js/V8 与 macOS JavaScriptCore 上分别给出 42、62、7，覆盖负数与截断。用 `SCOOP_TEST_WASM_JS` 指定按系统路径分隔符连接的 JS 命令路径，各命令从标准输入读取脚本。未配置引擎时 Rust 测试只校验结构和原生 lowering。
+
+**W3 至 W5 已接通。** 真实归档、调用和分派、数组、借用、异常及挂起位置已进入两个目标共用的编译路径。原有闭包捕获的读取视图问题通过 [#405](https://github.com/scoop-lang/scoop/pull/405) 修正。Wasm GC 通过正式 CLI 构建完整目标 core、测试库、[跨库应用](../../tests/fixtures/driver/wasm-gc/)与[测试宿主](../../tests/fixtures/driver/wasm-gc-test/)。
+
+**W6 目标组件。** 已从目标包解压目录完成构建、运行和测试。Linux 与 macOS 构建的同一应用字节一致，Node.js 与 JavaScriptCore 都成功执行。未登记普通 wasm32、wasm64 或原生 32 位目标。
 
 ## 1. 交付顺序
 
@@ -103,7 +107,7 @@ readCount(counter)
 
 ### 5.2 函数、值和分派
 
-- 在 `dispatch` 抽取逻辑方法来源、父视图、默认实现、最终实现与 adapter 选择。原生生成完整槽表、别名与偏移。Wasm 生成相同逻辑关系的函数引用、表字段和父表路径。以菱形继承、空接口、同形不同类、闭包与跨库调用验证。
+- 在 `dispatch` 抽取逻辑方法来源、父视图、默认实现、最终实现与 adapter 选择。原生生成完整槽表、别名与偏移。Wasm 按名义编号取得目标视图，对可达槽生成类型化函数引用。以菱形继承、空接口、同形不同类、闭包与跨库调用验证。
 - 扩展值类型、enum、niche、装拆箱、静态函数指针和多值签名。使用 `(Entry, Ptr<Byte>, Unit) → Entry` 验证逻辑到物理参数的映射。验证相同 `0xff` 在 `Int8 / UInt8` 中分别得到 -1 和 255，即使两个参数的载体均为 i32。
 - 补齐共享数值操作、转换和浮点指令，检查传递嵌套 `Buffer` 后的 padding 字节快照。浮点转文本在 W4 单独验收。
 
@@ -141,13 +145,14 @@ readCount(counter)
 | 文本和宿主 I/O | UTF-8、暂存借用、整数文本、输出与流刷新。复用 `withCString`，按目标拆出 `strlen` | 输出中文及内嵌 NUL，C 字符串拒绝内嵌 NUL 并在合法输入后补零。异常离开借用后原数据可读 |
 | 浮点文本 | 独立移植 Ryu 所需的数字生成，保留适用的来源和许可说明 | 对照原生检查最短表示、舍入边界、负零、NaN 和无穷，不用宿主默认数字拼写 |
 | 任务与协程 | 单线程原子、Context、continuation、协程调度与清理。拆出 `BlockingWork / dispatchBlocking`、`ForeignCallback` 和 `sched_yield` 依赖 | 实测 dispatch、恢复、取消与跨挂起地址。和 W3 共用挂起位置的语义断言 |
+| GC 提示 | 原生沿用 C leaf，Wasm 的 `gcAdjustPressure` 使用普通 `@NoGC @Unsafe` 空函数 | 验证参数求值一次，不要求收集，也没有新增宿主导入 |
 | 启动与退出 | 跨 Cone 入口、类型表、eager 初始化、lazy、参数读取与退出 | 生成完整 core 并用已解析的 `__scoopProgramArguments` 调用带参数 main，初始化失败时不进入 main |
 
 随每项工作尝试构建真实 core，按实际遇到的依赖补齐对应实现。浮点文本、复杂协程与宿主测试各自保留可单独运行的定向用例。不能发布缺少正文、延迟填充入口或仅能运行特定 main 的核心库。
 
 ### 6.3 打开正式命令
 
-- 在 `scoop`、`scoopc` 和 `scoop-link` 中接通目标发现、预编译消费及最终 `.wasm` 输出。以现有 `--target` 选择拟定的 `wasm32-unknown-wasmgc`。`build` 只产生目标结果，`run` 通过配套适配器调用 Node。浏览器使用相同 import 和模块。
+- 在 `scoop`、`scoopc` 和 `scoop-link` 中接通目标发现、预编译消费及最终 `.wasm` 输出。以现有 `--target` 选择 `wasm32-unknown-wasmgc`。`build` 只产生目标结果，`run` 通过配套适配器调用 Node。浏览器使用相同 import 和模块。
 - 显式准备 sysroot。目标准备、实际生产、最终组装不探测原生 C driver、SDK 或 runtime archive。只有执行命令才需要运行引擎。目标条件错误与缺少可运行 provider 分别报告。
 - 覆盖四种 main、single-file 和 manifest 应用。以 `main(args)` 入口传入中文及一个空参数，确认 `args[0]`、空值、顺序、原始输出字节、正常退出和未捕获异常。输入坏 UTF-8 时检查参数下标和未进入 main。无参入口应跳过解码。
 
@@ -168,7 +173,7 @@ readCount(counter)
 
 ### 7.2 接通测试宿主
 
-[现有 scoop.test](../../sysroot/src/scoop.test/Cone.toml) 有无条件 native event、capture 和 process 源。按目标拆开这些输入与相关声明，保留断言、目录、过滤和 `runTestCase`。测试专用导入传递既有结构化事件字节，stdout／stderr 只保存程序输出。CLI runner 在实例外根据既有目录选择用例，通过测试入口的选择参数执行。编译结果可复用，每个用例使用新的实例。保留初始化、BeforeTest、正文、AfterTest 的执行次序和主次失败记录。
+[scoop.test](../../sysroot/src/scoop.test/Cone.toml) 按目标拆开 native event、capture、process 源与相关声明，保留断言、目录、过滤和 `runTestCase`。测试专用导入传递既有结构化事件字节，stdout／stderr 只保存程序输出。CLI runner 在实例外根据既有目录选择用例，通过测试入口的选择参数执行。编译结果可复用，每个用例使用新的实例。保留初始化、BeforeTest、正文、AfterTest 的执行次序和主次失败记录。
 
 Node runner 遇到 `useProcess = true` 时将该用例放进单独的宿主进程，不能用实例隔离冒充操作系统进程。普通用例的超时在执行线程之外处理。浏览器只承担模块运行的验证，不承诺提供 CLI 进程隔离。覆盖正常、忽略、断言失败、清理再失败、超时和宿主终止后的其余用例继续执行。
 

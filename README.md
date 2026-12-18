@@ -2,7 +2,7 @@
 
 开发完整编译器和库时，在 Scoop 仓库根运行 `python3 scripts/checkout_libraries.py`，取得该提交指定的基础库和 UI 库。[源码布局与构建入口](scripts/README.md)
 
-Scoop 是一门静态类型、编译到原生代码的编程语言。它以 Kotlin 核心语法为基础，引入真正的值类型，使用单态化泛型和 LLVM 后端，并由 C runtime 提供分代 Immix GC。
+Scoop 是一门静态类型的编程语言，以 Kotlin 核心语法为基础，支持值类型和单态化泛型。原生目标使用 LLVM 与分代 Immix GC。WebAssembly GC 目标直接生成模块，由引擎回收托管对象。
 
 项目仍处于未发布阶段，语言、库 API、ABI 和编译产物格式会随实现直接演进。当前进度和待完成能力见[实现路线图](docs/ROADMAP.md)。
 
@@ -92,6 +92,26 @@ scoop hmos new hello --group dev.example --template ui
 
 使用仍自带同名命令的工具链时，直接调用已有命令。新建工程无需目标 SDK，构建前按[安装说明](scripts/distribution/README.md)添加所需目标。
 
+## 在 Wasm GC 上运行
+
+为工具链[安装对应目标](scripts/distribution/README.md#wasm-gc)或从源码[准备目标系统库](scripts/README.md#wasm-gc-开发环境)。把以下程序保存为 `main.scoop`。
+
+```scoop
+class Counter(val value: Int)
+
+fun main() {
+    println(Counter(42).value)
+}
+```
+
+```sh
+scoop check --target wasm32-unknown-wasmgc main.scoop
+scoop build --target wasm32-unknown-wasmgc --release main.scoop -o main.wasm
+scoop run --target wasm32-unknown-wasmgc --release main.scoop
+```
+
+最后一条命令通过 PATH 中的 Node.js 运行程序并打印 `42`。开发验证使用 Node.js 26。编译和链接本身无需 Node.js。目标包内含 `scoop.core`、`scoop.test`、离线声明和适用于浏览器与 Node.js 的 [JavaScript 宿主](runtime/wasm/host.mjs)。托管引用由引擎保存，`Ptr<T>` 表示线性内存中的 32 位偏移。[布局限制、可用 API 和宿主接口](docs/wasm/DESIGN.md)
+
 ## 从源码构建
 
 从当前检出构建并更新本机安装的工具链，可运行 `python3 scripts/install_toolchain.py`。用 `--install-dir <目录>` 指定其他安装根。构建依赖和复用选项见[本地工具链安装说明](scripts/README.md#从源码更新本地工具链)。
@@ -155,7 +175,7 @@ python3 tests/run_fixtures.py --all
 | 路径 | 内容 |
 | --- | --- |
 | [compiler/](compiler/) | Rust 编译器、各阶段 IR、构建驱动、链接器、包管理器和语言服务 |
-| [runtime/](runtime/) | C runtime、GC、异常与 FFI 支持 |
+| [runtime/](runtime/) | 原生 C runtime、GC、异常、FFI 与 Wasm 宿主 |
 | [sysroot/src/](sysroot/src/) | `scoop.core` 与 `scoop.test` 的源码 |
 | [sysroot/vendor/](sysroot/vendor/) | native 后端及其他第三方组件的固定输入和许可说明 |
 | [tests/](tests/) | Cone 测试、编译器 fixture 及公共 runner |

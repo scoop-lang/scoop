@@ -171,6 +171,22 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
 
+## Wasm GC 开发环境
+
+从仓库根目录构建配套命令。构建宿主编译器仍需上文的 LLVM SDK。生成 Wasm 目标资源仅使用 Scoop 源码和配套工具，无需目标 C 编译器、原生库或 profiling runtime。
+
+```sh
+cargo build --locked -p scoop -p scoopc -p scoop-linker -p scoop-pm --bins
+export SCOOP_SYSROOT="$PWD/sysroot"
+toolbin="${CARGO_TARGET_DIR:-target}/debug"
+target=wasm32-unknown-wasmgc
+python3 scripts/prepare_sysroot.py --part system --target "$target" --scoop "$toolbin/scoop"
+"$toolbin/scoop" run --target "$target" --release tests/fixtures/driver/wasm-gc/app -- 共享
+"$toolbin/scoop" test --target "$target" --release sysroot/src/scoop.core/consumer-tests
+```
+
+`run` 和 `test` 调用 PATH 中的 `node`。使用支持 Wasm GC、类型化函数引用、多值、块内存操作和标准异常处理的版本，例如 Node.js 26。应用依次输出 `共享`、`46`、`42`、`9`。Rust 的定向引擎测试可设置 `SCOOP_TEST_WASM_JS`，用系统路径分隔符列出从标准输入执行脚本的命令。目标的[安装与嵌入](distribution/README.md#wasm-gc)和[验证记录](../docs/wasm/VALIDATION.md)另列。
+
 ## 准备可选 profiling 系统库
 
 将目标对应的 LLVM 22.1 compiler-rt profile archive 传给开发 sysroot 准备脚本。

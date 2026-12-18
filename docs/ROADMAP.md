@@ -10,16 +10,18 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 | 运行时 | 分代 Immix、精确栈根、线程协作、异常与原生栈，以及 runtime image 注册。[运行时规范](specs/SCOOP-RUNTIME-SPEC.md) · [实现入口](../runtime/README.md) |
 | 系统库 | 工具链提供 `scoop.core` 与 `scoop.test`。`scoop.std`、`scoop.platform` 及其他基础库、图形库通过 registry 分发。单文件仅隐式依赖 core，通过 `//! dep` 显式声明其余直接依赖。各库规范列出公开合同与平台条件。[系统库源码](../sysroot/src/) · [领域规范](specs/) |
 | 开发工具 | 构建、测试、格式化、文档生成、LSP 和原生调试工具可从安装包使用。通过 [`scoop pm search` 与 `scoop pm info`](specs/SCOOP-PACKAGE-SPEC.md#84-包发现) 检索静态目录并查看版本详情。可通过 [`scoop pm publish --registry local` 和 `scoop install`](specs/SCOOP-PACKAGE-SPEC.md#92-发布到本机仓库) 在本机发布包、安装命令、子命令与 generator。registry 格式 2 已支持按 Cone 版本限制 triple，按目标发布、锁定和获取随包静态库。[registry 分阶段计划](package-manager/REGISTRY-V1.md#8-实施顺序与验收) · [包管理规范](specs/SCOOP-PACKAGE-SPEC.md) · [编辑器工具](../tooling/README.md) · [调试交付范围](debugging/IMPLEMENTATION.md) |
-| 目标与发行 | 编译器登记了 macOS、iOS、Linux、Windows 和鸿蒙 ARM64 目标。Linux 支持 x86_64 和 ARM64。ARM64 的 GNU 宿主可构建 GNU 与 musl 程序，GNU 目标另有桌面库。鸿蒙交付范围与实际宿主验证见[执行方案](harmonyos/EXECUTION-PLAN.md)。[Linux ARM64 验收](linux-arm64/VALIDATION.md) · [目标合同](specs/SCOOP-IMPL-SPEC.md) · [发行配置](../scripts/release.toml) · [构建与验证](../scripts/README.md) |
+| 目标与发行 | 编译器登记了 macOS、iOS、Linux、Windows、鸿蒙 ARM64 和 wasm32 GC 目标。Linux 支持 x86_64 和 ARM64。ARM64 的 GNU 宿主可构建 GNU 与 musl 程序，GNU 目标另有桌面库。鸿蒙交付范围与实际宿主验证见[执行方案](harmonyos/EXECUTION-PLAN.md)。[Linux ARM64 验收](linux-arm64/VALIDATION.md) · [目标合同](specs/SCOOP-IMPL-SPEC.md) · [发行配置](../scripts/release.toml) · [构建与验证](../scripts/README.md) |
 
 - 图集支持从精灵表裁图、兼容目标打包和有序精灵批绘。自绘帧与 GIF 共用帧序列，每个视图独立计时。同一 UI 宿主可跨窗口共用控件端态、静态图标和透明度棋盘。[图集设计与实测](graphics/atlas/DESIGN.md)
 - macOS、Linux GNU 和 Windows 的 `scoop.audio` 可预载 WAV 音效并混入带背压的 PCM 流。双人坦克示例分块合成背景音乐，由程序按消费进度重播或换曲。[播放库规范](specs/SCOOP-AUDIO-SPEC.md) · [可运行示例](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/README.md)
 - HTTP/1、HTTP/2 的解析、帧、HPACK、流控和消息状态已迁入普通 Scoop，帧与窗口使用值类型，增量输入及输出复用 unmanaged byte buffer。旧 C 协议后端和生产依赖已退出；独立对端、完整协议／连接／客户端／服务端测试及性能对照见[迁移设计](http-backend/DESIGN.md)与[性能报告](http-backend/REPORT.md)。
 - JSON／CLI 的精确浮点解析复用 std 的普通 Scoop 正文，缓存十进制幂的整数上下界覆盖常见输入，边界与长输入使用精确整数舍入。URL 的 URI／IRI 结构、IP 地址与相对引用解析也已迁入 Scoop；gdtoa、平台 numeric locale、浮点返回适配和 uriparser 生产依赖退役，Ryu 字符串化保留。协程跨挂起取址使用可回收的稳定帧。runtime ABI contract 为 38，metadata ABI 保持 12。[数值解析](specs/SCOOP-STDLIB-SPEC.md#42-数值与布尔解析) · [URL 规范](specs/SCOOP-URL-SPEC.md)
 
+- `wasm32-unknown-wasmgc` 支持源码检查、预编译 `scoop.core` 与 `scoop.test`、跨 Cone 编译与重链、Node.js 运行和测试。对象由引擎回收，裸数据地址与函数表索引各占 32 位。原生与 Wasm 复用 MIR 到 LIR 的函数遍历、值与签名规划输入、控制流整理和定义选择。模块及平台限制见[目标设计](wasm/DESIGN.md)、[LIR 与模块重构](wasm/LIR-REFACTOR.md)、[分阶段实施计划](wasm/IMPLEMENTATION-PLAN.md)和[验证记录](wasm/VALIDATION.md)。
+
 ## 后续工作
 
-- 共享 LIR 与 wasm32 GC 正在实施。原生路径已分开字节存储、调用规划与根活性分析，有类型 MIR 的对象和线性内存混合用例已在 V8 与 JavaScriptCore 上通过。正在接入跨 Cone 的 Wasm 成员，尚未开放 Wasm 源码目标。普通 wasm32 暂缓，wasm64 和 32 位原生目标用于检验复用边界。[目标设计](wasm/DESIGN.md) · [LIR 与模块重构](wasm/LIR-REFACTOR.md) · [分阶段实施计划](wasm/IMPLEMENTATION-PLAN.md)
+- 普通 wasm32 暂缓。wasm64 和 32 位原生目标用于检查位宽、调用与存储的复用边界，尚未登记为编译目标。
 - 编译器性能优先处理真实工程中耗时或内存占用最大的阶段。冷编译、缓存命中和最终链接分别测量。[编译性能记录与后续优先级](compiler-performance/PROGRESS.md)
 - PGO 已保留循环分块、按内联副本评分、使用实测分支与接收者分布，并减少训练原子更新。后续先接入全程序热度、验证热库重编，再做多场景配权、多路分支与值分布、低扰动采集。[原型实测](profiling/VALIDATION.md#2026-12-08-反馈构建的循环分块与调用上下文) · [五项改进的顺序与验收](profiling/DESIGN.md#116-五项缺口的实施顺序与验收)
 - 程序执行性能按工作负载比较，GC、代码生成和内置库的改动分别保留正确性覆盖。[基准入口](../benchmark/README.md) · [已启用的优化](program-performance/ENABLED-OPTIMIZATIONS.md)

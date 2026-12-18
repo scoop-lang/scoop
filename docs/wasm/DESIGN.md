@@ -1,15 +1,15 @@
 # 共享 LIR 与 wasm32 GC 目标设计
 
-2026-12-18 设计，实施进度见分阶段计划。配套阅读 [LIR 与模块重构](LIR-REFACTOR.md)和[分阶段实施计划](IMPLEMENTATION-PLAN.md)。当前已交付的行为以[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)和[编译器与产物规范](../specs/SCOOP-IMPL-SPEC.md)为准。实施时按计划先修订受影响的条款，再提交对应实现。
+2026-12-18。配套阅读 [LIR 与模块重构](LIR-REFACTOR.md)和[分阶段实施计划](IMPLEMENTATION-PLAN.md)。当前已交付的行为以[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)和[编译器与产物规范](../specs/SCOOP-IMPL-SPEC.md)为准。[验证记录](VALIDATION.md)列出已运行的命令、环境与限制。
 
-## 1. 要交付什么
+## 1. 目标与范围
 
 首个新目标是 **wasm32 GC**。Scoop 继续按 Cone 独立编译，消费目标专用的预编译 `scoop.core.slib` 和普通库，输出单个可实例化的 WebAssembly 核心模块。浏览器和 Node.js 共用模块与同一组宿主接口。普通程序的对象、数组、装箱值、闭包和协程帧由 Wasm 引擎回收。程序内保留语言所需的类型信息、分派、初始化和异常逻辑。
 
 三项架构决策约束整个实施过程。
 
 1. 保留 Parser → HIR → MIR → LIR → Codegen。原生和 Wasm 共用一套 MIR 遍历、LIR 函数和控制流、值操作、分派关系与依赖选择。LIR 结束前绑定具体存储、调用和所需的 GC／异常协议。发射器不反推 MIR。
-2. 把值的组成（`ValueShape`）、存储位置与布局（`Place`、`StorageLayout`）、调用传递（`CallAbi`）分别建模。同一个值可以同时有分量表示和可观察的字节布局。按每项操作需要的事实选择实现，不能由目标名或“机器字长”推导全部表示。
+2. 把值的组成（`ValueShape`）、存储位置与布局（`LocalStorage`、`StorageLayout`、`wasm::Place`）、调用传递（`CallAbi`）分别建模。同一个值可以同时有分量表示和可观察的字节布局。按每项操作需要的事实选择实现，不能由目标名或“机器字长”推导全部表示。
 3. 预览阶段允许直接修改源码合同、ABI、`.slib`、工具协议和缓存格式。变更时更新所有生产者和消费者，重建受影响的资源。只维护当前格式，不做新旧双读、旧入口转发或跨版本互通。同一次构建仍须检查真实的目标、类型和 ABI 相容性。
 
 普通 wasm32 暂缓。wasm64 GC、普通 wasm64、32 位原生目标均用作设计对照。首版不为它们登记 triple、构建 runtime 或增加空实现。WASI、组件模型、跨实例共享托管堆、通用 JS 互操作、任意 C 库链接和浏览器应用框架另行立项。
@@ -50,9 +50,11 @@ i686 与 ARMv7 足以区分指针大小和 i64 对齐。ARMv7 与 wasm32 则说�
 
 ## 3. 目标选择与编译路径
 
-首版建议使用 Scoop 目录名 `wasm32-unknown-wasmgc`，源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。这是 Scoop 的构建目标名，不把它传给 Clang。模块使用单个非共享 memory32，静态函数表采用 table32。以 Wasm GC、typed function references、multi-value、标准 EH 和用到的块内存操作为执行基线。宿主缺失实际所需特性时报告目标和具体原因。构建、链接不依赖本机有可运行该模块的引擎。
+Scoop 已登记目标 `wasm32-unknown-wasmgc`，源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。这是 Scoop 的构建目标名，不把它传给 Clang。模块使用单个非共享 memory32，静态函数表采用 table32。以 Wasm GC、typed function references、multi-value、标准 EH 和用到的块内存操作为执行基线。执行器按实际模块报告装载错误。构建、链接不依赖本机有可运行该模块的引擎。
 
 沿用[静态目标目录](../../compiler/target-data/targets.toml)和[已有组合设计](../target-refactor/COMPOSITION.md)。编译宿主、输出 target 和运行 provider 分开选择。为 Linux 或 macOS 构建的编译器可以生成相同目标模块。Node 和浏览器只要消费相同 import 合同，就共用同一套目标库。
+
+[开发环境](../../scripts/README.md#wasm-gc-开发环境)可直接建立预编译库。`scoop check` 和 `scoop doc` 按目标选择源码与声明。`scoop build`、`scoop link` 产生目标产物，`scoop run`、`scoop test` 使用 PATH 中的 Node.js。自定义宿主可按[安装说明](../../scripts/distribution/README.md#wasm-gc)使用随包发布的 `host.mjs`。
 
 ### 3.1 从 concrete MIR 到目标产物
 
@@ -65,7 +67,7 @@ AST → Export HIR + LocalConcreteHir → concrete MIR
          ├─ LLVM 发射原生对象
          └─ Wasm 发射可重定位定义
     → 每个 Cone 的目标专用 .slib
-    → 共享定义选择、初始化、可达性与 ODR 处理
+    → 共享依赖顺序、ODR 提供方顺序和可达性遍历
          ├─ 原生工具链
          └─ Wasm 模块组装
 ```
@@ -81,8 +83,8 @@ HIR 负责目标相关的语言诊断。MIR 保留求值顺序、数组边界检
 | 场景 | 由谁决定 | wasm32 GC 示例 |
 | --- | --- | --- |
 | 字段投影、整值复制 | `ValueShape` 保留字段身份、类型和快照要求 | `data` 为裸地址，`length` 为 Long。复制须保留可观察的 padding |
-| 未取址的局部、class 字段、数组元素 | `StorageLayout` 把值映射到具体位置 | 可以存入多个 local、GC struct 字段或按分量组织的数组。可观察的字节须随值保存 |
-| `addressOf(buffer)` 与指针别名 | MIR 确定 `Place` 的身份与生存期，LIR 选择可寻址存储 | 16 字节、8 对齐。后续读写共享该位置，已取得的副本保持原值 |
+| 未取址的局部、class 字段、数组元素 | 存储投影把值映射到具体位置 | 可以存入多个 local、GC struct 字段或按分量组织的数组。可观察的字节须随值保存 |
+| `addressOf(buffer)` 与指针别名 | MIR 确定 位置的身份与生存期，LIR 选择可寻址存储 | 16 字节、8 对齐。后续读写共享该位置，已取得的副本保持原值 |
 | 函数传参与返回 | `CallAbi` 使用值的组成，必要时读取字节布局 | 可用两个 i64 携带完整记录。被调者若取址须有自己的副本 |
 | `sizeOf / alignOf` | 查询目标规定的可寻址字节布局 | 返回 16 和 8，与函数参数个数及 GC 内部字段数无关 |
 
@@ -128,9 +130,9 @@ HIR 对已知具体类型在查询表达式上报告错误。模板内的 `sizeO
 
 Wasm 类型等价可能合并结构相同的定义。调研中两个独立声明、字段相同的 struct 在两个引擎上都通过了彼此的 `ref.test`。Scoop 继续用既有 exact type、实例化实参、继承与接口关系决定 `is/as/as?`、catch 和拆箱。链接时可给入选的精确类型分配紧凑编号，编号只在当前模块内有效。`ref.test` 或 `ref.cast` 只能在已满足源码类型语义的路径上使用。
 
-接口视图保留底层对象和对应 exact interface 的分派信息。首版采用对象 ref 与接口表 ref 两分量，`===` 只比较对象，空接口也以对象分量判空。公共分派计划保留方法来源、父接口投影路径、默认实现、菱形路径上的最终实现及必要的 adapter。原生由此计算槽偏移，Wasm 生成有类型的表字段和父表引用。两者不重复解析继承关系。类虚调和接口调用通过已适配的完整签名执行。
+接口值由对象 ref 与接口表 ref 组成。`===` 和判空只看对象分量。公共[逻辑分派](../../compiler/lir-lower/src/dispatch.rs)处理方法来源、父接口槽、默认实现和菱形继承。原生把结果投影为表偏移。Wasm 在链接时对每个实际使用的视图建表，以对象的名义类型编号选择对应表项。父接口转换沿用同一个对象并取目标视图。方法字段带有完整函数类型，只有可达槽及其实际实现会进入模块。类虚调、接口调用和闭包均可根据需要适配 receiver 后经 `call_ref` 调用。
 
-闭包包含捕获字段及调用入口，保留既有函数适配及 suspend 签名。值上转成 `Any` 或接口时才按装箱规则物化对象，拆箱、值 receiver 和接口 thunk 取得值快照。
+闭包对象包含捕获字段，调用入口由具体闭包类型及其函数视图确定。函数子类型比较保留普通与 suspend 的区别、receiver、参数逆变与结果协变。擦除后相同的调用签名不能决定源码类型相容性。值上转成 `Any` 或接口时按装箱规则物化对象，拆箱、值 receiver 和接口 thunk 取得值快照。
 
 ### 5.2 值、数组与字符串
 
@@ -146,15 +148,15 @@ Wasm 类型等价可能合并结构相同的定义。调研中两个独立声明
 | ZST 数组 | 仅保留对象身份和 i64 逻辑长度 | 无元素存储。初始化、越界、右值副作用、迭代和复制仍按逻辑长度执行 |
 | String | 不可变包装对象和 GC 字节数组 | UTF-8，允许 U+0000。按标量索引，字节长度可常数时间取得 |
 
-实施前修改语言规范 §10.1，明确原生值数组保持现有连续布局，Wasm GC 普通数组保证按索引访问的值语义与不逐元素装箱。连续字节在合法借用期间可观察。GC-free 只决定能否借出或查询字节布局，不自动选择另一套数组算法。首版复用分量存储。只有字节可观察性确有要求或实测有收益时，才为具体元素引入专门的连续字节后备。
+[语言规范 §10.1](../specs/SCOOP-SPEC.md)规定原生值数组保持现有连续布局，Wasm GC 普通数组保证按索引访问的值语义与不逐元素装箱。连续字节在合法借用期间可观察。GC-free 只决定能否借出或查询字节布局，不自动选择另一套数组算法。首版复用分量存储。只有字节可观察性确有要求或实测有收益时，才为具体元素引入专门的连续字节后备。
 
 MIR 先按源码顺序求值并完成逻辑边界检查。多分量写入使用已取得的整值快照，各分量写入之间没有可重入调用。部分字段更新保留其余分量。重叠拷贝先确定方向或快照，转换为不同数组产生新的 identity。`ArrayList<T>` 实际依赖 `MutableArray<MaybeUninit<T>>`，清空、移除和扩容必须一起验证。
 
-长度与索引在源码保持 `Long`。GC 数组实际长度零扩展为 `Long`。只有通过逻辑检查后才转换物理下标，`2^32 + 1` 不得变成下标 1。分配时按实际后备数组的元素数检查，借出时另查连续区的字节容量。超过可表示范围走分配溢出路径，provider 实际分配失败按宿主资源失败处理。不得把物理元素数限制施加到 ZST。
+长度与索引在源码保持 `Long`。容器保存 i64 逻辑长度，GC 数组列使用 i32 计数。只有通过逻辑检查后才转换物理下标，`2^32 + 1` 不得变成下标 1。分配时按实际后备数组的元素数检查，借出时另查连续区的字节容量。超过可表示范围走分配溢出路径，provider 实际分配失败按宿主资源失败处理。不得把物理元素数限制施加到 ZST。
 
 ### 5.3 裸地址借用
 
-`pin(object)` 要求真实对象地址，Wasm GC 不具备该能力。作用域借用只向 callback 暴露 GC-free 元素或只读 UTF-8 字节。Wasm 目标的规范应允许下述可观察等价的暂存方式。
+`pin(object)` 要求真实对象地址，Wasm GC 不具备该能力。作用域借用只向 callback 暴露 GC-free 元素或只读 UTF-8 字节。[Wasm 借用实现](../../compiler/codegen-wasm/src/body/borrow.rs)按以下规则暂存数据。
 
 1. 最外层借用在可回收的线性临时区取得对齐的连续存储。按逻辑索引将分量打包成目标的字节布局，保留可观察的 padding。先检查元素数乘 stride 和实际地址范围。空区间与 ZST 也返回非零、符合对齐的地址，空区间不可解引用。
 2. 以同一数组或字符串的对象身份复用活跃借用。嵌套借用保持同一地址，内层退出不能结束外层生命周期。只读数据可继续从原存储读取。
@@ -169,7 +171,7 @@ MIR 先按源码顺序求值并完成逻辑边界检查。多分量写入使用�
 
 每个实例只有一个执行线程。实例内的普通原子 load/store、交换、CAS 保留单次求值、返回值和引用 identity，目标无需跨线程原子指令。保留内存序的静态检查。单线程的读改写序列内部不得调用用户或宿主代码。首版不提供跨 worker 的对象共享、阻塞池、线程创建和原生 TLS。线性内存的 threads 特性不能直接用于跨线程共享 GC 对象，相关标准工作见 [Shared-Everything Threads](https://github.com/WebAssembly/shared-everything-threads/blob/main/proposals/shared-everything-threads/Overview.md)。
 
-模块只定义一个 Scoop 异常 tag，携带原始 `Throwable` 引用。用标准 `try_table` 连接 MIR 已经确定的正常、异常与清理后继。catch 先捕获该 tag，再按语言类型关系匹配。重抛和跨挂起保存都保留原对象。正常、返回、抛异常及循环跳转退出的 finally 恰好执行一次。宿主终止、未预期的宿主异常和 Wasm trap 不转成 Throwable。除零、失败的 `as`、失败的 `!!` 和下标越界必须先走语言检查，signed `MIN / -1` 返回 MIN。不得指望用 catch 捕获引擎 trap。
+需要语言异常时模块只定义一个 Scoop 异常 tag，携带原始 `Throwable` 引用。用标准 `try_table` 连接 MIR 已经确定的正常、异常与清理后继。catch 先捕获该 tag，再按语言类型关系匹配。重抛和跨挂起保存都保留原对象。正常、返回、抛异常及循环跳转退出的 finally 恰好执行一次。宿主终止、未预期的宿主异常和 Wasm trap 不转成 Throwable。除零、失败的 `as`、失败的 `!!` 和下标越界必须先走语言检查，signed `MIN / -1` 返回 MIN。不得指望用 catch 捕获引擎 trap。
 
 沿用 MIR 的 continuation、frame、挂起状态、恢复胜者和 pending action。当前 TaskContext 放在实例内有类型的 global，切换与恢复遵循[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)第 8～9 章。frame 保存真实存活的值和仍能通过指针观察的位置，恢复后清掉已消费的引用。
 
@@ -200,15 +202,15 @@ MIR 先按源码顺序求值并完成逻辑边界检查。多分量写入使用�
 
 ### 6.3 core 和测试库的真实依赖
 
-以[现有 core manifest](../../sysroot/src/scoop.core/Cone.toml)的源文件选择机制拆分实现。共享声明、泛型正文和算法只保留一份。以下差异需在正式发布前闭合。
+以[现有 core manifest](../../sysroot/src/scoop.core/Cone.toml)的源文件选择机制拆分实现。共享声明、泛型正文和算法只保留一份。专属实现由目标条件选入，系统库与普通 Cone 使用相同的编译管线。
 
 | 现有路径 | wasm32 GC 的处理 |
 | --- | --- |
-| [输出](../../sysroot/src/scoop.core/src/io.scoop)、[实参](../../sysroot/src/scoop.core/platform/native/program_arguments.scoop)、[退出](../../sysroot/src/scoop.core/platform/native/process.scoop) | 保留 `print/println` 及四种 main 的语义。将字节后备换为目标内建操作和上表导入，保持 `__scoopProgramArguments` 的已解析入口 |
-| [十进制整数](../../sysroot/src/scoop.core/src/integer_decimal.scoop)、[浮点文本](../../sysroot/src/scoop.core/src/floating_text.scoop) | 整数复用 GC-free 局部取址。浮点保留既有拼写和最短表示规则，首版把 vendored Ryu 所需的数字生成移植为目标内部 Scoop 正文并做差分测试，避免依赖 JS 数字转字符串 |
+| [输出](../../sysroot/src/scoop.core/platform/wasmgc/io.scoop)、[实参](../../sysroot/src/scoop.core/platform/wasmgc/program_arguments.scoop)、[退出](../../sysroot/src/scoop.core/platform/wasmgc/process.scoop) | 保留 `print/println` 及四种 main 的语义。将字节后备换为目标内建操作和上表导入，保持 `__scoopProgramArguments` 的已解析入口 |
+| [十进制整数](../../sysroot/src/scoop.core/src/integer_decimal.scoop)、[浮点文本](../../sysroot/src/scoop.core/src/floating_text.scoop) | 整数复用 GC-free 局部取址。浮点保留既有拼写和最短表示规则，[Ryu 数字生成](../../sysroot/src/scoop.core/platform/wasmgc/ryu.scoop)移植自仓库内的 C 实现，避免依赖 JS 数字转字符串 |
 | [UTF-8](../../sysroot/src/scoop.core/src/utf8.scoop)、[字节借用](../../sysroot/src/scoop.core/src/data_borrow.scoop)、[C 字符串](../../sysroot/src/scoop.core/src/cstrings.scoop) | 复用严格／宽松解码、复制和 `withCString` 正文。保留其嵌入 NUL 检查和末尾补零。将 `strlen` 依赖从公共声明拆出，按需在合法线性地址上读取 |
 | [ArrayList](../../sysroot/src/scoop.core/src/array_list.scoop)、[原生原子值](../../sysroot/src/scoop.core/platform/native/atomic_values.scoop)、[Wasm 原子值](../../sysroot/src/scoop.core/platform/wasmgc/atomic_values.scoop) | 覆盖未初始化槽和引用清除。把 `coreAllocationOverflow` 接到同一目标的分配溢出路径，去除原生 `scoop_rt_allocation_overflow` 依赖。单线程原子操作保留原语义，去除系统 `sched_yield` 依赖 |
-| [GC 接口](../../sysroot/src/scoop.core/platform/native/gc.scoop)、[回调](../../sysroot/src/scoop.core/platform/native/foreign_callback.scoop)、[阻塞协程](../../sysroot/src/scoop.core/platform/native/coroutine_blocking.scoop) | 按目标选择源和 HIR 必需声明集。[Wasm 版 gcAdjustPressure](../../sysroot/src/scoop.core/platform/wasmgc/gc.scoop) 保留无状态提示。首版不提供 pin、显式 GC handle、强制收集／统计、nursery 参数、native 回调及依赖它们的 blocking 操作。保留普通 suspend、任务与取消。检查 executor 协议和所有引用方 |
+| [GC 接口](../../sysroot/src/scoop.core/platform/native/gc.scoop)、[回调](../../sysroot/src/scoop.core/platform/native/foreign_callback.scoop)、[阻塞协程](../../sysroot/src/scoop.core/platform/native/coroutine_blocking.scoop) | 按目标选择源和 HIR 必需声明集。[Wasm 版 gcAdjustPressure](../../sysroot/src/scoop.core/platform/wasmgc/gc.scoop) 为无操作，参数仍求值一次。首版不提供 pin、显式 GC handle、强制收集／统计、nursery 参数、native 回调及依赖它们的 blocking 操作。保留普通 suspend、任务与取消。[任务执行](../../sysroot/src/scoop.core/platform/wasmgc/executor_task.scoop)沿用公共 executor 协议 |
 | [scoop.test](../../sysroot/src/scoop.test/Cone.toml) | 保留断言、测试目录、选择、事件和失败语义。测试宿主按用例创建实例并收集输出，实例外控制超时及异常终止。移除该目标对 POSIX／Windows 进程及捕获 C 源的要求 |
 
 首版显式诊断不支持的 `release` 块、任意外部库及原生声明、native-app、动态库、原生调试栈、GC stress 和 PGO 选项。目标默认关闭原生栈快照，`printStackTrace` 采用已有关闭时的行为。`dispose/close/use` 和 finally 保持可用。GC 不提供原生对象销毁时回调，不能把宿主的非确定性 finalizer 当作 release。涉及移除的公共入口以条件选源和普通名称解析体现，不能用返回假地址或伪造 GC 数据的实现维持接口。
@@ -219,8 +221,6 @@ MIR 先按源码顺序求值并完成逻辑边界检查。多分量写入使用�
 
 沿用目标专用 `.slib`、静态依赖闭包和最终结果缓存。generic 正文仍在定义处绑定，普通非泛型正文只由 provider 生产。链接器对保留的定义统一分配模块内编号。
 
-[实施计划](IMPLEMENTATION-PLAN.md)从 W0 明确规范与原生基线开始。W1 解耦值、存储和调用。W2 从有类型的 MIR 生成最小模块，在同一函数中通过 GC 对象、直接调用和裸地址计算出 42。W3 将同一用例拆到两个 Cone，经过真实 `.slib` 读写仍应得到 42，再分别验证分派、数组、异常和协程。
+[实施计划](IMPLEMENTATION-PLAN.md)记录 W0 至 W6 的依赖和验收。最小 [Counter 专测](../../compiler/lir-lower/src/tests/wasm.rs)覆盖同一函数内的引擎引用、直接调用和线性地址。正式验收使用[三 Cone 应用](../../tests/fixtures/driver/wasm-gc/fixture.toml)以及[测试宿主 fixture](../../tests/fixtures/driver/wasm-gc-test/fixture.toml)。
 
-W4 用完整预编译 core 跑通正式命令后才开放普通源码目标。W5 接入跨库应用和测试宿主，W6 验收安装资源与原生回归。
-
-首版交付要求用预编译 core、两个普通库和一个应用，经正式 `scoop`、`scoopc`、`scoop-link` 构建并运行。应用同时覆盖共享泛型实例、接口、数组、异常、输出和宿主参数。重复构建复用已有结果。相同模块在两个独立引擎中得到相同可观察结果。原生目标保持既有语言、GC、异常和 FFI 行为。
+当前目标通过预编译 core、两个普通库和应用覆盖共享泛型实例、接口、数组、异常、输出与宿主参数。独立重链和命中沿用既有工具入口。[验证记录](VALIDATION.md)区分不依赖引擎的结构测试、真正运行的模块与原生回归。

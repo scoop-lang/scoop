@@ -18,6 +18,39 @@ scoop --version
 
 每次构建通过 `--target <triple>` 选择已装目标。Windows x64 的一个宿主工具链支持 MSVC UCRT、LLVM-MinGW MSVCRT 与 LLVM-MinGW UCRT。其他 Scoop 库在项目的 `Cone.toml` 中声明，由 PM 按目标从配置的 registry 获取，缺省为 `https://registry.scoop-lang.org/`。
 
+## Wasm GC
+
+当 `scoop-install target list` 列出 `wasm32-unknown-wasmgc` 时，可以为当前工具链添加该组件。以下命令假定已有 `main.scoop`，且 PATH 中提供 Node.js 26。
+
+```sh
+scoop-install target add wasm32-unknown-wasmgc
+scoop build main.scoop --target wasm32-unknown-wasmgc --release -o main.wasm
+scoop run main.scoop --target wasm32-unknown-wasmgc --release
+```
+
+目标包提供预编译系统库和 `docs/wasm32-unknown-wasmgc` 离线 API。自定义宿主可以将 `lib/wasm32-unknown-wasmgc/host.mjs` 与模块一起部署到支持 Wasm GC 和标准异常处理的浏览器。以下代码在 ES 模块中执行，假定相同目录有这两个文件。
+
+```js
+import { runScoop } from "./host.mjs"
+
+const response = await fetch("./main.wasm")
+const app = await WebAssembly.compile(await response.arrayBuffer())
+const streams = [null, new TextDecoder(), new TextDecoder()]
+const code = runScoop(app, {
+    argv: ["main.wasm"],
+    write(fd, bytes) {
+        const text = streams[fd].decode(bytes, { stream: true })
+        if (text) (fd === 1 ? console.log : console.error)(text)
+    },
+    flush(fd) {
+        const rest = streams[fd].decode()
+        if (rest) (fd === 1 ? console.log : console.error)(rest)
+    },
+})
+```
+
+这里的控制台示例按片段显示文本。要精确保留标准流，请同步消费或复制每次回调收到的字节。`argv[0]` 是模块显示名，`code` 为本次运行的有符号 32 位返回值。每次 `runScoop` 都创建新实例。普通应用通过 [Scoop 宿主接口](../../docs/wasm/DESIGN.md#62-模块和宿主之间的最小接口)取得参数和输出。
+
 ## 工具与项目
 
 使用 `scoop-install` 切换版本时，默认和显式 `--cache-dir` 都按明确工具链发行身份选择独立目录；无需清理其他版本的缓存。目录内继续跟踪实际源码、有效清单配置和依赖产物，不监控工具文件或 SDK 状态。

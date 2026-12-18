@@ -1,8 +1,8 @@
 # LIR 与目标相关模块的职责重构
 
-本文服务于[共享 LIR 与 wasm32 GC 目标设计](DESIGN.md)。重构前的描述以主线 `eb7e7685c` 为基线。文内新增的数据类型和模块名用于描述落点，实施顺序及验收见[分阶段实施计划](IMPLEMENTATION-PLAN.md)。每次迁移都要移除对应的旧决策点。
+本文记录[共享 LIR 与 wasm32 GC 目标设计](DESIGN.md)的实际实现。重构前的对照以主线 `eb7e7685c` 为基线。实施顺序见[分阶段实施计划](IMPLEMENTATION-PLAN.md)，实测结果见[验证记录](VALIDATION.md)。
 
-已经落地的入口包括 [ValueShape](../../compiler/lir/src/value_shape.rs)、[存储规划](../../compiler/lir-lower/src/storage/mod.rs)、[字节几何](../../compiler/lir/src/value_layout/geometry.rs)和[共享控制流整理](../../compiler/lir-lower/src/control_flow/mod.rs)。[ModuleData](../../compiler/lir/src/module.rs) 只关联完整模块的函数载荷与导出记录。原生签名、符号与站点属于 [NativeExecution](../../compiler/lir/src/function.rs)。[函数遍历](../../compiler/lir-lower/src/function/operations.rs)共用基本块、标量、聚合和指针 lowering，[Wasm 投影](../../compiler/lir-lower/src/wasm.rs)和[独立的发射器](../../compiler/codegen-wasm/src/lib.rs)已用于对象与线性位置混合的执行专测。下文按迁移前的问题解释各项设计。
+首先看三个入口。共享的[函数遍历](../../compiler/lir-lower/src/function/operations.rs)决定求值和控制流顺序，[原生投影](../../compiler/lir-lower/src/function/native.rs)与 [Wasm 投影](../../compiler/lir-lower/src/function/wasm.rs)提供不同的内存和调用操作。输出都是 [Module](../../compiler/lir/src/module.rs) 与 [Function](../../compiler/lir/src/function.rs)，以类型参数绑定完整的目标载荷。Wasm 的目标类型、值分量、操作和调用计划见 [lir::wasm](../../compiler/lir/src/wasm.rs)。
 
 ## 1. 边界与取舍
 
@@ -13,13 +13,13 @@
 - **在信息完整处决定物理实现。** MIR 先确定位置和清理的可观察语义。表示规划保留类型身份和分量。具体存储与 ABI 分别消费这些事实。函数 CFG 确定后完成原生根和异常处理，最终入选的定义集合交给链接器编号。
 - **只为实际使用者拆分。** 保留一份 `Module / Function / BasicBlock` 主体和共享操作。原生的内存、机器根、展开与对象文件细节进入专属分支。Wasm GC 有自己的类型和访问描述。无需再引入一层通用 IR、后端注册系统或六份架构实现。
 
-直接在 MIR 处分出一整套 Wasm lowering 会复制字段投影、调用适配和跨 Cone 物化。只在当前 LIR 之后更换 emitter 又会碰到已被改写成裸偏移的字段、已消失的类型关系以及为原生 runtime 构造好的调用。分界据此放在现有 LIR prepare 和 complete 内。
+分界位于 LIR 的 prepare 和 complete 内。此处仍有 MIR 绑定的字段、方法与精确类型，也已知道这次构建的地址域、对象表示和调用合同。这样，原生后端可继续使用偏移、写屏障与机器根，Wasm 后端可取得 GC struct、数组列、线性内存与调用类型。两者都能直接消费已经绑定的 LIR 操作。
 
 ## 2. 目标事实和模块归属
 
 ### 2.1 一个目录，按职责取用
 
-[静态目录](../../compiler/target-data/targets.toml)继续是合法目标组合的唯一来源。保留 `ValidatedLirTargetSelection` 的一次选择和类型化投影。把[当前目录构建](../../compiler/target-data/build.rs)中所有目标必填的 LLVM、原生部署和 C 工具项移入原生记录。[Python 目录读取](../../scripts/target_catalog.py)同样先区分组合，再读取专属字段。建造数据时选择完整的分支，不用空字符串、假 Mach-O／ELF、虚构的 Rust target 或成串可空属性表示 Wasm。
+[静态目录](../../compiler/target-data/targets.toml)登记实际支持的组合。[CompilationTarget](../../compiler/lir/src/target_selection.rs)区分 `Native(ValidatedLirTargetSelection)` 和 `WasmGc(GcTarget)`。[Rust 目录](../../compiler/target-data/src/catalog.rs)与 [Python 目录](../../scripts/target_catalog.py)按实际组合读取专属字段。`SourcePlatform` 只向前端传递适用的源码和 core 规则。宿主与输出目标分别选择。
 
 | 数据归属 | 内容 | 生产和消费 |
 | --- | --- | --- |
@@ -30,7 +30,7 @@
 | 调用和异常 | Scoop 调用分类、外部调用的可用种类、原生展开或 Wasm tag | codegen ABI 规划只读完整签名和物理表示，LIR 绑定调用及异常边 |
 | 发射和最终组装 | Native 的 LLVM profile、frame、对象 machine、relocation、SDK、链接器，或 Wasm 的内存和表地址类型、模块特性、宿主 ABI | compiler 与 linker 各取自己的记录。宿主 JS 适配器不选择类型布局 |
 
-具体重构 [TargetLayoutDescription](../../compiler/lir/src/target.rs)、[BackendProfileContract](../../compiler/lir/src/backend.rs)、[目标选择](../../compiler/lir/src/target_selection.rs)及 [TargetDefinition](../../compiler/target-data/src/catalog.rs)。以共同的数据布局加封闭的 Native 和 WebAssembly 记录组织。Native 继续要求完整的目标、LLVM、frame、EH 与对象格式组合。WebAssembly 首个有效组合只绑定 memory32、table32、引擎 GC、标准 EH 与相应宿主 ABI。相互依赖的选项由同一组合提供，禁止按宿主位宽、C `long`、对象格式或名称后缀补全。不要为远期目标先造可配置的笛卡尔积。
+[原生布局](../../compiler/lir/src/target.rs)与[后端合同](../../compiler/lir/src/backend.rs)仍要求完整的 LLVM、frame、EH 及对象格式组合。[GcTargetProfile](../../compiler/lir/src/wasm.rs)持有实际使用的目标身份与数据布局，Wasm 运行合同固定为 memory32、table32、引擎 GC 和标准 EH。地址宽度取自被访问的地址域，不能按宿主位宽、C `long` 或名称后缀补全。
 
 ### 2.2 代码迁移表
 
@@ -54,24 +54,24 @@ stage 间继续通过数据 crate 通信。`scoop-lir` 定义 LIR、规划请求
 
 ### 2.3 在现有 crate 内按功能拆分
 
-目前 [lir::Module](../../compiler/lir/src/module.rs) 同时持有 release hooks、C 函数和数据桥等信息。[lower_graph](../../compiler/lir-lower/src/lowering.rs) 在同一条流程上完成 `native_abi.complete`、类型描述符、初始化、gateway、callback、函数正文、roots 和模块组装。逐个添加 `is_wasm` 会使目标判断进入每个调用者。
+[`Module<T>`](../../compiler/lir/src/module.rs)持有 Cone、函数和对应的目标数据。`ModuleData` 关联函数的执行信息与导出记录。`NativeModule` 保留 release hooks、C 函数和数据桥。[原生组装](../../compiler/lir-lower/src/lowering.rs)承担 TD、机器根及原生入口，[Wasm 组装](../../compiler/lir-lower/src/wasm.rs)建立 `ModuleInfo` 及 `wasm::Exports`。两条路径都使用 `ConeLirOutput<T>`。
 
-下表给出 `lir-lower` 内的职责。名称表示建议归属，已有文件能承担同一职责时直接复用。实际拆分随相应的生产者和消费者一起进行。
+下表按职责列出 `lir-lower` 入口。一个模块可有就近实现的原生和 Wasm 投影。
 
 | 模块 | 生产的结果 | 不应依赖的内容 |
 | --- | --- | --- |
-| `dependencies` | 已绑定 MIR 引用需要的布局、调用、定义及初始化记录。使用与后续 lowering 一致的角色选择 | slib reader、文件 I/O、driver 实现 |
-| `representation` | 按具体类型建立 `ValueShape`。先分配类型身份再建立递归引用、字段和变体投影 | ABI 传参方式、GC 根、LLVM 类型和模块内编号 |
-| `storage` | 从值和具体位置确定 `StorageLayout`。统一字段几何、取址、快照以及分量映射 | 整签名分类、safepoint 活性和调用寄存器 |
-| `dispatch` | 使用上游已解析的方法来源、继承关系和最终实现，派生逻辑表视图与所需签名 | 原生表的字节偏移、Wasm 字段编号 |
-| `abi` | 建立请求并将 `scoop-abi-plan` 返回的 `CallAbi` 绑定到定义、调用和 adapter | 普通值存储的构造、重新计算字段位置和 scan |
-| `function` | 共享 MIR 遍历、实参顺序、快照、操作和临时值编号，消费上述计划 | 第二套按目标遍历 MIR 的函数构造器 |
+| [dependencies](../../compiler/lir-lower/src/dependencies.rs) | 从已绑定的 MIR 得出原生布局、调用与注册依赖。Wasm 直接按已选库的持久类型与函数引用绑定 | 归档 I/O、driver 实现 |
+| [representation](../../compiler/lir-lower/src/representation.rs) | 按具体类型建立 `ValueShape`，保留名义类型、字段和变体的类型化引用 | 调用分类、机器根、LLVM 或 Wasm 模块编号 |
+| [storage](../../compiler/lir-lower/src/storage/mod.rs) 和 [wasm/values](../../compiler/lir-lower/src/wasm/values.rs) | 根据值和用途取得字节布局或分量投影，复用[字节几何](../../compiler/lir/src/value_layout/geometry.rs) | 整签名分类、safepoint 活性和调用寄存器 |
+| [dispatch](../../compiler/lir-lower/src/dispatch.rs) 和 [relations](../../compiler/lir-lower/src/relations.rs) | 读取已解析的方法来源、继承与实际实现，派生逻辑槽和函数类型关系 | 原生表的字节偏移、Wasm 字段编号 |
+| `abi`、`native_abi` 和 `wasm::Prepared` | 提交完整签名，并将 ABI 规划结果绑定到定义、调用和适配入口 | 从参数传递规则反推字段与 scan |
+| [function](../../compiler/lir-lower/src/function.rs) | [bindings](../../compiler/lir-lower/src/function/bindings.rs) 分配位置，[operations](../../compiler/lir-lower/src/function/operations.rs) 复用块遍历、实参顺序、数组、字符串、指针和清理逻辑 | 第二套按目标遍历 MIR 的函数构造器 |
 | `control_flow` | 普通和异常边、清理、分支折叠、裁剪与引用重映射。复用 [lir::dataflow](../../compiler/lir/src/dataflow.rs) 的操作数和定义遍历 | 依靠是否有原生 safepoint 推断内存效果 |
 | `native`、`wasm` | 各自处理确实不同的机器合同、原生根与 bridge，或 GC 堆类型、宿主入口和 tag。专属实现可就近放在所属功能模块中 | 复制整套公共 pipeline |
 
-`lowering` 只串联这些步骤。准备阶段先取得参与签名的值和逻辑槽，再申请完整 ABI。绑定后才填物理分派入口，不形成 TD 和调用分类互相等待的循环。`callable_abi / exact_callable_abi / layout_exports` 从同一份结果生成导出。
+模块准备阶段取得实际参与签名的值和逻辑槽。规划器返回完整 ABI 后，完成阶段绑定函数体与导出。原生保留精确布局与调用导出。Wasm 由同一份计划产生定义、导入及调用点使用的类型。
 
-在完整 `Module` 中保留 cone、函数、逻辑初始化和定义身份。用 `Native { … }` 或 `WasmGc { … }` 封闭分支承接目标载荷。在实际需要的函数和操作上同样区分载荷，见 §6.1。公共算法按数据的用途消费，不能为满足另一分支而构造伪造记录。无需新增一套通用后端接口，也无需在 W2 的第一个 Wasm 用例前移动所有原生文件。
+函数降级共用 `FunctionLowerer` 和块遍历。`Operations` 仅在 `lir-lower` 内处理目标投影。原生普通函数与 release hook 复用同一个 `Projection`，共享输入按模块借用。Wasm 的[调用](../../compiler/lir-lower/src/function/wasm/calls.rs)、[引用](../../compiler/lir-lower/src/function/wasm/references.rs)和[值](../../compiler/lir-lower/src/function/wasm/values.rs)各自消费已经绑定的投影。任何 stage 都不需要通过插件注册后端。
 
 ## 3. 分开值、存储与调用
 
@@ -81,12 +81,12 @@ stage 间继续通过数据 crate 通信。`scoop-lir` 定义 LIR、规划请求
 
 ```text
 exact type + bound fields                         → ValueShape
-ValueShape + MIR place + storage use              → StorageLayout
+ValueShape + MIR place + storage use              → byte layout or typed components
 ValueShape + whole signature + any needed layouts → CallAbi
 native storage + final CFG + native call sites    → native root plans
 ```
 
-`StorageLayout` 和 `CallAbi` 分别消费 `ValueShape`。仅当调用约定需要字节几何时才传入对应布局。原生间接调用可能要求额外的参数副本或结果位置，complete 用已知存储布局创建这些位置。普通位置不以调用分类结果作为自身类型。
+`StorageLayout` 处理有可观察字节布局的位置，`wasm::Component` 处理有类型的分量。两者均可用于同一个函数。只有调用约定真正需要字节几何时才传入对应布局。原生间接调用要求额外参数副本或结果位置时，complete 依据已知存储布局物化。
 
 ### 3.1 ValueShape 保留值的组成
 
@@ -96,19 +96,19 @@ native storage + final CFG + native call sites    → native root plans
 
 ### 3.2 Place 与 StorageLayout 描述具体存储
 
-`Place` 标识可被观察的存储位置及生存期。`StorageLayout` 按位置用途给出 ZST 处理、字节几何或有序槽投影。一个类型可以同时用到多种布局。保留 [LayoutKey](../../compiler/identity/src/entity/runtime_identity.rs) 的 `exact type + target profile + representation role` 区分需跨 Cone 共享的布局。保留 ManagedValue、ManagedObject、CValue 的区别，把 NativeFunctionPointer 改为描述用途的 StaticFunctionPointer。只在本函数使用的临时位置无需新增持久身份。
+MIR 确定位置的身份与生存期。[LocalStorage](../../compiler/lir/src/function/place.rs) 的目标分支选择实际存储。原生持久布局按 exact type、目标与布局角色区分。Wasm 局部则使用 `Components`、`Linear` 或 `AddressToken`。无需为仅在本函数内使用的临时位置增加持久身份。
 
 以 wasm32 GC 的 `Buffer` 为例，普通临时值可用持有完整字节的分量，GC 对象可以存多个字段。取址使用 16 字节、8 对齐的连续位置。两个已复制的变量各有自己的位置。若从已取址变量读取一个值，此次读取必须反映此前的别名写入，不能用取址前的旧分量代替。`sizeOf / alignOf` 只消费合法的可寻址字节布局。
 
 **迁移现有存储消费者。**
 
-1. 将 [LocalStorage](../../compiler/lir/src/function/place.rs) 的普通非零分支改为值与位置的绑定，保留逻辑 ZST 和取址 ZST。`IncomingResult` 的 sret 关系只在对应的原生间接调用中绑定。`address_taken` 对非零值也有意义。`@CLayout`、裸指针和全局存储从相同的字节布局获得 size、align 与投影。
-2. 将 [StructDef](../../compiler/lir/src/metadata/structs.rs) 中无条件存在的 size、align 归入实际字节布局。字段读写、box、数组、闭包、frame 和 `MaybeUninit` 取得具体投影。共享的装箱操作携带精确 payload 身份与值快照。原生专用的 [TD、payload_offset 与字节位置](../../compiler/lir/src/boxing.rs) 由该分支持有。
+1. [`StorageLayout<T>`](../../compiler/lir/src/value_layout/typed.rs) 区分 ZST 与非零字节值。`ByteValue` 记录物理类型及字节几何，`NativeValue` 另外持有扫描描述。只有原生的间接返回需要 `IncomingResult` 等位置。可取址的零大小值仍有独立的地址。
+2. 原生 struct 保留其字节布局。Wasm 使用 `LirType::EngineRef`、有序聚合和 `WasmRecord` 表示引擎引用、值分量以及必须保留全部字节的记录。字段、box、数组、闭包与 frame 读取相应投影。`EngineRef` 没有伪造的字节宽度。
 3. 将普通尺寸与几何查询收归 storage，去掉 `abi::classify_storage → safepoints`。原生按含引用的具体字节布局派生一次 scan，供分配、静态根、调用与活性处理读取。引擎槽用分量类型表达引用。普通存储无须先选 ABI 或生成 scan。
 
 **字节布局。** 复用 [StorageLayoutCursorV1](../../compiler/lir/src/value_layout/geometry.rs) 的字段放置、pack、padding、尾对齐和溢出算法。把 `require_target` 中针对所有存储的 `maximum_managed_object_size` 检查移到实际原生对象的分配边界。线性内存按地址域及分配范围检查，GC 数组按后备元素数检查。不要把语言对齐、C 结构约束和原生对象上限混为一项。
 
-按 [LoweringContext](../../compiler/lir-lower/src/target.rs) 和 [TypeInstanceShapeV1](../../compiler/lir/src/type_descriptor.rs) 的实际调用归并对象头、String／数组前缀、闭包 invoke、Throwable 和 TD 字段位置。移除手算副本和 [Throwable 固定偏移](../../compiler/lir/src/runtime_abi.rs)。debug、分配、字段操作、扫描和导出取同一结果。Wasm GC 对象不构造原生前缀。
+[原生布局上下文](../../compiler/lir-lower/src/target.rs)和 [TypeInstanceShapeV1](../../compiler/lir/src/type_descriptor.rs)负责原生对象头、String／数组前缀及闭包位置。[runtime ABI](../../compiler/lir/src/runtime_abi.rs)中的原生字段约定只适用于对应的 C 实现。Wasm GC 对象只需要自己的类型编号与已绑定字段。
 
 **跨挂起取址。** 以下用例区分值活性和位置活性。
 
@@ -119,10 +119,10 @@ suspend()
 return p.load()
 ```
 
-此处恢复后直接使用的是 `p`。只保存 `p` 的数值不能延长 `x` 的存储寿命，重新创建一份含 42 的局部也无法维持原地址。当前 [MIR 协程 lowering](../../compiler/mir-lower/src/coroutine.rs) 在创建 frame 前依据 `live_after` 选择保存项，[frame.rs](../../compiler/mir-lower/src/coroutine/frame.rs) 还会按状态复用字段。因此位置需求必须在这两步之前得到处理。
+这里挂起后直接使用的是 `p`。仅保存其数值无法延长 `x` 的存储寿命，恢复时创建副本也无法维持原地址。这个问题曾在主线复现，两个交错协程都读到了 91。[原生修复 #403](https://github.com/scoop-lang/scoop/pull/403)与 [Wasm 帧处理](../../compiler/codegen-wasm/src/body/frames.rs)现在共同覆盖此路径。
 
-- **MIR** 在仍可能经指针观察的作用域内保留原位置，覆盖正常、恢复失败、取消及 finally 路径。第一版可保守保留作用域跨过挂起点的已取址局部，不能因仅有间接读取而删除、拆字段或提前复用。原来按值保存的优化继续用于没有可观察地址的局部。不引入通用指针逃逸分析。
-- **LIR** 依据生存期选择物理位置。原生普通调用复用栈位置，跨挂起时核对现有实现，确保位置不会因返回或移动 GC 失效。Wasm 只给需要地址的 GC-free 值分配线性存储。静态区、临时栈和借用区互不覆盖，保留 0。ZST 的每个独立取址位置使用至少一个满足对齐的字节。
+- **MIR** 在地址可能被观察的作用域跨挂起时，以 `LocalPlaceLifetime::CoroutineFrame` 保留原位置。普通按值保存与恢复跳过这些位置。正常、失败、取消和 finally 后继共用该决定。
+- **LIR** 通过 [frame_places](../../compiler/lir-lower/src/frame_places.rs)识别需要稳定位置的帧。原生用 `scoop_rt_stabilize_frame` 阻止 GC 移动这类帧，生命周期仍由可达性决定。Wasm 的 `StableFrame` 保存独立线性区间的偏移，跨挂起保留，允许按非栈顺序恢复。
 - **目标清理** 在普通返回和异常退出时恢复临时栈。Wasm 跨挂起位置从首次可观察时起使用独立的稳定线性区间，将偏移保存到 frame。挂起只退出本次物理调用，完成、失败或取消实际退出作用域时释放一次。不能假设协程按栈顺序恢复。若 continuation 被放弃且永不恢复，该区间可能保留到实例销毁。首版不承诺长驻实例与任意宿主重入。
 
 ### 3.3 CallAbi 描述整个调用
@@ -148,24 +148,18 @@ return p.load()
 
 ### 4.1 在操作上保留绑定好的投影
 
-今天 [lower_field_access](../../compiler/lir-lower/src/function/objects.rs) 与[赋值](../../compiler/lir-lower/src/function/statements.rs)先查 class 字节偏移，再进入 [load_heap_value / store_heap_value](../../compiler/lir-lower/src/function/objects/storage.rs)。发射端看到 [HeapLoad](../../compiler/lir/src/instruction.rs) 时，源字段可能已无法和同一偏移的其他用途区分。分配 class 与闭包也已成为带 TD 和字节数的 `ManagedRuntimeFunction::Alloc` 调用。Wasm 如果从这里开始，只能猜测字段和对象种类。
+[共享遍历](../../compiler/lir-lower/src/function/operations.rs)处理同一条 MIR 语句和表达式，涉及物理表示时调用目标操作。原生的字段访问使用字节投影，Wasm 使用 [Field](../../compiler/lir/src/wasm.rs) 及其精确堆类型。两边都从已绑定的 owner 和字段序号出发。
 
-改成下面的流向。示意中的名字只表示数据归属。
+下面是实际数据的流向。一条源码字段访问可对应零个或多个分量。
 
 ```text
-prepare
-(owner storage layout, bound field identity) → FieldStorageId
-  FieldStorageId → { owner layout, value shape, projection }
+MIR owner + field
+  ├─ native layout → byte offset + storage → load/store + barrier when required
+  └─ Wasm projection → heap type + field indices → StructGet / StructSet
 
-complete
-  value = LoadField(receiver, FieldStorageId)
-  StoreField(receiver, FieldStorageId, value)
-  object = AllocateObject(InstancePlanId, allocation effect)
-
-projection
-  ZeroSized
-  Bytes(offset, access alignment, load/store plan)
-  WasmFields(heap type, ordered field projections)
+MIR allocation
+  ├─ native instance shape → typed allocation + native root plan
+  └─ Wasm heap type → StructNew + initialized fields
 ```
 
 - 在 prepare 处理继承和字段次序，依据 MIR 已绑定的 owner 与字段序号建立投影。跨 Cone 使用持久实体及布局身份，单次编译的 arena ID 只在本次映射有效。继承字段指向定义它的完整前缀。值类型取分量、闭包捕获和 frame slot 各自保留种类，复用同一套投影计算。不同种类的 ID 不能互换。
@@ -185,7 +179,7 @@ projection
 
 ### 4.2 保留已有数组操作，更换布局输入
 
-[ArrayLayoutV1](../../compiler/lir/src/metadata/arrays.rs) 目前必须构造 `TypeInstanceShapeV1::inline_array` 和字节分配上限。保留 `ArrayAllocDynamic / ArrayGet / ArraySet` 等操作以及对元素 exact type 的关联。共同的逻辑长度、元素投影和访问顺序独立于后备存储。
+[共享数组 lowering](../../compiler/lir-lower/src/function/arrays.rs) 绑定 `ArrayAction<A>` 中的一次求值、索引、源值与目的位置。原生使用 [ArrayLayoutV1](../../compiler/lir/src/metadata/arrays.rs) 和 `TypeInstanceShapeV1::inline_array`。Wasm 使用 `HeapLayout.columns` 和 `Column`，按分量选择 packed 字节、短整数或普通值。
 
 | 存储方式 | 所需数据 | 分配及访问 |
 | --- | --- | --- |
@@ -199,7 +193,7 @@ projection
 
 ### 4.3 让清理和别名使用同一份借用状态
 
-[MIR 借用](../../compiler/mir-lower/src/body/data_borrow.rs) 已经构造 callback 和 try/finally。将 `PushPinFrame / PopPinFrame` 替换为带源对象和借用种类的作用域开始与结束操作。结束操作必须能取得对象和本次清理所需的状态，不能只剩一个裸地址。[LIR 借用](../../compiler/lir-lower/src/function/data_borrow.rs) 依据存储计划分别绑定原生 pin 帧或 Wasm 的暂存与提交。保留共享求值顺序、回调签名、返回值和异常传播。
+MIR 的 `DataBorrowOperation` 保留借用种类、源对象与既有回调、清理关系。[共享借用 lowering](../../compiler/lir-lower/src/function/data_borrow.rs)将同一作用域映射为原生 pin frame，或 Wasm 的 `BeginBorrow / EndBorrow`。后者读取 [LinearLayout](../../compiler/lir/src/wasm/linear.rs)，由[借用操作发射](../../compiler/codegen-wasm/src/body/borrow.rs)完成以下工作。
 
 - 最外层取得连续区，将分量按字节布局打包。只对允许借出数据的容器保留活跃状态，0 表示无活动地址。嵌套借用复用地址，只有取得该区的作用域负责提交和释放。只读数据可继续访问原后备。
 - 可变容器借出时，线性区是唯一可写存储。`get / set`、部分字段更新、spread、转换、范围复制和迭代使用相同的存储投影。源和目的分别选择当前存储。两端都在引擎数组时才直接用对应的 `array.copy`，同一区间重叠操作保持原语义。
@@ -209,14 +203,14 @@ projection
 
 ### 5.1 沿用两段式 lowering
 
-当前 [driver](../../compiler/driver/src/lir_pipeline.rs) 调用 `prepare → scoop_codegen::plan_abi → complete`。[scoop-abi-plan](../../compiler/codegen/abi-plan/src/lib.rs) 已经独立于 LLVM，但入口无条件取得 `ProcedureAbi`。[AbiPlanningValue](../../compiler/lir/src/abi/planning.rs) 中 `ScannedAggregate(AbiValue)` 可以描述原生间接参数，却不足以回答 Wasm 签名里分别有哪些引用和数值。
+[原生编排](../../compiler/driver/src/lir_pipeline.rs)调用 `prepare → scoop_codegen::plan_abi → complete`。[Wasm 编排](../../compiler/driver/src/request/preflight/production/layout.rs)调用 `wasm::prepare → scoop_codegen_wasm::plan → complete`。两边的请求以逻辑值和整签名为单位，原生的过程 ABI 与 Wasm 的分量布局在各自的分类器内处理。
 
 1. **准备。** 逻辑实参和结果引用 §3 的 `ValueShape`，保留 ZST、标量、聚合、接口和确切调用种类。对 Wasm 提供有序分量和打包映射。隐藏 receiver、闭包环境、continuation 仍由相应 callable 绑定产生。[请求构造](../../compiler/lir-lower/src/abi/plans.rs) 中遍历 `RuntimeAbiSymbolV1::ALL` 以及构造 release、root、native-app 请求的步骤归入原生分支，Wasm 只请求实际需要的入口。
-2. **分类。** driver 直接编排 `scoop-abi-plan`。把原生 `procedure_abi / registers / aggregate / c` 置于 native 分支。现有整签名寄存器消耗、回退到间接传递、sret、byval、C 窄整数扩展和目标特例留在这里。Wasm 分类器只接受内部调用、模块内静态函数指针调用和已声明的宿主边界。复用现有请求顺序和一次性返回整组结果的约束。
+2. **分类。** [原生规划器](../../compiler/codegen/abi-plan/src/lib.rs)处理寄存器、间接传参与 C 调用约定。[Wasm 规划器](../../compiler/codegen-wasm/src/abi.rs)按有序分量产生 `ValuePlan` 及 `CallAbi`。两者复用 `AbiPlanningValue<S>` 和 `ValueSignature<V>` 的形状，保留各自所需的数据。
 3. **绑定。** 结果保留一个逻辑参数对应 0 至多个物理参数的精确范围、进出转换、结果恢复及完整函数类型。定义、直接调用、间接调用、虚表项、函数引用和适配 thunk 都引用同一个计划。跨 Cone 按持久 callable 身份关联 provider 签名，不由 consumer 重新猜参数分类。完成后不得留下未分类请求或缺少存储的间接参数。
 4. **发射。** LLVM 消费已有物理属性，Wasm emitter 直接使用签名、参数绑定和打包映射。模块编号留到链接。类型或 ABI 不相容在消费相应的真实边时报告，发射器不做第二轮分类。
 
-**去重边界。** 当前 [SignatureBuilder::mir_scoop](../../compiler/lir-lower/src/abi/prepare.rs) 先经 [lir_type](../../compiler/lir-lower/src/metadata/types.rs) 把参数压成物理种类，再以 `HashMap<LirType, AbiPlanningValueId>` 复用请求。这样 [IntegerKind::scalar_type](../../compiler/lir/src/integer.rs) 只留下宽度，所有 interface 会变成 `Interface`，class 与闭包都变成 managed pointer。直接将这项去重用于 Wasm 会丢失签名和转换依据。
+**去重边界。** [ValueShape](../../compiler/lir/src/value_shape.rs)保留标量、名义类型、整型枚举与函数调用模式。Wasm 在规划输入中把请求索引与函数定义分开，按实际类型和必要的进出转换建立签名。只用 LLVM 物理类型或 Wasm 的 i32 做键，会丢失下面这些区别。
 
 | 看似相同的表示 | 规划前必须保留 | 可以共享的结果 |
 | --- | --- | --- |
@@ -237,11 +231,11 @@ projection
 
 ### 5.3 以接口值检验复用
 
-[InterfaceLayouts](../../compiler/lir-lower/src/metadata/interface_layouts.rs) 当前把方法匹配、父接口关系和 `parents: HashMap<InterfaceId, u32>` 中的槽偏移放在一起。[表构造](../../compiler/lir-lower/src/metadata/descriptors/interfaces.rs) 随后从实际实现表推导物理根和别名。按下面的顺序拆开。
+[InterfaceLayouts](../../compiler/lir-lower/src/dispatch.rs) 统一记录方法来源、父接口及槽投影。Wasm 和原生使用相同的 `entries` 与 `call_receiver`。接口类型与函数类型的共同关系由 [relations](../../compiler/lir-lower/src/relations.rs) 生成，用于原生 TD 和 Wasm 类型判断。
 
 1. `dispatch` 读取 MIR 已解析的 exact interface、方法来源和实际实现。每条父路径保留对应的逻辑方法视图，处理默认实现、菱形继承与同签名不同泛型来源。复用既有 adapter／thunk 的选择和逻辑签名请求。结果不含物理偏移。
 2. ABI 规划给出槽要求的完整调用合同，必要时用已选择的适配入口连接隐藏 receiver 与实际实现。先确定调用约定，再安排表项。两种后端都不再查找方法或重新选择实现。
-3. 原生从逻辑视图派生完整槽数组、共享存储及 [DispatchTableLayout](../../compiler/lir/src/metadata/interface_tables.rs) 偏移。Wasm 从相同视图派生表类型、函数引用与父表字段。子接口转父接口时分别消费槽偏移或父表访问路径。
+3. 原生从逻辑视图导出槽数组和物理偏移。Wasm 按视图和逻辑槽收集可达实现，并在[组装阶段](../../compiler/codegen-wasm/src/assembly/dispatch.rs)安排函数引用字段。父接口转换根据对象的名义类型编号取得目标表。
 
 接口值的存储计划包含对象与表视图的投影、判空分量和物理访问。Native 的 object 和 itab 使用各自的 pointer kind。按实际大小和对齐排布，只有 object 被扫描。物理 dispatch slot 的步长由该表的槽存储确定，与指向表的 metadata pointer 独立。
 
@@ -251,27 +245,27 @@ projection
 | 两种指针均为 4 / 4 的原生布局推演 | 偏移 0、4 | 8 / 4，scan 为 `[0]` | 同上 |
 | wasm32 GC 和 wasm64 GC | 对象 ref、对应接口的表 ref | 两个 typed 分量，无源码字节尺寸 | 同上，空接口可无物理槽 |
 
-首版 Wasm 为每种 exact interface 建立表类型，表中放完整方法签名的函数引用和必要的直接父表视图。每个具体实现的表在模块初始化时建立。已知子接口到父接口时直接投影父视图，动态转换按实际类型和目标接口身份查找。空接口的匹配成功与有无槽分开表示。菱形继承复用已经解析的最终实现，保留各条合法父路径。表对象的身份不可观察。隐藏 receiver 只传对象，按槽签名适配需要具体 receiver 的实现。Wasm 的表 ref 和 `FunPtr` 所用函数表是两个不同概念。
+Wasm 的视图表只包含实际调用的槽。分派需要同时知道可达的分配类型和被请求的方法。发现新分配时补齐已请求槽的实现，发现新槽时遍历已知分配类型。持续处理由此引入的函数引用，直到没有新增。表字段存放完整签名的函数引用。闭包和虚调用也使用该过程。相容性的比较另由[名义类型关系](../../compiler/codegen-wasm/src/assembly/hierarchy.rs)处理，含嵌套函数的逆变、协变和 suspend 区别。
 
-需要成组移除的重复决策有以下几组。
+为后续原生位宽变化保留三项独立的决定。
 
 - [metadata/layouts](../../compiler/lir-lower/src/metadata/layouts.rs)、[字段几何](../../compiler/lir-lower/src/metadata/layouts/shapes.rs)、[根布局](../../compiler/lir-lower/src/storage/layout.rs)、[niche](../../compiler/lir/src/types.rs)、[exact layout](../../compiler/lir/src/exact_layout/replay/scalar.rs)、[静态存储](../../compiler/lir/src/production/static_storage_registrations.rs)都取得同一计划，去掉各自的 `16 / 8`。导入的已确定布局直接复用。
 - [AbiDirectParts::interface](../../compiler/lir/src/abi/direct.rs) 和 [AbiCoercion](../../compiler/identity/src/abi_carrier.rs) 不再以固定的两个八字节分组定义语言接口。Native 按已排布的两个分量产生物理参数和身份，Wasm 不使用原生 coercion。
-- [接口转换与父表投影](../../compiler/lir-lower/src/function/interfaces.rs) 中命中 entry 后取 slots 的偏移 8 来自目录项的字段布局，父表投影的步长 8 来自表内槽布局。分别绑定这两种投影。[原生 dispatch 发射](../../compiler/codegen/src/shape_definitions/dispatch.rs) 的 `offset() * 8` 也要消费同一张表的物理偏移或以真实槽类型索引。Wasm 的父表视图没有相应的字节乘法。slot 的逻辑次序、实现选择和调用签名继续共享。
+- [接口转换与父表投影](../../compiler/lir-lower/src/function/interfaces.rs)与[原生 dispatch 发射](../../compiler/codegen/src/shape_definitions/dispatch.rs)按原生目录和表槽的布局访问。对象地址、元数据地址、函数地址分别取各自的表示。Wasm 只有逻辑槽与视图投影，不能套用原生字节偏移。
 
 ## 6. 控制流、GC 与异常
 
 ### 6.1 从 MIR 循环处理到 LIR 函数收尾
 
-**先处理 MIR 中的轮询依赖。** [MirOptimizationOptions::release](../../compiler/mir-lower/src/optimization.rs) 目前用 `poll_interval() > 1` 决定是否进入 [poll_chunks](../../compiler/mir-lower/src/optimization/poll_chunks.rs)。其中同时有循环融合、循环识别、已证明检查的消除、poll 移动和分块计数器。只移除 LIR 的 `ManagedPoll` 仍会留下多余的 MIR 分块。关掉整段又可能失去可复用的优化。
+**MIR 轮询与优化。** [循环分析](../../compiler/mir-lower/src/optimization/loops/mod.rs)和[原生轮询](../../compiler/mir-lower/src/optimization/loops/native.rs)分别处理通用变换和握手。`LoopHeader` 始终有循环头，只有需要协作回收的目标携带 `native_poll`。这使融合与检查消除独立于轮询间隔。
 
 1. 共用循环头、归纳变量、行程范围和异常出口的分析。通用融合、检查消除各自使用真实的合法性条件。已由上游证明的条件直接复用。若某个变换依赖分块上界才成立，则保留这个前提，不能把它直接移到无分块的循环。
-2. 将 [LoopHeaderPollTarget](../../compiler/mir/src/control_flow.rs) 的握手需求和普通循环头区分。由 driver 在现有优化输入中提供是否需要原生协作轮询。MIR 保留独立于轮询的循环信息，原生分支才移动 poll、引入为 poll 服务的分块和 `$poll.remaining`。不得把所有循环识别都建立在 poll 列表上。
+2. 对原生按目标给出的握手需求生成分块、计数器和必要的 poll。Wasm 路径不生成这部分工作。
 3. 以同一个含数组读取的循环验证两个目标。无论是否需要轮询，均保留必要的异常和已证明安全的优化。原生按原约束产生 poll，Wasm 不产生仅为轮询服务的计数器、分支和调用。其他有实际收益的循环变换仍可各自选择。
 
-**再拆分 LIR 中的公共整理。**
+**LIR 控制流整理。**
 
-[safepoints/mod.rs](../../compiler/lir-lower/src/safepoints/mod.rs) 的 `normalize` 已经负责常量分支折叠和不可达块消除。它在 release 的 direct-call specialization 与 poll 插入前执行。以此为切分点安排现有 pass。
+[control_flow](../../compiler/lir-lower/src/control_flow/mod.rs)负责常量分支折叠、不可达块消除和引用重映射。原生的 [safepoints](../../compiler/lir-lower/src/safepoints/mod.rs) 专门处理执行协议与机器根。Wasm 调用收尾使用相同的控制流整理。
 
 | 顺序 | 公共路径 | 原生路径 | Wasm GC 路径 |
 | --- | --- | --- | --- |
@@ -280,20 +274,20 @@ projection
 | 收尾 | 复用 def/use、基本块和终结操作数访问 | 执行依赖根协议的叶函数判定与特化、入口／循环 poll、活性、根计划、异常重定位和 release 检查 | 保留引擎可见的活引用，完成 typed exception handler 绑定。无需为 GC 运行原生活性分析 |
 | 发射 | 已无待定的调用和清理决策 | LLVM、statepoint、机器栈及展开信息 | Wasm locals、结构化控制流、标准 EH |
 
-以 [Instruction::BoxValue 和 ArrayAlloc](../../compiler/lir/src/instruction.rs) 当前必带的 `SafepointSiteRef + StatepointLiveSet` 为例。公共字段保存结果、实参、布局和执行效果。把目标专属数据放进完整的分支。原生可收集点带站点、活跃值和根计划，原生叶调用保留已证明的 leaf 合同，引擎分配带确定的堆类型和初始化方式。`CallSite` 同样分开托管调用的执行语义、原生过渡和目标 GC 协议。没有原生站点的操作不分配编号。
+[Instruction](../../compiler/lir/src/instruction.rs) 保留共用值操作。原生分配带 `SafepointSiteRef` 与 `StatepointLiveSet`。`Instruction::Wasm(Operation)` 直接表达类型化对象、数组列、函数表、宿主调用和线性内存的物理操作。借用、数组、字符串等使用同一组操作数据，按需投影不同的类型引用。
 
-[Function](../../compiler/lir/src/function.rs) 保留共享签名、逻辑参数、call targets、locals、temps、blocks 和 entry。将 `safepoints: SafepointIdentities` 放入原生函数载荷。`GcEffect` 表示语言调用效果，不能同时充当“发射 LLVM GC strategy”的开关。`value_ty` 应从位置和签名取实际值表示。静态托管 global、Context 和初始化状态在公共语义上不必具有 `RAW_PTR / METADATA_PTR` 类型，只有实际取址的操作才返回地址。
+[`Function<E>`](../../compiler/lir/src/function.rs) 保留局部、临时值、块和入口，原生的站点、符号与调用 ABI 放在 `NativeExecution` 中。Wasm 的 `Execution` 绑定调用计划、跨挂起的稳定位置及完成方式。目标专属操作与终结符使用这些执行信息。
 
 临时待决信息只存在 `lir-lower` 内部。以函数收尾作为生成完整 LIR 的边界。不要让已完成的 native 调用带可空根计划，也不要给 Wasm 构造虚假 site、空 stackmap、无意义的 `RefScan::None` 或 `NoGc` 调用。引擎上的普通调用可以分配。真正的 `@NoGC` 仍按语言规则检查。
 
-迁移时还要拆出[常量传播](../../compiler/lir-lower/src/control_flow/constants.rs)中的内存影响判断。今天 `BlockConstants::apply` 使用 `instruction.safepoint().is_some()` 和调用来决定何时忘掉已取址局部的已知内容。公共折叠应依据操作真正可能改写的存储。已知唯一目标的直接写更新相应事实，未知别名写、可能回调的操作、写入结果槽和可能触及借用区的批量操作要使受影响的事实失效。保守处理无法区分的地址。用 `@NoGC` 函数通过裸指针改写局部后再分支，以及借用中同时经数组别名和指针读写，验证即便没有原生 safepoint 也不能折叠成旧值。
+[常量传播](../../compiler/lir-lower/src/control_flow/constants.rs)根据操作对位置的写入影响使别名事实失效。未知裸指针写、可能回调的操作或写入结果位置都可能改变局部。`@NoGC` 只声明收集效果，不能据此保留旧常量。两条路径均以间接写后分支的真实程序验证。
 
 ### 6.2 原生扫描宽度与长度宽度
 
-当前 [scan/ranges.rs](../../compiler/lir/src/scan/ranges.rs) 把 `REFERENCE_BYTES = 8` 同时用于引用槽大小、地址对齐、数组长度宽度以及 stride 检查。[C 扫描实现](../../runtime/src/gc_binding/scan.h) 则通过 `void **` 访问引用槽，以 `uint64_t` 读取长度。简单把 8 换成 `pointer_size` 会把数组长度也缩成 4。
+[scan/ranges.rs](../../compiler/lir/src/scan/ranges.rs) 的 `Fields` 分别记录引用与长度的尺寸和对齐。前者取目标托管指针几何，后者取目标 i64 几何。[原生扫描](../../runtime/src/gc_binding/scan.h)按 `void **` 访问引用槽，以 `uint64_t` 读取数组长度。Wasm 托管字段走引擎的追踪规则。
 
-- 本轮只要求公共 API 不依赖该常量。Native64 在原生扫描模块中继续按现有尺寸检查范围、重叠、首元素与 stride。引用宽度和长度宽度分别来自各自的字段合同。引擎 GC 的局部、静态值、对象与数组由有类型的槽追踪。公共路径用值的分量回答是否含引用，不能从 `RefScan::None` 推断源类型是 GC-free。
-- 以下是后续 Native32 端口的设计反例，不是本轮验收要求。两个 4 字节引用可在偏移 0、4，若长度在 8 则占用 `[8,16)`，首元素 12 必须被拒绝。实际 i64 对齐、指针大小、表内 offset 和 count 的编码要分别确定。首版不为此建立第二套 collector 或模拟目标。
+- `validate_extent` 按实际字段检查范围、重叠、首元素和 stride。已规范化的扫描布局由后续使用者直接读取。
+- 布局单测覆盖 4 字节引用配合不同的 i64 对齐。偏移 0、4 可各放一个 4 字节引用。长度位于 8 时覆盖 `[8,16)`，首元素位于 12 会与之重叠。这个检查无需注册原生 32 位 target。
 
 当前 Native64 的对象头、TD、scan 表、栈恢复、原子更新和 C 断言仍有效。将来真正引入 Native32 时再处理 [metadata 头](../../runtime/include/scoop_runtime_metadata_v1.h)、[运行时 bundle](../../runtime/src/platform/bundle.c)、[GC heap](../../runtime/src/gc/heap_internal.h) 和 [callback](../../runtime/src/callback.c) 中的尺寸、标志位、原子与机器假设，并按实机约定完成 stackmap、unwind 与异常测试。此轮不移植 C runtime。
 
@@ -301,7 +295,7 @@ projection
 
 MIR 保留 throw 的对象、匹配顺序、pending action 和 cleanup 的具体后继。机器记录的创建、截获、恢复或销毁属于 native。Wasm 在 LIR 中绑定统一的 Scoop tag 与有类型的异常值，将每个可能抛出的区域关联到既有处理块。处理失败沿原有边继续传播。线性栈退出、借用提交等编译器清理与用户 finally 的顺序要由作用域决定。挂起只退出当次物理调用，不能提前运行源码 finally。
 
-Wasm emitter 将入口、循环头、回边和出口整理为 `block / loop / if / br`。多前驱值用有类型的局部和边上的并行赋值传递，解开交换环时需要临时值。内部可空 local 恢复为非空引用前必须已有支配赋值。可抛调用使用 `try_table`，目标块接收 tag 载荷后再进入对应异常后继。分支不能跳进一个尚未进入的 try。难以直接嵌套的多入口强连通分量采用局部 `loop + br_table`，仅给这部分分配状态。若异常边跨越该区域，则按可抛调用就近捕获、赋值并转到原后继，不复制 finally。线性 CFG 和常见循环无需解释器式总分发。
+[结构化控制流](../../compiler/codegen-wasm/src/body/control/regions.rs)按强连通分量整理入口、循环头、回边和出口。普通块和单入口循环用 `block / loop / if / br`，只有多入口的不可约区域需要局部分派和 `br_table`。`WasmTry` 在可抛操作就近建立 `try_table`，目标块接收 tag 中的 Throwable，转入原来的异常后继。穿过线性存储作用域的异常还需要恢复该区间，清理后用原异常继续传播。
 
 ## 7. 跨 Cone 产物和最终链接
 
@@ -309,12 +303,11 @@ Wasm emitter 将入口、循环头、回边和出口整理为 `block / loop / if
 
 **导入端。** [lir-lower 的依赖收集](../../compiler/lir-lower/src/dependencies.rs) 已接管 MIR 引用收集，与[全局存储](../../compiler/lir-lower/src/globals.rs) 复用同一处 CValue、NativeFunctionPointer 和 ManagedValue 选择。原生分支为需要的 String、class 和 interface 请求 TD 与注册项。[生产编排](../../compiler/driver/src/request/preflight/production/layout.rs) 在调用 prepare 前消费这些依赖。
 
-1. 在 `scoop-lir` 定义依赖请求和选择结果的数据。沿用已绑定的 provider、exact type、callable、布局角色和初始化身份。`lir-lower/dependencies` 从已完成的 MIR、已选目标、依赖的导出视图生成必要请求。共用同一处布局角色选择，后续 globals、box 与导出按已经确定的角色引用记录。
-2. 依赖请求区分实际语义和物理用途。引用一个外部类型可要求它的值布局、分派或运行时身份。原生分支据用途请求 TD、类型注册或 immortal 对象。Wasm 分支请求所需的堆类型定义、具体函数签名或数据引用。使用外部类型不自动使它的全部运行时定义可达。
-3. driver 负责按需打开 `.slib`，把已读的导出视图传给 lowering，再以请求调用 reader 和现有[依赖选择](../../compiler/driver/src/request/preflight/production/layout_selection.rs)。将选择结果传入 prepare。这里处理实际读取、缺失项和合同不匹配。driver 不再匹配 MIR 类型或推导布局。`lir-lower` 不依赖 reader 实现。
-4. prepare 将选中的持久引用映射为本 Cone 的局部引用。[外部调用](../../compiler/lir-lower/src/external_callables.rs) 消费 provider 保存的调用合同，使用本地值与位置映射绑定逻辑参数。保留语义签名及 GC 效果检查。只有原生目标要求外部 root plan。
+1. 原生依赖请求区分精确类型、可调用项、存储角色以及实际需要的 TD 与注册项，生成后由 driver 选择对应导出。
+2. Wasm 的 `wasm_library()` 只交付本次编译需要的类型、签名和定义视图。`prepare` 把持久引用映射到当前 Cone，依据提供方的逻辑签名、效果与 ABI 绑定外部调用。已有符号报告也读取这些输入。
+3. [共同的归档元数据](../../compiler/slib/src/strong_artifact/layout/sections.rs)负责前端导出、实体身份和模板。原生与 Wasm 的目标段按实际消费者分别读取。最终链接再以 `wasm_members()` 获取代码及其引用。
 
-**输出端。** [ConeLirOutput](../../compiler/lir/src/cone_output.rs) 在构造 foundation 时就会进入[定义投影](../../compiler/lir/src/foundation/projection/definitions.rs)的 callable runtime scan 计算。生产 section 还要求 registration。Wasm 必须早于这些原生操作取得独立的完整输出。
+**输出端。** `ConeLirOutput<T>` 把目标专属导出与对应模块绑定。原生分支在其定义投影中生成调用 scan 和 registration。Wasm 分支在 [emit](../../compiler/codegen-wasm/src/lib.rs) 中将局部 ID 转成持久引用。[目标归档](../../compiler/slib/src/strong_artifact/layout/wasm.rs)只写入对应的类型、代码与公共元数据。
 
 | 数据边界 | 共享内容 | 目标分支拥有的内容 |
 | --- | --- | --- |
@@ -331,9 +324,11 @@ Wasm emitter 将入口、循环头、回边和出口整理为 `block / loop / if
 
 ### 7.2 Wasm 成员的最小内容
 
+[Members](../../compiler/lir/src/wasm/members.rs)由 target、Cone、`Interface` 和 `Code` 组成。[持久格式](../../compiler/lir/src/wasm/wire.rs)用各自类型的 `BodyRef`、`TypeRef`、`StaticRef` 和 `ConstantRef`。接口记录逻辑类型关系、分派、静态布局、入口、初始化、定义与导入。代码记录局部类型、指令片段、常量与静态初值。
+
 | 保存内容 | 在哪个边界确定 | 留给最终链接的工作 |
 | --- | --- | --- |
-| 已有定义身份、provider、Strong 或 ODR 归属、联合保留的物理成员 | 复用 §7.1 的共同定义记录，成员只引用它 | 选 provider、去重和可达性 |
+| 精确身份、提供方、Strong 或 ODR 归属、逻辑签名、效果与物理 ABI | `Definition` 和 `Callable` | 选提供方、去重和计算可达性 |
 | struct、array、函数类型、基类、字段类型、可变性、可空性、packed 形式 | 类型布局及 ABI 规划 | 组织递归组，编号，解析类型引用 |
 | 函数参数与结果、locals、已结构化的 Wasm 指令 | emitter | 替换跨定义的立即数并写最终 body 长度 |
 | 类型目录项、dispatch 表、globals、常量、只读数据、线性存储要求、函数表使用和初始化入口 | 各定义的 producer | 分配模块内类型身份、表项、静态地址，合成启动顺序 |
@@ -341,23 +336,23 @@ Wasm emitter 将入口、循环头、回边和出口整理为 `block / loop / if
 
 成员内把连续的已编码指令字节与**需解析的有类型立即数**交替存放。比如一个 `call` 保存 opcode、目标 callable 引用及随后无需修改的字节。`struct.get` 的类型引用待解析，字段序号已固定。局部编号、分支深度及普通数值当场编码。local 的 ref 类型、块签名、`ref.func`、tag、global、函数表项、静态地址和段索引同样保留各自的引用种类。每条引用记录所需的编码方式，区分无符号索引、带符号 heap type、地址常量及允许的 addend。链接按最终值重编码 LEB 并重算函数、段和 section 长度，不能原地覆盖变长编号。以这些引用投影成员依赖，省去第二份手写引用清单。
 
-[wasm-tools](https://github.com/bytecodealliance/wasm-tools) 中的 [wasm-encoder](https://docs.rs/wasm-encoder/latest/wasm_encoder/) 可用于指令和 section 编码，`wasmparser` 用于针对性结构检查与测试。实施时按仓库要求确认维护状态和可用的 GC、标准 EH API。无须实现 WAT 往返、完整 Wasm 解析器或新的通用汇编 IR。日常构建不依赖外部优化器。
+[wasm-encoder](../../compiler/codegen-wasm/Cargo.toml) 用于指令和 section 编码，`wasmparser` 用于结构验证与测试。最终链接直接处理有类型的 `Fragment`，构建无需 WAT 往返或外部优化器。
 
 ### 7.3 从现有 native linker 抽取定义选择
 
-[ProgramLinkData](../../compiler/slib/src/program_link/data.rs) 当前无条件按 native symbol 规范化并构造原生外部需求。[ProgramInputs](../../compiler/linker/src/program.rs) 还要求 runtime object set、native inputs、image 和 Windows 子系统。把下列步骤依次拆开。
+[程序图](../../compiler/slib/src/program_link/graph.rs)和[读取入口](../../compiler/slib/src/program_link/read.rs)共享依赖和初始化次序。[原生链接](../../compiler/linker/src/program/selection.rs)处理原生符号、runtime 和 image。[Wasm 链接](../../compiler/linker/src/wasm.rs)直接调用模块组装。两者共用以下选择规则。
 
 1. 读取已选目标依赖的 link-only 记录，得到成员、实体定义、归属、引用关系及初始化约束。Scoop 内部依据已有持久身份关联定义和引用。目标分支把原生规范化 symbol 或 Wasm 的有类型立即数引用解析到同一选择所需的成员边。外部原生库与宿主 import 各自按本目标的外部名称和签名绑定。
-2. 复用 [SelectedMembers](../../compiler/linker/src/program/selection.rs) 的稳定 provider 次序和 ODR 选择及[可达性遍历](../../compiler/linker/src/program/selection/reachable.rs)。把 image、原生表别名、注册伴随项、generated-C 与 native 引用的加入移到原生输入构造，把 `check_safepoints` 移到原生选择之后。共享选择只关心保留单位、根、伴随关系及边。
+2. [link_selection](../../compiler/lir/src/link_selection.rs) 提供按持久 Cone 身份排列的 `provider_order`，以及只展开未访问项的 `reachable`。原生成员与 [Wasm 函数和类型](../../compiler/codegen-wasm/src/assembly/selection.rs)共用遍历。Strong 冲突、ODR 兼容和伴随引用由实际持有成员信息的一侧处理。初始化先后关系仍取依赖图。
 3. Wasm 从入口、可观察初始化和真实导出出发，追踪直接引用、类型、静态数据、闭包入口、表项和间接调用所需的实现。不能把“所有可生成的类型目录”当成可达根。按实际保留的对象类型连到它们需要的类型信息与分派目标，择定同一份 generic 实例和表。缺失定义、冲突 Strong、签名不一致均报告相应 Cone 和定义。
-4. 在入选类型图上按强连通分量构建递归组。依赖组在前，组内超类型先于子类型，其他同级次序按持久身份固定。无继承环的相互引用合法。将每个 exact type 的语言身份与 Wasm type index 分开。即使两种声明被引擎视为等价，语言身份仍不同。
+4. 按[递归组](../../compiler/codegen-wasm/src/assembly/type_groups.rs)中类型图的强连通分量安排组间依赖，组内将超类型放在子类型前。结构等价的 Wasm 类型仍可能对应不同的 Scoop 类型编号。链接器把 `Indices.heap` 的物理索引和 `Indices.nominal` 的名义编号分开。重排只影响物理索引。
 5. 先排 imports，再排定义。分别分配函数、global、类型、tag、表、数据段等编号。静态函数表保留零项。为 `ref.func` 所需的函数生成相应的声明或表初始化。线性区从非零地址开始按对齐排布，检查段范围和内存初值。按 §7.2 编码，构造最小启动胶水和导出，输出单个 `.wasm`。原生继续独立处理最终 image、runtime 归档、目标 SDK 与系统链接器。
 
-一个回归例是库 A 定义泛型 `Box<T>` 和非泛型方法，库 B 与应用 C 各自使用 `Box<Row>`。C 调 A 的普通方法应直接保留 A 的定义。B 和 C 生成的同一 ODR 正文只选一次。表项指向同一个被选实现，跨库 throw 通过同一个 tag 被 C 接收。改变归档成员的发现顺序不得改变选择结果和程序行为。
+[跨库回归](../../tests/fixtures/driver/wasm-gc/)中，提供者定义泛型操作与普通方法，第二个库和应用使用同一个具体化。普通方法保留提供者的定义，ODR 正文只选择一次。跨库抛出和捕获共用同一 tag。变更提供者后实际输出变化，未变时命中已有结果。
 
 ## 8. 格式切换、工具和缓存
 
-按本次实际改变的合同同步切换版本。当前 [manifest](../../compiler/slib/src/manifest.rs) 的 manifest schema 为 8，container schema 为 6。成员种类和目标分支改变时更新 manifest 和对应 section 版本。仅容器本身的封装变化才需要改变 container 版本。
+[manifest](../../compiler/slib/src/manifest.rs) 的通用 schema 为 8，container schema 为 6。目标能力、物理载荷和测试目录各自有明确的版本边界。此轮 Wasm GC 后端及布局能力采用第 2 版，测试目录第 2 版持久化 `use_process`。目标输入必须与本次工具链相容。原生 runtime ABI 38 包含稳定帧入口。
 
 | 改动 | 同批必须跟进 |
 | --- | --- |
