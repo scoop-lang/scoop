@@ -21,6 +21,7 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 
 ## 后续工作
 
+- wasm32 GC 的后续计划让含 C/C++ 的 Cone 复用现有构建、链接与 FFI。先用 `scoop.math` 打通标量调用和增量构建，再用 `scoop.regex` 接入共用线性内存、记录 ABI 与随包 PCRE2。接着以 C++ 和静态函数指针支持 Skia 离屏绘制，再接入托管回调，在浏览器运行 `scoop.ui` 和文本编辑。[调研记录](wasm/web/INVESTIGATION.md) · [设计](wasm/web/DESIGN.md) · [分阶段计划](wasm/web/IMPLEMENTATION-PLAN.md)
 - 普通 wasm32 暂缓。wasm64 和 32 位原生目标用于检查位宽、调用与存储的复用边界，尚未登记为编译目标。
 - 编译器性能优先处理真实工程中耗时或内存占用最大的阶段。冷编译、缓存命中和最终链接分别测量。[编译性能记录与后续优先级](compiler-performance/PROGRESS.md)
 - PGO 已保留循环分块、按内联副本评分、使用实测分支与接收者分布，并减少训练原子更新。后续先接入全程序热度、验证热库重编，再做多场景配权、多路分支与值分布、低扰动采集。[原型实测](profiling/VALIDATION.md#2026-12-08-反馈构建的循环分块与调用上下文) · [五项改进的顺序与验收](profiling/DESIGN.md#116-五项缺口的实施顺序与验收)
