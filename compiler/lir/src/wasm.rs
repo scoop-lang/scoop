@@ -3,7 +3,7 @@
 use la_arena::{Arena, Idx};
 use scoop_identity::{PersistentCallableBodyId, PersistentExactTypeId, TargetProfileId};
 
-use crate::{ByteValue, ModuleData, TargetDataLayout, TempId, Value};
+use crate::{ModuleData, TargetDataLayout, TempId, Value};
 
 /// Linear addresses and static function indices have separate domains.
 /// A heap reference belongs to neither of them.
@@ -134,9 +134,14 @@ impl<H: Copy> DispatchView<H> {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Place {
-    AddressToken { offset: u32 },
+    AddressToken {
+        offset: u32,
+    },
     Components(Vec<Component>),
-    Linear { offset: u32, bytes: ByteValue },
+    Linear {
+        offset: u32,
+        fields: Box<[LinearField]>,
+    },
 }
 
 /// The offset is held by the engine-managed frame, never by a movable

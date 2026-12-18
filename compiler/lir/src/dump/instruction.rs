@@ -609,7 +609,7 @@ pub(super) fn dump_instruction(
             "    t{} = raw_load {} align {} : {}\n",
             out.into_raw(),
             value_name(*pointer),
-            pointee.layout().alignment(),
+            pointee.bytes().layout().alignment(),
             function.temps[*out].ty.dump()
         )),
         Instruction::RawStore {
@@ -620,7 +620,7 @@ pub(super) fn dump_instruction(
             "    raw_store {} {} align {}\n",
             value_name(*pointer),
             value_name(*value),
-            pointee.layout().alignment()
+            pointee.bytes().layout().alignment()
         )),
         Instruction::PtrOffset {
             out,

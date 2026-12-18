@@ -58,7 +58,9 @@ pub(super) fn raw_module() -> Module {
     let mut temps = Arena::new();
     let pointer = temps.alloc(Temp { ty: RAW_PTR });
     let out = temps.alloc(Temp { ty: LirType::I64 });
-    let pointee = abi_value_with_layout(LirType::I64, 8, 8, RefScan::None).into_bytes();
+    let pointee = scoop_lir::RawPointee::Native(
+        abi_value_with_layout(LirType::I64, 8, 8, RefScan::None).into_bytes(),
+    );
     module_with_function(
         plain_scoop_signature(vec![RAW_PTR, LirType::I64], LirType::I64),
         temps,

@@ -406,9 +406,8 @@ impl Projection {
         components(&self.ty(module, ty)).map_err(Invalid)
     }
 
-    pub fn geometry(&self, ty: &lir::LirType) -> StorageResult<lir::StorageGeometryV1> {
-        Ok(LinearLayout::project(self.data, ty)?
-            .ok_or(Invalid("no linear storage for a managed reference"))?
-            .geometry)
+    pub fn linear_layout(&self, ty: &lir::LirType) -> StorageResult<LinearLayout> {
+        LinearLayout::project(self.data, ty)?
+            .ok_or(Invalid("no linear storage for a managed reference"))
     }
 }

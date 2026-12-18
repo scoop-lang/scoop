@@ -26,7 +26,10 @@ pub(super) trait Operations<'a> {
     );
     fn emit_string_concat(&mut self, out: lir::TempId, parts: Vec<lir::StringConcatPart>);
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType;
-    fn pointer_storage(&mut self, ty: &mir::Type) -> StorageResult<lir::StorageLayout>;
+    fn pointer_storage(
+        &mut self,
+        ty: &mir::Type,
+    ) -> StorageResult<lir::StorageLayout<lir::RawPointee>>;
     fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)>;
     fn reference_object(&mut self, value: lir::Value, ty: &mir::Type) -> lir::Value;
     fn make_aggregate(&mut self, ty: &mir::Type, elements: Vec<lir::Value>) -> lir::Value;
@@ -193,7 +196,10 @@ impl<'a> Operations<'a> for FunctionLowerer<'a> {
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
         self.value_type(ty)
     }
-    fn pointer_storage(&mut self, ty: &mir::Type) -> StorageResult<lir::StorageLayout> {
+    fn pointer_storage(
+        &mut self,
+        ty: &mir::Type,
+    ) -> StorageResult<lir::StorageLayout<lir::RawPointee>> {
         self.pointer_storage(ty)
     }
     fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)> {

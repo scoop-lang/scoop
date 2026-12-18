@@ -220,9 +220,8 @@ impl Writer<'_> {
                 self.value(start)?;
                 self.op(Op::I64Sub);
             }
-            S::String(value) | S::Bytes { array: value, .. } => {
-                self.length(self.owner(value)?, value)?
-            }
+            S::String(value) => self.length(id, value)?,
+            S::Bytes { array, array_type } => self.length(array_type, array)?,
         }
         self.new_array(id, out)?;
         let target = Value::Temp(out);
@@ -230,7 +229,10 @@ impl Writer<'_> {
         let bytes = match source {
             S::Zeroed(_) => return Ok(()),
             S::Utf8 { pointer, length } => B::Raw { pointer, length },
-            S::String(s) | S::Bytes { array: s, .. } => B::String(s),
+            S::String(s) => B::String(s),
+            S::Bytes { array, array_type } => {
+                return self.copy_heap_bytes((id, target), zero, (array_type, array), None, None);
+            }
             S::BytePrefix {
                 array,
                 array_type,
@@ -261,44 +263,52 @@ impl Writer<'_> {
         start: Value,
         source: B<HeapTypeId>,
     ) -> Result<(), Error> {
-        self.sync_array(id, target, None, false)?;
-        let input = match source {
+        let (owner, array, from, length) = match source {
             B::Raw { pointer, length } => {
+                self.sync_array(id, target, None, false)?;
                 self.copy_from_linear(id, target, start, pointer, length)?;
                 return self.sync_array(id, target, None, true);
-            }
-            B::Prefix { array, .. } | B::Range { array, .. } | B::String(array) => array,
-        };
-        self.sync_array(self.owner(input)?, input, None, false)?;
-        self.heap_bytes(id, target)?;
-        self.offset(start)?;
-        match source {
-            B::String(s) => {
-                self.heap_bytes(self.owner(s)?, s)?;
-                self.op(Op::I32Const(0));
-                self.length32(s)?;
             }
             B::Prefix {
                 array,
                 array_type,
                 length,
-            } => {
-                self.heap_bytes(array_type, array)?;
-                self.op(Op::I32Const(0));
-                self.offset(length)?;
-            }
+            } => (array_type, array, None, Some(length)),
             B::Range {
                 array,
                 array_type,
                 start,
                 length,
                 ..
-            } => {
-                self.heap_bytes(array_type, array)?;
-                self.offset(start)?;
-                self.offset(length)?;
+            } => (array_type, array, Some(start), Some(length)),
+            B::String(array) => (self.owner(array)?, array, None, None),
+        };
+        self.copy_heap_bytes((id, target), start, (owner, array), from, length)
+    }
+
+    fn copy_heap_bytes(
+        &mut self,
+        (id, target): (HeapTypeId, Value),
+        start: Value,
+        (owner, array): (HeapTypeId, Value),
+        from: Option<Value>,
+        length: Option<Value>,
+    ) -> Result<(), Error> {
+        self.sync_array(id, target, None, false)?;
+        self.sync_array(owner, array, None, false)?;
+        self.heap_bytes(id, target)?;
+        self.offset(start)?;
+        self.heap_bytes(owner, array)?;
+        match from {
+            Some(offset) => self.offset(offset)?,
+            None => self.op(Op::I32Const(0)),
+        }
+        match length {
+            Some(length) => self.offset(length)?,
+            None => {
+                self.length(owner, array)?;
+                self.op(Op::I32WrapI64);
             }
-            B::Raw { .. } => unreachable!("handled linear copy"),
         }
         self.code
             .push(Fragment::ArrayCopy(self.info.heap[id].exact.into(), 0));

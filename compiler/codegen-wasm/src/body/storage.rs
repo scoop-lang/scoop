@@ -47,9 +47,9 @@ impl<'a> Writer<'a> {
             Value::Local(id) => match self.place(id)? {
                 Place::AddressToken { .. } => {}
                 Place::Components(_) => self.get(self.locals[id].clone()),
-                Place::Linear { offset, bytes } => {
+                Place::Linear { offset, fields } => {
                     self.linear_base(id)?;
-                    self.memory(bytes, *offset, false)?;
+                    self.memory(fields, *offset, false)?;
                 }
             },
             Value::ContextKeyCell(key) => self.code.push(Fragment::ContextKey(key.0.into())),
@@ -71,6 +71,64 @@ impl<'a> Writer<'a> {
                     "invalid Wasm operand {value:?}"
                 )));
             }
+        }
+        Ok(())
+    }
+
+    /// Read the bound heap type, without converting to member slots and
+    /// searching the module for the corresponding nominal type.
+    pub(super) fn owner(&self, value: Value) -> Result<HeapTypeId, Error> {
+        let ty = match value {
+            Value::Temp(id) => &self.function.temps[id].ty,
+            Value::Local(id) => self.function.locals[id].ty(),
+            Value::Param(i) => match self.function.execution.signature.parameters[i as usize]
+                .components
+                .as_slice()
+            {
+                [Component::Ref(r)] => return Ok(r.heap),
+                _ => return Err(Error::InvalidSignature("expected a reference parameter")),
+            },
+            _ => return Err(Error::InvalidSignature("expected a heap operand")),
+        };
+        match ty {
+            lir::LirType::EngineRef(r) => Ok(r.heap),
+            _ => Err(Error::InvalidSignature("expected a reference")),
+        }
+    }
+
+    /// Values have already been read at their evaluation point. A slot
+    /// range can be empty, while only scalar immediates can bypass slots.
+    pub(super) fn write_components(
+        &mut self,
+        value: Value,
+        start: u32,
+        mut address: impl FnMut(&mut Self, u32) -> Result<(), Error>,
+        write: impl Fn(u32) -> Fragment,
+    ) -> Result<(), Error> {
+        if let Some(slots) = self.slots(value) {
+            for (i, slot) in slots.enumerate() {
+                let field = start.checked_add(index(i)?).ok_or(Error::IndexOverflow)?;
+                address(self, field)?;
+                self.op(Op::LocalGet(slot));
+                self.code.push(write(field));
+            }
+        } else {
+            if !matches!(
+                value,
+                Value::IntegerConst(_)
+                    | Value::FloatConst(_)
+                    | Value::BoolConst(_)
+                    | Value::MachineScalar(_)
+                    | Value::NullPointer(_)
+                    | Value::ContextKeyCell(_)
+            ) {
+                return Err(Error::InvalidBody(
+                    "expected a value snapshot for a component write".into(),
+                ));
+            }
+            address(self, start)?;
+            self.value(value)?;
+            self.code.push(write(start));
         }
         Ok(())
     }
@@ -122,10 +180,10 @@ impl<'a> Writer<'a> {
                     self.op(Op::LocalSet(i));
                 }
             }
-            Place::Linear { offset, bytes } => {
+            Place::Linear { offset, fields } => {
                 self.linear_base(id)?;
                 self.value(value)?;
-                self.memory(bytes, *offset, true)?;
+                self.memory(fields, *offset, true)?;
             }
         }
         Ok(())
@@ -133,14 +191,11 @@ impl<'a> Writer<'a> {
 
     pub(super) fn memory(
         &mut self,
-        bytes: &lir::ByteValue,
+        fields: &[LinearField],
         offset: u32,
         write: bool,
     ) -> Result<(), Error> {
-        let shape = LinearLayout::project(self.info.target.layout, bytes.storage_type())
-            .map_err(|_| Error::IndexOverflow)?
-            .ok_or(Error::InvalidSignature("managed payload in linear memory"))?;
-        if let [field] = shape.fields.as_slice() {
+        if let [field] = fields {
             return self.linear_field(*field, offset, write);
         }
         // The stack holds the address followed by all source components.
@@ -148,7 +203,7 @@ impl<'a> Writer<'a> {
         let base = self.scratch(MemberType::I32)?;
         let values = if write {
             let first = index(self.types.len())?;
-            for field in &shape.fields {
+            for field in fields {
                 self.scratch(self.column_type(field.kind))?;
             }
             for i in (first..index(self.types.len())?).rev() {
@@ -159,7 +214,7 @@ impl<'a> Writer<'a> {
             None
         };
         self.op(Op::LocalSet(base));
-        for (i, &field) in shape.fields.iter().enumerate() {
+        for (i, &field) in fields.iter().enumerate() {
             self.op(Op::LocalGet(base));
             if let Some(first) = values {
                 self.op(Op::LocalGet(first + index(i)?));

@@ -10,20 +10,6 @@ impl Writer<'_> {
         Ok(local)
     }
 
-    pub(super) fn owner(&self, value: Value) -> Result<HeapTypeId, Error> {
-        let range = self
-            .slots(value)
-            .ok_or(Error::InvalidSignature("invalid array operand"))?;
-        let MemberType::Ref(r) = self.types[range.start as usize] else {
-            return Err(Error::InvalidSignature("expected array"));
-        };
-        self.info
-            .heap
-            .iter()
-            .find_map(|(id, ty)| (TypeRef::from(ty.exact) == r.heap).then_some(id))
-            .ok_or(Error::MissingHeapType(r.heap))
-    }
-
     fn column_count(&self, id: HeapTypeId) -> Result<u32, Error> {
         index(
             self.info.heap[id]
@@ -84,21 +70,16 @@ impl Writer<'_> {
         value: Value,
         offset: impl Fn(&mut Self) -> Result<(), Error>,
     ) -> Result<(), Error> {
-        let slots = self.slots(value);
-        let count = slots.as_ref().map_or(1, |r| r.len());
         let owner = self.info.heap[id].exact.into();
-        for i in 0..index(count)? {
-            let n = start.checked_add(i).ok_or(Error::IndexOverflow)?;
-            self.column(id, array, n)?;
-            offset(self)?;
-            if let Some(range) = &slots {
-                self.op(Op::LocalGet(range.start + i));
-            } else {
-                self.value(value)?;
-            }
-            self.code.push(Fragment::ArrayWrite(owner, n));
-        }
-        Ok(())
+        self.write_components(
+            value,
+            start,
+            |w, column| {
+                w.column(id, array, column)?;
+                offset(w)
+            },
+            |column| Fragment::ArrayWrite(owner, column),
+        )
     }
 
     fn copy(

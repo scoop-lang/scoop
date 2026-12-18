@@ -3,6 +3,25 @@ use super::*;
 mod list;
 pub use list::{InstructionList, InstructionRecord};
 
+/// A raw access always carries its byte type and natural alignment. Linear
+/// accesses also carry the ordered fields to transfer to/from Wasm values.
+#[derive(Clone, Debug)]
+pub enum RawPointee {
+    Native(ByteValue),
+    Linear {
+        bytes: ByteValue,
+        fields: Box<[wasm::LinearField]>,
+    },
+}
+
+impl RawPointee {
+    pub fn bytes(&self) -> &ByteValue {
+        match self {
+            Self::Native(bytes) | Self::Linear { bytes, .. } => bytes,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct BasicBlock {
     pub name: String,
@@ -378,13 +397,13 @@ pub enum Instruction {
     RawLoad {
         out: TempId,
         pointer: Value,
-        pointee: ByteValue,
+        pointee: RawPointee,
     },
     /// Write a payload whose complete storage contract is nonzero.
     RawStore {
         pointer: Value,
         value: Value,
-        pointee: ByteValue,
+        pointee: RawPointee,
     },
     /// Pointer displacement by `element_offset * element_size`.  The offset
     /// remains either a source pointer index or the compiler-owned

@@ -39,11 +39,11 @@ pub(crate) fn lower(
         let ty = projection.ty(module, &local.ty);
         let saved = frame.is_some_and(|(places, _)| places.locals.contains_key(&id));
         let place = if required.contains(&id) {
-            let layout = projection.geometry(&ty)?;
+            let projection = projection.linear_layout(&ty)?;
+            let layout = projection.geometry;
             let alignment = layout.alignment().get();
-            let storage = storage::bind_bytes(ty.clone(), layout.size(), alignment)?;
             let layout = if layout.size() == 0 {
-                lir::StorageGeometryV1::new(projection.data, 1, alignment)?
+                lir::StorageGeometryV1::new(layout.data_layout(), 1, alignment)?
             } else {
                 layout
             };
@@ -54,9 +54,13 @@ pub(crate) fn lower(
             };
             let offset = u32::try_from(owner.push(layout)?.offset())
                 .map_err(|_| Invalid("Wasm linear slot offset overflow"))?;
-            match storage {
-                lir::StorageLayout::NonZero(bytes) => Place::Linear { offset, bytes },
-                lir::StorageLayout::ZeroSized(_) => Place::AddressToken { offset },
+            if projection.geometry.size() == 0 {
+                Place::AddressToken { offset }
+            } else {
+                Place::Linear {
+                    offset,
+                    fields: projection.fields.into_boxed_slice(),
+                }
             }
         } else {
             Place::Components(components(&ty).map_err(Invalid)?)
@@ -262,13 +266,33 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
     fn value_type(&mut self, ty: &mir::Type) -> lir::LirType {
         self.target.projection.ty(self.module, ty)
     }
-    fn pointer_storage(&mut self, ty: &mir::Type) -> StorageResult<lir::StorageLayout> {
-        let (size, alignment) = self.value_layout(ty)?;
-        storage::bind_bytes(self.value_type(ty), size, alignment)
+    fn pointer_storage(
+        &mut self,
+        ty: &mir::Type,
+    ) -> StorageResult<lir::StorageLayout<lir::RawPointee>> {
+        let ty = self.value_type(ty);
+        let layout = self.target.projection.linear_layout(&ty)?;
+        Ok(
+            match storage::bind_bytes(
+                ty,
+                layout.geometry.size(),
+                layout.geometry.alignment().get(),
+            )? {
+                lir::StorageLayout::ZeroSized(z) => lir::StorageLayout::ZeroSized(z),
+                lir::StorageLayout::NonZero(bytes) => {
+                    lir::StorageLayout::NonZero(lir::RawPointee::Linear {
+                        bytes,
+                        fields: layout.fields.into_boxed_slice(),
+                    })
+                }
+            },
+        )
     }
     fn value_layout(&self, ty: &mir::Type) -> StorageResult<(u64, u64)> {
         let projection = self.target.projection;
-        let layout = projection.geometry(&projection.ty(self.module, ty))?;
+        let layout = projection
+            .linear_layout(&projection.ty(self.module, ty))?
+            .geometry;
         Ok((layout.size(), layout.alignment().get()))
     }
     fn reference_object(&mut self, value: lir::Value, ty: &mir::Type) -> lir::Value {

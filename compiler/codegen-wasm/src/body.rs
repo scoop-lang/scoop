@@ -207,20 +207,20 @@ impl<'a> Writer<'a> {
             I::RawLoad {
                 out,
                 pointer,
-                ref pointee,
+                pointee: lir::RawPointee::Linear { ref fields, .. },
             } => {
                 self.value(pointer)?;
-                self.memory(pointee, 0, false)?;
+                self.memory(fields, 0, false)?;
                 self.save(out);
             }
             I::RawStore {
                 pointer,
                 value,
-                ref pointee,
+                pointee: lir::RawPointee::Linear { ref fields, .. },
             } => {
                 self.value(pointer)?;
                 self.value(value)?;
-                self.memory(pointee, 0, true)?;
+                self.memory(fields, 0, true)?;
             }
             I::PtrOffset {
                 out,
@@ -426,14 +426,10 @@ impl<'a> Writer<'a> {
                 target,
             } => {
                 let target = self.info.heap[target].exact.into();
-                let range = self
-                    .slots(object)
-                    .ok_or_else(|| Error::InvalidBody("expected object reference".into()))?;
-                let MemberType::Ref(r) = self.types[range.start as usize] else {
-                    return Err(Error::InvalidBody("expected object type".into()));
-                };
+                let source = self.owner(object)?;
                 self.value(object)?;
-                self.code.push(Fragment::ClassIndex(r.heap));
+                self.code
+                    .push(Fragment::ClassIndex(self.info.heap[source].exact.into()));
                 if matches!(op, Operation::IsInstance { .. }) {
                     let local = index(self.types.len())?;
                     self.types.push(MemberType::I32);
@@ -465,18 +461,12 @@ impl<'a> Writer<'a> {
                 value,
             } => {
                 let owner = self.info.heap[field.owner].exact.into();
-                if let Some(slots) = self.slots(value) {
-                    for (i, slot) in slots.enumerate() {
-                        self.value(object)?;
-                        self.op(Op::LocalGet(slot));
-                        self.code
-                            .push(Fragment::StructSet(owner, field.index + index(i)?));
-                    }
-                } else {
-                    self.value(object)?;
-                    self.value(value)?;
-                    self.code.push(Fragment::StructSet(owner, field.index));
-                }
+                self.write_components(
+                    value,
+                    field.index,
+                    |w, _| w.value(object),
+                    |n| Fragment::StructSet(owner, n),
+                )?;
             }
             Operation::Zero { out } => {
                 for i in self.temps[out].clone() {

@@ -265,13 +265,10 @@ fn boundary(kind: Boundary) -> Module {
                     Instruction::RawStore {
                         pointer: Value::Temp(pointer),
                         value: Value::Param(2),
-                        pointee: abi_value_with_layout(
-                            MANAGED_PTR,
-                            8,
-                            8,
-                            RefScan::References(vec![0]),
-                        )
-                        .into_bytes(),
+                        pointee: scoop_lir::RawPointee::Native(
+                            abi_value_with_layout(MANAGED_PTR, 8, 8, RefScan::References(vec![0]))
+                                .into_bytes(),
+                        ),
                     },
                 ]);
             }

@@ -40,7 +40,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 value
                     .as_instruction_value()
                     .expect("a non-constant load is an instruction")
-                    .set_alignment(pointee.layout().alignment().get() as u32)
+                    .set_alignment(pointee.bytes().layout().alignment().get() as u32)
                     .map_err(|e| {
                         CodegenError::backend(
                             format!("raw load alignment @{}: {e}", function.symbol()),
@@ -73,7 +73,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         CodegenError::backend(format!("raw store @{}: {e}", function.symbol()), e)
                     })?;
                 store
-                    .set_alignment(pointee.layout().alignment().get() as u32)
+                    .set_alignment(pointee.bytes().layout().alignment().get() as u32)
                     .map_err(|e| {
                         CodegenError::backend(
                             format!("raw store alignment @{}: {e}", function.symbol()),

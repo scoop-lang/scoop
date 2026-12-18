@@ -98,7 +98,7 @@ fn precise_pointer_stores_update_the_place_and_unknown_stores_invalidate_only_es
         lir::Instruction::RawStore {
             pointer: lir::Value::Temp(pointer),
             value: lir::Value::IntegerConst(C::Signed64(9)),
-            pointee: pointee.clone().into_bytes(),
+            pointee: scoop_lir::RawPointee::Native(pointee.clone().into_bytes()),
         },
         lir::Instruction::Store {
             local: copied,
@@ -116,7 +116,7 @@ fn precise_pointer_stores_update_the_place_and_unknown_stores_invalidate_only_es
         &lir::Instruction::RawStore {
             pointer: lir::Value::Param(0),
             value: lir::Value::IntegerConst(C::Signed64(2)),
-            pointee: pointee.into_bytes(),
+            pointee: scoop_lir::RawPointee::Native(pointee.into_bytes()),
         },
         &locals,
         &address_taken,

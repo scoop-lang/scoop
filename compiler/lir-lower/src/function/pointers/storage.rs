@@ -48,7 +48,7 @@ where
                     out,
                     pointer,
                     element_offset: offset,
-                    element_size: pointee.layout().size(),
+                    element_size: pointee.bytes().layout().size(),
                     subtract,
                 });
                 Ok(lir::Value::Temp(out))
@@ -61,13 +61,20 @@ impl FunctionLowerer<'_> {
     pub(in crate::function) fn pointer_storage(
         &mut self,
         pointee: &mir::Type,
-    ) -> StorageResult<lir::StorageLayout> {
+    ) -> StorageResult<lir::StorageLayout<lir::RawPointee>> {
         let storage = self.value_type(pointee);
-        crate::storage::bytes(
-            self.target.projection.context,
-            storage,
-            self.target.projection.structs,
-            self.target.projection.enums,
+        Ok(
+            match crate::storage::bytes(
+                self.target.projection.context,
+                storage,
+                self.target.projection.structs,
+                self.target.projection.enums,
+            )? {
+                lir::StorageLayout::ZeroSized(z) => lir::StorageLayout::ZeroSized(z),
+                lir::StorageLayout::NonZero(bytes) => {
+                    lir::StorageLayout::NonZero(lir::RawPointee::Native(bytes))
+                }
+            },
         )
     }
 }

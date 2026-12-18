@@ -155,7 +155,7 @@ where
                 self.logical_zst_value(pointee, representation)
             }
             lir::StorageLayout::NonZero(pointee) => {
-                let out = self.new_temp(pointee.storage_type().clone());
+                let out = self.new_temp(pointee.bytes().storage_type().clone());
                 self.push(lir::Instruction::RawLoad {
                     out,
                     pointer,

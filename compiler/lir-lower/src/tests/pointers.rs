@@ -107,9 +107,9 @@ fn nonzero_raw_storage_keeps_its_complete_layout_and_stride() {
         .filter_map(|instruction| match instruction {
             lir::Instruction::RawLoad { pointee, .. }
             | lir::Instruction::RawStore { pointee, .. } => Some((
-                pointee.storage_type().clone(),
-                pointee.layout().size().get(),
-                pointee.layout().alignment().get(),
+                pointee.bytes().storage_type().clone(),
+                pointee.bytes().layout().size().get(),
+                pointee.bytes().layout().alignment().get(),
             )),
             _ => None,
         })

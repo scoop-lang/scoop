@@ -167,7 +167,7 @@ impl BlockConstants {
             } => {
                 if let Some(local) = self
                     .address(*pointer)
-                    .filter(|local| locals[*local].ty() == pointee.storage_type())
+                    .filter(|local| locals[*local].ty() == pointee.bytes().storage_type())
                 {
                     let destination = LiveValue::Local(local);
                     result = known_value(*value, &self.values)
@@ -186,7 +186,7 @@ impl BlockConstants {
             } => {
                 if let Some(local) = self
                     .address(*pointer)
-                    .filter(|local| locals[*local].ty() == pointee.storage_type())
+                    .filter(|local| locals[*local].ty() == pointee.bytes().storage_type())
                 {
                     let source = lir::Value::Local(local);
                     let destination = LiveValue::Temp(*out);

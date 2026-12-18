@@ -370,13 +370,15 @@ fn raw_load_rejects_machine_scalar_result() {
         Instruction::RawLoad {
             out,
             pointer: Value::Temp(pointer),
-            pointee: abi_value_with_layout(
-                LirType::MachineScalar(MachineScalarKind::EnumTag),
-                8,
-                8,
-                RefScan::None,
-            )
-            .into_bytes(),
+            pointee: scoop_lir::RawPointee::Native(
+                abi_value_with_layout(
+                    LirType::MachineScalar(MachineScalarKind::EnumTag),
+                    8,
+                    8,
+                    RefScan::None,
+                )
+                .into_bytes(),
+            ),
         },
     ]);
 
@@ -404,13 +406,15 @@ fn raw_store_rejects_machine_scalar_value() {
         Instruction::RawStore {
             pointer: Value::Temp(pointer),
             value: Value::MachineScalar(MachineScalarValue::EnumTag(0)),
-            pointee: abi_value_with_layout(
-                LirType::MachineScalar(MachineScalarKind::EnumTag),
-                8,
-                8,
-                RefScan::None,
-            )
-            .into_bytes(),
+            pointee: scoop_lir::RawPointee::Native(
+                abi_value_with_layout(
+                    LirType::MachineScalar(MachineScalarKind::EnumTag),
+                    8,
+                    8,
+                    RefScan::None,
+                )
+                .into_bytes(),
+            ),
         },
     ]);
 

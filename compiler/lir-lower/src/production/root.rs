@@ -168,7 +168,7 @@ fn gateway(
             .push(scoop_lir::Instruction::RawStore {
                 pointer: scoop_lir::Value::Param(2),
                 value: exit_code,
-                pointee: result.value().bytes().clone(),
+                pointee: scoop_lir::RawPointee::Native(result.value().bytes().clone()),
             });
     }
     LoweredFunction {
