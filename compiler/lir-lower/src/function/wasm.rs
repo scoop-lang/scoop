@@ -18,6 +18,7 @@ struct Wasm<'a> {
     plans: &'a CallPlans,
     projection: &'a Projection,
     exceptions: exceptions::Handlers,
+    c_frame: u32,
 }
 
 pub(crate) fn lower(
@@ -133,10 +134,14 @@ pub(crate) fn lower(
             plans,
             projection,
             exceptions,
+            c_frame: 0,
         },
     );
     lowerer.copy_addressed_parameters(function, &required, entry);
     lowerer.lower_blocks(function, None)?;
+    let frame_size = frame_size
+        .checked_add(lowerer.target.c_frame)
+        .ok_or(Invalid("Wasm C frame size overflow"))?;
     Ok(lowerer.finish(function, entry, |_| Execution {
         stable,
         body,

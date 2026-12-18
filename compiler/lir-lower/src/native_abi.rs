@@ -86,8 +86,9 @@ pub(super) fn prepare<'root>(
 pub(super) fn wasm_externals(
     module: &mir::Module,
     target: lir::wasm::GcTarget,
+    projection: &crate::wasm::Projection,
 ) -> StorageResult<lir::NativeExternalMetadata> {
-    let mut builder = CanonicalCAbiBuilder::new(module, CLayoutSource::Wasm(target));
+    let mut builder = CanonicalCAbiBuilder::new(module, CLayoutSource::Wasm(target, projection));
     for (id, external) in module.extern_functions.iter() {
         if matches!(external.abi, mir::ExternAbi::C(_)) {
             builder.add_external_function(id, external)?;
@@ -105,20 +106,20 @@ enum CLayoutSource<'a> {
         structs: &'a lir::StructDefs,
         enums: &'a lir::EnumDefs,
     },
-    Wasm(lir::wasm::GcTarget),
+    Wasm(lir::wasm::GcTarget, &'a crate::wasm::Projection),
 }
 
 impl CLayoutSource<'_> {
     fn target(self) -> identity::TargetProfileWireId {
         match self {
             Self::Native { target, .. } => target.wire_id(),
-            Self::Wasm(target) => identity::TargetProfileWireId::new(target.id),
+            Self::Wasm(target, _) => identity::TargetProfileWireId::new(target.id),
         }
     }
     fn normalization(self) -> identity::NativeSymbolNormalization {
         match self {
             Self::Native { target, .. } => target.contract().native_symbol_normalization(),
-            Self::Wasm(_) => identity::NativeSymbolNormalization::WasmIdentity,
+            Self::Wasm(..) => identity::NativeSymbolNormalization::WasmIdentity,
         }
     }
 }

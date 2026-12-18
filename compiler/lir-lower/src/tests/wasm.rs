@@ -283,9 +283,9 @@ fn physical_signature_limits_count_components_and_ignore_zero_sized_values() {
         result: full,
     });
     let plans = codegen::plan(&input).unwrap();
-    assert!(plans[id].parameters[0].components.is_empty());
-    assert_eq!(plans[id].parameters[1].components.len(), 1000);
-    assert_eq!(plans[id].result.components.len(), 1000);
+    assert!(plans[id].abi().parameters[0].components.is_empty());
+    assert_eq!(plans[id].abi().parameters[1].components.len(), 1000);
+    assert_eq!(plans[id].abi().result.components.len(), 1000);
     let CallRequest::Scoop { result, .. } = &mut input.requests[id] else {
         unreachable!()
     };
@@ -352,6 +352,6 @@ fn memory64_and_table32_stay_distinct_in_source_calls_columns_and_byte_storage()
         result: id,
     });
     let plans = codegen::plan(&input).unwrap();
-    assert_eq!(plans[call].parameters[0].components, components);
-    assert_eq!(plans[call].result.components, components);
+    assert_eq!(plans[call].abi().parameters[0].components, components);
+    assert_eq!(plans[call].abi().result.components, components);
 }

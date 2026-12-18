@@ -126,39 +126,13 @@ impl CanonicalCAbiBuilder<'_> {
                 "C layouts cannot contain a by-value cycle",
             ));
         }
-        let CLayoutSource::Native {
-            target,
-            structs,
-            enums,
-        } = self.source
-        else {
-            return Err(StorageLoweringError::InvalidRepresentation(
-                "Wasm C ABI requires scalar storage",
-            ));
-        };
-        if id.into_raw().into_u32() as usize >= self.module.structs.len()
-            || struct_def_id(id).into_raw().into_u32() as usize >= structs.len()
-        {
+        if id.into_raw().into_u32() as usize >= self.module.structs.len() {
             return Err(StorageLoweringError::InvalidRepresentation(
                 "unknown C struct layout",
             ));
         }
-
         let ty = mir::Type::Struct(id);
         let exact_type = self.exact_type(&ty);
-        let reference =
-            structs
-                .c_ref(struct_def_id(id))
-                .ok_or(StorageLoweringError::InvalidRepresentation(
-                    "C ABI storage requires a C-layout struct",
-                ))?;
-        let view = structs.c(reference);
-        let geometry = lir::StorageGeometryV1::new(
-            target.data_layout(),
-            view.definition.size,
-            view.definition.align,
-        )?;
-        let contract = view.contract;
         let mir::StructRepresentation::Declared(declared) = &self.module.structs[id].representation
         else {
             return Err(StorageLoweringError::InvalidRepresentation(
@@ -166,56 +140,121 @@ impl CanonicalCAbiBuilder<'_> {
             ));
         };
         let source_fields = &declared.fields;
-        let physical_fields = view.fields;
-        if source_fields.len() != physical_fields.len() {
-            return Err(StorageLoweringError::InvalidRepresentation(
-                "C-layout source and physical field sequences must align",
-            ));
-        }
-        if physical_fields.is_empty() {
-            return Err(lir::StorageReplayError::EmptyCLayout.into());
-        }
-        let context = LoweringContext::new(target);
-        let mut cursor = lir::StorageLayoutCursorV1::new(
-            target.data_layout(),
-            lir::StoragePlacementPolicyV1::CLayout(contract),
-        )?;
-        let fields = source_fields
-            .iter()
-            .zip(physical_fields)
-            .map(|(source, physical)| {
-                if source.identity != physical.identity {
+        let (geometry, contract, fields) = match self.source {
+            CLayoutSource::Native {
+                target,
+                structs,
+                enums,
+            } => {
+                if struct_def_id(id).into_raw().into_u32() as usize >= structs.len() {
                     return Err(StorageLoweringError::InvalidRepresentation(
-                        "C-layout field identity changed during lowering",
+                        "unknown C struct layout",
                     ));
                 }
-                let storage = self.storage(&source.ty)?;
-                let (size, alignment) =
-                    storage::lir_size_align(&context, &physical.ty.storage_type(), structs, enums)?;
-                let placement = cursor.push(lir::StorageGeometryV1::new(
+
+                let reference = structs.c_ref(struct_def_id(id)).ok_or(
+                    StorageLoweringError::InvalidRepresentation(
+                        "C ABI storage requires a C-layout struct",
+                    ),
+                )?;
+                let view = structs.c(reference);
+                let geometry = lir::StorageGeometryV1::new(
                     target.data_layout(),
-                    size,
-                    alignment,
-                )?)?;
-                if physical.layout.offset != placement.offset()
-                    || physical.layout.access_align != placement.access_alignment().get()
-                {
+                    view.definition.size,
+                    view.definition.align,
+                )?;
+                let contract = view.contract;
+                let physical_fields = view.fields;
+                if source_fields.len() != physical_fields.len() {
                     return Err(StorageLoweringError::InvalidRepresentation(
-                        "C field placement differs from checked layout replay",
+                        "C-layout source and physical field sequences must align",
                     ));
                 }
-                Ok(identity::CanonicalCAbiLayoutField::new(
-                    source.identity,
-                    physical.layout.offset,
-                    storage,
-                ))
-            })
-            .collect::<StorageResult<Vec<_>>>()?;
-        if cursor.finish()? != geometry {
-            return Err(StorageLoweringError::InvalidRepresentation(
-                "C struct extent differs from checked layout replay",
-            ));
-        }
+                if physical_fields.is_empty() {
+                    return Err(lir::StorageReplayError::EmptyCLayout.into());
+                }
+                let context = LoweringContext::new(target);
+                let mut cursor = lir::StorageLayoutCursorV1::new(
+                    target.data_layout(),
+                    lir::StoragePlacementPolicyV1::CLayout(contract),
+                )?;
+                let fields = source_fields
+                    .iter()
+                    .zip(physical_fields)
+                    .map(|(source, physical)| {
+                        if source.identity != physical.identity {
+                            return Err(StorageLoweringError::InvalidRepresentation(
+                                "C-layout field identity changed during lowering",
+                            ));
+                        }
+                        let storage = self.storage(&source.ty)?;
+                        let (size, alignment) = storage::lir_size_align(
+                            &context,
+                            &physical.ty.storage_type(),
+                            structs,
+                            enums,
+                        )?;
+                        let placement = cursor.push(lir::StorageGeometryV1::new(
+                            target.data_layout(),
+                            size,
+                            alignment,
+                        )?)?;
+                        if physical.layout.offset != placement.offset()
+                            || physical.layout.access_align != placement.access_alignment().get()
+                        {
+                            return Err(StorageLoweringError::InvalidRepresentation(
+                                "C field placement differs from checked layout replay",
+                            ));
+                        }
+                        Ok(identity::CanonicalCAbiLayoutField::new(
+                            source.identity,
+                            physical.layout.offset,
+                            storage,
+                        ))
+                    })
+                    .collect::<StorageResult<Vec<_>>>()?;
+                if cursor.finish()? != geometry {
+                    return Err(StorageLoweringError::InvalidRepresentation(
+                        "C struct extent differs from checked layout replay",
+                    ));
+                }
+                (geometry, contract, fields)
+            }
+            CLayoutSource::Wasm(target, projection) => {
+                let contract = declared
+                    .c_layout
+                    .map(crate::metadata::lower_c_layout)
+                    .ok_or(StorageLoweringError::InvalidRepresentation(
+                        "C record requires @CLayout",
+                    ))?;
+                let lir::LirType::WasmRecord(record) = projection.ty(self.module, &ty) else {
+                    return Err(StorageLoweringError::InvalidRepresentation(
+                        "C record requires a byte layout",
+                    ));
+                };
+                let geometry = lir::StorageGeometryV1::new(
+                    target.layout,
+                    record.size.into(),
+                    record.alignment.into(),
+                )?;
+                let fields = source_fields
+                    .iter()
+                    .zip(&record.fields)
+                    .map(|(field, lanes)| {
+                        let offset = lanes
+                            .first()
+                            .ok_or(lir::StorageReplayError::EmptyCLayout)?
+                            .offset;
+                        Ok(identity::CanonicalCAbiLayoutField::new(
+                            field.identity,
+                            offset.into(),
+                            self.storage(&field.ty)?,
+                        ))
+                    })
+                    .collect::<StorageResult<Vec<_>>>()?;
+                (geometry, contract, fields)
+            }
+        };
         let layout = identity::CanonicalCAbiLayout::new(
             exact_type,
             geometry.size(),

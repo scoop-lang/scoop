@@ -58,7 +58,7 @@ pub fn prepare<'a>(
     let module = input.module();
     let roots = IdentityRoots::new(input);
     let mut info = ModuleInfo {
-        native_externals: native_abi::wasm_externals(module, target)?,
+        native_externals: Default::default(),
         c_signatures: Default::default(),
         relations: Default::default(),
         globals: Default::default(),
@@ -138,6 +138,7 @@ pub fn prepare<'a>(
         }
     }
     projection.bind_records(module)?;
+    info.native_externals = native_abi::wasm_externals(module, target, &projection)?;
     for (id, definition) in module.classes.iter() {
         if matches!(
             definition.representation,

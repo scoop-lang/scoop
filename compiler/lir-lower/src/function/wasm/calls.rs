@@ -92,7 +92,8 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
             mir::Callee::Extern(id) => {
                 let ext = &self.module.extern_functions[id];
                 if matches!(ext.abi, mir::ExternAbi::C(_)) {
-                    let symbol = self.target.requests.c_symbol(id)?;
+                    let (symbol, plan) = self.target.requests.c_call(self.target.plans, id)?;
+                    self.target.c_frame = self.target.c_frame.max(plan.frame_size);
                     let arguments = self.lower_operands(&call.args)?;
                     let result = self.value_type(ty);
                     let out = self.new_temp(result);

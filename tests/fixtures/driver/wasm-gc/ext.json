@@ -14,7 +14,7 @@
   },
   {
     "code": "E1201",
-    "message": "unsupported wasm32 GC C signature for `foo`",
+    "message": "extern parameter is not ABI-safe: bad.parameter1: ref type `Any` is managed",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",

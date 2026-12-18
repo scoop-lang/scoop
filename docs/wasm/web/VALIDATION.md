@@ -10,3 +10,11 @@
 - 独立应用用命令行参数个数计算 `hypot(3f, 4f)`。直接运行及复用相同 SLIB 的两种重链在 Node 和本机 Chrome 的 HTTP 子目录各运行两实例，均输出 `5.0` 并返回 5。应用 WAT 只导入 `scoop_math_hypot_float`。
 - [混合构建用例](../../../tests/wasm/interop/fixture.toml)验证显式驱动、根检查与依赖生产、冷/热运行、跨翻译单元引用、未用构造、两个独立重链命令和去除 C 调用后的单模块输出。[原生用例](../../../tests/fixtures/driver/native-implementation/fixture.toml)共用源码。两端改变 C 正文及私有头后均仅重编生产者，根 SLIB 不变，链接结果和进程输出更新。
 - 开发环境的复现命令见[工具说明](../../../scripts/README.md#wasm-gc-开发环境)。自动化浏览器跨引擎、公开发布与独立安装复验另行记录。
+
+## B2　scoop.regex
+
+在同一环境使用基础库分支 `4e1372e`，通过独立本地 registry 安装 std 0.1.0、math 与 regex 0.1.4。先检查再离线构建，随目标归档提供禁用 JIT、启用 Unicode 的 PCRE2-8。公共发布作业需要选择含 Wasm 目标及配套脚本的 Scoop 版本，尚未执行远端发布。
+
+- Wasm 和原生各通过 19 项库测试。consumer 分别通过 2 项和含多线程用例在内的 3 项。长度和增长边界分别用 emcc 与 Apple Clang 严格编译并运行。
+- math 与 regex 组合应用和两个独立重链结果都在 Node、Chrome 中各运行两个实例。hypot 得到 5.0，含 NUL 的输入中命中「中」的标量区间 [2,3)，可选捕获未参与。扩容后的替换长 306 字节，错误模式的标量偏移为 2。
+- [记录 ABI](../../../tests/wasm/records/fixture.toml) 验证按值副本、嵌套记录、单字段浮点、窄整数、布尔、嵌套借用、内存增长后取址及异常清理。[归档更新](../../../tests/wasm/archives/fixture.toml) 仅替换静态库，输出由 41 变为 42，根 SLIB 指纹不变，未调用 scoopc。

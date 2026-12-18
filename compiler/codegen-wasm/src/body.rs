@@ -76,7 +76,7 @@ pub fn emit(cone: &lir::ConeLirOutput<ModuleInfo>) -> Result<Members, Error> {
         c_signatures: info
             .c_signatures
             .iter()
-            .map(|(&symbol, abi)| (symbol, info.member_abi(abi)))
+            .map(|(&symbol, abi)| (symbol, info.member_abi(&abi.abi)))
             .collect(),
         globals: info
             .globals
@@ -319,10 +319,10 @@ impl<'a> Writer<'a> {
                 symbol,
                 ref arguments,
             } => {
-                for &arg in arguments {
-                    self.value(arg)?;
-                }
+                let plan = &self.info.c_signatures[&symbol];
+                self.c_arguments(plan, arguments)?;
                 self.code.push(Fragment::C(symbol));
+                self.c_result(plan)?;
                 self.save(out);
             }
             Operation::Host {

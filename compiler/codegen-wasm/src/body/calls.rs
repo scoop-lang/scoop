@@ -69,3 +69,78 @@ impl Writer<'_> {
         Ok(())
     }
 }
+
+impl Writer<'_> {
+    fn c_address(&mut self, plan: &CCallPlan, offset: u32) -> Result<(), Error> {
+        let base = self
+            .function
+            .execution
+            .frame_size
+            .checked_sub(plan.frame_size)
+            .ok_or(Error::InvalidSignature("missing C call frame"))?;
+        self.code.push(Fragment::StackAddress);
+        self.op(Op::I32Const(
+            base.checked_add(offset).ok_or(Error::IndexOverflow)? as i32,
+        ));
+        self.op(Op::I32Add);
+        Ok(())
+    }
+
+    fn c_scalar(&mut self, transfer: &CTransfer, to_c: bool) {
+        match transfer {
+            CTransfer::Scalar(conversion) => self.convert(*conversion),
+            CTransfer::Boolean => {
+                self.op(Op::I32Eqz);
+                self.op(Op::I32Eqz);
+            }
+            CTransfer::FloatBits => self.op(if to_c {
+                Op::F32ReinterpretI32
+            } else {
+                Op::I32ReinterpretF32
+            }),
+            CTransfer::DoubleBits => self.op(if to_c {
+                Op::F64ReinterpretI64
+            } else {
+                Op::I64ReinterpretF64
+            }),
+            CTransfer::Indirect { .. } => unreachable!("record copied through linear storage"),
+        }
+    }
+
+    pub(super) fn c_arguments(
+        &mut self,
+        plan: &CCallPlan,
+        arguments: &[Value],
+    ) -> Result<(), Error> {
+        if arguments.len() != plan.parameters.len() {
+            return Err(Error::InvalidSignature("C call arity"));
+        }
+        if let Some(CTransfer::Indirect { offset, .. }) = plan.result {
+            self.c_address(plan, offset)?;
+        }
+        for (&value, transfer) in arguments.iter().zip(&plan.parameters) {
+            if let CTransfer::Indirect { offset, fields } = transfer {
+                self.c_address(plan, *offset)?;
+                self.value(value)?;
+                self.memory(fields, 0, true)?;
+                self.c_address(plan, *offset)?;
+            } else {
+                self.value(value)?;
+                self.c_scalar(transfer, true);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn c_result(&mut self, plan: &CCallPlan) -> Result<(), Error> {
+        if let Some(transfer) = &plan.result {
+            if let CTransfer::Indirect { offset, fields } = transfer {
+                self.c_address(plan, *offset)?;
+                self.memory(fields, 0, false)?;
+            } else {
+                self.c_scalar(transfer, false);
+            }
+        }
+        Ok(())
+    }
+}

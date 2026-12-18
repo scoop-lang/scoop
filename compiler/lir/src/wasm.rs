@@ -174,7 +174,7 @@ pub struct Execution {
 
 pub struct ModuleInfo {
     pub native_externals: crate::NativeExternalMetadata,
-    pub c_signatures: std::collections::BTreeMap<CRef, std::sync::Arc<CallAbi>>,
+    pub c_signatures: std::collections::BTreeMap<CRef, std::sync::Arc<CCallPlan>>,
     pub relations: TypeRelations,
     pub globals: std::collections::BTreeMap<StaticRef, (StaticLayout, StaticImage)>,
     pub constants: std::collections::BTreeMap<ConstantRef, Constant>,
@@ -427,12 +427,54 @@ pub enum CallRequest {
     },
     C {
         name: String,
-        signature: crate::CAbiRequest<crate::LirType>,
+        signature: crate::CAbiRequest<CValueInput>,
     },
 }
 
 pub type CallRequestId = Idx<CallRequest>;
-pub type CallPlans = la_arena::ArenaMap<CallRequestId, std::sync::Arc<CallAbi>>;
+pub type CallPlans = la_arena::ArenaMap<CallRequestId, CallPlan>;
+
+/// A single-field wrapper may have a different lane type from its field.
+/// Retain the field's value binding to classify it using the target layout.
+pub struct CValueInput {
+    pub value: crate::AbiPlanningValueId<crate::LirType>,
+    pub leaf: Option<crate::AbiPlanningValueId<crate::LirType>>,
+}
+
+#[derive(Debug)]
+pub enum CallPlan {
+    Scoop(std::sync::Arc<CallAbi>),
+    C(std::sync::Arc<CCallPlan>),
+}
+
+impl CallPlan {
+    pub fn abi(&self) -> &CallAbi {
+        match self {
+            Self::Scoop(abi) => abi,
+            Self::C(plan) => &plan.abi,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CCallPlan {
+    pub abi: CallAbi,
+    pub parameters: Vec<CTransfer>,
+    pub result: Option<CTransfer>,
+    pub frame_size: u32,
+}
+
+#[derive(Debug, Clone)]
+pub enum CTransfer {
+    Scalar(Conversion),
+    Boolean,
+    FloatBits,
+    DoubleBits,
+    Indirect {
+        offset: u32,
+        fields: Vec<LinearField>,
+    },
+}
 
 mod members;
 mod wire;
