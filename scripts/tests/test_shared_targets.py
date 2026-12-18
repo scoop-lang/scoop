@@ -85,6 +85,12 @@ class SharedTargets(unittest.TestCase):
                 self.assertEqual(entry["ios"], list(IOS_TARGETS))
                 self.assertIn(MINGW, entry["targets"])
 
+    def test_installer_requires_string_values_in_target_requirements(self):
+        for target, requirements in self.release["targets"].items():
+            for key, value in requirements.items():
+                with self.subTest(target=target, key=key):
+                    self.assertIsInstance(value, str)
+
     def test_engine_uses_one_assembly_and_no_native_sdk(self):
         self.assertEqual(release_plan(HOSTS)[WASM_GC], MAC)
         destinations = [

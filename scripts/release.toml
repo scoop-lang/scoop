@@ -44,7 +44,7 @@ ios = [
 
 [targets.wasm32-unknown-wasmgc]
 memory = "memory32"
-features = ["gc", "typed-function-references", "multi-value", "exception-handling"]
+features = "gc,typed-function-references,multi-value,exception-handling"
 
 [targets.aarch64-apple-darwin]
 cpu = "generic"
