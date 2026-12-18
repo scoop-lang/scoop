@@ -157,7 +157,7 @@ fn copies_decode_utf8_and_compare_bytes_after_an_embedded_zero() {
         ),
     );
     let input = seal_strong_input(b.finish(run));
-    let members = emit_members(&input);
+    let members = codegen::emit(&lower_wasm(&input)).unwrap();
     let exact = |ty: &M| {
         lir::wasm::TypeRef::from(
             input

@@ -374,7 +374,7 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             wasm::Operation::Host { out, .. }
             | wasm::Operation::Call { out, .. }
             | wasm::Operation::Indirect { out, .. }
-            | wasm::Operation::Dispatch { out, .. } => *out,
+            | wasm::Operation::Dispatch { out, .. } => Some(*out),
         },
         Instruction::UnboxValue { result, .. } => {
             return match result {

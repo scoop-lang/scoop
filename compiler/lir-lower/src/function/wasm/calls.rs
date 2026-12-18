@@ -10,15 +10,18 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
         ty: &mir::Type,
     ) -> StorageResult<lir::Value> {
         use mir::RuntimeFn as R;
-        let target = match call.target {
-            mir::CallTarget::Direct(mir::Callee::Runtime(
+        let mir::CallTarget::Direct(callee) = call.target else {
+            return self.dispatch_call(call, ty);
+        };
+        let target = match callee {
+            mir::Callee::Runtime(
                 op @ (R::InitializationEnter
                 | R::InitializationFail
                 | R::InitializationSucceed
                 | R::InitializationFailure
                 | R::InitializationCycleMessage),
-            )) => return self.initialization(op, call, ty),
-            mir::CallTarget::Direct(mir::Callee::Runtime(R::ThrowablePrintStackTrace)) => {
+            ) => return self.initialization(op, call, ty),
+            mir::Callee::Runtime(R::ThrowablePrintStackTrace) => {
                 let [exception] = call.args.as_slice() else {
                     return Err(Invalid("expected one throwable"));
                 };
@@ -31,18 +34,14 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
                 self.emit(Operation::PrintTrace { object, owner });
                 return Ok(self.unit_value());
             }
-            mir::CallTarget::Direct(mir::Callee::Runtime(
+            mir::Callee::Runtime(
                 op @ (R::StringConcat
                 | R::StringByteAt
                 | R::StringByteLength
                 | R::StringCharacterAtByte
                 | R::StringCompare),
-            )) => {
-                let args = call
-                    .args
-                    .iter()
-                    .map(|arg| self.lower_expr(arg))
-                    .collect::<StorageResult<Vec<_>>>()?;
+            ) => {
+                let args = self.lower_operands(&call.args)?;
                 let owner = self
                     .target
                     .projection
@@ -83,16 +82,14 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
                 }
                 return Ok(lir::Value::Temp(out));
             }
-            mir::CallTarget::Direct(mir::Callee::Runtime(mir::RuntimeFn::PrepareThrowable {
-                ..
-            })) => {
+            mir::Callee::Runtime(mir::RuntimeFn::PrepareThrowable { .. }) => {
                 // Stack capture is disabled on this profile. Preserve the original object.
                 let [exception] = call.args.as_slice() else {
                     return Err(Invalid("expected one throwable"));
                 };
                 return self.lower_expr(exception);
             }
-            mir::CallTarget::Direct(mir::Callee::Extern(id)) => {
+            mir::Callee::Extern(id) => {
                 let ext = &self.module.extern_functions[id];
                 if !matches!(ext.abi, mir::ExternAbi::Scoop) || !ext.library.is_empty() {
                     return Err(Invalid("native call on WebAssembly GC"));
@@ -112,107 +109,58 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
                 {
                     return Err(Invalid("invalid WebAssembly host signature"));
                 }
-                let arguments = call
-                    .operands()
-                    .map(|arg| self.lower_expr(arg))
-                    .collect::<StorageResult<_>>()?;
+                let arguments = self.lower_operands(&call.args)?;
                 let result = self.value_type(ty);
-                let out = (*ty != mir::Type::Unit).then(|| self.new_temp(result));
+                let out = self.new_temp(result);
                 self.emit(Operation::Host {
                     out,
                     import,
                     arguments,
                 });
-                return Ok(out.map_or_else(|| self.unit_value(), lir::Value::Temp));
+                return Ok(Value::Temp(out));
             }
-            mir::CallTarget::Direct(mir::Callee::User(id)) => self.target.projection.bodies[&id],
-            mir::CallTarget::Direct(mir::Callee::Monomorphized(id)) => {
+            mir::Callee::User(id) => self.target.projection.bodies[&id],
+            mir::Callee::Monomorphized(id) => {
                 self.target.projection.bodies[&self.module.meta.instances[id].function]
             }
-            mir::CallTarget::Direct(mir::Callee::External(id)) => {
-                self.target.projection.external[&id]
-            }
-            mir::CallTarget::NativePointer { .. }
-            | mir::CallTarget::Virtual { .. }
-            | mir::CallTarget::Interface { .. }
-            | mir::CallTarget::Closure { .. }
-            | mir::CallTarget::FunctionBridge { .. } => return self.dispatch_call(call, ty),
+            mir::Callee::External(id) => self.target.projection.external[&id],
             _ => return Err(Invalid("call has no Wasm destination")),
         };
-        let arguments = call
-            .operands()
-            .map(|arg| self.lower_expr(arg))
-            .collect::<StorageResult<_>>()?;
+        let arguments = self.lower_operands(&call.args)?;
         let ty = self.value_type(ty);
-        let out = (!components(self.target.projection.data, &ty)
-            .map_err(Invalid)?
-            .is_empty())
-        .then(|| self.new_temp(ty));
+        let out = self.new_temp(ty);
         self.emit(Operation::Call {
             out,
             target,
             arguments,
         });
-        Ok(match out {
-            Some(id) => lir::Value::Temp(id),
-            None => self.unit_value(),
-        })
+        Ok(Value::Temp(out))
     }
 
     fn dispatch_call(&mut self, call: &mir::Call, ty: &M) -> StorageResult<Value> {
+        use abi::logical::Dispatch;
         use lir::wasm::DispatchView as View;
-        use mir::CallTarget as Target;
         let projection = self.target.projection;
+        let (site, receiver, arguments) = self.dispatch_operands(call, &projection.interfaces)?;
         let heap = |ty| projection.heap_id(self.module, ty);
-        let (receiver, dispatch) = match &call.target {
-            Target::NativePointer { receiver, .. } => (receiver.as_ref(), None),
-            Target::Virtual { receiver, slot, .. } => (
-                receiver.as_ref(),
-                Some((View::Virtual(heap(&receiver.ty)), *slot)),
-            ),
-            Target::Interface {
-                receiver,
-                interface,
-                slot,
-                ..
-            } => {
-                let (receiver, id, slot) = projection
-                    .interfaces
-                    .call_receiver(receiver, *interface, *slot);
-                (
-                    receiver,
-                    Some((View::Interface(heap(&M::Interface(id))), slot)),
-                )
+        let dispatch = match site {
+            Dispatch::Pointer(..) => None,
+            Dispatch::Virtual { owner, slot, .. } => Some((View::Virtual(heap(owner)), slot)),
+            Dispatch::Interface {
+                interface, slot, ..
+            } => Some((View::Interface(heap(&M::Interface(interface))), slot)),
+            Dispatch::Closure(id) | Dispatch::Bridge(id) => {
+                Some((View::Closure(heap(&M::Function(id))), 0))
             }
-            Target::Closure {
-                receiver,
-                function_type,
-            }
-            | Target::FunctionBridge {
-                receiver,
-                function_type,
-            } => (
-                receiver.as_ref(),
-                Some((View::Closure(heap(&M::Function(*function_type))), 0)),
-            ),
-            _ => return Err(Invalid("expected dynamic call")),
         };
-        let key = abi::logical::DynamicCall::bind(self.module, call, ty)
-            .ok_or(Invalid("expected a dynamic call"))?;
+        let key = site.request(self.module, &call.args, ty);
         let signature = self
             .target
             .dynamic
             .get(&key)
             .ok_or(Invalid("unplanned Wasm dispatch"))?
             .clone();
-        let receiver = self.lower_expr(receiver)?;
-        let arguments = call
-            .args
-            .iter()
-            .map(|arg| self.lower_expr(arg))
-            .collect::<StorageResult<_>>()?;
-        let out = (!signature.result.components.is_empty())
-            .then(|| self.new_temp(projection.ty(self.module, ty)));
+        let out = self.new_temp(projection.ty(self.module, ty));
         self.emit(match dispatch {
             Some((view, slot)) => Operation::Dispatch {
                 out,
@@ -229,9 +177,6 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
                 signature,
             },
         });
-        Ok(match out {
-            Some(out) => Value::Temp(out),
-            None => self.unit_value(),
-        })
+        Ok(Value::Temp(out))
     }
 }

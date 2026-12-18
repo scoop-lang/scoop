@@ -503,3 +503,70 @@ fn nested_fields_share_the_component_order_of_packed_columns_and_record_lanes() 
     }
     assert!(field_start(data, &ty, 5).is_err());
 }
+
+#[test]
+fn empty_product_call_preserves_its_result_type_and_observable_store() {
+    use lir::{Instruction, LirType as T, wasm::Operation};
+    use mir::{ExprKind as E, Type as M};
+    let mut b = Builder::new();
+    let product = b.strukt("Token", &[("nothing", M::Unit)]);
+    let ty = M::Struct(product);
+    let address = || pointer(&INT, 4096);
+    let make = b.user_fn_full(
+        "make",
+        vec![],
+        ty.clone(),
+        Arena::new(),
+        vec![expr_stmt(store(address(), None, int_expr(42)))],
+    );
+    returns(
+        &mut b,
+        make,
+        expr(
+            ty.clone(),
+            E::StructInit {
+                struct_id: product,
+                args: vec![expr(M::Unit, E::UnitLiteral)],
+            },
+        ),
+    );
+    let mut locals = Arena::new();
+    let token = locals.alloc(local("token", ty));
+    let run = b.user_fn_full(
+        "run",
+        vec![],
+        INT,
+        locals,
+        vec![call_value(token, user_call(make))],
+    );
+    returns(&mut b, run, load(address(), None));
+    let input = seal_strong_input(b.finish(run));
+    let output = lower_wasm(&input);
+    let id = body(&input, run);
+    let caller = output
+        .module()
+        .functions
+        .iter()
+        .find(|f| f.execution.body == id)
+        .unwrap();
+    let result = caller
+        .blocks
+        .values()
+        .flat_map(|b| b.instructions.iter())
+        .find_map(|i| match i {
+            Instruction::Wasm(Operation::Call { out, .. }) => Some(&caller.temps[*out].ty),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(*result, T::Aggregate(vec![T::Aggregate(vec![])]));
+    let members = codegen::emit(&output).unwrap();
+    let bytes = codegen::assemble(&[members], entry(id)).unwrap();
+    wasmparser::Validator::new().validate_all(&bytes).unwrap();
+    run_engines(
+        &bytes,
+        r#"
+        let {scoop_main}=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+        if(scoop_main()!==42)throw Error("lost zero-width call");
+    "#,
+    );
+}

@@ -4,17 +4,14 @@ impl FunctionLowerer<'_> {
     pub(super) fn lower_native_pointer_call(
         &mut self,
         function_type: mir::FunctionTypeId,
-        receiver: &mir::Expr,
+        callee: lir::Value,
         call_mode: scoop_identity::CAbiCallMode,
-        arguments: &[mir::Expr],
+        mut args: Vec<lir::Value>,
         result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        let callee = self.lower_expr(receiver)?;
         let native_type = &self.module.function_types[function_type];
-        let mut args = Vec::with_capacity(arguments.len());
-        for (argument, ty) in arguments.iter().zip(native_type.parameters()) {
-            let value = self.lower_expr(argument)?;
-            args.push(self.project_c_value(ty, value));
+        for (value, ty) in args.iter_mut().zip(native_type.parameters()) {
+            *value = self.project_c_value(ty, *value);
         }
         let plan = self.target.projection.signatures.plans.c(self
             .target

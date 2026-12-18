@@ -216,7 +216,7 @@ pub enum Operation {
     },
     AllocationOverflow,
     Host {
-        out: Option<TempId>,
+        out: TempId,
         import: HostImport,
         arguments: Vec<Value>,
     },
@@ -385,13 +385,13 @@ pub enum Operation {
         value: Value,
     },
     Indirect {
-        out: Option<TempId>,
+        out: TempId,
         receiver: Value,
         arguments: Vec<Value>,
         signature: std::sync::Arc<CallAbi>,
     },
     Dispatch {
-        out: Option<TempId>,
+        out: TempId,
         view: DispatchView,
         slot: u32,
         receiver: Value,
@@ -399,7 +399,7 @@ pub enum Operation {
         signature: std::sync::Arc<CallAbi>,
     },
     Call {
-        out: Option<TempId>,
+        out: TempId,
         target: PersistentCallableBodyId,
         arguments: Vec<Value>,
     },

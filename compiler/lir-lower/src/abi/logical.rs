@@ -38,7 +38,7 @@ pub(crate) enum MethodCallable {
 }
 
 impl MethodCallable {
-    pub(crate) fn new(module: &mir::Module, callee: mir::DispatchCallee) -> Self {
+    fn new(module: &mir::Module, callee: mir::DispatchCallee) -> Self {
         match callee {
             mir::DispatchCallee::User(id) => Self::Local(id),
             mir::DispatchCallee::Monomorphized(id) => {
@@ -49,31 +49,22 @@ impl MethodCallable {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum FunctionDispatch {
-    Closure,
-    Bridge,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct FunctionExecution {
-    dispatch: FunctionDispatch,
     function_type: mir::FunctionTypeId,
     hidden_parameters: Vec<lir::ValueShape>,
     result: lir::ValueShape,
 }
 
 impl FunctionExecution {
-    pub(crate) fn new(
+    fn new(
         module: &mir::Module,
-        dispatch: FunctionDispatch,
         function_type: mir::FunctionTypeId,
         arguments: &[mir::Expr],
         result: &mir::Type,
     ) -> Self {
         let signature = &module.function_types[function_type];
         Self {
-            dispatch,
             function_type,
             hidden_parameters: arguments
                 .iter()
@@ -110,37 +101,96 @@ pub(crate) enum DynamicCall {
     Virtual(MethodCallable),
     Interface(MethodCallable),
     Function(FunctionExecution),
+    Pointer(mir::FunctionTypeId),
+}
+
+/// A call site retains its route to the implementation. Only facts that
+/// affect the signature participate in the ABI request key.
+#[derive(Clone, Copy)]
+pub(crate) enum Dispatch<'e> {
+    Virtual {
+        method: MethodCallable,
+        owner: &'e mir::Type,
+        slot: u32,
+    },
+    Interface {
+        method: MethodCallable,
+        interface: mir::InterfaceId,
+        slot: u32,
+    },
+    Closure(mir::FunctionTypeId),
+    Bridge(mir::FunctionTypeId),
     Pointer(mir::FunctionTypeId, scoop_identity::CAbiCallMode),
 }
 
-impl DynamicCall {
-    pub fn bind(module: &mir::Module, call: &mir::Call, result: &mir::Type) -> Option<Self> {
+impl<'e> Dispatch<'e> {
+    pub fn bind(
+        module: &mir::Module,
+        target: &'e mir::CallTarget,
+    ) -> Option<(Self, &'e mir::Expr)> {
         use mir::CallTarget as Target;
-        let execution = |dispatch, id| {
-            Self::Function(FunctionExecution::new(
-                module, dispatch, id, &call.args, result,
-            ))
-        };
-        Some(match call.target {
+        let (site, receiver) = match target {
             Target::Direct(_) => return None,
+            Target::Virtual {
+                callee,
+                slot,
+                receiver,
+            } => (
+                Self::Virtual {
+                    method: MethodCallable::new(module, *callee),
+                    owner: &receiver.ty,
+                    slot: *slot,
+                },
+                receiver,
+            ),
+            Target::Interface {
+                callee,
+                interface,
+                slot,
+                receiver,
+            } => (
+                Self::Interface {
+                    method: MethodCallable::new(module, *callee),
+                    interface: *interface,
+                    slot: *slot,
+                },
+                receiver,
+            ),
             Target::NativePointer {
                 function_type,
                 call_mode,
-                ..
-            } => Self::Pointer(function_type, call_mode),
-            Target::Interface { callee, .. } => {
-                Self::Interface(MethodCallable::new(module, callee))
-            }
-            Target::Virtual { callee, .. } => Self::Virtual(MethodCallable::new(module, callee)),
-            Target::Closure { function_type, .. } => {
-                execution(FunctionDispatch::Closure, function_type)
-            }
-            Target::FunctionBridge { function_type, .. } => {
-                execution(FunctionDispatch::Bridge, function_type)
-            }
-        })
+                receiver,
+            } => (Self::Pointer(*function_type, *call_mode), receiver),
+            Target::Closure {
+                function_type,
+                receiver,
+            } => (Self::Closure(*function_type), receiver),
+            Target::FunctionBridge {
+                function_type,
+                receiver,
+            } => (Self::Bridge(*function_type), receiver),
+        };
+        Some((site, receiver))
     }
 
+    pub fn request(
+        self,
+        module: &mir::Module,
+        args: &[mir::Expr],
+        result: &mir::Type,
+    ) -> DynamicCall {
+        match self {
+            Self::Virtual { method, .. } => DynamicCall::Virtual(method),
+            Self::Interface { method, .. } => DynamicCall::Interface(method),
+            Self::Pointer(id, _) => DynamicCall::Pointer(id),
+            Self::Closure(id) | Self::Bridge(id) => {
+                DynamicCall::Function(FunctionExecution::new(module, id, args, result))
+            }
+        }
+    }
+}
+
+impl DynamicCall {
     pub fn signature(
         &self,
         module: &mir::Module,
@@ -167,7 +217,7 @@ impl DynamicCall {
                 parameters: key.parameters(module),
                 result: key.result.clone(),
             },
-            Self::Pointer(id, _) => {
+            Self::Pointer(id) => {
                 let ty = &module.function_types[*id];
                 Signature::new(module, ty.parameters(), &ty.return_type)
             }
@@ -194,6 +244,8 @@ pub(crate) fn dynamic_calls<'a>(
                     &function.body.locals[*destination].ty
                 }
             };
-            DynamicCall::bind(module, effect.call(), result)
+            let call = effect.call();
+            let (site, _) = Dispatch::bind(module, &call.target)?;
+            Some(site.request(module, &call.args, result))
         })
 }

@@ -46,10 +46,7 @@ where
         array_type: &mir::ClassId,
         elements: &[mir::Expr],
     ) -> StorageResult<lir::Value> {
-        let elements: Vec<lir::Value> = elements
-            .iter()
-            .map(|element| self.lower_expr(element))
-            .collect::<StorageResult<Vec<_>>>()?;
+        let elements = self.lower_operands(elements)?;
         let out_ty = self.value_type(ty);
         let out = self.new_temp(out_ty);
         self.allocate_array(*array_type, out, lir::ArrayAllocation::Literal { elements });

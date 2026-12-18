@@ -24,7 +24,7 @@ pub(super) fn prepare(
         for call in logical::dynamic_calls(module, function) {
             match call {
                 DynamicCall::Virtual(_) => continue, // Direct plan of the bound method.
-                DynamicCall::Pointer(id, _) => {
+                DynamicCall::Pointer(id) => {
                     if let std::collections::hash_map::Entry::Vacant(entry) =
                         native_pointers.entry(id)
                     {

@@ -4,6 +4,10 @@ impl<'a, T> FunctionLowerer<'a, T>
 where
     Self: Operations<'a>,
 {
+    pub(super) fn lower_operands(&mut self, args: &[mir::Expr]) -> StorageResult<Vec<lir::Value>> {
+        args.iter().map(|arg| self.lower_expr(arg)).collect()
+    }
+
     /// Lower a fully typed MIR expression, appending its instructions to
     /// the current block and returning the value it evaluates to.
     pub(super) fn lower_expr(&mut self, expr: &mir::Expr) -> StorageResult<lir::Value> {
@@ -56,29 +60,14 @@ where
                     unreachable!("a tuple literal has a tuple type")
                 };
                 assert_eq!(elements.len(), element_types.len(), "tuple literal arity");
-                let elements: Vec<lir::Value> = elements
-                    .iter()
-                    .map(|element| self.lower_expr(element))
-                    .collect::<StorageResult<Vec<_>>>()?;
+                let elements = self.lower_operands(elements)?;
                 self.make_aggregate(ty, elements)
             }
-            mir::ExprKind::StructInit { struct_id, args } => {
-                let mir::StructRepresentation::Declared(declared) =
-                    &self.module.structs[*struct_id].representation
-                else {
-                    return Err(StorageLoweringError::InvalidRepresentation(
-                        "source struct construction requires declared fields",
-                    ));
-                };
-                let field_count = declared.fields.len();
-                assert_eq!(args.len(), field_count, "struct initializer arity");
-                let args: Vec<lir::Value> = args
-                    .iter()
-                    .map(|arg| self.lower_expr(arg))
-                    .collect::<StorageResult<Vec<_>>>()?;
-                self.make_aggregate(ty, args)
+            mir::ExprKind::StructInit {
+                struct_id,
+                args: fields,
             }
-            mir::ExprKind::StructConstruct { struct_id, fields } => {
+            | mir::ExprKind::StructConstruct { struct_id, fields } => {
                 let mir::StructRepresentation::Declared(declared) =
                     &self.module.structs[*struct_id].representation
                 else {
@@ -87,11 +76,8 @@ where
                     ));
                 };
                 let field_count = declared.fields.len();
-                assert_eq!(fields.len(), field_count, "raw struct construction arity");
-                let fields: Vec<lir::Value> = fields
-                    .iter()
-                    .map(|field| self.lower_expr(field))
-                    .collect::<StorageResult<Vec<_>>>()?;
+                assert_eq!(fields.len(), field_count, "struct construction arity");
+                let fields = self.lower_operands(fields)?;
                 self.make_aggregate(ty, fields)
             }
             // Exact class allocation. The allocator returns only after the
@@ -463,10 +449,7 @@ impl FunctionLowerer<'_> {
                     .fields
                     .len();
                 assert_eq!(fields.len(), field_count, "enum variant field arity");
-                let fields: Vec<lir::Value> = fields
-                    .iter()
-                    .map(|field| self.lower_expr(field))
-                    .collect::<StorageResult<Vec<_>>>()?;
+                let fields = self.lower_operands(fields)?;
                 let out_ty = self.value_type(ty);
                 let out = self.new_temp(out_ty);
                 self.push(lir::Instruction::EnumWrap {

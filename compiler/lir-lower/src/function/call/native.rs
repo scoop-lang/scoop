@@ -13,10 +13,7 @@ impl FunctionLowerer<'_> {
         let parameter_types = extern_.params.clone();
         let result = extern_.result.clone();
         assert_eq!(arguments.len(), parameter_types.len(), "extern call arity");
-        let args = arguments
-            .iter()
-            .map(|arg| self.lower_expr(arg))
-            .collect::<StorageResult<Vec<_>>>()?;
+        let args = self.lower_operands(arguments)?;
         match self.target.projection.extern_function_refs[&id] {
             LoweredExternFunctionRef::C(function) => {
                 self.lower_c_call(function, &parameter_types, &result, args, result_slot)

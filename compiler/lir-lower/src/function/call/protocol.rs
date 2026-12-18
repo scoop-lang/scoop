@@ -336,20 +336,6 @@ impl<'a> FunctionLowerer<'a> {
         }
     }
 
-    pub(in crate::function) fn managed_dispatch_destination(
-        &mut self,
-        table: lir::Value,
-        kind: lir::DispatchKind,
-        index: u32,
-    ) -> LoweredCallDestination {
-        let slot = self
-            .target
-            .call_targets
-            .dispatch_slots
-            .alloc_managed(lir::DispatchSlot { kind, index });
-        LoweredCallDestination::Managed(lir::ManagedCallDestination::dispatch(table, slot))
-    }
-
     pub(in crate::function) fn dispatch_destination(
         &mut self,
         table: lir::Value,

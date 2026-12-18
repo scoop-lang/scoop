@@ -7,7 +7,7 @@ use super::*;
 
 mod dynamic;
 mod runtime;
-pub(crate) use logical::{DynamicCall, FunctionDispatch, FunctionExecution, MethodCallable};
+use logical::DynamicCall;
 pub(crate) use runtime::runtime_signature;
 
 pub(crate) struct SignatureRequests {
@@ -30,6 +30,10 @@ pub(crate) struct Signatures {
 }
 
 impl Signatures {
+    pub(crate) fn dynamic(&self, key: &DynamicCall) -> &lir::ScoopAbiSignature {
+        self.plans.scoop(self.requests.dynamic[key])
+    }
+
     pub(crate) fn runtime(&self, function: lir::RuntimeFunction) -> &lir::ScoopAbiSignature {
         self.plans.scoop(self.requests.runtime[&function])
     }

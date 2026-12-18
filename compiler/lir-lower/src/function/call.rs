@@ -7,9 +7,47 @@ mod native_c;
 mod protocol;
 mod runtime;
 
-use dispatch::{FunctionDispatch, MethodDispatch};
+use abi::logical::Dispatch;
 pub(super) use protocol::LoweredCallDestination;
 use protocol::{NativeCallDestination, runtime_call_destination};
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
+    /// Project an inherited interface before evaluating its receiver. No
+    /// target may evaluate an argument before the receiver, or read it twice.
+    pub(super) fn dispatch_operands<'e>(
+        &mut self,
+        call: &'e mir::Call,
+        layouts: &crate::dispatch::InterfaceLayouts,
+    ) -> StorageResult<(Dispatch<'e>, lir::Value, Vec<lir::Value>)> {
+        let (site, receiver) = Dispatch::bind(self.module, &call.target).ok_or(
+            StorageLoweringError::InvalidRepresentation("expected a dynamic call"),
+        )?;
+        let (site, receiver) = match site {
+            Dispatch::Interface {
+                method,
+                interface,
+                slot,
+            } => {
+                let (receiver, interface, slot) = layouts.call_receiver(receiver, interface, slot);
+                (
+                    Dispatch::Interface {
+                        method,
+                        interface,
+                        slot,
+                    },
+                    receiver,
+                )
+            }
+            _ => (site, receiver),
+        };
+        let receiver = self.lower_expr(receiver)?;
+        let args = self.lower_operands(&call.args)?;
+        Ok((site, receiver, args))
+    }
+}
 
 impl<'a> FunctionLowerer<'a> {
     pub(super) fn lower_call(
@@ -18,86 +56,30 @@ impl<'a> FunctionLowerer<'a> {
         result_ty: &mir::Type,
         result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        let result = match &call.target {
-            mir::CallTarget::NativePointer {
-                function_type,
-                receiver,
-                call_mode,
-            } => self.lower_native_pointer_call(
-                *function_type,
-                receiver,
-                *call_mode,
+        let mir::CallTarget::Direct(callee) = call.target else {
+            return self.lower_dispatch_call(call, result_ty, result_slot);
+        };
+        let result = match callee {
+            mir::Callee::User(id) => self.lower_local_call(id, &call.args, result_slot),
+            mir::Callee::Monomorphized(id) => self.lower_local_call(
+                self.module.meta.instances[id].function,
                 &call.args,
                 result_slot,
             ),
-            mir::CallTarget::Direct(callee) => match *callee {
-                mir::Callee::User(id) => self.lower_local_call(id, &call.args, result_slot),
-                mir::Callee::Monomorphized(id) => self.lower_local_call(
-                    self.module.meta.instances[id].function,
-                    &call.args,
-                    result_slot,
-                ),
-                mir::Callee::External(id) => self.lower_external_call(
-                    self.target.projection.external_callable_map[&id],
-                    &call.args,
-                    result_slot,
-                ),
-                mir::Callee::Extern(id) => {
-                    self.lower_native_declaration_call(id, &call.args, result_slot)
-                }
-                mir::Callee::Runtime(function) => {
-                    self.lower_runtime_call(function, &call.args, result_ty)
-                }
-            },
-            mir::CallTarget::Virtual {
-                callee,
-                slot,
-                receiver,
-            } => self.lower_method_call(
-                MethodDispatch::Virtual(*slot),
-                *callee,
-                receiver,
+            mir::Callee::External(id) => self.lower_external_call(
+                self.target.projection.external_callable_map[&id],
                 &call.args,
                 result_slot,
             ),
-            mir::CallTarget::Interface {
-                callee,
-                interface,
-                slot,
-                receiver,
-            } => self.lower_method_call(
-                MethodDispatch::Interface(*interface, *slot),
-                *callee,
-                receiver,
-                &call.args,
-                result_slot,
-            ),
-            mir::CallTarget::Closure {
-                function_type,
-                receiver,
-            } => self.lower_function_call(
-                FunctionDispatch::Closure,
-                *function_type,
-                receiver,
-                &call.args,
-                result_ty,
-                result_slot,
-            ),
-            mir::CallTarget::FunctionBridge {
-                function_type,
-                receiver,
-            } => self.lower_function_call(
-                FunctionDispatch::Bridge,
-                *function_type,
-                receiver,
-                &call.args,
-                result_ty,
-                result_slot,
-            ),
+            mir::Callee::Extern(id) => {
+                self.lower_native_declaration_call(id, &call.args, result_slot)
+            }
+            mir::Callee::Runtime(function) => {
+                self.lower_runtime_call(function, &call.args, result_ty)
+            }
         }?;
         if (self.module.meta.profiling.instrumentation == scoop_profile::Instrumentation::Generate
             || self.module.meta.profiling.feedback.is_some())
-            && let mir::CallTarget::Direct(callee) = call.target
             && let Some(marker) = &call.profile
             && let Some(target) = self.module.profile_callee(callee)
         {
@@ -123,10 +105,7 @@ impl<'a> FunctionLowerer<'a> {
             signature.logical_argument_count(),
             "user call arity"
         );
-        let args = arguments
-            .iter()
-            .map(|arg| self.lower_expr(arg))
-            .collect::<StorageResult<Vec<_>>>()?;
+        let args = self.lower_operands(arguments)?;
         self.emit_non_native_call_with_signature(
             LoweredCallDestination::local(self.target.projection.local_function_map[&id]),
             &signature,
@@ -149,10 +128,7 @@ impl<'a> FunctionLowerer<'a> {
         );
         let effect = callable.gc_effect();
         let signature = callable.signature().clone();
-        let args = arguments
-            .iter()
-            .map(|argument| self.lower_expr(argument))
-            .collect::<StorageResult<Vec<_>>>()?;
+        let args = self.lower_operands(arguments)?;
         self.emit_non_native_call_with_signature(
             LoweredCallDestination::external(id, effect),
             &signature,

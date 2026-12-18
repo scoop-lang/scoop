@@ -5,6 +5,7 @@ use std::ops::Range;
 
 mod arrays;
 mod borrow;
+mod calls;
 mod context;
 mod control;
 mod floating;
@@ -319,9 +320,7 @@ impl<'a> Writer<'a> {
                 if import == HostImport::Exit {
                     self.op(Op::Unreachable);
                 }
-                if let Some(out) = out {
-                    self.save(out);
-                }
+                self.save(out);
             }
             Operation::ForkTask { out, root, task } => {
                 self.value(root)?;
@@ -573,20 +572,12 @@ impl<'a> Writer<'a> {
                 ref arguments,
                 ref signature,
             } => {
-                if arguments.len() != signature.parameters.len() {
-                    return Err(Error::InvalidSignature("indirect call arity"));
-                }
-                for (&argument, plan) in arguments.iter().zip(&signature.parameters) {
-                    self.value(argument)?;
-                    self.convert(plan.conversion);
-                }
+                self.call_arguments(arguments, &signature.parameters)?;
                 self.value(receiver)?;
                 self.code.push(Fragment::Indirect(Box::new(
                     self.info.member_abi(signature),
                 )));
-                if let Some(out) = out {
-                    self.save(out);
-                }
+                self.save(out);
             }
             Operation::Dispatch {
                 out,
@@ -596,63 +587,16 @@ impl<'a> Writer<'a> {
                 ref arguments,
                 ref signature,
             } => {
-                let range = self
-                    .slots(receiver)
-                    .ok_or_else(|| Error::InvalidBody("missing receiver".into()))?;
-                let table = matches!(view, DispatchView::Interface(_));
-                if range.len() != 1 + usize::from(table)
-                    || arguments.len() + 1 != signature.parameters.len()
-                {
-                    return Err(Error::InvalidSignature("dynamic call arity"));
-                }
-                self.get(range.start..range.start + 1);
-                for (&argument, plan) in arguments.iter().zip(&signature.parameters[1..]) {
-                    self.value(argument)?;
-                    self.convert(plan.conversion);
-                }
-                if table {
-                    self.get(range.start + 1..range.end);
-                } else {
-                    let MemberType::Ref(r) = self.types[range.start as usize] else {
-                        return Err(Error::InvalidSignature("expected reference receiver"));
-                    };
-                    self.get(range);
-                    self.code.push(Fragment::ClassIndex(r.heap));
-                }
-                let view = view.map(|id| self.info.heap[id].exact.into());
-                self.code.push(Fragment::Dispatch {
-                    view,
-                    slot,
-                    signature: Box::new(self.info.member_abi(signature)),
-                });
-                if let Some(out) = out {
-                    self.save(out);
-                }
+                self.dispatch(view, slot, receiver, arguments, signature)?;
+                self.save(out);
             }
             Operation::Call {
                 out,
                 target,
                 ref arguments,
             } => {
-                let key = BodyRef::from(target);
-                let callable = self
-                    .interface
-                    .definitions
-                    .get(&key)
-                    .map(|d| &d.callable)
-                    .or_else(|| self.interface.imports.get(&key))
-                    .ok_or(Error::MissingFunction(key))?;
-                if arguments.len() != callable.abi.parameters.len() {
-                    return Err(Error::InvalidSignature("logical call arity"));
-                }
-                for (&value, plan) in arguments.iter().zip(&callable.abi.parameters) {
-                    self.value(value)?;
-                    self.convert(plan.conversion);
-                }
-                self.code.push(Fragment::Call(key));
-                if let Some(out) = out {
-                    self.save(out);
-                }
+                self.direct_call(target.into(), arguments)?;
+                self.save(out);
             }
         }
         Ok(())
