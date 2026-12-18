@@ -3,6 +3,9 @@
 
 use crate::*;
 
+mod liveness;
+pub use liveness::{BlockLiveness, block_liveness};
+
 /// A parameter or body-local storage slot, independent of its GC representation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ValueSlot {

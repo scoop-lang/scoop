@@ -11,6 +11,7 @@ mod control;
 mod floating;
 mod frames;
 mod integer;
+mod intervals;
 mod records;
 mod storage;
 mod strings;
