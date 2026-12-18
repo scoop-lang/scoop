@@ -1,6 +1,6 @@
 # Wasm GC 的 C/C++ 互操作与 Web UI 实施计划
 
-2026-12-18 · **[B1、B2 本地验证](VALIDATION.md)，B3 实施中，B4～B6 待实施** · [设计与职责划分](DESIGN.md) · [实验基线](INVESTIGATION.md) · [上一轮交付](../VALIDATION.md)
+2026-12-18 · **[B1～B3 本地验证](VALIDATION.md)，B4 实施中，B5、B6 待实施** · [设计与职责划分](DESIGN.md) · [实验基线](INVESTIGATION.md) · [上一轮交付](../VALIDATION.md)
 
 主线顺序为 **math → regex → C++ 与静态函数指针 → Skia 离屏 → 浏览器中的 scoop.ui → 标准组件和文本编辑**。B1、B2 各自发布可使用的库。B3 起复用前两步的正式产物。每步都在真实应用上验证，不以手工修改 WAT、替换 C 实现、跳过库声明或编过若干对象作为交付。
 
