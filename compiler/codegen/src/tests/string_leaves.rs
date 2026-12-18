@@ -32,7 +32,7 @@ fn string_reads_keep_as1_and_do_not_enter_native() {
         }
         let out = function.temps.alloc(Temp { ty: ty.clone() });
         let site = direct_site(
-            &mut function.call_targets,
+            &mut function.execution.call_targets,
             TestCallProtocol::NoGc {
                 destination: no_gc_runtime(operation),
             },

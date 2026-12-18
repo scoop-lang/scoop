@@ -59,12 +59,12 @@ fn string_copy_reloads_its_only_input_after_allocation() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body("scoop_main"),
             signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
             safepoints: test_safepoints("scoop_main", &blocks, entry),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,
@@ -199,6 +199,7 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body("scoop_main"),
             signature: plain_scoop_signature(
                 vec![MANAGED_PTR, MANAGED_PTR, RAW_PTR, MANAGED_PTR, LirType::I64],
@@ -207,7 +208,6 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
             safepoints: test_safepoints("scoop_main", &blocks, entry),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,

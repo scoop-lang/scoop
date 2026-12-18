@@ -228,6 +228,7 @@ fn poll_function(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: crate::NativeExecution {
+            call_targets,
             callable_body: body,
             signature: ScoopAbiSignature::new(
                 vec![crate::AbiArgument::Direct(
@@ -245,7 +246,6 @@ fn poll_function(
             safepoints,
         },
         gc_effect: effect,
-        call_targets,
 
         locals: Arena::new(),
         temps: Arena::new(),
@@ -272,6 +272,7 @@ fn function_with_unused_identity(name: &str) -> Function {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body,
             signature: ScoopAbiSignature::new(
                 Vec::new(),
@@ -281,7 +282,6 @@ fn function_with_unused_identity(name: &str) -> Function {
             safepoints: SafepointIdentities::checked(vec![(reference, identity)]).unwrap(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

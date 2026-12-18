@@ -150,7 +150,7 @@ fn callable_plan(
     )
     .map_err(StrongCallableRuntimeScanPlanError::Hash)?;
     let mut scans = Vec::new();
-    for (_, scan) in function.call_targets.root_scans.iter() {
+    for (_, scan) in function.execution.call_targets.root_scans.iter() {
         append_scan_tree(scan, body, &mut scans)?;
     }
     for (_, block) in function.blocks.iter() {
@@ -209,7 +209,7 @@ fn append_instruction_scans(
             CallSite::NativeSafe(site) => append_roots(site.roots.as_slice(), body, output)?,
             CallSite::NativeBorrowed(site) => {
                 append_roots(site.roots.as_slice(), body, output)?;
-                let view = site.call.view(&function.call_targets);
+                let view = site.call.view(&function.execution.call_targets);
                 match view.result {
                     crate::NativeBorrowedResultPublication::DirectRooted { scan, .. }
                     | crate::NativeBorrowedResultPublication::IndirectResultRooted {

@@ -68,23 +68,27 @@ fn initialization_keeps_unwritten_references_safe_at_a_poll() {
     for first_offset in [16, 24] {
         let (mut module, out) = fixture(32, RefScan::References(vec![16, 24]));
         let function = &mut module.functions[1];
-        let signature = function
-            .call_targets
-            .void_signatures
-            .alloc(VoidCallSignature::new(
-                Vec::new(),
-                scoop_lir::CallingConvention::Cdecl,
-            ));
-        let target = function
-            .call_targets
-            .managed_targets
-            .void
-            .alloc(scoop_lir::CallTarget {
-                destination: scoop_lir::ManagedCallDestination::runtime(
-                    scoop_lir::ManagedRuntimeFunction::Safepoint,
-                ),
-                signature,
-            });
+        let signature =
+            function
+                .execution
+                .call_targets
+                .void_signatures
+                .alloc(VoidCallSignature::new(
+                    Vec::new(),
+                    scoop_lir::CallingConvention::Cdecl,
+                ));
+        let target =
+            function
+                .execution
+                .call_targets
+                .managed_targets
+                .void
+                .alloc(scoop_lir::CallTarget {
+                    destination: scoop_lir::ManagedCallDestination::runtime(
+                        scoop_lir::ManagedRuntimeFunction::Safepoint,
+                    ),
+                    signature,
+                });
         function.blocks[function.entry].instructions.extend([
             Instruction::HeapStore {
                 object: Value::Temp(out),

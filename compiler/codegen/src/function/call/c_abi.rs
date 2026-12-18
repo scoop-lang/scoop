@@ -9,7 +9,13 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
     ) -> Option<&DirectCSignature> {
         let id = match destination {
             scoop_lir::CallDestination::NativePointer { signature, .. } => {
-                return Some(&self.function.call_targets.native_pointer_signatures[signature]);
+                return Some(
+                    &self
+                        .function
+                        .execution
+                        .call_targets
+                        .native_pointer_signatures[signature],
+                );
             }
             scoop_lir::CallDestination::Extern(id) => id,
             _ => return None,

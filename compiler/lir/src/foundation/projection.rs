@@ -991,13 +991,19 @@ mod tests {
         }
 
         let signature = function
+            .execution
             .call_targets
             .void_signatures
             .alloc(VoidCallSignature::new(Vec::new(), CallingConvention::Cdecl));
-        let target = function.call_targets.no_gc_targets.void.alloc(CallTarget {
-            destination: NoGcCallDestination::runtime(NoGcRuntimeFunction::Rethrow),
-            signature,
-        });
+        let target = function
+            .execution
+            .call_targets
+            .no_gc_targets
+            .void
+            .alloc(CallTarget {
+                destination: NoGcCallDestination::runtime(NoGcRuntimeFunction::Rethrow),
+                signature,
+            });
         let normal = function.blocks.alloc(BasicBlock {
             terminator_origin: Default::default(),
             name: "normal".to_string(),
@@ -1176,6 +1182,7 @@ mod tests {
             debug_signature: Default::default(),
             debug_origin: Default::default(),
             execution: crate::NativeExecution {
+                call_targets: CallTargets::default(),
                 callable_body,
                 signature: ScoopAbiSignature::new(
                     Vec::new(),
@@ -1185,7 +1192,6 @@ mod tests {
                 safepoints,
             },
             gc_effect: GcEffect::Managed,
-            call_targets: CallTargets::default(),
             locals: Arena::new(),
             temps: Arena::new(),
             blocks,

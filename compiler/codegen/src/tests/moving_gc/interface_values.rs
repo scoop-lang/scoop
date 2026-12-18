@@ -19,7 +19,7 @@ fn fixture() -> (Module, [LocalId; 4], TempId) {
         vec![MANAGED_PTR, METADATA_PTR, MANAGED_PTR, METADATA_PTR],
         LirType::Interface,
     );
-    function.call_targets = CallTargets::default();
+    function.execution.call_targets = CallTargets::default();
     function.locals = Arena::default();
     function.temps = Arena::default();
     function.blocks = Arena::default();
@@ -203,7 +203,7 @@ fn boundary(kind: Boundary) -> Module {
         Boundary::NoGc => {
             let out = function.temps.alloc(Temp { ty: LirType::I64 });
             let site = direct_site(
-                &mut function.call_targets,
+                &mut function.execution.call_targets,
                 TestCallProtocol::NoGc {
                     destination: no_gc_runtime(scoop_lir::NoGcRuntimeFunction::GcStats),
                 },
@@ -216,7 +216,7 @@ fn boundary(kind: Boundary) -> Module {
         }
         Boundary::Managed | Boundary::Poll => {
             let mut site = void_site(
-                &mut function.call_targets,
+                &mut function.execution.call_targets,
                 TestCallProtocol::Managed {
                     safepoint: 1,
                     destination: managed_runtime(scoop_lir::ManagedRuntimeFunction::Safepoint),
@@ -334,7 +334,7 @@ fn canonical_interface_temporaries_reload_after_a_collecting_call() {
         let (mut module, _, original) = fixture();
         let function = &mut module.functions[0];
         let mut site = void_site(
-            &mut function.call_targets,
+            &mut function.execution.call_targets,
             TestCallProtocol::Managed {
                 safepoint: 1,
                 destination: managed_runtime(scoop_lir::ManagedRuntimeFunction::Safepoint),

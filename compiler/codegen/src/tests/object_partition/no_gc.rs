@@ -24,12 +24,12 @@ fn empty_leaf(name: &str) -> Function {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body(name),
             signature: plain_scoop_signature(Vec::new(), empty),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps,
         blocks,
@@ -48,7 +48,7 @@ fn no_gc_calls_with_elided_results_keep_the_planned_compact_unwind_atoms() {
             ty: LirType::Aggregate(Vec::new()),
         });
         let site = elided_zst_site(
-            &mut caller.call_targets,
+            &mut caller.execution.call_targets,
             TestCallProtocol::NoGc {
                 destination: no_gc_local(0),
             },
@@ -122,7 +122,7 @@ fn callable_modules_declare_only_their_targets_and_function_addresses() {
             ty: LirType::Aggregate(Vec::new()),
         });
         let site = elided_zst_site(
-            &mut caller.call_targets,
+            &mut caller.execution.call_targets,
             TestCallProtocol::NoGc {
                 destination: no_gc_local(index),
             },

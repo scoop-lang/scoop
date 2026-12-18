@@ -17,7 +17,7 @@ fn fixture(element: LirType, size: u64, scan: RefScan) -> Module {
     let function = &mut module.functions[0];
     function.execution.signature =
         plain_scoop_signature(vec![MANAGED_PTR, LirType::I64, element], LirType::Void);
-    function.call_targets = CallTargets::default();
+    function.execution.call_targets = CallTargets::default();
     function.locals = Arena::default();
     function.temps = Arena::default();
     function.blocks = Arena::default();

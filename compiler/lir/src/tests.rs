@@ -692,12 +692,12 @@ fn function_parameters_keep_logical_types_across_abi_conventions() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body("logical_params"),
             signature,
             safepoints: super::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals: la_arena::Arena::new(),
         temps: la_arena::Arena::new(),
         blocks,

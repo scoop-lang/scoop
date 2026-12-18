@@ -71,6 +71,7 @@ fn variant_primitives_track_their_operand_use_and_temp_definition() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: lir::CallTargets::default(),
             callable_body: callable_body(),
             signature: lir::ScoopAbiSignature::new(
                 vec![lir::AbiArgument::Indirect(
@@ -90,7 +91,6 @@ fn variant_primitives_track_their_operand_use_and_temp_definition() {
             safepoints: lir::SafepointIdentities::default(),
         },
         gc_effect: lir::GcEffect::Managed,
-        call_targets: lir::CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,
@@ -109,13 +109,17 @@ fn variant_primitives_track_their_operand_use_and_temp_definition() {
     };
 
     let mut uses = Vec::new();
-    visit_instruction_uses(&test, &function.call_targets, |value| uses.push(value));
+    visit_instruction_uses(&test, &function.execution.call_targets, |value| {
+        uses.push(value)
+    });
     assert_eq!(uses, vec![operand]);
     let mut defs = Vec::new();
     visit_instruction_defs(&test, |value| defs.push(value));
     assert_eq!(defs, vec![LiveValue::Temp(tested)]);
     uses.clear();
-    visit_instruction_uses(&project, &function.call_targets, |value| uses.push(value));
+    visit_instruction_uses(&project, &function.execution.call_targets, |value| {
+        uses.push(value)
+    });
     assert_eq!(uses, vec![operand]);
     defs.clear();
     visit_instruction_defs(&project, |value| defs.push(value));

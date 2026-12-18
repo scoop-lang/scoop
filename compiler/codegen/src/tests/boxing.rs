@@ -156,12 +156,12 @@ fn roundtrip_module(ty: LirType, size: u64, offsets: &[u64]) -> Module {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body("boxRoundtrip"),
             signature: plain_scoop_signature(vec![ty.clone()], ty),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals,
         temps,
         blocks,

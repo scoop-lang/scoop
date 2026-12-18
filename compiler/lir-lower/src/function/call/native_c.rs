@@ -24,6 +24,7 @@ impl FunctionLowerer<'_> {
             .native_pointers[&function_type]);
         let signature = plan.abi_signature();
         let plan = self
+            .target
             .call_targets
             .native_pointer_signatures
             .alloc(plan.clone());

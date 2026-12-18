@@ -162,12 +162,12 @@ fn barrier_module() -> Module {
             debug_signature: Default::default(),
             debug_origin: Default::default(),
             execution: scoop_lir::NativeExecution {
+                call_targets,
                 callable_body: callable_body_at(file!(), line!()),
                 signature: plain_scoop_signature(vec![METADATA_PTR, MANAGED_PTR], LirType::Void),
                 safepoints: scoop_lir::SafepointIdentities::default(),
             },
             gc_effect: GcEffect::Managed,
-            call_targets,
             locals: Arena::default(),
             temps,
             blocks,

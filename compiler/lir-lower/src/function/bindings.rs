@@ -77,7 +77,6 @@ impl Bindings {
             current_unwind: None,
             block_count: 0,
             returns_void: function.return_ty == mir::Type::Unit,
-            call_targets: Default::default(),
             current_sealed: false,
         }
     }
@@ -100,7 +99,6 @@ impl<T> FunctionLowerer<'_, T> {
                 mir::GcEffect::NoGc => lir::GcEffect::NoGc,
             },
             execution: execution(self.target),
-            call_targets: self.call_targets,
             locals: self.locals,
             temps: self.temps,
             blocks: self.blocks,

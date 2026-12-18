@@ -26,7 +26,7 @@ fn assert_dependency_calls(provider: scoop_identity::ConeIdentity) {
 
     let function = &mut module.functions[0];
     let managed_call = void_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::Managed {
             safepoint: 900,
             destination: scoop_lir::ManagedCallDestination::external(managed),
@@ -35,7 +35,7 @@ fn assert_dependency_calls(provider: scoop_identity::ConeIdentity) {
         Vec::new(),
     );
     let no_gc_call = void_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::NoGc {
             destination: scoop_lir::NoGcCallDestination::external(no_gc),
         },

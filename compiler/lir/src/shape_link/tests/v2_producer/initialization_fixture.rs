@@ -94,6 +94,7 @@ fn empty_initialization_function(callable_body: CallableBodyIdentity) -> Functio
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body,
             signature: ScoopAbiSignature::new(
                 Vec::new(),
@@ -103,7 +104,6 @@ fn empty_initialization_function(callable_body: CallableBodyIdentity) -> Functio
             safepoints: SafepointIdentities::default(),
         },
         gc_effect: crate::GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

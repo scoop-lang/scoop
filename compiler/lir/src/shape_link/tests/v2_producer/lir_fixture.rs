@@ -219,12 +219,12 @@ pub(super) fn local_function(function: PersistentFunctionId) -> Function {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: CallableBodyIdentity::for_function(function).unwrap(),
             signature: pointer_result_signature(),
             safepoints: SafepointIdentities::default(),
         },
         gc_effect: crate::GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

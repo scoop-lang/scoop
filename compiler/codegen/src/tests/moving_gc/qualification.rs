@@ -46,12 +46,12 @@ pub(in crate::tests) fn stackmap_qualification_module() -> Module {
             debug_signature: Default::default(),
             debug_origin: Default::default(),
             execution: scoop_lir::NativeExecution {
+                call_targets,
                 callable_body: callable_body(symbol),
                 signature: plain_scoop_signature(params, return_ty),
                 safepoints: test_safepoints(symbol, &blocks, entry),
             },
             gc_effect: GcEffect::Managed,
-            call_targets,
             locals: Arena::default(),
             temps: Arena::default(),
             blocks,

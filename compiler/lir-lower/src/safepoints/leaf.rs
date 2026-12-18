@@ -63,7 +63,7 @@ fn bounded_path(function: &lir::Function, direct_calls: bool) -> Option<Summary>
                 && let lir::Instruction::Call { site } = instruction
                 && matches!(site, lir::CallSite::Managed(_))
                 && let lir::CallDestination::Local(target) =
-                    site.destination(&function.call_targets)
+                    site.destination(&function.execution.call_targets)
             {
                 calls.push(target);
             } else {

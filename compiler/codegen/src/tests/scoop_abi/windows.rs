@@ -70,10 +70,10 @@ fn windows_aggregate_values_roundtrip_between_scoop_and_native_c() {
         caller.locals = locals;
         caller.temps = Arena::new();
         caller.signature = aggregate_signature(passing);
-        caller.call_targets = CallTargets::default();
+        caller.execution.call_targets = CallTargets::default();
         let site = aggregate_call(
             passing,
-            &mut caller.call_targets,
+            &mut caller.execution.call_targets,
             TestCallProtocol::NoGc {
                 destination: no_gc_local(0),
             },

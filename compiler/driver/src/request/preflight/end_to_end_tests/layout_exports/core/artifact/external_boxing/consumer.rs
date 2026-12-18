@@ -171,12 +171,12 @@ pub(super) fn roundtrip(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body,
             signature: ScoopAbiSignature::new(vec![argument], returned, CallingConvention::Cdecl),
             safepoints,
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals,
         temps,
         blocks,

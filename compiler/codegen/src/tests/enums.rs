@@ -217,6 +217,7 @@ fn enum_module_with(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body_at(file!(), line!()),
             signature: scoop_signature(
                 &scoop_lir::StructDefs::default(),
@@ -227,7 +228,6 @@ fn enum_module_with(
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: tagged_locals,
         temps: tagged_temps,
         blocks: tagged_blocks,
@@ -315,6 +315,7 @@ fn enum_module_with(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body_at(file!(), line!()),
             signature: scoop_signature(
                 &scoop_lir::StructDefs::default(),
@@ -325,7 +326,6 @@ fn enum_module_with(
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: niche_locals,
         temps: niche_temps,
         blocks: niche_blocks,
@@ -356,12 +356,12 @@ fn enum_module_with(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: trap_targets,
             callable_body: trap_callable_body,
             signature: plain_scoop_signature(vec![], LirType::Void),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: trap_targets,
         locals: Arena::default(),
         temps: Arena::default(),
         blocks: trap_blocks,
@@ -395,6 +395,7 @@ fn enum_module_with(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body_at(file!(), line!()),
             signature: scoop_signature(
                 &scoop_lir::StructDefs::default(),
@@ -405,7 +406,6 @@ fn enum_module_with(
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: produce_temps,
         blocks: produce_blocks,
@@ -457,12 +457,12 @@ fn enum_module_with(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: consume_targets,
             callable_body: callable_body_at(file!(), line!()),
             signature: plain_scoop_signature(vec![], enum_tag_ty.clone()),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: consume_targets,
         locals: consume_locals,
         temps: consume_temps,
         blocks: consume_blocks,
@@ -517,12 +517,12 @@ fn enum_module_with(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: indirect_targets,
             callable_body: callable_body_at(file!(), line!()),
             signature: plain_scoop_signature(vec![METADATA_PTR], enum_tag_ty),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: indirect_targets,
         locals: indirect_locals,
         temps: indirect_temps,
         blocks: indirect_blocks,

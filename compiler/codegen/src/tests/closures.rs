@@ -143,6 +143,7 @@ fn closure_abi_module() -> Module {
             debug_signature: Default::default(),
             debug_origin: Default::default(),
             execution: scoop_lir::NativeExecution {
+                call_targets,
                 callable_body: callable_body_at(file!(), line!()),
                 signature: plain_scoop_signature(
                     vec![
@@ -156,7 +157,6 @@ fn closure_abi_module() -> Module {
                 safepoints: scoop_lir::SafepointIdentities::default(),
             },
             gc_effect: GcEffect::Managed,
-            call_targets,
             locals,
             temps: Arena::default(),
             blocks,
@@ -284,12 +284,12 @@ fn elided_zst_calls_keep_logical_values_without_physical_abi_slots() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body_at(file!(), line!()),
             signature: plain_scoop_signature(vec![zst.clone()], zst.clone()),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals: callee_locals,
         temps: callee_temps,
         blocks: callee_blocks,
@@ -330,12 +330,12 @@ fn elided_zst_calls_keep_logical_values_without_physical_abi_slots() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets,
             callable_body: callable_body_at(file!(), line!()),
             signature: plain_scoop_signature(Vec::new(), LirType::Void),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets,
         locals: Arena::default(),
         temps: caller_temps,
         blocks: caller_blocks,

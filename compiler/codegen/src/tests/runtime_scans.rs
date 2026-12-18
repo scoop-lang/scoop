@@ -35,6 +35,7 @@ fn callable_runtime_scan_trees_are_emitted_as_closed_strong_atoms() {
     let mut module = managed_poll_test_module();
     let element = scoop_lir::NonEmptyRefScan::new(RefScan::References(vec![8])).unwrap();
     module.functions[0]
+        .execution
         .call_targets
         .root_scans
         .alloc(RefScan::Sequence(vec![
@@ -118,12 +119,12 @@ fn managed_poll_test_module() -> Module {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets,
             callable_body: callable_body_at(file!(), line!()),
             signature: plain_scoop_signature(Vec::new(), LirType::Void),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets,
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

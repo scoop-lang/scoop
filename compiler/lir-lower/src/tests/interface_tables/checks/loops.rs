@@ -144,7 +144,7 @@ fn boolean_and_empty_queries_keep_misses_distinct_from_uninitialized_state() {
             })
             .unwrap();
         let (_, query_block) = function.blocks.iter().find(|(_, block)| block.instructions.iter().any(|instruction| {
-            matches!(instruction, lir::Instruction::Call { site } if site.destination(&function.call_targets)
+            matches!(instruction, lir::Instruction::Call { site } if site.destination(&function.execution.call_targets)
                 == lir::CallDestination::Runtime(lir::RuntimeFunction::NoGc(lir::NoGcRuntimeFunction::ITableFind)))
         })).unwrap();
         assert!(query_block.instructions.iter().any(|instruction| {

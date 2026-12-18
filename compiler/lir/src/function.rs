@@ -21,9 +21,6 @@ pub struct Function<E = NativeExecution> {
     /// Source call effect, independent of the target's collector.
     pub gc_effect: GcEffect,
     pub execution: E,
-    /// Function-local call entities. Targets may contain local SSA operands
-    /// (for dispatch tables), so their ids are scoped to this function.
-    pub call_targets: CallTargets,
     pub locals: Arena<Local>,
     pub temps: Arena<Temp>,
     pub blocks: Arena<BasicBlock>,
@@ -33,6 +30,9 @@ pub struct Function<E = NativeExecution> {
 
 #[derive(Debug)]
 pub struct NativeExecution {
+    /// Function-local call entities. Targets may contain local SSA operands
+    /// (for dispatch tables), so their ids are scoped to this function.
+    pub call_targets: CallTargets,
     /// Persistent identity and canonical runtime key of this emitted Scoop
     /// machine body. Native/runtime declarations use their own typed targets
     /// and never fabricate a callable-body identity.

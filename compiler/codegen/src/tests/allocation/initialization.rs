@@ -213,7 +213,7 @@ fn initialization_stops_at_reads_calls_and_addressed_local_storage() {
                 let result = function.temps.alloc(Temp { ty: LirType::I1 });
                 Instruction::Call {
                     site: direct_site(
-                        &mut function.call_targets,
+                        &mut function.execution.call_targets,
                         TestCallProtocol::NoGc {
                             destination: no_gc_runtime(scoop_lir::NoGcRuntimeFunction::IsInstance),
                         },

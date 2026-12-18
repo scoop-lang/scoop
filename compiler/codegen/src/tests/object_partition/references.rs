@@ -38,12 +38,12 @@ fn callable_modules_declare_their_own_data_and_keep_complete_metadata_definition
                 debug_signature: Default::default(),
                 debug_origin: Default::default(),
                 execution: scoop_lir::NativeExecution {
+                    call_targets: CallTargets::default(),
                     callable_body: callable_body(&format!("selectData{ordinal}")),
                     signature: plain_scoop_signature(Vec::new(), MANAGED_PTR),
                     safepoints: scoop_lir::SafepointIdentities::default(),
                 },
                 gc_effect: GcEffect::NoGc,
-                call_targets: CallTargets::default(),
                 locals: Arena::default(),
                 temps: Arena::default(),
                 blocks,

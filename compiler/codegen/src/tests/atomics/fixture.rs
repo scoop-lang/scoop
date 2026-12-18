@@ -98,6 +98,7 @@ fn function(kind: AtomicValueKind) -> Function {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body(kind.registry_key()),
             signature: plain_scoop_signature(
                 vec![MANAGED_PTR, value_type.clone(), value_type],
@@ -106,7 +107,6 @@ fn function(kind: AtomicValueKind) -> Function {
             safepoints: Default::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,

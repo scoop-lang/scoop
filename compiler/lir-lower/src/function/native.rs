@@ -166,6 +166,7 @@ impl Projection<'_> {
             module,
             function,
             Native {
+                call_targets: Default::default(),
                 projection: self,
                 callable_body,
                 gc_effect: function.gc_effect,
@@ -209,6 +210,7 @@ impl Projection<'_> {
         lowerer.lower_blocks(function, loop_latches)?;
         Ok(LoweredFunction {
             function: lowerer.finish(function, entry, |target| lir::NativeExecution {
+                call_targets: target.call_targets,
                 callable_body: target.callable_body,
                 signature: signature.clone(),
                 safepoints: Default::default(),

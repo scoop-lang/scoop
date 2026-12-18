@@ -46,6 +46,7 @@ pub(super) fn semantic_module() -> (Module, CallableBodyIdentity, Vec<SafepointI
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets,
             callable_body: body.clone(),
             signature: ScoopAbiSignature::new(
                 Vec::new(),
@@ -59,7 +60,6 @@ pub(super) fn semantic_module() -> (Module, CallableBodyIdentity, Vec<SafepointI
             .unwrap(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets,
 
         locals: Arena::new(),
         temps: Arena::new(),

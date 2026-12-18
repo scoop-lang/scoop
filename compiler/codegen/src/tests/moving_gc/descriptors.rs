@@ -115,12 +115,12 @@ fn type_descriptors_carry_the_gc_scan_descriptors() {
             debug_signature: Default::default(),
             debug_origin: Default::default(),
             execution: scoop_lir::NativeExecution {
+                call_targets: CallTargets::default(),
                 callable_body: callable_body_at(file!(), line!()),
                 signature: plain_scoop_signature(vec![], LirType::Void),
                 safepoints: scoop_lir::SafepointIdentities::default(),
             },
             gc_effect: GcEffect::Managed,
-            call_targets: CallTargets::default(),
             locals: Arena::default(),
             temps,
             blocks,

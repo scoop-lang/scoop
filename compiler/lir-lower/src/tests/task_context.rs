@@ -95,9 +95,9 @@ fn fork_restores_its_snapshot_and_execution_before_initializing_the_new_task() {
             else {
                 panic!("fork starts with an ordinary managed allocation");
             };
-            let call = function.call_targets.typed_call_view(
+            let call = function.execution.call_targets.typed_call_view(
                 &site.call,
-                &function.call_targets.managed_targets,
+                &function.execution.call_targets.managed_targets,
                 lir::ManagedCallDestination::view,
             );
             assert_eq!(

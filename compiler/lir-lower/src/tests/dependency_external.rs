@@ -52,7 +52,7 @@ fn dependency_strong_lowering_requires_lir_authority_and_preserves_gc_protocols(
             })
             .expect("dependency call remains one typed LIR call");
         assert!(matches!(
-            call.destination(&module.functions[0].call_targets),
+            call.destination(&module.functions[0].execution.call_targets),
             lir::CallDestination::External(_)
         ));
     }

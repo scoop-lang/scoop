@@ -20,6 +20,7 @@ pub(super) fn foreign_callback_adapter(symbol: &str) -> Function {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body(symbol),
             signature: plain_scoop_signature(
                 vec![MANAGED_PTR, MANAGED_PTR, RAW_PTR, RAW_PTR, RAW_PTR],
@@ -28,7 +29,6 @@ pub(super) fn foreign_callback_adapter(symbol: &str) -> Function {
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks,
@@ -51,12 +51,12 @@ fn static_callback_bridge(module: &mut Module, symbol: &str) -> scoop_lir::NoGcL
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body(symbol),
             signature: plain_scoop_signature(Vec::new(), LirType::Void),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps: Arena::default(),
         blocks,
@@ -614,12 +614,12 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
             debug_signature: Default::default(),
             debug_origin: Default::default(),
             execution: scoop_lir::NativeExecution {
+                call_targets: CallTargets::default(),
                 callable_body: callable_body_at(file!(), line!()),
                 signature: plain_scoop_signature(vec![], LirType::Void),
                 safepoints: scoop_lir::SafepointIdentities::default(),
             },
             gc_effect: GcEffect::Managed,
-            call_targets: CallTargets::default(),
             locals: Arena::default(),
             temps,
             blocks,
@@ -1048,7 +1048,7 @@ fn append_c_void_call(
     let caller = &mut module.functions[0];
     let storage = caller.locals.alloc(test_local("c_argument", storage_type));
     let site = void_site(
-        &mut caller.call_targets,
+        &mut caller.execution.call_targets,
         TestCallProtocol::NativeSafe {
             safepoint: 99,
             destination: scoop_lir::CCallDestination::extern_function(function),

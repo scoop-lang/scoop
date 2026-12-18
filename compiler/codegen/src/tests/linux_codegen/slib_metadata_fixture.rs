@@ -217,6 +217,7 @@ fn empty_function(callable_body: CallableBodyIdentity) -> Function {
     });
     Function {
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body,
             signature: scoop_lir::ScoopAbiSignature::new(
                 Vec::new(),
@@ -230,7 +231,6 @@ fn empty_function(callable_body: CallableBodyIdentity) -> Function {
         debug_signature: scoop_lir::DebugSignature::Generated,
         debug_variables: Vec::new(),
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

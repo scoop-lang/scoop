@@ -138,7 +138,7 @@ fn reference_initialization_stops_at_observation_address_and_call() {
             }
             _ => {
                 let mut site = void_site(
-                    &mut function.call_targets,
+                    &mut function.execution.call_targets,
                     TestCallProtocol::Managed {
                         safepoint: 9,
                         destination: managed_runtime(scoop_lir::ManagedRuntimeFunction::Safepoint),

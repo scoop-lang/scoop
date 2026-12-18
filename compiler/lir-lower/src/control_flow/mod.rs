@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use la_arena::{Arena, Idx};
-use lir::dataflow::{ValueSlot as LiveValue, visit_instruction_defs, visit_instruction_uses};
+use lir::dataflow::{ValueSlot as LiveValue, visit_instruction_defs};
 use scoop_lir as lir;
 
 mod constants;

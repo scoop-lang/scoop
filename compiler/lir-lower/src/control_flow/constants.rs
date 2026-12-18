@@ -32,14 +32,21 @@ pub(super) fn fold_constant_branches<E>(function: &mut lir::Function<E>) {
         .values()
         .flat_map(|block| &block.instructions)
     {
-        if let lir::Instruction::LocalAddress { local, .. } = instruction {
-            address_taken.insert(*local);
-        }
-        visit_instruction_uses(instruction, &function.call_targets, |value| {
-            if let lir::Value::CArgumentStorage(storage) = value {
-                address_taken.insert(storage.local());
+        match instruction {
+            lir::Instruction::LocalAddress { local, .. } => {
+                address_taken.insert(*local);
             }
-        });
+            // Only an outbound C bridge can also take a local's address
+            // directly. Its arguments are on the call, independent of the callee.
+            lir::Instruction::Call { site } => {
+                for arg in site.args() {
+                    if let lir::Value::CArgumentStorage(storage) = arg.logical_value() {
+                        address_taken.insert(storage.local());
+                    }
+                }
+            }
+            _ => {}
+        }
     }
     let mut incoming = vec![0usize; function.blocks.len()];
     incoming[arena_index(function.entry)] = 1;

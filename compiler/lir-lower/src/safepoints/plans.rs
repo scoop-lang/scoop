@@ -24,7 +24,7 @@ pub(super) fn annotate_root_plans(
         let mut block_defs = HashSet::new();
         let mut block_uses = HashSet::new();
         for instruction in &block.instructions {
-            visit_instruction_uses(instruction, &function.call_targets, |value| {
+            visit_instruction_uses(instruction, &function.execution.call_targets, |value| {
                 if let Some(value) = LiveValue::from_value(value)
                     && !block_defs.contains(&value)
                 {
@@ -35,13 +35,17 @@ pub(super) fn annotate_root_plans(
                 block_defs.insert(value);
             });
         }
-        visit_terminator_uses(&block.terminator, &function.call_targets, |value| {
-            if let Some(value) = LiveValue::from_value(value)
-                && !block_defs.contains(&value)
-            {
-                block_uses.insert(value);
-            }
-        });
+        visit_terminator_uses(
+            &block.terminator,
+            &function.execution.call_targets,
+            |value| {
+                if let Some(value) = LiveValue::from_value(value)
+                    && !block_defs.contains(&value)
+                {
+                    block_uses.insert(value);
+                }
+            },
+        );
         uses[index] = block_uses;
         defs[index] = block_defs;
         successors[index] = block.terminator.successor_edges().collect();
@@ -102,11 +106,15 @@ pub(super) fn annotate_root_plans(
         {
             exceptional_plans[block_index] = Some(sources.exceptional_root_set(site, &live_in)?);
         }
-        visit_terminator_uses(&block.terminator, &function.call_targets, |value| {
-            if let Some(value) = LiveValue::from_value(value) {
-                live.insert(value);
-            }
-        });
+        visit_terminator_uses(
+            &block.terminator,
+            &function.execution.call_targets,
+            |value| {
+                if let Some(value) = LiveValue::from_value(value) {
+                    live.insert(value);
+                }
+            },
+        );
         for (instruction_index, instruction) in block.instructions.iter().enumerate().rev() {
             visit_instruction_defs(instruction, |definition| {
                 live.remove(&definition);
@@ -183,7 +191,7 @@ pub(super) fn annotate_root_plans(
                 }
                 _ => RootPlan::None,
             };
-            visit_instruction_uses(instruction, &function.call_targets, |value| {
+            visit_instruction_uses(instruction, &function.execution.call_targets, |value| {
                 if let Some(value) = LiveValue::from_value(value) {
                     live.insert(value);
                 }

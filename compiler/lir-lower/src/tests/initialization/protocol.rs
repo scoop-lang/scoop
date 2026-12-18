@@ -161,7 +161,7 @@ fn ordinary_lowering_materializes_and_calls_the_initialization_protocol() {
         })
         .expect("ordinary caller emits the imported core call");
     assert!(matches!(
-        call.destination(&module.functions[0].call_targets),
+        call.destination(&module.functions[0].execution.call_targets),
         lir::CallDestination::External(_)
     ));
     assert_eq!(

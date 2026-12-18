@@ -178,12 +178,12 @@ fn gateway(
             debug_signature: Default::default(),
             debug_origin: Default::default(),
             execution: scoop_lir::NativeExecution {
+                call_targets,
                 callable_body,
                 signature: gateway_signature.clone(),
                 safepoints: scoop_lir::SafepointIdentities::default(),
             },
             gc_effect: scoop_lir::GcEffect::Managed,
-            call_targets,
 
             locals: Arena::new(),
             temps,

@@ -26,14 +26,17 @@ pub(super) fn insert_polls(
     if poll_blocks.iter().all(Option::is_none) {
         return;
     }
-    let signature = function
-        .call_targets
-        .void_signatures
-        .alloc(lir::VoidCallSignature::new(
-            planned.arguments().to_vec(),
-            planned.calling_convention(),
-        ));
+    let signature =
+        function
+            .execution
+            .call_targets
+            .void_signatures
+            .alloc(lir::VoidCallSignature::new(
+                planned.arguments().to_vec(),
+                planned.calling_convention(),
+            ));
     let poll_target = function
+        .execution
         .call_targets
         .managed_targets
         .void
@@ -133,9 +136,13 @@ fn entry_projection_prefix(function: &lir::Function) -> usize {
         };
         let start = if id == function.entry { prefix } else { 0 };
         for inst in block.instructions.iter().skip(start) {
-            visit_instruction_uses(inst, &function.call_targets, &mut observe);
+            visit_instruction_uses(inst, &function.execution.call_targets, &mut observe);
         }
-        visit_terminator_uses(&block.terminator, &function.call_targets, &mut observe);
+        visit_terminator_uses(
+            &block.terminator,
+            &function.execution.call_targets,
+            &mut observe,
+        );
         if whole {
             return 0;
         }

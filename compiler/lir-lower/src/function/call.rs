@@ -101,7 +101,8 @@ impl<'a> FunctionLowerer<'a> {
             && let Some(marker) = &call.profile
             && let Some(target) = self.module.profile_callee(callee)
         {
-            self.call_targets
+            self.target
+                .call_targets
                 .profile_calls
                 .entry(marker.resolve(&self.module.meta.profiling))
                 .and_modify(|target| *target = None)

@@ -52,12 +52,12 @@ pub(super) fn reference_clone_module() -> Module {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body("scoop_main"),
             signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
             safepoints: test_safepoints("scoop_main", &blocks, entry),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,

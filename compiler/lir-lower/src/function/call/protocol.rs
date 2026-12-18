@@ -203,6 +203,7 @@ impl<'a> FunctionLowerer<'a> {
         Ok(match signature.result() {
             lir::AbiReturn::UnitVoid => {
                 let signature = self
+                    .target
                     .call_targets
                     .void_signatures
                     .alloc(lir::VoidCallSignature::new(arguments, calling_convention));
@@ -216,7 +217,7 @@ impl<'a> FunctionLowerer<'a> {
             }
             lir::AbiReturn::ElidedZst(result) => {
                 let out = self.new_temp(result.storage_type().clone());
-                let signature = self.call_targets.elided_zst_signatures.alloc(
+                let signature = self.target.call_targets.elided_zst_signatures.alloc(
                     lir::ElidedZstCallSignature::new(arguments, result.clone(), calling_convention),
                 );
                 (
@@ -230,14 +231,9 @@ impl<'a> FunctionLowerer<'a> {
             }
             lir::AbiReturn::Direct(result) => {
                 let out = self.new_temp(result.storage_type().clone());
-                let signature =
-                    self.call_targets
-                        .direct_signatures
-                        .alloc(lir::DirectCallSignature::new(
-                            arguments,
-                            result.clone(),
-                            calling_convention,
-                        ));
+                let signature = self.target.call_targets.direct_signatures.alloc(
+                    lir::DirectCallSignature::new(arguments, result.clone(), calling_convention),
+                );
                 (
                     PendingTypedCall::Direct {
                         signature,
@@ -252,7 +248,7 @@ impl<'a> FunctionLowerer<'a> {
                     Some(local) if self.locals[local].storage().value() == Some(result) => local,
                     _ => self.new_hidden_local(result.storage_type().clone())?,
                 };
-                let signature = self.call_targets.indirect_result_signatures.alloc(
+                let signature = self.target.call_targets.indirect_result_signatures.alloc(
                     lir::IndirectResultCallSignature::sret(
                         arguments,
                         result.clone(),
@@ -280,7 +276,7 @@ impl<'a> FunctionLowerer<'a> {
             LoweredCallDestination::Managed(destination) => {
                 lir::CallSite::Managed(lir::ManagedCallSite {
                     call: bind_typed_call(
-                        &mut self.call_targets.managed_targets,
+                        &mut self.target.call_targets.managed_targets,
                         destination,
                         call,
                     ),
@@ -290,7 +286,11 @@ impl<'a> FunctionLowerer<'a> {
             }
             LoweredCallDestination::NoGc(destination) => {
                 let site = lir::NoGcCallSite {
-                    call: bind_typed_call(&mut self.call_targets.no_gc_targets, destination, call),
+                    call: bind_typed_call(
+                        &mut self.target.call_targets.no_gc_targets,
+                        destination,
+                        call,
+                    ),
                 };
                 if self.target.callable_body.release_owner().is_some() {
                     lir::CallSite::ReleaseScoop(site)
@@ -312,7 +312,7 @@ impl<'a> FunctionLowerer<'a> {
             LoweredCallDestination::Managed(destination) => {
                 lir::InvokeSite::Managed(lir::ManagedInvokeSite {
                     call: bind_typed_call(
-                        &mut self.call_targets.managed_targets,
+                        &mut self.target.call_targets.managed_targets,
                         destination,
                         call,
                     ),
@@ -324,7 +324,11 @@ impl<'a> FunctionLowerer<'a> {
             }
             LoweredCallDestination::NoGc(destination) => {
                 lir::InvokeSite::NoGc(lir::NoGcInvokeSite {
-                    call: bind_typed_call(&mut self.call_targets.no_gc_targets, destination, call),
+                    call: bind_typed_call(
+                        &mut self.target.call_targets.no_gc_targets,
+                        destination,
+                        call,
+                    ),
                     normal,
                     unwind,
                 })
@@ -339,6 +343,7 @@ impl<'a> FunctionLowerer<'a> {
         index: u32,
     ) -> LoweredCallDestination {
         let slot = self
+            .target
             .call_targets
             .dispatch_slots
             .alloc_managed(lir::DispatchSlot { kind, index });
@@ -355,6 +360,7 @@ impl<'a> FunctionLowerer<'a> {
         match effect {
             mir::GcEffect::Managed => {
                 let slot = self
+                    .target
                     .call_targets
                     .dispatch_slots
                     .alloc_managed(lir::DispatchSlot { kind, index });
@@ -362,6 +368,7 @@ impl<'a> FunctionLowerer<'a> {
             }
             mir::GcEffect::NoGc => {
                 let slot = self
+                    .target
                     .call_targets
                     .dispatch_slots
                     .alloc_no_gc(lir::DispatchSlot { kind, index });

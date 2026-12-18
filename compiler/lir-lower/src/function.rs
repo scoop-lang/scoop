@@ -147,12 +147,12 @@ struct FunctionLowerer<'a, T = Native<'a>> {
     /// Counters for unique block / hidden-local names.
     block_count: usize,
     returns_void: bool,
-    call_targets: lir::CallTargets,
     /// Whether the current block was already sealed.
     current_sealed: bool,
 }
 
 struct Native<'a> {
+    call_targets: lir::CallTargets,
     projection: &'a native::Projection<'a>,
     callable_body: lir::CallableBodyIdentity,
     gc_effect: mir::GcEffect,

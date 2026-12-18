@@ -5,7 +5,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         &mut self,
         site: &scoop_lir::CallSite,
     ) -> Result<(), CodegenError> {
-        let targets = &self.function.call_targets;
+        let targets = &self.function.execution.call_targets;
         match site {
             scoop_lir::CallSite::Managed(site) => self.emit_typed_call(
                 targets.typed_call_view(
@@ -78,7 +78,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         &mut self,
         site: &scoop_lir::InvokeSite,
     ) -> Result<(), CodegenError> {
-        let targets = &self.function.call_targets;
+        let targets = &self.function.execution.call_targets;
         match site {
             scoop_lir::InvokeSite::Managed(site) => self.emit_typed_call(
                 targets.typed_call_view(
@@ -111,6 +111,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
     ) -> Result<PointerValue<'ctx>, CodegenError> {
         let slot = *self
             .function
+            .execution
             .call_targets
             .dispatch_slots
             .get(slot)

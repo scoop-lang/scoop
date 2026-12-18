@@ -46,11 +46,11 @@ impl<'a> CallableDeclarations<'a> {
         // Both ordinary calls and invokes select targets from these arenas.
         // C and native-borrowed targets are extern-only and declared at use.
         references.targets(
-            &function.call_targets.managed_targets,
+            &function.execution.call_targets.managed_targets,
             ManagedCallDestination::view,
         );
         references.targets(
-            &function.call_targets.no_gc_targets,
+            &function.execution.call_targets.no_gc_targets,
             NoGcCallDestination::view,
         );
         for instruction in function

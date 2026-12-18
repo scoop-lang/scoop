@@ -179,6 +179,7 @@ mod tests {
             debug_signature: Default::default(),
             debug_origin: Default::default(),
             execution: scoop_lir::NativeExecution {
+                call_targets: lir::CallTargets::default(),
                 callable_body: callable_body(),
                 signature: lir::ScoopAbiSignature::new(
                     Vec::new(),
@@ -188,7 +189,6 @@ mod tests {
                 safepoints: lir::SafepointIdentities::default(),
             },
             gc_effect: lir::GcEffect::Managed,
-            call_targets: lir::CallTargets::default(),
             locals: Arena::new(),
             temps,
             blocks,

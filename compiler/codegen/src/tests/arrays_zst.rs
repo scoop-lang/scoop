@@ -109,12 +109,12 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body("scoop_main"),
             signature: plain_scoop_signature(vec![], LirType::Void),
             safepoints: test_safepoints("scoop_main", &blocks, entry),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::default(),
         temps,
         blocks,

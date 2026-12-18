@@ -37,7 +37,7 @@ fn string_reads_lower_to_no_gc_calls_with_managed_arguments() {
         };
         assert!(matches!(site, lir::CallSite::NoGc(_)));
         assert_eq!(
-            call_symbol(&module, site.destination(&function.call_targets)),
+            call_symbol(&module, site.destination(&function.execution.call_targets)),
             operation.symbol()
         );
         assert_eq!(function.temps[site.direct_out().unwrap()].ty, storage_type);
@@ -76,7 +76,7 @@ fn compiler_runtime_calls_with_results_produce_typed_temps() {
     };
     let concat_out = site.direct_out().expect("string concat result");
     assert_eq!(
-        call_symbol(&module, site.destination(&function.call_targets)),
+        call_symbol(&module, site.destination(&function.execution.call_targets)),
         "scoop_rt_string_concat"
     );
     assert_eq!(function.temps[concat_out].ty, lir::MANAGED_PTR);
@@ -89,7 +89,7 @@ fn compiler_runtime_calls_with_results_produce_typed_temps() {
     };
     assert_eq!(site.result(), lir::TypedCallResult::Void);
     assert_eq!(
-        call_symbol(&module, site.destination(&function.call_targets)),
+        call_symbol(&module, site.destination(&function.execution.call_targets)),
         module.functions[0].symbol()
     );
     let lir::Instruction::MakeAggregate { out, elements } = instructions[3] else {
@@ -125,7 +125,7 @@ fn string_compare_uses_the_closed_signed_64_runtime_abi() {
     let out = site.direct_out().expect("string compare result");
 
     assert_eq!(
-        call_symbol(&module, site.destination(&function.call_targets)),
+        call_symbol(&module, site.destination(&function.execution.call_targets)),
         "scoop_rt_string_compare"
     );
     assert_eq!(function.temps[out].ty, lir::LirType::I64);
@@ -165,6 +165,7 @@ fn pointer_nulls_preserve_raw_and_code_provenance_in_lir() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: lir::CallTargets::default(),
             callable_body: test_callable_body("null_provenance"),
             signature: lir::ScoopAbiSignature::new(
                 Vec::new(),
@@ -174,7 +175,6 @@ fn pointer_nulls_preserve_raw_and_code_provenance_in_lir() {
             safepoints: lir::SafepointIdentities::default(),
         },
         gc_effect: lir::GcEffect::NoGc,
-        call_targets: lir::CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

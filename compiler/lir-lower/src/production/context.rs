@@ -12,15 +12,18 @@ pub(crate) fn initialize_task(
     let lir::AbiReturn::Direct(reference) = planned.result() else {
         unreachable!("task initialization returns a managed reference")
     };
-    let signature = function
-        .call_targets
-        .direct_signatures
-        .alloc(lir::DirectCallSignature::new(
-            planned.arguments().to_vec(),
-            reference.clone(),
-            planned.calling_convention(),
-        ));
+    let signature =
+        function
+            .execution
+            .call_targets
+            .direct_signatures
+            .alloc(lir::DirectCallSignature::new(
+                planned.arguments().to_vec(),
+                reference.clone(),
+                planned.calling_convention(),
+            ));
     let target = function
+        .execution
         .call_targets
         .managed_targets
         .direct

@@ -68,6 +68,7 @@ pub fn record(function: &scoop_lir::Function) -> scoop_profile::Record {
         observations.iter().copied().cloned(),
         blocks,
         function
+            .execution
             .call_targets
             .profile_calls
             .iter()

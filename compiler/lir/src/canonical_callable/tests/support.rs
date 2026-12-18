@@ -96,12 +96,12 @@ pub(super) fn function(name: &str, arguments: Vec<AbiArgument>, result: AbiRetur
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: crate::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: crate::tests::callable_body(name),
             signature: ScoopAbiSignature::new(arguments, result, CallingConvention::Cdecl),
             safepoints: SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

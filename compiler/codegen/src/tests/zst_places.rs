@@ -49,12 +49,12 @@ fn places_module(address_logical: bool) -> Module {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: callable_body("zstPlaces"),
             signature: plain_scoop_signature(vec![LirType::Aggregate(Vec::new())], LirType::Void),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals,
         temps,
         blocks,

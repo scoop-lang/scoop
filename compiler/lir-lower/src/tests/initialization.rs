@@ -207,7 +207,7 @@ fn initialization_display_name_survives_lir_lowering() {
         panic!("the no-throw startup gateway invokes the unit ensure function");
     };
     assert_eq!(
-        site.destination(&gateway.call_targets),
+        site.destination(&gateway.execution.call_targets),
         lir::CallDestination::Local(lowered_unit.ensure.declaration())
     );
 }

@@ -25,7 +25,7 @@ fn managed_observations_end_at_safepoints_without_adding_roots() {
     function.execution.signature = plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR);
     function.locals = Arena::default();
     function.temps = Arena::default();
-    function.call_targets = CallTargets::default();
+    function.execution.call_targets = CallTargets::default();
     let dead = function.locals.alloc(test_local("dead", MANAGED_PTR));
     let fresh = function.locals.alloc(test_local("fresh", MANAGED_PTR));
     let captured = function.temps.alloc(Temp { ty: MANAGED_PTR });
@@ -40,22 +40,25 @@ fn managed_observations_end_at_safepoints_without_adding_roots() {
         None,
     );
     let signature = function
+        .execution
         .call_targets
         .void_signatures
         .alloc(VoidCallSignature::new(
             Vec::new(),
             scoop_lir::CallingConvention::Cdecl,
         ));
-    let target = function
-        .call_targets
-        .managed_targets
-        .void
-        .alloc(scoop_lir::CallTarget {
-            destination: scoop_lir::ManagedCallDestination::runtime(
-                scoop_lir::ManagedRuntimeFunction::Safepoint,
-            ),
-            signature,
-        });
+    let target =
+        function
+            .execution
+            .call_targets
+            .managed_targets
+            .void
+            .alloc(scoop_lir::CallTarget {
+                destination: scoop_lir::ManagedCallDestination::runtime(
+                    scoop_lir::ManagedRuntimeFunction::Safepoint,
+                ),
+                signature,
+            });
     let live = scoop_lir::StatepointLiveSet::new(vec![scoop_lir::StatepointLiveValue {
         restore: true,
         source: scoop_lir::CallerRootSource::Param(0),

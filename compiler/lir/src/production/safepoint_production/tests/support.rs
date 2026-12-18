@@ -119,6 +119,7 @@ fn semantic_module(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: crate::NativeExecution {
+            call_targets,
             callable_body: body.clone(),
             signature: ScoopAbiSignature::new(
                 vec![crate::AbiArgument::Direct(
@@ -140,7 +141,6 @@ fn semantic_module(
             .unwrap(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets,
 
         locals: Arena::new(),
         temps: Arena::new(),

@@ -45,6 +45,7 @@ pub(super) fn floating_function(name: &str, odr: bool) -> Function {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: if odr {
                 odr_callable_body(name)
             } else {
@@ -54,7 +55,6 @@ pub(super) fn floating_function(name: &str, odr: bool) -> Function {
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps,
         blocks,

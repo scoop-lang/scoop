@@ -92,7 +92,7 @@ impl Module {
         for function in self.callable_bodies() {
             let caller_id = BodyId::from(function.execution.callable_body.id());
             let mut totals = BTreeMap::<BodyId, u128>::new();
-            for (site, target) in &function.call_targets.profile_calls {
+            for (site, target) in &function.execution.call_targets.profile_calls {
                 let Some(target) = *target else { continue };
                 let outer = match site.inlined_at.first() {
                     None => site.location,

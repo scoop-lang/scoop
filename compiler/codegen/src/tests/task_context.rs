@@ -71,12 +71,12 @@ fn switched_context_module() -> Module {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: targets,
             callable_body: callable_body("switch_context"),
             signature: plain_scoop_signature(vec![MANAGED_PTR, LirType::I1], MANAGED_PTR),
             safepoints: test_safepoints("switch_context", &blocks, entry),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: targets,
         locals: Arena::default(),
         temps,
         blocks,

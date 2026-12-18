@@ -44,12 +44,12 @@ fn initialization_ready_path_keeps_roots_and_runtime_only_on_the_slow_edge() {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: targets,
             callable_body: callable_body("ready"),
             signature: plain_scoop_signature(vec![METADATA_PTR, MANAGED_PTR], MANAGED_PTR),
             safepoints: test_safepoints("ready", &blocks, entry),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: targets,
         locals: Arena::default(),
         temps,
         blocks,

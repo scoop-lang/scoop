@@ -63,7 +63,7 @@ fn is_strong(function: &lir::Function) -> bool {
 }
 
 fn rewrite(function: &mut lir::Function, leaves: &[bool]) {
-    let targets = &mut function.call_targets;
+    let targets = &mut function.execution.call_targets;
     for block in function.blocks.values_mut() {
         for instruction in &mut block.instructions {
             if let lir::Instruction::Call { site } = instruction

@@ -59,16 +59,18 @@ fn validate_body(module: &lir::Module, function: &lir::Function) -> StorageResul
             ));
         }
         let mut valid_operands = true;
-        visit_terminator_uses(&block.terminator, &function.call_targets, |value| {
-            valid_operands &= operand(module, value)
-        });
+        visit_terminator_uses(
+            &block.terminator,
+            &function.execution.call_targets,
+            |value| valid_operands &= operand(module, value),
+        );
         for instruction in &block.instructions {
             if !allowed_instruction(module, function, instruction) {
                 return Err(invalid(
                     "operation is outside the release machine body's GC-free subset",
                 ));
             }
-            visit_instruction_uses(instruction, &function.call_targets, |value| {
+            visit_instruction_uses(instruction, &function.execution.call_targets, |value| {
                 valid_operands &= operand(module, value);
             });
         }
@@ -119,7 +121,7 @@ fn allowed_instruction(
         I::Call {
             site: site @ lir::CallSite::ReleaseScoop(_),
         } => matches!(
-            site.destination(&function.call_targets),
+            site.destination(&function.execution.call_targets),
             lir::CallDestination::Local(_) | lir::CallDestination::External(_)
         ),
         I::Call {

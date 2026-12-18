@@ -146,6 +146,7 @@ fn function(callable_body: CallableBodyIdentity) -> Function {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body,
             signature: ScoopAbiSignature::new(
                 Vec::new(),
@@ -155,7 +156,6 @@ fn function(callable_body: CallableBodyIdentity) -> Function {
             safepoints: SafepointIdentities::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

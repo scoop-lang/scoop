@@ -74,14 +74,18 @@ impl GlobalReferences {
         }
         for (_, block) in function.blocks.iter() {
             for instruction in &block.instructions {
-                dataflow::visit_instruction_uses(instruction, &function.call_targets, |value| {
-                    references.value(value)
-                });
+                dataflow::visit_instruction_uses(
+                    instruction,
+                    &function.execution.call_targets,
+                    |value| references.value(value),
+                );
                 references.instruction(instruction);
             }
-            dataflow::visit_terminator_uses(&block.terminator, &function.call_targets, |value| {
-                references.value(value)
-            });
+            dataflow::visit_terminator_uses(
+                &block.terminator,
+                &function.execution.call_targets,
+                |value| references.value(value),
+            );
         }
         for id in references.arrays.clone() {
             references.descriptor(module.target.meta.arrays[id].type_descriptor);

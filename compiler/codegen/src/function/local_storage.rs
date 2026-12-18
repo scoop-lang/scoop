@@ -15,18 +15,22 @@ fn local_allocation_order(function: &Function) -> Vec<scoop_lir::LocalId> {
     };
     for (_, block) in function.blocks.iter() {
         for instruction in &block.instructions {
-            visit_instruction_uses(instruction, &function.call_targets, |value| {
+            visit_instruction_uses(instruction, &function.execution.call_targets, |value| {
                 if let Some(value) = LiveValue::from_value(value) {
                     visit(value);
                 }
             });
             visit_instruction_defs(instruction, &mut visit);
         }
-        visit_terminator_uses(&block.terminator, &function.call_targets, |value| {
-            if let Some(value) = LiveValue::from_value(value) {
-                visit(value);
-            }
-        });
+        visit_terminator_uses(
+            &block.terminator,
+            &function.execution.call_targets,
+            |value| {
+                if let Some(value) = LiveValue::from_value(value) {
+                    visit(value);
+                }
+            },
+        );
         if let Terminator::Invoke { site } = &block.terminator
             && let scoop_lir::TypedCallResult::IndirectResult(local) = site.result()
         {

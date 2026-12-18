@@ -492,7 +492,7 @@ fn runtime_call_signature_cannot_relabel_a_machine_result() {
         ty: LirType::MachineScalar(MachineScalarKind::EnumTag),
     });
     let call = direct_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::NoGc {
             destination: no_gc_runtime(scoop_lir::NoGcRuntimeFunction::GcStats),
         },
@@ -528,7 +528,7 @@ fn string_compare_runtime_contract_returns_canonical_long_i64() {
     let function = &mut module.functions[0];
     let out = function.temps.alloc(Temp { ty: LirType::I64 });
     let call = direct_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::NoGc {
             destination: no_gc_runtime(scoop_lir::NoGcRuntimeFunction::StringCompare),
         },
@@ -557,7 +557,7 @@ fn statepoint_plan_cannot_publish_a_machine_scalar_as_a_managed_root() {
         LirType::MachineScalar(MachineScalarKind::EnumTag),
     ));
     let mut call = void_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::Managed {
             safepoint: 99,
             destination: managed_runtime(scoop_lir::ManagedRuntimeFunction::GcCollect),

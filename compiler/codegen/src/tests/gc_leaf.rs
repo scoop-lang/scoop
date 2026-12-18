@@ -170,12 +170,12 @@ fn check_gc_leaf(
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: targets,
             callable_body: callable_body_at(file!(), line!()),
             signature: plain_scoop_signature(vec![MANAGED_PTR], MANAGED_PTR),
             safepoints: Default::default(),
         },
         gc_effect: GcEffect::Managed,
-        call_targets: targets,
         locals: Arena::default(),
         temps,
         blocks,

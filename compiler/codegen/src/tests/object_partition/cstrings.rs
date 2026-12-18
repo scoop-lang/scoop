@@ -43,12 +43,12 @@ fn message_module(odr: bool) -> (Module, ObjectDefinitionAtomId) {
         debug_signature: Default::default(),
         debug_origin: Default::default(),
         execution: scoop_lir::NativeExecution {
+            call_targets: CallTargets::default(),
             callable_body: body,
             signature: plain_scoop_signature(Vec::new(), RAW_PTR),
             safepoints: scoop_lir::SafepointIdentities::default(),
         },
         gc_effect: GcEffect::NoGc,
-        call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
         blocks,

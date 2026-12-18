@@ -314,8 +314,8 @@ pub(super) fn emit_function<'ctx>(
         surface,
         runtime_scan_plan,
     );
-    let mut root_scans = Vec::with_capacity(function.call_targets.root_scans.len());
-    for (_, scan) in function.call_targets.root_scans.iter() {
+    let mut root_scans = Vec::with_capacity(function.execution.call_targets.root_scans.len());
+    for (_, scan) in function.execution.call_targets.root_scans.iter() {
         root_scans.push(
             runtime_scans
                 .emit(scan)?

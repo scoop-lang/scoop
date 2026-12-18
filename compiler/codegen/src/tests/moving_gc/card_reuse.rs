@@ -14,7 +14,7 @@ fn fixture(instructions: Vec<Instruction>) -> Module {
     module.functions.truncate(1);
     let function = &mut module.functions[0];
     function.execution.signature = plain_scoop_signature(vec![MANAGED_PTR; 3], LirType::Void);
-    function.call_targets = CallTargets::default();
+    function.execution.call_targets = CallTargets::default();
     function.locals = Arena::default();
     function.temps = Arena::default();
     function.blocks = Arena::default();
@@ -72,7 +72,7 @@ fn field_barriers_are_rebuilt_after_a_collecting_call() {
     let mut module = fixture(vec![field(0, 16)]);
     let function = &mut module.functions[0];
     let mut site = void_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::Managed {
             safepoint: 1,
             destination: managed_runtime(scoop_lir::ManagedRuntimeFunction::Safepoint),
@@ -102,7 +102,7 @@ fn no_gc_calls_also_end_the_local_field_write_segment() {
     let function = &mut module.functions[0];
     let out = function.temps.alloc(Temp { ty: LirType::I64 });
     let site = direct_site(
-        &mut function.call_targets,
+        &mut function.execution.call_targets,
         TestCallProtocol::NoGc {
             destination: no_gc_runtime(scoop_lir::NoGcRuntimeFunction::GcStats),
         },
