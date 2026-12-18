@@ -6,7 +6,7 @@
 
 ## Web Raster 呈现
 
-通过[窗口规范](SCOOP-WINDOW-SPEC.md)的画布后端复用 SurfaceHost、SurfaceWindow、帧调度器、动画时钟、输入路由和场景完成回调。窗口在物理尺寸或 DPR 变化时替换 Skia RasterSurface。`RasterSurface(width, height, scale = 1.0)` 的尺寸和回读按物理像素，正且有限的 scale 指定每个逻辑单位的像素数。将 DPR 作为目标比例交给 RenderTarget，借出画布时只应用一次，捕获的命中和辅助功能几何保持逻辑坐标。绘制完成且画布尺寸仍匹配时，将连续的非预乘 RGBA8 像素交给 Canvas 2D 的 ImageData 和 putImageData。Web 端用 `scoop.graphics.native` 的不安全扩展 `RasterSurface.readPixelsInto(destination: Ptr<Byte>)` 复用图形库的同一回读实现。调用方保证目标至少可写宽 × 高 × 4 字节。窗口重用线性内存中的像素缓冲区，每次呈现按当前 memory.buffer 创建视图，呈现同步结束，不跨帧保存 Wasm 内存视图。提交失败或画布重配时不发布错误的命中区域。静止时不申请帧，帧内失效保留到下一帧。关闭时停止调度并释放绘制目标。
+通过[窗口规范](SCOOP-WINDOW-SPEC.md)的画布后端复用 SurfaceHost、SurfaceWindow、帧调度器、动画时钟、输入路由和场景完成回调。窗口在物理尺寸或 DPR 变化时替换 Skia RasterSurface。`RasterSurface(width, height, scale = 1.0)` 的尺寸和回读按物理像素，正且有限的 scale 指定每个逻辑单位的像素数。将 DPR 作为目标比例交给 RenderTarget，借出画布时只应用一次，捕获的命中和辅助功能几何保持逻辑坐标。绘制完成且画布尺寸仍匹配时，将连续的非预乘 RGBA8 像素交给 Canvas 2D 的 ImageData 和 putImageData。Web 端用 `scoop.graphics.native` 的不安全扩展 `RasterSurface.readPixelsInto(destination: Ptr<Byte>)` 复用图形库的同一回读实现。调用方保证目标至少可写宽 × 高 × 4 字节。窗口重用线性内存中的像素缓冲区，每次呈现按当前 memory.buffer 创建视图，呈现同步结束，不跨帧保存 Wasm 内存视图。提交失败或画布重配时不发布错误的命中区域。静止时不申请帧，帧内失效保留到下一帧。按键路由沿用 consume 和 preventDefault 的结果，在同步投递结束前通知浏览器取消对应的默认动作，避免重复触发焦点导航或快捷键。关闭时停止调度并释放绘制目标。
 
 ## 1. 范围与依赖
 
