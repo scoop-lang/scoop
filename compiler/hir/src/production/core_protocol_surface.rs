@@ -39,8 +39,8 @@ pub(crate) const OPTION_PROTOCOL_COUNT: usize = 4;
 pub(crate) const ITERATION_PROTOCOL_COUNT: usize = 3;
 pub(crate) const EXCEPTION_PROTOCOL_COUNT: usize = 17;
 pub(crate) const COROUTINE_PROTOCOL_COUNT: usize = 21;
-pub(crate) const FFI_PROTOCOL_COUNT: usize = 16;
-pub(crate) const NATIVE_PROTOCOL_COUNT: usize = 21;
+pub(crate) const FFI_PROTOCOL_COUNT: usize = 31;
+pub(crate) const NATIVE_PROTOCOL_COUNT: usize = 6;
 pub(crate) const SOURCE_LOCATION_PROTOCOL_COUNT: usize = 2;
 
 /// Persistent nominal identity without an arena-id or FQN fallback.

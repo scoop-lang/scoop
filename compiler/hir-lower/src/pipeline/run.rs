@@ -143,6 +143,9 @@ impl Lowerer {
                         .expect("a missing or invalid coroutine core protocol is always diagnosed"),
                     ffi: ffi_core
                         .expect("a missing or invalid FFI core protocol is always diagnosed"),
+                    callbacks: self
+                        .foreign_callback_core
+                        .expect("invalid callback declarations are diagnosed"),
                     native: native_core,
                     fundamental_types: intrinsic_type_core
                         .expect("missing or invalid intrinsic core types are always diagnosed"),

@@ -371,30 +371,6 @@ impl ImportedCoreFfiProtocol {
                 &protocol.gc_leaf_fun_ptr_as_fun_ptr,
             )?,
             fun_ptr_as_gc_leaf: import_callable(foundation, &protocol.fun_ptr_as_gc_leaf)?,
-        })
-    }
-}
-
-impl ImportedCoreNativeProtocol {
-    pub(in crate::foundation::imported_protocols) fn import(
-        foundation: &ImportedHirFoundation,
-        protocol: &crate::CoreNativeProtocolV1,
-    ) -> Result<Self, CoreProtocolImportError> {
-        Ok(Self {
-            pinned_ptr: foundation
-                .generic_nominal(protocol.pinned_ptr)
-                .ok_or_else(|| {
-                    missing(CoreProtocolIdentityKind::GenericType, protocol.pinned_ptr)
-                })?,
-            gc_handle: foundation
-                .generic_nominal(protocol.gc_handle)
-                .ok_or_else(|| {
-                    missing(CoreProtocolIdentityKind::GenericType, protocol.gc_handle)
-                })?,
-            gc_pin_raw: import_callable(foundation, &protocol.gc_pin_raw)?,
-            gc_unpin_raw: import_callable(foundation, &protocol.gc_unpin_raw)?,
-            gc_get_handle_raw: import_callable(foundation, &protocol.gc_get_handle_raw)?,
-            gc_release_handle_raw: import_callable(foundation, &protocol.gc_release_handle_raw)?,
             callback: foundation
                 .generic_nominal(protocol.callback)
                 .ok_or_else(|| missing(CoreProtocolIdentityKind::GenericType, protocol.callback))?,
@@ -432,6 +408,30 @@ impl ImportedCoreNativeProtocol {
             release: import_callable(foundation, &protocol.release)?,
             query_state: import_callable(foundation, &protocol.query_state)?,
             failure: import_callable(foundation, &protocol.failure)?,
+        })
+    }
+}
+
+impl ImportedCoreNativeProtocol {
+    pub(in crate::foundation::imported_protocols) fn import(
+        foundation: &ImportedHirFoundation,
+        protocol: &crate::CoreNativeProtocolV1,
+    ) -> Result<Self, CoreProtocolImportError> {
+        Ok(Self {
+            pinned_ptr: foundation
+                .generic_nominal(protocol.pinned_ptr)
+                .ok_or_else(|| {
+                    missing(CoreProtocolIdentityKind::GenericType, protocol.pinned_ptr)
+                })?,
+            gc_handle: foundation
+                .generic_nominal(protocol.gc_handle)
+                .ok_or_else(|| {
+                    missing(CoreProtocolIdentityKind::GenericType, protocol.gc_handle)
+                })?,
+            gc_pin_raw: import_callable(foundation, &protocol.gc_pin_raw)?,
+            gc_unpin_raw: import_callable(foundation, &protocol.gc_unpin_raw)?,
+            gc_get_handle_raw: import_callable(foundation, &protocol.gc_get_handle_raw)?,
+            gc_release_handle_raw: import_callable(foundation, &protocol.gc_release_handle_raw)?,
         })
     }
 }

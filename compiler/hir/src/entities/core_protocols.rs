@@ -29,7 +29,8 @@ pub struct DefinedCoreProtocols {
     pub coroutines: CoroutineCore,
     /// Pointer and FFI declarations and operations.
     pub ffi: FfiCore,
-    /// Complete native-only protocols. Wasm GC has no pin or callback handles.
+    pub callbacks: ForeignCallbackCore,
+    /// Native-only pin and GC handle operations.
     pub native: Option<NativeCore>,
     /// Source owners of compiler-represented fundamental types.
     pub fundamental_types: IntrinsicTypeCore,
@@ -65,7 +66,6 @@ pub struct NativeCore {
     pub gc_unpin_raw: FunctionId,
     pub gc_get_handle_raw: FunctionId,
     pub gc_release_handle_raw: FunctionId,
-    pub callbacks: ForeignCallbackCore,
 }
 
 #[derive(Debug, Clone, Copy)]

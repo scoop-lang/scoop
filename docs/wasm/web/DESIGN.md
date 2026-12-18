@@ -243,7 +243,7 @@ B3 使用[§3.3](#pointer-abi)已经确定的 C ABI 入口。[同签名误调反
 <a name="callbacks"></a>
 ### 5.3 托管回调的 MIR 与存储边界
 
-B5 接入窗口、编辑器使用的 [ForeignCallback](../../../sysroot/src/scoop.core/platform/native/foreign_callback.scoop)。现有 [MIR 适配器参数](../../../compiler/mir-lower/src/body/callbacks/adapter/storage.rs)包含 `Ptr<Throwable>`，[失败块](../../../compiler/mir-lower/src/body/callbacks/adapter.rs)通过该地址写回异常。Wasm GC 引用不能存入线性内存，必须在生成适配器时拆开调用语义和结果存储。
+B5 接入窗口、编辑器使用的 [ForeignCallback](../../../sysroot/src/scoop.core/src/foreign_callback.scoop)。现有 [MIR 适配器参数](../../../compiler/mir-lower/src/body/callbacks/adapter/storage.rs)包含 `Ptr<Throwable>`，[失败块](../../../compiler/mir-lower/src/body/callbacks/adapter.rs)通过该地址写回异常。Wasm GC 引用不能存入线性内存，必须在生成适配器时拆开调用语义和结果存储。
 
 | 阶段 | 复用与变更 |
 | --- | --- |

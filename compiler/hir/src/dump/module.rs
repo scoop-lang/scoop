@@ -55,9 +55,10 @@ fn dump_with(module: &Module, write_entry: impl FnOnce(&Module, &mut String)) ->
         if defined_core.is_some_and(|core| {
             id == core.ffi.ptr
                 || id == core.ffi.fun_ptr
-                || core.native.is_some_and(|n| {
-                    [n.pinned_ptr, n.gc_handle, n.callbacks.callback].contains(&id)
-                })
+                || id == core.callbacks.callback
+                || core
+                    .native
+                    .is_some_and(|n| [n.pinned_ptr, n.gc_handle].contains(&id))
                 || id == core.source_location.location
         }) {
             continue;
@@ -91,7 +92,7 @@ fn dump_with(module: &Module, write_entry: impl FnOnce(&Module, &mut String)) ->
         }
     }
     for (id, decl) in module.enums.iter() {
-        if defined_core.and_then(|c| c.native).is_some_and(|n| {
+        if defined_core.is_some_and(|n| {
             id == n.callbacks.modes.enumeration() || id == n.callbacks.states.enumeration()
         }) {
             continue;
@@ -427,6 +428,11 @@ fn dump_with(module: &Module, write_entry: impl FnOnce(&Module, &mut String)) ->
                 core.ffi.address_of,
                 core.ffi.size_of,
                 core.ffi.align_of,
+                core.callbacks.register,
+                core.callbacks.retain,
+                core.callbacks.release,
+                core.callbacks.query_state,
+                core.callbacks.failure,
                 core.source_location.current,
             ]
             .contains(&id)
@@ -436,11 +442,6 @@ fn dump_with(module: &Module, write_entry: impl FnOnce(&Module, &mut String)) ->
                         n.gc_unpin_raw,
                         n.gc_get_handle_raw,
                         n.gc_release_handle_raw,
-                        n.callbacks.register,
-                        n.callbacks.retain,
-                        n.callbacks.release,
-                        n.callbacks.query_state,
-                        n.callbacks.failure,
                     ]
                     .contains(&id)
                 })

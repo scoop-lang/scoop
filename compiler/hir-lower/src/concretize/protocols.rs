@@ -35,8 +35,8 @@ impl Concretizer<'_> {
         let missing_constructor = self.request_class_constructor(missing_source, missing_class);
         self.drain_pending_callables();
 
-        let foreign_callbacks = protocols.native.map(|native| {
-            let source_callback_core = native.callbacks;
+        let foreign_callbacks = {
+            let source_callback_core = protocols.callbacks;
             let callback_reusable =
                 self.lower_applied_enum_variant_ref(source_callback_core.modes.reusable(), &[]);
             let callback_one_shot =
@@ -93,7 +93,7 @@ impl Concretizer<'_> {
                 states: callback_states,
                 failure_result: callback_failure_result,
             }
-        });
+        };
         let fundamental_types = concrete::IntrinsicTypeCore {
             unit: self.lower_struct_application(
                 self.source.structs[protocols.fundamental_types.unit].self_application,

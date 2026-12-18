@@ -118,7 +118,7 @@
 
 ### B5.1　先接通托管回调
 
-1. 修订语言 §13.10、§14.3，运行时 §1.1、§4.3、§5.5、§7～9 和实现 §2.2～2.8、§2.16。按目标选入 [ForeignCallback](../../../sysroot/src/scoop.core/platform/native/foreign_callback.scoop) 的共享声明和 prelude，更新 HIR 必需声明检查、重建 core 与依赖。保留 Wasm 对原生 pin、GC handle、主动回收和阻塞接口的限制。
+1. 修订语言 §13.10、§14.3，运行时 §1.1、§4.3、§5.5、§7～9 和实现 §2.2～2.8、§2.16。按目标选入 [ForeignCallback](../../../sysroot/src/scoop.core/src/foreign_callback.scoop) 的共享声明和 prelude，更新 HIR 必需声明检查、重建 core 与依赖。保留 Wasm 对原生 pin、GC handle、主动回收和阻塞接口的限制。
 2. 按[设计 §5.3](DESIGN.md#callbacks)改造 MIR 适配器。共用签名、注册、状态、Context 进入与恢复、调用闭包和异常捕获。分离实参获取与结果存储。原生保留原有五参数桥，Wasm 以托管引用槽保存闭包、快照与 Throwable。验证 Wasm 的失败路径不会生成向线性内存写入托管引用的 `Ptr<Throwable>` 操作。
 3. 复用 LIR 按签名和上下文参数位置分配的入口身份，接入 B3 的 C 调用计划和表。用窗口通知和编辑器偏移映射的真实签名，验证同入口不同闭包、嵌套重入、首个异常、全零失败值、应用自行返回 −1、OneShot、Reusable、retain/release 和回调内请求关闭。成功和失败都检查外层 Context 恢复。以原生回调测试复验共用部分。
 

@@ -276,9 +276,7 @@ pub(super) fn expected_operation_signature(
             ),
         ),
         IntrinsicFunctionKind::ForeignCallbackRegister => {
-            let callback = surface
-                .native_protocol()
-                .expect("native callback signature");
+            let callback = surface.ffi_protocol();
             (
                 Effect::Ordinary,
                 vec![
@@ -290,22 +288,13 @@ pub(super) fn expected_operation_signature(
             )
         }
         IntrinsicFunctionKind::ForeignCallbackRetain => {
-            let callback = signature_application(
-                surface
-                    .native_protocol()
-                    .expect("native callback signature")
-                    .callback,
-                binder.clone(),
-            );
+            let callback = signature_application(surface.ffi_protocol().callback, binder.clone());
             (Effect::Ordinary, vec![callback.clone()], callback)
         }
         IntrinsicFunctionKind::ForeignCallbackRelease => (
             Effect::Ordinary,
             vec![signature_application(
-                surface
-                    .native_protocol()
-                    .expect("native callback signature")
-                    .callback,
+                surface.ffi_protocol().callback,
                 binder.clone(),
             )],
             unit.clone(),
@@ -313,26 +302,15 @@ pub(super) fn expected_operation_signature(
         IntrinsicFunctionKind::ForeignCallbackState => (
             Effect::Ordinary,
             vec![signature_application(
-                surface
-                    .native_protocol()
-                    .expect("native callback signature")
-                    .callback,
+                surface.ffi_protocol().callback,
                 binder.clone(),
             )],
-            SignatureTypeKey::Nominal(
-                surface
-                    .native_protocol()
-                    .expect("native callback signature")
-                    .state,
-            ),
+            SignatureTypeKey::Nominal(surface.ffi_protocol().state),
         ),
         IntrinsicFunctionKind::ForeignCallbackFailure => (
             Effect::Ordinary,
             vec![signature_application(
-                surface
-                    .native_protocol()
-                    .expect("native callback signature")
-                    .callback,
+                surface.ffi_protocol().callback,
                 binder,
             )],
             signature_application(
