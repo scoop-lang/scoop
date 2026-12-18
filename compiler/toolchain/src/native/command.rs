@@ -145,8 +145,18 @@ pub(super) fn run(
     checked_output(
         command
             .scoop_output()
-            .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?,
+            .map_err(|cause| command_error(command, source, cause))?,
         source,
+    )
+}
+
+fn command_error(command: &Command, source: &str, cause: std::io::Error) -> ToolchainError {
+    error(
+        scoop_source::DiagnosticCode::E2202,
+        format!(
+            "{source}: cannot run {}: {cause}",
+            Path::new(command.get_program()).display()
+        ),
     )
 }
 
@@ -310,7 +320,7 @@ pub(super) fn compile(
             }
             let output = command
                 .scoop_output_with_input(input.preprocessed())
-                .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?;
+                .map_err(|cause| command_error(&command, input.path().as_str(), cause))?;
             checked_output(output, input.path().as_str())?;
         }
     }

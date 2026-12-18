@@ -1,5 +1,5 @@
 use super::*;
-use crate::materialize::OutputLocation;
+use scoop_linker::OutputLocation;
 
 #[test]
 fn changed_link_plan_replaces_published_output_and_unchanged_result_keeps_mtime() {
@@ -51,6 +51,7 @@ fn long_final_result_records_publish_reuse_and_replace() {
     std::fs::write(&debug, "debug file").unwrap();
     for result_key in [[1; 32], [2; 32]] {
         let executable = Executable {
+            layout: scoop_linker::OutputLayout::File,
             path: output.clone(),
             runtime_index: Some(parent.join("runtime-index.json")),
             debug_file: Some(scoop_linker::DebugFile {

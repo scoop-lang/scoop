@@ -11,6 +11,8 @@ mod signals;
 
 mod depfile;
 pub use depfile::parse_make_dependencies;
+mod lock;
+pub use lock::open_build_lock;
 mod workers;
 pub use workers::{WorkerSlot, WorkerSlots};
 

@@ -11,7 +11,7 @@ use crate::{LinkError, RuntimeObjectSet, error, program::ProgramInputs, startup:
 mod archive;
 mod darwin;
 mod debug;
-pub use debug::{DebugFile, replace_debug_bundle};
+pub use debug::{DebugFile, replace_bundle};
 mod elf;
 mod pe;
 mod response;
@@ -50,6 +50,7 @@ pub struct ProgramLinkOptions<'a> {
 
 #[derive(Debug)]
 pub struct ProgramLinkOutput {
+    pub layout: crate::OutputLayout,
     pub path: PathBuf,
     pub debug_file: Option<DebugFile>,
     pub import_library: Option<PathBuf>,
@@ -272,7 +273,7 @@ fn link_inputs(
         .map(|file| {
             let path = file.kind.output_path(&output);
             match file.kind {
-                scoop_toolchain::DebugFileKind::Dsym => replace_debug_bundle(&file.path, &path),
+                scoop_toolchain::DebugFileKind::Dsym => replace_bundle(&file.path, &path),
                 scoop_toolchain::DebugFileKind::Elf | scoop_toolchain::DebugFileKind::Pdb => {
                     std::fs::rename(&file.path, &path)
                 }
@@ -291,6 +292,7 @@ fn link_inputs(
         )
     })?;
     Ok(ProgramLinkOutput {
+        layout: crate::OutputLayout::File,
         native_outputs: inputs.native_outputs.clone(),
         path: output,
         debug_file,

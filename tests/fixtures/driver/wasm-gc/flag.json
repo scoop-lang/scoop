@@ -1,7 +1,7 @@
 [
   {
     "code": "E2001",
-    "message": "Wasm GC does not accept native compiler or deployment options",
+    "message": "Wasm GC does not accept native sysroot or deployment options",
     "notes": [],
     "origin": {
       "kind": "none"

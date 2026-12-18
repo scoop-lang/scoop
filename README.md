@@ -112,6 +112,8 @@ scoop run --target wasm32-unknown-wasmgc --release main.scoop
 
 最后一条命令通过 PATH 中的 Node.js 运行程序并打印 `42`。开发验证使用 Node.js 26。编译和链接本身无需 Node.js。目标包内含 `scoop.core`、`scoop.test`、离线声明和适用于浏览器与 Node.js 的 [JavaScript 宿主](runtime/wasm/host.mjs)。托管引用由引擎保存，`Ptr<T>` 表示线性内存中的 32 位偏移。[布局限制、可用 API 和宿主接口](docs/wasm/DESIGN.md)
 
+使用包含 C 源的 Cone 时，按[开发环境说明](scripts/README.md#wasm-gc-开发环境)准备 Emscripten。调用 C 的程序默认生成可整体部署的 `.web` 目录，浏览器用法见[混合应用](scripts/distribution/README.md#wasm-web)。
+
 ## 从源码构建
 
 从当前检出构建并更新本机安装的工具链，可运行 `python3 scripts/install_toolchain.py`。用 `--install-dir <目录>` 指定其他安装根。构建依赖和复用选项见[本地工具链安装说明](scripts/README.md#从源码更新本地工具链)。

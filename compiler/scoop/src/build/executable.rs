@@ -30,6 +30,15 @@ pub(super) struct Request<'a> {
 }
 
 impl Request<'_> {
+    fn wasm_tools(&self) -> BuildResult<scoop_toolchain::CToolchainOptions> {
+        let tools = self
+            .target
+            .request()
+            .map_err(|cause| failure(cause.code(), cause))?;
+        scoop_toolchain::CToolchainOptions::from_request(&tools)
+            .map_err(|cause| failure(cause.code(), cause))
+    }
+
     fn keep_symbols(&self) -> bool {
         self.options.keep_symbols || self.profile == crate::BuildProfile::Debug
     }
@@ -45,6 +54,7 @@ impl Request<'_> {
 }
 
 pub(super) struct Executable {
+    pub layout: scoop_linker::OutputLayout,
     pub path: PathBuf,
     pub runtime_index: Option<PathBuf>,
     pub debug_file: Option<scoop_linker::DebugFile>,
@@ -56,7 +66,7 @@ pub(super) struct Executable {
 
 pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     let key = key::of(&request)?;
-    let namespace = request.cache.join("final-products-v11");
+    let namespace = request.cache.join("final-products-v12");
     let entry = namespace.join(format!("{key}.json"));
     if let Some(mut executable) = record::load(&entry)? {
         refresh_outputs(&mut executable, request.native_outputs);
@@ -116,7 +126,8 @@ fn link(
                 root,
                 &dependencies,
                 target,
-                &directory.path().join("program.wasm"),
+                &request.wasm_tools()?,
+                &directory.path().join("program"),
             )
             .map_err(BuildFailure::link)?;
             (linked, None, Vec::new())
@@ -130,6 +141,7 @@ fn link(
         .collect::<BuildResult<Vec<_>>>()?;
     let result_key = publication_key(key, &inputs, linked.fingerprint)?;
     let executable = Executable {
+        layout: linked.layout,
         native_outputs: linked.native_outputs,
         path: linked.path,
         runtime_index,

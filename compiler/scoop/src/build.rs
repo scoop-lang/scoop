@@ -5,11 +5,11 @@ use scoop_identity::{ConeIdentity, RequestedConeKind};
 use scoop_linker::RuntimeObjectSet;
 use scoop_toolchain::ResolvedTargetProfile;
 
-use crate::materialize::OutputLocation;
 use crate::{
     BuildFailurePhase, GraphTarget, PreparedBuildGraph, RuntimeBuildRequest, SelectedSource,
     build_runtime, read_built_program,
 };
+use scoop_linker::OutputLocation;
 
 mod bundled;
 mod error;
@@ -80,6 +80,7 @@ fn prepare(
     let mut prepared = graph.prepare().map_err(BuildFailure::preparation)?;
     let report_progress = prepared.diagnostics() == crate::DiagnosticsPolicy::Human;
     let sources = source_context(&prepared);
+    let default_output = request.output.is_none();
     let output = output_path(
         &prepared,
         &request.cwd,
@@ -90,7 +91,7 @@ fn prepare(
         request.profile,
         request.emit_slib,
     )?;
-    let output = OutputLocation::new(&output).map_err(output_error)?;
+    let mut output = OutputLocation::new(&output).map_err(output_error)?;
     if let Some(dumps) = request.dumps {
         prepared.observe_dumps(dumps).map_err(output_error)?;
     }
@@ -108,7 +109,7 @@ fn prepare(
                 "profile feedback was not consumed by any optimization; train the current program again")
                 .with_context(graph.warnings(), &sources));
         }
-        let finish = || -> BuildResult<_> {
+        let mut finish = || -> BuildResult<_> {
             let native_outputs = bundled::outputs(graph.swift_products(), &bundled)?;
             if request.emit_slib || matches!(graph, crate::BuildGraphOutcome::Library { .. }) {
                 let native_outputs = scoop_toolchain::native_output::publish_native_outputs(
@@ -180,6 +181,10 @@ fn prepare(
                 bundled: &bundled,
                 function_order: &function_order,
             })?;
+            if default_output && linked.layout == scoop_linker::OutputLayout::WebApplication {
+                output = OutputLocation::new(&output.path().with_extension("web"))
+                    .map_err(output_error)?;
+            }
             if let Some(file) = &linked.debug_file {
                 OutputLocation::new(&file.kind.output_path(output.path()))
                     .map_err(output_error)?
@@ -204,7 +209,7 @@ fn prepare(
             )
             .map_err(output_error)?;
             output
-                .publish(&linked.path, Some(&linked.result_key))
+                .publish_layout(&linked.path, Some(&linked.result_key), linked.layout)
                 .map_err(output_error)?;
             let executable = if deployed.is_empty() {
                 linked.path
@@ -212,7 +217,12 @@ fn prepare(
                 output.path().to_owned()
             };
             Ok((
-                Some((linked.runtime_index, linked.fingerprint, executable)),
+                Some((
+                    linked.runtime_index,
+                    linked.fingerprint,
+                    executable,
+                    linked.layout,
+                )),
                 deployed,
             ))
         };
@@ -233,7 +243,7 @@ fn prepare(
         Ok(match executable {
             None if request.emit_slib => BuildOutcome::Artifact(build),
             None => BuildOutcome::Library(build),
-            Some((Some(runtime_index), link_plan_fingerprint, library)) if native_app => {
+            Some((Some(runtime_index), link_plan_fingerprint, library, _)) if native_app => {
                 BuildOutcome::NativeApp {
                     build,
                     library,
@@ -241,12 +251,15 @@ fn prepare(
                     link_plan_fingerprint,
                 }
             }
-            Some((runtime_index, link_plan_fingerprint, executable)) => BuildOutcome::Executable {
-                build,
-                executable,
-                runtime_index,
-                link_plan_fingerprint,
-            },
+            Some((runtime_index, link_plan_fingerprint, executable, layout)) => {
+                BuildOutcome::Executable {
+                    layout,
+                    build,
+                    executable,
+                    runtime_index,
+                    link_plan_fingerprint,
+                }
+            }
         })
     };
     Ok((prepared, publish))

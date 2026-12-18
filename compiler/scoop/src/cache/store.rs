@@ -9,10 +9,9 @@ use super::{COMPILE_CACHE_NAMESPACE, CompileBuildRecordV1, ConeCompileCacheKeyV1
 use crate::ArtifactCacheRoot;
 
 mod error;
-mod io;
 
 pub use error::*;
-pub(crate) use io::open_build_lock;
+pub(crate) use scoop_process::open_build_lock;
 
 const ARTIFACT_FILE: &str = "artifact.slib";
 const RECORD_FILE: &str = "record.cbor";

@@ -1,0 +1,154 @@
+schema = 1
+name = "wasm-native-objects"
+inputs = ["../../fixtures/driver/native-implementation/app", "../../fixtures/driver/native-implementation/provider"]
+tools = ["scoop", "scoopc", "scoop-link"]
+when = { os = ["linux", "darwin"] }
+tags = ["cache", "driver", "link"]
+
+[vars]
+options = ["--target", "wasm32-unknown-wasmgc", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--message-format", "json", "--cc", "${work}/cc"]
+
+[[steps]]
+name = "prepare"
+files = [
+    {copy = {from = "${fixture}/../../fixtures/driver/native-implementation/app", to = "${work}/app"}},
+    {copy = {from = "${fixture}/../../fixtures/driver/native-implementation/provider", to = "${work}/provider"}},
+    {write = {path = "${work}/cc", data = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"${work}/calls.log\"\nexec emcc \"$@\"\n"}},
+    {chmod = {path = "${work}/cc", mode = "755"}},
+]
+
+[[steps]]
+name = "check-root"
+argv = ["${scoop}", "check", "${work}/provider", {each = "${options}"}]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${work}/calls.log", exists = false},
+]
+
+[[steps]]
+name = "check-consumer"
+argv = ["${scoop}", "check", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${work}/calls.log", contains = "-c"},
+]
+
+[[steps]]
+name = "cold"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${cold.result.observations.child_invocations.length}", equals = 1},
+    {actual = "${cold.result.output_layout}", equals = "web-application"},
+    {file = "${work}/calls.log", contains = "--start-lib"},
+]
+
+[[steps]]
+name = "remember"
+files = [{copy = {from = "${work}/calls.log", to = "${work}/cold.log"}}]
+
+[[steps]]
+name = "hot"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${hot.result.observations.child_invocations.length}", equals = 0},
+    {file = "${work}/calls.log", same_as = "${work}/cold.log"},
+]
+
+[[steps]]
+name = "relink"
+argv = ["${scoop}", "link", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--cache-dir", "${work}/cache", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "-o", "${work}/linked.web", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {file = "${work}/linked.web/app.wasm", same_as = "${cold.result.output}/app.wasm"},
+    {file = "${work}/linked.web/native.wasm", same_as = "${cold.result.output}/native.wasm"},
+]
+
+[[steps]]
+name = "standalone"
+argv = ["${scoop-link}", "--target", "wasm32-unknown-wasmgc", "--sysroot", "${sysroot}", "--root-slib", "${cold.result.root.path}", {each = "${cold.result.dependencies}", field = "path", prefix = "--dep-slib"}, "-o", "${work}/standalone.web"]
+exit = 0
+stdout = "link-plan ${cold.result.link_plan_fingerprint}\n"
+stderr = ""
+checks = [
+    {file = "${work}/standalone.web/app.wasm", same_as = "${cold.result.output}/app.wasm"},
+    {file = "${work}/standalone.web/native.wasm", same_as = "${cold.result.output}/native.wasm"},
+]
+
+[[steps]]
+name = "change_header"
+files = [{replace = {path = "${work}/provider/private.h", old = "OFFSET 1", new = "OFFSET 2"}}]
+
+[[steps]]
+name = "header"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "42\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${header.result.observations.child_invocations.length}", equals = 1},
+    {actual = "${header.result.root.artifact_fingerprint}", equals = "${cold.result.root.artifact_fingerprint}"},
+    {actual = "${header.result.link_plan_fingerprint}", not_equals = "${cold.result.link_plan_fingerprint}"},
+]
+
+[[steps]]
+name = "change_c"
+files = [{replace = {path = "${work}/provider/used.c", old = "+ OFFSET", new = "+ 1 + OFFSET"}}]
+
+[[steps]]
+name = "body"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "43\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${body.result.observations.child_invocations.length}", equals = 1},
+    {actual = "${body.result.root.artifact_fingerprint}", equals = "${cold.result.root.artifact_fingerprint}"},
+    {actual = "${body.result.link_plan_fingerprint}", not_equals = "${cold.result.link_plan_fingerprint}"},
+]
+
+[[steps]]
+name = "pure"
+files = [
+    {replace = {path = "${work}/app/src/main.scoop", old = "result(40)", new = "increment(40)"}},
+    {copy = {from = "${work}/calls.log", to = "${work}/before-pure.log"}},
+]
+
+[[steps]]
+name = "pure_run"
+argv = ["${scoop}", "run", "${work}/app", {each = "${options}"}]
+exit = 0
+stdout = "41\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    {actual = "${pure_run.result.observations.child_invocations.length}", equals = 1},
+    {actual = "${pure_run.result.output_layout}", equals = "file"},
+    {file = "${work}/calls.log", same_as = "${work}/before-pure.log"},
+]

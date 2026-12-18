@@ -128,6 +128,16 @@ jobs:
           python scripts/prepare_sysroot.py --target wasm32-unknown-wasmgc --part system --scoop target/debug/scoop
           target/debug/scoop test --target wasm32-unknown-wasmgc --release sysroot/src/scoop.core/consumer-tests
           python tests/run_fixtures.py --target "$HOST_TRIPLE" --filter "wasm-gc*"
+      - name: Exercise Wasm GC with Emscripten
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        run: |
+          git clone --quiet --no-checkout https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout --quiet 7f4280111b8477703938110161e480c85229f710
+          "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
+          "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          python tests/run_fixtures.py --suite tests/wasm
+          python tests/run_fixtures.py --filter native-implementation
       - name: Test core
         run: |
           target/debug/scoop test --release sysroot/src/scoop.core/consumer-tests

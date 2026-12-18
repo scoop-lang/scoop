@@ -1,7 +1,17 @@
-//! Link a Wasm program without loading a C toolchain, native images or a runtime.
+//! One entry for GC-only modules and programs with reachable C functions.
 use super::{LinkError, ProgramLinkOutput, ResolvedLinkPlanFingerprint, error};
+use crate::{OutputLayout, OutputLocation};
 use scoop_source::DiagnosticCode;
-use std::{io::Write, path::Path};
+use std::{fs, path::Path};
+
+mod emscripten;
+mod exports;
+
+pub const WEB_LOADER: &str = concat!(
+    include_str!("../../../runtime/wasm/host.mjs"),
+    "\n",
+    include_str!("../../../runtime/wasm/app.mjs")
+);
 
 pub fn check_wasm_link_options(
     compiler: &scoop_toolchain::CToolchainOptions,
@@ -30,38 +40,76 @@ pub fn link_wasm(
     root: &scoop_slib::ArtifactFile,
     dependencies: &[&scoop_slib::ArtifactFile],
     target: scoop_lir::wasm::GcTarget,
+    tools: &scoop_toolchain::CToolchainOptions,
     output: &Path,
 ) -> Result<ProgramLinkOutput, LinkError> {
     let program = scoop_slib::read_wasm_program(root, dependencies, target)
         .map_err(|e| error(e.code(), e))?;
+    let (_, libraries) = crate::program::native::declarations::merge(
+        program
+            .requirements
+            .iter()
+            .map(|(name, surface)| (name, surface)),
+    )?;
     let assembly = scoop_codegen_wasm::assemble(&program.members, program.entry)
         .map_err(|e| error(DiagnosticCode::E2409, e))?;
-    let bytes = assembly.module;
-    let fingerprint =
-        ResolvedLinkPlanFingerprint::from_array(*scoop_wire::sha256(&bytes).as_array());
     let mut plan_dump = format!("{} dependency order\n", target.canonical);
     for module in &program.members {
         plan_dump.push_str(&format!("{}\n", module.cone));
     }
-    let publish = || -> std::io::Result<()> {
-        let parent = output
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        std::fs::create_dir_all(parent)?;
-        let mut temp = tempfile::NamedTempFile::new_in(parent)?;
-        temp.write_all(&bytes)?;
-        scoop_process::check_interrupted()?;
-        temp.persist(output)?;
-        Ok(())
-    };
-    publish().map_err(|e| {
+    let io = |e: std::io::Error| {
         error(
             DiagnosticCode::E2201,
-            format!("cannot publish {}: {e}", output.display()),
+            format!("cannot produce {}: {e}", output.display()),
         )
-    })?;
+    };
+    let destination = OutputLocation::new(output).map_err(io)?;
+    let staging = tempfile::Builder::new()
+        .prefix(".scoop-wasm-")
+        .tempdir_in(destination.parent())
+        .map_err(io)?;
+    let application = staging.path().join("program");
+    let mut hash = scoop_wire::CanonicalHashStream::new();
+    let digest = |bytes: &[u8]| scoop_wire::sha256(bytes);
+    hash.update_raw(digest(&assembly.module).as_array());
+    let layout = if assembly.c_imports.is_empty() {
+        fs::write(&application, &assembly.module).map_err(io)?;
+        OutputLayout::File
+    } else {
+        fs::create_dir(&application).map_err(io)?;
+        fs::write(application.join("app.wasm"), &assembly.module).map_err(io)?;
+        let cxx = program
+            .requirements
+            .iter()
+            .any(|(_, surface)| surface.cxx());
+        let driver = tools.emscripten_driver(cxx);
+        let mut link = emscripten::Link {
+            directory: &application,
+            driver,
+            libraries: &libraries,
+            objects: &program.objects,
+            imports: &assembly.c_imports,
+            plan: &mut plan_dump,
+        };
+        link.run()?;
+        let binary = fs::read(application.join("native.wasm")).map_err(io)?;
+        exports::check(&binary, &assembly.c_imports)?;
+        fs::write(application.join("app.mjs"), WEB_LOADER).map_err(io)?;
+        hash.update_raw(digest(&binary).as_array());
+        hash.update_raw(digest(&fs::read(application.join("native.mjs")).map_err(io)?).as_array());
+        hash.update_raw(digest(WEB_LOADER.as_bytes()).as_array());
+        OutputLayout::WebApplication
+    };
+    let fingerprint = ResolvedLinkPlanFingerprint::from_array(*hash.finalize().as_array());
+    plan_dump.push_str(&format!(
+        "output {layout:?} {}\n",
+        layout.entry(output).display()
+    ));
+    destination
+        .publish_layout(&application, Some(fingerprint.as_array()), layout)
+        .map_err(io)?;
     Ok(ProgramLinkOutput {
+        layout,
         path: output.to_owned(),
         fingerprint,
         plan_dump,
@@ -71,3 +119,6 @@ pub fn link_wasm(
         input_paths: vec![],
     })
 }
+
+type Imports =
+    std::collections::BTreeMap<String, scoop_lir::wasm::CallAbi<scoop_lir::wasm::TypeRef>>;

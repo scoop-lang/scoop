@@ -200,6 +200,8 @@ impl PreparedBuildGraph {
         io.report_progress = self.context.diagnostics == crate::DiagnosticsPolicy::Human;
         if let Some(target) = production {
             io = io.with_toolchain(target.c_bridge_toolchain());
+        } else if native_build.is_some() {
+            io = io.with_emscripten();
         }
         let output = match output_kind {
             NodeOutput::Check => scoop_protocol::ScoopcOutputRequestV1::Check,

@@ -1,6 +1,6 @@
 // The CLI embeds this module after host.mjs. The parent owns timeouts and
 // the event stream. No output from test code is interpreted as an event.
-import { appendFileSync, readFileSync, writeSync } from "node:fs";
+import { appendFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { constants } from "node:os";
@@ -9,7 +9,7 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 const directory = process.env.SCOOP_TEST_RUN_DIR;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-function execute(module, display, key, position) {
+async function execute(module, display, key, position) {
     let started, end, complete = false;
     function testEvent(bytes) {
         const event = JSON.parse(decoder.decode(bytes));
@@ -37,7 +37,7 @@ function execute(module, display, key, position) {
         }
     }
     try {
-        const status = runScoop(module, {
+        const status = await runLoadedScoop(module, {
             argv: [display, "--scoop-test-cases", key], write, testEvent,
         });
         if (!complete || status !== Number(end.failures.length > 0))
@@ -82,7 +82,7 @@ function dispatch(job, processCase, timeout) {
 }
 
 async function suite(file, display, keys) {
-    const module = new WebAssembly.Module(readFileSync(file));
+    const module = loadScoop(file);
     const timeout = Number(process.env.SCOOP_TEST_TIMEOUT_MS ?? 0);
     if (!Number.isInteger(timeout) || timeout < 0 || timeout > 2147483647)
         throw new Error("invalid SCOOP_TEST_TIMEOUT_MS");
@@ -100,10 +100,10 @@ async function suite(file, display, keys) {
 
 if (!isMainThread) {
     const { module, display, key, position } = workerData;
-    parentPort.postMessage(execute(module, display, key, position));
+    parentPort.postMessage(await execute(module, display, key, position));
 } else if (process.argv[1] === "--isolated") {
     const [file, display, key, position] = process.argv.slice(2);
-    process.send(execute(new WebAssembly.Module(readFileSync(file)), display, key, position));
+    process.send(await execute(loadScoop(file), display, key, position));
     process.disconnect();
 } else {
     const [file, display, ...keys] = process.argv.slice(1);

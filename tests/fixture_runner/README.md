@@ -11,7 +11,7 @@ runner 本身使用 Python 3.11+ 标准库；Python peer 和辅助进程统一�
 `${sysroot}` 依次采用 `--sysroot`、`SCOOP_SYSROOT`、仓库 `sysroot`，直接读取已准备的资源，
 不复制完整 sysroot，也不自动调用准备、LLVM 构建或打包脚本。
 
-运行 `--all` 或 `--filter 'wasm-gc*'` 前还需在同一 sysroot 中准备 Wasm GC 预编译库，并让 `node` 在 PATH 中可用。CI 使用 Node 26。测试中的 `scoop run` 和 `scoop test` 自行调用 Node，runner 的 `--target` 仍选宿主的原生目标。
+运行 `--all` 或 `--filter 'wasm-gc*'` 前还需在同一 sysroot 中准备 Wasm GC 预编译库，并让 `node` 在 PATH 中可用。CI 使用 Node 26。另有使用 Emscripten 7.0.5 的 `python3 tests/run_fixtures.py --suite tests/wasm` 专测，按[开发环境说明](../../scripts/README.md#wasm-gc-开发环境)准备。测试中的 `scoop run` 和 `scoop test` 自行调用 Node，runner 的 `--target` 仍选宿主的原生目标。
 
 ```sh
 python3 scripts/prepare_sysroot.py --target wasm32-unknown-wasmgc --part system --scoop target/debug/scoop

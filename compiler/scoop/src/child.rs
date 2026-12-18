@@ -38,6 +38,23 @@ impl ChildIoPlan {
         }
     }
 
+    pub(crate) fn with_emscripten(mut self) -> Self {
+        // The paired compiler normally clears the host environment. Emscripten
+        // launchers use the activated SDK and PATH to select Python and Node.
+        self.compiler_environment = [
+            "PATH",
+            "EMSDK",
+            "EMSDK_NODE",
+            "EMSDK_PYTHON",
+            "EM_CONFIG",
+            "EM_CACHE",
+        ]
+        .into_iter()
+        .filter_map(|key| std::env::var_os(key).map(|value| (key, value)))
+        .collect();
+        self
+    }
+
     pub(crate) fn with_toolchain(
         mut self,
         invocation: &scoop_toolchain::ValidatedCBridgeToolchainInvocation,

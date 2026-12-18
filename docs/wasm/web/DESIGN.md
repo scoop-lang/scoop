@@ -1,6 +1,6 @@
 # 在 wasm32 GC 上构建 C/C++ Cone 与浏览器 UI
 
-2026-12-18 · 设计提案 · [分阶段实施计划](IMPLEMENTATION-PLAN.md) · [实验与局限](INVESTIGATION.md) · [首版目标设计](../DESIGN.md)
+2026-12-18 · [实施状态](VALIDATION.md) · [分阶段实施计划](IMPLEMENTATION-PLAN.md) · [实验与局限](INVESTIGATION.md) · [首版目标设计](../DESIGN.md)
 
 **目标是从同一份 Cone 工程生成可以直接运行的应用。** 先让 `scoop.math` 的原始 C 函数和数学库进入正式编译链，再让 `scoop.regex` 消费按目标发布的 PCRE2，最后让浏览器中的用户操作真正的 `scoop.ui` 组件。各阶段交付可独立使用的库和工具。
 
@@ -53,7 +53,7 @@ Cone.toml / Cone.lock ── 目标选源、依赖图、已有构建记录
 | [LIR 调用规划](../../../compiler/lir-lower/src/abi/logical.rs)、[Wasm 请求](../../../compiler/lir-lower/src/wasm/calls.rs) | 已绑定调用目标、求值次序、存储投影、正常和异常清理 | 内部 Wasm 多值、C 间接返回、原生寄存器和栈分类 |
 | [SLIB 写入](../../../compiler/slib/src/strong_artifact/layout/wasm.rs)、[程序读取](../../../compiler/slib/src/program_link/read.rs) | 成员身份、目录、目标、依赖顺序、对象字节和代码指纹 | Wasm 接口与符号重定位。跳过原生 image、stackmap、LLVM 对象与 runtime index |
 | [库收集](../../../compiler/scoop/src/build/bundled.rs)、[程序输入](../../../compiler/linker/src/program.rs)、[Wasm 链接](../../../compiler/linker/src/wasm.rs) | 同名冲突、显式绑定、库目录、链接输入记录和结果发布 | 原生启动及机器链接保留。Wasm 负责 GC 模块组装、C 侧导出和装载 |
-| [执行产物](../../../compiler/scoop/src/build/executable.rs)、[发布](../../../compiler/scoop/src/materialize.rs) | 更新检查、命中、临时目录、输出锁和成功后替换 | 单文件与应用目录的成员列表、相对入口和运行方式 |
+| [执行产物](../../../compiler/scoop/src/build/executable.rs)、[发布](../../../compiler/linker/src/materialize.rs) | 更新检查、命中、临时目录、输出锁和成功后替换 | 单文件与应用目录的成员列表、相对入口和运行方式 |
 
 共享代码以调用方真正需要的数据为参数。比如选源只传目标 ID，C 存储用目标数据布局，只有发出编译命令才需要已解析的编译器。沿用 `CompilationTarget` 区分分支。避免把 `LirTargetProfile` 扩成包含大量空字段的 Wasm profile。阶段仍只通过 IR 和产物交换数据。工具解析和子进程由 driver、linker 配合 toolchain 完成，Wasm codegen 不依赖 LLVM codegen，也不调用 emcc。
 
@@ -104,14 +104,14 @@ Cone.toml / Cone.lock ── 目标选源、依赖图、已有构建记录
 <a name="cache"></a>
 ### 2.4 缓存与失败语义
 
-当前[消费者编译键](../../../compiler/scoop/src/snapshot/prepared/model/cache_key.rs)对每个 direct 和 support 依赖都要求 `CodeFingerprint`，[现有测试](../../../compiler/scoop/src/cache/key/tests.rs)也要求仅代码变化导致未命中。把 C 对象加入代码指纹后，沿用此规则会让修改 `hypot.c` 触发下游 Scoop 重编。B1 要在原生和 Wasm 上一起修订这条规则。
+[消费者编译键](../../../compiler/scoop/src/snapshot/prepared/model/cache_key.rs)对 direct 和 support 依赖使用语义指纹。原生发布定义还会读取依赖符号所有者和 ODR 对象是否可用，因此单独投影为 `publication` 指纹。Wasm 编译不消费这项原生信息。两端都把完整 `CodeFingerprint` 留在最终链接键中。见[更新判断测试](../../../compiler/scoop/src/cache/key/tests.rs)。
 
 | 现有层次 | 参与更新判断的输入 | 实现边界 |
 | --- | --- | --- |
 | [Cone 编译](../../../compiler/scoop/src/cache/key.rs) | 本 Cone 的源码、用途、目标、构建配置、选中的 C 输入配置和依赖编译接口 | 依赖部分沿用 [DependencyRecord](../../../compiler/slib/src/manifest/records.rs) 对应的身份、HIR/MIR/LIR 指纹。先核对跨 Cone 模板与优化实际读取的正文，保留相应输入。普通消费者不因依赖的纯链接代码变化而重编 |
 | [C/C++ 对象](../../../compiler/toolchain/src/native/objects.rs) | 当前工作单元的翻译单元、头文件依赖、目标 ABI、语言、选项和显式工具选择 | 保持现有缓存粒度。配置变化同时反映到生产者编译键，实际源和头文件变化由已有输入记录传回生产者 |
 | [最终链接](../../../compiler/scoop/src/build/executable/key.rs) | 闭包各 Cone 的代码指纹、链接配置、库绑定与搜索目录、实际归档和装载模板 | Wasm 代码指纹覆盖所有实际组装输入，含 [WasmInterface](../../../compiler/lir/src/wasm/members.rs) 中的入口、初始化和布局等链接贡献、Wasm 正文、规范化 C 需求及内嵌对象。链接结果包含配套 JS 与装载配置 |
-| [资源部署](../../../compiler/toolchain/src/native_output/resources.rs)与[发布](../../../compiler/scoop/src/materialize.rs) | 上一步的结果身份、外部资源、相对部署路径和所需输出 | 字体、图标等独立文件只影响部署。编译期常量仍按编译输入处理。参与生成模块或装载代码的文件仍是链接输入 |
+| [资源部署](../../../compiler/toolchain/src/native_output/resources.rs)与[发布](../../../compiler/linker/src/materialize.rs) | 上一步的结果身份、外部资源、相对部署路径和所需输出 | 字体、图标等独立文件只影响部署。编译期常量仍按编译输入处理。参与生成模块或装载代码的文件仍是链接输入 |
 
 显式 `--cc`、`--cxx` 只参与使用它们的构建步骤，使用请求中已有的信息计算配置键。首次执行时记录实际工具、头文件、库描述文件、归档和会影响库选择的候选路径。命中只判断输入更新与所需结果是否存在，先于源码读取、预处理、SDK 探测、对象提取和链接准备。无需读回命中产物或归档检查内容。
 

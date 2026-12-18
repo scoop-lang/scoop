@@ -5,8 +5,8 @@ use scoop_linker::{ResolvedLinkPlanFingerprint, RuntimeObjectSet, link_program};
 use scoop_slib::{ArtifactFile, ArtifactManifestSummaryV1};
 use scoop_toolchain::ResolvedTargetProfile;
 
-use crate::materialize::OutputLocation;
 use crate::{BuildFailure, BuildFailurePhase, BuildResult};
+use scoop_linker::OutputLocation;
 
 mod resolve;
 
@@ -35,6 +35,7 @@ pub struct LocatedLinkArtifact {
 
 #[derive(Debug)]
 pub struct LinkOutcome {
+    pub layout: scoop_linker::OutputLayout,
     pub output: PathBuf,
     pub root: LocatedLinkArtifact,
     pub dependencies: Vec<LocatedLinkArtifact>,
@@ -62,9 +63,16 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
             &request.library_paths,
         )
         .map_err(BuildFailure::link)?;
-        let linked = scoop_linker::link_wasm(&root.file, &inputs, target, &request.output)
-            .map_err(BuildFailure::link)?;
+        let linked = scoop_linker::link_wasm(
+            &root.file,
+            &inputs,
+            target,
+            &request.c_toolchain,
+            &request.output,
+        )
+        .map_err(BuildFailure::link)?;
         return Ok(LinkOutcome {
+            layout: linked.layout,
             output: linked.path,
             root,
             dependencies,
@@ -152,6 +160,7 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
         .publish(&linked.path, None)
         .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
     Ok(LinkOutcome {
+        layout: linked.layout,
         native_outputs,
         output: output.path().to_owned(),
         root,

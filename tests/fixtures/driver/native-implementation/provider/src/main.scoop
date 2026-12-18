@@ -1,0 +1,11 @@
+package demo.data
+
+@GCLeaf
+@Extern(name = "answer")
+private fun answer(value: Int): Int
+
+public fun result(value: Int): Int {
+    @Unsafe { return answer(value) }
+}
+
+public fun increment(value: Int): Int = value + 1

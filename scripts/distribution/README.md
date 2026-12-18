@@ -51,6 +51,24 @@ const code = runScoop(app, {
 
 这里的控制台示例按片段显示文本。要精确保留标准流，请同步消费或复制每次回调收到的字节。`argv[0]` 是模块显示名，`code` 为本次运行的有符号 32 位返回值。每次 `runScoop` 都创建新实例。普通应用通过 [Scoop 宿主接口](../../docs/wasm/DESIGN.md#62-模块和宿主之间的最小接口)取得参数和输出。
 
+<a name="wasm-web"></a>
+### 混合应用
+
+在 PATH 中提供配套的 Emscripten，或用 `--cc` 指定 emcc。选中的源码含 C 时，冷构建会调用 C 编译器。只有程序实际调用 C 时才需要再用 SDK 链接。此时默认输出 `<name>.web/`。显式 `-o` 指定整个目录，JSON 的 `entry` 指向装载入口。请把四个文件一起部署，使用 HTTP 为 `.mjs` 提供 JavaScript MIME，为 `.wasm` 提供 `application/wasm`。运行已有应用无需 SDK。
+
+```js
+import run from "./demo.web/app.mjs"
+
+const decoder = new TextDecoder()
+const code = await run({
+    argv: ["demo", "3"],
+    write(fd, bytes) {
+        const message = decoder.decode(bytes, { stream: true })
+        if (message) (fd === 1 ? console.log : console.error)(message)
+    },
+})
+```
+
 ## 工具与项目
 
 使用 `scoop-install` 切换版本时，默认和显式 `--cache-dir` 都按明确工具链发行身份选择独立目录；无需清理其他版本的缓存。目录内继续跟踪实际源码、有效清单配置和依赖产物，不监控工具文件或 SDK 状态。

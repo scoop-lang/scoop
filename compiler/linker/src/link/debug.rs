@@ -92,16 +92,13 @@ fn run(command: &mut Command) -> Result<(), LinkError> {
     Ok(())
 }
 
-/// Replace a completed dSYM, retaining the previous bundle if rename fails.
-pub fn replace_debug_bundle(candidate: &Path, output: &Path) -> std::io::Result<()> {
+/// Replace a completed bundle, retaining the previous bundle if rename fails.
+pub fn replace_bundle(candidate: &Path, output: &Path) -> std::io::Result<()> {
     let parent = output.parent().ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "debug bundle has no parent",
-        )
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "bundle has no parent")
     })?;
     let previous = tempfile::Builder::new()
-        .prefix(".scoop-dsym-")
+        .prefix(".scoop-previous-")
         .tempdir_in(parent)?;
     let backup = previous.path().join("previous");
     let had_previous = match std::fs::rename(output, &backup) {

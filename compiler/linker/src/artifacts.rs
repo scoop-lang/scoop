@@ -41,6 +41,7 @@ impl ArtifactLinkRequest {
                 &root,
                 &deps.iter().collect::<Vec<_>>(),
                 target,
+                &self.c_toolchain,
                 &self.output,
             );
         }

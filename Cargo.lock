@@ -1283,8 +1283,10 @@ dependencies = [
  "scoop-target-data",
  "scoop-toolchain",
  "scoop-wire",
+ "serde",
  "serde_json",
  "tempfile",
+ "wasmparser",
 ]
 
 [[package]]

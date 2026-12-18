@@ -86,7 +86,7 @@ checks = [
 
 [[steps]]
 name = "native-options"
-argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, "--cc", "clang"]
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, "--native-sysroot", "${work}"]
 exit = 1
 stdout = ""
 stderr = ""
