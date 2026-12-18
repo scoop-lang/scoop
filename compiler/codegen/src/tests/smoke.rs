@@ -196,6 +196,7 @@ fn switch_weights_follow_the_final_case_order_even_for_a_shared_successor() {
         panic!("expected conditional entry")
     };
     block.terminator = Terminator::Switch {
+        domain: scoop_lir::SwitchDomain::Integer(scoop_lir::IntegerKind::UNSIGNED_64),
         value: Value::IntegerConst(LirIntegerConstant::Unsigned64(2)),
         weights: Some(Box::new(scoop_profile::SwitchEdges {
             otherwise: 3,

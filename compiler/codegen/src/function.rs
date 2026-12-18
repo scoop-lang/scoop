@@ -510,20 +510,20 @@ pub(super) fn emit_function<'ctx>(
                 }
             }
             Terminator::Switch {
+                domain,
                 weights,
                 value,
                 cases,
                 otherwise,
             } => {
                 let ty = function.value_ty(module_ctx.globals_arena, *value);
-                if !matches!(
-                    ty,
-                    LirType::I8
-                        | LirType::I16
-                        | LirType::I32
-                        | LirType::I64
-                        | LirType::MachineScalar(MachineScalarKind::EnumTag)
-                ) {
+                let expected = match domain {
+                    scoop_lir::SwitchDomain::Integer(kind) => kind.scalar_type(),
+                    scoop_lir::SwitchDomain::EnumTag => {
+                        LirType::MachineScalar(MachineScalarKind::EnumTag)
+                    }
+                };
+                if ty != expected {
                     return Err(CodegenError::internal(format!(
                         "switch @{} requires integer bits or an enum tag, got {}",
                         block.name,

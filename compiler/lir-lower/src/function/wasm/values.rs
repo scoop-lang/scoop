@@ -10,25 +10,9 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
     }
 
     pub(super) fn project(&mut self, ty: T, value: Value, start: u32) -> Value {
-        let value = self.snapshot(value);
         let out = self.new_temp(ty);
         self.emit(Operation::Project { out, value, start });
         Value::Temp(out)
-    }
-
-    fn snapshot(&mut self, value: Value) -> Value {
-        if let Value::Local(id) = value
-            && let lir::LocalStorage::Wasm {
-                ty,
-                place: Place::Linear { .. } | Place::AddressToken { .. },
-            } = self.locals[id].storage()
-        {
-            let out = self.new_temp(ty.clone());
-            self.push(lir::Instruction::CopyValue { out, value });
-            Value::Temp(out)
-        } else {
-            value
-        }
     }
 
     pub(super) fn project_field(
@@ -44,7 +28,6 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
                 .get(field)
                 .ok_or(Invalid("record field index"))?
                 .clone();
-            let value = self.snapshot(value);
             let out = self.new_temp(ty);
             self.emit(Operation::ExtractBytes { out, value, fields });
             return Ok(Value::Temp(out));

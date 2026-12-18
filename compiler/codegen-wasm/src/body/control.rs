@@ -104,20 +104,21 @@ impl Writer<'_> {
                 labels.branch(self, unwind, false, 0);
             }
             T::Switch {
+                domain,
                 value,
                 ref cases,
                 otherwise,
                 ..
             } => {
-                let wide = match value {
-                    Value::MachineScalar(_) => true,
-                    Value::IntegerConst(v) => v.kind().width() == lir::IntegerWidth::W64,
-                    _ => self
-                        .slots(value)
-                        .is_some_and(|r| self.types[r.start as usize] == MemberType::I64),
-                };
+                let wide = domain.width() == lir::IntegerWidth::W64;
+                let mask = domain.raw_bits(u64::MAX);
                 for &(bits, dest) in cases {
                     self.value(value)?;
+                    // Compare the original bits even for sign-extended parameters.
+                    if mask < u64::from(u32::MAX) {
+                        self.op(Op::I32Const(mask as i32));
+                        self.op(Op::I32And);
+                    }
                     if wide {
                         self.op(Op::I64Const(bits as i64));
                         self.op(Op::I64Eq);

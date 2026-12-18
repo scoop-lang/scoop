@@ -716,6 +716,27 @@ pub enum IntegerShiftOperation {
     LogicalRight,
 }
 
+/// Cases are raw bit patterns in the discriminant's domain, independent
+/// of the host or the wider carrier used by a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwitchDomain {
+    Integer(IntegerKind),
+    EnumTag,
+}
+
+impl SwitchDomain {
+    pub const fn width(self) -> IntegerWidth {
+        match self {
+            Self::Integer(kind) => kind.width(),
+            Self::EnumTag => IntegerWidth::W64,
+        }
+    }
+
+    pub const fn raw_bits(self, value: u64) -> u64 {
+        value & (u64::MAX >> (64 - self.width().bits()))
+    }
+}
+
 #[derive(Debug)]
 pub enum Terminator {
     /// The block's instructions run inside a Wasm try_table. On the
@@ -741,6 +762,7 @@ pub enum Terminator {
         else_block: BlockId,
     },
     Switch {
+        domain: SwitchDomain,
         value: Value,
         weights: Option<Box<scoop_profile::SwitchEdges<u32>>>,
         cases: Vec<(u64, BlockId)>,

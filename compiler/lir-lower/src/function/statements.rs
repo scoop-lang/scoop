@@ -319,8 +319,20 @@ where
                 otherwise,
                 ..
             } => {
+                let domain = match value.ty {
+                    mir::Type::Integer(kind) => lir::SwitchDomain::Integer(integer_kind(kind)),
+                    mir::Type::MachineScalar(mir::MachineScalarKind::EnumTag) => {
+                        lir::SwitchDomain::EnumTag
+                    }
+                    _ => {
+                        return Err(StorageLoweringError::InvalidRepresentation(
+                            "invalid switch discriminant",
+                        ));
+                    }
+                };
                 let value = self.lower_expr(value)?;
                 self.seal(lir::Terminator::Switch {
+                    domain,
                     value,
                     weights: weights.clone(),
                     cases: cases

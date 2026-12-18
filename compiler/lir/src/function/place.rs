@@ -50,6 +50,18 @@ pub enum LocalStorage {
 }
 
 impl LocalStorage {
+    /// Linear locals have no component slots. Read them at the expression's
+    /// evaluation point, before a later operand can write through an alias.
+    pub const fn needs_value_snapshot(&self) -> bool {
+        matches!(
+            self,
+            Self::Wasm {
+                place: crate::wasm::Place::Linear { .. } | crate::wasm::Place::AddressToken { .. },
+                ..
+            }
+        )
+    }
+
     pub const fn ty(&self) -> &LirType {
         match self {
             Self::Wasm { ty, .. } => ty,

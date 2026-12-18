@@ -276,8 +276,16 @@ impl<T> FunctionLowerer<'_, T> {
 
     /// The value of a MIR local: a stack slot load, or the SSA
     /// parameter itself.
-    fn local_value(&self, local: mir::LocalId) -> lir::Value {
+    fn local_value(&mut self, local: mir::LocalId) -> lir::Value {
         match self.local_map[&local] {
+            LocalSlot::Slot(id) if self.locals[id].storage().needs_value_snapshot() => {
+                let out = self.new_temp(self.locals[id].ty().clone());
+                self.push(lir::Instruction::CopyValue {
+                    out,
+                    value: lir::Value::Local(id),
+                });
+                lir::Value::Temp(out)
+            }
             LocalSlot::Slot(id) => lir::Value::Local(id),
             LocalSlot::Register(id) => lir::Value::Temp(id),
             LocalSlot::Param(index) => lir::Value::Param(index),

@@ -1,0 +1,45 @@
+private struct Pair(val a: Int, val b: Int)
+private class Cell { var p = Pair(0, 0) }
+
+private fun signedByte(i: Byte): Int = when (i) {
+    case -1 -> 42
+    case 0 -> 43
+    case 1 -> 44
+    case 2 -> 45
+    else -> 99
+}
+
+private fun signedShort(i: Short): Int = when (i) {
+    case -1 -> 42
+    case 0 -> 43
+    case 1 -> 44
+    case 2 -> 45
+    else -> 99
+}
+
+private fun unsignedByte(i: UByte): Int = when (i) {
+    case 255u -> 42
+    case 0u -> 43
+    case 1u -> 44
+    case 2u -> 45
+    else -> 99
+}
+
+fun main(args: Array<String>) {
+    val n = -args.size
+    println(signedByte(n.toByte()))
+    println(signedShort(n.toShort()))
+    println(unsignedByte(n.toUByte()))
+    val x = Pair(40, 2)
+    @Unsafe { addressOf(x).store(Pair(41, 1)) }
+    val items: Array<Pair> = [x]
+    val cell = Cell()
+    cell.p = x
+    val boxed: Any = x
+    val capture = { -> x.a - x.b }
+    println(items[0L].a - items[0L].b)
+    println(cell.p.a - cell.p.b)
+    val unboxed = boxed as Pair
+    println(unboxed.a - unboxed.b)
+    println(capture())
+}

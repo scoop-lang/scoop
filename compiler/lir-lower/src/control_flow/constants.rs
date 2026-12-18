@@ -75,6 +75,7 @@ pub(super) fn fold_constant_branches<E>(function: &mut lir::Function<E>) {
                 } => boolean_value(*cond, &constants.values)
                     .map(|yes| if yes { *then_block } else { *else_block }),
                 lir::Terminator::Switch {
+                    domain,
                     value,
                     cases,
                     otherwise,
@@ -90,7 +91,7 @@ pub(super) fn fold_constant_branches<E>(function: &mut lir::Function<E>) {
                     bits.map(|bits| {
                         cases
                             .iter()
-                            .find(|(key, _)| *key == bits)
+                            .find(|(key, _)| *key == domain.raw_bits(bits))
                             .map_or(*otherwise, |(_, id)| *id)
                     })
                 }
