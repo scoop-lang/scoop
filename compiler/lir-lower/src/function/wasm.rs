@@ -147,12 +147,63 @@ impl FunctionLowerer<'_, Wasm<'_>> {
     fn emit(&mut self, operation: Operation) {
         self.push(lir::Instruction::Wasm(operation));
     }
+}
 
-    fn field(&self, ty: &mir::Type, index: u32) -> StorageResult<Field> {
-        let mir::Type::Class(id) = ty else {
-            return Err(Invalid("GC field requires an object"));
-        };
-        self.target.projection.field(*id, index)
+impl<'a> fields::Fields for FunctionLowerer<'a, Wasm<'a>> {
+    fn member(
+        &mut self,
+        aggregate: lir::Value,
+        owner: &mir::Type,
+        index: u32,
+        ty: &mir::Type,
+    ) -> StorageResult<lir::Value> {
+        let parts = self.value_type(owner);
+        let ty = self.value_type(ty);
+        self.project_field(ty, aggregate, &parts, index as usize)
+    }
+    // No other thread can observe or interrupt these GC struct accesses.
+    fn read_field(
+        &mut self,
+        field: fields::ObjectField<'_>,
+        _: Option<lir::MachineScalarKind>,
+    ) -> StorageResult<lir::Value> {
+        let fields::ObjectField {
+            class,
+            index,
+            ty,
+            object,
+        } = field;
+        let field = self.target.projection.field(class, index)?;
+        let ty = self.value_type(ty);
+        let out = self.new_temp(ty);
+        self.emit(Operation::StructGet { out, field, object });
+        Ok(lir::Value::Temp(out))
+    }
+    fn write_field(
+        &mut self,
+        field: fields::ObjectField<'_>,
+        _: Option<lir::MachineScalarKind>,
+        value: lir::Value,
+    ) -> StorageResult<()> {
+        let object = field.object;
+        let field = self.target.projection.field(field.class, field.index)?;
+        self.emit(Operation::StructSet {
+            object,
+            field,
+            value,
+        });
+        Ok(())
+    }
+    fn exchange_field(
+        &mut self,
+        field: fields::ObjectField<'_>,
+        kind: lir::MachineScalarKind,
+        expected: lir::Value,
+        replacement: lir::Value,
+    ) -> StorageResult<lir::Value> {
+        let object = field.object;
+        let field = self.target.projection.field(field.class, field.index)?;
+        self.compare_exchange_state(kind, field, object, expected, replacement)
     }
 }
 
@@ -357,7 +408,6 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 self.emit(Operation::StaticGet { out, id });
                 Ok(lir::Value::Temp(out))
             }
-            mir::ExprKind::Context(op) => self.context(op, &expr.ty),
             mir::ExprKind::CaughtException { state } => {
                 Ok(lir::Value::Local(self.target.exceptions.states[state]))
             }
@@ -385,29 +435,6 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 Ok(object)
             }
             mir::ExprKind::Atomic(op) => self.atomic(op),
-            mir::ExprKind::AtomicFieldCompareExchange {
-                kind,
-                object,
-                index,
-                expected,
-                replacement,
-            } => self.compare_exchange_state(*kind, object, *index, expected, replacement),
-            mir::ExprKind::AtomicFieldLoad {
-                object: receiver,
-                index,
-                ..
-            }
-            | mir::ExprKind::FieldAccess { receiver, index } => {
-                let object = self.lower_expr(receiver)?;
-                if matches!(&receiver.ty, mir::Type::Tuple(_) | mir::Type::Struct(_)) {
-                    let parts = self.value_type(&receiver.ty);
-                    return self.project_field(ty, object, &parts, *index as usize);
-                }
-                let field = self.field(&receiver.ty, *index)?;
-                let out = self.new_temp(ty);
-                self.emit(Operation::StructGet { out, field, object });
-                Ok(lir::Value::Temp(out))
-            }
             mir::ExprKind::MaybeUninit { operation, .. } => match operation {
                 mir::MaybeUninitOperation::Uninit => Ok(self.zero(ty)),
                 mir::MaybeUninitOperation::Initialized(v)
@@ -511,27 +538,6 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 Ok(())
             }
             mir::StatementKind::Eh(action) => self.exception_action(action),
-            mir::StatementKind::AtomicFieldStore {
-                object,
-                index,
-                value,
-                ..
-            }
-            | mir::StatementKind::FieldSet {
-                object,
-                index,
-                value,
-            } => {
-                let field = self.field(&object.ty, *index)?;
-                let object = self.lower_expr(object)?;
-                let value = self.lower_expr(value)?;
-                self.emit(Operation::StructSet {
-                    object,
-                    field,
-                    value,
-                });
-                Ok(())
-            }
             _ => Err(Invalid("statement has no Wasm representation")),
         }
     }

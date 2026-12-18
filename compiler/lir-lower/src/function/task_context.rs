@@ -2,90 +2,134 @@ use super::*;
 
 const NULL_CONTEXT: lir::Value = lir::Value::NullPointer(lir::PointerKind::Managed);
 
-impl FunctionLowerer<'_> {
+use lir::Value;
+use mir::{ContextKey, ContextStorageRole as Role, Type as M};
+
+pub(super) trait ContextOps {
+    fn ensure_context(&mut self) -> StorageResult<Value>;
+    fn lookup_binding(&mut self, key: ContextKey) -> StorageResult<Value>;
+    fn push_binding(&mut self, key: ContextKey, value: Value) -> StorageResult<(Value, Value)>;
+    fn restore_binding(&mut self, task: Value, root: Value);
+    fn current_task_field(&mut self, index: u32) -> StorageResult<Value>;
+    fn execution(&mut self, task: Value) -> Value;
+    fn fork_context(&mut self, root: Value, execution: Option<Value>) -> StorageResult<Value>;
+    fn binding_present(&mut self, value: Value) -> Value;
+    fn unwrap_binding(&mut self, value: Value, ty: &M) -> StorageResult<Value>;
+}
+
+impl<'a, T> FunctionLowerer<'a, T>
+where
+    Self: Operations<'a>,
+{
     pub(super) fn lower_context_operation(
         &mut self,
-        operation: &mir::ContextOperation<mir::Expr>,
-        ty: &mir::Type,
-    ) -> StorageResult<lir::Value> {
-        use lir::{ManagedRuntimeFunction as Managed, NoGcRuntimeFunction as Leaf};
-        use mir::ContextOperation as Op;
-        let managed = LoweredCallDestination::managed_runtime;
-        let leaf = LoweredCallDestination::no_gc_runtime;
-        match operation {
-            Op::TryGet { key } => self.emit_plain_call(
-                leaf(Leaf::ContextTryGet),
-                vec![lir::Value::ContextKeyCell(*key)],
-            ),
-            Op::Push { key, value } => {
-                let lowered = self.lower_expr(value)?;
-                let value = self.reference_object(lowered, &value.ty);
-                // An empty callback has no task until its first binding. The
-                // mark must name the installed task, even if allocation moves it.
-                let current = self.context_current();
-                let task =
-                    self.context_if(current, lir::BinOp::Eq, current, Self::ensure_context)?;
-                let descriptor = self.context_descriptor(mir::ContextStorageRole::Node);
-                let root = self.emit_plain_call(
-                    managed(Managed::ContextPush),
-                    vec![lir::Value::ContextKeyCell(*key), value, descriptor],
-                )?;
-                Ok(self.make_aggregate(ty, vec![task, root]))
+        op: &mir::ContextOperation<mir::Expr>,
+        ty: &M,
+    ) -> StorageResult<Value> {
+        use mir::ContextOperation as C;
+        let context = |this: &Self, role| M::Context(this.context_storage(role));
+        Ok(match op {
+            C::TryGet { key } => self.lookup_binding(*key)?,
+            C::Push { key, value } => {
+                let input = self.lower_expr(value)?;
+                let value = self.reference_object(input, &value.ty);
+                let (task, root) = self.push_binding(*key, value)?;
+                self.make_aggregate(ty, vec![task, root])
             }
-            Op::Restore { mark } => {
-                let mark = self.lower_expr(mark)?;
-                let task = self.context_field(mark, 0);
-                let root = self.context_field(mark, 1);
-                let storage = self.context_storage(mir::ContextStorageRole::Task);
-                let (fields, _, _) = context_object_shape(self.target.projection.context, storage);
-                self.store_at_offset(task, fields[0].offset, root, lir::MANAGED_PTR);
-                Ok(self.unit_value())
+            C::Restore { mark } => {
+                let value = self.lower_expr(mark)?;
+                let task = self.member(value, &mark.ty, 0, &context(self, Role::Task))?;
+                let root = self.member(value, &mark.ty, 1, &context(self, Role::Node))?;
+                self.restore_binding(task, root);
+                self.unit_value()
             }
-            Op::Current => Ok(self.context_current()),
-            Op::Snapshot => self.context_current_field(0),
-            Op::CurrentExecution => self.context_current_field(1),
-            Op::Execution { task } => {
+            C::Current => self.context_current(),
+            C::Snapshot => self.current_task_field(0)?,
+            C::CurrentExecution => self.current_task_field(1)?,
+            C::Execution { task } => {
                 let task = self.lower_expr(task)?;
-                let storage = self.context_storage(mir::ContextStorageRole::Task);
-                let (fields, _, _) = context_object_shape(self.target.projection.context, storage);
-                let value = self.load_at_offset(task, fields[1].offset, lir::MANAGED_PTR);
-                Ok(lir::Value::Temp(value))
+                self.execution(task)
             }
-            Op::Fork { root, execution } => {
+            C::Fork { root, execution } => {
                 let root = self.lower_expr(root)?;
-                if let Some(execution) = execution {
-                    let lowered = self.lower_expr(execution)?;
-                    let execution = self.reference_object(lowered, &execution.ty);
-                    self.allocate_task(root, execution)
+                let execution = if let Some(expr) = execution {
+                    let value = self.lower_expr(expr)?;
+                    Some(self.reference_object(value, &expr.ty))
                 } else {
-                    // Enter still installs null to hide the caller's task.
-                    self.context_if(root, lir::BinOp::Ne, NULL_CONTEXT, |this| {
-                        this.allocate_task(root, NULL_CONTEXT)
-                    })
-                }
+                    None
+                };
+                self.fork_context(root, execution)?
             }
-            Op::Enter { task } => {
+            C::Enter { task } => {
                 let task = self.lower_expr(task)?;
-                Ok(self.install_context(task, ty))
+                let previous = self.context_current();
+                self.push(lir::Instruction::TaskContextStore { value: task });
+                self.make_aggregate(ty, vec![previous])
             }
-            Op::Leave { guard } => {
-                let guard = self.lower_expr(guard)?;
-                let previous = self.context_field(guard, 0);
-                self.push(lir::Instruction::TaskContextStore { value: previous });
-                Ok(self.unit_value())
+            C::Leave { guard } => {
+                let guard_value = self.lower_expr(guard)?;
+                let value = self.member(guard_value, &guard.ty, 0, &context(self, Role::Task))?;
+                self.push(lir::Instruction::TaskContextStore { value });
+                self.unit_value()
             }
-            Op::IsPresent { binding } => {
-                let binding = self.lower_expr(binding)?;
-                Ok(self.context_test(binding, lir::BinOp::Ne))
+            C::IsPresent { binding } => {
+                let value = self.lower_expr(binding)?;
+                self.binding_present(value)
             }
-            Op::UnwrapBinding { binding } => {
-                let object = self.lower_expr(binding)?;
-                self.restore_reference_value(object, ty)
+            C::UnwrapBinding { binding } => {
+                let value = self.lower_expr(binding)?;
+                self.unwrap_binding(value, ty)?
             }
-            Op::EnsureRoot => self.ensure_context(),
+            C::EnsureRoot => self.ensure_context()?,
+        })
+    }
+}
+
+impl ContextOps for FunctionLowerer<'_> {
+    fn lookup_binding(&mut self, key: ContextKey) -> StorageResult<Value> {
+        self.emit_plain_call(
+            LoweredCallDestination::no_gc_runtime(lir::NoGcRuntimeFunction::ContextTryGet),
+            vec![Value::ContextKeyCell(key)],
+        )
+    }
+    fn push_binding(&mut self, key: ContextKey, value: Value) -> StorageResult<(Value, Value)> {
+        // An empty callback has no task until its first binding. Retain the
+        // installed task across the allocation, which may move it.
+        let current = self.context_current();
+        let task = self.context_if(current, lir::BinOp::Eq, current, Self::ensure_context)?;
+        let descriptor = self.context_descriptor(Role::Node);
+        let root = self.emit_plain_call(
+            LoweredCallDestination::managed_runtime(lir::ManagedRuntimeFunction::ContextPush),
+            vec![Value::ContextKeyCell(key), value, descriptor],
+        )?;
+        Ok((task, root))
+    }
+    fn restore_binding(&mut self, task: Value, root: Value) {
+        let storage = self.context_storage(Role::Task);
+        let (fields, _, _) = context_object_shape(self.target.projection.context, storage);
+        self.store_at_offset(task, fields[0].offset, root, lir::MANAGED_PTR);
+    }
+    fn execution(&mut self, task: Value) -> Value {
+        let storage = self.context_storage(Role::Task);
+        let (fields, _, _) = context_object_shape(self.target.projection.context, storage);
+        Value::Temp(self.load_at_offset(task, fields[1].offset, lir::MANAGED_PTR))
+    }
+    fn fork_context(&mut self, root: Value, execution: Option<Value>) -> StorageResult<Value> {
+        if let Some(execution) = execution {
+            self.allocate_task(root, execution)
+        } else {
+            // Enter still installs null to hide the caller's task.
+            self.context_if(root, lir::BinOp::Ne, NULL_CONTEXT, |this| {
+                this.allocate_task(root, NULL_CONTEXT)
+            })
         }
     }
-
+    fn binding_present(&mut self, value: Value) -> Value {
+        self.context_test(value, lir::BinOp::Ne)
+    }
+    fn unwrap_binding(&mut self, value: Value, ty: &M) -> StorageResult<Value> {
+        self.restore_reference_value(value, ty)
+    }
     fn ensure_context(&mut self) -> StorageResult<lir::Value> {
         let descriptor = self.context_descriptor(mir::ContextStorageRole::Task);
         self.emit_plain_call(
@@ -94,6 +138,18 @@ impl FunctionLowerer<'_> {
         )
     }
 
+    fn current_task_field(&mut self, index: u32) -> StorageResult<lir::Value> {
+        let task = self.context_current();
+        self.context_if(task, lir::BinOp::Ne, NULL_CONTEXT, |this| {
+            let storage = this.context_storage(mir::ContextStorageRole::Task);
+            let (fields, _, _) = context_object_shape(this.target.projection.context, storage);
+            let value = this.load_at_offset(task, fields[index as usize].offset, lir::MANAGED_PTR);
+            Ok(lir::Value::Temp(value))
+        })
+    }
+}
+
+impl FunctionLowerer<'_> {
     fn allocate_task(
         &mut self,
         root: lir::Value,
@@ -113,16 +169,6 @@ impl FunctionLowerer<'_> {
         self.store_at_offset(task, fields[0].offset, root, lir::MANAGED_PTR);
         self.store_at_offset(task, fields[1].offset, execution, lir::MANAGED_PTR);
         Ok(task)
-    }
-
-    fn context_current_field(&mut self, index: usize) -> StorageResult<lir::Value> {
-        let task = self.context_current();
-        self.context_if(task, lir::BinOp::Ne, NULL_CONTEXT, |this| {
-            let storage = this.context_storage(mir::ContextStorageRole::Task);
-            let (fields, _, _) = context_object_shape(this.target.projection.context, storage);
-            let value = this.load_at_offset(task, fields[index].offset, lir::MANAGED_PTR);
-            Ok(lir::Value::Temp(value))
-        })
     }
 
     fn context_test(&mut self, value: lir::Value, op: lir::BinOp) -> lir::Value {
@@ -173,16 +219,6 @@ impl FunctionLowerer<'_> {
     fn context_descriptor(&self, role: mir::ContextStorageRole) -> lir::Value {
         self.td_ref(&mir::Type::Context(self.context_storage(role)))
     }
-
-    fn context_field(&mut self, aggregate: lir::Value, index: u32) -> lir::Value {
-        let out = self.new_temp(lir::MANAGED_PTR);
-        self.push(lir::Instruction::ExtractValue {
-            out,
-            aggregate,
-            index,
-        });
-        lir::Value::Temp(out)
-    }
 }
 
 impl<'a, T> FunctionLowerer<'a, T>
@@ -210,11 +246,5 @@ where
         let out = self.new_temp(ty);
         self.push(lir::Instruction::TaskContextLoad { out });
         lir::Value::Temp(out)
-    }
-
-    pub(super) fn install_context(&mut self, task: lir::Value, ty: &mir::Type) -> lir::Value {
-        let previous = self.context_current();
-        self.push(lir::Instruction::TaskContextStore { value: task });
-        self.make_aggregate(ty, vec![previous])
     }
 }

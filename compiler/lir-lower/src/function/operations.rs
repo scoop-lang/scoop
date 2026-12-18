@@ -3,7 +3,7 @@
 use super::strings::ByteWrite;
 use super::*;
 
-pub(super) trait Operations<'a> {
+pub(super) trait Operations<'a>: fields::Fields + task_context::ContextOps {
     type ArrayId;
     fn array_id(&self, id: mir::ClassId) -> Self::ArrayId;
     fn array(

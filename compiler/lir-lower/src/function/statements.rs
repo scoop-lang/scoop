@@ -25,67 +25,6 @@ impl<'a> FunctionLowerer<'a> {
             mir::StatementKind::GlobalAssign { global, value } => {
                 self.lower_global_assign(*global, value)?;
             }
-            // `obj.field = value`: MIR carries the flattened field
-            // index; LIR fixes it to the class layout's byte offset.
-            mir::StatementKind::FieldSet {
-                object,
-                index,
-                value,
-            } => {
-                let object_ty = object.ty.clone();
-                let mir::Type::Class(class_id) = &object_ty else {
-                    return Err(StorageLoweringError::InvalidRepresentation(
-                        "field store requires a class receiver",
-                    ));
-                };
-                let field_ty = &value.ty;
-                let offset = self
-                    .target
-                    .projection
-                    .class_layouts
-                    .field_offset(*class_id, *index, field_ty)?;
-                let object = self.lower_expr(object)?;
-                let value = self.lower_expr(value)?;
-                self.store_heap_value(object, offset, value, field_ty)?;
-            }
-            mir::StatementKind::AtomicFieldStore {
-                kind,
-                object,
-                index,
-                value,
-            } => {
-                let object_ty = object.ty.clone();
-                let mir::Type::Class(class_id) = &object_ty else {
-                    return Err(StorageLoweringError::InvalidRepresentation(
-                        "atomic field store requires a class receiver",
-                    ));
-                };
-                if !kind.is_atomic_state() {
-                    return Err(StorageLoweringError::InvalidRepresentation(
-                        "only coroutine state has atomic class storage",
-                    ));
-                }
-                if value.ty != mir::Type::MachineScalar(*kind) {
-                    return Err(StorageLoweringError::ClassFieldTypeMismatch {
-                        class: *class_id,
-                        index: *index,
-                    });
-                }
-                let offset = self
-                    .target
-                    .projection
-                    .class_layouts
-                    .field_offset(*class_id, *index, &value.ty)?;
-                let object = self.lower_expr(object)?;
-                let value = self.lower_expr(value)?;
-                let kind = machine_scalar_kind(*kind);
-                self.push(lir::Instruction::MachineAtomicStore {
-                    kind,
-                    object,
-                    offset,
-                    value,
-                });
-            }
             mir::StatementKind::Eh(eh) => self.lower_eh_statement(eh)?,
             _ => unreachable!("shared statement reached native projection"),
         }
@@ -242,6 +181,26 @@ where
                     None => self.lower_expr(value)?,
                 };
                 self.store_value(*local, value);
+            }
+            mir::StatementKind::FieldSet {
+                object,
+                index,
+                value,
+            } => {
+                let field = self.object_field(object, *index, &value.ty)?;
+                let value = self.lower_expr(value)?;
+                self.write_field(field, None, value)?;
+            }
+            mir::StatementKind::AtomicFieldStore {
+                kind,
+                object,
+                index,
+                value,
+            } => {
+                let field = self.object_field(object, *index, &value.ty)?;
+                let kind = field.state(*kind)?;
+                let value = self.lower_expr(value)?;
+                self.write_field(field, Some(kind), value)?;
             }
             // The language-level bounds check has already run.
             mir::StatementKind::ArraySet {

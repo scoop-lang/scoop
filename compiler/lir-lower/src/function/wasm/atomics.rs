@@ -119,23 +119,12 @@ impl<'a> FunctionLowerer<'a, Wasm<'a>> {
 
     pub(super) fn compare_exchange_state(
         &mut self,
-        kind: mir::MachineScalarKind,
-        object: &mir::Expr,
-        index: u32,
-        expected: &mir::Expr,
-        replacement: &mir::Expr,
+        kind: lir::MachineScalarKind,
+        field: Field,
+        object: Value,
+        expected: Value,
+        value: Value,
     ) -> StorageResult<Value> {
-        if !kind.is_atomic_state()
-            || expected.ty != mir::Type::MachineScalar(kind)
-            || replacement.ty != expected.ty
-        {
-            return Err(Invalid("coroutine state compare-exchange operands"));
-        }
-        let field = self.field(&object.ty, index)?;
-        let object = self.lower_expr(object)?;
-        let expected = self.lower_expr(expected)?;
-        let value = self.lower_expr(replacement)?;
-        let kind = machine_scalar_kind(kind);
         let out = self.new_temp(lir::LirType::MachineScalar(kind));
         self.emit(Operation::StructGet { out, object, field });
         let observed = Value::Temp(out);

@@ -97,6 +97,44 @@ where
             // Exact class allocation. The allocator returns only after the
             // complete payload has been zeroed and registered for precise
             // scanning; typed initializer calls perform all field stores.
+            mir::ExprKind::Context(operation) => self.lower_context_operation(operation, ty)?,
+            mir::ExprKind::FieldAccess { receiver, index } => {
+                if matches!(receiver.ty, mir::Type::Class(_)) {
+                    let field = self.object_field(receiver, *index, ty)?;
+                    self.read_field(field, None)?
+                } else {
+                    let value = self.lower_expr(receiver)?;
+                    self.member(value, &receiver.ty, *index, ty)?
+                }
+            }
+            mir::ExprKind::AtomicFieldLoad {
+                kind,
+                object,
+                index,
+            } => {
+                let field = self.object_field(object, *index, ty)?;
+                let kind = field.state(*kind)?;
+                self.read_field(field, Some(kind))?
+            }
+            mir::ExprKind::AtomicFieldCompareExchange {
+                kind,
+                object,
+                index,
+                expected,
+                replacement,
+            } => {
+                let field = self.object_field(object, *index, ty)?;
+                let kind = field.state(*kind)?;
+                if &expected.ty != ty || &replacement.ty != ty {
+                    return Err(StorageLoweringError::ClassFieldTypeMismatch {
+                        class: field.class,
+                        index: *index,
+                    });
+                }
+                let expected = self.lower_expr(expected)?;
+                let replacement = self.lower_expr(replacement)?;
+                self.exchange_field(field, kind, expected, replacement)?
+            }
             mir::ExprKind::Local(local) => self.local_value(*local),
             mir::ExprKind::PtrFromNonZeroULong { .. }
             | mir::ExprKind::NativeFunctionPointerCast { .. }
@@ -200,7 +238,6 @@ impl FunctionLowerer<'_> {
             mir::ExprKind::MaybeUninit { wrapper, operation } => {
                 self.lower_maybe_uninit(*wrapper, operation, ty)?
             }
-            mir::ExprKind::Context(operation) => self.lower_context_operation(operation, ty)?,
             mir::ExprKind::ReleaseFieldLoad { class, index } => {
                 self.lower_release_field(*class, *index, ty)?
             }
@@ -346,27 +383,6 @@ impl FunctionLowerer<'_> {
                     self.lower_reference_conversion(operand, ty)?
                 }
             }
-            mir::ExprKind::FieldAccess { receiver, index } => {
-                self.lower_field_access(ty, receiver, index)?
-            }
-            mir::ExprKind::AtomicFieldLoad {
-                kind,
-                object,
-                index,
-            } => self.lower_atomic_field_load(kind, object, index)?,
-            mir::ExprKind::AtomicFieldCompareExchange {
-                kind,
-                object,
-                index,
-                expected,
-                replacement,
-            } => self.lower_atomic_field_compare_exchange(
-                kind,
-                object,
-                index,
-                expected,
-                replacement,
-            )?,
             mir::ExprKind::Box(operand) => self.lower_box(operand, ty)?,
             mir::ExprKind::Unbox(operand) => self.lower_unbox(operand, ty)?,
             mir::ExprKind::ReceiverClass { operand, operation } => {
