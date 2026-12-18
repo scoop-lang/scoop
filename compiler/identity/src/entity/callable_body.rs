@@ -144,6 +144,12 @@ impl RuntimeEncode for CallableBodyKey {
 }
 
 impl PersistentCallableBodyId {
+    /// A Wasm C entry is a selectable function definition, distinct from
+    /// the managed body it invokes. The primary atom includes the producer.
+    pub fn from_bridge_entry(atom: crate::GeneratedBridgeAtomId) -> Result<Self, HashError> {
+        derive_runtime_persistent_id("scoop-wasm-bridge-body-v1", &atom)
+    }
+
     pub fn from_key(key: &CallableBodyKey) -> Result<Self, HashError> {
         derive_runtime_persistent_id("scoop-callable-body-v2", key)
     }

@@ -73,25 +73,26 @@ impl Writer<'_> {
 impl Writer<'_> {
     /// Reverse the same C transfers as a call. The hidden destination
     /// stays under the internal multi-value results until the final store.
-    pub(super) fn static_entry(&mut self, plan: &CCallPlan) -> Result<(), Error> {
+    pub(super) fn c_entry(&mut self, entry: &CEntry) -> Result<(), Error> {
+        let plan = &entry.plan;
         for parameter in &plan.abi.parameters {
             for &ty in &parameter.components {
                 self.types.push(self.info.member_type(ty));
             }
         }
         self.parameter_count = index(self.types.len())?;
+        if let CEntryKind::Callback {
+            context_index,
+            result,
+        } = &entry.kind
+        {
+            return self.callback_entry(entry, *context_index, result);
+        }
         let indirect = matches!(plan.result, Some(CTransfer::Indirect { .. }));
         if indirect {
             self.op(Op::LocalGet(0));
         }
-        for (i, transfer) in plan.parameters.iter().enumerate() {
-            self.op(Op::LocalGet(index(i + usize::from(indirect))?));
-            if let CTransfer::Indirect { fields, .. } = transfer {
-                self.memory(fields, 0, false)?;
-            } else {
-                self.c_scalar(transfer, false);
-            }
-        }
+        self.incoming(plan, indirect, None)?;
         self.code
             .push(Fragment::Call(self.function.execution.body.into()));
         if let Some(result) = &plan.result {
@@ -100,6 +101,94 @@ impl Writer<'_> {
             } else {
                 self.c_scalar(result, true);
             }
+        }
+        Ok(())
+    }
+
+    fn incoming(
+        &mut self,
+        plan: &CCallPlan,
+        indirect: bool,
+        skip: Option<u32>,
+    ) -> Result<(), Error> {
+        for (i, transfer) in plan.parameters.iter().enumerate() {
+            let slot = index(i + usize::from(indirect))?;
+            if Some(slot) == skip {
+                continue;
+            }
+            self.op(Op::LocalGet(slot));
+            if let CTransfer::Indirect { fields, .. } = transfer {
+                self.memory(fields, 0, false)?;
+            } else {
+                self.c_scalar(transfer, false);
+            }
+        }
+        Ok(())
+    }
+
+    // Use the caller's hidden destination directly for structs. A direct
+    // scalar needs one aligned stack slot until the managed adapter returns.
+    fn callback_entry(
+        &mut self,
+        entry: &CEntry,
+        context_index: u32,
+        result: &LinearLayout,
+    ) -> Result<(), Error> {
+        let plan = &entry.plan;
+        let indirect = matches!(plan.result, Some(CTransfer::Indirect { .. }));
+        let slot = context_index + u32::from(indirect);
+        let spill = plan.result.is_some() && !indirect;
+        let destination = |writer: &mut Self| {
+            if indirect {
+                writer.op(Op::LocalGet(0));
+            } else {
+                writer.code.push(Fragment::StackAddress);
+            }
+        };
+        if spill {
+            self.reserve_frame(16);
+        }
+        if plan.result.is_some() {
+            destination(self);
+            self.op(Op::I32Const(0));
+            self.op(Op::I32Const(result.geometry.size() as i32));
+            self.op(Op::MemoryFill(0));
+        }
+        self.code.push(Fragment::FunctionAddress(entry.body.into()));
+        self.op(Op::LocalGet(slot));
+        self.code.push(Fragment::Callback(CallbackOp::Enter));
+        self.op(Op::If(enc::BlockType::Empty));
+        self.op(Op::LocalGet(slot));
+        for (param, op) in [CallbackOp::Closure, CallbackOp::Snapshot]
+            .into_iter()
+            .enumerate()
+        {
+            self.op(Op::LocalGet(slot));
+            self.code.push(Fragment::Callback(op));
+            let [Component::Ref(ty)] = self.function.execution.signature.parameters[param]
+                .components
+                .as_slice()
+            else {
+                return Err(Error::InvalidSignature("managed callback parameter"));
+            };
+            let heap = self.info.heap[ty.heap].exact.into();
+            self.code.push(if ty.nullable {
+                Fragment::CastNullable(heap)
+            } else {
+                Fragment::Cast(heap)
+            });
+        }
+        destination(self);
+        self.incoming(plan, indirect, Some(slot))?;
+        self.code
+            .push(Fragment::Call(self.function.execution.body.into()));
+        self.code.push(Fragment::Callback(CallbackOp::Leave));
+        self.op(Op::End);
+        if spill {
+            destination(self);
+            self.memory(&result.fields, 0, false)?;
+            self.c_scalar(plan.result.as_ref().expect("direct result"), true);
+            self.release_frame(16);
         }
         Ok(())
     }

@@ -173,13 +173,22 @@ pub struct Execution {
 }
 
 /// Definition-owned C entry, separate from the internal multi-value body.
-pub struct StaticEntry {
+pub enum CEntryKind {
+    Static,
+    Callback {
+        context_index: u32,
+        result: LinearLayout,
+    },
+}
+
+pub struct CEntry {
+    pub kind: CEntryKind,
     pub body: PersistentCallableBodyId,
     pub plan: std::sync::Arc<CCallPlan>,
 }
 
 pub struct ModuleInfo {
-    pub static_entries: std::collections::BTreeMap<PersistentCallableBodyId, StaticEntry>,
+    pub c_entries: std::collections::BTreeMap<PersistentCallableBodyId, CEntry>,
     pub native_externals: crate::NativeExternalMetadata,
     pub c_signatures: std::collections::BTreeMap<CRef, std::sync::Arc<CCallPlan>>,
     pub relations: TypeRelations,
@@ -213,6 +222,27 @@ pub struct ColumnStart(pub u32);
 
 #[derive(Debug)]
 pub enum Operation {
+    RegisterCallback {
+        out: TempId,
+        target: PersistentCallableBodyId,
+        closure: Value,
+        snapshot: Value,
+        one_shot: bool,
+    },
+    RetainCallback {
+        callback: Value,
+    },
+    ReleaseCallback {
+        callback: Value,
+    },
+    CallbackState {
+        out: TempId,
+        callback: Value,
+    },
+    CallbackFailure {
+        out: TempId,
+        callback: Value,
+    },
     BeginBorrow {
         owner: HeapTypeId,
         object: Value,
@@ -490,7 +520,7 @@ pub use members::*;
 /// The member encoding is independent of the engine runtime ABI.
 pub fn backend_id() -> scoop_identity::BackendProfileWireId {
     let id =
-        scoop_identity::BackendProfileId::new("wasm-gc", 5).expect("canonical backend profile");
+        scoop_identity::BackendProfileId::new("wasm-gc", 6).expect("canonical backend profile");
     scoop_identity::BackendProfileWireId::new(id)
 }
 

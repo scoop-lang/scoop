@@ -83,20 +83,29 @@ pub(super) fn prepare<'root>(
     Ok(builder.finish())
 }
 
+pub(super) type CallbackSignatures =
+    HashMap<mir::FunctionTypeId, identity::CanonicalCAbiSignatureFingerprint>;
+
 pub(super) fn wasm_externals(
     module: &mir::Module,
     target: lir::wasm::GcTarget,
     projection: &crate::wasm::Projection,
-) -> StorageResult<lir::NativeExternalMetadata> {
+) -> StorageResult<(lir::NativeExternalMetadata, CallbackSignatures)> {
     let mut builder = CanonicalCAbiBuilder::new(module, CLayoutSource::Wasm(target, projection));
     for (id, external) in module.extern_functions.iter() {
         if matches!(external.abi, mir::ExternAbi::C(_)) {
             builder.add_external_function(id, external)?;
         }
     }
-    lir::NativeExternalMetadata::checked(builder.contracts, builder.link_requirements).map_err(
-        |_| StorageLoweringError::InvalidRepresentation("conflicting Wasm extern declarations"),
-    )
+    for (_, callback) in module.foreign_callback_bridges.iter() {
+        builder.add_callback_signature(callback.native_signature)?;
+    }
+    let externals =
+        lir::NativeExternalMetadata::checked(builder.contracts, builder.link_requirements)
+            .map_err(|_| {
+                StorageLoweringError::InvalidRepresentation("conflicting Wasm extern declarations")
+            })?;
+    Ok((externals, builder.callback_signatures))
 }
 
 #[derive(Clone, Copy)]

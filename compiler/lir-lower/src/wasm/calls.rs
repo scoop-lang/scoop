@@ -8,6 +8,7 @@ pub(crate) struct Bindings {
     externs: HashMap<mir::ExternFunctionId, (CRef, CallRequestId)>,
     dynamic: HashMap<DynamicCall, CallRequestId>,
     pointers: HashMap<mir::FunctionTypeId, CallRequestId>,
+    pub(crate) callbacks: HashMap<mir::ForeignCallbackBridgeId, BodyId>,
     pub(crate) addresses: HashMap<mir::CallbackBridgeId, BodyId>,
 }
 
@@ -41,8 +42,14 @@ impl Bindings {
                         let Some(&body) = projection.bridge_bodies.get(&bridge_function) else {
                             continue;
                         };
-                        info.static_entries
-                            .insert(source, StaticEntry { body, plan });
+                        info.c_entries.insert(
+                            source,
+                            CEntry {
+                                body,
+                                plan,
+                                kind: CEntryKind::Static,
+                            },
+                        );
                         body
                     }
                 }
@@ -72,6 +79,45 @@ impl Bindings {
                 }
             };
             self.addresses.insert(id, target);
+        }
+        for (id, bridge) in module.foreign_callback_bridges.iter() {
+            let adapter = &module.foreign_callback_adapters[bridge.adapter];
+            let Some(&source) = projection.bodies.get(&adapter.function) else {
+                continue;
+            };
+            let trampoline = lir::ManagedCallbackTrampolineIdentity::new(
+                module.cone,
+                projection.callbacks[&bridge.native_signature],
+                scoop_identity::CallbackParameterIndex::new(bridge.context_index),
+            )
+            .map_err(|_| Invalid("callback entry identity"))?;
+            let body = BodyId::from_bridge_entry(trampoline.entry().primary_record().id())
+                .map_err(|_| Invalid("callback body identity"))?;
+            self.callbacks.insert(id, body);
+            // Equal signatures and context positions can use the same adapter.
+            // It only dispatches the closure obtained from the registration.
+            if info.identity.contains_key(&body) {
+                continue;
+            }
+            let plan = self.pointer(plans, bridge.native_signature)?;
+            let ty = projection.ty(
+                module,
+                &module.function_types[bridge.native_signature].return_type,
+            );
+            let result = LinearLayout::project(projection.data, &ty)?
+                .ok_or(Invalid("managed reference in C result"))?;
+            let kind = CEntryKind::Callback {
+                context_index: bridge.context_index,
+                result,
+            };
+            info.identity.insert(
+                body,
+                BodyIdentity {
+                    linkage: Linkage::Strong,
+                    source: info.identity[&source].source.clone(),
+                },
+            );
+            info.c_entries.insert(source, CEntry { body, plan, kind });
         }
         Ok(())
     }
@@ -268,6 +314,12 @@ pub(super) fn prepare(
             .callback_bridges
             .iter()
             .map(|(_, callback)| callback.signature),
+    );
+    pointers.extend(
+        module
+            .foreign_callback_bridges
+            .iter()
+            .map(|(_, callback)| callback.native_signature),
     );
     for id in pointers {
         let ty = &module.function_types[id];

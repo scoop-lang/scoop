@@ -26,6 +26,7 @@ pub(crate) struct Projection {
     pub captures: HashMap<mir::ClosureClassId, Vec<Field>>,
     pub bodies: HashMap<mir::FunctionId, BodyId>,
     bridge_bodies: HashMap<mir::FunctionId, BodyId>,
+    callbacks: native_abi::CallbackSignatures,
     pub external: HashMap<mir::ExternalCallableUseId, BodyId>,
 }
 
@@ -61,7 +62,7 @@ pub fn prepare<'a>(
     let mut info = ModuleInfo {
         native_externals: Default::default(),
         c_signatures: Default::default(),
-        static_entries: Default::default(),
+        c_entries: Default::default(),
         relations: Default::default(),
         globals: Default::default(),
         constants: Default::default(),
@@ -83,6 +84,7 @@ pub fn prepare<'a>(
         captures: HashMap::new(),
         bodies: HashMap::new(),
         bridge_bodies: HashMap::new(),
+        callbacks: Default::default(),
         fields: HashMap::new(),
         external: HashMap::new(),
     };
@@ -141,7 +143,8 @@ pub fn prepare<'a>(
         }
     }
     projection.bind_records(module)?;
-    info.native_externals = native_abi::wasm_externals(module, target, &projection)?;
+    (info.native_externals, projection.callbacks) =
+        native_abi::wasm_externals(module, target, &projection)?;
     for (id, definition) in module.classes.iter() {
         if matches!(
             definition.representation,

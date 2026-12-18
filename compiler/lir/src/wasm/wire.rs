@@ -367,10 +367,19 @@ impl WireDecode for Interface {
 impl WireEncode for Fragment {
     fn encode(&self, e: &mut Encoder) -> Written {
         match self {
-            Self::Cast(id) | Self::ClassIndex(id) | Self::InterfaceTable(id) => {
+            Self::Callback(op) => {
+                e.array(2)?;
+                e.unsigned(44)?;
+                e.unsigned(*op as u64)
+            }
+            Self::CastNullable(id)
+            | Self::Cast(id)
+            | Self::ClassIndex(id)
+            | Self::InterfaceTable(id) => {
                 e.array(2)?;
                 e.unsigned(match self {
                     Self::Cast(_) => 6,
+                    Self::CastNullable(_) => 45,
                     Self::ClassIndex(_) => 7,
                     _ => 8,
                 })?;
@@ -565,6 +574,15 @@ impl WireDecode for Fragment {
             (1, 41) => Self::StackLoad,
             (1, 42) => Self::StackStore,
             (1, 43) => Self::StackAddress,
+            (2, 44) => {
+                let tag = d.u32()?;
+                Self::Callback(
+                    *CallbackOp::ALL
+                        .get(tag as usize)
+                        .ok_or_else(|| unknown(d, tag.into()))?,
+                )
+            }
+            (2, 45) => Self::CastNullable(TypeRef::decode(d)?),
             (2, 30) => Self::Host(match d.unsigned()? {
                 1 => HostImport::Write,
                 2 => HostImport::Flush,

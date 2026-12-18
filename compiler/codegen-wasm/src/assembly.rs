@@ -1,5 +1,6 @@
 use super::*;
 mod arrays;
+mod callbacks;
 mod constants;
 mod dispatch;
 mod hierarchy;
@@ -37,6 +38,7 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
     let Selected {
         pointers,
         scratch,
+        callbacks,
         globals: storages,
         heap,
         functions,
@@ -180,6 +182,9 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
         .unwrap_or(reserve)
         .checked_add(1)
         .ok_or(Error::IndexOverflow)?;
+    let callback_start = reserve
+        .checked_add(if allocator.is_some() { 1 } else { 2 })
+        .ok_or(Error::IndexOverflow)?;
     let pointer_table = if share_table {
         0
     } else {
@@ -282,6 +287,14 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
                 }),
                 Fragment::InterfaceTable(id) => dispatch.lookup(&mut body, *id),
                 Fragment::Dispatch { view, slot, .. } => dispatch.call(&mut body, *view, *slot),
+                Fragment::Callback(op) => body.instruction(&Op::Call(
+                    callback_start
+                        .checked_add(*op as u32)
+                        .ok_or(Error::IndexOverflow)?,
+                )),
+                Fragment::CastNullable(id) => body.instruction(&Op::RefCastNullable(
+                    enc::HeapType::Concrete(indices.heap(*id)?),
+                )),
                 Fragment::Cast(id) => body.instruction(&Op::RefCastNonNull(
                     enc::HeapType::Concrete(indices.heap(*id)?),
                 )),
@@ -338,6 +351,24 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
     } else {
         None
     };
+    if callbacks {
+        let registry = callbacks::Registry {
+            table: dispatch
+                .table_count()?
+                .checked_add(u32::from(addresses.is_some()))
+                .ok_or(Error::IndexOverflow)?,
+            head: base.global(globals.len())?,
+            reserve,
+            release,
+        };
+        registry.emit(
+            &mut types,
+            &mut next_type,
+            &mut globals,
+            &mut declarations,
+            &mut code,
+        )?;
+    }
     let (mut tables, mut elements) =
         dispatch.populate(&indices, &heap, &functions, &mut declarations, &mut code)?;
     let mut table_entries = None;
@@ -359,6 +390,16 @@ pub fn assemble(objects: &[Members], entry: Entry<BodyRef>) -> Result<Assembly, 
                 enc::Elements::Functions(entries.into()),
             );
         }
+    }
+    if callbacks {
+        // Slot zero terminates the free list. An i31 can name every slot.
+        tables.table(enc::TableType {
+            element_type: enc::RefType::ANYREF,
+            minimum: 1,
+            maximum: Some(1 << 31),
+            table64: false,
+            shared: false,
+        });
     }
     let entry_index = if let Some(gateway) = gateway {
         let index = indices.function_index(declarations.len())?;

@@ -101,6 +101,8 @@ pub struct Interface {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Fragment {
+    Callback(CallbackOp),
+    CastNullable(TypeRef),
     /// The top is relative to the activation's stack region. Only a
     /// materialized address includes the base of the instance's storage.
     StackLoad,
@@ -225,4 +227,33 @@ pub struct Library {
     pub provider: ConeIdentity,
     pub target: TargetProfileId,
     pub interface: Interface,
+}
+
+/// Private Wasm functions for an instance's managed callback table.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum CallbackOp {
+    Register,
+    Enter,
+    Closure,
+    Snapshot,
+    Leave,
+    Retain,
+    Release,
+    State,
+    Failure,
+}
+
+impl CallbackOp {
+    pub const ALL: [Self; 9] = [
+        Self::Register,
+        Self::Enter,
+        Self::Closure,
+        Self::Snapshot,
+        Self::Leave,
+        Self::Retain,
+        Self::Release,
+        Self::State,
+        Self::Failure,
+    ];
 }

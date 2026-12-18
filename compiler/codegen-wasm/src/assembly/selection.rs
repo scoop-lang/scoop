@@ -53,6 +53,7 @@ pub(super) struct Selected<'a> {
     pub globals: BTreeMap<StaticRef, (&'a StaticLayout, &'a StaticImage)>,
     pub pointers: Option<std::collections::BTreeSet<BodyRef>>,
     pub scratch: bool,
+    pub callbacks: bool,
     pub dispatch: Dispatch,
     pub tag: Option<TypeRef>,
     pub task: Option<TypeRef>,
@@ -121,6 +122,7 @@ pub(super) fn select<'a>(
     }
     let mut pointers = None;
     let mut scratch = false;
+    let mut callbacks = false;
     let mut dispatch = Dispatch::default();
     let mut tag = None;
     let mut task = None;
@@ -157,6 +159,10 @@ pub(super) fn select<'a>(
         );
         for part in &member.code {
             match *part {
+                Fragment::Callback(_) => {
+                    callbacks = true;
+                    scratch = true;
+                }
                 Fragment::ReserveLinear | Fragment::ReleaseLinear => scratch = true,
                 Fragment::Bytes(_)
                 | Fragment::StackLoad
@@ -257,6 +263,7 @@ pub(super) fn select<'a>(
                 | Fragment::ArrayWrite(owner, _)
                 | Fragment::ArrayCopy(owner, _)
                 | Fragment::Column(owner, _)
+                | Fragment::CastNullable(owner)
                 | Fragment::Cast(owner)
                 | Fragment::ClassIndex(owner)
                 | Fragment::Matches { target: owner, .. }
@@ -330,6 +337,7 @@ pub(super) fn select<'a>(
     Ok(Selected {
         pointers,
         scratch,
+        callbacks,
         globals,
         heap,
         functions,

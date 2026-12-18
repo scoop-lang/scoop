@@ -39,6 +39,16 @@ pub fn visit_instruction_uses(
 ) {
     match instruction {
         Instruction::Wasm(operation) => match operation {
+            wasm::Operation::RegisterCallback {
+                closure, snapshot, ..
+            } => {
+                visit(*closure);
+                visit(*snapshot);
+            }
+            wasm::Operation::RetainCallback { callback }
+            | wasm::Operation::ReleaseCallback { callback }
+            | wasm::Operation::CallbackState { callback, .. }
+            | wasm::Operation::CallbackFailure { callback, .. } => visit(*callback),
             wasm::Operation::EndBorrow { object, state, .. } => {
                 visit(*object);
                 visit(*state);
@@ -352,7 +362,13 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
             wasm::Operation::ArrayAllocate { out, .. } => Some(*out),
             wasm::Operation::ArrayAccess { access, .. } => access.out(),
             wasm::Operation::StaticSet { .. } | wasm::Operation::Finish { .. } => None,
-            wasm::Operation::FunctionAddress { out, .. }
+            wasm::Operation::RetainCallback { .. } | wasm::Operation::ReleaseCallback { .. } => {
+                None
+            }
+            wasm::Operation::RegisterCallback { out, .. }
+            | wasm::Operation::CallbackState { out, .. }
+            | wasm::Operation::CallbackFailure { out, .. }
+            | wasm::Operation::FunctionAddress { out, .. }
             | wasm::Operation::StaticAddress { out, .. }
             | wasm::Operation::StaticGet { out, .. }
             | wasm::Operation::Enter { out, .. }

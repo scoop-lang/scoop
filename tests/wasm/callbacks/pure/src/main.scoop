@@ -1,0 +1,15 @@
+package demo.callbacks
+
+class Count(var n: Int)
+
+@Unsafe fun main() {
+    val count = Count(0)
+    for (i in 0..99) {
+        val cb = foreignCallback<(Ptr<Unit>) -> Unit>(
+            { count.n = i + 1 }, 0, ForeignCallbackMode.Reusable
+        )
+        cb.function(cb.context)
+        releaseForeignCallback(cb)
+    }
+    println(count.n)
+}

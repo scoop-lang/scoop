@@ -1,0 +1,146 @@
+package demo.callbacks
+
+@CLayout struct Pair(val x: Int, val y: Long)
+
+class Request(val n: Int)
+
+context(request: Request)
+fun current(): Int = request.n
+
+@Extern(name = "notify")
+fun notify(f: FunPtr<(Ptr<Unit>, Long, Int) -> Int>, data: Ptr<Unit>, n: Long, k: Int): Int
+
+@Extern(name = "same_entry")
+fun same(a: FunPtr<(Ptr<Unit>, Long, Int) -> Int>, b: FunPtr<(Ptr<Unit>, Long, Int) -> Int>): Int
+
+@Extern(name = "map_offset")
+fun mapOffset(f: FunPtr<(Ptr<Unit>, Long, Int) -> Long>, data: Ptr<Unit>): Long
+
+@Extern(name = "transform")
+fun transform(f: FunPtr<(Pair, Ptr<Unit>) -> Pair>, data: Ptr<Unit>): Pair
+
+fun expect(value: Boolean) {
+    if (!value) {
+        throw IllegalStateException()
+    }
+}
+
+class Slot {
+    var token: ForeignCallback<(Ptr<Unit>, Long, Int) -> Int>? = None
+}
+
+fun callFirst(cb: ForeignCallback<(Ptr<Unit>, Long, Int) -> Int>, n: Long, k: Int): Int {
+    @Unsafe {
+        return notify(cb.function, cb.context, n, k)
+    }
+}
+
+@Unsafe fun main() {
+    val first = context(Request(10)) {
+        foreignCallback<(Ptr<Unit>, Long, Int) -> Int>(
+            { n: Long, k: Int -> current() + n.toInt() + k }, 0, ForeignCallbackMode.Reusable
+        )
+    }
+    val second = context(Request(20)) {
+        foreignCallback<(Ptr<Unit>, Long, Int) -> Int>(
+            { n: Long, k: Int ->
+                val value = callFirst(first, n, k)
+                current() + value
+            }, 0, ForeignCallbackMode.OneShot
+        )
+    }
+    val observer = retainForeignCallback(second)
+    expect(same(first.function, second.function) == 1)
+    context(Request(42)) {
+        @Unsafe {
+            println(notify(second.function, second.context, 8L, 3))
+        }
+        expect(current() == 42)
+    }
+    expect(foreignCallbackState(observer) == ForeignCallbackState.Completed)
+    expect(foreignCallbackState(first) == ForeignCallbackState.Registered)
+    releaseForeignCallback(observer)
+    releaseForeignCallback(first)
+
+    val mapping = foreignCallback<(Ptr<Unit>, Long, Int) -> Long>(
+        { n: Long, k: Int -> if (k == 1) -1L else n }, 0, ForeignCallbackMode.Reusable
+    )
+    println(mapOffset(mapping.function, mapping.context))
+    expect(
+        when (foreignCallbackFailure(mapping)) {
+            case None -> true;
+            case Some(_) -> false
+        }
+    )
+    releaseForeignCallback(mapping)
+
+    val record = foreignCallback<(Pair, Ptr<Unit>) -> Pair>(
+        { a: Pair -> Pair(a.x + 1, a.y + 2L) }, 1, ForeignCallbackMode.Reusable
+    )
+    val p = transform(record.function, record.context)
+    expect(p.x == 8 && p.y == 11L)
+    releaseForeignCallback(record)
+    val bad = foreignCallback<(Pair, Ptr<Unit>) -> Pair>(
+        { a: Pair ->
+            if (a.x > 0) {
+                throw IllegalStateException()
+            }
+            a
+        }, 1, ForeignCallbackMode.Reusable
+    )
+    val zero = transform(bad.function, bad.context)
+    expect(zero.x == 0 && zero.y == 0L)
+    expect(foreignCallbackFailure(bad)!! is IllegalStateException)
+    releaseForeignCallback(bad)
+    nestedFailure()
+    closeInCall()
+    println("done")
+}
+
+@Unsafe fun nestedFailure() {
+    val slot = Slot()
+    val cb = context(Request(9)) {
+        foreignCallback<(Ptr<Unit>, Long, Int) -> Int>(
+            { n: Long, k: Int ->
+                if (k == 0) {
+                    throw IllegalArgumentException()
+                }
+                val active = slot.token!!
+                @Unsafe {
+                    expect(foreignCallbackState(active) == ForeignCallbackState.Active)
+                    expect(notify(active.function, active.context, n, 0) == 0)
+                }
+                expect(current() == 9)
+                if (n > 0L) {
+                    throw IllegalStateException()
+                }
+                1
+            }, 0, ForeignCallbackMode.Reusable
+        )
+    }
+    slot.token = Some(cb)
+    context(Request(41)) {
+        @Unsafe {
+            expect(notify(cb.function, cb.context, 1L, 1) == 0)
+        }
+        expect(current() == 41)
+    }
+    expect(foreignCallbackState(cb) == ForeignCallbackState.Failed)
+    expect(foreignCallbackFailure(cb)!! is IllegalArgumentException)
+    expect(notify(cb.function, cb.context, 0L, 1) == 0)
+    releaseForeignCallback(cb)
+}
+
+@Unsafe fun closeInCall() {
+    val slot = Slot()
+    val cb = foreignCallback<(Ptr<Unit>, Long, Int) -> Int>(
+        { n: Long, k: Int ->
+            @Unsafe {
+                releaseForeignCallback(slot.token!!)
+            }
+            n.toInt() + k
+        }, 0, ForeignCallbackMode.Reusable
+    )
+    slot.token = Some(cb)
+    expect(notify(cb.function, cb.context, 41L, 1) == 42)
+}

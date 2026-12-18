@@ -335,6 +335,57 @@ impl<'a> Operations<'a> for FunctionLowerer<'a, Wasm<'a>> {
                 self.emit(Operation::Constant { out, id });
                 Ok(lir::Value::Temp(out))
             }
+            mir::ExprKind::ForeignCallbackRegister { bridge, closure } => {
+                use task_context::ContextOps;
+                let target = *self
+                    .target
+                    .requests
+                    .callbacks
+                    .get(bridge)
+                    .ok_or(Invalid("missing managed callback entry"))?;
+                let definition = &self.module.foreign_callback_bridges[*bridge];
+                let one_shot = definition.mode
+                    == self.module.foreign_callback_families[definition.family]
+                        .modes
+                        .one_shot();
+                let closure = self.lower_expr(closure)?;
+                let snapshot = self.current_task_field(0)?;
+                let out = self.new_temp(ty);
+                self.emit(Operation::RegisterCallback {
+                    out,
+                    target,
+                    closure,
+                    snapshot,
+                    one_shot,
+                });
+                Ok(lir::Value::Temp(out))
+            }
+            mir::ExprKind::ForeignCallbackOperation {
+                operation,
+                callback,
+            } => {
+                use mir::ForeignCallbackOperation as Action;
+                let callback = self.lower_expr(callback)?;
+                match operation {
+                    Action::Retain(_) => {
+                        self.emit(Operation::RetainCallback { callback });
+                        Ok(callback)
+                    }
+                    Action::Release(_) => {
+                        self.emit(Operation::ReleaseCallback { callback });
+                        Ok(self.zero(ty))
+                    }
+                    Action::State(_) | Action::Failure(_) => {
+                        let out = self.new_temp(ty);
+                        self.emit(if matches!(operation, Action::State(_)) {
+                            Operation::CallbackState { out, callback }
+                        } else {
+                            Operation::CallbackFailure { out, callback }
+                        });
+                        Ok(lir::Value::Temp(out))
+                    }
+                }
+            }
             mir::ExprKind::FunctionAddress { callback } => {
                 let target = *self
                     .target
