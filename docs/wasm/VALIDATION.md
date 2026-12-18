@@ -2,7 +2,7 @@
 
 2026-12-18，目标 `wasm32-unknown-wasmgc`。范围见[设计](DESIGN.md)、[模块划分](LIR-REFACTOR.md)和[阶段计划](IMPLEMENTATION-PLAN.md)。所有程序均使用实际目标的 `scoop.core`。Wasm 的普通对象、闭包、数组、装箱值和协程帧由执行引擎追踪。
 
-后续的 [C/C++ 与浏览器实验](web/INVESTIGATION.md)单独记录。手工连接模块、独立 C/C++ 探针和 [wasm-ld 静态构造对照](web/INVESTIGATION.md#lazy-objects)均不计入本页的正式 CLI 验收。后续验证范围见 [B1～B6 验收矩阵](web/IMPLEMENTATION-PLAN.md#validation)。
+后续的 [C/C++ 与浏览器实验](web/INVESTIGATION.md)单独记录。手工连接模块、独立 C/C++ 探针和 [wasm-ld 静态构造对照](web/INVESTIGATION.md#lazy-objects)均不计入本页的正式 CLI 验收。后续正式实现的结果见 [B1～B6 验收记录](web/VALIDATION.md)，测试范围见[验收矩阵](web/IMPLEMENTATION-PLAN.md#validation)。
 
 ## 复审后的验证
 

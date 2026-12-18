@@ -2,6 +2,8 @@
 
 2026-12-18。配套阅读 [LIR 与模块重构](LIR-REFACTOR.md)和[分阶段实施计划](IMPLEMENTATION-PLAN.md)。当前已交付的行为以[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)和[编译器与产物规范](../specs/SCOOP-IMPL-SPEC.md)为准。[验证记录](VALIDATION.md)列出已运行的命令、环境与限制。
 
+本文记录首版目标。后续新增的按需 C/C++ 链接、共享内存与函数表、托管回调、浏览器挂载及其现行限制见[互操作与 Web 设计](web/DESIGN.md)和[验收记录](web/VALIDATION.md)。
+
 ## 1. 目标与范围
 
 首个新目标是 **wasm32 GC**。Scoop 继续按 Cone 独立编译，消费目标专用的预编译 `scoop.core.slib` 和普通库，输出单个可实例化的 WebAssembly 核心模块。浏览器和 Node.js 共用模块与同一组宿主接口。普通程序的对象、数组、装箱值、闭包和协程帧由 Wasm 引擎回收。程序内保留语言所需的类型信息、分派、初始化和异常逻辑。

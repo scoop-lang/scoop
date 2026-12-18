@@ -260,9 +260,9 @@ C API 分别接收函数和上下文。上下文是指向实例内小块的地�
 
 1. **准备。** 可以缓存 `WebAssembly.Module`，每次运行新建实例。按实际需要预装字体等资源。Emscripten 工厂建立 C 模块、内存、表和系统导入，执行已链接的构造函数一次。构造阶段禁止进入尚未就绪的 Scoop，装载层不重复调用构造函数。
 2. **启动。** 从 B2 起为混合程序申请 Scoop 固定区，从 B3 起按需预留函数表槽。绑定实际 C 导出和 `scoop_host`，实例化 GC 模块并完成数据初始化。沿用 [Startup](../../../compiler/codegen-wasm/src/assembly/startup.rs) 初始化依赖并调用一次用户入口。初始化失败按已取得资源逆序清理。
-3. **挂载。** 命令行与普通测试在入口完成时结束。Web 版 `runUiApplication` 将应用、UiHost、窗口、订阅和回调交给本次挂载的实例持有。`scoop_main` 返回后交还浏览器事件循环。应用仍存活，装载方获得可关闭的实例。
-4. **投递。** [现有宿主](../../../runtime/wasm/host.mjs)与启动 gateway 的异常、退出处理只包围首次入口。把输出、退出码和失败报告提取给启动和后续事件共用。DOM、帧与异步完成只调用已注册的入口，恢复注册时的 Context，返回或抛出后恢复外层 Context。C 返回后由事件入口检查本次投递是否失败，交给已有窗口与 UI 错误处理。无人处理的异常交给宿主错误出口并停止投递。显式退出保留退出码，宿主异常和引擎 trap 分别报告，不重新执行 `scoop_main`。
-5. **关闭。** 先阻止新事件，撤销监听，取消帧与异步订阅。回调内请求关闭时推迟到活动调用退出再完成清理。依次关闭组件根、Surface、渲染及窗口资源，撤销剩余注册、释放固定区并丢弃实例。重复关闭无害。引擎 GC 只负责托管引用，不依赖 JS 终结器调用 C 析构。
+3. **挂载。** 命令行与普通测试在入口完成时结束。Web 版 `runUiApplication` 将应用、UiHost、窗口、订阅和回调交给本次挂载的实例持有。`scoop_main` 返回后交还浏览器事件循环。[装载入口](../../../runtime/wasm/app.mjs)的默认函数接受 `{ canvas, argv, write }`。未挂载时返回数值退出码。挂载成功时返回 `{ close, done }`。`close()` 请求结束，`done` 以退出码完成或以错误拒绝。首轮窗口通知在入口返回后投递。
+4. **投递。** [宿主](../../../runtime/wasm/host.mjs)对启动和后续事件共用输出、退出码与异常边界。DOM、帧与异步完成只调用已注册的入口，恢复注册时的 Context，返回或抛出后恢复外层 Context。C 返回后由事件入口检查本次投递是否失败，交给已有窗口与 UI 错误处理。无人处理的异常交给宿主错误出口并停止投递。显式退出保留退出码，宿主异常和引擎 trap 分别报告，不重新执行 `scoop_main`。
+5. **关闭。** 先阻止新事件，撤销监听，取消帧与异步订阅。回调内请求关闭时推迟到活动调用退出再完成清理。依次关闭组件根、Surface、渲染及窗口资源，撤销剩余注册、释放固定区并丢弃实例。重复关闭无害。若引擎 trap、显式退出或宿主异常已中断 Wasm 激活，宿主撤销外部事件并释放固定区，丢弃实例，不再次进入中断的 Scoop 栈。正常关闭和被回调桥捕获的语言异常都先走窗口清理。引擎 GC 只负责托管引用，不依赖 JS 终结器调用 C 析构。
 
 ## 6. 三个实际使用者
 
@@ -287,7 +287,7 @@ C API 分别接收函数和上下文。上下文是指向实例内小块的地�
 
 | 模块 | 复用 | Web 端需要落实 |
 | --- | --- | --- |
-| `scoop.platform` | 单调时间接口、线程归属检查 | 按目标细分当前无条件选中的目录。为图形提供实例所有者，为 Surface 提供单调时钟。隔离阻塞线程、桌面文件系统和原生 `release` |
+| `scoop.platform` | 单调时间接口、线程归属检查 | 按目标选择资源、归属、时钟、目标描述与词法路径。为图形提供实例所有者，为 Surface 提供单调时钟。隔离阻塞线程、桌面文件系统和原生 `release` |
 | `scoop.text.backend`、`scoop.charset` | Unicode 表、字素分段和大小写折叠 | 先按目标选入 [graphemeBoundaries 与 unicodeCasefold](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/src/unicode.scoop) 及其纯 Scoop 依赖。流式转换和 `NativeByteBuffer` 按实际调用另行接入 |
 | `scoop.graphics`、`scoop.graphics.text` | Skia 公共 C++、路径补丁、绘制、段落、字形与命中 | Web 字体管理器，显式字体字节、回退和资源释放。只在有平台实现时暴露按路径或系统字体发现。先用 CPU Raster |
 | `scoop.window` | 窗口事件、焦点、快捷键、文本输入、ApplicationHandler 与代理投递 | 一个 canvas 对应一个逻辑窗口。处理 CSS 尺寸、DPR、坐标、指针捕获、键盘和窗口关闭。状态更新交回主事件循环 |
@@ -295,11 +295,15 @@ C API 分别接收函数和上下文。上下文是指向实例内小块的地�
 | `scoop.ui` | [UiHost](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/host.scoop)、attach、State、布局、订阅、编辑与语义 | 采用已有外部宿主管理场景的挂载方式。为浏览器选入 UI 集成、输入和关闭实现。避免拉入桌面系统菜单、原生窗口装饰和阻塞主循环 |
 | `scoop.ui.component` 及外观 | 组件、样式、图标与示例状态 | 复用离屏阶段的 graphics.svg，补齐 icons.lucide、ui.style、Material 等依赖，用现有组件示例验收 |
 
+**帧与坐标。** 页面给 canvas 设置明确的 CSS 尺寸。窗口按内容区发布逻辑大小和输入位置。物理分辨率为各轴逻辑长乘 DPR 后向上取整。Surface 只在物理尺寸或 DPR 变化时替换 `RasterSurface` 与像素缓冲区。DPR 作为渲染目标比例传给 Skia，命中区域、语义节点和光标位置保持逻辑坐标。各帧从当前线性内存取得 RGBA8 视图，调用 `putImageData`，呈现完成后才发布场景。位图大小为零或页面隐藏时暂停。
+
+**调用栈。** 组件布局和绘制叠加多层闭包与展开后的值类型。给每个临时值独占一个 Wasm 局部槽会使实际 UI 在 Chrome 上耗尽调用栈。原生根规划与 Wasm 发射共用 [LIR 活跃性](../../../compiler/lir/src/dataflow/liveness.rs)，按控制流和异常边计算块的入口和出口。只有分量序列完全相同、活跃区间不相交的值才能[复用槽](../../../compiler/codegen-wasm/src/body/intervals.rs)。参数、取址后的线性存储和指令发射所需的临时槽独立管理。这项优化不需要在浏览器端做二次编译或修改 WAT。
+
 **常驻入口。** 沿用 [runUiApplication](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/platform/desktop/application.scoop) 的组件工厂和字体参数。桌面入口通过 `UiHost.use` 包住阻塞的 [ApplicationOwner.run](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/owner/application_owner.scoop)，退出时在 finally 中撤销回调。Web 版将安装、事件处理和拆除分开，按[§5.4](#lifecycle)延长持有时间。沿用 [UI 场景合同](../../specs/SCOOP-UI-SPEC.md)中的挂载、反挂载和错误顺序。
 
-**事件通路。** 浏览器绑定由 window 的目标适配提供。JS 监听器把事件编码为短期 C 参数，经同一函数表和回调上下文进入 ApplicationHandler，再交给 Surface 和 UiHost。同步决定是否消费键盘或指针事件，其余更新沿用已有排队与重入规则。事件携带的字节在返回前复制，异步结果后续独立投递。需要时恢复原有 continuation 并遵守取消。关闭后完成的异步请求不能触发新帧。
+**事件通路。** 浏览器绑定由 window 的目标适配提供。JS 监听器把事件编码为短期 C 参数，经同一函数表和回调上下文进入 ApplicationHandler，再交给 Surface 和 UiHost。Surface 将按键路由的 `preventDefault` 与 `consume` 结果传回窗口，同步取消浏览器相应的默认动作。指针按下时由应用选择焦点，避免默认操作把焦点从 DOM 编辑器移回画布。其他更新沿用已有排队与重入规则。事件携带的字节在返回前复制，异步结果后续独立投递。需要时恢复原有 continuation 并遵守取消。关闭后完成的异步请求不能触发新帧。
 
-**文本和辅助功能。** 输入法使用真实 DOM 编辑元素，处理 composition、[beforeinput](https://developer.mozilla.org/en-US/docs/Web/API/Element/beforeinput_event)、input、选区、焦点与剪贴板。沿用文字层的 UTF-8 字节与 UTF-16 偏移映射，区分字素边界。将 UI 语义树投影为可聚焦、有名称和操作的 DOM 节点，沿用同一份布局与事件派发。资源加载失败、剪贴板被拒绝和失焦都要有可观察的结果。
+**文本和辅助功能。** 输入法使用真实 DOM 编辑元素，处理 composition、[beforeinput](https://developer.mozilla.org/en-US/docs/Web/API/Element/beforeinput_event)、input、选区、焦点与剪贴板。沿用文字层的 UTF-8 字节与 UTF-16 偏移映射，区分字素边界。将 UI 语义树投影为可聚焦、有名称和操作的 DOM 节点，沿用同一份布局与事件派发。真实编辑器持有已提交的文本和标记范围。活动的 textarea 以连接、快照版本和操作序号区分输入，组合结束时合并紧随的重复通知。剪贴板事件直接使用本次 DataTransfer。菜单异步读取只在原编辑器、菜单和实例仍有效时交付，拒绝时通过画布的 `scoopclipboarderror` 事件报告。静态文字进入段落正文，按钮和复选框通过同一语义提供者执行操作。
 
 **完成标准。** [自绘 Counter](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui/examples/custom)运行完整组件树，再验证[标准组件状态示例](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/state)与中文编辑。JS 允许负责宿主和显示，计数器状态、布局、命中、重绘与资源生命周期必须来自真实 Scoop 实现。
 
