@@ -1,5 +1,9 @@
 # Scoop 基础控件库规范
 
+## Web 画布目标
+
+Web 组件沿用既有布局、绘制、状态和交互实现。窗口和输入合同见[窗口规范](SCOOP-WINDOW-SPEC.md)、[输入用途](SCOOP-WINDOW-TEXT-INPUT-PURPOSE-SPEC.md)和[辅助功能](SCOOP-UI-ACCESSIBILITY-SPEC.md)。应用显式部署字体。图标与样式均经普通 Cone 依赖选择。列表重排继续按稳定标识保存状态。
+
 2026-11-06 整改 P1：所有自绘及惰性元素沿 UI 规范的 Element<L>／LazyElement<L> 返回完整 LayoutResult<L>，scene 仅使用最终选中的布局数据。ActionInk、Frame、文字、滚动与虚拟列表等测量几何随结果保存；颜色等仅像素输入在 scene 采样。P4 将公开协议统一为持有构造作用域的抽象基类，并统一使用根默认字体，不增加兼容控件或第二套协议。当前实施状态见 [整改实施记录](../ui/REMEDIATION-PROGRESS.md)。
 
 日期：2026-11-04。状态：原有 Label／Button／Checkbox、Row／Column／Stack／Frame、完整主题展示及后台下载／宿主组合已完成 macOS aarch64 与 x86_64 Rosetta 验证，实际范围见 [UI 实施记录](../ui/PROGRESS.md)。新增场景协议迁移及基础交互按[本期实施记录](../ui/foundations/PROGRESS.md)分批验收。框架合同见 [UI 规范](SCOOP-UI-SPEC.md)，公共文本合同见 [文本排版规范](SCOOP-GRAPHICS-TEXT-SPEC.md)，主题绘图／几何见[主题规范](SCOOP-UI-THEME-SPEC.md)，分层与实施顺序见 [UI 设计](../ui/DESIGN.md)。
