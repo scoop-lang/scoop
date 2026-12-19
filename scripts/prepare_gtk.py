@@ -115,7 +115,7 @@ def prepare(args):
     def query(*arguments):
         return subprocess.check_output([tool, *arguments], env=environment, text=True).strip()
 
-    release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
+    release = tomllib.loads(RELEASE_CONFIG.read_text())["linux_desktop"]
     query("--atleast-version=" + release["minimum_gtk"], "gtk4")
     query("--atleast-version=" + release["minimum_libadwaita"], "libadwaita-1")
     include_flags = shlex.split(query("--cflags-only-I", "gtk4", "libadwaita-1"))

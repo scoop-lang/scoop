@@ -82,7 +82,7 @@ pub(super) fn execute(
         scoop_toolchain::configured_sysroot_root(sysroot)
             .map_err(crate::cli::commands::toolchain)?,
     )?;
-    let target = scoop_toolchain::CToolchainOptions {
+    let tools = scoop_toolchain::CToolchainOptions {
         sysroot: Some(sysroot.clone()),
         compiler: args.cc,
         deployment: Default::default(),
@@ -91,9 +91,10 @@ pub(super) fn execute(
             .native_sysroot
             .map(|path| absolute(&cwd, path))
             .transpose()?,
-    }
-    .request(selection.canonical_triple().into())
-    .map_err(crate::cli::commands::toolchain)?;
+    };
+    let target = tools
+        .request(selection.canonical_triple().into())
+        .map_err(crate::cli::commands::toolchain)?;
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
         None => scoop_toolchain::installed_host_tool("scoopc")
@@ -132,6 +133,7 @@ pub(super) fn execute(
         selection.canonical_triple(),
         BuildProfile::Debug,
         args.cache_dir,
+        tools.native_sysroot.as_deref(),
     )?;
     let compiler = PairedScoopcLocator::new(compiler).map_err(config)?;
     let context = BuildContext {

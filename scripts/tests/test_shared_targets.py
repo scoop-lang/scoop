@@ -85,6 +85,17 @@ class SharedTargets(unittest.TestCase):
                 self.assertEqual(entry["ios"], list(IOS_TARGETS))
                 self.assertIn(MINGW, entry["targets"])
 
+    def test_linux_host_and_target_have_distinct_libc_requirements(self):
+        for host in (LINUX, ARM):
+            with self.subTest(host=host):
+                entry = package_manifest.host_entry(host, self.release)
+                target = self.release["targets"][entry["default-target"]]
+                self.assertEqual(entry["requirements"]["minimum_libc"], "2.35")
+                self.assertEqual(target["minimum_libc"], "2.31")
+                for requirements in (entry["requirements"], target):
+                    self.assertNotIn("minimum_gtk", requirements)
+                    self.assertNotIn("minimum_libadwaita", requirements)
+
     def test_installer_requires_string_values_in_target_requirements(self):
         for target, requirements in self.release["targets"].items():
             for key, value in requirements.items():

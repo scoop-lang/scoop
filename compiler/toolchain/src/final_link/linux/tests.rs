@@ -59,6 +59,7 @@ fn linux_final_profiles_link_and_run_with_the_selected_libc_and_llvm_unwinder() 
             .arg(&depfile)
             .arg(object);
         linux.append_system_libraries(&mut command);
+        assert_eq!(command.get_args().any(|arg| arg == "-ldl"), triple == gnu);
         probe::run(&mut command).unwrap();
         let inputs = probe::linker_libraries(&depfile, &binary).unwrap();
         for input in linux.elf_inputs().system_paths {

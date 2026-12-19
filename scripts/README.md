@@ -14,7 +14,9 @@ python3 scripts/checkout_libraries.py
 
 多个 target 可以并行准备到同一个 sysroot。公共 runtime 头文件共用 sysroot 内的更新记录，并通过已有文件锁协调发布；各 target 的 Cone、runtime 产物与工作目录仍独立。
 
-发行配置集中在 `release.toml`。macOS 宿主工具基线为 27.0.1，两个 macOS 架构的目标库基线为 15.0，iOS 真机与模拟器的目标库基线为 17.0，Linux 构建环境为 Ubuntu 26.04.1、glibc 2.43／musl 1.2.5；只在相应环境完成验证后声明支持，不推定更老系统可用。LLVM 的固定版本取自同一文件的 `llvm` 字段，CPU 使用 AArch64 generic／x86-64。工具构建时写入默认 Darwin 最低版本，应用按 `--macos-deployment-target`／`--ios-deployment-target`、对应的 Xcode 部署环境变量、发行基线的顺序选择最低版本。该值贯通 Scoop 对象、C bridge、native、runtime 与最终链接。预编译 `.slib` 与 runtime 的最低版本均须兼容。OpenSSL 准备使用同一设置。
+发行配置集中在 `release.toml`。macOS 宿主工具基线为 27.0.1，两个 macOS 架构的目标库基线为 15.0，iOS 真机与模拟器的目标库基线为 17.0，Linux 的 x86_64 和 AArch64 宿主在 Ubuntu 22.04（glibc 2.35）容器中构建。GNU 命令行应用选用 Ubuntu 20.04 开发文件时可部署到 glibc 2.31 环境。musl 构建基线为 1.2.2。详见 [Linux 部署与验证](../docs/distribution/LINUX-COMPATIBILITY.md)。LLVM 的固定版本取自同一文件的 `llvm` 字段，CPU 使用 AArch64 generic／x86-64。工具构建时写入默认 Darwin 最低版本，应用按 `--macos-deployment-target`／`--ios-deployment-target`、对应的 Xcode 部署环境变量、发行基线的顺序选择最低版本。该值贯通 Scoop 对象、C bridge、native、runtime 与最终链接。预编译 `.slib` 与 runtime 的最低版本均须兼容。OpenSSL 准备使用同一设置。
+
+Linux 打包使用同一发行版的 LLVM、LLDB 和 CPython 3.13，容器内使用独立的 Python 工具目录。用 `python -m pip install patchelf==0.19.3.0` 安装发行流程采用的版本，确认该命令所在目录优先于系统 PATH 中的旧版。对已经解包并完成 post-install 的目录执行 `bash scripts/check_linux_deployment.sh "$SCOOP_SYSROOT"`，用 Docker 验证 22.04 宿主、默认编译与 20.04 上的 GNU、C++ 程序。
 
 宿主 Rust 命令保留 rustc 对应目标的默认 CPU 基线，Darwin/AArch64 使用 Apple Silicon 平台特性，Linux/amd64 使用 x86-64；Scoop backend 的 generic CPU 设置不传给宿主 Cargo 构建，以免移除 Apple 平台依赖所需的 AES／SHA2 等特性。
 
@@ -265,7 +267,7 @@ python3 scripts/install_toolchain.py
 python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 ```
 
-默认安装根为 `~/.scoop`。使用 `scoop-install 0.6.0` 或更新版本。默认安装宿主和默认目标，更新时保留所选目标。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
+默认安装根为 `~/.scoop`。Ubuntu 22.04 使用 `scoop-install 0.6.1` 或更新版本。默认安装宿主和默认目标，更新时保留所选目标。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
 
 本地入口默认复用相邻的 `scoop-dep/downloads`（如果存在），按标签选择支持包。可用 `--work-dir`、`--download-dir` 和 `--support-dir` 指定其他位置。打包使用与 LLDB 匹配的 Python，可通过 `--debugger-python` 指定。Cargo 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓离线文档入口索引生成，之后用 `scoop-install docs` 补齐。
 

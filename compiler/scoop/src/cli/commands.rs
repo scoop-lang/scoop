@@ -231,8 +231,11 @@ pub(super) fn execute(
             let request = scoop::LinkRequest {
                 cache_dir: absolute(
                     &cwd,
-                    scoop_toolchain::configured_cache_root(args.cache_dir)
-                        .map_err(crate::cli::commands::toolchain)?,
+                    scoop_toolchain::configured_cache_root(
+                        args.cache_dir,
+                        c_toolchain.native_sysroot.as_deref(),
+                    )
+                    .map_err(crate::cli::commands::toolchain)?,
                 )?,
                 root_slib: absolute(&cwd, args.root_slib)?,
                 dependency_slibs: paths(&cwd, args.dependency_slib)?,

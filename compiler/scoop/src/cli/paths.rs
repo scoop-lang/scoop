@@ -21,6 +21,7 @@ pub(super) fn build_cache(
     canonical_triple: &str,
     profile: BuildProfile,
     explicit: Option<PathBuf>,
+    native_sysroot: Option<&Path>,
 ) -> BuildResult<ArtifactCacheRoot> {
     let path = explicit
         .or_else(|| std::env::var_os("SCOOP_CACHE_DIR").map(PathBuf::from))
@@ -30,6 +31,9 @@ pub(super) fn build_cache(
                 .join("build")
                 .join(profile.as_str())
         });
-    ArtifactCacheRoot::new(scoop_toolchain::versioned_cache_root(absolute(cwd, path)?))
-        .map_err(config)
+    ArtifactCacheRoot::new(scoop_toolchain::versioned_cache_root(
+        absolute(cwd, path)?,
+        native_sysroot,
+    ))
+    .map_err(config)
 }
