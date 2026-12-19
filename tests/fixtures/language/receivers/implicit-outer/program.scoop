@@ -40,3 +40,13 @@ fun Branch.rejectAnonymous(): Leaf.() -> Int =
 fun Branch.rejectSuspend(): suspend Leaf.() -> Int = suspend { spacing }
 
 fun main() {}
+
+class Timer {
+    suspend fun waitForTimer() {}
+}
+
+class Model(private val timer: Timer) {
+    fun run(scope: CoroutineScope) {
+        scope.launch { timer.waitForTimer() }
+    }
+}

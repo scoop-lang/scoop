@@ -197,3 +197,34 @@ fn receiver_boundaries_allow_current_function_properties_before_outer_methods() 
     lower_user(scoop_parser::parse(text).unwrap())
         .expect("current function property wins normally");
 }
+
+#[test]
+fn member_overloads_preserve_the_argument_failure_in_either_order() {
+    let single = "fun run(block: Inner.() -> Int) {}";
+    let pair = "fun run(flag: Boolean, block: Inner.() -> Int) {}";
+    for (first, second) in [(single, pair), (pair, single)] {
+        let text = format!(
+            r#"
+            class Inner
+            class Runner {{
+                {first}
+                {second}
+            }}
+            class Outer(val number: Int) {{
+                fun test(runner: Runner) {{ runner.run {{ number }} }}
+            }}
+            fun main() {{}}
+            "#
+        );
+        let errors = lower_user(scoop_parser::parse(&text).unwrap())
+            .expect_err("an invalid argument must not be hidden by the other overload");
+        let cause = errors
+            .iter()
+            .flat_map(|diagnostic| &diagnostic.notes)
+            .flat_map(|candidate| &candidate.notes)
+            .find(|cause| cause.message.contains(DIAGNOSTIC))
+            .unwrap_or_else(|| panic!("missing receiver cause: {errors:#?}"));
+        let span = cause.span().unwrap();
+        assert_eq!(&text[span.start as usize..span.end as usize], "number");
+    }
+}

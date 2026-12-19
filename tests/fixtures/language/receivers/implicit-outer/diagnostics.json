@@ -308,5 +308,28 @@
       "start": 266
     },
     "severity": "error"
+  },
+  {
+    "code": "E0716",
+    "message": "implicit use of an outer receiver is not allowed",
+    "notes": [
+      {
+        "code": "H0402",
+        "kind": "help",
+        "message": "use `this@label` or an explicit object reference",
+        "notes": [],
+        "origin": {
+          "kind": "none"
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 1242,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 1237
+    },
+    "severity": "error"
   }
 ]
