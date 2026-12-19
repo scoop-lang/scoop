@@ -23,6 +23,10 @@ UI = (
     "icons.lucide",
     "ui.style",
     "ui.style.material",
+    "ui.style.shadcn",
+    "ui.style.fluent",
+    "ui.style.liquidglass",
+    "ui.style.macos",
     "ui.component",
 )
 APPS = {
@@ -30,6 +34,7 @@ APPS = {
     "state": "src/scoop.ui.component/examples/state",
     "editor": "examples/wasm-editor",
     "webgl": "examples/wasm-webgl",
+    "gallery": "src/scoop.ui.component/examples/shadcn/web",
     "lifecycle": ROOT / "tests/web/lifecycle",
 }
 
@@ -65,6 +70,8 @@ def publish_libraries(work, base, ui):
             version = manifest["cone"]["version"]
             data = plan(source, ROOT, f"scoop/{name}/v{version}")
             if data["targets"] is not None:
+                if TARGET not in data["targets"]:
+                    raise ValueError(f"{name} does not publish for {TARGET}")
                 data["targets"] = [TARGET]
                 data["facts"] = {TARGET: data["facts"][TARGET]}
             stage(project, data, ROOT / "sysroot/lib")
@@ -75,10 +82,13 @@ def build_apps(work, output, ui):
     fonts = ui / "src/scoop.graphics.text/tests/data"
     for name, path in APPS.items():
         source = ui / path
-        if name == "webgl" and not source.is_dir():
-            continue
         app = work / name
-        shutil.copytree(source, app, ignore=shutil.ignore_patterns("target", "Cone.lock"))
+        ignore = shutil.ignore_patterns("target", "Cone.lock", ".scoop")
+        if name == "gallery":
+            # Preserve the same relative dependency used by the native hosts.
+            shutil.copytree(source.parent / "src", app / "src", ignore=ignore)
+            app = app / "web"
+        shutil.copytree(source, app, ignore=ignore)
         command = [
             "scoop",
             "build",
@@ -99,12 +109,18 @@ def build_apps(work, output, ui):
         if name in ("state", "editor"):
             for font in ("Roboto-Regular.ttf", "NotoSansCJK-VF-subset.otf.ttc"):
                 command.extend(["--web-resource", fonts / font])
+        if name == "gallery":
+            for font in sorted((source / "fonts").glob("Gallery-*")):
+                command.extend(["--web-resource", font])
+            shutil.copyfile(source / "index.html", output / "gallery.html")
         subprocess.run(command, check=True)
     shutil.copyfile(ui / APPS["editor"] / "index.html", output / "index.html")
     licenses = output / "licenses"
     licenses.mkdir(exist_ok=True)
     for name in ("Roboto-LICENSE.txt", "Noto-LICENSE.txt"):
         shutil.copyfile(fonts / name, licenses / name)
+    for notice in (ui / APPS["gallery"] / "fonts").glob("*-LICENSE.txt"):
+        shutil.copyfile(notice, licenses / ("Gallery-" + notice.name))
     for source in (ui / "vendor/skia").glob("*LICENSE*"):
         shutil.copyfile(source, licenses / source.name)
 
