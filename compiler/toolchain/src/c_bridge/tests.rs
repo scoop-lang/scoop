@@ -1,6 +1,20 @@
 use super::*;
 use std::path::absolute;
 
+#[cfg(unix)]
+#[test]
+fn toolchain_probes_inherit_the_search_path_and_set_the_diagnostic_environment() {
+    let output = command_text(
+        "/bin/sh",
+        &["-c", r#"printf '%s\n' "$LC_ALL" "$TZ" "$PATH""#],
+    )
+    .unwrap();
+    assert_eq!(
+        output,
+        format!("C\nUTC\n{}", std::env::var("PATH").unwrap())
+    );
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn system_resolver_qualifies_the_actual_probe_object() {

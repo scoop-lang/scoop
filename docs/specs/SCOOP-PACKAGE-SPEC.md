@@ -592,6 +592,7 @@ add/remove 先验证拟写的 TOML，再原子替换该 manifest；解析由后�
 
 ```sh
 scoop install dev.tools:hello
+scoop install scoop:scoop-codec-generator
 scoop install dev.tools:hello:1.2.0 --registry local
 scoop install --path . -p dev.tools:lint
 scoop install --list
@@ -608,9 +609,9 @@ bin = "lint"
 subcommand = "lint"
 ```
 
-未声明该表时只安装名为 Cone name 的 bin。声明后只安装列出的入口，至少一项，支持 `bin`、`subcommand` 和 `generator` 各一个字符串，可组合。名字是单个可移植文件名，使用 ASCII 字母、数字、点、下划线及连字符，以字母或数字开头，禁止尾点。扩展名按宿主追加。三个入口分别位于安装 home 的 `bin/<name>`、`commands/scoop-<name>`、`generators/<name>`。例如 `generator = "dev.tools.orm"` 对应 `@GenerateWith("dev.tools.orm", …)`。工具协议及查找顺序见实现规范 §2.7。普通构建和依赖获取不触发安装。
+未声明该表时只安装名为 Cone name 的 bin。声明后只安装列出的入口，至少一项，支持 `bin`、`subcommand` 和 `generator` 各一个字符串，可组合。名字是单个可移植文件名，使用 ASCII 字母、数字、点、下划线及连字符，以字母或数字开头，禁止尾点。扩展名按宿主追加。三个入口分别位于安装 home 的 `bin/<name>`、`commands/scoop-<name>`、`generators/<name>`。例如 `scoop:scoop-codec-generator` 声明 `generator = "scoop.codec"`，对应 `@GenerateWith("scoop.codec", …)`。工具协议及查找顺序见实现规范 §2.7。普通构建和依赖获取不触发安装。
 
-成功构建后按 `group:name` 记录版本和入口。不同包不能占用同一入口，不覆盖已有无关文件、工具链命令、内置子命令或内置 generator。同包重装更新全部入口，移除不再声明的旧入口。构建或安装失败保留旧安装。list 显示坐标及全部入口，uninstall 只移除指定包的入口和登记，均无需项目或联网。
+成功构建后按 `group:name` 记录版本和入口。不同包不能占用同一入口，不覆盖已有无关文件、工具链命令或内置子命令。同包重装更新全部入口，移除不再声明的旧入口。构建或安装失败保留旧安装。list 显示坐标及全部入口，uninstall 只移除指定包的入口和登记，均无需项目或联网。
 
 ## 11. 缓存与可测试性
 

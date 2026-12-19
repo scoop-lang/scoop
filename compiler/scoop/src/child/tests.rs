@@ -155,12 +155,12 @@ fn production_runner_preserves_linux_tools_and_reuses_scratch_root() {
         let gcc_check = if expects_real_gcc {
             "test -x \"$REALGCC\" || exit 9\n\"$REALGCC\" -dumpmachine >/dev/null || exit 9"
         } else {
-            "test -z \"${REALGCC+x}\" || exit 9"
+            ""
         };
         fake_compiler_body(
             &compiler,
             &format!(
-                "/bin/cat >/dev/null\ntest -n \"$PATH\" || exit 9\n{gcc_check}\ncase \"$TMPDIR\" in \"$PWD\"/scratch) ;; *) exit 9 ;; esac\ntest -d \"$TMPDIR\" || exit 9\nprintf '{response}'"
+                "/bin/cat >/dev/null\ntest -n \"$PATH\" || exit 9\n{gcc_check}\ntest \"$TMPDIR\" = \"${{0%/*}}/scratch\" || exit 9\ntest -d \"$TMPDIR\" || exit 9\nprintf '{response}'"
             ),
         );
         let io = ChildIoPlan::new(scratch.clone()).with_toolchain(target.c_bridge_toolchain());

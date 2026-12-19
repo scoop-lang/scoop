@@ -1,11 +1,16 @@
 package test.tools
 
 import scoop.json.*
+import scoop.platform.env.environmentVariable
 import scoop.platform.io.*
 import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.system.OsString
 import scoop.text.*
 
 fun main() {
+    if (environmentVariable("GENERATOR_TEST_VALUE") != Some(OsString.fromString("from driver"))) {
+        throw IllegalStateException()
+    }
     val length = standardInput.readLine()!!.substringAfter(": ").toLong()
     while (standardInput.readLine()!! != "") {}
     val request = NativeByteBuffer

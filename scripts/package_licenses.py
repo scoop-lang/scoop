@@ -88,7 +88,6 @@ def collect_bin(root, repository, host):
             "scoopc",
             "scoop-api",
             "scoop-linker",
-            "scoop-generators",
             "scoop-lsp",
             "scoop-pm",
             "scoop-pgo",

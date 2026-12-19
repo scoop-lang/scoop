@@ -81,7 +81,6 @@ pub(crate) fn resolve(
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let mut command = Command::new(&driver);
     command
-        .env_clear()
         .env("LC_ALL", "C")
         .env("LANG", "C")
         .env("TZ", "UTC")

@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use scoop_protocol::ScoopcProtocolCapabilityV1;
 
@@ -24,16 +23,4 @@ impl ResolvedPairedScoopc {
     pub fn protocol(&self) -> ScoopcProtocolCapabilityV1 {
         ScoopcProtocolCapabilityV1::current()
     }
-}
-
-pub(crate) fn compiler_command(executable: &Path) -> Command {
-    let mut command = Command::new(executable);
-    command.env_clear();
-    #[cfg(windows)]
-    command.envs(
-        ["PATH", "SystemRoot"]
-            .into_iter()
-            .filter_map(|name| std::env::var_os(name).map(|value| (name, value))),
-    );
-    command
 }

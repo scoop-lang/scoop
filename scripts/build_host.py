@@ -35,9 +35,6 @@ TOOLS = (
     "scoop-link",
     "scoop-lsp",
     "scoop-pm",
-    "scoop-codec-generator",
-    "scoop-cli-generator",
-    "scoop-db-generator",
 )
 
 
@@ -361,8 +358,6 @@ def build_locked(args, release, work, python):
             "scoopc",
             "-p",
             "scoop-linker",
-            "-p",
-            "scoop-generators",
             "-p",
             "scoop-lsp",
             "-p",

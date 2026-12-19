@@ -14,7 +14,7 @@ iOS 和 HarmonyOS 工程工具及模板已移出宿主包。在 macOS 上运行 
 
 `scoop pm resolve`、`fetch`、`update` 和自动准备依赖的构建命令会显示 registry 下载进度，原生归档标明目标 triple。缓存命中时没有下载日志。可写模式下，PM 会在求解和下载成功后自动重建格式 1 的 `Cone.lock`。`--locked` 和 `--frozen` 仍禁止改写锁文件。
 
-宿主工具链新增 `scoop-db-generator`。依赖 `scoop:scoop.db` 并使用 `@GenerateWith("scoop.db", …)` 的项目可以直接运行 `scoop build`、`scoop check` 或 `scoop test`。行映射接口由数据库库的 `scoop.db.row` 包提供。
+编解码、命令行参数和数据库行映射生成器已移至 [scoop-generators](https://github.com/scoop-lang/scoop-generators)。升级后，在构建机上按需运行 `scoop install scoop:scoop-codec-generator`、`scoop install scoop:scoop-cli-generator` 或 `scoop install scoop:scoop-db-generator`。现有 `@GenerateWith` 声明沿用 `scoop.codec`、`scoop.cli` 和 `scoop.db`。
 
 采用共享目标清单后，各宿主的 `scoop-install target list` 提供同一组 triple，默认只装本机目标。`target add` 按需下载对应归档。`target list --installed` 显示本机选择。交叉链接取决于目标 SDK 和外部开发库，跨系统生成的程序要在匹配的环境里运行。
 

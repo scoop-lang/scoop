@@ -14,7 +14,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 [scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
+发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
 标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`。两步都成功后，稳定版本和预发布版本均更新根目录的 `latest.toml`。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
 
@@ -107,7 +107,7 @@ Windows runtime 的普通 COFF 对象可包含 CRT headers 生成的重复可合
 
 MinGW 的 native sysroot 是对应 CRT 的完整 LLVM-MinGW prefix。Microsoft 环境可由已安装 Build Tools／SDK 发现，也可在显式 native sysroot 的 `msvc.toml` 中提供 `[msvc]` 表的 `vc_tools`、`windows_sdk`、`sdk_version`；前两项分别指向所选 `VC/Tools/MSVC/<version>` 与 Windows SDK 根，支持相对于该配置文件的路径。跨宿主使用同一显式布局。generated-C 调用配置通过 stdin 预处理固定的实际 headers，取得既有 Clang／目标／CRT 宏身份；不创建探测源码或对象，不以空 C 函数的编译结果重复确认选中的 COFF 目标。LLP64 和对象布局来自所选目标，真实生成桥继续包含所需布局断言。工具／SDK 状态不进入更新判断；调用配置只在本次需要生产时准备并在进程内复用。
 
-Microsoft 发现同时支持普通 shell 与已初始化的 Visual Studio 开发环境。工具发现结果的环境覆盖当前进程的同名 INCLUDE／LIB／PATH；发现库复用开发环境而未返回覆盖项时，保留继承的有效搜索路径。解析后的目录进入正常调用记录，不能因随后清理编译器子进程环境而丢失已选 SDK／CRT。
+Microsoft 发现同时支持普通 shell 与已初始化的 Visual Studio 开发环境。工具发现结果的环境覆盖当前进程的同名 INCLUDE／LIB／PATH；发现库复用开发环境而未返回覆盖项时，保留继承的有效搜索路径。解析后的目录进入正常调用记录，编译器子进程沿用已选 SDK／CRT。
 
 仓库的 `scripts/release.toml` 记录发行所用 LLVM 精确版本、系统与 CPU 基线。构建宿主命令时将各已登记 Darwin target 的默认部署版本编入工具；普通命令不读取打包配置或发行清单。macOS 使用 `--macos-deployment-target`，iOS 真机和模拟器使用 `--ios-deployment-target`。在 `scoop bundle` 项目模式中，显式 macOS 选项同时设置主程序的部署版本和 `LSMinimumSystemVersion`，覆盖打包配置中的最低版本。若随包分发的其他二进制要求更高版本，打包报错。显式选项优先于对应环境变量 `MACOSX_DEPLOYMENT_TARGET`／`IPHONEOS_DEPLOYMENT_TARGET`，其次取目标的发行基线。版本格式为 `major.minor[.patch]`，非法值和不适用的显式选项应报错。有效版本贯通 Scoop 对象、generated-C、用户 native、runtime、startup 和最终链接，以规范化数值参与源码编译、原生生产和最终程序的更新判断。SDK 版本记录实际 SDK。Apple 目标的 `.slib` 在 manifest 中保存实际编译的最低版本。最终链接时，根产物及其依赖的最低版本均须小于等于应用部署版本；不兼容的诊断给出 Cone 坐标、平台和双方版本。Linux 按架构使用 x86-64 或 Armv8-A CPU 基线和所选 libc 工具链，发行最低 libc 版本由对应构建／验证环境确定，不能仅靠一个版本参数降低实际动态依赖。
 
@@ -123,7 +123,7 @@ OpenSSL 的 Darwin/AArch64 构建同样保留上游目标配置与 Apple Clang �
 
 Windows 发行包按宿主 PE 的实际 imports 收集非系统 DLL，递归包含其依赖，并放在对应宿主 executable 的相邻目录；内置外部命令遵守相同的加载规则。Windows 基线自带的系统 DLL 与 API-set 不复制。LLVM 的 DLL 优先从本次选定的 LLVM 安装取得，宿主命令启动不依赖开发机 PATH 中的另一份 LLVM 或 MinGW DLL。目标开发资源及 SDK／toolset 的选择仍由各 target 的 native 构建合同负责。
 
-Linux generated-C 支持 GCC 与 GNU 风格 Clang。GNU 环境省略 `--cc` 时优先使用当前 Scoop 命令安装目录下的 `libexec/llvm/bin/clang`，未配套 LLVM 的开发布局回退到 PATH 中的 `gcc`；musl 环境默认仍为 `musl-gcc`。显式 `--cc` 优先，native C++ 默认沿已有配对规则选择同一套 `clang++` 或 `g++`。随包 Clang 与显式编译器均在实际需要编译时定位，不为缓存更新监视安装位置与候选状态。先通过无系统头文件的预定义宏探测实际 compiler family；Clang 显式使用所选 LLVM machine triple，两者使用所选 native sysroot。`REALGCC` 只传给实际 `musl-gcc` wrapper；直接 GCC、Clang 不依赖第二个 GCC 可执行文件。真实 header/object probe 检查 libc、LP64 与机器，误选另一 libc 的 driver 必须得到不匹配诊断。Linux producer 合同保存 GCC 或 Clang 的版本和预处理配置；Clang identity 与 Windows 共用纯数据编码，native 环境仍由完整 target 区分。
+Linux generated-C 支持 GCC 与 GNU 风格 Clang。GNU 环境省略 `--cc` 时优先使用当前 Scoop 命令安装目录下的 `libexec/llvm/bin/clang`，未配套 LLVM 的开发布局回退到 PATH 中的 `gcc`；musl 环境默认仍为 `musl-gcc`。显式 `--cc` 优先，native C++ 默认沿已有配对规则选择同一套 `clang++` 或 `g++`。随包 Clang 与显式编译器均在实际需要编译时定位，不为缓存更新监视安装位置与候选状态。先通过无系统头文件的预定义宏探测实际 compiler family；Clang 显式使用所选 LLVM machine triple，两者使用所选 native sysroot。只有实际使用 `musl-gcc` wrapper 时才显式设置 `REALGCC`；直接 GCC、Clang 不依赖第二个 GCC 可执行文件。真实 header/object probe 检查 libc、LP64 与机器，误选另一 libc 的 driver 必须得到不匹配诊断。Linux producer 合同保存 GCC 或 Clang 的版本和预处理配置；Clang identity 与 Windows 共用纯数据编码，native 环境仍由完整 target 区分。
 
 GNU 风格 C++ driver 独立探测 compiler family，Clang 的 target 参数不传给 GCC。GCC 专用的 specs、`cc1`／`cc1plus`、`collect2` 与隐式 sysroot 查询只在相应 GCC 操作中使用。Linux Clang 与 GCC 沿用目标选择的 GNU ld、编译器辅助库、GNU C++ 标准库及 LLVM unwind 配置；接入 Clang 不同时新增另一套 libc／C++ ABI／linker 环境。两种 producer 的实际对象、C ABI、TLS 和原生链接通过定向验证，工具探测仍只编译／读取对象，不执行交叉目标程序。compiler protocol 的调用配置显式保存 Linux compiler 选择；不保存工具状态巡检记录。
 
@@ -1429,7 +1429,7 @@ run 直接执行本次成功构建确定的文件；同一请求构建失败时�
 
 `--sysroot` 定位 Scoop core 及上述 `scoop` group 默认产物；Linux 的 `--cc`、`--native-sysroot` 选择 C 工具链。`--unwind-prefix` 和 `--link-mode static|dynamic` 属于 runtime/executable 链接输入，library `.slib` 构建不要求 unwind archive。Linux 缺省 unwind prefix 为 `<Scoop sysroot>/lib/<canonical triple>/unwind`。Darwin 使用所选 Xcode 开发环境。
 
-三个宿主命令按显式 `--sysroot`、`SCOOP_SYSROOT`、实际执行文件所属 `bin` 的父目录依次选择 Scoop sysroot。默认定位跟随执行文件的普通 symlink，不依赖 cwd 或编译时仓库路径；显式相对路径仍按调用者 cwd 解析。开发工具从 Cargo 输出目录执行时也必须显式选择开发 sysroot。配套 scoopc 默认取实际 scoop 执行文件的相邻位置，显式 sysroot 不改变已选宿主命令。Windows 上默认配套命令和内置 generator 使用 `.exe` 文件名；显式工具路径保持原样。
+三个宿主命令按显式 `--sysroot`、`SCOOP_SYSROOT`、实际执行文件所属 `bin` 的父目录依次选择 Scoop sysroot。默认定位跟随执行文件的普通 symlink，不依赖 cwd 或编译时仓库路径；显式相对路径仍按调用者 cwd 解析。开发工具从 Cargo 输出目录执行时也必须显式选择开发 sysroot。配套 scoopc 默认取实际 scoop 执行文件的相邻位置，显式 sysroot 不改变已选宿主命令。Windows 上的配套命令使用 `.exe` 文件名。显式工具路径保持原样。
 
 因此将工具包解压到 `~/.scoop` 并从 `~/.scoop/bin` 启动时，默认系统库位置就是 `~/.scoop/lib/<canonical-target-triple>`；debug／release 应用及空缓存均直接消费其中的预编译 `.slib`。随包 `src` 不参与默认构建，显式 source locator 或直接构建库源码才请求重编。安装到其他位置仍沿同一相邻 sysroot 规则，不额外混用 HOME 下另一套库。
 
@@ -1471,6 +1471,8 @@ native 与 runtime 的真实编译保存源码、depfile 中实际使用的头�
 
 Cone native 构建共用本次对象输出目录存放必要的 depfile 和中转输入，不为每个源码建立临时目录。GCC、Clang 与 clang-cl 通过 stdin 接收内存中的预处理文本，输入语言明确选择 C／C++／ObjC 的预处理形式；cl 保留一个可复用的必要输入文件。宏处理、已展开的 include 名称及诊断行映射仍由一次正常预处理取得：单独的编译 depfile 不包含实际 include 搜索候选，不能据此省略这一步。源码之间的宏作用域、静态定义和初始化顺序保持原翻译单元语义。
 
+驱动、编译器和配套工具启动子进程时默认继承调用者的环境，仅按当前命令的需要设置临时目录、已选工具链的搜索路径、诊断语言、时区等个别变量。`scoopc` 沿用驱动的工作目录，保证相对路径的解析一致。
+
 父调度只在实际需要写入产物或显式阶段输出时创建 staging 目录，各 Cone 使用同一 staging 下的独立输出名；child 复用传入的临时根，driver 不为空的 LLVM／前端内存处理额外建立工作目录。实际 generated-C、native 或其他需要文件的工作自行管理其必要临时文件及失败清理。stdin 写入与 stdout／stderr 读取并行，子进程提前失败仍返回实际诊断和退出状态。
 
 native 对象和最终链接结果的更新键显式包含已选目标的 canonical triple。同一 driver、SDK、部署版本和头文件输入不能使不同目标的记录共用；即使未预处理源码或两目标选中相同源码，也必须先按目标区分记录。parent/child 传输继续由外层 target request 携带目标，不为缓存增加产物字段或重复工具探测。
@@ -1495,9 +1497,9 @@ protocol 19 的 current 输入为 ExpandedCone（tag 3）或 SingleFile（tag 2�
 
 本机编译结果保存在 `compile-v4`：按输入键保存普通 `record.cbor`（生产摘要、warning 与实际 generator 工具输入）。成功 response 的 field 5 返回实际调用的名称、所选程序路径、generator 协议版本和程序修改时间／大小；v1 没有额外生成器选项，程序更新状态表示实际工具版本，不额外启动版本探测。命中先按已用名称比较当前绑定和程序状态，未使用的注册不参与输入键或失效；缺失／变化使该 Cone 正常重编译。
 
-宿主工具链将 `scoop-codec-generator`、`scoop-cli-generator` 和 `scoop-db-generator` 与 `scoopc` 安装在同一目录，分别作为 `scoop.codec`、`scoop.cli` 和 `scoop.db` 的默认程序。使用数据库行映射的 Cone 通过普通依赖引入 `scoop:scoop.db`，由该库的 `scoop.db.row` 包提供 `RowWriter<T>`、`RowReader<T>` 和列注解。编译器在 `@GenerateWith("scoop.db", …)` 选中待生成方法时启动宿主程序。
+生成器是独立安装的宿主程序。可执行 Cone `scoop:scoop-codec-generator`、`scoop:scoop-cli-generator` 和 `scoop:scoop-db-generator` 通过 `[tool.install]` 分别声明 `scoop.codec`、`scoop.cli` 和 `scoop.db`。安装方式见[包管理规范 §10.1](SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。使用数据库行映射的 Cone 通过普通依赖引入 `scoop:scoop.db`，由该库的 `scoop.db.row` 包提供 `RowWriter<T>`、`RowReader<T>` 和列注解。编译器在 `@GenerateWith("scoop.db", …)` 选中待生成方法时启动宿主程序。
 
-实际生成任务依次选用显式 `--generator NAME=PATH`、配套内置程序、`$SCOOP_HOME/generators/<NAME>`（缺省 `~/.scoop/generators/`，Windows 追加 .exe）。用户目录只查找符合安装入口名称规则的名字，不改变显式绑定支持的名称范围，不查 PATH。缓存判断和实际编译使用相同顺序。安装、更新、卸载只影响使用相应生成器的构建。
+实际生成任务优先使用显式 `--generator NAME=PATH`，否则查找 `$SCOOP_HOME/generators/<NAME>`（缺省 `~/.scoop/generators/`，Windows 追加 `.exe`）。驱动和 `scoopc` 通过相同的环境解析用户目录。用户目录只查找符合安装入口名称规则的名字，不改变显式绑定支持的名称范围，不查 PATH。缓存判断和实际编译使用相同顺序。安装、更新、卸载只影响使用相应生成器的构建。
 
 同一输入键下的不同 generator 结果按生产摘要中已有的 artifact fingerprint 分目录保存 `artifact.slib` 与其 dumps，使新绑定产生的结果不覆盖仍被其他构建使用的路径。记录只指向最近完成的结果，旧版本路径不在发布时删除；这仍是普通编译缓存，不另建 generator 缓存。命中只读记录、比较实际输入并检查所需输出是否存在；输出数据在真正的编译／链接消费者需要时才读取。编译成功后的输出经 rename 发布，记录普通原子替换，不读回、同步落盘或比较并发产物。取得构建锁后重查输入与结果即可复用。库的用户输出在目标位置旁保存所对应结果的普通记录；未变化且文件存在时不读回或重新复制。相同位置改为可执行文件时废止此前库输出记录，不使下一次库构建误用其他构建结果。
 
@@ -1591,7 +1593,7 @@ Windows executable 的 subsystem 由根 Cone 的 `[windows].subsystem` 决定，
 
 Windows 资源使用配套或外部发现的 LLVM `llvm-windres`（LLVM RC 的 windres 入口）和 `llvm-cvtres`。资源工具只在实际选择 RC 且更新记录未命中后发现／调用，预处理器显式使用已选 target 的 Clang 与环境。RC 编译生成 `.res`，再转换为 AMD64 COFF，按 RC 的归一化 native source 路径作为 `NativeLinkObject` 保存在 executable `.slib`；资源内容进入 Code 与最终链接更新键，不另增加 runtime ABI。现有 native 对象通道同时传递 C/C++ 对象与资源对象，资源对象排在已排序的 C/C++ 对象之后。artifact-only 链接直接消费该对象，不需要 RC 源码或资源工具。
 
-RC 更新记录使用预处理器的实际头文件依赖，以及 LLVM RC 对实际文件资源的解析结果，记录源文件、包含文件、引用资源及其包含搜索候选的普通 metadata；未变化命中不重新预处理、解析或编译。资源文件按资源编译器的实际搜索顺序定位：绝对路径直接使用，否则依次为工作目录（Cone 根）、RC 父目录、显式 include 目录。工具环境不继承额外的 INCLUDE 搜索路径；所选 SDK／MinGW headers 通过目标配置提供。资源编译和已有 native 编译共用更新记录与失败不发布规则，不重新实现 RC 语法或资源编码。
+RC 更新记录使用预处理器的实际头文件依赖，以及 LLVM RC 对实际文件资源的解析结果，记录源文件、包含文件、引用资源及其包含搜索候选的普通 metadata；未变化命中不重新预处理、解析或编译。资源文件按资源编译器的实际搜索顺序定位：绝对路径直接使用，否则依次为工作目录（Cone 根）、RC 父目录、显式 include 目录。所选 SDK／MinGW headers 通过目标配置提供。资源编译和已有 native 编译共用更新记录与失败不发布规则，不重新实现 RC 语法或资源编码。
 
 program-link 消费完整 `.slib` Link 闭包、普通 runtime 对象、已有 native 文件、LIR target 与 final-link 配置。它不展开模板、重新编译 Scoop 或编译用户 C/C++；只可用明确选择的 C compiler 生成本次固定启动代码与最终 image tables。
 
@@ -1645,7 +1647,7 @@ runtime 构建配置的 field 4、5 分别保存 Boolean `enable_gc_stress`、`e
 
 runtime object index schema 8 保存一份 native 归档的相对路径（field 11），以及按 RuntimeObjectId 排序的成员身份、生产时已有的对象摘要、定义／引用和 target/runtime ABI。成员记录直接使用 fingerprint 中的四字段对象记录，不再保存独立文件 locator。归档采用目标原生格式，Mach-O／ELF 发布为 `runtime.a`，COFF 发布为 `runtime.lib`，内部成员按索引顺序排列；开发缓存使用同一布局。归档路径使用 UTF-8 文本和 `/` 分隔符，不保存生产宿主的路径编码；同一份目标 runtime 资源可由 Windows、Linux 和 Darwin 宿主消费。相对路径可以包含正常的 `..`，不检查文件系统来源；路径必须非空、无 NUL、反斜线或盘符冒号，且不能以 `/` 开头。消费时检查格式、target（含 libc）、runtime ABI 和最低部署要求；Darwin runtime 的最低系统版本不能高于本次链接选择的部署版本。生产时完整 C toolchain 合同保留为实际生产记录，不作为工具更新巡检输入，不要求消费方编译器版本、SDK 或工具路径与生产方相同。读取 index 直接采用这些结果，不打开归档、核对 digest、重建符号摘要或重放 runtime ABI 导出检查；首次生成对象时读取所需符号并检查 runtime ABI 导出。定义的绑定区分 Strong、Common 与 Weak；wire tag 分别为 0、2、1。native linker 按本节整体加载规则直接消费 runtime 归档，普通程序构建不提取成员文件；更新输入只记录 index 与归档。旧索引需重新准备；此格式变更不改变 runtime ABI 或 `.slib`。
 
-发行 schema 3 每个 host 交付命令、生成器、外部子命令及辅助文件。每个 canonical target triple 交付一个归档，内含两个系统 Cone（core、test）的预编译库和文档、四种 runtime、该目标需随附的 SDK 及受支持的 profiling 变体。外部 Cone 由 PM 从 registry 取得。开发源码目录与发布安装目录分别按[发行索引](../distribution/MANIFEST.md)维护。
+发行 schema 3 每个 host 交付命令、外部子命令及辅助文件。每个 canonical target triple 交付一个归档，内含两个系统 Cone（core、test）的预编译库和文档、四种 runtime、该目标需随附的 SDK 及受支持的 profiling 变体。外部 Cone 由 PM 从 registry 取得。开发源码目录与发布安装目录分别按[发行索引](../distribution/MANIFEST.md)维护。
 
 文本算法由普通 Scoop 系统 Cone 交付：`scoop.text.backend` 提供共享 NFC、完整大小写及属性，`scoop.charset` 提供全部编码、字素／字典词分段及终端列宽，`scoop.idna` 提供 UTS #46 域名与原始 Punycode。Unicode 数据统一为 18.0.0，转换状态采用普通值类型。窗口 Linux 字符比较依赖共享 Unicode Cone。各库通过既有 `.slib` 构建和链接，不再交付 Rust 文本归档、文本 C ABI、目标 Rust 标准库通知或单独的文本准备入口。
 
@@ -1961,7 +1963,7 @@ MIR 保存完整常量值／对象引用，LIR 沿已有布局生成静态数组
 
 沿 2.7 的成功响应／构建记录增加实际输入：定义 Cone 根与解析后的实际根、单文件的 host locator／实际目标／长度／修改时间；目录根及 include／exclude、归一化匹配集合、所选文件 metadata，以及条目范围和遍历更新所需的目录／链接解析状态；实际查询的合法 SCOOP_ 环境变量名称与缺失／有效值状态。成功记录只在整次编译成功时发布。下一次先按记录判断更新：目录必须发现新增、删除、改名及链接解析目标变化，不能只检查旧匹配文件；glob 排除项的新增或链接改指也须满足目录范围。实际目标变更使相关输入重新求值，越界／断链则按原源码位置报告并使本次构建失败，不能继续使用旧结果；未匹配普通文件的内容变化不触发源码重编。env 的缺失与空值不同，未查询变量不影响复用。全部输入未变且输出存在时直接复用，只观察必要 metadata、目录条目、链接解析结果与已查询环境值，不读取源码、资源内容、命中 `.slib` 或执行工具探测；文件内容更新沿既有修改时间／长度规则，不增设内容 hash 验证。目录与链接状态服务匹配集合和实际目标更新，不能只依赖根目录 mtime 发现深层变化；同次观察结果直接复用，不在后续 stage 重做范围检查。
 
-父 driver 向实际编译子进程原样传递可查询的 `SCOOP_` 环境变量，包括空值和非 Unicode 值；不以内部 sysroot／缓存配置覆盖这些名字。child 的临时目录和本机工具配置通过执行配置传递，源码查询仍读取原继承值。记录以完成求值的实际输入为准；target 与 runtime 环境不参与查询。文件／环境变化只使重新编译源码的 provider 失效，纯预编译依赖消费保留其中的旧常量。正常失败不发布结果，同键并发沿现有锁协调；不为构建中外部替换输入增加快照复制、稳定性重试或来源审计。
+实际编译子进程原样继承可供源码查询的 `SCOOP_` 环境变量，包括空值和非 Unicode 值，不以内部 sysroot／缓存配置覆盖这些名字。child 的临时目录和本机工具配置通过执行配置传递，源码查询仍读取原继承值。记录以完成求值的实际输入为准；target 与 runtime 环境不参与查询。文件／环境变化只使重新编译源码的 provider 失效，纯预编译依赖消费保留其中的旧常量。正常失败不发布结果，同键并发沿现有锁协调；不为构建中外部替换输入增加快照复制、稳定性重试或来源审计。
 
 env 的实际更新记录使用名称与 `Option<String>`，空数组表示变量缺失，单元素数组保存存在的值。这些值作为环境种类进入上述 machine protocol 21 的输入序列，以及编译／doc 缓存记录。记录随 build、check 和 doc 的实际 HIR 结果返回，不写入供纯预编译消费的环境查询要求。重新构建时，非法 Unicode 的当前值使旧记录失效，再由源码求值给出诊断。
 

@@ -360,9 +360,6 @@ impl ClassifyBuildFailure for ChildTransportError {
                 classified(BuildFailurePhase::ChildTransport, DiagnosticCode::E2203)
             }
             Self::Request(error) => classified(BuildFailurePhase::ChildTransport, error.code()),
-            Self::MissingExecutableParent { .. } => {
-                classified(BuildFailurePhase::ChildTransport, DiagnosticCode::E2302)
-            }
             Self::TemporaryDirectory(_) | Self::WriteLog(_) => {
                 classified(BuildFailurePhase::ChildTransport, DiagnosticCode::E2201)
             }

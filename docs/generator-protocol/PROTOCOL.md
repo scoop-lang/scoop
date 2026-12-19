@@ -2,6 +2,8 @@
 
 本协议规定编译器与外部代码生成器之间的请求、查询和响应。生成方法的语言规则与生成器在编译流水线中的位置分别见[语言规范](../specs/SCOOP-SPEC.md)和[编译器规范](../specs/SCOOP-IMPL-SPEC.md)。
 
+编译器按 `@GenerateWith` 的名字选择程序。显式 `--generator NAME=PATH` 优先，其次使用 `scoop install` 安装到 `$SCOOP_HOME/generators` 的同名程序（Windows 追加 `.exe`）。子进程继承调用环境。协议的 Scoop 客户端和 `scoop.codec`、`scoop.cli`、`scoop.db` 三个实现见 [scoop-generators](https://github.com/scoop-lang/scoop-generators)。
+
 ## 1. 一条线性会话
 
 每个子进程处理一批任务。driver 启动程序，建立 stdin／stdout 管道；stderr 继承 driver 的日志目标，不作为第三条待处理的协议流。generator 先读任务，再发起零次或多次查询，最后提交一次生成结果并退出。

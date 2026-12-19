@@ -67,6 +67,16 @@ scoop uninstall examples.hello:hello
 
 默认入口是 `~/.scoop/bin/hello`，请将该目录加入 `PATH`。本地发布只写入 `~/.scoop/registry`，同一版本只能发布一次。可以通过 `SCOOP_HOME` 更改这两个目录的共同根。安装 `scoop` 子命令或 generator 时，在项目中声明 [`[tool.install]` 入口](docs/specs/SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。
 
+使用 `@GenerateWith` 的项目需要在构建机上安装相应的[生成器](https://github.com/scoop-lang/scoop-generators)。按项目使用的名字选择安装命令。
+
+| 生成器 | 用途 | 安装命令 |
+| --- | --- | --- |
+| `scoop.codec` | 编解码 | `scoop install scoop:scoop-codec-generator` |
+| `scoop.cli` | 命令行参数 | `scoop install scoop:scoop-cli-generator` |
+| `scoop.db` | 数据库行映射 | `scoop install scoop:scoop-db-generator` |
+
+生成器安装到 `$SCOOP_HOME/generators`，默认位于 `~/.scoop/generators`。同一台构建机上的多个项目可共用。调试本地生成器时，可用 `--generator NAME=PATH` 指定优先使用的程序。
+
 Windows 安装包的主命令为 `sco`，上述命令中的 `scoop` 替换为 `sco`；其他工具仍保留 `scoopc`、`scoop-link` 等名称。
 
 切换 Scoop 发行版或 `--native-sysroot` 路径时，构建会自动选择对应的缓存目录。默认缓存和显式 `--cache-dir` 均适用。若在同一路径原地替换 SDK 文件，请清理受影响的构建缓存。
@@ -133,7 +143,7 @@ scoop run --target wasm32-unknown-wasmgc --release main.scoop
 LLVM_SYS_221_PREFIX=$(python3 scripts/prepare_support.py)
 export LLVM_SYS_221_PREFIX
 export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"
-cargo build --release -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-api -p scoop-generators --bins
+cargo build --release -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-api --bins
 export PATH="$PWD/target/release:$PATH"
 ```
 
@@ -163,11 +173,14 @@ cargo clippy --workspace --all-targets
 cargo test --workspace
 ```
 
-正式 CLI fixture 使用配套命令和已准备的开发 sysroot。runner 默认从 `target/debug` 读取工具，因此另行构建这些命令：
+正式 CLI fixture 使用配套命令和已准备的开发 sysroot。runner 默认从 `target/debug` 读取工具。先构建配套命令，再用新驱动安装测试需要的生成器。
 
 ```sh
-cargo build -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-api -p scoop-generators --bins
+cargo build -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-api --bins
 export SCOOP_SYSROOT="$PWD/sysroot"
+for name in codec cli db; do
+  target/debug/scoop install "scoop:scoop-$name-generator:0.1.0"
+done
 python3 -m unittest discover -s tests/fixture_runner/tests
 python3 tests/run_fixtures.py --all
 ```

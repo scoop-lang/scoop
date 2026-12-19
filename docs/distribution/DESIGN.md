@@ -24,7 +24,7 @@ Scoop 的 `sysroot/src/` 保存两个系统 Cone，`sysroot/vendor/` 保存直�
 
 | 发布物 | 粒度与内容 | 安装或获取时机 |
 | --- | --- | --- |
-| `toolchain-<host>` | 每个宿主一份。`bin/` 放 `scoop`（Windows 为 `sco.exe`）、`scoopc`、`scoop-link`、`scoop-pm`、`scoop-lsp`、`scoop-cli-generator`、`scoop-codec-generator`、`scoop-db-generator`。`libexec/` 放随附扩展命令、LLVM、LLDB、DAP、调试用 Python 及运行这些工具所需的动态库。`share/` 放命令资源、调试脚本、公共 C 头和发行说明。随包交付 `VERSION`、许可证及第三方声明。 | 默认安装，按执行工具的 host 选择。宿主可为该发行列出的多个 target 编译。 |
+| `toolchain-<host>` | 每个宿主一份。`bin/` 放 `scoop`（Windows 为 `sco.exe`）、`scoopc`、`scoop-link`、`scoop-pm`、`scoop-lsp`。`libexec/` 放随附扩展命令、LLVM、LLDB、DAP、调试用 Python 及运行这些工具所需的动态库。`share/` 放命令资源、调试脚本、公共 C 头和发行说明。随包交付 `VERSION`、许可证及第三方声明。 | 默认安装，按执行工具的 host 选择。宿主可为该发行列出的多个 target 编译。 |
 | `target-<triple>` | 每个 canonical triple 一份，含本目标四种 runtime、其链接必需文件、随附 SDK、支持的 profiling 变体，以及 `scoop.core`、`scoop.test` 的预编译库及随库文档。 | 默认装 host 的 `default-target`。交叉编译用 `target add <triple>`，同一 triple 的目标包可由多个 host 共用。 |
 | registry Cone | 其余 Cone（含 `scoop.std`、`scoop.platform`）各用自己的 `group:name:version` 发布。一版一份共享源码归档，内含独立 `Cone.toml`、Scoop／C 等源码、头文件、资源及许可。拥有第三方静态库的 Cone 还为每个适用 triple 发布一份包含该目标全部随包 `.a` 的归档。 | PM 为项目选择版本和目标，按操作取得所需归档。纯源码 Cone 和仅使用系统 SDK 的 Cone 只发源码。 |
 
@@ -64,7 +64,7 @@ Windows 宿主包按 PE 导入表收集随工具分发的 DLL。优先使用 LLV
 | 1 · 固定边界 | 先更新[包规范](../specs/SCOOP-PACKAGE-SPEC.md)、[编译器构建契约](../specs/SCOOP-IMPL-SPEC.md)及发行索引规范。用现有 target 目录展开 12 个 triple、核对系统库与各 registry 库的顶层清单，逐项检查生产依赖在该目标可用。用真实宿主、四种 runtime 与 core 和 test 制作最小 target，隔离包缓存，基本应用 `run --offline`、`@Test` 用例 `test --offline` 成功，lock 只出现实际用到的系统坐标。 |
 | 2 · PM 与 registry 先通 | 在候选 registry 对 `scoop.json` 和 `scoop.regex` 分别跑纯源码和带 `.a` 的消费者。裸版本、显式来源、已有 sysroot lock 分别覆盖，检查旧 lock 在 `--locked` 下报过期，重解后来源正确。两个目标冷缓存解析只取一次共享源码，各自 fetch 只取自己的归档。用限制目标的候选版本验证回退或无解，再验证 `fetch --locked` 后断网 `build --frozen`。 |
 | 3 · 按批迁库 | 按清单七批制作正式版本。每批使用前序批次已发布到正式 URL 的依赖打包，本批部署完成后再发布上层。每批逐库核对完整归档、目标绑定、头文件和生产边。每个声明的 triple 以对应 SDK 从共享归档编译并链接真实 consumer，能执行的平台跑行为测试，iOS 真机和模拟器分别记录实际构建、链接和运行覆盖。每批的代表用例、测试辅助包和发布顺序见[逐批验收](REGISTRY-MIGRATION.md#每批验收)。 |
-| 4 · 组件和安装器联调 | 在候选发行源用新的安装器从空目录安装，分别验证宿主命令、扩展／generator、C FFI、调试器和 API 查询。核对实际下载清单，增删第二 target 后其余选择仍可用，覆盖旧安装升级、iOS 两目标及 MinGW 两 CRT。支持 PGO 的目标用一个 registry 依赖完成采集与反馈。按 core、test 和 runtime 的文件清单验收目标包。阶段 3 和 4 可用同一候选版本并行。 |
+| 4 · 组件和安装器联调 | 在候选发行源用新的安装器从空目录安装，分别验证宿主命令、扩展安装、生成器安装与调用、C FFI、调试器和 API 查询。核对实际下载清单，增删第二 target 后其余选择仍可用，覆盖旧安装升级、iOS 两目标及 MinGW 两 CRT。支持 PGO 的目标用一个 registry 依赖完成采集与反馈。按 core、test 和 runtime 的文件清单验收目标包。阶段 3 和 4 可用同一候选版本并行。 |
 | 5 · 正式切换 | 各库版本先在 R2 对消费者可见。以新缓存从正式地址解析并抓取代表性的纯源码、TLS／压缩和 GUI 项目，按目标检查 lock、归档请求及最终链接。再将已验收的宿主与 target 归档部署到 release 域名，发布固定版本清单，最后切换 latest。发布失败时继续使用上一固定发行或指针，已发布的库版本按 registry 的撤回／新版本流程处理。 |
 
 已有的 macOS arm64 最小安装实验覆盖了仅用系统库的离线运行与测试。12 个 triple 的库迁移、跨目标链接和新安装器均以以上验收为准。本轮 registry 分发源码和随包原生静态库，按 triple 携带预编译 `.slib` 留待后续设计。

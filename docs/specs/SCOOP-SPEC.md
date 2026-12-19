@@ -2615,7 +2615,7 @@ public annotation class Serialize(
 )
 ```
 
-两者都是由companion或普通codec对象实现的普通实例interface，this始终是codec。请求默认实现的声明在实际实现者上用 `@GenerateWith("scoop.codec", [...])` 选择对应完整 interface application；encode的数据参数和decode的结果由T确定。目标数据类型不会因codec存在获得接口，编译器不自动添加companion或向另一声明转移conformance。两个方向独立，也可由同一codec同时实现；不新增内建Codable标记，普通组合interface沿原规则使用。
+两个接口均由 companion 或普通 codec 对象实现，`this` 始终是 codec。使用自动生成时，先在宿主机运行 `scoop install scoop:scoop-codec-generator`。请求默认实现的声明在实际实现者上用 `@GenerateWith("scoop.codec", [...])` 选择对应完整 interface application；encode的数据参数和decode的结果由T确定。目标数据类型不会因codec存在获得接口，编译器不自动添加companion或向另一声明转移conformance。两个方向独立，也可由同一codec同时实现；不新增内建Codable标记，普通组合interface沿原规则使用。
 
 #### 11.13.1 实现选择与合成条件
 
@@ -3377,7 +3377,7 @@ M63包管理允许显式Git/registry来源及根覆盖，但core仍固定为上�
 
 ### 12.7 独立命令行参数库
 
-`scoop:scoop.cli:0.1.0` 是依赖 core 和 std 的普通 library Cone。应用导入 `scoop.cli`，在 companion 或普通实现者上声明 `CliArguments<T>`，并用 `@GenerateWith("scoop.cli", ["CliArguments<T>"])` 生成缺失方法。条件接口遵守 9.1.8。手写方法、继承实现和 interface default 按普通规则优先。
+`scoop:scoop.cli` 是依赖 core 和 std 的普通 library Cone。使用自动生成时，先在宿主机运行 `scoop install scoop:scoop-cli-generator`。应用导入 `scoop.cli`，在 companion 或普通实现者上声明 `CliArguments<T>`，并用 `@GenerateWith("scoop.cli", ["CliArguments<T>"])` 生成缺失方法。条件接口遵守 9.1.8。手写方法、继承实现和 interface default 按普通规则优先。
 
 `CliArguments<T>.entries(): Array<CliEntry>` 描述参数布局，`bind(values: CliValues): T` 构造应用值。自定义字段可由独立的 `CliValueParser<F>` 提供 `shape(): CliValueShape` 和 `parseValue(values: CliFieldValues): F`。生成器按完整字段类型先查实现者主构造器上唯一匹配的 val，再查内置类型、容器组合和该类型可见且满足接口的 companion。泛型字段可使用当前方法的条件。CLI 的类型转换、字段名与错误语义均独立于 11.13 的 codec。
 

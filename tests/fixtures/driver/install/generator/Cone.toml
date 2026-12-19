@@ -7,7 +7,7 @@ version = "1.0.0"
 kind = "executable"
 
 [tool.install]
-generator = "test.tools.value"
+generator = "scoop.db"
 
 [dependencies]
 "scoop:scoop.std" = "0.1.0"

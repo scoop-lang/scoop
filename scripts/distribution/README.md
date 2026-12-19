@@ -14,7 +14,7 @@ scoop --version
 
 手动安装时将同一发行的归档解压到同一目录，把 `bin` 加入 PATH。在 Unix 上运行 `sh post-install.sh --all-targets`，Windows 上运行 `.\post-install.ps1 --all-targets`，生成已装目标的离线文档入口 `docs/index.html`。每个目标自身的站点和 API 索引已随包提供。可用 `scoop api --help` 查看离线 API 查询方式。
 
-宿主包包含驱动、编译器、链接器、PM、LSP、生成器、扩展命令、LLVM、LLDB、调试 Python、公共头和许可证。Windows 驱动名为 `sco.exe`。每个目标包包含 core、test、四种 runtime 及其链接资源。支持 profiling 的目标还包括训练和反馈变体。MinGW 和鸿蒙目标的 SDK 文件在各自包内。Windows MSVC 目标使用已安装的 Visual Studio C++ 工具和 Windows SDK。
+宿主包包含驱动、编译器、链接器、PM、LSP、扩展命令、LLVM、LLDB、调试 Python、公共头和许可证。Windows 驱动名为 `sco.exe`。每个目标包包含 core、test、四种 runtime 及其链接资源。支持 profiling 的目标还包括训练和反馈变体。MinGW 和鸿蒙目标的 SDK 文件在各自包内。Windows MSVC 目标使用已安装的 Visual Studio C++ 工具和 Windows SDK。
 
 每次构建通过 `--target <triple>` 选择已装目标。Windows x64 的一个宿主工具链支持 MSVC UCRT、LLVM-MinGW MSVCRT 与 LLVM-MinGW UCRT。其他 Scoop 库在项目的 `Cone.toml` 中声明，由 PM 按目标从配置的 registry 获取，缺省为 `https://registry.scoop-lang.org/`。
 
@@ -112,7 +112,15 @@ Git 与 registry 下载共享在 `~/.scoop/packages/`。用 `SCOOP_PACKAGE_CACHE
 
 要安装用户工具，在可执行 Cone 中运行 `scoop install --path .`，或用 `scoop install group:name[:version]` 从 registry 构建安装。要在本机试用发布包，可先运行 `scoop pm publish --registry local`，再运行 `scoop install group:name --registry local`。本机仓库位于 `$SCOOP_HOME/registry`，未设置 `SCOOP_HOME` 时使用 `~/.scoop` 作为根目录。
 
-普通程序安装到 `$SCOOP_HOME/bin`。项目的 `[tool.install]` 表可指定 `bin`、`subcommand` 和 `generator`，只创建声明的入口。生成器安装到 `$SCOOP_HOME/generators`。用 `scoop install --list` 查看已安装的坐标与入口，用 `scoop uninstall group:name` 删除该包的全部入口。
+普通程序安装到 `$SCOOP_HOME/bin`。项目的 `[tool.install]` 表可指定 `bin`、`subcommand` 和 `generator`，只创建声明的入口。生成器安装到 `$SCOOP_HOME/generators`。使用 `@GenerateWith` 时，根据生成器名安装对应的[独立工具](https://github.com/scoop-lang/scoop-generators)。
+
+```sh
+scoop install scoop:scoop-codec-generator  # scoop.codec
+scoop install scoop:scoop-cli-generator    # scoop.cli
+scoop install scoop:scoop-db-generator     # scoop.db
+```
+
+用 `scoop install --list` 查看已安装的坐标与入口，用 `scoop uninstall group:name` 删除该包的全部入口。
 
 宿主自带的外部子命令 `api`、`bundle`、`pgo` 安装在 `libexec/scoop/commands/`，`scoop install` 安装的子命令位于 `$SCOOP_HOME/commands/`。例如，[离线示例阅读器](https://github.com/scoop-lang/scoop-example) 自带程序源码和说明，安装后可用 `scoop example` 浏览。
 
