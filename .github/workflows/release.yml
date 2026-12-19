@@ -270,11 +270,12 @@ jobs:
       - name: Check the packaged Linux host on Ubuntu 22.04 and deploy to 20.04
         if: runner.os == 'Linux'
         run: bash scripts/check_linux_deployment.sh "tmp/release smoke/install root"
-      - name: Exercise the packaged database generator against the pinned sources
+      - name: Install the database generator with the packaged driver and test the pinned sources
         run: |
           python scripts/checkout_libraries.py --only base
           driver="tmp/release smoke/install root/bin/scoop"
           if [[ "$RUNNER_OS" == Windows ]]; then driver="tmp/release smoke/install root/bin/sco.exe"; fi
+          "$driver" install scoop:scoop-db-generator:0.1.0
           "$driver" test --release --offline sysroot/libraries/base -p scoop:scoop.db --filter RowWriterTests
       - uses: actions/upload-artifact@v7
         with:

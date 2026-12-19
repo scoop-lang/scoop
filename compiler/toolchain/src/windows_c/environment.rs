@@ -174,7 +174,6 @@ impl WindowsCEnvironment {
     pub(crate) fn bare_command(&self, compiler: &Path) -> Command {
         let mut command = Command::new(compiler);
         command
-            .env_clear()
             .env("LC_ALL", "C")
             .env("LANG", "C")
             .env("TZ", "UTC")

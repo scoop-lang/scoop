@@ -7,6 +7,8 @@
 runner 本身使用 Python 3.11+ 标准库；Python peer 和辅助进程统一使用 `${python}`（本次 runner 的解释器），避免 PATH 中另一个旧版本。开发依赖通过 `python3 -m pip install -r tests/requirements-dev.txt` 安装，其中固定 Ruff 及产物检查辅助脚本使用的 CBOR reader `cbor2`。
 需要解压 `.slib` 成员的产物检查声明 `tools = ["zstd", ...]`，通过 `${zstd}` 使用 PATH 中的 Zstandard 命令；只在所选用例需要时查找该工具。检查脚本按紧凑容器的 manifest 目录定位对象，并在存在 ObjectDictionary 成员时用同一个字典解压。
 默认最多并行运行四个用例，可用 `--jobs N` 调整，`--jobs 1` 顺序运行。
+完整验收和生成器模型诊断用例需要用新编译的驱动[安装三个生成器](../../README.md#开发与验证)。若自行指定 `SCOOP_HOME`，安装和测试时应使用同一目录。
+
 正式 CLI 验证使用按 [准备脚本说明](../../scripts/README.md) 事先准备的开发 sysroot；
 `${sysroot}` 依次采用 `--sysroot`、`SCOOP_SYSROOT`、仓库 `sysroot`，直接读取已准备的资源，
 不复制完整 sysroot，也不自动调用准备、LLVM 构建或打包脚本。

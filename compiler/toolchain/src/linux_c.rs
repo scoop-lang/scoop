@@ -198,7 +198,6 @@ impl CompilerPaths {
     fn bare_command(&self) -> Command {
         let mut command = Command::new(&self.driver);
         command
-            .env_clear()
             .env("LC_ALL", "C")
             .env("LANG", "C")
             .env("TZ", "UTC")

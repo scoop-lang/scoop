@@ -88,35 +88,10 @@ impl GeneratorPrograms {
             .collect()
     }
 
-    pub fn program_for_compiler(
-        &self,
-        name: &str,
-        compiler: &Path,
-    ) -> Result<Option<PathBuf>, ToolchainError> {
-        self.resolve(name, |tool| {
-            // scoopc selects its installed siblings from its resolved executable path.
-            Ok(compiler
-                .canonicalize()
-                .ok()
-                .map(|path| path.with_file_name(crate::host_executable_name(tool))))
-        })
-    }
-
     /// Resolve only a generator selected by an actual compilation task.
     pub fn program(&self, name: &str) -> Result<Option<PathBuf>, ToolchainError> {
-        self.resolve(name, |tool| crate::installed_host_tool(tool).map(Some))
-    }
-
-    fn resolve(
-        &self,
-        name: &str,
-        builtin: impl FnOnce(&str) -> Result<Option<PathBuf>, ToolchainError>,
-    ) -> Result<Option<PathBuf>, ToolchainError> {
         if let Some(path) = self.explicit.get(name) {
             return Ok(Some(path.clone()));
-        }
-        if let Some(tool) = builtin_generator(name) {
-            return builtin(tool);
         }
         let Some(home) = crate::scoop_home().filter(|_| crate::valid_tool_name(name)) else {
             return Ok(None);
@@ -132,15 +107,6 @@ impl GeneratorPrograms {
                     format!("{}: {e}", path.display()),
                 )
             })
-    }
-}
-
-pub fn builtin_generator(name: &str) -> Option<&'static str> {
-    match name {
-        "scoop.codec" => Some("scoop-codec-generator"),
-        "scoop.cli" => Some("scoop-cli-generator"),
-        "scoop.db" => Some("scoop-db-generator"),
-        _ => None,
     }
 }
 

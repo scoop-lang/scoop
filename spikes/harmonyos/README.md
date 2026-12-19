@@ -17,7 +17,7 @@ SCOOP_LLVM_PREFIX="$HOME/repos/scoop-dep/build/package-aarch64-apple-darwin/llvm
 LLVM_SYS_221_PREFIX="$SCOOP_LLVM_PREFIX" \
 RUSTFLAGS="-C link-arg=-Wl,-rpath,$SCOOP_LLVM_PREFIX/lib" \
 cargo build --release --locked \
-  -p scoop -p scoopc -p scoop-linker -p scoop-pm -p scoop-generators --bins
+  -p scoop -p scoopc -p scoop-linker -p scoop-pm --bins
 ```
 
 Scoop 的 LLVM 22 与 Rust 自带的 LLVM 版本独立。使用 rpath 配置 Scoop 命令的动态库路径；不要用指向 LLVM 22 的 `DYLD_LIBRARY_PATH` 启动采用另一 LLVM 版本的 rustc。

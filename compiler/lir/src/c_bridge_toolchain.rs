@@ -36,12 +36,12 @@ pub use source::{
     GeneratedCSourceTemplateFingerprint,
 };
 
-/// The generated-C compiler inherits no host environment variables.
+/// The generated-C compiler overrides the locale and timezone in the inherited environment.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct CBridgeEnvironmentProjectionV1;
 
 impl CBridgeEnvironmentProjectionV1 {
-    pub const CLEAN_C_LOCALE_UTC: Self = Self;
+    pub const C_LOCALE_UTC: Self = Self;
 
     pub const fn locale(self) -> &'static str {
         "C"
@@ -145,7 +145,7 @@ impl CBridgeToolchainContractV1 {
             canonical_flag_fingerprint: flags.fingerprint()?,
             source_template_fingerprint: GeneratedCSourceTemplateContractV1::CURRENT
                 .fingerprint()?,
-            environment: CBridgeEnvironmentProjectionV1::CLEAN_C_LOCALE_UTC,
+            environment: CBridgeEnvironmentProjectionV1::C_LOCALE_UTC,
         })
     }
 

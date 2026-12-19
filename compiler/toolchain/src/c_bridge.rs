@@ -418,7 +418,6 @@ pub(crate) fn command_text_from_path(
     args: &[&str],
 ) -> Result<String, ToolchainError> {
     let output = Command::new(program)
-        .env_clear()
         .env("LC_ALL", "C")
         .env("LANG", "C")
         .env("TZ", "UTC")

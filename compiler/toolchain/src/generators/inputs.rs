@@ -29,14 +29,10 @@ pub fn record_generator_input(
 }
 
 impl GeneratorPrograms {
-    pub fn inputs_current(
-        &self,
-        inputs: &[GeneratorToolInputV1],
-        compiler: &Path,
-    ) -> Result<bool, ToolchainError> {
+    pub fn inputs_current(&self, inputs: &[GeneratorToolInputV1]) -> Result<bool, ToolchainError> {
         for input in inputs {
             let registration = input.registration();
-            let Some(program) = self.program_for_compiler(registration.name(), compiler)? else {
+            let Some(program) = self.program(registration.name())? else {
                 return Ok(false);
             };
             if program
@@ -95,58 +91,19 @@ mod tests {
             )
             .unwrap()
         };
-        let compiler = root.join("scoopc");
-        assert!(
-            programs("missing")
-                .inputs_current(&inputs, &compiler)
-                .unwrap()
-        );
+        assert!(programs("missing").inputs_current(&inputs).unwrap());
         assert!(
             programs("different-missing")
-                .inputs_current(&inputs, &compiler)
+                .inputs_current(&inputs)
                 .unwrap()
         );
         assert!(
             !GeneratorPrograms::default()
-                .inputs_current(&inputs, &compiler)
+                .inputs_current(&inputs)
                 .unwrap()
         );
         std::fs::write(&tool, "changed program").unwrap();
-        assert!(
-            !programs("missing")
-                .inputs_current(&inputs, &compiler)
-                .unwrap()
-        );
-        assert!(programs("missing").inputs_current(&[], &compiler).unwrap());
-    }
-
-    #[test]
-    fn default_program_is_paired_with_the_selected_compiler() {
-        let installation = tempfile::tempdir().unwrap();
-        let root = installation.path().join("bin");
-        std::fs::create_dir(&root).unwrap();
-        let compiler = root.join(crate::host_executable_name("scoopc"));
-        std::fs::write(&compiler, "compiler").unwrap();
-        let selected = root
-            .join("..")
-            .join("bin")
-            .join(compiler.file_name().unwrap());
-        for (name, executable) in [
-            ("scoop.codec", "scoop-codec-generator"),
-            ("scoop.cli", "scoop-cli-generator"),
-            ("scoop.db", "scoop-db-generator"),
-        ] {
-            let program = root
-                .canonicalize()
-                .unwrap()
-                .join(crate::host_executable_name(executable));
-            std::fs::write(&program, "generator").unwrap();
-            let input = record_generator_input(name, &program, 1).unwrap();
-            assert!(
-                GeneratorPrograms::default()
-                    .inputs_current(&[input], &selected)
-                    .unwrap()
-            );
-        }
+        assert!(!programs("missing").inputs_current(&inputs).unwrap());
+        assert!(programs("missing").inputs_current(&[]).unwrap());
     }
 }

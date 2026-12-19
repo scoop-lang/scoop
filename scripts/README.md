@@ -22,7 +22,7 @@ Linux 打包使用同一发行版的 LLVM、LLDB 和 CPython 3.13，容器内使
 
 OpenSSL 的 Darwin/AArch64 构建也保留 Apple Clang 的平台特性，不传 `-mcpu=generic`；x86-64 仍显式使用对应 CPU 基线。Windows 打包在 MSVC 开发环境中运行，Rust build script／proc macro 的 linker 使用 `VCToolsInstallDir` 下的 x64 `link.exe`，避免 Git／MSYS 的同名工具。Linux 收集共享库时保留已有 `LD_LIBRARY_PATH`，同时优先查找选定 LLVM 的库；随包 Python 等依赖仍复制进发行包并改写为相对加载路径。
 
-`scoop-codec-generator`、`scoop-cli-generator` 和 `scoop-db-generator` 随 `scoopc` 安装在宿主工具链的 `bin/` 下。开发时用 `cargo build -p scoop-generators --bins` 将它们构建到同一 profile 的工具目录。使用 `@GenerateWith("scoop.db", …)` 的 Cone 需要引入提供 `scoop.db.row` 的数据库库。[数据库行映射用法](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.db)
+编解码、命令行和数据库行映射生成器由 [scoop-generators](https://github.com/scoop-lang/scoop-generators) 单独发布。准备 sysroot 后，用刚构建的 `scoop` [安装测试所需的生成器](../README.md#开发与验证)。使用 `@GenerateWith("scoop.db", …)` 的 Cone 还需要引入提供 `scoop.db.row` 的[数据库库](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.db)。
 
 五个命令（`scoop`、`scoopc`、`scoop-link`、`scoop-lsp`、`scoop-pm`）的 `--version` 显示相同发行版本与源码 revision。开发构建使用 [Cargo 工作区](../Cargo.toml)的版本和当前 Git revision。发行构建显式设置 `SCOOP_RELEASE_VERSION` 与 `SCOOP_SOURCE_REVISION`，不在运行时读取 Git 或发行清单。
 
@@ -240,7 +240,7 @@ python3 scripts/package_toolchain.py --target aarch64-apple-darwin
 python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.1 --work-dir tmp/release-smoke
 ```
 
-`--scope host` 构建当前 host 的二进制、扩展命令、生成器、公共头及示例，然后为负责的每个 triple 生产一个完整的 `target-<triple>`。示例模板取自固定的库仓库。各目标的日常与 profiling 库构建只使用 Scoop 仓库的两个系统 Cone。维护者准备其他库时仍可显式使用 `build_target.py --part vendor-base/base/vendor-gui/gui` 对应的单个步骤。
+`--scope host` 构建当前 host 的二进制、扩展命令、公共头及示例，然后为负责的每个 triple 生产一个完整的 `target-<triple>`。示例模板取自固定的库仓库。各目标的日常与 profiling 库构建只使用 Scoop 仓库的两个系统 Cone。维护者准备其他库时仍可显式使用 `build_target.py --part vendor-base/base/vendor-gui/gui` 对应的单个步骤。
 
 `build_target.py --part target-native` 准备目标原生资源；`--part system` 和支持平台的 `--part profiling` 准备 runtime、随附库及变体。鸿蒙传 `--hmos-native-sdk`，MinGW 传对应 CRT 的 SDK，Linux musl 可用 `--musl-cc` 选择驱动。Windows 作业使用一个 gnullvm Rust 宿主。MSVC C++ 与 Windows SDK、两套 LLVM-MinGW 前缀分别服务三个目标。
 
@@ -256,7 +256,7 @@ python3 scripts/package_manifest.py "$@" --output DIST/manifest.toml DIST/manife
 
 本机只组装部分目标时使用 `--local` 代替整组 `--release-host`。合并局部清单会保留所有实际提供的 triple。从源码安装若继承其他作业的目标，提供包含全部选中资源的 `--prepared-sysroot`。可以使用配套目标的构建目录，也可把各目标归档解压到同一目录，保留库、SDK 及 `share/licenses/`。缺少该目录时在构建前列出无法本地生产的目标，原安装保持不变。组件字段见[发行索引](../docs/distribution/MANIFEST.md)。
 
-`release_smoke.py` 解包当前宿主和清单所列的目标，检查宿主元数据与离线 API。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。数据库生成器用同一份 `sysroot/libraries/versions.toml` 指定的基础库源码离线测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
+`release_smoke.py` 解包当前宿主和清单所列的目标，检查宿主元数据与离线 API。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。发布检查还会用解包后的驱动从 registry 安装 `scoop:scoop-db-generator`，再对 `sysroot/libraries/versions.toml` 指定的基础库源码离线运行行映射测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
 
 ## 从源码更新本地工具链
 
