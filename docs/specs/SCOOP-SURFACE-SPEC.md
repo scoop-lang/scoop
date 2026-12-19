@@ -144,7 +144,7 @@ SurfaceHost.attach 成功返回 SurfaceWindow，未发布的附着失败完成�
 
 主题绘图只消费 Canvas、几何和视觉数据，不创建 State／输入／任务；系统明暗跟随复用 window 的现有主题通知。公共 style、主题和滤镜没有独立时钟；参数动画复用 Surface Animatable，静态阴影／光晕／模糊不增加周期任务或帧需求。显式背景采样在当前合成层的绘制顺序中执行。
 
-每个 SurfaceWindow 合并重绘请求。已有待开始的 dirty 帧时，后续 requestFrame 只保留这次需求，不重复查询原生窗口状态或重新准备目标；逻辑内容及布局的失效仍由内容宿主完整记录。帧开始、窗口状态事件及用户绘制回调返回后仍按实际窗口状态更新配置与可绘制性；同一次更新取得的可见性和遮挡结果供紧接着的 acquire／submit 判断复用。只有 dirty 或活动动画需要新帧时才向平台请求帧机会；普通空闲保持 Wait。requestRedraw、WaitUntil 与 prePresentNotify 均不代表 vsync。
+每个 SurfaceWindow 合并重绘请求。已有待开始的 dirty 帧时，后续 requestFrame 只保留这次需求，不重复查询原生窗口状态或重新准备目标；逻辑内容及布局的失效仍由内容宿主完整记录。帧开始、窗口状态事件及用户绘制回调返回后仍按实际窗口状态更新配置与可绘制性；同一次更新取得的可见性和遮挡结果供紧接着的 acquire／submit 判断复用。当平台交付 `RedrawRequested` 时，当前帧机会已满足此次重绘，不因接收它而预订下一帧。仅当绘制中再次失效、提交未完成或动画仍需推进时才续订。普通空闲保持 Wait。requestRedraw、WaitUntil 与 prePresentNotify 均不代表 vsync。
 
 平台适配接收窗口配置与帧需求，通知下一次可尝试绘制的机会，并返回 Ready(Frame) 或 Deferred。Deferred 是正常暂不可绘制状态；保留 dirty，等待后续原生机会或窗口状态改变，不忙重试。隐藏、遮挡、零尺寸、待配置及关闭状态不得申请或提交无效帧。
 

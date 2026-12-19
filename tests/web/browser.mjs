@@ -1,5 +1,6 @@
 // Run the built applications at a non-root URL with real Wasm GC, EH and C imports.
 import assert from "node:assert/strict";
+import { galleryTests } from "./gallery.mjs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { basename, join } from "node:path";
@@ -13,6 +14,16 @@ const server = createServer(async ({ url }, response) => {
         response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         response.end('<!doctype html><title>Scoop</title><link rel="icon" href="data:,">' +
             '<style>canvas{display:block;width:500px;height:300px}</style><canvas></canvas><canvas></canvas>');
+        return;
+    }
+    if (pathname === "/sub/gallery.html") {
+        try {
+            const body = await readFile(join(root, "gallery.html"));
+            response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+            response.end(body);
+        } catch {
+            response.writeHead(404).end();
+        }
         return;
     }
     const match = /^\/sub\/([a-z]+\.web)\/([^/]+)$/.exec(pathname);
@@ -82,6 +93,30 @@ async function quiet(page) {
         for (let i = 0; i < 8; ++i) await new Promise(requestAnimationFrame);
         if (framesSeen + (window.gpuDraws || 0) !== before) throw Error("unexpected redraw while idle");
     });
+}
+
+async function externalRedraw(page, renderer) {
+    if (renderer === "webgl2" && !await probeWebGL(page)) return;
+    await page.evaluate(async renderer => {
+        const { default: run } = await import("/sub/lifecycle.web/app.mjs");
+        window.paints = 0;
+        window.app = await run({
+            renderer, canvas, argv: ["redraw"],
+            write(fd, bytes) {
+                if (new TextDecoder().decode(bytes).includes("paint")) ++paints;
+            },
+        });
+    }, renderer);
+    await page.waitForFunction(() => paints >= 2);
+    await quiet(page);
+    // Request one native redraw without going through Surface.requestFrame.
+    await page.evaluate(() => canvas.dispatchEvent(new KeyboardEvent("keydown", {
+        code: "KeyA", key: "a", bubbles: true, cancelable: true,
+    })));
+    await page.waitForFunction(() => paints > 2);
+    await quiet(page);
+    assert.equal(await page.evaluate(() => paints), 3);
+    await close(page);
 }
 
 async function counter(page) {
@@ -222,6 +257,7 @@ async function state(page, renderer) {
         return JSON.stringify(actual) === JSON.stringify(list);
     }, expected);
     await counters(["1: 0", "2: 0"]);
+    const first = await page.getByRole("button", { name: "Counter 1: 0" }).elementHandle();
     await pointer(page, "Counter 1: 0");
     await counters(["1: 1", "2: 0"]);
     if (renderer === "webgl2") {
@@ -233,11 +269,37 @@ async function state(page, renderer) {
     await page.getByRole("button", { name: "Reverse" }).focus();
     await page.keyboard.press("Enter");
     await counters(["3: 0", "2: 0", "1: 1"]);
+    assert.ok(await first.evaluate(el => el === document.querySelector('[aria-label="Counter 1: 1"]')));
+    const removed = await page.getByRole("button", { name: "Counter 3: 0" }).elementHandle();
     await pointer(page, "Remove");
     await counters(["2: 0", "1: 1"]);
+    assert.equal(await removed.evaluate(el => el.isConnected), false);
     await close(page);
 }
 
+// Inspect the engine's accessibility tree as well as the DOM. Switching
+// between the semantic textbox and the native editor must expose one field.
+async function editorTree(page, { focused, checked, value }) {
+    if (engine !== "chromium") return;
+    const session = await page.context().newCDPSession(page);
+    try {
+        const { nodes } = await session.send("Accessibility.getFullAXTree");
+        const control = (role, name) => {
+            const matches = nodes.filter(n => !n.ignored && n.role.value === role && n.name?.value === name);
+            assert.equal(matches.length, 1, name);
+            return matches[0];
+        };
+        const entry = control("textbox", "Display name");
+        const check = control("checkbox", "Receive updates");
+        control("button", "Save");
+        const property = (node, name) => node.properties.find(p => p.name === name)?.value.value;
+        assert.equal(property(check, "checked"), String(checked));
+        assert.equal(property(focused === "textbox" ? entry : check, "focused"), true);
+        if (value !== undefined) assert.equal(entry.value.value, value);
+    } finally {
+        await session.detach();
+    }
+}
 
 async function editor(page, renderer) {
     // Failure during preloading must leave the host canvas reusable.
@@ -296,6 +358,7 @@ async function editor(page, renderer) {
     } else await compose("shi", "是");
     await compose("ni", "");
     assert.equal(await text.inputValue(), "Bob是");
+    await editorTree(page, { focused: "textbox", checked: true, value: "Bob是" });
     // Use the event's DataTransfer, independent of the OS clipboard and site permissions.
     const clip = (kind, value) => text.evaluate((el, [kind, value]) => {
         const transfer = new DataTransfer();
@@ -327,6 +390,7 @@ async function editor(page, renderer) {
     await pointer(page, "Receive updates");
     await page.waitForFunction(() => document.querySelector('[role=checkbox]').getAttribute("aria-checked") === "false");
     assert.equal(await text.count(), 0);
+    await editorTree(page, { focused: "checkbox", checked: false });
     await pointer(page, "Save");
     await page.waitForFunction(() => Array.from(document.querySelectorAll("[role=paragraph]"))
         .some(el => el.textContent === "Saved Bob是😄e\u0301"));
@@ -732,7 +796,9 @@ async function editing(page) {
     assert.equal(await page.evaluate(() => canvas.style.cursor),"");
 }
 
-const tests = { lifecycle, counter, state, editor, webgl, gpu, gpuEditor, gpuState, selection, inputs, editing };
+const tests = { lifecycle, redraw: page => externalRedraw(page, "raster"),
+    gpuRedraw: page => externalRedraw(page, "webgl2"), counter, state, editor, webgl, gpu, gpuEditor, gpuState, selection, inputs, editing,
+    ...galleryTests({ engine, probeWebGL, mount, close, quiet, screenshot, restore }) };
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
@@ -740,8 +806,16 @@ try {
         engine === "chromium" && process.env.CHROME ? { executablePath: process.env.CHROME } : {});
     console.log(engine, browser.version());
     for (const name of selected.length ? selected : Object.keys(tests)) {
-        for (const ratio of name === "inputs" ? [1, 1.5, 2, 3] : ["counter", "gpu"].includes(name) ? [1, 2] : [2]) {
+        if (name === "measureGallery" || name === "measureEditor") {
+            assert.equal(engine, "chromium");
+            const { measure } = await import("./measure.mjs");
+            await measure(browser, "http://127.0.0.1:" + server.address().port + "/", screenshot,
+                name === "measureEditor" ? "editor" : "gallery");
+            continue;
+        }
+        for (const ratio of name.startsWith("gallery") ? [1] : name === "inputs" ? [1, 1.5, 2, 3] : ["counter", "gpu"].includes(name) ? [1, 2] : [2]) {
             const page = await browser.newPage({ viewport: { width: 1000, height: 850 }, deviceScaleFactor: ratio });
+            if (name.startsWith("gallery")) page.setDefaultTimeout(10000);
             const errors = [];
             page.on("pageerror", error => { console.error(error); errors.push(error.message); });
             page.on("console", m => { if (m.type() !== "warning") console.log(m.text()); });

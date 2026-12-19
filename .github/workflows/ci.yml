@@ -160,7 +160,7 @@ jobs:
           python tests/web/prepare.py "$web/apps"
           npm install --prefix "$web" --no-save playwright@1.66.1
           "$web/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
-          cp tests/web/browser.mjs "$web/"
+          cp tests/web/*.mjs "$web/"
           for engine in chromium firefox webkit; do
             node "$web/browser.mjs" "$engine" "$web/apps"
           done
