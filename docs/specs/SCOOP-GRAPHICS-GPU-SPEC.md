@@ -1,12 +1,14 @@
 # Scoop 原生 GPU buffer 接入
 
-wasm32 GC 的绘制基线为 CPU Raster。此处的原生 GPU 设备、外部纹理及同步接口只适用于对应机器目标。浏览器提交的帧使用显式像素格式、行距与尺寸，读取前重新取得当前线性内存视图。
+wasm32 GC 支持 CPU Raster 和浏览器 WebGL 2。此处的原生 GPU 设备、外部纹理及同步接口只适用于对应机器目标。Raster 帧使用显式像素格式、行距与尺寸，读取前重新取得当前线性内存视图。
+
+浏览器中 `scoop.graphics.native.webgl.WebGLContext.tryCreate()` 借用本次运行的画布，每个实例同时只有一个活动设备。尚未取得 WebGL 2 上下文时可返回 None。已经取得后创建 SDK 注册、Ganesh 接口或目标失败时报告 GraphicsException。目标仅在所属设备、线程和物理尺寸有效时呈现。关闭释放本次注册，设备丢失时放弃失效资源。恢复必须建立新设备和新目标。离屏图像可保留设备引用，跨设备使用须先检查 Canvas.isCompatible。
 
 本规范扩展 [Surface 的 graphics 资源合同](SCOOP-SURFACE-SPEC.md#7-原生资源与错误)。接口属于普通 `scoop.graphics.native`，不改变 UI 的 Element、布局、输入或帧调度 API。这里管理用于绘图与合成的二维 GPU 像素 buffer，适用于外部渲染器、解码帧、相机、计算输出及离屏处理；原生生产者仍使用所属设备的 API 管理其内部顶点、命令与 staging 资源。
 
 ## 1. 设备与格式
 
-有效的 `Canvas.gpuDevice(): GpuDevice?` 在 GPU 画布返回独立持有的设备包装，Raster 返回 None。调用者负责 close，可在后续帧复用；该对象与来源画布使用同一实际 context、线程和原生队列，不延长 Canvas 借用。关闭此包装不关闭来源窗口或仍持有资源的其他包装。
+有效的 `Canvas.gpuDevice(): GpuDevice?` 在提供原生句柄的 GPU 画布返回独立持有的设备包装，Raster 与 WebGL 画布返回 None。WebGL 的 RasterPlacement.isGpu 为 true。调用者负责 close，可在后续帧复用；该对象与来源画布使用同一实际 context、线程和原生队列，不延长 Canvas 借用。关闭此包装不关闭来源窗口或仍持有资源的其他包装。
 
 `GpuDevice` 提供 backend、createBuffer、importImage、withNative、drain、isClosed 和 close。Metal、D3D12、GLES 是实际 backend，不做 renderer 自动切换。原生设备借用分别提供 Metal device／command queue、D3D12 adapter／device／direct queue，以及 EGL display／context。原生生产者可在借用中按平台 retain／AddRef 规则取得自己的设备引用、创建长期持有的渲染器或解码器；EGL context 的生命周期仍由来源 context 管理。独立原生对象的线程和队列使用遵循所属平台，访问本库可写 buffer 仍须进入对应借用并满足同队列顺序。
 

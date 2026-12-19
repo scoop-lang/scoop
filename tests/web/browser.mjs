@@ -349,7 +349,76 @@ async function editor(page) {
     assert.deepEqual(await page.evaluate(() => clipboardErrors), ["read"]);
 }
 
-const tests = { lifecycle, counter, state, editor };
+async function probeWebGL(page) {
+    return page.evaluate(() => {
+        const gl = document.createElement("canvas").getContext("webgl2", { stencil: true });
+        if (!gl) {
+            console.log("no WebGL 2 context available");
+            return false;
+        }
+        console.log(gl.getParameter(gl.VERSION));
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        window.readbacks = 0;
+        const read = WebGL2RenderingContext.prototype.readPixels;
+        WebGL2RenderingContext.prototype.readPixels = function (...args) {
+            if (this.canvas === canvas && args[2] >= canvas.width && args[3] >= canvas.height) ++readbacks;
+            return read.apply(this, args);
+        };
+        return true;
+    });
+}
+
+// Read the browser's composited output. The application canvas might have a
+// discarded GL drawing buffer by the time the next JS task runs.
+async function screenshot(page) {
+    const png = await page.locator("canvas").first().screenshot({ scale: "css" });
+    return page.evaluate(async data => {
+        const image = new Image();
+        image.src = "data:image/png;base64," + data;
+        await image.decode();
+        const copy = document.createElement("canvas");
+        copy.width = image.width;
+        copy.height = image.height;
+        const ctx = copy.getContext("2d");
+        ctx.drawImage(image, 0, 0);
+        const { data: bytes, width } = ctx.getImageData(0, 0, copy.width, copy.height);
+        window.pixel = (x, y) => Array.from(bytes.slice((y * width + x) * 4, (y * width + x) * 4 + 3));
+        return [copy.width, copy.height];
+    }, png.toString("base64"));
+}
+
+async function webgl(page) {
+    if (!await probeWebGL(page)) return;
+    for (const mode of ["first", "discard", "second"]) {
+        assert.equal(await page.evaluate(async mode => {
+            canvas.width = 320;
+            canvas.height = 200;
+            canvas.style.width = "160px";
+            canvas.style.height = "100px";
+            const { default: run } = await import("/sub/webgl.web/app.mjs");
+            return run({ canvas, argv: ["demo", mode], write(fd, b) { console.log(fd, new TextDecoder().decode(b)); } });
+        }, mode), 0);
+        assert.deepEqual(await screenshot(page), [160, 100]);
+        const { colors, ink, readbacks, framesSeen } = await page.evaluate(() => {
+            let ink = 0;
+            for (let y = 48; y < 88; ++y)
+                for (let x = 64; x < 134; ++x)
+                    if (pixel(x, y).every(c => c < 120)) ++ink;
+            return { colors: [pixel(20, 10), pixel(75, 15), pixel(140, 15), pixel(25, 80)], ink, readbacks, framesSeen };
+        });
+        assert.equal(readbacks + framesSeen, 0);
+        if (mode === "second") {
+            for (const rgb of colors) assert.deepEqual(rgb, [255, 255, 0]);
+            assert.equal(ink, 0);
+        } else {
+            assert.deepEqual(colors.slice(0, 3), [[255, 0, 0], [0, 0, 255], [0, 255, 0]]);
+            assert.ok(colors[3].every((c, i) => Math.abs(c - (i < 2 ? 127 : 255)) <= 2), String(colors));
+            assert.ok(ink > 30);
+        }
+    }
+}
+
+const tests = { lifecycle, counter, state, editor, webgl };
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
