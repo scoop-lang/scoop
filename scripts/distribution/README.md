@@ -31,12 +31,12 @@ scoop run main.scoop --target wasm32-unknown-wasmgc --release
 目标包提供预编译系统库和 `docs/wasm32-unknown-wasmgc` 离线 API。自定义宿主可以将 `lib/wasm32-unknown-wasmgc/host.mjs` 与模块一起部署到支持 Wasm GC 和标准异常处理的浏览器。以下代码在 ES 模块中执行，假定相同目录有这两个文件。
 
 ```js
-import { runScoop } from "./host.mjs"
+import { runScoopAsync } from "./host.mjs"
 
 const response = await fetch("./main.wasm")
-const app = await WebAssembly.compile(await response.arrayBuffer())
+const app = await response.arrayBuffer()
 const streams = [null, new TextDecoder(), new TextDecoder()]
-const code = runScoop(app, {
+const code = await runScoopAsync(app, {
     argv: ["main.wasm"],
     write(fd, bytes) {
         const text = streams[fd].decode(bytes, { stream: true })
@@ -49,7 +49,7 @@ const code = runScoop(app, {
 })
 ```
 
-这里的控制台示例按片段显示文本。要精确保留标准流，请同步消费或复制每次回调收到的字节。`argv[0]` 是模块显示名，`code` 为本次运行的有符号 32 位返回值。每次 `runScoop` 都创建新实例。普通应用通过 [Scoop 宿主接口](../../docs/wasm/DESIGN.md#62-模块和宿主之间的最小接口)取得参数和输出。
+这里的控制台示例按片段显示文本。要精确保留标准流，请同步消费或复制每次回调收到的字节。`argv[0]` 是模块显示名，`code` 为本次运行的有符号 32 位返回值。每次调用都创建新实例。`runScoopAsync` 接受模块字节或已编译的 `WebAssembly.Module`，可在浏览器主线程加载大模块。在允许同步编译和实例化的环境中仍可使用 `runScoop`。普通应用通过 [Scoop 宿主接口](../../docs/wasm/DESIGN.md#62-模块和宿主之间的最小接口)取得参数和输出。
 
 <a name="wasm-web"></a>
 ### 混合应用

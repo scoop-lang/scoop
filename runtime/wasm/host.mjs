@@ -1,9 +1,20 @@
 // Shared by the browser and CLI. Each call owns one instance for its lifetime.
 // argv includes the displayed module name. Byte arguments are decoded by core.
-export function runScoop(module, {
+export function runScoop(module, options, imports, events) {
+    const compiled = module instanceof WebAssembly.Module ? module : new WebAssembly.Module(module);
+    const host = prepareScoop(options, imports, events);
+    return host.start(new WebAssembly.Instance(compiled, host.imports));
+}
+
+export async function runScoopAsync(module, options, imports, events) {
+    const compiled = module instanceof WebAssembly.Module ? module : await WebAssembly.compile(module);
+    const host = prepareScoop(options, imports, events);
+    return host.start(await WebAssembly.instantiate(compiled, host.imports));
+}
+
+function prepareScoop({
     argv = ["app.wasm"], write, flush, testEvent,
 } = {}, imports = {}, events) {
-    const compiled = module instanceof WebAssembly.Module ? module : new WebAssembly.Module(module);
     const termination = {};
     let memory, exitCode;
     const argument = index => {
@@ -43,8 +54,6 @@ export function runScoop(module, {
         },
     };
     if (testEvent) scoop_host.test_event = (ptr, size) => testEvent(view(ptr, size));
-    const instance = new WebAssembly.Instance(compiled, { scoop_host, ...imports });
-    memory = instance.exports.memory;
     // An event and the initial call share the same private exit sentinel.
     const invoke = fn => {
         try {
@@ -55,6 +64,12 @@ export function runScoop(module, {
             return exitCode;
         }
     };
-    if (events) events.invoke = invoke;
-    return invoke(instance.exports.scoop_main);
+    return {
+        imports: { scoop_host, ...imports },
+        start(instance) {
+            memory = instance.exports.memory;
+            if (events) events.invoke = invoke;
+            return invoke(instance.exports.scoop_main);
+        },
+    };
 }

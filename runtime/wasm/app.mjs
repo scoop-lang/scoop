@@ -52,7 +52,7 @@ export default async function run(options = {}) {
     const release = () => native._free(base);
     let code;
     try {
-        code = runScoop(compiled, options, { scoop_memory, scoop_c: imports }, events);
+        code = await runScoopAsync(compiled, options, { scoop_memory, scoop_c: imports }, events);
     } catch (error) {
         try { events.detach?.(); } finally { release(); }
         throw error;
