@@ -107,6 +107,7 @@ def check_mode(args, llc, target_name, target, musl, mode, cc, flags, prefix):
             f"-Wl,-Map,{link_map}",
             *flags,
             "-lc",
+            *([] if musl else ["-lpthread", "-ldl"]),
             str(prefix / "lib" / builtins) if builtins else "-lgcc",
             "-Wl,--end-group",
             "-o",

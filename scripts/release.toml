@@ -1,6 +1,7 @@
-support_tag = "v22.1.8-2"
+support_tag = "v22.1.8-3"
 llvm = "22.1.8"
 macos_host_minimum = "27.0.1"
+linux_host_minimum_libc = "2.35"
 llvm_mingw = "20260616"
 openssl = "3.5.9"
 encoding_standard = "WHATWG-7d2e3e08e11f57ba1b080390b490d53648c6f69c"
@@ -70,19 +71,19 @@ minimum_os = "17.0"
 sdk = "27.2"
 build_system = "macOS with Xcode"
 
-[targets.x86_64-unknown-linux-gnu]
-cpu = "x86-64"
-minimum_libc = "2.43"
+[linux_desktop]
 minimum_gtk = "4.18"
 minimum_libadwaita = "1.4"
-build_system = "Ubuntu 26.04.1"
+
+[targets.x86_64-unknown-linux-gnu]
+cpu = "x86-64"
+minimum_libc = "2.31"
+build_system = "Ubuntu 22.04"
 
 [targets.aarch64-unknown-linux-gnu]
 cpu = "generic"
-minimum_libc = "2.43"
-minimum_gtk = "4.18"
-minimum_libadwaita = "1.4"
-build_system = "Ubuntu 26.04.1"
+minimum_libc = "2.31"
+build_system = "Ubuntu 22.04"
 
 [targets.aarch64-unknown-linux-ohos]
 cpu = "generic"
@@ -91,13 +92,13 @@ build_system = "macOS, Linux or Windows with Scoop LLVM and OHOS native resource
 
 [targets.aarch64-unknown-linux-musl]
 cpu = "generic"
-minimum_libc = "1.2.5"
-build_system = "Ubuntu 26.04.1"
+minimum_libc = "1.2.2"
+build_system = "Ubuntu 22.04"
 
 [targets.x86_64-unknown-linux-musl]
 cpu = "x86-64"
-minimum_libc = "1.2.5"
-build_system = "Ubuntu 26.04.1"
+minimum_libc = "1.2.2"
+build_system = "Ubuntu 22.04"
 
 # Windows resource baselines. CLI targets are enabled only after W1/W2 validation.
 [targets.x86_64-pc-windows-msvc-ucrt]

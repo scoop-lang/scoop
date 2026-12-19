@@ -116,13 +116,15 @@ fn run() -> io::Result<ExitCode> {
         )?;
         return Ok(ExitCode::FAILURE);
     }
-    let cache_dir = match scoop_toolchain::configured_cache_root(cli.cache_dir) {
-        Ok(path) => path,
-        Err(error) => {
-            writeln!(io::stderr(), "error[{}]: {error}", error.code())?;
-            return Ok(ExitCode::FAILURE);
-        }
-    };
+    let native_sysroot = cli.native_sysroot.map(std::path::absolute).transpose()?;
+    let cache_dir =
+        match scoop_toolchain::configured_cache_root(cli.cache_dir, native_sysroot.as_deref()) {
+            Ok(path) => path,
+            Err(error) => {
+                writeln!(io::stderr(), "error[{}]: {error}", error.code())?;
+                return Ok(ExitCode::FAILURE);
+            }
+        };
     let request = ArtifactLinkRequest {
         cache_dir,
         root_slib: cli.root_slib,
@@ -136,7 +138,7 @@ fn run() -> io::Result<ExitCode> {
             compiler: cli.cc,
             deployment: cli.deployment,
             cxx_compiler: cli.cxx,
-            native_sysroot: cli.native_sysroot,
+            native_sysroot,
         },
         final_link: scoop_toolchain::FinalLinkOptions {
             linker: cli.linker,

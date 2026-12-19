@@ -69,7 +69,9 @@ scoop uninstall examples.hello:hello
 
 Windows 安装包的主命令为 `sco`，上述命令中的 `scoop` 替换为 `sco`；其他工具仍保留 `scoopc`、`scoop-link` 等名称。
 
-更新 Scoop 发行版后，在已有项目中执行一次 `scoop clean`，再重新构建。构建缓存根据源码、清单配置和依赖产物判断更新，不持续检查编译器文件、版本或 SDK 状态；使用 `--cache-dir` 放在项目 `target` 之外的缓存，需要同时清理该目录。
+切换 Scoop 发行版或 `--native-sysroot` 路径时，构建会自动选择对应的缓存目录。默认缓存和显式 `--cache-dir` 均适用。若在同一路径原地替换 SDK 文件，请清理受影响的构建缓存。
+
+Linux x86_64 和 ARM64 工具链支持 Ubuntu 22.04（glibc 2.35）。部署普通 GNU 应用到 Ubuntu 20.04 时，请用 `--native-sysroot` 指定同架构的 20.04 开发文件，详见 [Linux 部署说明](docs/distribution/LINUX-COMPATIBILITY.md)。
 
 在 ARM64 Linux 上，默认目标是 `aarch64-unknown-linux-gnu`。安装对应的 musl 基础库和 musl-gcc 后，`scoop build hello.scoop --target aarch64-unknown-linux-musl --release` 生成静态可执行文件。加上 `--link-mode dynamic` 可生成动态 PIE，部署时需要 `/lib/ld-musl-aarch64.so.1`。桌面应用使用 GNU 目标的 GUI 组件。
 

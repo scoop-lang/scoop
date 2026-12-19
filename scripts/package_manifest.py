@@ -46,6 +46,8 @@ def host_entry(host, release):
     requirements = release["targets"][info["default_target"]].copy()
     if info["system"] == "Darwin":
         requirements["minimum_os"] = release["macos_host_minimum"]
+    elif info["system"] == "Linux":
+        requirements["minimum_libc"] = release["linux_host_minimum_libc"]
     return {
         "toolchain": "toolchain-" + host,
         "default-target": info["default_target"],

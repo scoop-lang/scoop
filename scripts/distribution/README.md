@@ -100,7 +100,7 @@ const code = await run({
 
 ## 工具与项目
 
-使用 `scoop-install` 切换版本时，默认和显式 `--cache-dir` 都按明确工具链发行身份选择独立目录；无需清理其他版本的缓存。目录内继续跟踪实际源码、有效清单配置和依赖产物，不监控工具文件或 SDK 状态。
+切换工具链版本或 `--native-sysroot` 路径时，默认缓存和显式 `--cache-dir` 都会选择独立目录。切回原配置时可以复用先前的产物。目录内继续跟踪实际源码、有效清单配置和依赖产物，不监控同一路径下工具文件或 SDK 内容的变化。
 
 安装根的 `VERSION` 记录版本、源码 revision 和宿主平台。驱动、编译器、链接器、LSP 和 PM 的 `--version` 均使用这份记录。
 
@@ -155,6 +155,16 @@ scoop check my-cone --tests
 ## 目标环境
 
 macOS 和 iOS 使用 Xcode 或 Command Line Tools 提供的相应 Apple SDK。Linux GNU 目标需要 glibc、GCC runtime、C++ 标准库和系统开发文件。Linux musl 还需同架构的 musl-gcc 和开发文件。
+
+### Linux 应用部署
+
+Linux x86_64 和 ARM64 宿主支持 Ubuntu 22.04（glibc 2.35）。可用 `apt install build-essential` 安装系统开发文件。面向 Ubuntu 20.04（glibc 2.31）的 GNU 命令行程序需要同架构 20.04 的头文件、启动对象和库。将这些开发文件解到 `FOCAL_SYSROOT`，确保其中的库链接指向该目录内的文件。
+
+```sh
+scoop build ./my-app --release --native-sysroot "$FOCAL_SYSROOT" -o ./my-app-linux
+```
+
+未指定 `--native-sysroot` 时会使用本机开发文件，应用可能要求更高版本的 glibc。C++、第三方原生库、桌面和异步 I/O 的依赖也需在部署环境中满足。
 
 在 x86_64 或 ARM64 的 Linux GNU 宿主上，安装同架构的 musl 目标资源并准备 musl C 开发环境后，可以选择链接模式。
 

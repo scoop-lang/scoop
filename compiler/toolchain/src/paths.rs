@@ -1,11 +1,14 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-pub fn configured_cache_root(explicit: Option<PathBuf>) -> Result<PathBuf, crate::ToolchainError> {
+pub fn configured_cache_root(
+    explicit: Option<PathBuf>,
+    native_sysroot: Option<&Path>,
+) -> Result<PathBuf, crate::ToolchainError> {
     explicit
         .or_else(|| std::env::var_os("SCOOP_CACHE_DIR").map(PathBuf::from))
         .or_else(default_cache)
-        .map(versioned_cache_root)
+        .map(|root| versioned_cache_root(root, native_sysroot))
         .ok_or_else(|| {
             crate::ToolchainError::new(
                 scoop_source::DiagnosticCode::E2302,
@@ -19,11 +22,17 @@ pub fn configured_cache_root(explicit: Option<PathBuf>) -> Result<PathBuf, crate
 }
 
 /// Select the cache namespace from release configuration, without inspecting tools.
-pub fn versioned_cache_root(root: PathBuf) -> PathBuf {
-    let identity =
-        std::env::var("SCOOP_TOOLCHAIN_ID").unwrap_or_else(|_| crate::VERSION.to_owned());
+pub fn versioned_cache_root(root: PathBuf, native_sysroot: Option<&Path>) -> PathBuf {
+    let mut identity = std::env::var("SCOOP_TOOLCHAIN_ID")
+        .unwrap_or_else(|_| crate::VERSION.to_owned())
+        .into_bytes();
+    // The explicit SDK selects both compilation headers and link inputs.
+    if let Some(sdk) = native_sysroot {
+        identity.push(0);
+        identity.extend_from_slice(sdk.as_os_str().as_encoded_bytes());
+    }
     root.join("toolchains")
-        .join(scoop_wire::sha256(identity.as_bytes()).to_string())
+        .join(scoop_wire::sha256(&identity).to_string())
 }
 
 pub fn scoop_home() -> Option<PathBuf> {
@@ -268,8 +277,18 @@ pub fn system_library_root(
 }
 
 #[cfg(test)]
-mod profile_library_tests {
+mod tests {
     use super::*;
+
+    #[test]
+    fn native_sysroots_select_distinct_toolchain_caches() {
+        let work = tempfile::tempdir().unwrap();
+        let root = |sdk| versioned_cache_root(work.path().join("cache"), sdk);
+        let first = work.path().join("sdk-a");
+        let second = work.path().join("sdk-b");
+        assert_ne!(root(None), root(Some(&first)));
+        assert_ne!(root(Some(&first)), root(Some(&second)));
+    }
 
     #[test]
     fn rebuilt_library_uses_ordinary_metadata_only_for_missing_phase_variants() {

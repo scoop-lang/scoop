@@ -1,3 +1,9 @@
+# Scoop 0.1.2
+
+Linux x86_64 和 ARM64 的安装器、编译器、LLVM 和 LLDB 支持 Ubuntu 22.04（glibc 2.35）。在 22.04 上请使用 scoop-install 0.6.1 或更新版本。
+
+普通 GNU 程序可用 `--native-sysroot` 指定 Ubuntu 20.04 的开发文件，配合随包 runtime 部署到 glibc 2.31。切换目标开发文件路径会选择独立的缓存目录。已补齐 LLVM libunwind 对 libdl 的链接依赖。musl 目标使用 1.2.2 构建，默认静态链接。GTK、libadwaita 和异步 I/O 要求保持不变。详见[应用部署说明](README.md#linux-应用部署)。
+
 # 安装包布局与编辑器扩展
 
 iOS 和 HarmonyOS 工程工具及模板已移出宿主包。在 macOS 上运行 `scoop install scoop:scoop-ios` 安装 [scoop-ios](https://github.com/scoop-lang/scoop-ios)。用 `scoop install scoop:scoop-hmos` 安装 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos)，Windows 使用 `sco install scoop:scoop-hmos`。安装后仍用 `scoop ios`、`scoop hmos` 或 `sco hmos`。升级已有工程时，重新运行 `generate` 并检查 `ios/Local.xcconfig` 或 `hmos/scoop.local.json` 中的本机工具路径。移动端编译目标的安装方式不变。

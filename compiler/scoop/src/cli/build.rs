@@ -143,19 +143,20 @@ pub(super) fn plan(
         search: &search,
     })?;
     let target_dir = inputs.target_root(&cwd, args.target_dir)?;
+    let (c_toolchain, mut final_link) = args.native.resolve(&cwd, &sysroot)?;
     let cache = super::paths::build_cache(
         &cwd,
         &target_dir,
         selection.canonical_triple(),
         profile,
         args.cache_dir,
+        c_toolchain.native_sysroot.as_deref(),
     )?;
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
         None => scoop_toolchain::installed_host_tool("scoopc")
             .map_err(crate::cli::commands::toolchain)?,
     };
-    let (c_toolchain, mut final_link) = args.native.resolve(&cwd, &sysroot)?;
     if !native && final_link.requires_native_linker() {
         return Err(config(
             "Wasm GC does not accept native link, debug or stack trace options",
@@ -204,6 +205,7 @@ pub(super) fn plan(
             cones: args.rebuild_cones.into_iter().collect(),
             cache_root: scoop::ArtifactCacheRoot::new(scoop_toolchain::versioned_cache_root(
                 target_dir.join("pgo-libraries").join(profile.as_str()),
+                c_toolchain.native_sysroot.as_deref(),
             ))
             .map_err(config)?,
             package_manager: saved_package_manager.clone(),

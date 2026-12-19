@@ -154,6 +154,10 @@ impl LinuxFinalLinkProfile {
                 .arg("-Wl,--start-group")
                 .arg(prefix.join("lib/libunwind.a"))
                 .args(["-lc", "-lm", "-lpthread"]);
+            // LLVM libunwind uses dladdr and dlsym, provided by libdl before glibc 2.34.
+            if self.target.libc == LinuxLibc::Gnu {
+                command.arg("-ldl");
+            }
             if self.target.libc == LinuxLibc::Musl
                 && self.startup.target().architecture() == scoop_lir::TargetArchitecture::Aarch64
             {

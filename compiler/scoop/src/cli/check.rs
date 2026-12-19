@@ -89,14 +89,7 @@ pub(super) fn execute(
         system_library_root: None,
         search: &search,
     })?;
-    let cache = super::paths::build_cache(
-        &cwd,
-        &inputs.target_root(&cwd, None)?,
-        selection.canonical_triple(),
-        profile,
-        args.cache_dir,
-    )?;
-    let target = scoop_toolchain::CToolchainOptions {
+    let tools = scoop_toolchain::CToolchainOptions {
         sysroot: Some(sysroot.clone()),
         deployment: Default::default(),
         cxx_compiler: args.cxx,
@@ -114,9 +107,18 @@ pub(super) fn execute(
             .native_sysroot
             .map(|path| absolute(&cwd, path))
             .transpose()?,
-    }
-    .request(selection.canonical_triple().into())
-    .map_err(crate::cli::commands::toolchain)?;
+    };
+    let cache = super::paths::build_cache(
+        &cwd,
+        &inputs.target_root(&cwd, None)?,
+        selection.canonical_triple(),
+        profile,
+        args.cache_dir,
+        tools.native_sysroot.as_deref(),
+    )?;
+    let target = tools
+        .request(selection.canonical_triple().into())
+        .map_err(crate::cli::commands::toolchain)?;
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
         None => scoop_toolchain::installed_host_tool("scoopc")

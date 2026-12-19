@@ -62,6 +62,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.version.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
+    container: ${{ startsWith(matrix.runner, 'ubuntu-') && 'ubuntu:22.04' || '' }}
     timeout-minutes: 360
     env:
       RELEASE_VERSION: ${{ needs.version.outputs.version }}
@@ -73,6 +74,17 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Prepare the Ubuntu 22.04 build environment
+        if: runner.os == 'Linux'
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential ca-certificates clang curl git linux-libc-dev musl-tools \
+            python3 libgdbm-compat4 libncurses6 libncursesw6 libsqlite3-0 xz-utils zstd
+          # Use Jammy's Python build while preserving its compiled-in library prefix.
+          mkdir -p /opt/jammy-tools
+          ln -s /opt/jammy-tools /opt/hostedtoolcache
+          echo 'AGENT_TOOLSDIRECTORY=/opt/jammy-tools' >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.revision }}
@@ -110,11 +122,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> tmp/package/host/${{ matrix.host }}/cargo
-      - name: Install Linux build dependencies
+          key: ${{ runner.os == 'Linux' && 'ubuntu-22.04' || '' }}
+      - name: Install patchelf for versioned LLDB dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang musl-tools linux-libc-dev patchelf xz-utils
+        run: python -m pip install patchelf==0.19.3.0
       - name: Select the Windows SDK and MSVC tools
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
@@ -244,6 +255,9 @@ jobs:
         run: |
           python scripts/package_manifest.py --local --output packages/manifest.toml packages/manifest-*.toml
           python scripts/release_smoke.py --dist packages --work-dir "tmp/release smoke" --regex-version 0.1.0
+      - name: Check the packaged Linux host on Ubuntu 22.04 and deploy to 20.04
+        if: runner.os == 'Linux'
+        run: bash scripts/check_linux_deployment.sh "tmp/release smoke/install root"
       - name: Exercise the packaged database generator against the pinned sources
         run: |
           python scripts/checkout_libraries.py --only base

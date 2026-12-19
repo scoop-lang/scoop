@@ -73,6 +73,8 @@ Darwin/amd64 使用 `org.scoop-lang.backend-profile/llvm-22-1-darwin-x86-64/1`�
 
 Darwin 两个架构分别使用自身 target sysroot。amd64 的 generated-C、native、runtime 和 startup 同样显式选择 x86-64 CPU、目标 SDK 与部署版本。两个架构的发行目标库、runtime 与配套原生库均以 macOS 15.0 为最低部署版本。编译器及 LLVM／LLDB 宿主工具单独采用 macOS 27.0.1 基线。Darwin 宿主默认安装与自身架构匹配的目标。其他目标按发行清单选择，运行能力独立判断。
 
+Linux x86_64 和 AArch64 的 GNU 宿主包在 Ubuntu 22.04（glibc 2.35）上构建，包括 LLVM、LLDB 和调试用 Python。发行清单分别记录宿主与应用目标的 libc 基线。GNU 目标支持使用同架构 Ubuntu 20.04（glibc 2.31）的开发文件部署普通命令行程序。通过 `--native-sysroot` 选择目标的头文件、CRT 和库，可直接使用目标包内的预编译 runtime。未指定时沿用本机原生工具链的搜索规则，应用所需的 libc 版本由实际链接输入决定。musl 目标使用 1.2.2 构建，默认静态程序无需部署机安装 musl。第三方原生库、GTK 桌面和异步 I/O 各自的依赖与内核要求单独适用。
+
 Windows x64 宿主默认选择 `x86_64-pc-windows-msvc-ucrt`，不根据构建 Scoop 自身的 Rust ABI 或 PATH 上的 compiler 改选应用 target。显式 Windows target 使用上表完整名称，不将 LLVM machine triple 或缺少 native 环境／CRT 的简称当作别名。Windows 系统库、调试器和配套工具包的入口见 [Windows 支持范围](../windows-targets/README.md)，具体资源由发行配置按 target 选择。
 
 LIR 目标数据显式保存机器架构、过程 ABI、Scoop ABI classifier 与 EH 约定。过程 ABI 选择 Darwin AArch64、AAPCS64、SysV AMD64 或 Win64 的完整签名分类器；Scoop classifier 不从 COFF 推导，SEH personality 的名称与签名不从对象格式推导。静态目录绑定这些已实现的规则，IR crate 只保存和编码数据，具体分类算法继续属于 codegen 的 ABI planner。
@@ -1475,7 +1477,7 @@ native 对象和最终链接结果的更新键显式包含已选目标的 canoni
 
 实际预处理时，已存在的目标 include 根和选中的头文件使用一致的路径解析后映射为逻辑位置，避免系统目录别名使行标记残留安装路径。未使用目标资源的普通 native 源码不要求目标资源目录存在；其他实际 I/O 错误照常报告。
 
-编译缓存由 scoop 管理，默认位于项目 target 中；发行版自带系统 `.slib`，额外依赖不建立全局 `.slib` 编译缓存。同一工作区、Cone、Production/Test、target、profile 可直接定位普通构建记录；本机路径可参与记录定位，不进入语言身份。记录保存有效配置、选中输入的逻辑名／修改时间／大小、实际依赖输入键／必要语义摘要、生成物及用户输出位置。更新判定先于源码读取、输入复制、预处理、工具定位／探测和链接准备。输入内容在确需编译时读取，供 parser 与必要语义计算共用。通过 `scoop-install` 或使用另一发行版的实际命令切换时，默认及显式缓存根均按明确发行身份选择命名空间，不需要先清理其他版本的缓存。该机制不监视工具文件或 SDK 变化，不考虑只替换工具链而保留旧系统 `.slib` 的场景。
+编译缓存由 scoop 管理，默认位于项目 target 中；发行版自带系统 `.slib`，额外依赖不建立全局 `.slib` 编译缓存。同一工作区、Cone、Production/Test、target、profile 可直接定位普通构建记录；本机路径可参与记录定位，不进入语言身份。记录保存有效配置、选中输入的逻辑名／修改时间／大小、实际依赖输入键／必要语义摘要、生成物及用户输出位置。更新判定先于源码读取、输入复制、预处理、工具定位／探测和链接准备。输入内容在确需编译时读取，供 parser 与必要语义计算共用。通过 `scoop-install` 或使用另一发行版的实际命令切换时，默认及显式缓存根均按明确发行身份选择命名空间，不需要先清理其他版本的缓存。显式 `--native-sysroot` 选择的绝对路径也参与工具链缓存命名空间。新增、去掉或切换该参数后，C/C++ 对象、runtime 和最终程序必须使用对应的头文件和库。切回原配置时仍可直接复用原记录。此选择只使用请求中的路径，不读取 SDK 内容或探测工具。该机制不监视同一路径下工具文件或 SDK 内容的变化。
 
 PM的全局源码/解析缓存与编译缓存职责分离，默认布局和覆盖参数见[包管理规范11.1](SCOOP-PACKAGE-SPEC.md#111-跨项目共享目录)。多个项目可直接引用同一registry版本的解包目录或同一Git commit的checkout，不为每个项目复制依赖源码。同Cone在不同精确依赖绑定、target或profile下的编译结果仍分别判断更新；共享下载不能被当作共享编译结果的充分条件。
 
@@ -1724,6 +1726,8 @@ Darwin 链接归档中的成员移除空代码段中未被重定位或间接符�
 ELF 显式 library root 接受 `.o`、`.a`，动态模式另接受 `.so`；framework 与静态程序的动态库需求为错误。用户 `.so` 必须是 DSO，不是 PIE executable 或 linker script。未版本化的源码 extern 只匹配默认导出版本，DT_NEEDED 不等于显式库 re-export；TLS、IFUNC、版本化导入按实际 kind/version 检查。
 
 Linux gnu 默认 dynamic PIE，musl 默认 static ET_EXEC；musl 可显式 dynamic PIE，不支持 glibc static。非 C++ 链接明确选择 CRT、LLVM unwind、libc、libm/线程及算术 builtins；GNU C++ 链接使用配套 libstdc++／C++ ABI 运行库，并统一由配套 libgcc_s 提供 Scoop Level I 与 C++ 所需的 unwind，不再额外链接另一套 LLVM unwind provider。musl 不支持 C++ 模式。Linux profile 负责上述 libc／CRT／unwind／系统库、驱动探测及静态／动态缺省策略；选定的输出形态和链接模式再交给不读取 OS、target 或 native environment 的 GNU ELF plan，后者只负责 GNU ELF linker flags、shared／PIE／ET_EXEC 形态、SONAME 以及 metadata section script。动态 metadata 满足实际 RELRO，静态 musl 的不可变记录位于只读 PT_LOAD；最终文件不得有 text relocation。共享该 ELF plan 不表示共享 Linux 的 loader、CRT、系统库或工具发现。
+
+Linux GNU 非 C++ 链接的系统库探测和最终链接都在 LLVM libunwind 所在的归档组中加入 `-ldl`。这样，尚未将 `dladdr`、`dlsym` 合入 libc 的 glibc 也能解析展开器的引用。musl 和 GNU C++ 沿用各自的系统库选择。
 
 Linux AArch64 的 C 或 C++ driver 使用配套 LLVM 22.1.8 的 ELF LLD 完成最终链接。带完整 DWARF 的 TLS 变量通过 DWARF TLS 地址操作（`DW_OP_form_tls_address` 或 GNU 等价操作）描述。LLVM 在非分配的调试段发射 `R_AARCH64_TLS_DTPREL64`，LLD 将它解析为符号在所属模块 TLS 模板中的偏移。发行工具在 `libexec/llvm/bin` 提供该 linker，源码开发可使用对应 LLVM SDK。
 
