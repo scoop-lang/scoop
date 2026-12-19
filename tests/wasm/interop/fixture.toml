@@ -87,7 +87,7 @@ checks = [{file = "${work}/standalone.web/font.bin", same_as = "${work}/font.bin
 
 [[steps]]
 name = "run_standalone"
-argv = ["node", "--input-type=module", "-e", "import run from './standalone.web/app.mjs'; import {writeSync} from 'node:fs'; process.exitCode = await run({write: writeSync})"]
+argv = ["node", "--input-type=module", "-e", "import run from './standalone.web/app.mjs'; import {writeSync} from 'node:fs'; import assert from 'node:assert/strict'; await assert.rejects(run({renderer: 'unknown'}), TypeError); process.exitCode = await run({write: writeSync, renderer: 'auto'})"]
 exit = 0
 stdout = "41\n"
 
@@ -119,6 +119,22 @@ stdout = "43\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
+
+[[steps]]
+name = "change_library"
+files = [
+    {replace = {path = "${work}/provider/Cone.toml", old = 'name = "c"', new = 'name = "no_such_wasm_library"'}},
+]
+
+[[steps]]
+name = "missing_sdk"
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, "-o", "${work}/missing.web"]
+exit = 1
+checks = [
+    {actual = "${missing_sdk.stderr}", contains = "E2306"},
+    {actual = "${missing_sdk.stderr}", contains = "-lno_such_wasm_library"},
+    {file = "${work}/missing.web", exists = false},
+]
 
 [[steps]]
 name = "pure"

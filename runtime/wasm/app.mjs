@@ -21,7 +21,10 @@ async function loadResources() {
 }
 
 export default async function run(options = {}) {
-    const events = { canvas: options.canvas };
+    const { canvas, renderer = "raster" } = options;
+    if (!["raster", "webgl2", "auto"].includes(renderer))
+        throw new TypeError("renderer must be raster, webgl2 or auto");
+    const events = { canvas, renderer, activeRenderer: null };
     const [compiled, native] = await Promise.all([
         applicationBytes(new URL("./app.wasm", import.meta.url)).then(bytes => WebAssembly.compile(bytes)),
         loadResources().then(scoopResources => createNative({ scoopResources, scoopWindow: events })),
@@ -67,7 +70,11 @@ function mountedApplication(events, release) {
     let depth = 0, closing = false, failure;
     let resolve, reject;
     const done = new Promise((ok, fail) => { resolve = ok; reject = fail; });
-    const handle = { done, close: () => close() };
+    let lastRenderer;
+    const handle = {
+        done, close: () => close(),
+        get renderer() { return events ? events.activeRenderer : lastRenderer; },
+    };
     const languageError = () => Object.assign(new Error("unhandled Scoop window callback"), {
         name: "ScoopError",
     });
@@ -90,6 +97,7 @@ function mountedApplication(events, release) {
         }
         if (failure) reject(failure);
         else resolve(events.exitCode ?? 0);
+        lastRenderer = events.activeRenderer;
         events = undefined;
     }
     events.deliver = fn => {

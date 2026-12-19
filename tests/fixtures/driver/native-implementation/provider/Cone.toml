@@ -18,3 +18,11 @@ path = "used.c"
 [[native.sources]]
 path = "unused.c"
 when = {env = "wasmgc"}
+
+[[native.libraries]]
+name = "GL"
+when = {env = "wasmgc"}
+
+[[native.libraries]]
+name = "c"
+when = {env = "wasmgc"}
