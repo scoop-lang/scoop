@@ -20,15 +20,57 @@ async function loadResources() {
     })));
 }
 
+async function requestDevice(canvas) {
+    if (!canvas || !globalThis.navigator?.gpu) throw new Error("WebGPU requires a canvas and navigator.gpu");
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) throw new Error("WebGPU adapter unavailable");
+    return adapter.requestDevice();
+}
+
+async function releaseDevice(events, device) {
+    try {
+        await events.gpuRetirement;
+    } finally {
+        device.destroy();
+    }
+}
+
 export default async function run(options = {}) {
     const { canvas, renderer = "raster" } = options;
-    if (!["raster", "webgl2", "auto"].includes(renderer))
-        throw new TypeError("renderer must be raster, webgl2 or auto");
+    if (!["raster", "webgl2", "webgpu", "auto"].includes(renderer))
+        throw new TypeError("renderer must be raster, webgl2, webgpu or auto");
     const events = { canvas, renderer, activeRenderer: null };
-    const [compiled, native] = await Promise.all([
-        applicationBytes(new URL("./app.wasm", import.meta.url)).then(bytes => WebAssembly.compile(bytes)),
-        loadResources().then(scoopResources => createNative({ scoopResources, scoopWindow: events })),
-    ]);
+    const pending = renderer === "webgpu" ? requestDevice(canvas) : null;
+    let mounted = false;
+    try {
+        const [compiled, native, device] = await Promise.all([
+            applicationBytes(new URL("./app.wasm", import.meta.url)).then(bytes => WebAssembly.compile(bytes)),
+            loadResources().then(scoopResources => createNative({ scoopResources, scoopWindow: events })),
+            pending,
+        ]);
+        if (device) {
+            if (!events.webgpuSupported) throw new Error("Application built without WebGPU support");
+            events.gpuDevice = device;
+            const fail = error => {
+                events.gpuError ??= error;
+                events.fail?.(events.gpuError);
+            };
+            device.lost.then(info => fail(new Error("WebGPU device lost: " + info.message)));
+            device.addEventListener("uncapturederror", event => fail(new Error(event.error.message)));
+        }
+        const result = await start(compiled, native, options, events);
+        mounted = typeof result !== "number";
+        return result;
+    } finally {
+        // A failed module load can precede device creation.
+        if (pending && !mounted) {
+            const device = await pending.catch(() => null);
+            if (device) await releaseDevice(events, device);
+        }
+    }
+}
+
+async function start(compiled, native, options, events) {
     const base = native._memalign(fixedAlignment, fixedSize) >>> 0;
     if (base === 0) throw new RangeError("cannot allocate Scoop stack and static data");
     const scoop_memory = {
@@ -56,6 +98,10 @@ export default async function run(options = {}) {
     } catch (error) {
         try { events.detach?.(); } finally { release(); }
         throw error;
+    }
+    if (events.gpuError) {
+        try { events.detach?.(); } finally { release(); }
+        throw events.gpuError;
     }
     if (!events.retire || code !== 0 || events.exitCode !== undefined) {
         try { events.detach?.(); } finally { release(); }
@@ -95,11 +141,25 @@ function mountedApplication(events, release) {
         } finally {
             try { free(); } catch (error) { failure ??= error; }
         }
-        if (failure) reject(failure);
-        else resolve(events.exitCode ?? 0);
+        const closingEvents = events;
         lastRenderer = events.activeRenderer;
         events = undefined;
+        const finish = () => {
+            const error = failure ?? closingEvents.gpuError;
+            if (error) reject(error);
+            else resolve(closingEvents.exitCode ?? 0);
+        };
+        const device = closingEvents.gpuDevice;
+        if (!device) {
+            finish();
+            return;
+        }
+        // Pending Graphite transfer buffers may still have mapAsync callbacks.
+        // Let them finish before destroying the device, without blocking close().
+        closingEvents.fail = undefined;
+        releaseDevice(closingEvents, device).then(finish, error => reject(failure ?? error));
     }
+    if (events.gpuDevice) events.fail = error => { failure ??= error; close(); };
     events.deliver = fn => {
         if (closing) return;
         depth++;

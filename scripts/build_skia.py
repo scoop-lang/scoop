@@ -190,6 +190,8 @@ def prepare(args):
     )
     if args.target in IOS_TARGETS:
         platform_patch = [vendor / "patches/ios-arm64.patch"]
+    if args.webgpu:
+        platform_patch = [vendor / "patches/wasm-webgpu.patch"]
     patches = [
         *platform_patch,
         vendor / "patches/python-command.patch",
@@ -394,6 +396,8 @@ def prepare(args):
             "SK_ASSUME_WEBGL",
             "SK_GL",
         ]
+        if args.webgpu:
+            settings.extend(["SK_GRAPHITE", "SK_DAWN"])
         path.write_text("".join(f"#define {name} 1\n" for name in settings) + path.read_text())
     temporary = args.prefix / (LIBRARY + ".new")
     shutil.copy2(staged, temporary)
@@ -421,7 +425,9 @@ def wasm_configuration(args):
         "skia_use_metal": False,
         "skia_use_gl": True,
         "skia_use_webgl": True,
-        "skia_use_webgpu": False,
+        "skia_enable_graphite": args.webgpu,
+        "skia_use_dawn": args.webgpu,
+        "skia_use_webgpu": args.webgpu,
         "skia_use_freetype": True,
         "skia_use_system_freetype2": False,
         "skia_use_freetype_woff2": False,
@@ -433,7 +439,11 @@ def wasm_configuration(args):
         "skia_enable_skshaper": True,
         "skia_enable_skparagraph": True,
         "extra_cflags_c": ["-sSUPPORT_LONGJMP=wasm", "-sWASM_LEGACY_EXCEPTIONS=0"],
-        "extra_cflags_cc": ["-fwasm-exceptions", "-sWASM_LEGACY_EXCEPTIONS=0"],
+        "extra_cflags_cc": [
+            "-fwasm-exceptions",
+            "-sWASM_LEGACY_EXCEPTIONS=0",
+            *(["--use-port=emdawnwebgpu"] if args.webgpu else []),
+        ],
     }, [cc, cxx, ar]
 
 
@@ -522,12 +532,17 @@ def main():
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--gn", default="gn")
+    parser.add_argument(
+        "--webgpu", action="store_true", help="build Graphite with the Wasm SDK's emdawnwebgpu port"
+    )
     parser.add_argument("--cc")
     parser.add_argument("--cxx")
     parser.add_argument("--sdk", help="override the Apple SDK selected by the target")
     parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
+    if args.webgpu and args.target != WASM_GC:
+        parser.error("--webgpu requires the Wasm GC target")
     if args.target == WASM_GC:
         if args.native_sysroot or args.sdk:
             parser.error("the Wasm toolchain uses the Emscripten sysroot")
