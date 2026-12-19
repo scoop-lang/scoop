@@ -71,6 +71,10 @@ const code = await run({
 
 ### 挂载浏览器窗口
 
+混合应用的 `run({ canvas, renderer })` 接受 `raster`（默认）、`webgl2` 或 `auto`。窗口实现通过本次实例获取请求值，挂载句柄的只读 `renderer` 在后端确定前为 `null`，之后反映实际选择。未提供此能力的窗口库不报告实际后端。无窗口应用保持数值退出码。
+
+Wasm GC 的 `[[native.libraries]]` 默认库名直接交给 Emscripten 解析。例如可以使用 `name = "GL"` 与 `when = { env = "wasmgc" }`。混合程序可用的最高 WebGL 版本为 2。该声明也可在无 DOM 的 Node.js 中链接和加载，应用按需创建浏览器上下文。
+
 浏览器中的 `scoop.ui` 应用使用同一个入口。页面提供一张画布并设置 CSS 宽高，Scoop 通过 `runUiApplication` 挂载。下例与[编辑器](https://github.com/scoop-lang/scoop-ui/tree/codex/wasmgc-web/examples/wasm-editor)使用相同的目录结构。
 
 ```html

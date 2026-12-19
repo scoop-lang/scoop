@@ -3105,7 +3105,7 @@ Apple 目标（macOS 和 iOS）选中的 `.m` 使用同一目标的 Apple Clang�
 
 #### 12.2.2 Scoop 源码选择与平台条件
 
-`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C/C++ 翻译单元、头文件、编译选项、目标静态归档和 SDK 的数学库 `m`。不接受原生应用入口、平台框架、动态库或 Swift 包。
+`wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C/C++ 翻译单元、头文件、编译选项、目标静态归档和 SDK 目标默认库。后者的逻辑库名由 Emscripten 解析。不接受原生应用入口、平台框架、动态库或 Swift 包。
 
 平台条件的允许 os/arch/env 值来自 driver 提供给 manifest 解析器的实际支持目标目录，不由公共身份类型或 LLVM 枚举推导；条件始终按构建 target 选择，与宿主平台无关。HarmonyOS ARM64 的正式目标为 `aarch64-unknown-linux-ohos`，条件为 `os = "hmos"`、`arch = "aarch64"`、`env = "ohos"`；不匹配 Linux GNU 或 musl 条件。对应 native 宏为 `SCOOP_TARGET_OS_HMOS`、`SCOOP_TARGET_ARCH_AARCH64` 和 `SCOOP_TARGET_ENV_OHOS`。该目标支持 native C / C++，以 OHOS libc 和 libc++ 为原生环境，复用第 13 章的 C ABI 及 12.4.4 的 native-app 入口。
 
