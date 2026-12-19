@@ -20,7 +20,7 @@ use crate::{
     resolve::{LockMode, ResolveRequest, ResolvedRoot, ResolvedWorkspace},
 };
 
-mod install;
+pub(crate) mod install;
 mod record;
 mod standalone;
 
@@ -95,7 +95,7 @@ fn prepare_with_sources(
     } else {
         None
     };
-    let record = record::PreparedRecord::new(&cache, &request)?;
+    let record = record::PreparedRecord::new(&cache, &request, local_sources_only)?;
     let _guard = cache.lock("prepared", record.key())?;
     if let Some(prepared) = record.load()? {
         return Ok(prepared);
@@ -104,7 +104,7 @@ fn prepare_with_sources(
         // A prepared build also contains the complete frontend model.
         let mut build = request.clone();
         build.require_native = true;
-        let record = record::PreparedRecord::new(&cache, &build)?;
+        let record = record::PreparedRecord::new(&cache, &build, false)?;
         let _build_guard = cache.lock("prepared", record.key())?;
         if let Some(mut prepared) = record.load()? {
             for resolution in &mut prepared.resolutions {
@@ -219,28 +219,52 @@ fn project(resolved: ResolvedWorkspace) -> PmResult<PreparedWorkspaceV1> {
 }
 
 fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
-    let mut nodes = Vec::new();
-    for node in &root.resolution.nodes {
-        let input = &root.inputs[&Key::from_coordinate(&node.coordinate)];
-        let include_tests = root.resolution.purpose == Purpose::Test
-            && node.coordinate == root.resolution.root_coordinate;
-        let cone = project_input(input, node, &root.resolution.target, include_tests)?;
+    project_graph(&root.resolution, &root.inputs, &root.build_dependencies)
+}
+
+fn project_graph(
+    graph: &crate::lockfile::LockedResolution,
+    inputs: &std::collections::BTreeMap<Key, PackageInput>,
+    tools: &crate::catalog::BuildDependencies,
+) -> PmResult<PreparedResolutionV1> {
+    let mut nodes = Vec::with_capacity(graph.nodes.len());
+    for node in &graph.nodes {
+        let input = &inputs[&Key::from_coordinate(&node.coordinate)];
+        let include_tests =
+            graph.purpose == Purpose::Test && node.coordinate == graph.root_coordinate;
         nodes.push(PreparedNodeV1 {
-            cone,
+            cone: project_input(input, node, &graph.target, include_tests)?,
             dependencies: node.dependencies.clone(),
             test_dependencies: node.test_dependencies.clone(),
+            build_dependencies: project_builds(node, tools)?,
         });
     }
     Ok(PreparedResolutionV1 {
-        root: root.resolution.root,
-        coordinate: root.resolution.root_coordinate,
-        purpose: match root.resolution.purpose {
+        root: graph.root.clone(),
+        coordinate: graph.root_coordinate.clone(),
+        purpose: match graph.purpose {
             Purpose::Production => CompilationPurpose::Production,
             Purpose::Test => CompilationPurpose::Test,
         },
-        target: root.resolution.target,
+        target: graph.target.clone(),
         nodes,
     })
+}
+
+fn project_builds(
+    node: &crate::lockfile::LockedNode,
+    tools: &crate::catalog::BuildDependencies,
+) -> PmResult<std::collections::BTreeMap<String, PreparedResolutionV1>> {
+    node.build_dependencies
+        .iter()
+        .map(|(name, graph)| {
+            let tool = &tools[&Key::from_coordinate(&node.coordinate)][name];
+            Ok((
+                name.clone(),
+                project_graph(graph, &tool.inputs, &tool.build_dependencies)?,
+            ))
+        })
+        .collect()
 }
 
 fn project_input(
@@ -253,6 +277,7 @@ fn project_input(
         PackageInput::Source {
             member,
             native_root,
+            ..
         } => PreparedConeV1::Source {
             shared_source: matches!(
                 &node.source,

@@ -8,7 +8,7 @@ pub(super) struct Entry {
 impl Entry {
     pub fn new(cache: &ArtifactCacheRoot, key: &str) -> Self {
         Self {
-            directory: cache.as_path().join("documentation-v5").join(key),
+            directory: cache.as_path().join("documentation-v6").join(key),
         }
     }
 
@@ -20,7 +20,7 @@ impl Entry {
         self.directory.join("warnings.cbor")
     }
 
-    pub fn ready(&self) -> BuildResult<bool> {
+    pub fn ready(&self, programs: &scoop_toolchain::GeneratorPrograms) -> BuildResult<bool> {
         if !self
             .input()
             .try_exists()
@@ -32,9 +32,13 @@ impl Entry {
         {
             return Ok(false);
         }
-        Ok(scoop_toolchain::compiler_inputs_current(
-            &self.read()?.compiler_inputs,
-        ))
+        let record = self.read()?;
+        Ok(
+            scoop_toolchain::compiler_inputs_current(&record.compiler_inputs)
+                && programs
+                    .inputs_current(&record.used_generators)
+                    .map_err(error)?,
+        )
     }
 
     pub fn lock(&self) -> BuildResult<std::fs::File> {
@@ -72,6 +76,7 @@ impl Entry {
                 .collect(),
             documentation: documentation.warnings().to_vec(),
             compiler_inputs,
+            used_generators: result.used_generators().to_vec(),
         };
         let path = self.record();
         let bytes = scoop_wire::encode(&warnings).map_err(error)?;
@@ -94,11 +99,12 @@ pub(super) struct Warnings {
     pub ordinary: Vec<StructuredDiagnosticV1>,
     pub documentation: Vec<StructuredDiagnosticV1>,
     pub compiler_inputs: Vec<scoop_protocol::CompilerInputV1>,
+    used_generators: Vec<scoop_protocol::GeneratorToolInputV1>,
 }
 
 impl WireEncode for Warnings {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.array(3)?;
+        encoder.array(4)?;
         for warnings in [&self.ordinary, &self.documentation] {
             encoder.array(warnings.len() as u64)?;
             for warning in warnings {
@@ -109,6 +115,10 @@ impl WireEncode for Warnings {
         for input in &self.compiler_inputs {
             input.encode(encoder)?;
         }
+        encoder.array(self.used_generators.len() as u64)?;
+        for input in &self.used_generators {
+            input.encode(encoder)?;
+        }
         Ok(())
     }
 }
@@ -116,10 +126,10 @@ impl WireEncode for Warnings {
 impl WireDecode for Warnings {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         let actual = decoder.array()?;
-        if actual != 3 {
+        if actual != 4 {
             return Err(WireError::new(
                 scoop_wire::WireErrorKind::InvalidLength {
-                    expected: 3,
+                    expected: 4,
                     actual,
                 },
                 decoder.path().clone(),
@@ -131,6 +141,8 @@ impl WireDecode for Warnings {
             documentation: decoder.decode_array(|d, _| StructuredDiagnosticV1::decode(d))?,
             compiler_inputs: decoder
                 .decode_array(|d, _| scoop_protocol::CompilerInputV1::decode(d))?,
+            used_generators: decoder
+                .decode_array(|d, _| scoop_protocol::GeneratorToolInputV1::decode(d))?,
         })
     }
 }

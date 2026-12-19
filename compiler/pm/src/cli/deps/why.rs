@@ -3,8 +3,10 @@ use std::collections::{BTreeMap, VecDeque};
 use scoop_identity::ConeCoordinate;
 use scoop_manifest::package::format;
 use scoop_pm::{
-    lockfile::LockedSource,
-    resolve::{ResolveRequest, ResolvedRoot},
+    catalog::BuildDependencies,
+    lockfile::{LockedResolution, LockedSource},
+    resolve::ResolveRequest,
+    resolver::Solution,
 };
 use serde::Serialize;
 
@@ -19,6 +21,8 @@ struct Explanation {
     #[serde(with = "format::coordinate")]
     selected: ConeCoordinate,
     source: LockedSource,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    generator: Option<String>,
     requirements: Vec<Requirement>,
 }
 
@@ -75,12 +79,18 @@ pub(super) fn execute(args: DepsArgs, key: DependencyCoordinateKey) -> PmResult<
         precise: None,
     };
     let result = scoop_pm::resolve::inspect(request)?;
-    let resolutions = result
-        .roots
-        .iter()
-        .filter(|root| root.solution.packages.contains_key(&key))
-        .map(|root| explain(root, &key))
-        .collect::<PmResult<Vec<_>>>()?;
+    let mut resolutions = Vec::new();
+    for root in &result.roots {
+        explain(
+            &root.resolution,
+            &root.solution,
+            &root.build_dependencies,
+            &key,
+            None,
+            vec![],
+            &mut resolutions,
+        )?;
+    }
     if resolutions.is_empty() {
         return Err(PmError::new(
             scoop_source::DiagnosticCode::E2114,
@@ -112,10 +122,17 @@ pub(super) fn execute(args: DepsArgs, key: DependencyCoordinateKey) -> PmResult<
     Ok(())
 }
 
-fn explain(root: &ResolvedRoot, key: &DependencyCoordinateKey) -> PmResult<Explanation> {
-    let solution = &root.solution;
-    let start = solution.packages[&solution.root].coordinate.clone();
-    let mut paths = BTreeMap::from([(solution.root.clone(), vec![start])]);
+fn explain(
+    graph: &LockedResolution,
+    solution: &Solution,
+    tools: &BuildDependencies,
+    key: &DependencyCoordinateKey,
+    incoming: Option<(&str, &scoop_pm::resolver::Requirement)>,
+    mut prefix: Vec<ConeCoordinate>,
+    results: &mut Vec<Explanation>,
+) -> PmResult<()> {
+    prefix.push(graph.root_coordinate.clone());
+    let mut paths = BTreeMap::from([(solution.root.clone(), prefix)]);
     let mut queue = VecDeque::from([solution.root.clone()]);
     while let Some(parent) = queue.pop_front() {
         for edge in &solution.packages[&parent].dependencies {
@@ -127,8 +144,31 @@ fn explain(root: &ResolvedRoot, key: &DependencyCoordinateKey) -> PmResult<Expla
             }
         }
     }
-    let selected = &solution.packages[key];
+    for node in &graph.nodes {
+        let owner = DependencyCoordinateKey::from_coordinate(&node.coordinate);
+        for (name, child) in &node.build_dependencies {
+            let tool = &tools[&owner][name];
+            explain(
+                child,
+                &tool.solution,
+                &tool.build_dependencies,
+                key,
+                Some((name, &tool.requirement)),
+                paths[&owner].clone(),
+                results,
+            )?;
+        }
+    }
+    let Some(selected) = solution.packages.get(key) else {
+        return Ok(());
+    };
     let mut requirements = Vec::new();
+    if key == &solution.root
+        && let Some((_, edge)) = incoming
+    {
+        let path = paths[key].clone();
+        requirements.push(requirement(path, edge)?);
+    }
     for (parent, candidate) in &solution.packages {
         for edge in candidate
             .dependencies
@@ -137,35 +177,16 @@ fn explain(root: &ResolvedRoot, key: &DependencyCoordinateKey) -> PmResult<Expla
         {
             let mut path = paths[parent].clone();
             path.push(selected.coordinate.clone());
-            let origins = edge
-                .origins
-                .iter()
-                .map(|origin| {
-                    Ok(Origin {
-                        path: HostPathCarrier::from_path(&origin.manifest).map_err(|error| {
-                            PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string())
-                        })?,
-                        span: origin.span.clone(),
-                    })
-                })
-                .collect::<PmResult<_>>()?;
-            requirements.push(Requirement {
-                from: candidate.coordinate.clone(),
-                path,
-                versions: edge.versions.iter().map(ToString::to_string).collect(),
-                source: edge.source.to_string(),
-                test: edge.test,
-                origins,
-            });
+            requirements.push(requirement(path, edge)?);
         }
     }
-    Ok(Explanation {
-        root: root.resolution.root_coordinate.clone(),
-        purpose: root.resolution.purpose,
-        target: root.resolution.target.clone(),
+    results.push(Explanation {
+        generator: incoming.map(|(name, _)| name.to_owned()),
+        root: graph.root_coordinate.clone(),
+        purpose: graph.purpose,
+        target: graph.target.clone(),
         selected: selected.coordinate.clone(),
-        source: root
-            .resolution
+        source: graph
             .nodes
             .iter()
             .find(|node| node.coordinate == selected.coordinate)
@@ -173,6 +194,33 @@ fn explain(root: &ResolvedRoot, key: &DependencyCoordinateKey) -> PmResult<Expla
             .source
             .clone(),
         requirements,
+    });
+    Ok(())
+}
+
+fn requirement(
+    path: Vec<ConeCoordinate>,
+    edge: &scoop_pm::resolver::Requirement,
+) -> PmResult<Requirement> {
+    let origins = edge
+        .origins
+        .iter()
+        .map(|origin| {
+            Ok(Origin {
+                path: HostPathCarrier::from_path(&origin.manifest).map_err(|error| {
+                    PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string())
+                })?,
+                span: origin.span.clone(),
+            })
+        })
+        .collect::<PmResult<_>>()?;
+    Ok(Requirement {
+        from: path[path.len() - 2].clone(),
+        path,
+        versions: edge.versions.iter().map(ToString::to_string).collect(),
+        source: edge.source.to_string(),
+        test: edge.test,
+        origins,
     })
 }
 
@@ -185,7 +233,9 @@ fn print_explanation(value: &Explanation) -> PmResult<()> {
         "  {} ({}): locked selection",
         value.selected, value.source
     ))?;
-    if value.root == value.selected {
+    if let Some(name) = &value.generator {
+        print_line(format_args!("    [build] generator {name}"))?;
+    } else if value.root == value.selected {
         print_line(format_args!("    selected workspace root"))?;
     }
     for requirement in &value.requirements {

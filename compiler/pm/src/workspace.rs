@@ -38,6 +38,7 @@ pub struct ExpandedCone {
     pub kind: RequestedConeKind,
     pub dependencies: BTreeMap<DependencyCoordinateKey, ExpandedDependency>,
     pub test_dependencies: BTreeMap<DependencyCoordinateKey, ExpandedDependency>,
+    pub build_dependencies: BTreeMap<DependencyCoordinateKey, ExpandedDependency>,
     pub sources: SourceSelection,
     pub test_sources: SourceSelection,
     pub native: NativeConfig,

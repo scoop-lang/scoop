@@ -3,12 +3,19 @@
 use scoop_manifest::DependencyCoordinateKey;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
-use crate::{PmError, PmResult, Workspace, WorkspaceMember, lockfile::Purpose};
+use crate::{PmError, PmResult, Workspace, WorkspaceMember};
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+pub enum DependencySection {
+    Production,
+    Test,
+    Build,
+}
 
 pub fn dependency(
     workspace: &Workspace,
     member: &WorkspaceMember,
-    purpose: Purpose,
+    purpose: DependencySection,
     key: &DependencyCoordinateKey,
     replacement: Option<Value>,
 ) -> PmResult<bool> {
@@ -22,8 +29,9 @@ pub fn dependency(
             )
         })?;
     let section = match purpose {
-        Purpose::Production => "dependencies",
-        Purpose::Test => "test-dependencies",
+        DependencySection::Production => "dependencies",
+        DependencySection::Test => "test-dependencies",
+        DependencySection::Build => "build-dependencies",
     };
     let name = key.to_string();
     if let Some(mut value) = replacement {

@@ -63,7 +63,7 @@ pub(super) fn select(
     })
 }
 
-pub(super) fn entries(input: &PackageInput) -> PmResult<InstallEntriesV1> {
+pub(crate) fn entries(input: &PackageInput) -> PmResult<InstallEntriesV1> {
     let PackageInput::Source { member, .. } = input else {
         return Err(PmError::new(
             DiagnosticCode::E2018,

@@ -153,8 +153,40 @@ def generator():
     assert scoop(*command) == "123\n"
     assert scoop(*command, "--generator", f"scoop.db={original}") == "42\n"
     assert scoop(*command) == "123\n"
-    scoop("uninstall", "test.tools:value-generator")
+    declared_generator(source, original)
     scoop(*command, error="no host program is registered for generator")
+
+
+def declared_generator(source, original):
+    project = Path("generated-project")
+    scoop("new", project, "--group", "test.consumer", "--no-tests")
+    (project / "src/main.scoop").write_text(
+        "package test.consumer\n" + Path("generated.scoop").read_text()
+    )
+    key = "test.tools:value-generator"
+    scoop(
+        "pm", "add", key, project, "--purpose", "build", "--path", "generator", "--version", "1.0.0"
+    )
+    source.write_text(source.read_text().replace("return 123", "return 456"))
+    command = ["run", project, "--release"]
+    assert scoop(*command, "--offline") == "456\n"
+    assert scoop(*command, "--frozen", "--generator", f"scoop.db={original}") == "42\n"
+    assert scoop(*command, "--frozen") == "456\n"
+    assert scoop("run", "generated.scoop", "--release") == "123\n"
+    scoop("uninstall", key)
+    source.write_text(source.read_text().replace("return 456", "return 789"))
+    assert scoop(*command, "--frozen") == "789\n"
+    scoop("check", project, "--release", "--frozen")
+    scoop("doc", project, "--frozen")
+    scoop("pm", "publish", "generator", "--registry", "local", "--offline")
+    scoop("pm", "publish", project, "--registry", "local", "--offline")
+    scoop("install", "test.consumer:generated-project", "--registry", "local", "--offline")
+    assert run(HOME / "bin" / ("generated-project" + SUFFIX)) == "789\n"
+    assert not (HOME / "generators" / ("scoop.db" + SUFFIX)).exists()
+    assert key not in scoop("install", "--list")
+    scoop("uninstall", "test.consumer:generated-project")
+    scoop("pm", "remove", key, project, "--purpose", "build")
+    scoop(*command, "--offline", error="no host program is registered for generator")
 
 
 if __name__ == "__main__":

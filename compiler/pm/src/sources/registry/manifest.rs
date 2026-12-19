@@ -70,7 +70,11 @@ pub fn published_manifest(
         .iter()
         .map(|(key, dependency)| published_dependency(key, dependency))
         .collect::<PmResult<Vec<_>>>()?;
-    for (key, dependency) in &document.test_dependencies {
+    for (key, dependency) in document
+        .test_dependencies
+        .iter()
+        .chain(&document.build_dependencies)
+    {
         published_dependency(key, dependency)?;
     }
     let core = ConeCoordinate::reserved_core();

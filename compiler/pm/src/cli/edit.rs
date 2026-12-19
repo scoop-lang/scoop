@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use scoop_pm::lockfile::Purpose;
+use scoop_pm::edit::DependencySection;
 use toml_edit::{InlineTable, Value};
 
 use super::*;
@@ -14,7 +14,7 @@ pub(super) struct EditArgs {
     #[arg(short = 'p', long = "package", value_name = "GROUP:NAME")]
     package: Option<DependencyCoordinateKey>,
     #[arg(long, default_value = "production")]
-    purpose: Purpose,
+    purpose: DependencySection,
 }
 
 #[derive(Args)]

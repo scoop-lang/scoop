@@ -161,7 +161,6 @@ def host_inputs(args, release, python):
         ROOT / "runtime/wasm",
         ROOT / "scripts/runtime_builder",
         ROOT / "tooling/scoop-pgo",
-        ROOT / "tooling/scoop-bundle",
         package_debugger.FORMATTER,
         ROOT / "scripts/distribution",
         ROOT / "scripts/release.toml",
@@ -362,10 +361,7 @@ def build_locked(args, release, work, python):
             "scoop-lsp",
             "-p",
             "scoop-pm",
-            "-p",
-            "scoop-api",
-            "-p",
-            "scoop-pgo",
+            *(flag for name in build_external_command.COMMANDS for flag in ("-p", name)),
             "-p",
             "scoop-runtime-builder",
             "--bins",
@@ -382,14 +378,9 @@ def build_locked(args, release, work, python):
     binaries = [cargo_output / "release" / (name + suffix) for name in TOOLS]
     builder = cargo_output / "release" / ("scoop-runtime-builder" + suffix)
     helper = work / builder.name
-    command_env = environment.copy()
-    command_env.pop("CARGO_ENCODED_RUSTFLAGS", None)
-    commands = [cargo_output / "release" / (name + suffix) for name in ("scoop-api", "scoop-pgo")]
-    commands.append(
-        build_external_command.build(
-            "scoop-bundle", Path(environment["CARGO_TARGET_DIR"]), command_env
-        )
-    )
+    commands = [
+        cargo_output / "release" / (name + suffix) for name in build_external_command.COMMANDS
+    ]
     destination = work / "root"
     with release_build.stage_directory(destination) as bin_root:
         stage_binaries(bin_root, binaries, host_system)

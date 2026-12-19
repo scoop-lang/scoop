@@ -14,7 +14,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 [scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
+发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api` 和 `scoop-pgo`。桌面应用打包工具、示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-bundle`、`scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
 标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`。两步都成功后，稳定版本和预发布版本均更新根目录的 `latest.toml`。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
 
@@ -109,7 +109,7 @@ MinGW 的 native sysroot 是对应 CRT 的完整 LLVM-MinGW prefix。Microsoft �
 
 Microsoft 发现同时支持普通 shell 与已初始化的 Visual Studio 开发环境。工具发现结果的环境覆盖当前进程的同名 INCLUDE／LIB／PATH；发现库复用开发环境而未返回覆盖项时，保留继承的有效搜索路径。解析后的目录进入正常调用记录，编译器子进程沿用已选 SDK／CRT。
 
-仓库的 `scripts/release.toml` 记录发行所用 LLVM 精确版本、系统与 CPU 基线。构建宿主命令时将各已登记 Darwin target 的默认部署版本编入工具；普通命令不读取打包配置或发行清单。macOS 使用 `--macos-deployment-target`，iOS 真机和模拟器使用 `--ios-deployment-target`。在 `scoop bundle` 项目模式中，显式 macOS 选项同时设置主程序的部署版本和 `LSMinimumSystemVersion`，覆盖打包配置中的最低版本。若随包分发的其他二进制要求更高版本，打包报错。显式选项优先于对应环境变量 `MACOSX_DEPLOYMENT_TARGET`／`IPHONEOS_DEPLOYMENT_TARGET`，其次取目标的发行基线。版本格式为 `major.minor[.patch]`，非法值和不适用的显式选项应报错。有效版本贯通 Scoop 对象、generated-C、用户 native、runtime、startup 和最终链接，以规范化数值参与源码编译、原生生产和最终程序的更新判断。SDK 版本记录实际 SDK。Apple 目标的 `.slib` 在 manifest 中保存实际编译的最低版本。最终链接时，根产物及其依赖的最低版本均须小于等于应用部署版本；不兼容的诊断给出 Cone 坐标、平台和双方版本。Linux 按架构使用 x86-64 或 Armv8-A CPU 基线和所选 libc 工具链，发行最低 libc 版本由对应构建／验证环境确定，不能仅靠一个版本参数降低实际动态依赖。
+仓库的 `scripts/release.toml` 记录发行所用 LLVM 精确版本、系统与 CPU 基线。构建宿主命令时将各已登记 Darwin target 的默认部署版本编入工具；普通命令不读取打包配置或发行清单。macOS 使用 `--macos-deployment-target`，iOS 真机和模拟器使用 `--ios-deployment-target`。显式选项优先于对应环境变量 `MACOSX_DEPLOYMENT_TARGET`／`IPHONEOS_DEPLOYMENT_TARGET`，其次取目标的发行基线。版本格式为 `major.minor[.patch]`，非法值和不适用的显式选项应报错。有效版本贯通 Scoop 对象、generated-C、用户 native、runtime、startup 和最终链接，以规范化数值参与源码编译、原生生产和最终程序的更新判断。SDK 版本记录实际 SDK。Apple 目标的 `.slib` 在 manifest 中保存实际编译的最低版本。最终链接时，根产物及其依赖的最低版本均须小于等于应用部署版本；不兼容的诊断给出 Cone 坐标、平台和双方版本。Linux 按架构使用 x86-64 或 Armv8-A CPU 基线和所选 libc 工具链，发行最低 libc 版本由对应构建／验证环境确定，不能仅靠一个版本参数降低实际动态依赖。
 
 显式从源码构建 runtime 时，所选 Darwin 最低部署版本是 runtime 更新键的输入，改变它必须重新生产对应对象。消费现有 runtime 索引仍按最低版本兼容性判断；不能用消费时允许较低版本的规则代替源码构建的输入更新判断。
 
@@ -1245,7 +1245,7 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 
 `scoop` 优先解析内置子命令；其余子命令名称必须是单个文件名，优先执行所选 `<SYSROOT>/libexec/scoop/commands/scoop-<名称>`，不存在时查找 `SCOOP_HOME/commands` 下的同名共享自定义命令（未设置 SCOOP_HOME 时为用户 `~/.scoop/commands`），Windows 使用 `scoop-<名称>.exe`。目标为宿主可直接执行的程序（Unix 包括带解释器声明的脚本），不经过 shell 解释或 PATH 搜索。子命令名称之后的全部参数原样传递，包含选项、`--`、空字符串及宿主原始参数字节；Windows 保留原 UTF-16 参数。`scoop` 自身的选项必须放在外部子命令之前。`--sysroot` 采用本节既有的显式参数、`SCOOP_SYSROOT`、安装根优先顺序，对内置子命令仍可放在子命令前后。外部程序继承 cwd 和标准输入输出。驱动在继承的环境中设置 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`，分别指向当前驱动的可执行文件和本次选定的系统根目录。正常退出码与信号终止状态由 `scoop` 传回；程序缺失、不可执行或启动失败按实际路径报告，不触发编译、链接或工具探测。
 
-`scoop bundle` 是上述外部命令，实际安装于 `libexec/scoop/commands/scoop-bundle`，负责已链接应用的资源、动态运行依赖、平台包与签名；其[设计](../scoop-bundle/DESIGN.md)首期覆盖 app、deb、rpm、AppImage、NSIS、MSI，Flatpak/MSIX 后置。Windows 安装器的快捷方式使用显式配置的 bundle 图标，缺省时沿主程序的默认图标，不因此重写 PE 资源。项目模式分别按显式参数、驱动传入的环境变量、命令所在安装根选择驱动与 sysroot。项目模式通过配套 PM 的 `pm members --json` 协议选择成员，调用一次 `scoop build --result-json`。这个配套工具选项让 build 保持常规 human stderr，依赖下载、编译进度、诊断和构建摘要实时显示，同时将每个根的 JSON 成功记录单独写入 stdout。它与显式 `--message-format` 互斥。bundle 直接继承构建的 stderr，仅在构建成功退出并取得所选可执行程序的记录后打包。bundle 自身的 stdout 只写打包结果，已有程序模式无需调用 PM 或构建。build 的 JSON 成功记录增加实际 canonical `target`，与 `output`、root coordinate、profile 一起供外部工具消费，不要求打开 `.slib` 推导安装信息。成员 JSON 使用 `scoop-protocol` 中的 `PackageMembersV1` 和 `PACKAGE_PROTOCOL_VERSION`，包含工具 metadata。bundle 不改变编译请求和产物格式。
+[scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 通过 `scoop install scoop:scoop-bundle` 安装为用户子命令 `scoop bundle`。桌面应用的资源部署、平台包格式和签名由该工具维护。项目模式通过 `scoop pm members --json` 读取含工具配置的 `PackageMembersV1`，通过 `scoop build --result-json` 获取构建结果。该选项与显式 `--message-format` 互斥，保留常规 stderr 进度和诊断，stdout 单独给出各根的 JSON 成功记录，包含实际 canonical `target`、`output`、根坐标和 profile。外部工具应在构建成功退出后使用记录。
 
 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 和 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 按上述用户工具规则分别安装为 `scoop ios` 和 `scoop hmos`。工程模板、生成文件和设备操作由各自的 Cone 维护。两者通过 `scoop pm members --json` 选择 `native-app` 成员，通过 `scoop build` 消费对应的目标资源。安装工程工具不要求先安装移动端 SDK。
 
@@ -1499,9 +1499,11 @@ protocol 19 的 current 输入为 ExpandedCone（tag 3）或 SingleFile（tag 2�
 
 本机编译结果保存在 `compile-v4`：按输入键保存普通 `record.cbor`（生产摘要、warning 与实际 generator 工具输入）。成功 response 的 field 5 返回实际调用的名称、所选程序路径、generator 协议版本和程序修改时间／大小；v1 没有额外生成器选项，程序更新状态表示实际工具版本，不额外启动版本探测。命中先按已用名称比较当前绑定和程序状态，未使用的注册不参与输入键或失效；缺失／变化使该 Cone 正常重编译。
 
-生成器是独立安装的宿主程序。可执行 Cone `scoop:scoop-codec-generator`、`scoop:scoop-cli-generator` 和 `scoop:scoop-db-generator` 通过 `[tool.install]` 分别声明 `scoop.codec`、`scoop.cli` 和 `scoop.db`。安装方式见[包管理规范 §10.1](SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。使用数据库行映射的 Cone 通过普通依赖引入 `scoop:scoop.db`，由该库的 `scoop.db.row` 包提供 `RowWriter<T>`、`RowReader<T>` 和列注解。编译器在 `@GenerateWith("scoop.db", …)` 选中待生成方法时启动宿主程序。
+生成器是宿主程序。使用方可在 [`build-dependencies`](SCOOP-PACKAGE-SPEC.md#25-生成器构建依赖) 中声明工具，也可自行安装。可执行 Cone `scoop:scoop-codec-generator`、`scoop:scoop-cli-generator` 和 `scoop:scoop-db-generator` 通过 `[tool.install]` 分别声明 `scoop.codec`、`scoop.cli` 和 `scoop.db`。安装方式见[包管理规范 §10.1](SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。使用数据库行映射的 Cone 通过普通依赖引入 `scoop:scoop.db`，由该库的 `scoop.db.row` 包提供 `RowWriter<T>`、`RowReader<T>` 和列注解。编译器在 `@GenerateWith("scoop.db", …)` 选中待生成方法时启动宿主程序。
 
-实际生成任务优先使用显式 `--generator NAME=PATH`，否则查找 `$SCOOP_HOME/generators/<NAME>`（缺省 `~/.scoop/generators/`，Windows 追加 `.exe`）。驱动和 `scoopc` 通过相同的环境解析用户目录。用户目录只查找符合安装入口名称规则的名字，不改变显式绑定支持的名称范围，不查 PATH。缓存判断和实际编译使用相同顺序。安装、更新、卸载只影响使用相应生成器的构建。
+PM 随源码节点交付独立解析的宿主工具图。build、run、test、check、doc 和 install 共用驱动的宿主 release 构建及链接缓存。宿主图使用当前工具链的宿主 sysroot 资源，不继承应用的交叉链接参数或 PGO 选项。工具路径只绑定到声明它的 Cone，不写用户安装目录。只读元数据和语言服务不构建或执行工具。
+
+实际生成任务优先使用显式 `--generator NAME=PATH`，其次使用当前 Cone 的构建依赖，最后查找 `$SCOOP_HOME/generators/<NAME>`（缺省 `~/.scoop/generators/`，Windows 追加 `.exe`）。驱动和 `scoopc` 通过相同的环境解析用户目录。用户目录只查找符合安装入口名称规则的名字，不改变显式绑定支持的名称范围，不查 PATH。编译与文档缓存按实际调用过的名称检查程序路径、长度和修改时间。缓存判断和实际编译使用相同顺序。安装、更新、卸载只影响使用相应生成器的构建。
 
 同一输入键下的不同 generator 结果按生产摘要中已有的 artifact fingerprint 分目录保存 `artifact.slib` 与其 dumps，使新绑定产生的结果不覆盖仍被其他构建使用的路径。记录只指向最近完成的结果，旧版本路径不在发布时删除；这仍是普通编译缓存，不另建 generator 缓存。命中只读记录、比较实际输入并检查所需输出是否存在；输出数据在真正的编译／链接消费者需要时才读取。编译成功后的输出经 rename 发布，记录普通原子替换，不读回、同步落盘或比较并发产物。取得构建锁后重查输入与结果即可复用。库的用户输出在目标位置旁保存所对应结果的普通记录；未变化且文件存在时不读回或重新复制。相同位置改为可执行文件时废止此前库输出记录，不使下一次库构建误用其他构建结果。
 
@@ -1788,15 +1790,13 @@ Swift bridge 需要的最终链接库／framework 由所属 Cone 在 `native.lib
 
 `LC_LOAD_WEAK_DYLIB` 使用与普通 load 相同的路径选择；只有无候选时允许缺席，已找到文件的格式、目标、版本错误或歧义照常报告。缺席边及其查找候选进入更新记录，后续出现实际库时重新解析。弱装载不等于 re-export，不将该依赖的符号加入父库导出，也不把父库内部的弱导入变为主程序的强库要求；缺席时仍可调用父库自身导出。该规则对应 [Apple dyld 的弱依赖加载语义](https://github.com/apple-oss-distributions/dyld/blob/main/dyld/JustInTimeLoader.cpp)。
 
-macOS 项目打包将 `--macos-deployment-target` 传给源项目构建，成品 `.app` 从所含 Mach-O 推导 `LSMinimumSystemVersion`。macOS app 打包同样保留弱装载：无实际候选时保留该可选 load，记录缺席路径而不报缺少强依赖；候选后续出现时使打包记录失效并部署它。路径改写保持原 load-command 种类，不通过增加主程序的强链接来实现部署。
-
 **最终更新与部署。** 最终缓存检查先于 Link 读取和工具准备，但晚于所有 Swift 节点的更新检查。记录纳入已完成的 Swift 链接输入结果及普通 native 文件／选择状态；同一路径不能掩盖 Swift 结果更新。部署资源与链接二进制分开记录，资源变更且库及需求未变时只更新部署。
 
-资源部署按本次最终输出位置记录输入 metadata 和已发布路径，保留 SwiftPM bundle 原名；相同源 bundle 共用，多个不同源要求同一目标名时在复制前报错。未变化时不读取／复制 bundle，缺少部署副本时从已完成的资源结果补齐。source build、两个独立链接入口都部署到输出程序的相邻目录，`run/test` 对含这些 native 输出的程序执行已发布路径，使 `Bundle.main` 与直接运行同一输出一致。资源内容不进入最终链接键；构建 JSON 的 resources 指向本次已部署位置。bundle 工具从该字段取得静态和动态库的资源，沿已有 payload／更新记录放入 `Contents/Resources`，不把静态 archive 当作运行库复制。
+资源部署按本次最终输出位置记录输入 metadata 和已发布路径，保留 SwiftPM bundle 原名；相同源 bundle 共用，多个不同源要求同一目标名时在复制前报错。未变化时不读取／复制 bundle，缺少部署副本时从已完成的资源结果补齐。source build、两个独立链接入口都部署到输出程序的相邻目录，`run/test` 对含这些 native 输出的程序执行已发布路径，使 `Bundle.main` 与直接运行同一输出一致。资源内容不进入最终链接键；构建 JSON 的 resources 指向本次已部署位置。
 
 开发态 build/run/test 使用已解析的库位置及正常加载路径，最终链接不复制私有 framework，不重写产物的 rpath／依赖加载名。Darwin 链接预留 `-headerpad_max_install_names`，供随后打包修改 load commands。
 
-发布时，Cone 通过 `[[tool.bundle.files]]` 列出需要随包交付的私有 framework／dylib，分别使用 `kind = "framework"` 和 `kind = "library"`。bundle 在副本上部署到 `Contents/Frameworks`，统一处理 rpath、install name 和私有库之间的加载路径，再签名；文件描述、metadata 和产物位置进入已有 bundle 更新记录。系统 framework／dylib 位于系统固定位置，不列入私有清单，bundle 跳过它们，不复制、不修改加载路径、不重签。SwiftPM resource bundle 仍通过既有资源交接进入 `Contents/Resources`。
+发布应用时由[独立打包工具](https://github.com/scoop-lang/scoop-bundle)消费构建结果及 `[[tool.bundle.files]]` 声明，部署私有 framework、dylib 与资源。
 
 **调用。** `@c` 入口按语言规范 12.2.5、13.4、13.8 使用现有 C ABI symbol、参数和 NativeSafe 调用。runtime 合同见运行时规范 4.5、5.5；不增加 Swift ABI、ARC/GC 合并、自动类型转换或 bindgen。
 

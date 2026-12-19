@@ -41,7 +41,7 @@ def check_host_archive(names, component, windows):
         if path.parent == directory and path.match(pattern)
     }
     suffix = ".exe" if windows else ""
-    if commands != {name + suffix for name in ("scoop-api", "scoop-bundle", "scoop-pgo")}:
+    if commands != {name + suffix for name in ("scoop-api", "scoop-pgo")}:
         raise SystemExit(f"Unexpected bundled subcommands in {component}: {sorted(commands)}")
 
 
@@ -72,28 +72,6 @@ def check_elf(installed, binary, target):
         raise ValueError(f"Expected a 64-bit ELF for {target}: {binary}")
     if TARGETS[target]["env"] == "musl" and "PT_INTERP" in header:
         raise ValueError(f"Expected a static musl executable: {binary}")
-
-
-def check_bundle(driver, program, default, jobs):
-    # Selecting a real member exercises both driver lookup and the PM protocol.
-    command = [driver, "bundle", program, "--offline", "--message-format", "json", "-j", jobs]
-    if TARGETS[default]["os"] != "darwin":
-        # No native installer tools are needed to diagnose the missing project table.
-        result = subprocess.run(command, capture_output=True, text=True)
-        error = json.loads(result.stdout)
-        if (
-            result.returncode != 1
-            or error.get("kind") != "bundle-error"
-            or "[tool.bundle]" not in error.get("message", "")
-        ):
-            raise ValueError(f"Unexpected bundle project result: {result.stdout}{result.stderr}")
-        return
-    record = json.loads(subprocess.check_output([*command, "--format", "app"], text=True))
-    if record["kind"] != "bundle" or record["target"] != default:
-        raise ValueError(f"Unexpected macOS bundle: {record}")
-    binary = Path(record["output"]) / "Contents/MacOS/hello"
-    if subprocess.check_output([binary], text=True).strip() != "Scoop release smoke":
-        raise ValueError("Unexpected output from the bundled application")
 
 
 def main():
@@ -148,11 +126,6 @@ def main():
     (program / "Cone.toml").write_text(
         'schema = 1\n[cone]\ngroup = "dev.probe"\nname = "hello"\nversion = "0.1.0"\nkind = "executable"\n'
         '[[native.sources]]\npath = "probe.c"\n'
-        + (
-            '[tool.bundle]\nschema = 1\nidentifier = "dev.probe.hello"\n'
-            if TARGETS[default]["os"] == "darwin"
-            else ""
-        )
     )
     (program / "probe.c").write_text(PROBE_C, encoding="utf-8")
     (program / "src/main.scoop").write_text(
@@ -336,8 +309,6 @@ def main():
                 raise SystemExit(f"Expected {loader} and libc.so in {pie}")
             if subprocess.check_output([pie], text=True).strip() != "Scoop release smoke":
                 raise SystemExit(f"Unexpected output from the dynamic musl program for {target}")
-    if default in execute:
-        check_bundle(driver, program, default, args.jobs)
     if args.regex_version and (mingw := [t for t in desktop if t in MINGW_TARGETS]):
         registry_probe(installed, installed.parent / "cross", mingw, version=args.regex_version)
     if not (installed / "docs/index.html").is_file():

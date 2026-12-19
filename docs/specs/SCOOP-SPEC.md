@@ -3051,7 +3051,7 @@ kind = "library" # 或 "executable"、"native-app"
 - dependency key是exact `group:name`，version是包管理规范2.2的要求；`"1.2.3"`默认caret，`"=1.2.3"`才是精确固定。来源可为path、Git/GitHub、registry、显式artifact或默认系统库。PM按完整闭包选择版本，写入`Cone.lock`；driver与编译器只消费精确绑定；
 - 没有显式来源的普通依赖使用明确配置的registry；`group = "scoop"`继续使用显式artifact search roots及`<sysroot>/lib/<canonical-target-triple>/<name>.slib`，core另遵守12.6。系统库必须匹配key并满足版本要求，且为当前目标的普通library。显式来源失败或不兼容时直接报错，不切换来源、读取随包源码或自动重建；
 - locator及registry URL、Git commit用于依赖选择、lock与构建更新，不进入ConeIdentity、实体identity、`.slib`语言身份、初始化顺序或源码诊断identity。相对路径以声明它的manifest为基准，workspace共享值以定义处为基准。所选source/artifact必须匹配key和版本要求；同坐标不同来源不能被静默合并；
-- 生产与测试依赖的表值支持可选的 `when`，按 12.2.2 的目标条件选择直接依赖，语法及求解顺序见[包管理规范 2.2](SCOOP-PACKAGE-SPEC.md#22-版本语义)。测试依赖的可见性见 12.2.4。workspace、获取、求解及 lock 由独立的 `scoop-pm` 负责，`scoop` 消费精确图及本地输入并编排构建。`scoopc` 只接收具体编译配置和依赖参数，不读取 Cone.toml/Cone.lock 或匹配版本要求。首版不提供 `latest`、optional/build dependency、feature 或 alias。native C++ 模式见 12.2.1。
+- 生产、测试与构建依赖的表值支持可选的 `when`，按 12.2.2 的目标条件选择直接依赖，语法及求解顺序见[包管理规范 2.2](SCOOP-PACKAGE-SPEC.md#22-版本语义)。测试依赖的可见性见 12.2.4。workspace、获取、求解及 lock 由独立的 `scoop-pm` 负责，`scoop` 消费精确图及本地输入并编排构建。`scoopc` 只接收具体编译配置和依赖参数，不读取 Cone.toml/Cone.lock 或匹配版本要求。首版不提供 `latest`、optional/build dependency、feature 或 alias。native C++ 模式见 12.2.1。
 - `scoop build/run`省略root时，由PM从cwd向上定位最近Cone.toml及其所属workspace；成员内默认选该成员，workspace根使用default-members。`--workspace`或`-p group:name`显式选择，run要求唯一executable。显式`.scoop`继续使用下述独立单文件规则，不读取相邻workspace。低层`scoopc build`仍要求明确输入；
 - `scoop:single-file:0.0.0`是另一reserved coordinate，用户manifest不得声明它。`scoop build/run`收到basename扩展名精确为`.scoop`、跟随symlink后目标为已存在regular file的operand时，构造`kind = executable`、source set恰好为该文件、logical source path恒为`main.scoop`、direct Cone dependency为core及头部显式dep并集的typed synthetic projection；symlink cycle、dangling link或最终目标非regular file是输入错误，resolved host path不进入identity。显式文件operand即使位于某Cone目录中也不读取相邻`Cone.toml`、其他`.scoop`、C/C++ source或blob；额外依赖仅由头部 `//! dep: group:name:version` 声明，允许任意合法库坐标。PM 先查显式 cone-path 和目标工具链提供的精确产物，未找到时从缺省 registry 获取依赖并解析其传递闭包，不隐式构建相邻源码。该`.slib`可缓存，并可作为产生它的build/run或显式`scoop link --root-slib`的唯一executable root；但不能作为可分发artifact发布、作为dependency或被manifest artifact locator引用；
 - 单文件依赖头部仅到首个语言 token（包括被忽略的 package）之前；允许首行 shebang、空白和普通注释穿插。只有真实行注释 `//! dep: group:name:version` 指定精确坐标；不读取块注释、文档正文或字符串中的相似文本。dep 缺少冒号/坐标、非法 coordinate/SemVer、重复显式坐标均定位到原始注释行报错；其他 `//!` 与 token 后的所有注释按普通注释处理。唯一隐式依赖为 `scoop:scoop.core:0.1.0`。使用 std 或 platform 必须像其他库一样显式声明依赖，显式相同坐标只合并边，重复源码声明仍报错；不同版本沿现有版本冲突规则处理。普通 manifest build/test/doc 不解释这些注释。依赖不隐式导入名称，core prelude 保持；
@@ -3146,6 +3146,8 @@ when = { os = "darwin" }
 12.2.5 的 Swift 生产声明投影到同一逻辑库要求表；本次构建已生产的库由 driver 显式绑定。普通系统库声明不因此触发 Swift 构建。Framework 表示包布局，其内部 archive／动态 Mach-O 的链接分支见实现规范 2.8.1。
 
 #### 12.2.4 测试配置与生产构建隔离
+
+顶层 `[build-dependencies]` 为当前 Cone 声明编译时生成器。生成器是独立的宿主可执行程序，不进入源码可见的库依赖或最终产物。版本、来源与工具入口见[包管理规范 §2.5](SCOOP-PACKAGE-SPEC.md#25-生成器构建依赖)。
 
 manifest 可声明 `[test]` 的 `sources` 与顶层 `[test-dependencies]`。测试源码清单使用 12.2.2 的 path/when 语法；`test.sources` 省略时选择 `tests/`，不存在的默认测试目录表示没有测试；显式空数组表示关闭测试源码选择，显式缺失路径仍是测试构建的输入错误。显式测试清单不追加默认目录。字段、路径形式和平台条件的格式与生产清单使用相同的检查及源码定位。
 

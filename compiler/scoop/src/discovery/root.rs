@@ -71,6 +71,7 @@ impl BuildGraphRequest {
                 purpose,
                 jobs,
                 generators,
+                cone_generators: Default::default(),
                 swift: Default::default(),
             },
         )

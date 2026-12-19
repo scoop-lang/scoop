@@ -108,6 +108,7 @@ fn keeps_valid_locks_and_updates_only_requested_preferences() {
             source: old.source.clone(),
             dependencies: Vec::new(),
             test_dependencies: Vec::new(),
+            build_dependencies: Default::default(),
         },
     );
     let candidates = vec![old, candidate("a", "1.2.0", vec![])];
@@ -200,6 +201,7 @@ fn yanks_allow_existing_locks_but_not_fresh_or_precise_selection() {
             source: old.source,
             dependencies: vec![],
             test_dependencies: vec![],
+            build_dependencies: Default::default(),
         },
     );
     assert!(run(app.clone(), candidates.clone(), &policy).is_ok());

@@ -126,7 +126,14 @@ pub(super) fn prepare(
         ),
     };
     let solution = solving::solve(root, &mut policy, &mut catalog)?;
-    let resolution = solution.lock(".".into(), Purpose::Production, triple.into())?;
+    let mut resolution = solution.lock(".".into(), Purpose::Production, triple.into())?;
+    catalog.materialize(&solution)?;
+    let builds = catalog.resolve_build_dependencies(
+        &solution,
+        &mut resolution,
+        previous,
+        &mut Vec::new(),
+    )?;
     if let Some((source, _)) = script
         && request.locked
         && previous != Some(&resolution)
@@ -136,7 +143,6 @@ pub(super) fn prepare(
             format!("lock no longer matches {}", path(source)?.display()),
         ));
     }
-    catalog.materialize(&solution)?;
     let mut nodes = Vec::with_capacity(resolution.nodes.len());
     for node in &resolution.nodes {
         let cone = if node.coordinate == resolution.root_coordinate
@@ -154,6 +160,7 @@ pub(super) fn prepare(
             cone,
             dependencies: node.dependencies.clone(),
             test_dependencies: Vec::new(),
+            build_dependencies: project_builds(node, &builds)?,
         });
     }
     let install = if script.is_none() {

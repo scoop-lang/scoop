@@ -57,7 +57,11 @@ pub(super) struct PreparedRecord {
 }
 
 impl PreparedRecord {
-    pub fn new(cache: &PackageCache, request: &PrepareRequestV1) -> PmResult<Self> {
+    pub fn new(
+        cache: &PackageCache,
+        request: &PrepareRequestV1,
+        local_sources_only: bool,
+    ) -> PmResult<Self> {
         let mut request = request.clone();
         request.package_cache = Some(host(cache.root())?);
         // These policies affect acquisition, not a valid, already prepared graph.
@@ -70,6 +74,9 @@ impl PreparedRecord {
         let local_registry = cache.local_registry().ok().map(host).transpose()?;
         let key = serde_json::to_vec(&(
             scoop_toolchain::VERSION,
+            // An offline metadata graph can omit native inputs needed by host generators.
+            scoop_toolchain::host_target_triple().ok(),
+            local_sources_only,
             request,
             configuration,
             local_registry,

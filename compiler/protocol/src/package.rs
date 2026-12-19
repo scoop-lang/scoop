@@ -126,6 +126,9 @@ pub struct PreparedNodeV1 {
     pub dependencies: Vec<ConeCoordinate>,
     #[serde(with = "format::coordinates")]
     pub test_dependencies: Vec<ConeCoordinate>,
+    /// Host executables visible only to this source Cone, keyed by generator name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub build_dependencies: BTreeMap<String, PreparedResolutionV1>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

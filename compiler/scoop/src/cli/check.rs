@@ -74,6 +74,7 @@ pub(super) fn execute(
             .map_err(crate::cli::commands::toolchain)?,
     )?;
     let search = paths(&cwd, args.cone_path)?;
+    let swift = args.packages.swift_options(None);
     let inputs = super::package_manager::prepare(super::package_manager::PrepareInput {
         install: None,
         diagnostics: reporter.diagnostics_policy(),
@@ -152,7 +153,8 @@ pub(super) fn execute(
             std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN)
         }),
         generators,
-        swift: Default::default(),
+        cone_generators: Default::default(),
+        swift,
     })?;
     for graph in graphs {
         let outcome = scoop::check(

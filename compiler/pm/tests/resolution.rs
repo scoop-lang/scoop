@@ -3,6 +3,8 @@ mod server;
 
 #[path = "resolution/artifact.rs"]
 mod artifact;
+#[path = "resolution/build_dependencies.rs"]
+mod build_dependencies;
 #[path = "resolution/deps.rs"]
 mod deps;
 #[path = "resolution/discovery.rs"]

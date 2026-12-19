@@ -23,6 +23,7 @@ fn resolution(root: &str, version: &str) -> LockedResolution {
                 source: LockedSource::Path { path: root.into() },
                 dependencies: vec![lib.clone(), core.clone()],
                 test_dependencies: vec![],
+                build_dependencies: Default::default(),
             },
             LockedNode {
                 coordinate: lib,
@@ -35,6 +36,7 @@ fn resolution(root: &str, version: &str) -> LockedResolution {
                 },
                 dependencies: vec![core.clone()],
                 test_dependencies: vec![],
+                build_dependencies: Default::default(),
             },
             LockedNode {
                 coordinate: core,
@@ -44,6 +46,7 @@ fn resolution(root: &str, version: &str) -> LockedResolution {
                 },
                 dependencies: vec![],
                 test_dependencies: vec![],
+                build_dependencies: Default::default(),
             },
         ],
     }

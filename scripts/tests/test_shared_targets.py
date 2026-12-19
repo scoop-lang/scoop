@@ -175,11 +175,11 @@ class SharedTargets(unittest.TestCase):
         for host in (MAC, LINUX, WINDOWS):
             windows = host == WINDOWS
             suffix = ".exe" if windows else ""
-            files = [f"{directory}/scoop-{name}{suffix}" for name in ("api", "bundle", "pgo")]
+            files = [f"{directory}/scoop-{name}{suffix}" for name in ("api", "pgo")]
             if windows:
                 files.append(f"{directory}/libunwind.dll")
             check_host_archive(files, host, windows)
-            for name in ("ios", "hmos"):
+            for name in ("bundle", "ios", "hmos"):
                 with self.subTest(host=host, name=name), self.assertRaisesRegex(SystemExit, name):
                     check_host_archive([*files, f"{directory}/scoop-{name}{suffix}"], host, windows)
 

@@ -30,6 +30,45 @@ impl Catalog<'_> {
         Ok(result)
     }
 
+    pub(super) fn build_requirements(
+        &self,
+        member: &WorkspaceMember,
+        context: &Context,
+        published: Option<&RegistryUrl>,
+    ) -> PmResult<Vec<Requirement>> {
+        let target = self.dependency_target()?;
+        let mut requirements = Vec::new();
+        for (key, declaration) in &member.cone.build_dependencies {
+            if declaration
+                .when
+                .as_ref()
+                .is_some_and(|when| !when.matches(&target))
+            {
+                continue;
+            }
+            let mut edge = self.requirement(key, declaration, context, false)?;
+            // A generator is a source executable, never a target .slib.
+            if let SourceRequest::Default(default) = &edge.source {
+                let registry = published
+                    .filter(|url| !url.is_local() && !self.overrides.contains_key(key))
+                    .unwrap_or(default);
+                edge.source = SourceRequest::Registry(registry.clone());
+            }
+            if matches!(
+                edge.source,
+                SourceRequest::Artifact(_) | SourceRequest::ImplicitCore
+            ) {
+                return Err(PmError::new(
+                    scoop_source::DiagnosticCode::E2014,
+                    format!("build dependency {key} must be a source executable"),
+                )
+                .at(declaration.origin.clone()));
+            }
+            requirements.push(edge);
+        }
+        Ok(requirements)
+    }
+
     fn dependency_target(&self) -> PmResult<scoop_manifest::SourceTarget<'static>> {
         scoop_toolchain::source_target(self.options.target.id())
             .map_err(|error| PmError::new(error.code(), error.to_string()))

@@ -29,7 +29,7 @@
 | 字体变体 | [TextStyle](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/style.scoop) 已有 weight／width／slant、FontVariation 与 OpenType feature，已有实际轴绘制测试 | 补可发现的轴／命名实例和有明确范围的选择入口 |
 | UI 字体更新 | UiWindow.defaultFonts 可替换；[FontWatch](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/dependencies.scoop) 仅在已经请求的帧中检查 revision | 字体登记改变后按需唤醒实际使用者，不能等待偶然重绘 |
 | 桌面对象 | window 已有 owner、native lease、DesktopImage、Menu 和应用级 UI 挂载；托盘独立实现 | 复用生命周期和图像／菜单数据，增加 Taskbar／Dock 与通知 |
-| 应用部署 | [scoop-bundle](../scoop-bundle/DESIGN.md) 已有 macOS app、Linux desktop metadata 和 Windows NSIS／MSI | 补本轮实际需要的应用标识、通知注册及原生启动任务字段 |
+| 应用部署 | [scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 已有 macOS app、Linux desktop metadata 和 Windows NSIS／MSI | 补本轮实际需要的应用标识、通知注册及原生启动任务字段 |
 | Windows 形状 | 有 SetWindowRgn、DWM 外观接口、Surface Accepted 区域发布；[Windows Surface](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/windows/surface.cpp) 已使用 DirectComposition 和预乘 alpha | 检查 demo 与 Client 窗框组合，修复真实边框／区域问题 |
 
 ### 2.1 Cone 分层

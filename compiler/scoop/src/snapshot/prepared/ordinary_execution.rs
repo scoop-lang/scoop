@@ -71,7 +71,7 @@ impl PreparedBuildGraph {
                 return Ok(PreparedSourceExecution::WaitingForLock);
             };
             if let CompileCacheLookupV1::Hit(entry) =
-                self.current_entry(lock.lookup().map_err(Error::CacheStore)?)?
+                self.current_entry(identity, lock.lookup().map_err(Error::CacheStore)?)?
                 && self
                     .missing_dumps(identity, &entry.dumps_path())
                     .map_err(Error::Observation)?
@@ -89,7 +89,7 @@ impl PreparedBuildGraph {
         else {
             return Ok(PreparedSourceExecution::WaitingForLock);
         };
-        let cached = self.current_entry(lock.lookup().map_err(Error::CacheStore)?)?;
+        let cached = self.current_entry(identity, lock.lookup().map_err(Error::CacheStore)?)?;
         let operation = if let CompileCacheLookupV1::Hit(entry) = cached {
             let missing = self
                 .missing_dumps(identity, &entry.dumps_path())
@@ -239,6 +239,7 @@ impl PreparedBuildGraph {
 
     fn current_entry(
         &self,
+        identity: ConeIdentity,
         cached: CompileCacheLookupV1,
     ) -> Result<CompileCacheLookupV1, OrdinarySourceExecutionError> {
         if let CompileCacheLookupV1::Hit(entry) = &cached
@@ -248,8 +249,7 @@ impl PreparedBuildGraph {
         }
         if let CompileCacheLookupV1::Hit(entry) = &cached
             && !self
-                .context
-                .generators
+                .generators_for(identity)
                 .inputs_current(&entry.record.used_generators)
                 .map_err(OrdinarySourceExecutionError::Generators)?
         {

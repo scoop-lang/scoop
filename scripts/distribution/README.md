@@ -116,7 +116,7 @@ Git 与 registry 下载共享在 `~/.scoop/packages/`。用 `SCOOP_PACKAGE_CACHE
 
 要安装用户工具，在可执行 Cone 中运行 `scoop install --path .`，或用 `scoop install group:name[:version]` 从 registry 构建安装。要在本机试用发布包，可先运行 `scoop pm publish --registry local`，再运行 `scoop install group:name --registry local`。本机仓库位于 `$SCOOP_HOME/registry`，未设置 `SCOOP_HOME` 时使用 `~/.scoop` 作为根目录。
 
-普通程序安装到 `$SCOOP_HOME/bin`。项目的 `[tool.install]` 表可指定 `bin`、`subcommand` 和 `generator`，只创建声明的入口。生成器安装到 `$SCOOP_HOME/generators`。使用 `@GenerateWith` 时，根据生成器名安装对应的[独立工具](https://github.com/scoop-lang/scoop-generators)。
+普通程序安装到 `$SCOOP_HOME/bin`。项目的 `[tool.install]` 表可指定 `bin`、`subcommand` 和 `generator`，只创建声明的入口。生成器安装到 `$SCOOP_HOME/generators`。使用 `@GenerateWith` 的项目可在 `Cone.toml` 中用 `[build-dependencies]` 声明生成器。例如运行 `scoop pm add scoop:scoop-cli-generator --purpose build --version 0.1.0`，构建时会为宿主编译并缓存该工具，不写入用户安装目录。单文件和未声明构建依赖的项目可根据生成器名安装对应的[独立工具](https://github.com/scoop-lang/scoop-generators)。
 
 ```sh
 scoop install scoop:scoop-codec-generator  # scoop.codec
@@ -126,7 +126,7 @@ scoop install scoop:scoop-db-generator     # scoop.db
 
 用 `scoop install --list` 查看已安装的坐标与入口，用 `scoop uninstall group:name` 删除该包的全部入口。
 
-宿主自带的外部子命令 `api`、`bundle`、`pgo` 安装在 `libexec/scoop/commands/`，`scoop install` 安装的子命令位于 `$SCOOP_HOME/commands/`。例如，[离线示例阅读器](https://github.com/scoop-lang/scoop-example) 自带程序源码和说明，安装后可用 `scoop example` 浏览。
+宿主自带的外部子命令 `api` 和 `pgo` 安装在 `libexec/scoop/commands/`，`scoop install` 安装的子命令位于 `$SCOOP_HOME/commands/`。例如，[离线示例阅读器](https://github.com/scoop-lang/scoop-example) 自带程序源码和说明，安装后可用 `scoop example` 浏览。
 
 ```sh
 scoop install scoop:scoop-example
@@ -135,6 +135,13 @@ scoop example --search "JSON 序列化"
 scoop example language/option
 scoop example http/get --format source --file client.scoop
 scoop example json/typed --format json
+```
+
+用 [scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 打包桌面应用。若选用 0.1.0，先执行 `scoop install scoop:scoop-cli-generator`。Windows 下将 `scoop` 换成 `sco`。
+
+```sh
+scoop install scoop:scoop-bundle
+scoop bundle --help
 ```
 
 移动应用的工程工具和目标资源分开安装。只创建或更新工程时，安装对应的子命令即可。以下命令适用于不再随附同名命令的工具链，旧工具链可直接运行随附命令。

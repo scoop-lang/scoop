@@ -28,7 +28,7 @@ Scoop 的 `sysroot/src/` 保存两个系统 Cone，`sysroot/vendor/` 保存直�
 | `target-<triple>` | 每个 canonical triple 一份，含本目标四种 runtime、其链接必需文件、随附 SDK、支持的 profiling 变体，以及 `scoop.core`、`scoop.test` 的预编译库及随库文档。 | 默认装 host 的 `default-target`。交叉编译用 `target add <triple>`，同一 triple 的目标包可由多个 host 共用。 |
 | registry Cone | 其余 Cone（含 `scoop.std`、`scoop.platform`）各用自己的 `group:name:version` 发布。一版一份共享源码归档，内含独立 `Cone.toml`、Scoop／C 等源码、头文件、资源及许可。拥有第三方静态库的 Cone 还为每个适用 triple 发布一份包含该目标全部随包 `.a` 的归档。 | PM 为项目选择版本和目标，按操作取得所需归档。纯源码 Cone 和仅使用系统 SDK 的 Cone 只发源码。 |
 
-**宿主资源。** 随附命令安装在 `libexec/scoop/commands/`，包括 `scoop-api`、`scoop-bundle` 和 `scoop-pgo`。驱动优先查找所选工具链，随后查找用户命令目录 `$SCOOP_HOME/commands`（默认 `~/.scoop/commands`）。[示例阅读器](https://github.com/scoop-lang/scoop-example) 通过 `scoop install scoop:scoop-example` 安装到用户命令目录，示例材料内嵌在可执行文件中。[iOS](https://github.com/scoop-lang/scoop-ios) 和 [HarmonyOS](https://github.com/scoop-lang/scoop-hmos) 工程工具也通过 `scoop install` 安装，分别由 `scoop:scoop-ios` 和 `scoop:scoop-hmos` 提供工程模板。宿主包的 `share/scoop/include/` 提供 runtime 和平台公共头文件，供 native 编译使用。[宿主构建](../../scripts/build_host.py) · [扩展命令发现](../../compiler/scoop/src/cli/external.rs) · [原生编译入口](../../compiler/toolchain/src/native/prepare.rs)
+**宿主资源。** 随附命令安装在 `libexec/scoop/commands/`，包括 `scoop-api` 和 `scoop-pgo`。驱动优先查找所选工具链，随后查找用户命令目录 `$SCOOP_HOME/commands`（默认 `~/.scoop/commands`）。[桌面打包工具](https://github.com/scoop-lang/scoop-bundle) 通过 `scoop install scoop:scoop-bundle` 安装。[示例阅读器](https://github.com/scoop-lang/scoop-example) 通过 `scoop install scoop:scoop-example` 安装到用户命令目录，示例材料内嵌在可执行文件中。[iOS](https://github.com/scoop-lang/scoop-ios) 和 [HarmonyOS](https://github.com/scoop-lang/scoop-hmos) 工程工具也通过 `scoop install` 安装，分别由 `scoop:scoop-ios` 和 `scoop:scoop-hmos` 提供工程模板。宿主包的 `share/scoop/include/` 提供 runtime 和平台公共头文件，供 native 编译使用。[宿主构建](../../scripts/build_host.py) · [扩展命令发现](../../compiler/scoop/src/cli/external.rs) · [原生编译入口](../../compiler/toolchain/src/native/prepare.rs)
 
 Windows 宿主包按 PE 导入表收集随工具分发的 DLL。优先使用 LLVM、调试器及 Python 提供的私有依赖。Windows 加载器负责解析 API 集和系统目录中的 DLL，打包时跳过这些导入，也不继续遍历系统 DLL 的依赖。找不到普通 DLL 时，打包失败并指出导入者。
 
@@ -153,7 +153,7 @@ LLVM 源码包保存构建输入；prefix 中的生成头、CMake exports 和机
 
 | 资源 | 发行处理 |
 | --- | --- |
-| Scoop 五个宿主命令、`scoop-bundle` | 保留当前公开名称、命令目录和版本信息 |
+| Scoop 五个宿主命令、`scoop-api` 和 `scoop-pgo` | 保留当前公开名称、命令目录和版本信息 |
 | Clang／clang++／clang-cl、LLD 各实际入口 | 保留供已有 native 编译和链接流程使用的入口及其正常别名 |
 | LLVM 对象、归档和资源工具 | 保留 `llvm-ar`／ranlib、readobj、nm、objcopy、strip、symbolizer、dsymutil；Windows 保留 rc／windres／cvtres |
 | LLDB／lldb-dap、argdumper、平台 debug server | 保留现有调试功能使用的程序、Python 模块和 formatter |

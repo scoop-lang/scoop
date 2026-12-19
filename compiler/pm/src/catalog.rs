@@ -25,6 +25,8 @@ use crate::{
 };
 
 mod artifacts;
+mod build;
+pub use build::{BuildDependencies, ResolvedGenerator};
 mod remote;
 mod requirements;
 
@@ -32,6 +34,7 @@ mod requirements;
 pub enum PackageInput {
     Source {
         member: Box<WorkspaceMember>,
+        build_requirements: Vec<Requirement>,
         native_root: Option<PathBuf>,
     },
     Prebuilt {
@@ -312,6 +315,11 @@ impl<'a> Catalog<'a> {
                 self.packages.insert(
                     (candidate.key(), candidate.choice()),
                     PackageInput::Source {
+                        build_requirements: self.build_requirements(
+                            &member,
+                            &Context::Local,
+                            Some(registry),
+                        )?,
                         member: Box::new(member),
                         native_root,
                     },
@@ -430,6 +438,7 @@ impl<'a> Catalog<'a> {
         self.packages.insert(
             (candidate.key(), candidate.choice()),
             PackageInput::Source {
+                build_requirements: self.build_requirements(&member, context, None)?,
                 native_root: self
                     .options
                     .require_native

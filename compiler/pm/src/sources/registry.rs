@@ -36,7 +36,7 @@ pub use manifest::published_manifest;
 pub struct RegistryClient<'a> {
     cache: &'a PackageCache,
     http: ureq::Agent,
-    progress: Option<&'a crate::progress::Progress>,
+    pub(crate) progress: Option<&'a crate::progress::Progress>,
 }
 
 impl<'a> RegistryClient<'a> {
