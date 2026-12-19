@@ -144,6 +144,14 @@ async function counter(page) {
 }
 
 async function lifecycle(page) {
+    // A valid, ignored custom section crosses Chromium's main-thread limit
+    // for synchronous instantiation without checking in a multi-MiB fixture.
+    await page.route("**/lifecycle.web/app.wasm", async route => {
+        const response = await route.fetch();
+        const header = Buffer.from([0, 0x80, 0x80, 0x80, 4]); // id 0, ULEB128(8 MiB)
+        const section = Buffer.alloc(8 * 1024 * 1024); // empty name, zero-filled payload
+        await route.fulfill({ response, body: Buffer.concat([await response.body(), header, section]) });
+    }, { times: 1 });
     const failed = await page.evaluate(async () => {
         const { default: run } = await import("/sub/lifecycle.web/app.mjs");
         let error = "";

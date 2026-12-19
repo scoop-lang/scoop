@@ -139,8 +139,7 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
         run(true);
     "#,
     );
-    let host = include_str!("../../../../../../runtime/wasm/host.mjs")
-        .replace("export function", "function");
+    let host = include_str!("../../../../../../runtime/wasm/host.mjs").replace("\nexport ", "\n");
     let tests = r#"
         const module_ = new WebAssembly.Module(bytes);
         function launch(arg, expected, output) {
