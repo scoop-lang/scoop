@@ -25,7 +25,7 @@ pub use debug::{DebugFileKind, NativeDebugTools};
 mod cxx;
 mod final_link;
 mod generators;
-pub use generators::{GeneratorPrograms, builtin_generator, record_generator_input};
+pub use generators::{GeneratorPrograms, record_generator_input};
 mod hmos;
 mod linux_c;
 mod linux_target;

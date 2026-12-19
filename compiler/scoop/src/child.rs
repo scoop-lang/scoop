@@ -4,7 +4,7 @@ use scoop_process::CommandExt;
 use std::fmt;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::process::{ExitStatus, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 
 use scoop_protocol::{
     ProtocolReadError, ProtocolWriteError, ScoopcRequestEnvelopeV1, ScoopcResponseEnvelopeV1,
@@ -36,23 +36,6 @@ impl ChildIoPlan {
             report_progress: false,
             compiler_environment: Vec::new(),
         }
-    }
-
-    pub(crate) fn with_emscripten(mut self) -> Self {
-        // The paired compiler normally clears the host environment. Emscripten
-        // launchers use the activated SDK and PATH to select Python and Node.
-        self.compiler_environment = [
-            "PATH",
-            "EMSDK",
-            "EMSDK_NODE",
-            "EMSDK_PYTHON",
-            "EM_CONFIG",
-            "EM_CACHE",
-        ]
-        .into_iter()
-        .filter_map(|key| std::env::var_os(key).map(|value| (key, value)))
-        .collect();
-        self
     }
 
     pub(crate) fn with_toolchain(
@@ -113,14 +96,9 @@ impl ProductionSingleConeCompilerRunner {
         io: &ChildIoPlan,
     ) -> Result<ScoopcResponseEnvelopeV1, ChildTransportError> {
         let request_frame = encode_request_frame(request).map_err(ChildTransportError::Request)?;
-        let working_directory = tool.executable_path().parent().ok_or_else(|| {
-            ChildTransportError::MissingExecutableParent {
-                path: tool.executable_path().to_path_buf(),
-            }
-        })?;
         std::fs::create_dir_all(&io.temporary_root)
             .map_err(ChildTransportError::TemporaryDirectory)?;
-        let mut command = crate::compiler::compiler_command(tool.executable_path());
+        let mut command = Command::new(tool.executable_path());
         #[cfg(windows)]
         command
             .env("TEMP", &io.temporary_root)
@@ -130,17 +108,12 @@ impl ProductionSingleConeCompilerRunner {
             .arg(tool.protocol().protocol_version().to_string())
             .arg("--jobs")
             .arg(io.jobs.to_string())
-            .envs(
-                std::env::vars_os()
-                    .filter(|(name, _)| name.as_encoded_bytes().starts_with(b"SCOOP_")),
-            )
             .env("TMPDIR", &io.temporary_root)
             .envs(
                 io.compiler_environment
                     .iter()
                     .map(|(name, value)| (*name, value)),
             )
-            .current_dir(working_directory)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -255,9 +228,6 @@ pub enum ChildTransportError {
     WorkerPanicked,
     Request(ProtocolWriteError),
     TemporaryDirectory(std::io::Error),
-    MissingExecutableParent {
-        path: PathBuf,
-    },
     Spawn {
         path: PathBuf,
         source: std::io::Error,
@@ -298,11 +268,6 @@ impl fmt::Display for ChildTransportError {
             Self::TemporaryDirectory(source) => write!(
                 formatter,
                 "cannot create compiler scratch directory: {source}"
-            ),
-            Self::MissingExecutableParent { path } => write!(
-                formatter,
-                "paired compiler {} has no parent directory",
-                path.display()
             ),
             Self::Spawn { path, source } => {
                 write!(
@@ -353,8 +318,7 @@ impl std::error::Error for ChildTransportError {
             | Self::Wait(source)
             | Self::ReadStream { source, .. } => Some(source),
             Self::Response { source, .. } => Some(source),
-            Self::MissingExecutableParent { .. }
-            | Self::MissingPipe(_)
+            Self::MissingPipe(_)
             | Self::ReaderPanicked(_)
             | Self::WorkerPanicked
             | Self::RequestIdMismatch { .. }

@@ -10,7 +10,7 @@ from pathlib import Path
 
 DRIVER, PM, API, SYSROOT, CACHE = sys.argv[1:]
 FIXTURE = Path(__file__).parent
-HOME = Path.cwd() / "tool home"
+HOME = Path.cwd() / "user home" / ".scoop"
 SUFFIX = ".exe" if os.name == "nt" else ""
 ENV = {
     **os.environ,
@@ -89,7 +89,6 @@ def tools():
     for entry, reason in [
         ('subcommand = "report"', "already installed by test.tools:report"),
         ('subcommand = "run"', "provided by the toolchain"),
-        ('generator = "scoop.db"', "provided by the toolchain"),
         ('bin = "../oops"', "invalid [tool.install]"),
         ('bin = "scoop-install"', "provided by the toolchain"),
         ('invalid = "oops"', "invalid [tool.install]"),
@@ -137,17 +136,22 @@ def generator():
     shutil.copyfile(FIXTURE / "generated.scoop", "generated.scoop")
     command = ["run", "generated.scoop", "--release"]
     install = ["install", "--path", "generator"]
+    ENV.pop("SCOOP_HOME")
+    ENV["USERPROFILE" if os.name == "nt" else "HOME"] = str(HOME.parent)
+    ENV["GENERATOR_TEST_VALUE"] = "from driver"
+    scoop(*command, error="no host program is registered for generator")
     scoop(*install)
     assert not (HOME / "bin" / ("value-generator" + SUFFIX)).exists()
-    assert "test.tools.value" in scoop("install", "--list")
+    assert "scoop.db" in scoop("install", "--list")
     assert scoop(*command) == "42\n"
     original = Path("explicit" + SUFFIX).absolute()
-    shutil.copy2(HOME / "generators" / ("test.tools.value" + SUFFIX), original)
+    shutil.copy2(HOME / "generators" / ("scoop.db" + SUFFIX), original)
+    ENV["SCOOP_HOME"] = str(HOME.relative_to(Path.cwd()))
     source = Path("generator/src/main.scoop")
     source.write_text(source.read_text().replace("return 42", "return 123"))
     scoop(*install)
     assert scoop(*command) == "123\n"
-    assert scoop(*command, "--generator", f"test.tools.value={original}") == "42\n"
+    assert scoop(*command, "--generator", f"scoop.db={original}") == "42\n"
     assert scoop(*command) == "123\n"
     scoop("uninstall", "test.tools:value-generator")
     scoop(*command, error="no host program is registered for generator")

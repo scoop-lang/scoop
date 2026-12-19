@@ -2,7 +2,7 @@ interface Value {
     fun value(): Int
 }
 
-@GenerateWith("test.tools.value", ["Value"])
+@GenerateWith("scoop.db", ["Value"])
 class GeneratedValue : Value
 
 fun main() {

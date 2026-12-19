@@ -308,7 +308,6 @@ impl ValidatedCBridgeToolchainInvocation {
         }
         let mut command = Command::new(driver);
         command
-            .env_clear()
             .env("LC_ALL", "C")
             .env("LANG", "C")
             .env("TZ", "UTC")

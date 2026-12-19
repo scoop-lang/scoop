@@ -198,11 +198,7 @@ impl DarwinFinalLinkProfile {
             .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?;
         // The link plan supplies the selected SDK and C++ stubs explicitly.
         let mut command = Command::new(&self.data.linker);
-        command
-            .env_clear()
-            .env("LC_ALL", "C")
-            .env("LANG", "C")
-            .env("TZ", "UTC");
+        command.env("LC_ALL", "C").env("LANG", "C").env("TZ", "UTC");
         for argument in self.linker_args() {
             self.linker_argument(&mut command, argument);
         }

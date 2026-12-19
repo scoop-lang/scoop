@@ -119,6 +119,11 @@ jobs:
           python scripts/check_linux_unwind.py
       - name: Prepare the bundled libraries and runtime
         run: python scripts/prepare_sysroot.py --target "$HOST_TRIPLE" --part system --scoop target/debug/scoop
+      - name: Install the published generators with the new driver
+        run: |
+          for name in codec cli db; do
+            target/debug/scoop install "scoop:scoop-$name-generator:0.1.0"
+          done
       - uses: actions/setup-node@v6
         with:
           node-version: '26'
@@ -167,5 +172,6 @@ jobs:
           python tests/run_fixtures.py --target "$HOST_TRIPLE" \
             --filter tool-versions --filter cli-diagnostics-source-snippets --filter test-list \
             --filter cli-library-toolchain --filter cli-program --filter native-dso \
-            --filter linux-aapcs64-arguments --filter generator-db-invalid-models \
+            --filter linux-aapcs64-arguments --filter 'generator-*' --filter 'check-generator*' \
+            --filter pm-local-publish-and-install \
             --filter prebuilt-sysroot --filter pm-static-registry-build

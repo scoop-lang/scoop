@@ -33,7 +33,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 
 - [`targets.toml`](../../compiler/target-data/targets.toml) 中原有的 `distribution_targets` 用于维护构建和原生测试范围。发行编排通过 `produced_targets` 选择本机任务，保留鸿蒙由 Apple Silicon 作业生产一次的安排。扩大可安装集合时，避免把十个目标逐个加入三台机器的生产任务或本机执行测试。
 - [`package_toolchain.py`](../../scripts/package_toolchain.py) 的 `--target` 继续选择本次要生产的组件。CI 和本地三机发布入口把本次发行的完整目标计划传给各宿主的 [`build_host.py`](../../scripts/build_host.py)，在组装阶段写入 `share/scoop/install/targets.list` 和 `share/scoop/toolchain.toml` 的目标说明。计划变化时更新组包输入，复用已有宿主二进制。各目标包之间、目标包与宿主包之间可以并行生产。
-- 宿主包提供可在本机执行的编译器、PM、生成器、扩展命令、LLVM 工具及公共 C 头。目标包使用 `lib/<triple>/`、`docs/<triple>/` 和按目标区分的许可目录，包含四种 runtime、两个系统 Cone、链接资源、适用的 SDK 和 profiling 变体。归档内的路径相对安装根，随包 SDK 只提供目标数据。所有宿主共用同一份 `tooling`。详细内容见[组件归属](DESIGN.md#发布物和文件归属)。
+- 宿主包提供可在本机执行的编译器、PM、扩展命令、LLVM 工具及公共 C 头。目标包使用 `lib/<triple>/`、`docs/<triple>/` 和按目标区分的许可目录，包含四种 runtime、两个系统 Cone、链接资源、适用的 SDK 和 profiling 变体。归档内的路径相对安装根，随包 SDK 只提供目标数据。所有宿主共用同一份 `tooling`。详细内容见[组件归属](DESIGN.md#发布物和文件归属)。
 
 ### 清单合并与对象路径
 

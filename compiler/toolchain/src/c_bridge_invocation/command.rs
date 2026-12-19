@@ -93,7 +93,6 @@ fn canonical_object_compilation_command(
 ) -> Command {
     let mut command = Command::new(compiler);
     command
-        .env_clear()
         .env("LC_ALL", environment.locale())
         .env("LANG", environment.locale())
         .env("TZ", environment.timezone());

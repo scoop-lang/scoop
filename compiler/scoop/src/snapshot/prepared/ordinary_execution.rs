@@ -250,10 +250,7 @@ impl PreparedBuildGraph {
             && !self
                 .context
                 .generators
-                .inputs_current(
-                    &entry.record.used_generators,
-                    self.compiler.executable_path(),
-                )
+                .inputs_current(&entry.record.used_generators)
                 .map_err(OrdinarySourceExecutionError::Generators)?
         {
             return Ok(CompileCacheLookupV1::Miss);

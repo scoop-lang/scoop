@@ -119,10 +119,7 @@ fn native_alias_link_tracks_real_input_updates_and_missing_input() {
 }
 
 fn run(path: &Path) -> Vec<u8> {
-    let output = std::process::Command::new(path)
-        .env_clear()
-        .output()
-        .unwrap();
+    let output = std::process::Command::new(path).output().unwrap();
     assert!(output.status.success());
     output.stdout
 }

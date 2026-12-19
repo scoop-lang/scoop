@@ -152,13 +152,6 @@ fn check_names(entries: &InstallEntriesV1, sysroot: &Path, home: &Path) -> Build
             )));
         }
     }
-    if let Some(name) = &entries.generator
-        && scoop_toolchain::builtin_generator(name).is_some()
-    {
-        return Err(config(format!(
-            "generator '{name}' is provided by the toolchain"
-        )));
-    }
     if let Some(name) = &entries.bin {
         let path =
             scoop_toolchain::installed_host_tool(name).map_err(super::commands::toolchain)?;
