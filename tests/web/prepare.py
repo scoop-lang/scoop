@@ -26,9 +26,10 @@ UI = (
     "ui.component",
 )
 APPS = {
-    "custom": LIBS / "ui/src/scoop.ui/examples/custom",
-    "state": LIBS / "ui/src/scoop.ui.component/examples/state",
-    "editor": LIBS / "ui/examples/wasm-editor",
+    "custom": "src/scoop.ui/examples/custom",
+    "state": "src/scoop.ui.component/examples/state",
+    "editor": "examples/wasm-editor",
+    "webgl": "examples/wasm-webgl",
     "lifecycle": ROOT / "tests/web/lifecycle",
 }
 
@@ -39,18 +40,17 @@ def publish(project):
     )
 
 
-def publish_libraries(work):
+def publish_libraries(work, base, ui):
     # Use the ordinary release selection and staging code. Keep the checkout
     # intact and select the local registry for all staged packages.
-    sys.path.insert(0, str(LIBS / "base/scripts/registry"))
+    sys.path.insert(0, str(base / "scripts/registry"))
     from release import plan, stage
 
     ignore = shutil.ignore_patterns("target", "Cone.lock", ".scoop")
     std = work / "std"
-    shutil.copytree(LIBS / "base/src/scoop.std", std, ignore=ignore)
+    shutil.copytree(base / "src/scoop.std", std, ignore=ignore)
     publish(std)
-    for repo, names in (("base", BASE), ("ui", UI)):
-        source = LIBS / repo
+    for repo, names, source in (("base", BASE, base), ("ui", UI, ui)):
         project = work / repo
         shutil.copytree(source / "src", project / "src", ignore=ignore)
         for file in ("LICENSE-MIT", "LICENSE-APACHE"):
@@ -71,9 +71,12 @@ def publish_libraries(work):
             publish(project)
 
 
-def build_apps(work, output):
-    fonts = LIBS / "ui/src/scoop.graphics.text/tests/data"
-    for name, source in APPS.items():
+def build_apps(work, output, ui):
+    fonts = ui / "src/scoop.graphics.text/tests/data"
+    for name, path in APPS.items():
+        source = ui / path
+        if name == "webgl" and not source.is_dir():
+            continue
         app = work / name
         shutil.copytree(source, app, ignore=shutil.ignore_patterns("target", "Cone.lock"))
         command = [
@@ -91,22 +94,26 @@ def build_apps(work, output):
             "-o",
             output / (name + ".web"),
         ]
+        if name == "webgl":
+            command.extend(["--web-resource", fonts / "Roboto-Regular.ttf"])
         if name in ("state", "editor"):
             for font in ("Roboto-Regular.ttf", "NotoSansCJK-VF-subset.otf.ttc"):
                 command.extend(["--web-resource", fonts / font])
         subprocess.run(command, check=True)
-    shutil.copyfile(APPS["editor"] / "index.html", output / "index.html")
+    shutil.copyfile(ui / APPS["editor"] / "index.html", output / "index.html")
     licenses = output / "licenses"
     licenses.mkdir(exist_ok=True)
     for name in ("Roboto-LICENSE.txt", "Noto-LICENSE.txt"):
         shutil.copyfile(fonts / name, licenses / name)
-    for source in (LIBS / "ui/vendor/skia").glob("*LICENSE*"):
+    for source in (ui / "vendor/skia").glob("*LICENSE*"):
         shutil.copyfile(source, licenses / source.name)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--ui-root", type=Path, default=LIBS / "ui")
+    parser.add_argument("--base-root", type=Path, default=LIBS / "base")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -123,8 +130,9 @@ def main():
             config = root / "scoop/config.toml"
             config.parent.mkdir(parents=True, exist_ok=True)
             config.write_text('[registry]\ndefault = "local"\n')
-        publish_libraries(work)
-        build_apps(work, output)
+        ui = args.ui_root.resolve()
+        publish_libraries(work, args.base_root.resolve(), ui)
+        build_apps(work, output, ui)
 
 
 if __name__ == "__main__":

@@ -44,10 +44,10 @@ async function open(page, url) {
             if (this.canvas === canvas) ++framesSeen;
             return result;
         };
-        window.start = async (name, target = canvas) => {
+        window.start = async (name, target = canvas, renderer) => {
             const { default: run } = await import("/sub/" + name + ".web/app.mjs");
             const instance = await run({
-                canvas: target, write(fd, bytes) { console.log(fd, new TextDecoder().decode(bytes)); },
+                canvas: target, renderer, write(fd, bytes) { console.log(fd, new TextDecoder().decode(bytes)); },
             });
             if (typeof instance === "number") throw Error("unexpected exit " + instance);
             instance.done.catch(error => console.error(error.stack));
@@ -60,9 +60,10 @@ async function open(page, url) {
     });
 }
 
-async function mount(page, name) {
-    await page.evaluate(async name => { window.app = await start(name); }, name);
-    await page.waitForFunction(() => framesSeen > 0);
+async function mount(page, name, renderer) {
+    await page.evaluate(async ([name, renderer]) => { window.app = await start(name, canvas, renderer); }, [name, renderer]);
+    await page.waitForFunction(() => framesSeen > 0 || window.gpuDraws > 0);
+    assert.equal(await page.evaluate(() => app.renderer), renderer || "raster");
 }
 
 async function close(page) {
@@ -77,9 +78,9 @@ async function close(page) {
 async function quiet(page) {
     // An idle UI should produce no more paints while the page still receives RAF.
     await page.evaluate(async () => {
-        const before = framesSeen;
+        const before = framesSeen + (window.gpuDraws || 0);
         for (let i = 0; i < 8; ++i) await new Promise(requestAnimationFrame);
-        if (framesSeen !== before) throw Error("unexpected redraw while idle");
+        if (framesSeen + (window.gpuDraws || 0) !== before) throw Error("unexpected redraw while idle");
     });
 }
 
@@ -213,8 +214,8 @@ async function pointer(page, name, options = {}) {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, options);
 }
 
-async function state(page) {
-    await mount(page, "state");
+async function state(page, renderer) {
+    await mount(page, "state", renderer);
     const counters = expected => page.waitForFunction(list => {
         const actual = Array.from(document.querySelectorAll('[role=button][aria-label^="Counter "]'),
             node => node.getAttribute("aria-label").slice(8));
@@ -223,6 +224,10 @@ async function state(page) {
     await counters(["1: 0", "2: 0"]);
     await pointer(page, "Counter 1: 0");
     await counters(["1: 1", "2: 0"]);
+    if (renderer === "webgl2") {
+        await restore(page);
+        await counters(["1: 1", "2: 0"]);
+    }
     await page.getByRole("button", { name: "Add" }).evaluate(el => el.click());
     await counters(["1: 1", "2: 0", "3: 0"]);
     await page.getByRole("button", { name: "Reverse" }).focus();
@@ -234,14 +239,14 @@ async function state(page) {
 }
 
 
-async function editor(page) {
+async function editor(page, renderer) {
     // Failure during preloading must leave the host canvas reusable.
     const font = "**/Roboto-Regular.ttf";
     await page.route(font, route => route.fulfill({ status: 404, body: "" }));
     await assert.rejects(page.evaluate(async () => { await start("editor"); }), /404/);
     await page.unroute(font);
     assert.equal(await page.locator("canvas[tabindex]").count(), 0);
-    await mount(page, "editor");
+    await mount(page, "editor", renderer);
 
     const text = page.locator("textarea");
     const check = page.getByRole("checkbox", { name: "Receive updates" });
@@ -309,6 +314,10 @@ async function editor(page) {
         el.dispatchEvent(new Event("select"));
     }, [start, end]);
     await select(4, 6);
+    if (renderer === "webgl2" && await restore(page)) {
+        assert.deepEqual(await text.evaluate(el => [el === document.activeElement,
+            el.selectionStart, el.selectionEnd, el.selectionDirection]), [true, 4, 6, "backward"]);
+    }
     assert.equal(await clip("copy"), "😄");
     await select(6, 8);
     assert.equal(await clip("copy"), "e\u0301");
@@ -359,6 +368,14 @@ async function probeWebGL(page) {
         console.log(gl.getParameter(gl.VERSION));
         gl.getExtension("WEBGL_lose_context")?.loseContext();
         window.readbacks = 0;
+        window.gpuDraws = 0;
+        for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
+            const draw = WebGL2RenderingContext.prototype[name];
+            WebGL2RenderingContext.prototype[name] = function (...args) {
+                if (this.canvas === canvas) ++gpuDraws;
+                return draw.apply(this, args);
+            };
+        }
         const read = WebGL2RenderingContext.prototype.readPixels;
         WebGL2RenderingContext.prototype.readPixels = function (...args) {
             if (this.canvas === canvas && args[2] >= canvas.width && args[3] >= canvas.height) ++readbacks;
@@ -418,7 +435,144 @@ async function webgl(page) {
     }
 }
 
-const tests = { lifecycle, counter, state, editor, webgl };
+async function restore(page, resize = false) {
+    if (!await page.evaluate(() => !!canvas.getContext("webgl2").getExtension("WEBGL_lose_context"))) {
+        console.log("WEBGL_lose_context unavailable");
+        return false;
+    }
+    await page.evaluate(async resize => {
+        const ext = canvas.getContext("webgl2").getExtension("WEBGL_lose_context");
+        const lost = new Promise(resolve => canvas.addEventListener("webglcontextlost", resolve, { once: true }));
+        ext.loseContext();
+        if (!(await lost).defaultPrevented) throw Error("context loss not handled");
+        window.restoreDevice = () => ext.restoreContext();
+        if (resize) canvas.style.width = "560.125px";
+    }, resize);
+    await quiet(page);
+    const before = await page.evaluate(() => { restoreDevice(); return gpuDraws; });
+    await page.waitForFunction(before => gpuDraws > before, before);
+    return true;
+}
+
+async function expectBlue(page, x, y) {
+    await screenshot(page);
+    const rgb = await page.evaluate(([x, y]) => pixel(x, y), [x, y]);
+    assert.ok(rgb[2] - rgb[0] > 80, String([x, y, ...rgb]));
+}
+
+async function gpu(page) {
+    if (!await probeWebGL(page)) return;
+    await mount(page, "custom", "webgl2");
+    await expectBlue(page, 225, 150);
+    await page.evaluate(async () => {
+        window.other = await start("custom", document.querySelectorAll("canvas")[1], "auto");
+        if (other.renderer !== "webgl2") throw Error("auto did not use GL");
+        other.close();
+        await other.done;
+    });
+    await page.mouse.click(240, 155);
+    await expectBlue(page, 184, 224);
+    await restore(page);
+    await expectBlue(page, 184, 224);
+    await page.evaluate(() => { canvas.style.display = "none"; });
+    await page.waitForFunction(() => !canvas.width && !canvas.height);
+    await quiet(page);
+    await page.evaluate(() => { canvas.style.display = "block"; });
+    await page.waitForFunction(() => canvas.width === 500 * devicePixelRatio);
+    if (await restore(page, true)) {
+        assert.equal(await page.evaluate(() => canvas.width === Math.ceil(560.125 * devicePixelRatio)), true);
+        await expectBlue(page, 214, 224);
+        await page.mouse.click(287, 166);
+        await expectBlue(page, 226, 224);
+    }
+    await page.waitForFunction(() => {
+        if (window.lastDraws !== gpuDraws) {
+            window.lastDraws = gpuDraws;
+            window.lastChange = performance.now();
+        }
+        return performance.now() - window.lastChange > 250;
+    });
+    await quiet(page);
+    assert.equal(await page.evaluate(() => framesSeen + readbacks), 0);
+    await close(page);
+    await page.evaluate(() => { window.gpuDraws = 0; });
+    await mount(page, "custom", "webgl2");
+    await page.evaluate(async () => {
+        const ext = canvas.getContext("webgl2").getExtension("WEBGL_lose_context");
+        if (!ext) return;
+        const lost = new Promise(resolve => canvas.addEventListener("webglcontextlost", resolve, { once: true }));
+        ext.loseContext();
+        await lost;
+    });
+    await close(page);
+    assert.equal(await page.evaluate(() => app.renderer), "webgl2");
+}
+
+async function gpuState(page) {
+    if (await probeWebGL(page)) await state(page, "webgl2");
+}
+
+async function gpuEditor(page) {
+    if (await probeWebGL(page)) await editor(page, "webgl2");
+}
+
+async function selection(page) {
+    const gl = await probeWebGL(page);
+    const result = await page.evaluate(async gl => {
+        const { default: run } = await import("/sub/custom.web/app.mjs");
+        let error;
+        try { await run({ canvas, renderer: "invalid" }); }
+        catch (e) { error = e.name; }
+        const test = async (renderer, mode) => {
+            const c = document.createElement("canvas");
+            document.body.append(c);
+            const get = c.getContext.bind(c);
+            if (mode === "bound") get("2d");
+            const calls = [];
+            c.getContext = (type, options) => {
+                calls.push(type);
+                if (mode === "none" || (mode === "no-gl" && type === "webgl2")) return null;
+                if (mode === "invalid-gl") return get(type, { ...options, stencil: false });
+                return get(type, options);
+            };
+            let log = "";
+            const write = (fd, bytes) => { if (fd === 2) log += new TextDecoder().decode(bytes); };
+            const app = await run({ canvas: c, renderer, write });
+            let failure;
+            const done = app.done.catch(e => { failure = e.name; });
+            if (app.renderer) app.close();
+            await done;
+            c.remove();
+            return [app.renderer, calls, failure || "", log];
+        };
+        const cases = [];
+        for (const [renderer, mode] of [["raster", ""], ["auto", "bound"], ["auto", "no-gl"],
+            ["auto", "none"], ["webgl2", "no-gl"], ["raster", "none"]]) cases.push(await test(renderer, mode));
+        if (gl) cases.push(await test("auto", "invalid-gl"));
+        const first = await run({ canvas });
+        const code = await run({ canvas, write() {} });
+        first.close();
+        return { error, cases, code, first: await first.done };
+    }, gl);
+    assert.equal(result.error, "TypeError");
+    assert.equal(result.first, 0);
+    assert.equal(typeof result.code, "number");
+    assert.notEqual(result.code, 0);
+    const [cpu, bound, disabled, none, strict, noCPU, invalid] = result.cases;
+    assert.deepEqual(cpu, ["raster", ["2d"], "", ""]);
+    for (const item of [bound, disabled]) assert.deepEqual(item, ["raster", ["webgl2", "2d"], "", ""]);
+    for (const [item, calls, diagnostic] of [
+        [none, ["webgl2", "2d"], /WebGL 2 and Canvas 2D unavailable/],
+        [strict, ["webgl2"], /WebGL 2 unavailable/],
+        [noCPU, ["2d"], /Canvas 2D unavailable/],
+        ...(gl ? [[invalid, ["webgl2"], /incompatible WebGL 2 canvas attributes/]] : []),
+    ]) {
+        assert.deepEqual(item.slice(0, 3), [null, calls, "ScoopError"]);
+        assert.match(item[3], diagnostic);
+    }
+}
+
+const tests = { lifecycle, counter, state, editor, webgl, gpu, gpuEditor, gpuState, selection };
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
@@ -426,7 +580,7 @@ try {
         engine === "chromium" && process.env.CHROME ? { executablePath: process.env.CHROME } : {});
     console.log(engine, browser.version());
     for (const name of selected.length ? selected : Object.keys(tests)) {
-        for (const ratio of name === "counter" ? [1, 2] : [2]) {
+        for (const ratio of ["counter", "gpu"].includes(name) ? [1, 2] : [2]) {
             const page = await browser.newPage({ viewport: { width: 1000, height: 850 }, deviceScaleFactor: ratio });
             const errors = [];
             page.on("pageerror", error => { console.error(error); errors.push(error.message); });
