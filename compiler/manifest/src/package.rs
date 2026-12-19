@@ -137,6 +137,8 @@ pub struct PackageDocument {
     pub registry: Option<RegistryUrl>,
     pub dependencies: BTreeMap<DependencyCoordinateKey, DependencyDeclaration>,
     pub test_dependencies: BTreeMap<DependencyCoordinateKey, DependencyDeclaration>,
+    #[serde(default)]
+    pub build_dependencies: BTreeMap<DependencyCoordinateKey, DependencyDeclaration>,
     pub overrides: BTreeMap<DependencyCoordinateKey, DependencyRequest>,
     pub sources: SourceSelection,
     pub test_sources: SourceSelection,

@@ -34,6 +34,7 @@ pub(super) fn standalone(
     for (field, deps) in [
         ("dependencies", &member.cone.dependencies),
         ("test-dependencies", &member.cone.test_dependencies),
+        ("build-dependencies", &member.cone.build_dependencies),
     ] {
         if deps.is_empty() {
             table.remove(field);
@@ -86,7 +87,7 @@ fn dependency(
             let commits: std::collections::BTreeSet<_> = lock
                 .into_iter()
                 .flat_map(|lock| &lock.resolutions)
-                .flat_map(|resolution| &resolution.nodes)
+                .flat_map(|resolution| resolution.all_nodes())
                 .filter(|node| Key::from_coordinate(&node.coordinate) == *key)
                 .filter_map(|node| match &node.source {
                     LockedSource::Git {

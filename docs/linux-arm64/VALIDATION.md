@@ -32,7 +32,7 @@ Bookworm 上的 GNU 动态 PIE 和默认静态 musl 程序均通过配套 LLDB �
 
 默认安装后编译并运行了 GNU 程序。追加 musl 目标后，通过系统的 `/usr/bin/musl-gcc` 构建并运行了默认静态程序和显式动态 PIE，`readelf` 结果与上表一致。发行包内的 `scoop-lldb-dap` 也在生成独立 `.debug` 文件的 GNU 程序上通过了源码断点、回溯与 TLS 变量检查。[调试验收程序](https://github.com/scoop-lang/scoop-vscode-extension/blob/main/test/debugger/program.scoop)
 
-追加 GNU GUI 组件后，安装的工具链构建了一个使用 GTK 和 Skia 的窗口程序，在 X11 和 Wayland 上分别完成绘制并关闭。使用 `scoop bundle` 生成 deb（`arm64`）、RPM（`aarch64`）及 AArch64 AppImage。解包后分别运行了 deb 和 RPM 中的程序，AppImage 通过自身的 `APPIMAGE_EXTRACT_AND_RUN=1` 模式启动。三种部署布局均成功读取随包资源并输出预期文本。[打包验收示例](../../tooling/scoop-bundle/examples/resources)
+追加 GNU GUI 组件后，安装的工具链构建了一个使用 GTK 和 Skia 的窗口程序，在 X11 和 Wayland 上分别完成绘制并关闭。使用 `scoop bundle` 生成 deb（`arm64`）、RPM（`aarch64`）及 AArch64 AppImage。解包后分别运行了 deb 和 RPM 中的程序，AppImage 通过自身的 `APPIMAGE_EXTRACT_AND_RUN=1` 模式启动。三种部署布局均成功读取随包资源并输出预期文本。[打包验收示例](https://github.com/scoop-lang/scoop-bundle/tree/main/examples/resources)
 
 ## 编译器与维护工具
 

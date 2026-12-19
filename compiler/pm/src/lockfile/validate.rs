@@ -31,6 +31,17 @@ impl Lockfile {
 }
 
 impl LockedResolution {
+    pub fn all_nodes(&self) -> impl Iterator<Item = &LockedNode> {
+        let mut pending: Vec<_> = self.nodes.iter().collect();
+        std::iter::from_fn(move || {
+            let node = pending.pop()?;
+            for graph in node.build_dependencies.values() {
+                pending.extend(&graph.nodes);
+            }
+            Some(node)
+        })
+    }
+
     pub fn validate(&self) -> PmResult<()> {
         if ConeRelativePath::new(&self.root)
             .map_err(|message| PmError::new(scoop_source::DiagnosticCode::E2113, message))?
@@ -77,6 +88,21 @@ impl LockedResolution {
                         node.coordinate
                     ),
                 ));
+            }
+            for (name, tool) in &node.build_dependencies {
+                if !scoop_toolchain::valid_tool_name(name)
+                    || tool.purpose != Purpose::Production
+                    || !tool.nodes.iter().any(|n| {
+                        n.coordinate == tool.root_coordinate
+                            && n.kind == RequestedConeKind::Executable
+                    })
+                {
+                    return Err(PmError::new(
+                        scoop_source::DiagnosticCode::E2113,
+                        format!("invalid locked generator {name} for {}", node.coordinate),
+                    ));
+                }
+                tool.validate()?;
             }
             node.source.validate(&node.coordinate)?;
             nodes.insert(node.coordinate.to_string(), node);

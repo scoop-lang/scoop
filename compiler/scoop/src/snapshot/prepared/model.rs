@@ -241,6 +241,13 @@ impl PreparedBuildGraph {
         self.context.jobs
     }
 
+    pub(crate) fn generators_for(
+        &self,
+        identity: ConeIdentity,
+    ) -> &scoop_toolchain::GeneratorPrograms {
+        self.context.generators_for(identity)
+    }
+
     pub fn dependency_first(&self) -> &[ConeIdentity] {
         &self.dependency_first
     }

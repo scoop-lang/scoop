@@ -50,6 +50,7 @@ pub struct ResolvedRoot {
     pub resolution: LockedResolution,
     pub solution: Solution,
     pub inputs: BTreeMap<Key, PackageInput>,
+    pub build_dependencies: crate::catalog::BuildDependencies,
     pub changes: Vec<String>,
 }
 
@@ -210,10 +211,17 @@ pub(crate) fn resolve_with_overlays(
             }
             error
         })?;
-        let resolution = solution.lock(
+        let mut resolution = solution.lock(
             member.relative_path.clone(),
             request.purpose,
             target_name.into(),
+        )?;
+        catalog.materialize(&solution)?;
+        let build_dependencies = catalog.resolve_build_dependencies(
+            &solution,
+            &mut resolution,
+            previous,
+            &mut Vec::new(),
         )?;
         if locked && previous != Some(&resolution) {
             return Err(PmError::new(
@@ -225,7 +233,6 @@ pub(crate) fn resolve_with_overlays(
                 "run scoop pm resolve without --locked",
             ));
         }
-        catalog.materialize(&solution)?;
         observed.extend(
             catalog
                 .input_stamps()
@@ -239,17 +246,19 @@ pub(crate) fn resolve_with_overlays(
             .map(|(key, candidate)| (key.clone(), catalog.input(candidate).clone()))
             .collect();
         roots.push(ResolvedRoot {
-            changes: changes::describe(previous, &resolution, &solution),
+            changes: changes::describe(previous, &resolution, &solution, &build_dependencies),
+            build_dependencies,
             resolution,
             solution,
             inputs,
         });
     }
     for key in request.update.iter().flatten() {
-        if !roots
-            .iter()
-            .any(|root| root.solution.packages.contains_key(key))
-        {
+        if !roots.iter().any(|root| {
+            root.resolution
+                .all_nodes()
+                .any(|n| Key::from_coordinate(&n.coordinate) == *key)
+        }) {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2114,
                 format!("package {key} is not in any selected dependency graph"),

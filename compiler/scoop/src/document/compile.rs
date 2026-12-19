@@ -16,7 +16,8 @@ pub(super) fn graph(
     for id in graph.dependency_first() {
         if graph.source_manifest(*id).is_some()
             && selected.contains(id)
-            && !cache::Entry::new(&request.cache, &sources[id].key).ready()?
+            && !cache::Entry::new(&request.cache, &sources[id].key)
+                .ready(graph.generators_for(*id))?
         {
             needed.insert(*id);
         }
@@ -58,8 +59,9 @@ pub(super) fn graph(
                 .contains(&identity)
                 .then(|| entry.lock())
                 .transpose()?;
-            let documentation =
-                (needed.contains(&identity) && !entry.ready()?).then(|| entry.input());
+            let documentation = (needed.contains(&identity)
+                && !entry.ready(prepared.generators_for(identity))?)
+            .then(|| entry.input());
             let (node, invoked, documented) = if artifacts.contains(&identity) {
                 let (node, invoked, result) = prepared
                     .execute_source_output(

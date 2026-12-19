@@ -4,6 +4,7 @@ pub(super) fn describe(
     previous: Option<&LockedResolution>,
     current: &LockedResolution,
     solution: &Solution,
+    tools: &crate::catalog::BuildDependencies,
 ) -> Vec<String> {
     let before: BTreeMap<_, _> = previous
         .into_iter()
@@ -13,6 +14,24 @@ pub(super) fn describe(
     let mut changes = Vec::new();
     for node in &current.nodes {
         let key = Key::from_coordinate(&node.coordinate);
+        for (name, graph) in &node.build_dependencies {
+            let old = before
+                .get(&key)
+                .and_then(|n| n.build_dependencies.get(name));
+            let tool = &tools[&key][name];
+            for change in describe(old, graph, &tool.solution, &tool.build_dependencies) {
+                changes.push(format!("  {key} [build {name}] {change}"));
+            }
+        }
+        if let Some(old) = before.get(&key) {
+            for name in old
+                .build_dependencies
+                .keys()
+                .filter(|name| !node.build_dependencies.contains_key(*name))
+            {
+                changes.push(format!("  {key}: removed generator {name}"));
+            }
+        }
         let message = match before.get(&key) {
             Some(old)
                 if old.coordinate == node.coordinate

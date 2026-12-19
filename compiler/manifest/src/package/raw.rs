@@ -20,6 +20,8 @@ pub(super) struct RawPackage {
     pub dependencies: DependencyMap,
     #[serde(default, rename = "test-dependencies")]
     pub test_dependencies: DependencyMap,
+    #[serde(default, rename = "build-dependencies")]
+    pub build_dependencies: DependencyMap,
     #[serde(default)]
     pub overrides: DependencyMap,
     pub sources: Option<Vec<crate::selection::RawConditionalPath>>,

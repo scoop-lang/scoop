@@ -58,27 +58,14 @@ def collect_bin(root, repository, host):
         "Scoop", "See project license" if own else "Not yet selected by the maintainer", own
     )
     collector.add("scoop-platform-headers", "MIT OR Apache-2.0", license_files(BASE))
-    packages = {}
-    dependencies = {}
-    for workspace in (repository, repository / "tooling/scoop-bundle"):
-        metadata = json.loads(
-            subprocess.check_output(
-                [
-                    "cargo",
-                    "metadata",
-                    "--locked",
-                    "--format-version",
-                    "1",
-                    "--filter-platform",
-                    host,
-                ],
-                cwd=workspace,
-            )
+    metadata = json.loads(
+        subprocess.check_output(
+            ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", host],
+            cwd=repository,
         )
-        packages.update((package["id"], package) for package in metadata["packages"])
-        for node in metadata["resolve"]["nodes"]:
-            # Shared crates may enable different features in the Cargo projects.
-            dependencies.setdefault(node["id"], []).extend(node["deps"])
+    )
+    packages = {package["id"]: package for package in metadata["packages"]}
+    dependencies = {node["id"]: node["deps"] for node in metadata["resolve"]["nodes"]}
     queue = [
         package["id"]
         for package in packages.values()
@@ -91,7 +78,6 @@ def collect_bin(root, repository, host):
             "scoop-lsp",
             "scoop-pm",
             "scoop-pgo",
-            "scoop-bundle",
         }
     ]
     visited = set()

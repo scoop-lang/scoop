@@ -138,15 +138,30 @@ pub(super) fn execute(args: DepsArgs) -> PmResult<()> {
                 "{} [{} / {}]",
                 resolution.root_coordinate, resolution.purpose, resolution.target
             ))?;
-            for node in resolution.nodes {
-                print_line(format_args!("  {} ({})", node.coordinate, node.source))?;
-                for dependency in node.dependencies {
-                    print_line(format_args!("    -> {dependency}"))?;
-                }
-                for dependency in node.test_dependencies {
-                    print_line(format_args!("    -> {dependency} [test]"))?;
-                }
-            }
+            print_nodes(&resolution, "  ")?;
+        }
+    }
+    Ok(())
+}
+
+fn print_nodes(graph: &scoop_pm::lockfile::LockedResolution, indent: &str) -> PmResult<()> {
+    for node in &graph.nodes {
+        print_line(format_args!(
+            "{indent}{} ({})",
+            node.coordinate, node.source
+        ))?;
+        for dependency in &node.dependencies {
+            print_line(format_args!("{indent}  -> {dependency}"))?;
+        }
+        for dependency in &node.test_dependencies {
+            print_line(format_args!("{indent}  -> {dependency} [test]"))?;
+        }
+        for (name, tool) in &node.build_dependencies {
+            print_line(format_args!(
+                "{indent}  -> {} [build {name} / {}]",
+                tool.root_coordinate, tool.target
+            ))?;
+            print_nodes(tool, &format!("{indent}    "))?;
         }
     }
     Ok(())

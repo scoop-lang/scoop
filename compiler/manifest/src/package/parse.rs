@@ -44,6 +44,7 @@ pub fn parse_package_manifest(
     if raw.cone.is_none()
         && (!raw.dependencies.is_empty()
             || !raw.test_dependencies.is_empty()
+            || !raw.build_dependencies.is_empty()
             || raw.optimization.is_some()
             || raw.sources.is_some()
             || raw.test.sources.is_some()
@@ -117,6 +118,7 @@ pub fn parse_package_manifest(
             .transpose()?,
         dependencies,
         test_dependencies,
+        build_dependencies: dependency::declarations(raw.build_dependencies, catalog)?,
         overrides: dependency::requests(raw.overrides, true)?,
         sources: crate::selection::parse_sources(raw.sources, catalog)?,
         test_sources: crate::selection::parse_sources(raw.test.sources, catalog)?,

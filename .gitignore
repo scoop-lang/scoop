@@ -3,9 +3,6 @@
 /sysroot/include
 /sysroot/libraries/base/
 /sysroot/libraries/ui/
-/tooling/scoop-bundle/target
-/tooling/scoop-bundle/examples/*/target
-/tooling/scoop-bundle/examples/*/Cone.lock
 /tmp
 .env*
 /.venv

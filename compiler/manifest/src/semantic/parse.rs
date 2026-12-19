@@ -24,6 +24,9 @@ struct RawManifest {
     native: crate::native::RawNativeConfig,
     optimization: Option<Spanned<crate::receivers::RawOptimization>>,
     windows: Option<Spanned<crate::windows::RawWindowsConfig>>,
+    // Host tools are resolved by the package manager, outside the library graph.
+    #[serde(rename = "build-dependencies")]
+    _build_dependencies: Option<serde::de::IgnoredAny>,
     #[serde(rename = "tool")]
     _tool: Option<serde::de::IgnoredAny>,
 }

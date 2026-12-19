@@ -256,8 +256,7 @@ impl PreparedBuildGraph {
         .with_purpose(self.compilation_purpose(identity))
         .map_err(ChildRequestPlanError::Protocol)?
         .with_generators(
-            self.context
-                .generators
+            self.generators_for(identity)
                 .registrations()
                 .map_err(ChildRequestPlanError::Toolchain)?,
         )

@@ -2,7 +2,7 @@
 
 本协议规定编译器与外部代码生成器之间的请求、查询和响应。生成方法的语言规则与生成器在编译流水线中的位置分别见[语言规范](../specs/SCOOP-SPEC.md)和[编译器规范](../specs/SCOOP-IMPL-SPEC.md)。
 
-编译器按 `@GenerateWith` 的名字选择程序。显式 `--generator NAME=PATH` 优先，其次使用 `scoop install` 安装到 `$SCOOP_HOME/generators` 的同名程序（Windows 追加 `.exe`）。子进程继承调用环境。协议的 Scoop 客户端和 `scoop.codec`、`scoop.cli`、`scoop.db` 三个实现见 [scoop-generators](https://github.com/scoop-lang/scoop-generators)。
+编译器按 `@GenerateWith` 的名字选择程序。显式 `--generator NAME=PATH` 优先，其次使用当前 Cone 在 [`build-dependencies`](../specs/SCOOP-PACKAGE-SPEC.md#25-生成器构建依赖) 中声明的宿主程序，最后使用 `scoop install` 安装到 `$SCOOP_HOME/generators` 的同名程序（Windows 追加 `.exe`）。子进程继承调用环境。协议的 Scoop 客户端和 `scoop.codec`、`scoop.cli`、`scoop.db` 三个实现见 [scoop-generators](https://github.com/scoop-lang/scoop-generators)。
 
 ## 1. 一条线性会话
 

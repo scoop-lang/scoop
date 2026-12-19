@@ -258,7 +258,7 @@ python3 scripts/package_manifest.py "$@" --output DIST/manifest.toml DIST/manife
 
 本机只组装部分目标时使用 `--local` 代替整组 `--release-host`。合并局部清单会保留所有实际提供的 triple。从源码安装若继承其他作业的目标，提供包含全部选中资源的 `--prepared-sysroot`。可以使用配套目标的构建目录，也可把各目标归档解压到同一目录，保留库、SDK 及 `share/licenses/`。缺少该目录时在构建前列出无法本地生产的目标，原安装保持不变。组件字段见[发行索引](../docs/distribution/MANIFEST.md)。
 
-`release_smoke.py` 解包当前宿主和清单所列的目标，检查宿主元数据与离线 API。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。发布检查还会用解包后的驱动从 registry 安装 `scoop:scoop-db-generator`，再对 `sysroot/libraries/versions.toml` 指定的基础库源码离线运行行映射测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
+`release_smoke.py` 解包当前宿主和清单所列的目标，检查宿主元数据与离线 API。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。发布检查还会用解包后的驱动从 registry 安装 CLI 生成器和 `scoop-bundle` 0.1.0，运行 `bundle --help`，安装 `scoop:scoop-db-generator`，再对 `sysroot/libraries/versions.toml` 指定的基础库源码离线运行行映射测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
 
 ## 从源码更新本地工具链
 
@@ -279,7 +279,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [发布工作流](../.github/workflows/release.yml) 在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.1-rc.1` 生成预发布版，`v0.1.1` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
 
-如果打包环境缺少依赖且版本尚未发布，可以在 `main` 修复工作流后，用 `gh workflow run release.yml --ref main -f tag=v0.1.2` 重试相应标签。工作流仍从该标签读取源码和提交号，重新执行全部打包和烟测。已公开的发行版不可覆盖。
+如果打包环境缺少依赖且版本尚未发布，可以在 `main` 修复工作流后，用 `gh workflow run release.yml --ref main -f tag=v0.1.3` 重试相应标签。工作流仍从该标签读取源码和提交号，重新执行全部打包和烟测。已公开的发行版不可覆盖。
 
 在 Scoop 仓库的 **Settings → Secrets and variables → Actions** 配置以下 R2 设置，名称与安装器仓库一致：
 
@@ -304,7 +304,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 ## 应用打包外部命令
 
-`python3 scripts/build_external_command.py scoop-bundle` 独立构建 `tooling/scoop-bundle` 并安装到开发 sysroot 的 `libexec/scoop/commands/`，不构建 LLVM。`--sysroot` 与 `--target-dir` 分别选择安装位置和构建缓存。完整工具链打包自动包含该命令及其 Rust 依赖许可；应用本身的打包用 `scoop bundle`，配置与示例见 [工具说明](../tooling/scoop-bundle/README.md)。各格式的系统打包工具由维护环境显式准备。
+[scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 在独立仓库构建、测试和发布。用 `scoop install scoop:scoop-bundle` 安装到用户命令目录。0.1.0 需要先运行 `scoop install scoop:scoop-cli-generator`。调试相邻源码时可用 `scoop install --path ../scoop-bundle`。配置示例和各平台需要的打包工具见[工具说明](https://github.com/scoop-lang/scoop-bundle#打包项目)。
 
 ## 移动应用工程工具
 

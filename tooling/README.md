@@ -16,6 +16,10 @@ npx skills add scoop-lang/scoop-programming-skill
 
 编译器、内置库或配套工具变更后的同步步骤见[标准更新工作流](../docs/scoop-programming/UPDATE-WORKFLOW.md)；面向 AI 的设计指导、示例、API 查询、诊断及语言服务接入改进见[改进计划](../docs/scoop-programming/PLAN.md)。计划中的新增命令与主题在完成实现后才进入 skill 的正式用法。
 
+## 桌面应用打包
+
+[scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 提供 macOS、Linux 和 Windows 的应用打包命令。运行 `scoop install scoop:scoop-bundle` 后，在有 `[tool.bundle]` 配置的项目中执行 `scoop bundle .`。0.1.0 需要先安装 `scoop:scoop-cli-generator`。
+
 ## 移动应用
 
 工程工具由独立的 Scoop 仓库维护，模板随可执行文件交付。目标 SDK 和运行时仍由工具链管理。

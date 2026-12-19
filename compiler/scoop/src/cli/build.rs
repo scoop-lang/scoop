@@ -242,6 +242,7 @@ pub(super) fn plan(
             std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN)
         }),
         generators,
+        cone_generators: Default::default(),
         swift,
     };
     let install = inputs.take_install();

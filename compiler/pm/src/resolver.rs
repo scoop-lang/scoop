@@ -93,7 +93,7 @@ impl ResolvePolicy {
         })
     }
 
-    fn permitted(&self, candidate: &Candidate) -> bool {
+    pub(crate) fn permitted(&self, candidate: &Candidate) -> bool {
         let locked = self.is_locked(candidate);
         if candidate.target_mismatch.is_some() || (self.strict && !locked) {
             return false;
@@ -149,6 +149,7 @@ impl Solution {
                         source,
                         dependencies: edges(false),
                         test_dependencies: edges(true),
+                        build_dependencies: Default::default(),
                     },
                 )
             })

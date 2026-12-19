@@ -9,26 +9,25 @@ from pathlib import Path
 from build_support import ROOT
 from target_catalog import host_definition
 
+COMMANDS = ("scoop-api", "scoop-pgo")
 
-def build(name, target_dir, environment=None):
-    environment = os.environ.copy() if environment is None else environment
-    crate = ROOT / ("compiler/api" if name == "scoop-api" else f"tooling/{name}")
+
+def build(name, target_dir):
     subprocess.run(
         [
             "cargo",
             "build",
-            "--manifest-path",
-            str(crate / "Cargo.toml"),
+            "-p",
+            name,
             "--release",
             "--locked",
             "--target-dir",
             str(target_dir),
         ],
         cwd=ROOT,
-        env=environment,
         check=True,
     )
-    target = environment.get("CARGO_BUILD_TARGET")
+    target = os.environ.get("CARGO_BUILD_TARGET")
     output = target_dir / target if target else target_dir
     windows = host_definition(target)["system"] == "Windows" if target else os.name == "nt"
     return output / "release" / (f"{name}.exe" if windows else name)
@@ -42,17 +41,11 @@ def install(binary, sysroot):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", choices=["scoop-api", "scoop-bundle", "scoop-pgo"])
+    parser.add_argument("name", choices=COMMANDS)
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
-    parser.add_argument("--target-dir", type=Path)
+    parser.add_argument("--target-dir", type=Path, default=ROOT / "target")
     args = parser.parse_args()
-    default_target = (
-        ROOT / "target"
-        if args.name in ("scoop-api", "scoop-pgo")
-        else ROOT.parent / "scoop-work" / args.name / "cargo"
-    )
-    target_dir = args.target_dir or default_target
-    binary = build(args.name, target_dir.resolve())
+    binary = build(args.name, args.target_dir.resolve())
     print(f"Installed {install(binary, args.sysroot.resolve())}")
 
 

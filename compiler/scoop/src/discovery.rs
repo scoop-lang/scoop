@@ -53,7 +53,14 @@ pub struct BuildContext {
     pub purpose: scoop_protocol::CompilationPurpose,
     pub jobs: std::num::NonZeroUsize,
     pub generators: scoop_toolchain::GeneratorPrograms,
+    pub cone_generators: BTreeMap<ConeIdentity, scoop_toolchain::GeneratorPrograms>,
     pub swift: scoop_toolchain::swift::SwiftBuildOptions,
+}
+
+impl BuildContext {
+    pub(crate) fn generators_for(&self, cone: ConeIdentity) -> &scoop_toolchain::GeneratorPrograms {
+        self.cone_generators.get(&cone).unwrap_or(&self.generators)
+    }
 }
 
 #[derive(Debug)]

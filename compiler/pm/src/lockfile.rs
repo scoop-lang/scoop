@@ -78,6 +78,8 @@ pub struct LockedNode {
     pub dependencies: Vec<ConeCoordinate>,
     #[serde(with = "scoop_manifest::package::format::coordinates")]
     pub test_dependencies: Vec<ConeCoordinate>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub build_dependencies: std::collections::BTreeMap<String, LockedResolution>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

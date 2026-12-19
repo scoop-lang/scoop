@@ -109,6 +109,20 @@ impl PreparedResolutionV1 {
             if !is_test && !node.test_dependencies.is_empty() {
                 return Err(format!("unexpected test edges for {coordinate}"));
             }
+            for (name, tool) in &node.build_dependencies {
+                if !matches!(node.cone, PreparedConeV1::Source { .. })
+                    || tool.purpose != CompilationPurpose::Production
+                    || !tool.nodes.iter().any(|n| {
+                        n.cone.coordinate() == &tool.coordinate
+                            && n.cone.kind() == RequestedConeKind::Executable
+                    })
+                {
+                    return Err(format!(
+                        "invalid prepared generator {name} for {coordinate}"
+                    ));
+                }
+                tool.validate()?;
+            }
             let mut edges = BTreeSet::new();
             for edge in node.dependencies.iter().chain(&node.test_dependencies) {
                 let key = DependencyCoordinateKey::from_coordinate(edge);

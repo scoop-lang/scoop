@@ -1,3 +1,11 @@
+# Scoop 0.1.3
+
+使用生成器的 Cone 可在 `[build-dependencies]` 中声明工具。例如运行 `scoop pm add scoop:scoop-cli-generator --purpose build --version 0.1.0` 添加命令行生成器。PM 将工具与应用分别锁定，驱动自动为构建机编译和缓存工具。显式 `--generator` 优先于项目声明，未声明的名称仍可通过 `scoop install` 提供。
+
+宿主安装包不再附带桌面打包命令。运行 `scoop install scoop:scoop-bundle` 安装[独立工具](https://github.com/scoop-lang/scoop-bundle)，原有的 `scoop bundle` 命令和 `[tool.bundle]` 配置继续使用。安装 0.1.0 时需先运行 `scoop install scoop:scoop-cli-generator`。Windows 上将 `scoop` 换为 `sco`。
+
+浏览器主线程改为异步实例化 WebAssembly。Emscripten 可解析 SDK 库名和 WebGL 2 窗口选项。重载匹配失败时保留实参内部的诊断。
+
 # Scoop 0.1.2
 
 Linux x86_64 和 ARM64 的安装器、编译器、LLVM 和 LLDB 支持 Ubuntu 22.04（glibc 2.35）。在 22.04 上请使用 scoop-install 0.6.1 或更新版本。

@@ -83,10 +83,7 @@ impl Inputs {
         prepared
             .resolutions
             .into_iter()
-            .map(|resolution| {
-                let root = BuildRootInput::prepared(resolution).map_err(config)?;
-                ResolvedBuildGraph::load(root, context.clone())
-            })
+            .map(|resolution| super::generators::load(resolution, context.clone()))
             .collect()
     }
 }

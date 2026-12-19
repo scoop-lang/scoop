@@ -88,6 +88,14 @@ impl GeneratorPrograms {
             .collect()
     }
 
+    pub fn has_binding(&self, name: &str) -> bool {
+        self.explicit.contains_key(name)
+    }
+
+    pub fn bind_dependency(&mut self, name: String, program: PathBuf) {
+        self.explicit.entry(name).or_insert(program);
+    }
+
     /// Resolve only a generator selected by an actual compilation task.
     pub fn program(&self, name: &str) -> Result<Option<PathBuf>, ToolchainError> {
         if let Some(path) = self.explicit.get(name) {

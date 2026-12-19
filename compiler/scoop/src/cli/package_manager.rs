@@ -10,6 +10,7 @@ use scoop_process::CommandExt;
 
 use super::commands::config;
 
+mod generators;
 mod prepare;
 pub(super) use prepare::{PackageOptions, PrepareInput, prepare};
 mod members;

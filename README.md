@@ -67,7 +67,16 @@ scoop uninstall examples.hello:hello
 
 默认入口是 `~/.scoop/bin/hello`，请将该目录加入 `PATH`。本地发布只写入 `~/.scoop/registry`，同一版本只能发布一次。可以通过 `SCOOP_HOME` 更改这两个目录的共同根。安装 `scoop` 子命令或 generator 时，在项目中声明 [`[tool.install]` 入口](docs/specs/SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。
 
-使用 `@GenerateWith` 的项目需要在构建机上安装相应的[生成器](https://github.com/scoop-lang/scoop-generators)。按项目使用的名字选择安装命令。
+使用 `@GenerateWith` 的 Cone 可以在 `Cone.toml` 中声明[生成器构建依赖](docs/specs/SCOOP-PACKAGE-SPEC.md#25-生成器构建依赖)。例如，使用 `scoop.cli` 生成参数绑定的项目可以加入以下内容。
+
+```toml
+[build-dependencies]
+"scoop:scoop-cli-generator" = "0.1.0"
+```
+
+也可以运行 `scoop pm add scoop:scoop-cli-generator --version 0.1.0 --purpose build`。PM 在 `Cone.lock` 中单独锁定工具及其依赖。即使交叉编译，驱动也会为构建机编译并缓存工具。项目使用的库仍写在 `[dependencies]` 中。
+
+单文件和未声明构建依赖的项目可以按需安装[生成器](https://github.com/scoop-lang/scoop-generators)。
 
 | 生成器 | 用途 | 安装命令 |
 | --- | --- | --- |
@@ -91,6 +100,8 @@ Linux x86_64 和 ARM64 工具链支持 Ubuntu 22.04（glibc 2.35）。部署普�
 scoop example --list
 scoop example start/hello
 ```
+
+桌面应用由 [scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 打包。运行 `scoop install scoop:scoop-bundle` 安装，使用 `scoop bundle --help` 查看支持的格式。若安装的是 0.1.0，请先运行 `scoop install scoop:scoop-cli-generator`。
 
 移动应用工程工具也可从 Registry 单独安装。macOS 上用 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 生成 Xcode 工程，macOS、Linux x86-64 和 Windows 上用 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 生成 HarmonyOS 工程。
 

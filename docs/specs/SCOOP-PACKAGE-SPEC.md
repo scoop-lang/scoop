@@ -37,7 +37,7 @@ Swift 生产声明、两套锁文件的职责、driver 交接与失效规则分�
 
 ### 2.1 Cone 声明
 
-`schema = 1` 必需。包含 `[cone]` 的清单定义一个 Cone，`group`、`name`、`version`、`kind` 必需，kind 为 `library`、`executable` 或 `native-app`。后两者只作最终产品根，不能成为依赖；native-app 入口与共享库合同见语言规范 12.4 和编译器规范 2.8。坐标语法和完整 `ConeIdentity` 仍由[语言规范 12.2](SCOOP-SPEC.md#122-cone-identity与conetoml)定义；Cone 自己的 version 必须是精确 SemVer。
+`schema = 1` 必需。包含 `[cone]` 的清单定义一个 Cone，`group`、`name`、`version`、`kind` 必需，kind 为 `library`、`executable` 或 `native-app`。生产和测试依赖只接受 library。executable 也可作为 §2.5 的宿主构建根；native-app 入口与共享库合同见语言规范 12.4 和编译器规范 2.8。坐标语法和完整 `ConeIdentity` 仍由[语言规范 12.2](SCOOP-SPEC.md#122-cone-identity与conetoml)定义；Cone 自己的 version 必须是精确 SemVer。
 
 ```toml
 schema = 1
@@ -95,7 +95,7 @@ categories 和 keywords 分别为分类、关键词字符串数组，支持 Unic
 
 `[test]` 可设置布尔值 `isolate = true`，让每个选中的测试用例在新进程运行，适用于进程独占的原生窗口或其他进程级状态。省略时为 false。该字段属于测试根的运行配置，详见[实现规范 2.7](SCOOP-IMPL-SPEC.md)。
 
-`[dependencies]` 是生产依赖。`[test-dependencies]` 仅加入所选测试根，依赖本身仍以 Production 构建。同一 manifest 两张表不得重复声明同一 key。普通 build/run/check/doc 不解析或获取测试依赖，不因只改变测试配置而更新生产解析或构建结果。首版不提供 optional/build dependency、feature 或安装脚本。
+`[dependencies]` 是生产依赖。`[test-dependencies]` 仅加入所选测试根，依赖本身仍以 Production 构建。同一 manifest 两张表不得重复声明同一 key。普通 build/run/check/doc 不解析或获取测试依赖，不因只改变测试配置而更新生产解析或构建结果。构建依赖见 §2.5。不提供 optional dependency、feature 或安装脚本。
 
 这两张表中的依赖声明支持可选 `when`，例如 `{ version = "=1.2.0", when = { os = "linux", env = "gnu" } }`。各项声明先检查格式并展开 workspace 继承，再按请求的用途和 canonical target 选择边。只有选中的边参与来源覆盖、定位、获取和求解。谓词使用语言规范 12.2.2 的 `arch`、`os`、`env`，字符串简写仍表示无条件版本要求。依赖 key 的唯一性按声明检查。筛选后按原规则补齐生产依赖 core。完整示例、缓存与诊断见[条件依赖设计](../conditional-dependencies-and-test-processes/DESIGN.md#条件依赖)。
 
@@ -105,13 +105,28 @@ categories 和 keywords 分别为分类、关键词字符串数组，支持 Unic
 
 `scoop pm members --json` 的每个成员都有 `tool` 对象，以工具名为键，缺省为空对象。每项的 `toml` 字符串是该子表内容的独立 TOML 文档，根直接包含工具字段，保留日期、浮点数等 TOML 类型。`span` 标出工具名称在成员 `manifest` 中的字节范围，供工具定位诊断。普通编译和依赖求解忽略工具字段。工具配置本身不进入 ConeIdentity、编译配置或 `.slib`，只改工具配置时普通编译复用原结果。
 
-例如 `[tool.bundle]` 可以内嵌打包配置，也可以用 `config = "packaging/Bundle.toml"` 引用外部文件。只有运行 `scoop bundle` 时才会解释这些字段或读取外部文件。[打包配置](../scoop-bundle/DESIGN.md#41-两种承载方式)
+例如 `[tool.bundle]` 可以内嵌打包配置，也可以用 `config = "packaging/Bundle.toml"` 引用外部文件。只有运行 `scoop bundle` 时才会解释这些字段或读取外部文件。[打包配置](https://github.com/scoop-lang/scoop-bundle#打包项目)
 
 ### 2.4 Swift 生产声明
 
 普通 Cone 可使用语言规范 12.2.5 的 `[[native.swift]]` 声明本地 Swift package 的一个显式 static/dynamic library product，选择普通库或 framework 交付，并提供附加 `inputs`／`env`。PM 解析字段、目标条件与诊断位置，按 Cone 根展开普通 native 路径，保留生产配置；不执行 Package.swift、不读取 Swift 源码、不查找 Swift 工具或解析其依赖。未匹配目标条件的条目不访问包目录。
 
 Swift package 不是 Cone dependency，不取得 ConeIdentity；其版本要求由 Package.swift 表达，不加入 Scoop `[dependencies]` 或 registry 索引。virtual workspace、workspace 字段继承与单文件模式不增加 Swift 生产入口。只有选中 product 投影的逻辑 native library requirement 交给 Scoop 语言编译，完整配方留在 driver。
+
+### 2.5 生成器构建依赖
+
+使用 `@GenerateWith` 的 Cone 可以直接声明需要的生成器。下例在构建时提供 `scoop.cli`。
+
+```toml
+[build-dependencies]
+"scoop:scoop-cli-generator" = "0.1.0"
+```
+
+键、版本要求、workspace 继承、path、Git、registry 和根覆盖沿用普通依赖规则。`when` 按声明方本次编译目标求值。生效的条目必须指向带有合法 `[tool.install].generator` 名称的可执行源码 Cone。预编译库不能提供生成器。同一 Cone 的两个生效条目提供同名生成器、构建依赖形成循环时，解析失败并指出声明位置。
+
+PM 将每个工具作为独立的宿主 production 根，按宿主默认 triple 选择其支持平台、库、条件依赖和原生归档。工具可以有自己的构建依赖。每个闭包独立求解，工具的依赖不参与应用的版本选择、import 或链接。每个源码 Cone 仅使用自己声明的生成器，包含作为依赖使用的库。发布时展开这些声明并保留在包内 `Cone.toml`，registry 的普通依赖列表仍只含生产库。
+
+格式 2 的 `Cone.lock` 在声明方节点的 `build-dependencies` 表中按生成器名记录宿主 triple、精确工具根及其独立解析图。锁定、离线、获取、更新和失败不发布的规则同普通依赖。无此类边时省略该表。PM 解析与获取不执行工具。驱动构建时使用宿主 release 缓存，无需全局安装。选择顺序见[实现规范 §2.7](SCOOP-IMPL-SPEC.md)。
 
 ## 3. Workspace
 
@@ -161,7 +176,7 @@ default-members 必须是成员子集；省略时，有根 Cone 则选根 Cone�
 
 ### 3.2 显式继承
 
-可继承的 Cone 字段仅为 group、version、license、repository、homepage、documentation、authors，成员用 `{ workspace = true }` 引用整个值。name、kind、源码/native 清单不继承。依赖的 `{ workspace = true }` 引用 `[workspace.dependencies]` 同 key 的完整版本与来源声明。成员可按 2.2 附加 `when`，版本与来源仍由共享声明完整给出。`when` 属于实际依赖边，只能写在 Cone 自己的生产或测试依赖上。`[workspace.dependencies]` 不自动添加依赖，也不覆盖传递依赖。成员间依赖仍须显式选择 path（可经共享依赖声明），同名 registry 依赖不自动变成本地成员。
+可继承的 Cone 字段仅为 group、version、license、repository、homepage、documentation、authors，成员用 `{ workspace = true }` 引用整个值。name、kind、源码/native 清单不继承。依赖的 `{ workspace = true }` 引用 `[workspace.dependencies]` 同 key 的完整版本与来源声明。成员可按 2.2 附加 `when`，版本与来源仍由共享声明完整给出。`when` 属于实际依赖边，只能写在 Cone 自己的生产、测试或构建依赖上。`[workspace.dependencies]` 不自动添加依赖，也不覆盖传递依赖。成员间依赖仍须显式选择 path（可经共享依赖声明），同名 registry 依赖不自动变成本地成员。
 
 继承值中的相对路径以定义该值的清单为基准；成员自己的相对路径以成员为基准。PM 展开配置时保留定义和引用位置，用于诊断。成员要求继承但未找到所属 workspace 或对应键时直接报错。Git 仓库内的成员使用其所属远端 workspace 展开，不采用消费者的 workspace 字段。
 
@@ -361,7 +376,7 @@ driver 消费的是 lock 的精确图和本次已准备好的本地输入。port
 - SourceCone：完整 coordinate、kind、本地 Cone 根、已展开的 manifest 生产配置、所选根需要的测试配置、manifest 诊断来源，以及已绑定的精确 direct 边和测试边。配置含现有源码选择、native 声明、Windows executable 的 subsystem／RC 设置和文档元数据，不含源码正文或完整输入镜像。Windows 设置按语言规范 12.2 解析，保留到单 Cone 编译配置；PM 不读取 RC 内容或发现资源工具。
 - PrebuiltCone：完整 coordinate、本地 `.slib` 位置和精确依赖记录；sysroot 和 artifact 来源均落实为该形式。PM 提取过的必要摘要可随结果交付，但不能作为跳过实际 reader 所需格式/ABI 检查的授权凭据。
 
-版本 19 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/require_native/target/sysroot/rebuild_cones/system_library_root/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all`、`packages`、`single_file`、`install_path` 和 `install`。安装请求按 §10.1 选择唯一本机 production 根，前者携带路径和可选成员，后者携带包名、可选精确版本与来源。安装响应另含该根的 `install` 入口声明，不把安装配置传入编译器。单文件请求携带已解析的依赖及原始 span，目标为 production，不选择子项目。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。`require_native` 区分需要原生交付的 build/run/test 与仅需前端输入的 check/doc/metadata。缓存分别保存两种 prepare 结果。响应使用 `version/workspace/lockfile/resolutions` 和安装专用的可选 `install` 字段，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `single_file/source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的配置以 `static_libraries` 提供所选目标的逻辑库名到本地文件路径的绑定，driver 在单 Cone 编译前投影掉文件信息。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
+版本 19 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/require_native/target/sysroot/rebuild_cones/system_library_root/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all`、`packages`、`single_file`、`install_path` 和 `install`。安装请求按 §10.1 选择唯一本机 production 根，前者携带路径和可选成员，后者携带包名、可选精确版本与来源。安装响应另含该根的 `install` 入口声明，不把安装配置传入编译器。单文件请求携带已解析的依赖及原始 span，目标为 production，不选择子项目。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。`require_native` 区分需要原生交付的 build/run/test 与仅需前端输入的 check/doc/metadata。check/doc 仍需构建宿主生成器并获取它的原生交付。离线 metadata 只读取已有源码。缓存键区分宿主、是否需要目标原生交付以及仅使用本地源码的 metadata，避免后者被复用为可构建的宿主工具。响应使用 `version/workspace/lockfile/resolutions` 和安装专用的可选 `install` 字段，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies`、`test_dependencies` 和可选的 `build_dependencies`（生成器名到宿主 production resolution 的映射）；`cone.input` 区分 `single_file/source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的配置以 `static_libraries` 提供所选目标的逻辑库名到本地文件路径的绑定，driver 在单 Cone 编译前投影掉文件信息。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
 
 生产配置只包含生产依赖；仅所选测试根绑定测试配置，传递依赖不携带可激活的测试边。源码配置中的原始 locator 不再参与 driver 发现：所有声明都已绑定到该解析单位内的精确 coordinate。隐式 core 保留在图的精确边中，不伪造原清单中的声明位置。协议边界检查版本、host path、节点/边对应关系及完整引用；不重做版本要求、workspace 继承和来源选择。
 
@@ -520,9 +535,9 @@ from 是相对当前 Cone 的普通文件/目录路径，to 是归档内相对�
 
 Swift 原生库第一阶段实现后，源码包同样包含 `native.swift.package` 所需清单、源码、资源及附加 inputs，覆盖已声明平台分支；排除 Swift scratch、`.build` 和生产输出。可按上述映射改写 Cone.toml 中的 package／inputs 路径，但不解析改写可执行的 Package.swift。Swift 本地 path 依赖须以包内可用的相对布局交付，作者负责使清单中的路径在发布后仍成立；远端依赖由 SwiftPM 按随包有效 Package.resolved 选择。不隐式 vendor 整个 Swift 远端依赖图，也不把 Swift lock 当作应排除的 Cone.lock。默认打包不启动 Swift 检查清单，实际独立构建由显式 package --check 验证。
 
-打包后的清单展开 workspace 继承，移除 workspace、overrides、publish 配置和本机 locator。生产与测试两张依赖表都必须能独立消费。path 依赖必须声明发布用的 version 要求。普通打包将它转换为显式的默认 registry 依赖，§9.2 的本地发布则将它转换为 local 依赖。Git依赖按原声明来源解析为完整commit，浮动tag/branch不能原样发布；未写version时补入该commit清单的精确版本要求。可复用来源匹配的lock选择，不能将根override的替换源写成原Git来源的发布结果。artifact依赖没有可移植源码替代，源码package拒绝它，作者需改成明确的源码依赖。消费者不继承发布者的Cone.lock或本地覆盖。
+打包后的清单展开 workspace 继承，移除 workspace、overrides、publish 配置和本机 locator。生产、测试与构建依赖表都必须能独立消费。path 依赖必须声明发布用的 version 要求。普通打包将它转换为显式的默认 registry 依赖，§9.2 的本地发布则将它转换为 local 依赖。Git依赖按原声明来源解析为完整commit，浮动tag/branch不能原样发布；未写version时补入该commit清单的精确版本要求。可复用来源匹配的lock选择，不能将根override的替换源写成原Git来源的发布结果。artifact依赖没有可移植源码替代，源码package拒绝它，作者需改成明确的源码依赖。消费者不继承发布者的Cone.lock或本地覆盖。
 
-生成独立清单时，2.2 的 `when` 随所属生产或测试依赖一起保留。发布来源的转换覆盖所有声明分支，实际消费和显式 `package --check` 使用各自请求的 target。
+生成独立清单时，2.2 的 `when` 随所属生产、测试或构建依赖一起保留。发布来源的转换覆盖所有声明分支，实际消费和显式 `package --check` 使用各自请求的 target。
 
 `package --list` 输出最终文件清单和改写后的 manifest；默认 package 进行清单、依赖可发布性和归档检查，不隐式运行编译。`package --check` 先为已生成归档解包后的独立Cone解析消费者可用的来源，生成本次检查用的临时lock，再显式调用普通driver做一次`--locked`构建；不把发布者的path/override带入该检查。生产源码及工具保持原位，不通过隐藏原输入制造验收。该构建不会证明所有其他 target 都已验证，结果须标明实际 target。
 
@@ -578,11 +593,11 @@ scoop pm add dev.tools:utils --version 0.1.0 --registry local
 
 `scoop clean`在manifest/workspace模式只通过本地成员发现定位workspace的target目录，不求解、不获取依赖、不删除Cone.lock或全局PM缓存；单文件仍使用其既有target根。若用户显式`--target-dir`，按该路径清理原有输出范围。
 
-`deps --why <group:name>` 对包含该包的每个选中解析单位输出锁定版本/来源、所有直接约束边、声明位置，以及从根到各约束边的一条确定路径；测试边明确标记。根自身说明为选中的 root。解释的是当前 lock 和有效声明，不保存历史求解轨迹，也不声称保留的版本一定是远端最新版本。该命令始终只读本地来源，不下载、不展开缺少的远端源码、不更新 lock；缺少源码/索引提示 fetch，声明已不满足 lock 则要求 resolve。`--json` 输出 `format/resolutions`，每个 resolution 包含 `root/purpose/target/selected/source/requirements`（root/selected 为精确坐标），要求记录包含 `from/path/versions/source/test/origins`；origin 使用无损 host path 与声明 span。普通不带 why 的 deps 仍只需读取锁定图。
+`deps --why <group:name>` 对包含该包的每个选中解析单位输出锁定版本/来源、所有直接约束边、声明位置，以及从根到各约束边的一条确定路径。测试边和宿主构建边明确标记。根自身说明为选中的 root。解释的是当前 lock 和有效声明，不保存历史求解轨迹，也不声称保留的版本一定是远端最新版本。该命令始终只读本地来源，不下载、不展开缺少的远端源码、不更新 lock；缺少源码/索引提示 fetch，声明已不满足 lock 则要求 resolve。`--json` 输出 `format/resolutions`，每个 resolution 包含 `root/purpose/target/selected/source/requirements`（root/selected 为精确坐标），要求记录包含 `from/path/versions/source/test/origins`；origin 使用无损 host path 与声明 span。普通不带 why 的 deps 仍只需读取锁定图。
 
 `metadata` 返回与 prepare 相同的版本 1 `PreparedWorkspace` JSON，接受本地根/成员、用途、target、sysroot、artifact search roots、lockfile 和 PM cache 选择；始终要求已有且满足声明的锁定记录，不写 lock。`--json` 同时选择结构化错误，供 LSP 消费。在线时可获取已锁定但本机缺少的来源；`--offline` 只使用已展开的 Git checkout 与 registry 源码目录，不能从已有 Git objects 或源码归档隐式展开缺少的来源，缺少时明确提示 `scoop pm fetch`。有效的本地准备记录沿既有更新规则直接复用；普通 metadata 缓存写入不修改项目声明或依赖选择。
 
-清单编辑使用 `scoop pm add <group:name> [input]` / `remove <group:name> [input]`，可用 `-p group:name` 选目标成员；默认发现与成员选择沿用 workspace 规则，必须唯一选中一个 Cone，多成员默认选择要求显式 `-p`。`--purpose production|test` 选择依赖表。add 的 `--version` 是完整版本要求；`--path`、`--git`、`--github`、`--registry`、`--artifact` 选择来源，Git 另接受 branch/tag/rev/subdir。无来源时按普通声明默认来源处理，必须给 version；不联网推测版本。`--inherit` 写入完整的 `{ workspace = true }`，不能与 version/source 混用，必须能从所属 workspace 继承该 key。path/artifact 及本地 Git 路径以调用 cwd 为基准，写成相对目标成员的路径。
+清单编辑使用 `scoop pm add <group:name> [input]` / `remove <group:name> [input]`，可用 `-p group:name` 选目标成员；默认发现与成员选择沿用 workspace 规则，必须唯一选中一个 Cone，多成员默认选择要求显式 `-p`。`--purpose production|test|build` 选择依赖表。add 的 `--version` 是完整版本要求；`--path`、`--git`、`--github`、`--registry`、`--artifact` 选择来源，Git 另接受 branch/tag/rev/subdir。无来源时按普通声明默认来源处理，必须给 version；不联网推测版本。`--inherit` 写入完整的 `{ workspace = true }`，不能与 version/source 混用，必须能从所属 workspace 继承该 key。path/artifact 及本地 Git 路径以调用 cwd 为基准，写成相对目标成员的路径。
 
 add 新建或整体替换所选表中的该条声明，不隐式合并旧来源字段；保留该条的行注释及无关 TOML 内容、顺序和注释。remove 删除所选表中的该条，不修改另一用途或 workspace.dependencies；缺少该条时报错。编辑仅验证新清单及 workspace 继承的合法性，不要求声明的包/路径当前可获取，不编译、不读写 lock。
 

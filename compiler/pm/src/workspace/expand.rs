@@ -82,6 +82,7 @@ pub(super) fn expand(
         metadata,
         dependencies: dependencies(&loaded.document.dependencies, loaded, workspace)?,
         test_dependencies: dependencies(&loaded.document.test_dependencies, loaded, workspace)?,
+        build_dependencies: dependencies(&loaded.document.build_dependencies, loaded, workspace)?,
         sources: loaded.document.sources.clone(),
         test_sources: loaded.document.test_sources.clone(),
         native: loaded.document.native.clone(),
