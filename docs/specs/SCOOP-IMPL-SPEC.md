@@ -1169,7 +1169,7 @@ MIR `identity-foundation/6` 与 LIR foundation 保存实际实现的实体目录
 
 ### 2.7 `scoop` 与 single-Cone `scoopc`
 
-Wasm 按目标 ID 选择 C/C++ 源、include、flags 与库，复用对象工作单元、依赖文件及更新记录。将显式工具选择和构建路径传给产物生产者。通过普通静态库需求与文件绑定消费目标归档，沿用目标资源、伴随目录、库名冲突及输入更新规则。默认用 emcc 编译 C，用 em++ 编译 C++。闭包中有 C++ 需求时采用 em++ 完成混合链接。按同一 SDK 配置使用标准 Wasm 异常与 Wasm longjmp，不把 Scoop triple 传给 Clang。根检查只做前端检查，缺失或过期的源码依赖仍生产完整产物。
+Wasm 按目标 ID 选择 C/C++ 源、include、flags 与库，复用对象工作单元、依赖文件及更新记录。将显式工具选择和构建路径传给产物生产者。通过普通静态库需求与文件绑定消费目标归档，沿用目标资源、伴随目录、库名冲突及输入更新规则。默认用 emcc 编译 C，用 em++ 编译 C++。闭包中有 C++ 需求时采用 em++ 完成混合链接。所选目标默认库按库键合并后以单个参数 `-l<name>` 交给 Emscripten。由 SDK 报告缺失的库，静态归档仍按原有文件绑定解析。混合链接设置 `-sMAX_WEBGL_VERSION=2`，与库名无关，仅在程序调用图形接口时按需使用。纯程序不触发 SDK 链接。按同一 SDK 配置使用标准 Wasm 异常与 Wasm longjmp，不把 Scoop triple 传给 Clang。根检查只做前端检查，缺失或过期的源码依赖仍生产完整产物。
 
 **IR template 导出。** 源码构建接受 `--export-ir off|default|full`，默认 `default`，同一构建图中实际生产的源码 Cone 使用选定模式；预编译依赖保持其已有正文。该配置与 build profile、优化模式和 debug info 独立，进入编译请求、正常构建更新输入和产物生产配置，不改变 Cone/实体身份、源码可见性或目标 ABI。`off` 不额外导出普通优化正文，但保留泛型单态化、默认实参及其所需局部 callable/初始化模板；因此不承诺禁止所有跨 Cone 展开。`default` 沿用当前完整可移植普通正文及 helper 依赖闭包，不按尺寸预先裁剪。`full` 导出本 Cone 所有具有 Scoop 正文的函数、方法、构造器和访问器，以及其所需 private/internal 支持声明、局部函数、闭包、Context、协程和异常结构；无正文的 extern/抽象声明不制造模板。导出及完整导入不以当前内联器的处理能力筛掉 full 正文，实际使用处仍由 MIR 的合法性、递归及 cost 规则决定是否展开。未使用模板不强制具体化，不复制 provider 的普通 Strong 定义，也不增加运行时 roots 或使未使用机器成员保活。cross-cone-interface/97 的 field 15 保存实际 IrTemplateExport（off=1、default=2、full=3）。初始化模板的 owner 使用 SourceNominalId 区分 Concrete 与 GenericTemplate；full 的非泛型构造器与泛型构造器共用完整初始化结构，普通 Strong 仍归 provider。compiler protocol 38 的 build request field 14 传递相同导出模式。完整设计与实施状态见 [Profiling / PGO 设计](../profiling/DESIGN.md)及[实施记录](../profiling/PROGRESS.md)。
 

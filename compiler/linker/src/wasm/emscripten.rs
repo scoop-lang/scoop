@@ -33,6 +33,7 @@ impl Link<'_> {
             "-sMODULARIZE=1",
             "-sEXPORT_ES6=1",
             "-sALLOW_MEMORY_GROWTH=1",
+            "-sMAX_WEBGL_VERSION=2",
             "-sABORTING_MALLOC=0",
             "-sEXPORTED_FUNCTIONS=@exports.json",
         ]);
@@ -79,10 +80,10 @@ impl Link<'_> {
             let name = library.library().as_str();
             let origins = origins.join(", ");
             match library.kind() {
-                scoop_identity::NativeLibraryKind::TargetDefault if name == "m" => {
-                    command.arg("-lm");
+                scoop_identity::NativeLibraryKind::TargetDefault => {
+                    command.arg(format!("-l{name}"));
                     self.plan
-                        .push_str(&format!("SDK library m from {origins}\n"));
+                        .push_str(&format!("SDK library {name} from {origins}\n"));
                 }
                 scoop_identity::NativeLibraryKind::StaticArchive => {
                     let path = if let Some((path, _)) = self.bindings.for_key(library)? {
