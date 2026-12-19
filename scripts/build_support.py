@@ -18,6 +18,8 @@ with RELEASE_CONFIG.open("rb") as source:
     _release = tomllib.load(source)
 LLVM_VERSION = _release["llvm"]
 SUPPORT_TAG = _release["support_tag"]
+SYSTEM_CONES = _release["system_cones"]
+GUI_ROOT_CONES = _release["gui_root_cones"]
 
 
 def cpu_flag(architecture, cpu):

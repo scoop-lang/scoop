@@ -46,13 +46,6 @@ def cone_directories(sysroot=SYSROOT):
     return cones
 
 
-def vendor_directory(sysroot, name):
-    if sysroot.resolve() != SYSROOT or name in ("libbacktrace", "ryu"):
-        return sysroot / "vendor" / name
-    root = UI if name == "skia" else BASE
-    return root / "vendor" / name
-
-
 def public_headers(runtime_root, source_sysroot):
     """Yield each SDK header's source and its installed path below include/."""
     for name in ("scoop_rt.h", "scoop_runtime_metadata_v1.h", "scoop_app.h"):
