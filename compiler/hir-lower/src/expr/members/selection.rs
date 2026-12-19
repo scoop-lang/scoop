@@ -8,6 +8,42 @@ mod inner;
 mod views;
 
 impl Lowerer {
+    /// Prefer an error in an actual argument over another overload's
+    /// rejection of the entire call. This only selects diagnostics, never a
+    /// winner or any speculative lowering state.
+    fn retain_member_failure(
+        &self,
+        selected: &mut Option<Box<Lowerer>>,
+        failure: Box<Lowerer>,
+        call: CallSite<'_>,
+    ) {
+        let Some(previous) = selected else {
+            *selected = Some(failure);
+            return;
+        };
+        if previous.has_internal_diagnostics() {
+            return;
+        }
+        let primary = |state: &Lowerer| {
+            state
+                .diagnostics
+                .get(self.diagnostics.len())
+                .filter(|diagnostic| diagnostic.local_file() == Some(self.current_text_file()))
+                .and_then(|diagnostic| diagnostic.span())
+        };
+        let within_argument = |span: Span| {
+            call.args
+                .iter()
+                .any(|argument| argument.span.start <= span.start && span.end <= argument.span.end)
+        };
+        if failure.has_internal_diagnostics()
+            || primary(previous) == Some(call.span)
+                && primary(&failure).is_some_and(within_argument)
+        {
+            *selected = Some(failure);
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(in crate::expr) fn probe_member_call_partition(
         &self,
@@ -182,7 +218,7 @@ impl Lowerer {
             ) {
                 Ok(probe) => probes.push(NamedFunctionLikeProbe::Callable(Box::new(probe))),
                 Err(failure) => {
-                    first_failure.get_or_insert(failure);
+                    context.retain_member_failure(&mut first_failure, failure, call);
                 }
             }
         }
@@ -199,7 +235,7 @@ impl Lowerer {
                     probes.push(NamedFunctionLikeProbe::ImportedDependency(Box::new(probe)))
                 }
                 Err(failure) => {
-                    first_failure.get_or_insert(failure);
+                    context.retain_member_failure(&mut first_failure, failure, call);
                 }
             }
         }
