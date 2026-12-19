@@ -12,14 +12,9 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from build_support import build_lock
+from build_support import GUI_ROOT_CONES, ROOT, SYSTEM_CONES, build_lock
 from library_sources import BUNDLED_CONES, cone_directories, public_headers
 from target_catalog import COMPILATION_TARGETS, TARGET_FACTS, TARGETS, WASM_GC
-
-ROOT = Path(__file__).resolve().parent.parent
-SYSTEM_CONES = tomllib.loads((ROOT / "scripts/release.toml").read_text(encoding="utf-8"))[
-    "system_cones"
-]
 
 
 def host_path(carrier):
@@ -75,9 +70,6 @@ def target_dependencies(manifest, target):
     ]
 
 
-GUI_ROOT_CONES = ("scoop.window", "scoop.graphics")
-
-
 def cone_plan(sysroot, work, target):
     directories = cone_directories(sysroot)
     configured = SYSTEM_CONES.get(COMPILATION_TARGETS[target]["os"])
@@ -88,7 +80,7 @@ def cone_plan(sysroot, work, target):
     manifests = [directories[name] / "Cone.toml" for name in sorted(names)]
     inputs = [metadata(path) for path in manifests]
     inputs.append(metadata(Path(__file__).resolve()))
-    inputs.append({"target_facts": TARGET_FACTS})
+    inputs.append({"target_facts": TARGET_FACTS, "gui_root_cones": GUI_ROOT_CONES})
     record = work / "cones.json"
     if record.exists():
         saved = json.loads(record.read_text())
@@ -118,9 +110,7 @@ def cone_plan(sysroot, work, target):
         if name not in cones:
             raise ValueError(f"sysroot dependency {name} has no source Cone")
         directory = cones[name]
-        if directory in GUI_ROOT_CONES or any(
-            dependency in gui for dependency in dependencies[name]
-        ):
+        if name in GUI_ROOT_CONES or any(dependency in gui for dependency in dependencies[name]):
             gui.add(name)
         plan["order"].append(directory)
         plan["gui" if name in gui else "base"].append(directory)

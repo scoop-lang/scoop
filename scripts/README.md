@@ -169,7 +169,7 @@ rustup target add aarch64-apple-ios-sim
 python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios-skia-sim --gn /path/to/gn
 ```
 
-准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按发行组件的构建顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `base` 和 `gui` 会编译 `release.toml` 中对应的系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
+准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按发行组件的构建顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `gui` 编译 `release.toml` 中 `gui_root_cones` 列出的根库以及按目标选入的所有依赖它们的库，`base` 编译其余库。根库用清单坐标 `group:name` 指定。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
 

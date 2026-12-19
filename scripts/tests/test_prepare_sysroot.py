@@ -183,6 +183,20 @@ class SysrootSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown target predicate"):
             has_target_sources({"sources": [{"path": "src", "when": {"os": "dawr in"}}]}, DARWIN)
 
+    def test_gui_groups_follow_configured_coordinates_and_refresh_the_plan(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_cone(root, "scoop.core")
+            self.write_cone(root, "render")
+            (root / "src/render").rename(root / "src/backend")
+            self.write_cone(root, "app", '[dependencies]\n"scoop:render" = "0.1.0"\n')
+            with patch("prepare_sysroot.GUI_ROOT_CONES", ["other:render"]):
+                self.assertEqual(cone_plan(root, root, DARWIN)["gui"], [])
+            with patch("prepare_sysroot.GUI_ROOT_CONES", ["scoop:render"]):
+                plan = cone_plan(root, root, DARWIN)
+                self.assertEqual(plan["base"], ["scoop.core"])
+                self.assertEqual(plan["gui"], ["backend", "app"])
+
     def test_catalog_update_recomputes_selected_cones(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
