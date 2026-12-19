@@ -7,9 +7,11 @@ import scoop.window.*
 
 private class Scene(private val mode: String) : ApplicationHandler {
     private var count = 0
+    private var scene: Window? = None
     private val surfaces = SurfaceHost { host, active, event ->
         when (event) {
             case SceneConnected(val window) -> {
+                scene = Some(window)
                 println("connected")
                 active.proxy().post { _ -> println("posted") }
                 window.createDeadline { println("timer") }.schedule(MonotonicTimeSource.now())
@@ -28,6 +30,7 @@ private class Scene(private val mode: String) : ApplicationHandler {
             }
 
             case Window(_, WindowEvent.Keyboard(_)) -> {
+                if (mode == "redraw") scene?.requestRedraw()
                 if (mode == "key") throw IllegalStateException(Some("keyboard failed"))
             }
 
@@ -47,5 +50,8 @@ private class Scene(private val mode: String) : ApplicationHandler {
 
 fun main(args: Array<String>) {
     println("main")
-    mountWindow("Lifecycle", Scene(args[0L]))
+    if (args[0L] == "input")
+        mountWindow("Input", InputScene())
+    else
+        mountWindow("Lifecycle", Scene(args[0L]))
 }

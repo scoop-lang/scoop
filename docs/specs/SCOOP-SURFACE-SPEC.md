@@ -4,7 +4,13 @@
 
 状态：第一期共享基础层及 macOS 后端已实现。更新：2026-11-03。本文件规定 window 输入前置、graphics 绘图／文本、Surface 宿主、动画和区域输入的当前合同；各项验证、执行环境和未测边界见 [实施记录](../surface/PROGRESS.md)。架构、平台接入和实施顺序见 [Surface 设计](../surface/DESIGN.md)。
 
-## Web Raster 呈现
+## Web 呈现
+
+混合应用由当前实例的 renderer 选择后端。默认 raster 严格使用 Canvas 2D，webgl2 严格使用 WebGL 2，auto 先请求 WebGL 2，只在尚未取得该类型上下文时尝试 Canvas 2D。绑定后发生失败不得在同一画布切换类型或重跑 main。装载句柄的 renderer 返回已选择的后端。两种实现都复用按需帧和已接受的命中几何。
+
+WebGL 目标使用同一 Ganesh 设备上的 RGBA8 预乘离屏面和默认帧缓冲。每帧清理离屏面，按 DPR 绘制一次。仅在提交前检查仍有效时，按物理像素 1∶1 覆盖默认目标，异步提交，不做 CPU 整帧回读。临时无法绘制时推迟获取，提交前已失效则丢弃。丢失期间停止请求 RAF，在恢复时重建设备、目标和不兼容缓存，重新绘制而保留应用与控件状态。
+
+### Raster 帧
 
 通过[窗口规范](SCOOP-WINDOW-SPEC.md)的画布后端复用 SurfaceHost、SurfaceWindow、帧调度器、动画时钟、输入路由和场景完成回调。窗口在物理尺寸或 DPR 变化时替换 Skia RasterSurface。`RasterSurface(width, height, scale = 1.0)` 的尺寸和回读按物理像素，正且有限的 scale 指定每个逻辑单位的像素数。将 DPR 作为目标比例交给 RenderTarget，借出画布时只应用一次，捕获的命中和辅助功能几何保持逻辑坐标。绘制完成且画布尺寸仍匹配时，将连续的非预乘 RGBA8 像素交给 Canvas 2D 的 ImageData 和 putImageData。Web 端用 `scoop.graphics.native` 的不安全扩展 `RasterSurface.readPixelsInto(destination: Ptr<Byte>)` 复用图形库的同一回读实现。调用方保证目标至少可写宽 × 高 × 4 字节。窗口重用线性内存中的像素缓冲区，每次呈现按当前 memory.buffer 创建视图，呈现同步结束，不跨帧保存 Wasm 内存视图。提交失败或画布重配时不发布错误的命中区域。静止时不申请帧，帧内失效保留到下一帧。按键路由沿用 consume 和 preventDefault 的结果，在同步投递结束前通知浏览器取消对应的默认动作，避免重复触发焦点导航或快捷键。关闭时停止调度并释放绘制目标。
 
@@ -138,7 +144,7 @@ SurfaceHost.attach 成功返回 SurfaceWindow，未发布的附着失败完成�
 
 主题绘图只消费 Canvas、几何和视觉数据，不创建 State／输入／任务；系统明暗跟随复用 window 的现有主题通知。公共 style、主题和滤镜没有独立时钟；参数动画复用 Surface Animatable，静态阴影／光晕／模糊不增加周期任务或帧需求。显式背景采样在当前合成层的绘制顺序中执行。
 
-每个 SurfaceWindow 合并重绘请求。已有待开始的 dirty 帧时，后续 requestFrame 只保留这次需求，不重复查询原生窗口状态或重新准备目标；逻辑内容及布局的失效仍由内容宿主完整记录。帧开始、窗口状态事件及用户绘制回调返回后仍按实际窗口状态更新配置与可绘制性；同一次更新取得的可见性和遮挡结果供紧接着的 acquire／submit 判断复用。只有 dirty 或活动动画需要新帧时才向平台请求帧机会；普通空闲保持 Wait。requestRedraw、WaitUntil 与 prePresentNotify 均不代表 vsync。
+每个 SurfaceWindow 合并重绘请求。已有待开始的 dirty 帧时，后续 requestFrame 只保留这次需求，不重复查询原生窗口状态或重新准备目标；逻辑内容及布局的失效仍由内容宿主完整记录。帧开始、窗口状态事件及用户绘制回调返回后仍按实际窗口状态更新配置与可绘制性；同一次更新取得的可见性和遮挡结果供紧接着的 acquire／submit 判断复用。当平台交付 `RedrawRequested` 时，当前帧机会已满足此次重绘，不因接收它而预订下一帧。仅当绘制中再次失效、提交未完成或动画仍需推进时才续订。普通空闲保持 Wait。requestRedraw、WaitUntil 与 prePresentNotify 均不代表 vsync。
 
 平台适配接收窗口配置与帧需求，通知下一次可尝试绘制的机会，并返回 Ready(Frame) 或 Deferred。Deferred 是正常暂不可绘制状态；保留 dirty，等待后续原生机会或窗口状态改变，不忙重试。隐藏、遮挡、零尺寸、待配置及关闭状态不得申请或提交无效帧。
 
