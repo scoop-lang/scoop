@@ -75,7 +75,7 @@ const code = await run({
 
 Wasm GC 的 `[[native.libraries]]` 默认库名直接交给 Emscripten 解析。例如可以使用 `name = "GL"` 与 `when = { env = "wasmgc" }`。混合程序可用的最高 WebGL 版本为 2。该声明也可在无 DOM 的 Node.js 中链接和加载，应用按需创建浏览器上下文。
 
-浏览器中的 `scoop.ui` 应用使用同一个入口。页面提供一张画布并设置 CSS 宽高，Scoop 通过 `runUiApplication` 挂载。下例与[编辑器](https://github.com/scoop-lang/scoop-ui/tree/codex/wasmgc-web/examples/wasm-editor)使用相同的目录结构。
+浏览器中的 `scoop.ui` 应用使用同一个入口。页面提供一张画布并设置 CSS 宽高，Scoop 通过 `runUiApplication` 挂载。下例与[编辑器](https://github.com/scoop-lang/scoop-ui/tree/main/examples/wasm-editor)使用相同的目录结构。
 
 ```html
 <canvas id="profile" style="display:block;width:100%;height:320px"></canvas>
@@ -98,7 +98,7 @@ Wasm GC 的 `[[native.libraries]]` 默认库名直接交给 Emscripten 解析。
 ```
 
 - 每个实例关联一张画布。和上面的一次性程序一样，初始化失败会产生异常或立即返回退出码。挂载成功时 `run` 返回持有 `close()` 和 `done` 的对象。单页应用在移除画布前也应主动调用 `close()`，可重复调用。`done` 在正常关闭时解析为 0，显式退出时返回给定退出码，未处理的回调异常、宿主错误和引擎 trap 会使它拒绝。
-- 页面负责布局，避免用位图属性反推 CSS 大小。窗口维护 DPR 和位图尺寸。Skia 以 CPU 光栅化，Surface 在有绘制请求时把 RGBA 帧交给 Canvas 2D。Web 输入法和辅助功能需要在画布旁挂载 DOM 元素，不能只传离屏画布。
+- 页面负责布局，避免用位图属性反推 CSS 大小。窗口维护 DPR 和位图尺寸。`raster` 由 Skia 以 CPU 光栅化，在有绘制请求时把 RGBA 帧交给 Canvas 2D。`webgl2` 使用 Skia Ganesh 和设备内合成，强制选择失败时不降级。`auto` 可在绑定 GL 上下文之前选择 CPU。上下文丢失时等待恢复并重画，若要改用 CPU，关闭当前实例并向新实例提供一张未绑定的画布。Web 输入法和辅助功能需要在画布旁挂载 DOM 元素，不能只传离屏画布。
 - 使用 `--web-resource` 随应用部署字体。默认字体集合在首次绘制前注册扩展名为 `.ttf`、`.ttc`、`.otf`、`.otc` 的资源。字体名按文件基名匹配。同一站点可在不同子目录部署多个应用。部署时保留字体、Skia 和所用第三方库的许可。
 - 浏览器可能拦截快捷键或拒绝剪贴板权限。复制、剪切和粘贴优先使用本次浏览器事件的数据。菜单异步请求失败时，画布通过 `scoopclipboarderror` 事件的 `detail` 报告 `read` 或 `write`。
 

@@ -175,7 +175,7 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 ## Wasm GC 开发环境
 
-纯 Scoop 不依赖 Emscripten。使用 C/C++ 源或 SDK 数学库时激活 Emscripten 7.0.5，确保 `emcc` 和需要时的 `em++` 可执行。构建、检查及独立重链都可用 `--cc`、`--cxx` 指定驱动。准备以下系统库后，在仓库根运行 `python3 tests/run_fixtures.py --suite tests/wasm` 验证混合构建和增量更新。浏览器加载见[部署说明](distribution/README.md#wasm-web)。
+纯 Scoop 不依赖 Emscripten。使用 C/C++ 源或 SDK 库时激活 Emscripten 7.0.5，确保 `emcc` 和需要时的 `em++` 可执行。构建、检查及独立重链都可用 `--cc`、`--cxx` 指定驱动。准备以下系统库后，在仓库根运行 `python3 tests/run_fixtures.py --suite tests/wasm` 验证混合构建和增量更新。浏览器加载见[部署说明](distribution/README.md#wasm-web)。
 
 从仓库根目录构建配套命令。构建宿主编译器仍需上文的 LLVM SDK。生成 Wasm 目标资源仅使用 Scoop 源码和配套工具，无需目标 C 编译器、原生库或 profiling runtime。
 
@@ -210,14 +210,16 @@ web=$(mktemp -d)
 uv run --with tomli-w==1.2.0 python tests/web/prepare.py "$web/apps"
 npm install --prefix "$web" --no-save playwright@1.66.1
 "$web/node_modules/.bin/playwright" install chromium firefox webkit
-cp tests/web/browser.mjs "$web/"
+cp tests/web/*.mjs "$web/"
 for engine in chromium firefox webkit; do
   node "$web/browser.mjs" "$engine" "$web/apps"
 done
 python3 -m http.server 8080 --bind 127.0.0.1 --directory "$web/apps"
 ```
 
-可把 `CHROME` 设为已有 Chrome 的可执行文件。浏览器测试仅在回环地址提供测试页面，包含资源加载失败、同页两实例、重绘、焦点、组合编辑、辅助功能与关闭。最后一条命令单独预览[编辑器页面](http://127.0.0.1:8080/)。示例使用的测试字体中文覆盖有限。发布多语言应用时请按实际文本选择字体。页面挂载和退出契约见[部署说明](distribution/README.md#挂载浏览器窗口)。CI 手动运行在 Linux amd64 的 Emscripten 步骤之后执行这套测试。普通 CI 只执行不需要浏览器和 Skia 的部分。
+可把 `CHROME` 设为已有 Chrome 的可执行文件。浏览器测试仅在回环地址提供测试页面，包含资源加载失败、同页两实例、重绘、焦点、组合编辑、辅助功能与关闭。使用 `--ui-root`、`--base-root` 可以指定候选工作树。Chromium 在两种后端逐一验证 Gallery 全目录，三个引擎都测试主题、任务、输入、丢失恢复和静态部署。可在应用目录参数后加用例名，例如 `galleryGpu`、`galleryTasks`、`redraw`。缺少 WebGL 2 时明确报告，不能算作 GPU 验收通过。最后一条命令提供[编辑器](http://127.0.0.1:8080/)和 [Gallery](http://127.0.0.1:8080/gallery.html) 预览。示例使用的测试字体中文覆盖有限。发布多语言应用时请按实际文本选择字体。页面挂载和退出契约见[部署说明](distribution/README.md#挂载浏览器窗口)。CI 手动运行在 Linux amd64 的 Emscripten 步骤之后执行这套测试。普通 CI 只执行不需要浏览器和 Skia 的部分。
+
+可在启动预览服务器前另行运行 `node "$web/browser.mjs" chromium "$web/apps" measureEditor measureGallery`。该命令输出五轮 JSON 采样，包含新建页面、同页重挂和 Gallery 交互。采样口径及限制见 [Web UI 验收记录](../docs/wasm/web-ui/VALIDATION.md)。
 
 ## 准备可选 profiling 系统库
 
