@@ -1,0 +1,119 @@
+package scoop.tests.web
+
+import scoop.window.*
+
+/** Log the platform input delivered to an ordinary window, independently of UI routing. */
+internal class InputScene : ApplicationHandler {
+    private var current: Window? = None
+    private var pressed = false
+
+    public override fun onEvent(application: ActiveApplication, event: ApplicationEvent) {
+        when (event) {
+            case SceneConnected(val window) -> {
+                current = Some(window)
+                window
+                    .registerDropTarget(
+                        DropHandlers(
+                            offer = { offer ->
+                                if (offer.position.x > 300.0)
+                                    DropDecision.Accept(DragFormat.Text, DragEffect.Copy)
+                                else
+                                    DropDecision.Reject
+                            },
+                            drop = { _ ->
+                                println("dropped");
+                                true
+                            },
+                            leave = {}
+                        )
+                    )
+                window.observeInteractionPreferences { _ -> println("preferences") }
+                keyboard(window.softwareKeyboard)
+            }
+
+            case Window(_, WindowEvent.Pointer(val pointer)) -> mouse(pointer)
+
+            case Window(_, WindowEvent.Contact(val contact)) -> {
+                when (contact) {
+                    case Began(_) -> println("contact")
+                    case Cancelled(_, _, _) -> println("cancel-contact")
+                    case Ended(_) -> println("end-contact")
+                    else -> {}
+                }
+            }
+
+            case Window(_, WindowEvent.ThemeChanged(_)) -> println("theme")
+            case Window(_, WindowEvent.SoftwareKeyboardChanged(val state)) -> keyboard(state)
+            else -> {}
+        }
+    }
+
+    private fun keyboard(state: SoftwareKeyboardState) {
+        when (state) {
+            case Shown(Some(val rect)) ->
+                println(
+                    f"keyboard ${rect.origin.x.toInt()} ${rect.origin.y.toInt()} ${
+                        rect.size.width.toInt()
+                    } ${rect.size.height.toInt()}"
+                )
+            case Shown(None) -> println("keyboard outside")
+            case Hidden -> println("keyboard hidden")
+            case Unknown -> println("keyboard unknown")
+        }
+    }
+
+    private fun mouse(event: PointerEvent) {
+        when (event) {
+            case Button(_, val button, val state, val count) -> {
+                pressed = state == ElementState.Pressed && button == MouseButton.Left
+                if (state == ElementState.Pressed)
+                    println(f"down ${count}")
+                else
+                    println(f"up ${count}")
+            }
+
+            case Cancelled(_, _) -> {
+                pressed = false;
+                println("cancel")
+            }
+
+            case Moved(val pointer) -> {
+                if (pressed &&
+                    pointer.logicalPosition.y >
+                    200.0 &&
+                    pointer.logicalPosition.x <
+                    200.0
+                ) {
+                    val image = DesktopImage(
+                        LogicalSize(16.0, 16.0),
+                        [DesktopImageRepresentation(PhysicalSize(1, 1), [255u, 0u, 0u, 255u])]
+                    )
+                    current!!
+                        .beginDrag(
+                            DragContent.Text("sample"),
+                            preview = Some(
+                                DragPreview(image, LogicalPosition(0.0, 0.0))
+                            )
+                        ) { result ->
+                            when (result) {
+                                case Dropped(_) -> println("done")
+                                else -> println("cancel-drag")
+                            }
+                        }
+                }
+            }
+
+            case Wheel(val pointer, val delta, _, _) -> {
+                val scale = pointer.scaleFactor
+                when (delta) {
+                    case PixelDelta(val x, val y) ->
+                        println(f"pixels ${(x / scale).toInt()} ${(y / scale).toInt()}")
+                    case LineDelta(val x, val y) -> println(f"lines ${x.toInt()} ${y.toInt()}")
+                }
+                if (pointer.logicalPosition.x < 200.0) current!!.preventBrowserWheelDefault()
+            }
+
+            else -> {}
+        }
+    }
+}

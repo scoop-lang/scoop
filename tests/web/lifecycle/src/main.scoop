@@ -47,5 +47,8 @@ private class Scene(private val mode: String) : ApplicationHandler {
 
 fun main(args: Array<String>) {
     println("main")
-    mountWindow("Lifecycle", Scene(args[0L]))
+    if (args[0L] == "input")
+        mountWindow("Input", InputScene())
+    else
+        mountWindow("Lifecycle", Scene(args[0L]))
 }

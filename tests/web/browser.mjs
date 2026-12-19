@@ -572,7 +572,167 @@ async function selection(page) {
     }
 }
 
-const tests = { lifecycle, counter, state, editor, webgl, gpu, gpuEditor, gpuState, selection };
+async function inputs(page) {
+    await page.evaluate(async () => {
+        window.keyboard = new EventTarget();
+        keyboard.boundingRect = new DOMRect();
+        Object.defineProperty(navigator, "virtualKeyboard", { configurable: true, value: keyboard });
+        const { default: run } = await import("/sub/lifecycle.web/app.mjs");
+        window.events = "";
+        window.app = await run({ canvas, argv: ["input"], write(fd, b) {
+            const text = new TextDecoder().decode(b);
+            if (fd === 2) console.error(text);
+            else events += text;
+        } });
+        app.done.catch(error => console.error(error.message));
+    });
+    const log = () => page.evaluate(() => { const text = events; events = ""; return text.trim().split("\n"); });
+    assert.deepEqual(await log(), ["main", "keyboard hidden"]);
+    await page.mouse.click(90, 90, { clickCount: 4 });
+    assert.deepEqual(await log(), ["down 1","up 1","down 2","up 2","down 3","up 3","down 4","up 4"]);
+    await page.mouse.click(130, 90);
+    await page.mouse.click(130, 90, {button:"right"});
+    assert.deepEqual(await log(), ["down 1","up 1","down 1","up 1"]);
+    const wheel = await page.evaluate(() => {
+        const result = [];
+        for (const [deltaMode, clientX, ctrlKey, cancelable] of [
+            [0,90,false,true], [1,90,false,true], [2,90,false,true], [0,390,false,true],
+            [0,90,true,true], [0,90,false,false],
+        ]) {
+            const e = new WheelEvent("wheel", {clientX, clientY:90, ctrlKey, deltaMode, deltaX:-2, deltaY:1, cancelable});
+            canvas.dispatchEvent(e);
+            result.push(e.defaultPrevented);
+        }
+        return result;
+    });
+    assert.deepEqual(wheel, [true,true,true,false,false,false]);
+    assert.deepEqual(await log(), ["pixels 2 -1","lines 2 -1","pixels 1000 -300","pixels 2 -1"]);
+    await page.evaluate(() => {
+        for (const rect of [[8,208,500,250],[48,108,200,40],[0,600,200,50],[0,0,0,0]]) {
+            keyboard.boundingRect = new DOMRect(...rect);
+            keyboard.dispatchEvent(new Event("geometrychange"));
+            keyboard.dispatchEvent(new Event("geometrychange"));
+        }
+    });
+    assert.deepEqual(await log(), ["keyboard 0 200 500 100","keyboard 40 100 200 40","keyboard outside","keyboard hidden"]);
+    await page.evaluate(() => {
+        const fire = (name,id) => canvas.dispatchEvent(new PointerEvent(name,
+            {pointerType:id===7 ? "pen" : "touch", pointerId:id, clientX:60, clientY:70, buttons:0}));
+        fire("pointerdown",7);
+        fire("pointerdown",8);
+        fire("lostpointercapture",7);
+        fire("pointercancel",7);
+        fire("pointerup",8);
+    });
+    assert.deepEqual(await log(), ["contact","contact","cancel-contact","end-contact"]);
+    await page.mouse.move(80, 235);
+    await page.mouse.down();
+    await page.mouse.move(150, 235);
+    assert.equal(await page.locator("canvas").count(), 3);
+    await page.mouse.move(380, 235);
+    await page.mouse.up();
+    await page.waitForFunction(() => events.includes("done"));
+    assert.deepEqual(await log(), ["down 1","cancel","dropped","done"]);
+    await page.mouse.move(80,235);
+    await page.mouse.down();
+    await page.mouse.move(150,235);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await page.waitForFunction(() => events.includes("cancel-drag"));
+    assert.equal(await page.locator("canvas").count(), 2);
+    assert.ok(!(await log()).includes("dropped"));
+    await page.mouse.move(90,80);
+    await page.mouse.down();
+    await page.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("blur")); });
+    await page.mouse.up();
+    assert.deepEqual(await log(), ["down 1","cancel"]);
+    await close(page);
+}
+
+async function editing(page) {
+    await mount(page, "editor");
+    await pointer(page,"Display name");
+    const text = page.locator("textarea");
+    await page.waitForFunction(() => document.activeElement.tagName === "TEXTAREA");
+    const replacement = await text.evaluate(el => {
+        const before = (type,data,cancelable=true) => {
+            const event = new InputEvent("beforeinput",{ inputType:type, data, cancelable });
+            el.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        window.beforeEdit = before;
+        const unknown = before("formatBold",null);
+        const replaced = before("insertReplacementText","A😄Z",false);
+        el.value = "A😄Z";
+        el.dispatchEvent(new InputEvent("input",{ inputType:"insertReplacementText", data:"A😄Z" }));
+        return [unknown,replaced,el.value];
+    });
+    assert.deepEqual(replacement,[false,false,"A😄Z"]);
+    await text.evaluate(el => {
+        beforeEdit("historyUndo");
+        if (el.value !== "Alex") throw Error(el.value);
+        beforeEdit("historyRedo");
+    });
+    assert.equal(await text.inputValue(),"A😄Z");
+    await text.evaluate(el => {
+        el.setSelectionRange(4,4);
+        el.dispatchEvent(new Event("select"));
+        el.dispatchEvent(new CompositionEvent("compositionstart"));
+        el.dispatchEvent(new CompositionEvent("compositionupdate",{data:"shi"}));
+        el.dispatchEvent(new CompositionEvent("compositionend",{data:"是"}));
+        beforeEdit("insertText","是");
+        beforeEdit("insertText","是");
+    });
+    assert.equal(await text.inputValue(),"A😄Z是是");
+    const field = page.locator('[role="textbox"]');
+    await field.waitFor({state:"visible"});
+    const box = await field.boundingBox();
+    await page.mouse.move(box.x+18,box.y+14);
+    assert.equal(await page.evaluate(() => canvas.style.cursor),"text");
+    const select = () => text.evaluate(el => {
+        el.setSelectionRange(0,el.value.length,"backward");
+        el.dispatchEvent(new Event("select"));
+    });
+    await page.evaluate(() => {
+        window.clipboardErrors = [];
+        canvas.addEventListener("scoopclipboarderror", e => clipboardErrors.push(e.detail));
+        Object.defineProperty(navigator, "clipboard", {configurable:true, value:{
+            writeText() { return Promise.reject(Error("denied")); },
+        }});
+    });
+    const cut = async () => {
+        await select();
+        await page.mouse.click(box.x+34,box.y+box.height/2,{button:"right"});
+        await page.getByRole("menuitem",{name:"Cut",exact:true}).click({timeout:3000});
+    };
+    await cut();
+    await page.waitForFunction(() => clipboardErrors.length > 0);
+    assert.deepEqual(await page.evaluate(() => clipboardErrors),["write"]);
+    assert.equal(await text.inputValue(),"A😄Z是是");
+    await page.evaluate(() => {
+        navigator.clipboard.writeText = value => new Promise(resolve => {
+            window.pendingCut = resolve;
+            window.written = value;
+        });
+    });
+    await cut();
+    assert.equal(await text.inputValue(),"A😄Z是是");
+    await text.evaluate(el => {
+        el.setSelectionRange(0,0);
+        el.dispatchEvent(new Event("select"));
+        pendingCut();
+    });
+    assert.equal(await text.inputValue(),"A😄Z是是");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { navigator.clipboard.writeText = async value => { window.written = value; }; });
+    await cut();
+    assert.equal(await page.evaluate(() => written),"A😄Z是是");
+    assert.equal(await text.inputValue(),"");
+    await close(page);
+    assert.equal(await page.evaluate(() => canvas.style.cursor),"");
+}
+
+const tests = { lifecycle, counter, state, editor, webgl, gpu, gpuEditor, gpuState, selection, inputs, editing };
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
@@ -580,7 +740,7 @@ try {
         engine === "chromium" && process.env.CHROME ? { executablePath: process.env.CHROME } : {});
     console.log(engine, browser.version());
     for (const name of selected.length ? selected : Object.keys(tests)) {
-        for (const ratio of ["counter", "gpu"].includes(name) ? [1, 2] : [2]) {
+        for (const ratio of name === "inputs" ? [1, 1.5, 2, 3] : ["counter", "gpu"].includes(name) ? [1, 2] : [2]) {
             const page = await browser.newPage({ viewport: { width: 1000, height: 850 }, deviceScaleFactor: ratio });
             const errors = [];
             page.on("pageerror", error => { console.error(error); errors.push(error.message); });
