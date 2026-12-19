@@ -3,17 +3,28 @@ name: Release toolchain
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing unpublished v* tag to rebuild with the current workflow
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-refs/tags/${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   version:
-    if: github.event.deleted == false
+    if: >-
+      (github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && startsWith(inputs.tag, 'v'))
     runs-on: ubuntu-26.04
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -29,11 +40,12 @@ jobs:
           exit 1
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
           persist-credentials: false
       - name: Read release version
         id: version
         run: |
-          version=${GITHUB_REF_NAME#v}
+          version=${RELEASE_TAG#v}
           : "${version:?Expected a version after v}"
           prerelease=false
           if [[ "${version%%+*}" == *-* ]]; then prerelease=true; fi
@@ -79,8 +91,8 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            build-essential ca-certificates clang curl git linux-libc-dev musl-tools \
-            python3 libgdbm-compat4 libncurses6 libncursesw6 libsqlite3-0 xz-utils zstd
+            build-essential ca-certificates clang curl git libffi-dev linux-libc-dev musl-tools \
+            python3 libgdbm-compat4 libncurses6 libncursesw6 libreadline8 libsqlite3-0 xz-utils zstd
           # Use Jammy's Python build while preserving its compiled-in library prefix.
           mkdir -p /opt/jammy-tools
           ln -s /opt/jammy-tools /opt/hostedtoolcache
@@ -324,7 +336,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
@@ -360,7 +371,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           if [ "$PRERELEASE" = true ]; then

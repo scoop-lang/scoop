@@ -16,7 +16,7 @@ python3 scripts/checkout_libraries.py
 
 发行配置集中在 `release.toml`。macOS 宿主工具基线为 27.0.1，两个 macOS 架构的目标库基线为 15.0，iOS 真机与模拟器的目标库基线为 17.0，Linux 的 x86_64 和 AArch64 宿主在 Ubuntu 22.04（glibc 2.35）容器中构建。GNU 命令行应用选用 Ubuntu 20.04 开发文件时可部署到 glibc 2.31 环境。musl 构建基线为 1.2.2。详见 [Linux 部署与验证](../docs/distribution/LINUX-COMPATIBILITY.md)。LLVM 的固定版本取自同一文件的 `llvm` 字段，CPU 使用 AArch64 generic／x86-64。工具构建时写入默认 Darwin 最低版本，应用按 `--macos-deployment-target`／`--ios-deployment-target`、对应的 Xcode 部署环境变量、发行基线的顺序选择最低版本。该值贯通 Scoop 对象、C bridge、native、runtime 与最终链接。预编译 `.slib` 与 runtime 的最低版本均须兼容。OpenSSL 准备使用同一设置。
 
-Linux 打包使用同一发行版的 LLVM、LLDB 和 CPython 3.13，容器内使用独立的 Python 工具目录。用 `python -m pip install patchelf==0.19.3.0` 安装发行流程采用的版本，确认该命令所在目录优先于系统 PATH 中的旧版。对已经解包并完成 post-install 的目录执行 `bash scripts/check_linux_deployment.sh "$SCOOP_SYSROOT"`，用 Docker 验证 22.04 宿主、默认编译与 20.04 上的 GNU、C++ 程序。
+Linux 打包使用同一发行版的 LLVM、LLDB 和 CPython 3.13，容器内使用独立的 Python 工具目录。Ubuntu 22.04 上链接 `scoopc` 需要 `libffi-dev`，打包 Python 的 readline 模块需要 `libreadline8`。用 `python -m pip install patchelf==0.19.3.0` 安装发行流程采用的版本，确认该命令所在目录优先于系统 PATH 中的旧版。对已经解包并完成 post-install 的目录执行 `bash scripts/check_linux_deployment.sh "$SCOOP_SYSROOT"`，用 Docker 验证 22.04 宿主、默认编译与 20.04 上的 GNU、C++ 程序。
 
 宿主 Rust 命令保留 rustc 对应目标的默认 CPU 基线，Darwin/AArch64 使用 Apple Silicon 平台特性，Linux/amd64 使用 x86-64；Scoop backend 的 generic CPU 设置不传给宿主 Cargo 构建，以免移除 Apple 平台依赖所需的 AES／SHA2 等特性。
 
@@ -275,7 +275,9 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [CI](../.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时运行。它检查工作流、Rust 格式和 Python 脚本，运行维护脚本与 fixture runner 单测。Windows x64 运行编译器前端、各层 lowering 和 fixture runner 测试。macOS ARM64、Linux x86_64 和 Linux ARM64 在原生宿主上准备补丁版 LLVM、两个系统库和 runtime，运行 Clippy、Rust 工作区测试、core 测试及选定的 CLI fixture。Linux 另准备 GNU 和 musl 的展开库，ARM64 还运行 AAPCS64 参数传递用例。完整 fixture 验收仍按 [runner 说明](../tests/fixture_runner/README.md)单独执行。
 
-[发布工作流](../.github/workflows/release.yml) 仅在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.1-rc.1` 生成预发布版，`v0.1.1` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
+[发布工作流](../.github/workflows/release.yml) 在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.1-rc.1` 生成预发布版，`v0.1.1` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
+
+如果打包环境缺少依赖且版本尚未发布，可以在 `main` 修复工作流后，用 `gh workflow run release.yml --ref main -f tag=v0.1.2` 重试相应标签。工作流仍从该标签读取源码和提交号，重新执行全部打包和烟测。已公开的发行版不可覆盖。
 
 在 Scoop 仓库的 **Settings → Secrets and variables → Actions** 配置以下 R2 设置，名称与安装器仓库一致：
 
