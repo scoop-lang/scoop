@@ -16,25 +16,26 @@ from build_support import (
     ROOT,
     apple_architecture,
     build_lock,
-    configure_hmos_cmake,
+    configure_cross_cmake,
     cpu_flag,
-    hmos_compiler,
     metadata,
     reusable,
     save_record,
+    select_cross_compiler,
 )
 from compression_backends import PACKAGES
 from library_sources import BASE
 from target_catalog import (
-    HMOS_NATIVE_TARGETS,
+    CROSS_NATIVE_TARGETS,
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
     NATIVE_TARGETS,
+    WASI_TARGET,
     ios_sdk,
     native_configuration,
 )
 
-TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | CROSS_NATIVE_TARGETS
 
 
 def prepare(package, args):
@@ -55,7 +56,7 @@ def prepare(package, args):
         "target": args.target,
         "target_configuration": native_configuration(args.target),
         "cc": args.cc or default_cc,
-        "native_sysroot": str(args.native_sysroot) if args.target == HMOS_TARGET else None,
+        "native_sysroot": str(args.native_sysroot) if args.target in CROSS_NATIVE_TARGETS else None,
         "prefix": str(prefix),
         "package": package,
         "deployment": os.environ.get(
@@ -131,7 +132,7 @@ def prepare(package, args):
             shutil.rmtree(directory)
         directory.mkdir()
     scratch.mkdir(exist_ok=True)
-    release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
+    release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"].get(args.target)
     options = dict(
         package["options"],
         CMAKE_C_COMPILER=cc,
@@ -141,7 +142,9 @@ def prepare(package, args):
         CMAKE_POSITION_INDEPENDENT_CODE="ON",
         BUILD_SHARED_LIBS="OFF",
         BUILD_TESTING="OFF",
-        CMAKE_C_FLAGS=cpu_flag(native_configuration(args.target)["arch"], release["cpu"]),
+        CMAKE_C_FLAGS=cpu_flag(native_configuration(args.target)["arch"], release["cpu"])
+        if release
+        else "",
     )
     msvc = native_configuration(args.target)["native_environment"] == "MicrosoftUcrt"
     if ninja:
@@ -173,13 +176,16 @@ def prepare(package, args):
         options["CMAKE_OSX_DEPLOYMENT_TARGET"] = inputs["deployment"] or release["minimum_os"]
         if args.target in IOS_NATIVE_TARGETS:
             options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
-    if args.target == HMOS_TARGET:
-        configure_hmos_cmake(options, cc, args.native_sysroot, cxx=name == "zstd")
+    if args.target in CROSS_NATIVE_TARGETS:
+        configure_cross_cmake(options, args.target, cc, args.native_sysroot, cxx=name == "zstd")
         tools += [options["CMAKE_AR"], options["CMAKE_RANLIB"]]
+        if name == "zlib-ng" and args.target == WASI_TARGET:
+            options.update(WITH_RUNTIME_CPU_DETECTION="OFF", WITH_OPTIM="OFF")
         if name == "zstd":
             # Scoop consumes pre-shared dictionaries, not the optional trainer
             # whose Linux qsort_r dependency is absent from the OHOS SDK.
-            options["ZSTD_BUILD_DICTBUILDER"] = "OFF"
+            if args.target in (HMOS_TARGET, WASI_TARGET):
+                options["ZSTD_BUILD_DICTBUILDER"] = "OFF"
             options["CMAKE_ASM_COMPILER"] = cc
             options["CMAKE_ASM_COMPILER_TARGET"] = options["CMAKE_C_COMPILER_TARGET"]
             options["CMAKE_ASM_FLAGS"] = options["CMAKE_C_FLAGS"]
@@ -233,7 +239,7 @@ def main():
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--cc")
-    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
+    parser.add_argument("--native-sysroot", type=Path, help="target C SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
     host, _ = TARGETS[args.target]
@@ -245,11 +251,7 @@ def main():
         parser.error("--cc must select clang.exe from the LLVM-MinGW prefix for this CRT")
     args.build_dir = args.build_dir.resolve()
     args.prefix = (args.prefix or ROOT / "sysroot/lib" / args.target).resolve()
-    if args.target == HMOS_TARGET:
-        args.native_sysroot = (args.native_sysroot or args.prefix / "native/sysroot").resolve()
-        args.cc = hmos_compiler(args.cc)
-    elif args.native_sysroot is not None:
-        parser.error("--native-sysroot is only used for the HMOS target")
+    select_cross_compiler(parser, args, args.prefix)
     args.build_dir.mkdir(parents=True, exist_ok=True)
     with build_lock(args.build_dir / "build.lock"):
         for package in PACKAGES:

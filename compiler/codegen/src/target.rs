@@ -88,7 +88,7 @@ enum TailCallPolicy {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ManagedAddressSpace {
     number: u16,
-    pub(crate) layout: scoop_lir::ScalarLayout,
+    pub(crate) profile: LirTargetProfile,
 }
 
 impl ManagedAddressSpace {
@@ -99,7 +99,7 @@ impl ManagedAddressSpace {
     pub(crate) const fn for_test(value: u16) -> Self {
         Self {
             number: value,
-            layout: scoop_lir::ScalarLayout::new(8, 8),
+            profile: scoop_target_data::DARWIN_AARCH64,
         }
     }
 
@@ -211,7 +211,7 @@ impl ValidatedBackendProfile {
             machine_pipeline: MachinePipeline::Llvm22SelectionDagStandard,
             managed_address_space: ManagedAddressSpace {
                 number: 1,
-                layout: selection.target().managed_pointer_layout(),
+                profile: selection.target(),
             },
             frame_pointers: FramePointerPolicy::All,
             tail_calls: TailCallPolicy::Disabled,

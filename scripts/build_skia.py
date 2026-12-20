@@ -21,8 +21,8 @@ from build_support import (
     apple_architecture,
     build_lock,
     cpu_flag,
+    cross_compiler,
     gn_cpu,
-    hmos_compiler,
     metadata,
     reusable,
     save_record,
@@ -551,7 +551,7 @@ def main():
             args.native_sysroot
             or (args.prefix or ROOT / "sysroot/lib" / args.target) / "native/sysroot"
         ).resolve()
-        args.cc = hmos_compiler(args.cc)
+        args.cc = cross_compiler(args.cc)
         if args.sdk is not None:
             parser.error("HMOS uses --native-sysroot rather than an Apple --sdk")
     else:

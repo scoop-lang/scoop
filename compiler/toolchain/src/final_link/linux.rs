@@ -125,6 +125,24 @@ impl LinuxFinalLinkProfile {
         command
     }
 
+    /// Match the linker and search paths used by the final link, without
+    /// pulling in the startup objects or the default libraries.
+    pub fn library_probe_command(&self, depfile: &Path) -> Command {
+        let mut command = self.driver_command();
+        command
+            .args(self.driver_options())
+            .args(["-nostdlib", "-Xlinker", "--dependency-file", "-Xlinker"])
+            .arg(depfile);
+        command
+    }
+
+    pub fn library_dependencies(
+        depfile: &Path,
+        output: &Path,
+    ) -> Result<Vec<PathBuf>, ToolchainError> {
+        probe::linker_libraries(depfile, output)
+    }
+
     pub fn linker_args(&self) -> Vec<&'static str> {
         self.driver_options()
             .iter()

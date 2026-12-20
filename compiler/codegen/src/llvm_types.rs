@@ -292,7 +292,8 @@ pub(crate) fn llvm_constant<'ctx>(
                             &storage_type,
                             value,
                         )?);
-                        cursor = field.layout.offset + c_field_size(structs, enums, &storage_type)?;
+                        cursor = field.layout.offset
+                            + c_field_size(structs, managed_address_space.profile, &field.ty);
                     }
                     if payload_values.len() < payload_types.len() {
                         payload_values.push(payload_types[payload_values.len()].const_zero());
@@ -435,16 +436,12 @@ pub(crate) fn tagged_ty<'ctx>(
 
     let mut fields: Vec<BasicTypeEnum> = vec![integer_ty(context, tag).into()];
     let mut cursor = tag.bytes();
+    let pointer = managed_address_space.profile.managed_pointer_layout();
     for offset in references {
-        let end = offset
-            .checked_add(managed_address_space.layout.size_bytes())
-            .ok_or_else(|| {
-                CodegenError::internal("tagged enum reference offset overflows u64".to_string())
-            })?;
-        if offset < cursor
-            || offset % managed_address_space.layout.alignment_bytes() != 0
-            || end > size
-        {
+        let end = offset.checked_add(pointer.size_bytes()).ok_or_else(|| {
+            CodegenError::internal("tagged enum reference offset overflows u64".to_string())
+        })?;
+        if offset < cursor || offset % pointer.alignment_bytes() != 0 || end > size {
             return Err(CodegenError::internal(format!(
                 "invalid tagged enum reference slot [{offset}, {end}) for size {size}"
             )));

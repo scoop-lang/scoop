@@ -16,13 +16,15 @@ from build_support import (
     ROOT,
     build_lock,
     cpu_flag,
-    hmos_compiler,
     metadata,
     reusable,
     save_record,
+    select_cross_compiler,
 )
 from library_sources import BASE
 from target_catalog import (
+    ARMHF_TARGET,
+    CROSS_NATIVE_TARGETS,
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
     NATIVE_TARGETS,
@@ -54,6 +56,7 @@ for name, (host, cc) in IOS_NATIVE_TARGETS.items():
     TARGETS[name] = (config, cc, host)
 
 TARGETS[HMOS_TARGET] = ("linux-aarch64", "clang", None)
+TARGETS[ARMHF_TARGET] = ("linux-armv4", "clang", None)
 
 OPTIONS = [
     "no-shared",
@@ -68,6 +71,8 @@ OPTIONS = [
 
 
 def compiler_flags(target):
+    if target == ARMHF_TARGET:
+        return ["-fPIC"]
     config, _, host = TARGETS[target]
     release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][target]
     architecture = native_configuration(target)["arch"]
@@ -123,8 +128,8 @@ def prepare(args):
     config, default_cc, host = TARGETS[args.target]
     msvc = config == "VC-WIN64A"
     mingw = config == "mingw64"
-    hmos = args.target == HMOS_TARGET
-    windows_posix = platform.system() == "Windows" and (mingw or hmos)
+    cross = args.target in CROSS_NATIVE_TARGETS
+    windows_posix = platform.system() == "Windows" and (mingw or cross)
     archive = BASE / f"vendor/openssl/openssl-{VERSION}.tar.gz"
     build = args.build_dir
     prefix = args.prefix
@@ -137,7 +142,7 @@ def prepare(args):
         "target_configuration": native_configuration(args.target),
         "config": config,
         "cc": args.cc or default_cc,
-        "native_sysroot": str(args.native_sysroot) if hmos else None,
+        "native_sysroot": str(args.native_sysroot) if cross else None,
         "perl": args.perl,
         "make": args.make or ("nmake" if msvc else "make"),
         "shell": args.shell or ("sh" if windows_posix else None),
@@ -204,7 +209,7 @@ def prepare(args):
             if path is None:
                 raise ValueError(f"Windows OpenSSL preparation requires {name}")
             tools[name] = path
-    if mingw or hmos:
+    if mingw or cross:
         environment["CC"] = shlex.quote(tools["cc"])
         suffix = ".exe" if os.name == "nt" else ""
         for name in ("ar", "ranlib"):
@@ -213,13 +218,13 @@ def prepare(args):
                 raise ValueError(f"the selected LLVM prefix is missing {path.name}")
             tools[name] = path.as_posix()
             environment[name.upper()] = shlex.quote(tools[name])
-    if hmos:
+    if cross:
         environment["CC"] = shlex.join(
             [
                 tools["cc"],
                 "--target=" + native_configuration(args.target)["llvm_triple"],
                 "--sysroot=" + args.native_sysroot.as_posix(),
-                "-fno-emulated-tls",
+                *(["-fno-emulated-tls"] if args.target == HMOS_TARGET else []),
             ]
         )
     if windows_posix:
@@ -275,8 +280,8 @@ def main():
     parser.add_argument("--cc", help="Compiler for the selected target libc")
     parser.add_argument("--perl", default="perl")
     parser.add_argument("--make")
-    parser.add_argument("--shell", help="Unix shell for LLVM-MinGW or HMOS builds on Windows")
-    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
+    parser.add_argument("--shell", help="Unix shell for LLVM-MinGW or cross builds on Windows")
+    parser.add_argument("--native-sysroot", type=Path, help="target C SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 8))
     parser.add_argument("--rebuild", action="store_true")
     args = parser.parse_args()
@@ -289,13 +294,7 @@ def main():
         parser.error("--cc must select clang.exe from the LLVM-MinGW prefix for this CRT")
     args.build_dir = (args.build_dir or ROOT / "tmp/openssl" / args.target).resolve()
     args.prefix = (args.prefix or ROOT / "sysroot/lib" / args.target / "openssl").resolve()
-    if args.target == HMOS_TARGET:
-        args.native_sysroot = (
-            args.native_sysroot or args.prefix.parent / "native/sysroot"
-        ).resolve()
-        args.cc = hmos_compiler(args.cc)
-    elif args.native_sysroot is not None:
-        parser.error("--native-sysroot is only used for the HMOS target")
+    select_cross_compiler(parser, args, args.prefix.parent)
     args.build_dir.mkdir(parents=True, exist_ok=True)
     with build_lock(args.build_dir / "build.lock"):
         prepare(args)

@@ -16,13 +16,12 @@ pub(super) fn storage_type<'ctx>(
     let mut references = Vec::new();
     flatten_ref_scan(scan, &mut references);
     let mut cursor = 0;
+    let pointer = address_space.profile.managed_pointer_layout();
     for offset in references {
-        let end = offset
-            .checked_add(address_space.layout.size_bytes())
-            .ok_or_else(|| {
-                CodegenError::internal("MaybeUninit reference offset overflow".into())
-            })?;
-        if offset < cursor || offset % address_space.layout.alignment_bytes() != 0 || end > size {
+        let end = offset.checked_add(pointer.size_bytes()).ok_or_else(|| {
+            CodegenError::internal("MaybeUninit reference offset overflow".into())
+        })?;
+        if offset < cursor || offset % pointer.alignment_bytes() != 0 || end > size {
             return Err(CodegenError::internal(
                 "MaybeUninit reference lies outside its storage".into(),
             ));

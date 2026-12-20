@@ -84,9 +84,9 @@ pub(super) fn render_c_layout_assertions(
             }
             let size = c_field_size(
                 &module.target.structs,
-                &module.target.enums,
-                &field.ty.storage_type(),
-            )?;
+                module.target.meta.target_profile,
+                &field.ty,
+            );
             let field_name = format!("_field_{field_index}");
             let field_declaration = if module.target.meta.target_profile.procedure_abi()
                 == scoop_lir::ProcedureAbi::Win64

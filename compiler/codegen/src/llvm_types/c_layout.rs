@@ -2,31 +2,19 @@
 
 use super::*;
 
-pub(crate) fn c_field_size(
-    structs: &StructDefs,
-    enums: &EnumDefs,
-    ty: &LirType,
-) -> Result<u64, CodegenError> {
-    Ok(match ty {
-        LirType::I1 | LirType::I8 => 1,
-        LirType::I16 => 2,
-        LirType::I32 | LirType::F32 => 4,
-        LirType::I64 | LirType::F64 | LirType::MachineScalar(_) | LirType::Ptr(_) => 8,
-        LirType::Struct(id) => structs[*id].size,
-        LirType::Enum(id) if matches!(enums[*id].repr, EnumRepr::Niche { .. }) => 8,
-        LirType::Enum(id) if matches!(enums[*id].repr, EnumRepr::Integral { .. }) => {
-            let EnumRepr::Integral { kind, .. } = enums[*id].repr else {
-                unreachable!("integral enum representation was matched");
-            };
-            kind.width().bytes()
+use scoop_lir::{CType, LirTargetProfile};
+
+pub(crate) fn c_field_size(structs: &StructDefs, profile: LirTargetProfile, ty: &CType) -> u64 {
+    match ty {
+        CType::Boolean => 1,
+        CType::Integer(kind) | CType::IntegralEnum { kind, .. } => {
+            profile.integer_layout(*kind).size_bytes()
         }
-        other => {
-            return Err(CodegenError::internal(format!(
-                "non-C field type {} reached a C-layout struct",
-                other.dump()
-            )));
-        }
-    })
+        CType::Float(kind) => profile.float_layout(*kind).size_bytes(),
+        CType::DataPointer { .. } => profile.data_pointer().layout().size_bytes(),
+        CType::CodePointer { .. } => profile.code_pointer().layout().size_bytes(),
+        CType::Struct(reference) => structs[reference.definition()].size,
+    }
 }
 
 pub(crate) fn c_payload_fields<'ctx>(
@@ -58,7 +46,8 @@ pub(crate) fn c_payload_fields<'ctx>(
             managed_address_space,
             &storage_type,
         )?);
-        cursor = field.layout.offset + c_field_size(structs, enums, &storage_type)?;
+        cursor =
+            field.layout.offset + c_field_size(structs, managed_address_space.profile, &field.ty);
     }
     let tail = definition.size.checked_sub(cursor).ok_or_else(|| {
         CodegenError::internal(format!("fields exceed C layout `{}`", definition.name))
@@ -74,7 +63,7 @@ pub(crate) fn c_payload_fields<'ctx>(
 /// are deliberately absent from LIR's source-level field numbering.
 pub(crate) fn c_physical_field_index(
     structs: &StructDefs,
-    enums: &EnumDefs,
+    profile: LirTargetProfile,
     layout: scoop_lir::CStructView<'_>,
     logical_index: u32,
 ) -> Result<u32, CodegenError> {
@@ -90,10 +79,43 @@ pub(crate) fn c_physical_field_index(
             return Ok(physical_index);
         }
         physical_index += 1;
-        cursor = field.layout.offset + c_field_size(structs, enums, &field.ty.storage_type())?;
+        cursor = field.layout.offset + c_field_size(structs, profile, &field.ty);
     }
     Err(CodegenError::internal(format!(
         "field {logical_index} out of range for C layout `{}`",
         definition.name
     )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scoop_lir::{
+        CCodePointerStorage, CDataPointee, CDataPointerStorage, CFunctionType, CReturnType,
+    };
+    use scoop_target_data::{DARWIN_AARCH64, LINUX_ARMV7_GNU, WASM32_WASIP1};
+
+    #[test]
+    fn c_pointer_fields_use_target_width() {
+        let structs = StructDefs::default();
+        let data = CType::DataPointer {
+            pointee: CDataPointee::OpaqueVoid,
+            storage: CDataPointerStorage::Direct,
+        };
+        let code = CType::CodePointer {
+            signature: Box::new(CFunctionType {
+                params: vec![],
+                return_type: CReturnType::Void,
+            }),
+            storage: CCodePointerStorage::Direct,
+        };
+        for (profile, size) in [
+            (LINUX_ARMV7_GNU, 4),
+            (WASM32_WASIP1, 4),
+            (DARWIN_AARCH64, 8),
+        ] {
+            assert_eq!(c_field_size(&structs, profile, &data), size);
+            assert_eq!(c_field_size(&structs, profile, &code), size);
+        }
+    }
 }

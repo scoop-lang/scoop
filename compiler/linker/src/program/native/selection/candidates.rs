@@ -71,6 +71,22 @@ pub(in crate::program::native) fn candidate(
     if let Some(candidate) = choose(symbol, candidates, inputs.target.native_object_format())? {
         return Ok(candidate);
     }
+    if matches!(
+        inputs.namespace,
+        crate::namespace::NativeNamespace::System(..)
+    ) && (explicit.is_none()
+        || system_alias
+        || explicit.is_some_and(|ids| {
+            ids.iter().any(|id| {
+                matches!(
+                    inputs.native.files[id].content,
+                    crate::native_input::NativeContent::System
+                )
+            })
+        }))
+    {
+        return Ok(Candidate::Dynamic(crate::namespace::NativeBinding::System));
+    }
     match binding {
         NativeLibraryBinding::Requirement(id) => Err(error(
             scoop_source::DiagnosticCode::E2308,
@@ -80,12 +96,6 @@ pub(in crate::program::native) fn candidate(
             ),
         )),
         NativeLibraryBinding::DefaultNativeNamespace => {
-            if matches!(
-                inputs.namespace,
-                crate::namespace::NativeNamespace::System(..)
-            ) {
-                return Ok(Candidate::Dynamic(crate::namespace::NativeBinding::System));
-            }
             if matches!(inputs.namespace, crate::namespace::NativeNamespace::Coff(_)) {
                 return Ok(Candidate::Dynamic(crate::namespace::NativeBinding::Coff(
                     crate::namespace::coff::CoffBinding::Linker,

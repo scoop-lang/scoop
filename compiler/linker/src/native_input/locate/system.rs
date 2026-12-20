@@ -10,7 +10,28 @@ pub(super) fn find(
 ) -> Result<LibraryResolution, LinkError> {
     match profile {
         ValidatedFinalLinkProfile::Darwin(_) => darwin(key, profile, observed),
-        ValidatedFinalLinkProfile::Wasi(_) => Err(missing(key, profile)),
+        ValidatedFinalLinkProfile::Wasi(wasi) => {
+            if !matches!(
+                key.kind(),
+                NativeLibraryKind::TargetDefault | NativeLibraryKind::StaticArchive
+            ) {
+                return Err(missing(key, profile));
+            }
+            let name = key.library().as_str();
+            let path = wasi.inputs()[0].with_file_name(format!("lib{name}.a"));
+            observed.push(path.clone());
+            if !path
+                .try_exists()
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?
+            {
+                return Err(missing(key, profile));
+            }
+            Ok(LibraryResolution {
+                files: vec![read(&path, NativeFileKind::Archive, profile, true)?],
+                scripts: Vec::new(),
+                system_alias: matches!(name, "c" | "m"),
+            })
+        }
         ValidatedFinalLinkProfile::Linux(linux) => linux_library(key, profile, linux),
         ValidatedFinalLinkProfile::Hmos(hmos) => hmos_library(key, profile, hmos, observed),
         ValidatedFinalLinkProfile::Windows(windows) => {
@@ -128,16 +149,16 @@ fn linux_library(
         .prefix("scoop-system-library-")
         .tempdir()
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
-    let mut command = profile.startup_toolchain().driver_command();
+    let depfile = directory.path().join("lookup.d");
+    let binary = directory.path().join("lookup");
+    let mut command = linux.library_probe_command(&depfile);
     command
         .current_dir(directory.path())
-        .arg("-nostdlib")
         .args(if static_library {
             &["-r", "-Wl,-Bstatic"][..]
         } else {
             &["-shared", "-Wl,--no-as-needed"][..]
-        })
-        .arg("-Wl,-t");
+        });
     let name = key.library().as_str();
     // Exact filenames prevent GNU's -l: spelling from overriding an explicit kind.
     command
@@ -154,13 +175,14 @@ fn linux_library(
             }
         })
         .arg("-o")
-        .arg(directory.path().join("lookup"));
+        .arg(&binary);
     let output = command
         .scoop_output()
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?;
     if !output.status.success() {
         let diagnostic = String::from_utf8_lossy(&output.stderr);
-        if diagnostic.contains("cannot find -l") {
+        if diagnostic.contains("cannot find -l") || diagnostic.contains("unable to find library -l")
+        {
             return Err(missing(key, profile));
         }
         return Err(error(
@@ -174,14 +196,7 @@ fn linux_library(
         system_alias: false,
     };
     let mut seen = std::collections::BTreeSet::new();
-    for line in String::from_utf8(output.stdout)
-        .map_err(|cause| error(scoop_source::DiagnosticCode::E2303, cause))?
-        .lines()
-    {
-        let path = Path::new(line.trim());
-        if !path.is_absolute() {
-            continue;
-        }
+    for path in LinuxFinalLinkProfile::library_dependencies(&depfile, &binary)? {
         let path = path
             .canonicalize()
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;

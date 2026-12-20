@@ -152,7 +152,7 @@ Mach-O／ELF／COFF 的容器事实与其 machine 规则分别表达。共享对
 
 目标目录独立选择 C 数据模型、栈对齐、ISA、OS、环境、过程 ABI、对象合同、异常模型、栈根和链接方式。C long 的宽度由数据模型给出。指针、槽、元数据和派发步长使用目标布局，语言整数宽度不变。WasmGC 继续由引擎管理引用，不能因为 ISA 相同选择其 LIR、库或链接器。
 
-两项均沿 LLVM 代码生成与 .slib 路径。精确活跃性在 LLVM IR 上计算，显式帧在机器指令选择前落实，沿正常和异常边执行 [运行时规范 §1.2](SCOOP-RUNTIME-SPEC.md) 的根恢复。仅机器栈图目标生成 PC 根表、执行机器帧恢复与栈图归一化。显式异常传播不产生原生 LSDA 依赖。宿主 LLVM SDK 的代码生成后端和目标运行库归档分开选择。ARMv7 与普通 wasm32 分别使用 ARM 和 WebAssembly 后端，由配套的 ld.lld 和 wasm-ld 链接，均不消费单独的 libunwind 归档。最终使用相应目标的 C 运行库及链接工具。交叉目标资源按 canonical triple 隔离。ELF32 沿用 ELF 的独立 DWARF 文件和 GNU debug link。WASI 的独立调试文件为保留 DWARF 自定义段的 Wasm 文件，后缀为 .debug，主模块不写 GNU debug link。
+两项均沿 LLVM 代码生成与 .slib 路径。精确活跃性在 LLVM IR 上计算，显式帧在机器指令选择前落实，沿正常和异常边执行 [运行时规范 §1.2](SCOOP-RUNTIME-SPEC.md) 的根恢复。仅机器栈图目标生成 PC 根表、执行机器帧恢复与栈图归一化。显式异常传播不产生原生 LSDA 依赖。宿主 LLVM SDK 的代码生成后端和目标运行库归档分开选择。ARMv7 与普通 wasm32 分别使用 ARM 和 WebAssembly 后端，由配套的 ld.lld 和 wasm-ld 链接，均不消费单独的 libunwind 归档。最终使用相应目标的 C 运行库及链接工具。Linux 原生库查找复用最终链接所选的驱动与链接器，通过链接依赖文件识别脚本和空的兼容归档。WASI 的系统静态库从所选 command CRT 同目录查找。交叉目标资源按 canonical triple 隔离。ELF32 沿用 ELF 的独立 DWARF 文件和 GNU debug link。WASI 的独立调试文件为保留 DWARF 自定义段的 Wasm 文件，后缀为 .debug，主模块不写 GNU debug link。
 
 WASI 的 run 和 test 用 PATH 中的 wasmtime 运行命令模块。应用接收命令行参数，测试时仅将临时事件目录映射给 WASI。普通测试使用模块级输出捕获，需要隔离的测试在独立实例中运行。ARMv7 在兼容 Linux 环境运行，也可交叉构建后交给模拟器。
 
@@ -684,7 +684,7 @@ wrapping 整数运算不携带 nsw/nuw；除零和 signed MIN/-1 已有安全控
 
 C ABI storage 为封闭类型结构：integer、Boolean、Float/Double、带完整 pointee 的 data pointer、带完整 signature 的 function pointer、完整 C-layout struct。只有结果可为 void，只有 Ptr<Unit> 的 pointee 可为 opaque void。by-value struct 关系无环，pointer 可引用 forward-declared struct。
 
-nullable data/code pointer 保留对应 exact enum 与 pointer 类型，不得把同一 enum 绑定到不同 pointee/signature。CLayout 的 aligned/packed 各为 Natural、A1、A2、A4、A8 或 A16。C ABI storage 与 Scoop 值表示分别准确保存；C ABI 分类不能用 Scoop aggregate ABI 代替。
+nullable data/code pointer 保留对应 exact enum 与 pointer 类型，不得把同一 enum 绑定到不同 pointee/signature。C 桥、LLVM 字段索引与常量初始化按目标 data/code pointer 各自的布局计算字段大小和填充，可空指针与对应的非空指针等宽。CLayout 的 aligned/packed 各为 Natural、A1、A2、A4、A8 或 A16。C ABI storage 与 Scoop 值表示分别准确保存；C ABI 分类不能用 Scoop aggregate ABI 代替。
 
 在 Apple 与 Linux 的 AArch64 和 amd64 profile 上，固定参数的 cdecl C extern 未选择 `captureErrno = true` 时，合法 canonical C signature 必须使用 DirectC，包括 integer、Boolean、Float/Double、data/code pointer 和按值 C-layout struct。条件按已有 C-FFI-safe projection 判断，包括 Char、PinnedPtr／GcHandle 与合法 nullable pointer；不把普通 C-layout struct 凭大小或字段数当作标量。Unit 仅映射为 void 结果。errno 捕获继续使用 StorageBridge；本条不扩展 callback、FunPtr 或 native global/TLS 协议。
 

@@ -211,6 +211,21 @@ prepare_cross_system "$arm" "$ARMHF_SYSROOT"
 prepare_cross_system "$wasi" "$WASI_SYSROOT"
 ```
 
+基础库的原生依赖也使用同一套 Clang 和目标 C sysroot。两个目标都能构建 PCRE2、zstd、zlib-ng 和 Brotli。OpenSSL 使用 ARMv7 Linux 配置。归档安装在各自的目标目录，发布目标列表由宿主发行计划单独选择。
+
+```sh
+prepare_cross_libraries() {
+  for recipe in pcre2 compression; do
+    python3 "scripts/build_$recipe.py" --target "$1" --cc "$cc" --native-sysroot "$2" \
+      --build-dir "$PWD/tmp/cross-$1/$recipe" --prefix "$SCOOP_SYSROOT/lib/$1"
+  done
+}
+prepare_cross_libraries "$arm" "$ARMHF_SYSROOT"
+prepare_cross_libraries "$wasi" "$WASI_SYSROOT"
+python3 scripts/build_openssl.py --target "$arm" --cc "$cc" --native-sysroot "$ARMHF_SYSROOT" \
+  --build-dir "$PWD/tmp/cross-$arm/openssl" --prefix "$SCOOP_SYSROOT/lib/$arm/openssl"
+```
+
 下面的用例在递归过程中触发 GC，在异常捕获后再次回收并读取子树。两次运行都应打印 `256`。
 
 ```sh

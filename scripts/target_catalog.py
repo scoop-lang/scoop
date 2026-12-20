@@ -48,7 +48,9 @@ IOS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == 
 IOS_NATIVE_TARGETS = dict.fromkeys(IOS_TARGETS, ("Darwin", "/usr/bin/clang"))
 HMOS_TARGET = "aarch64-unknown-linux-ohos"
 HMOS_PRODUCER = "aarch64-apple-darwin"
-HMOS_NATIVE_TARGETS = {HMOS_TARGET: (None, "clang")}
+ARMHF_TARGET = "armv7-unknown-linux-gnueabihf"
+WASI_TARGET = "wasm32-wasip1"
+CROSS_NATIVE_TARGETS = dict.fromkeys((HMOS_TARGET, ARMHF_TARGET, WASI_TARGET), (None, "clang"))
 
 
 def produced_targets(host):

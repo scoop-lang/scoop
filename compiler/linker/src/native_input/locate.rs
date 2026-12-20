@@ -84,6 +84,10 @@ fn read_bytes(
                     && file.byte_len() == bytes.len() as u64
             })
         }
+        (ValidatedFinalLinkProfile::Wasi(wasi), NativeFileKind::Archive) if system => wasi.inputs()
+            [1..]
+            .iter()
+            .any(|path| path.canonicalize().ok().as_ref() == Some(&locator)),
         (_, NativeFileKind::Archive | NativeFileKind::SharedObject) => {
             profile.elf_inputs().is_some_and(|elf| {
                 elf.system_paths
