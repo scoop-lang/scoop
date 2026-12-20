@@ -80,7 +80,6 @@ BUILTINS = {
     "scoop-link",
     "scoop-lsp",
     "scoop-pm",
-    "scoop-api",
     "scoop-pgo",
     "cc",
     "cc_family",

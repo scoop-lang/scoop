@@ -70,7 +70,6 @@ def arguments(argv):
     parser.add_argument("--scoop-link", type=Path)
     parser.add_argument("--scoop-lsp", type=Path)
     parser.add_argument("--scoop-pm", type=Path)
-    parser.add_argument("--scoop-api", type=Path)
     parser.add_argument("--scoop-pgo", type=Path)
     parser.add_argument(
         "--target",
@@ -220,7 +219,6 @@ def environment(repo, work, fixtures, args):
         "scoop-link",
         "scoop-lsp",
         "scoop-pm",
-        "scoop-api",
         "scoop-pgo",
     ):
         configured = getattr(args, name.replace("-", "_")) or os.environ.get(
@@ -240,7 +238,6 @@ def environment(repo, work, fixtures, args):
         "scoop-link",
         "scoop-lsp",
         "scoop-pm",
-        "scoop-api",
         "scoop-pgo",
         "cc",
         "ar",

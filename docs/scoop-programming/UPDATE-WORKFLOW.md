@@ -2,7 +2,7 @@
 
 日期：2026-11-12。适用对象：编译器、内置库、正式 CLI、语言服务、文档、示例和发行工具的维护者。配套[改进计划](PLAN.md)。
 
-编程 skill 在 [scoop-lang/scoop-programming-skill](https://github.com/scoop-lang/scoop-programming-skill) 中维护。离线示例与阅读器在 [scoop-lang/scoop-example](https://github.com/scoop-lang/scoop-example) 中维护。移动应用工程模板与命令用法由 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 和 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 维护。验证前选用配套的 `scoop api` 与 `scoop-lsp query` 等命令。流程遵守仓库 AGENTS.md 与权威规范，不新增审批、认证或通用检查框架。
+编程 skill 在 [scoop-lang/scoop-programming-skill](https://github.com/scoop-lang/scoop-programming-skill) 中维护。离线示例与阅读器在 [scoop-lang/scoop-example](https://github.com/scoop-lang/scoop-example) 中维护。移动应用工程模板与命令用法由 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 和 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 维护。[API 阅读器](https://github.com/scoop-lang/scoop-api) 也在独立仓库维护。需要验证查询时，按[安装说明](../scoop-doc/API.md#查询)准备阅读器及其生成器。流程遵守仓库 AGENTS.md 与权威规范，不新增审批、认证或通用检查框架。
 
 ## 1. 何时执行，谁负责
 
@@ -149,8 +149,8 @@ python3 "$SCOOP_MAINT_EXAMPLES/scripts/run_examples.py" \
 
 ## 7. 发布与安装验证
 
-1. 使用 `scripts/package_toolchain.py` 组装候选包，确认宿主命令、各目标的系统库及文档在对应归档中。编程 skill 和示例阅读器分别由独立仓库发布。
-2. 按现有发行流程将同一候选版本所需组件合并安装到测试目录，使用其中真实命令编译相关程序并生成对应目标文档。验证示例时，先用 `scoop install` 安装阅读器。该测试目录服务安装合同，不为每个普通 consumer 复制完整 sysroot。
+1. 使用 `scripts/package_toolchain.py` 组装候选包，确认宿主命令、各目标的系统库及文档在对应归档中。编程 skill、API 阅读器和示例阅读器分别由独立仓库发布。
+2. 按现有发行流程将同一候选版本所需组件合并安装到测试目录，使用其中真实命令编译相关程序并生成对应目标文档。验证 API 查询或示例时，用 `scoop install` 安装相应阅读器。该测试目录服务安装合同，不为每个普通 consumer 复制完整 sysroot。
 3. 同一套命令、目标库、声明、示例、skill 和生成文档应描述同一能力。查询或运行失败时报告实际问题，不自动换工具链、清空缓存或补建未准备的系统库。
 4. 修改 skill 目录结构或安装方式时，在独立仓库根目录运行 `npx skills add . --list`，再从临时项目安装该本地仓库，确认能读取入口、界面元数据和参考资料。
 5. 检查版本只使用现有版本/组件信息和真实调用，不增加摘要收据、生产过程审计、命中产物内容验证或来源认证。保留源码、工具和原产物，缓存验证遵循普通输入变化与复用规则。

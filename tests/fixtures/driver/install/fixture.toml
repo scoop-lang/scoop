@@ -2,12 +2,12 @@ schema = 1
 name = "pm-local-publish-and-install"
 inputs = ["tools", "generator", "generated.scoop"]
 support = ["exercise.py"]
-tools = ["scoop", "scoopc", "scoop-link", "scoop-pm", "scoop-api", "python"]
+tools = ["scoop", "scoopc", "scoop-link", "scoop-pm", "python"]
 tags = ["driver", "pm", "registry", "generator", "install"]
 
 [[steps]]
 name = "exercise"
-argv = ["${python}", "${fixture}/exercise.py", "${scoop}", "${scoop-pm}", "${scoop-api}", "${sysroot}", "${cache}"]
+argv = ["${python}", "${fixture}/exercise.py", "${scoop}", "${scoop-pm}", "${sysroot}", "${cache}"]
 exit = 0
 stdout = "user tools passed\n"
 timeout = 900

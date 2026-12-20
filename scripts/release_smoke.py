@@ -41,8 +41,25 @@ def check_host_archive(names, component, windows):
         if path.parent == directory and path.match(pattern)
     }
     suffix = ".exe" if windows else ""
-    if commands != {name + suffix for name in ("scoop-api", "scoop-pgo")}:
+    if commands != {"scoop-pgo" + suffix}:
         raise SystemExit(f"Unexpected bundled subcommands in {component}: {sorted(commands)}")
+
+
+def check_api_docs(installed, target):
+    site = installed / "docs" / target
+    index = json.loads((site / "api/index.json").read_text(encoding="utf-8"))
+    core = next(
+        (c for c in index["cones"] if c["coordinate"].startswith("scoop:scoop.core:")), None
+    )
+    if index["schema"] != 1 or index["target"] != target or core is None:
+        raise ValueError(f"Invalid API index for {target}")
+    data = json.loads((site / core["file"]).read_text(encoding="utf-8"))
+    if (
+        data["schema"] != 1
+        or data["coordinate"] != core["coordinate"]
+        or not any(item["qualifiedName"] == "String" for item in data["declarations"])
+    ):
+        raise ValueError(f"Invalid core API data for {target}")
 
 
 def check_macho(binary, target, release):
@@ -134,14 +151,7 @@ def main():
     )
     driver = installed / "bin" / ("sco.exe" if windows else "scoop")
     build = [driver, "build", "--jobs", args.jobs]
-    selection = [] if default == host_definition(host)["default_target"] else ["--target", default]
-    api = json.loads(
-        subprocess.check_output(
-            [driver, "api", "search", "String", "--limit", "1", "--format", "json", *selection]
-        )
-    )
-    if not api["items"] or api["target"] != default:
-        raise ValueError("The packaged API command could not read the default target's site")
+    check_api_docs(installed, default)
     plan = (installed / "share/scoop/install/targets.list").read_text().splitlines()
     if (
         list(info["targets"]) != plan
@@ -190,24 +200,7 @@ def main():
         subprocess.run([*build, source, "--release", "--target", WASM_GC, "-o", module], check=True)
         if module.read_bytes()[:4] != b"\0asm":
             raise ValueError("Missing Wasm module")
-        api = json.loads(
-            subprocess.check_output(
-                [
-                    driver,
-                    "api",
-                    "search",
-                    "String",
-                    "--limit",
-                    "1",
-                    "--format",
-                    "json",
-                    "--target",
-                    WASM_GC,
-                ]
-            )
-        )
-        if not api["items"] or api["target"] != WASM_GC:
-            raise ValueError("Cannot read installed Wasm GC API")
+        check_api_docs(installed, WASM_GC)
     for target in hmos_targets:
         library = installed.parent / "libscoop_app.so"
         subprocess.run(

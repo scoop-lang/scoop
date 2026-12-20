@@ -45,7 +45,7 @@
 ## B3 API 数据与查询
 
 - 文档生成器从现有可见声明与公开绑定投影 schema 1，按实际目标发布索引和各 Cone 数据。API 文件参与已有文档发布及增量更新；没有建立另一套语义检查或缓存。
-- 独立 `scoop-api` 阅读器随 commands 安装，由 `scoop api search/show` 分发。支持目标、Cone、接收者、分页和 text/JSON；所有重载及 re-export 路径保留，名称特殊字符使用可复制的反引号导入路径，实例成员保留所属类型。正常空结果退出 0，读取/格式错误与用法错误分别退出 1/2，错误写 stderr。
+- [scoop-api](https://github.com/scoop-lang/scoop-api) 阅读器现已迁至独立仓库，通过 `scoop install scoop:scoop-api` 安装。查询入口仍为 `scoop api search/show`。支持目标、Cone、接收者、分页和 text/JSON；所有重载及 re-export 路径保留，名称特殊字符使用可复制的反引号导入路径，实例成员保留所属类型。正常空结果退出 0，读取/格式错误与用法错误分别退出 1/2，错误写 stderr。
 - 签名、约束、属性访问器可见性、文档标签、源码范围和示例引用来自实际材料。未发布详情的绑定仍可发现，并明确缺失部分；不把文档可见性当作当前项目调用已经合法。
 - 3 项阅读器 Rust 测试、25 项文档测试、6 组正式文档 CLI fixture 通过，覆盖真实 std/test 重载、公开别名、Unicode、隐藏声明、属性访问器、来源、错误流和增量移除旧声明。新增文件导致的增量文件数期望同步为 13；实例成员筛选在真实 Result 属性与 ChildProcess 方法上验证。
 - macOS/AArch64 安装站点实际发布 44 个内置 Cone，安装后的驱动查询 Option、assertEquals、ChildProcess、NO_COLOR 和空结果通过。Ruff、Rust/Scoop 格式化、目标 crate Clippy、84 项 fixture 规则测试（4 项平台跳过）、4 项打包布局测试、9 项示例阅读器测试和 skill 结构/引用检查通过。当前 Rust 1.99 对未修改依赖仍有已有 Clippy warnings；没有据此声称其他平台运行已验收。

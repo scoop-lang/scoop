@@ -47,11 +47,11 @@ fn api_projection_keeps_signatures_bindings_constraints_and_missing_documentatio
     let inputs = [input];
     let catalog = SiteCatalog::new(&inputs, SiteOptions::default()).unwrap();
     let renderer = SiteRenderer::new(&catalog).unwrap();
-    let index: scoop_api::Index =
+    let index: api::Index =
         serde_json::from_slice(&renderer.api_index("aarch64-apple-darwin").unwrap().contents)
             .unwrap();
     assert_eq!(index.target, "aarch64-apple-darwin");
-    let data: scoop_api::Cone =
+    let data: api::Cone =
         serde_json::from_slice(&renderer.api_data(&inputs[0]).unwrap().contents).unwrap();
     assert_eq!(data.declarations.len(), 3);
     assert_eq!(data.bindings.len(), 1);

@@ -13,6 +13,7 @@ import build_host
 import package_component
 import package_manifest
 import package_toolchain
+from build_external_command import COMMANDS
 from build_support import RELEASE_CONFIG
 from release_smoke import check_host_archive, smoke_targets
 from target_catalog import IOS_TARGETS, WASM_GC, host_definition, ordered_targets, release_plan
@@ -175,11 +176,11 @@ class SharedTargets(unittest.TestCase):
         for host in (MAC, LINUX, WINDOWS):
             windows = host == WINDOWS
             suffix = ".exe" if windows else ""
-            files = [f"{directory}/scoop-{name}{suffix}" for name in ("api", "pgo")]
+            files = [f"{directory}/{name}{suffix}" for name in COMMANDS]
             if windows:
                 files.append(f"{directory}/libunwind.dll")
             check_host_archive(files, host, windows)
-            for name in ("bundle", "ios", "hmos"):
+            for name in ("api", "bundle", "ios", "hmos"):
                 with self.subTest(host=host, name=name), self.assertRaisesRegex(SystemExit, name):
                     check_host_archive([*files, f"{directory}/scoop-{name}{suffix}"], host, windows)
 

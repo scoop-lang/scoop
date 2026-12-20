@@ -12,7 +12,13 @@ scoop --version
 
 采用共享清单的发行在各宿主上列出同一组目标，初装只取本机工具和默认目标。已有版本的可安装范围以 `target list` 为准。可以在 macOS 或 Linux 上添加 `x86_64-w64-windows-llvm-mingw-ucrt`，执行 `scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe`，再到 Windows 上运行程序。其他目标可能还要安装对应的 SDK 或交叉工具链。
 
-手动安装时将同一发行的归档解压到同一目录，把 `bin` 加入 PATH。在 Unix 上运行 `sh post-install.sh --all-targets`，Windows 上运行 `.\post-install.ps1 --all-targets`，生成已装目标的离线文档入口 `docs/index.html`。每个目标自身的站点和 API 索引已随包提供。可用 `scoop api --help` 查看离线 API 查询方式。
+手动安装时将同一发行的归档解压到同一目录，把 `bin` 加入 PATH。在 Unix 上运行 `sh post-install.sh --all-targets`，Windows 上运行 `.\post-install.ps1 --all-targets`，生成已装目标的离线文档入口 `docs/index.html`。每个目标自身的站点和 API 索引已随包提供。命令行查询使用[独立阅读器](https://github.com/scoop-lang/scoop-api)。安装 0.1.0 时需先安装 `scoop.codec` 生成器。Windows 使用 `sco`。
+
+```sh
+scoop install scoop:scoop-codec-generator
+scoop install scoop:scoop-api
+scoop api show String --cone scoop.core
+```
 
 宿主包包含驱动、编译器、链接器、PM、LSP、扩展命令、LLVM、LLDB、调试 Python、公共头和许可证。Windows 驱动名为 `sco.exe`。每个目标包包含 core、test、四种 runtime 及其链接资源。支持 profiling 的目标还包括训练和反馈变体。MinGW 和鸿蒙目标的 SDK 文件在各自包内。Windows MSVC 目标使用已安装的 Visual Studio C++ 工具和 Windows SDK。
 
@@ -126,7 +132,7 @@ scoop install scoop:scoop-db-generator     # scoop.db
 
 用 `scoop install --list` 查看已安装的坐标与入口，用 `scoop uninstall group:name` 删除该包的全部入口。
 
-宿主自带的外部子命令 `api` 和 `pgo` 安装在 `libexec/scoop/commands/`，`scoop install` 安装的子命令位于 `$SCOOP_HOME/commands/`。例如，[离线示例阅读器](https://github.com/scoop-lang/scoop-example) 自带程序源码和说明，安装后可用 `scoop example` 浏览。
+宿主自带的外部子命令 `pgo` 安装在 `libexec/scoop/commands/`，`scoop install` 安装的子命令位于 `$SCOOP_HOME/commands/`。例如，[离线示例阅读器](https://github.com/scoop-lang/scoop-example) 自带程序源码和说明，安装后可用 `scoop example` 浏览。
 
 ```sh
 scoop install scoop:scoop-example

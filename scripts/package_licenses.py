@@ -73,7 +73,6 @@ def collect_bin(root, repository, host):
         in {
             "scoop",
             "scoopc",
-            "scoop-api",
             "scoop-linker",
             "scoop-lsp",
             "scoop-pm",

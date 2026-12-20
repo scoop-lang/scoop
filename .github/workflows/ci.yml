@@ -175,5 +175,5 @@ jobs:
             --filter tool-versions --filter cli-diagnostics-source-snippets --filter test-list \
             --filter cli-library-toolchain --filter cli-program --filter native-dso \
             --filter linux-aapcs64-arguments --filter 'generator-*' --filter 'check-generator*' \
-            --filter pm-local-publish-and-install \
+            --filter pm-local-publish-and-install --filter doc-cli-api-data --filter cli-closed-output \
             --filter prebuilt-sysroot --filter pm-static-registry-build
