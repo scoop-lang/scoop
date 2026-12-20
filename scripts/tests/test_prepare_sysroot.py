@@ -139,6 +139,19 @@ class SysrootSelectionTests(unittest.TestCase):
             self.assertEqual(cone_order(root, root, DARWIN), ["scoop.core"])
             self.assertEqual(cone_order(root, root, "x86_64-unknown-linux-musl"), ["scoop.core"])
 
+    def test_development_workspace_uses_declared_coordinates_for_test_runtime(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workspace, coordinates = prepare_sysroot.development_workspace(
+                root, cone_directories(), ["test-runtime"], root / "lib"
+            )
+            manifest = tomllib.loads((workspace / "Cone.toml").read_text(encoding="utf-8"))
+            self.assertEqual(coordinates["test-runtime"], "scoop.tests:runtime")
+            self.assertEqual(
+                manifest["overrides"]["scoop.tests:runtime"]["artifact"],
+                str(root / "lib/test-runtime.slib"),
+            )
+
     def test_repository_graph_is_complete_for_every_target(self):
         sources = {
             name: tomllib.loads((directory / "Cone.toml").read_text(encoding="utf-8"))

@@ -32,7 +32,7 @@ HMOS 第三方库的准备脚本使用宿主的 LLVM 22 工具和同一 OHOS 目
 
 发行按 host 和 canonical target triple 分包。Windows 使用单个 gnullvm Rust 宿主构建命令、扩展和 runtime 准备工具。每个 MinGW 目标在自身的 `lib/<target>/toolchain` 保存完整 C／C++ 头、对应 CRT、启动对象、导入库、编译器 builtins 和许可；MSVC UCRT 使用 Windows SDK 和 Visual Studio Build Tools。
 
-目标构建入口准备 runtime 的原生依赖，按 `sysroot/libraries/versions.toml` 的 `bundled_cones` 编译随附 Cone 并生成文档。支持 profiling 的目标还生产采集、反馈与 profile runtime。维护者可显式准备开发库 workspace，开发产物通过 workspace 的 artifact overrides 使用。Linux GNU 默认使用所选 LLVM 的 Clang，musl 使用本目标工具链。
+目标构建入口准备 runtime 的原生依赖，按 `sysroot/libraries/versions.toml` 的 `bundled_cones` 编译随附 Cone 并生成文档。支持 profiling 的目标还生产采集、反馈与 profile runtime。维护者可显式准备开发库 workspace。成员路径采用源码目录，构建和 artifact overrides 采用各自 Cone.toml 声明的 group 与 name。Linux GNU 默认使用所选 LLVM 的 Clang，musl 使用本目标工具链。
 
 一个 Cone 是一次独立编译的单位。library 和 executable Cone 都产生完整 `.slib`；executable 的最终程序由独立链接阶段从产物闭包生成。产物是编译结果，不承担独立分发认证或源码／工具移除后的可用性保证。缓存只判断正常输入是否变化，不检查输出是否遭到外部破坏。
 
