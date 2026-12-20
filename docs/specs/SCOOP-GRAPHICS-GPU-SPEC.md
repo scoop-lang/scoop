@@ -1,6 +1,8 @@
 # Scoop 原生 GPU buffer 接入
 
-wasm32 GC 支持 CPU Raster 和浏览器 WebGL 2。此处的原生 GPU 设备、外部纹理及同步接口只适用于对应机器目标。Raster 帧使用显式像素格式、行距与尺寸，读取前重新取得当前线性内存视图。
+wasm32 GC 支持 CPU Raster、浏览器 WebGL 2 和可选的 WebGPU。此处的原生 GPU 设备、外部纹理及同步接口只适用于对应机器目标。Raster 帧使用显式像素格式、行距与尺寸，读取前重新取得当前线性内存视图。
+
+浏览器的 `scoop.graphics.native.webgpu.WebGPUContext` 从当前严格请求 WebGPU 的实例取得设备并配置画布。每次挂载独立持有 Graphite 设备、记录器和受限的图像缓存。只允许一个活动注册。呈现前重新检查尺寸和设备。GPU 图像和离屏目标保持设备依赖，不能由不同设备直接消费。不向应用借出浏览器 GPU 原生句柄。
 
 浏览器中 `scoop.graphics.native.webgl.WebGLContext.tryCreate()` 借用本次运行的画布，每个实例同时只有一个活动设备。尚未取得 WebGL 2 上下文时可返回 None。已经取得后创建 SDK 注册、Ganesh 接口或目标失败时报告 GraphicsException。目标仅在所属设备、线程和物理尺寸有效时呈现。关闭释放本次注册，设备丢失时放弃失效资源。恢复必须建立新设备和新目标。离屏图像可保留设备引用，跨设备使用须先检查 Canvas.isCompatible。
 

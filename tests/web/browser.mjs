@@ -1,5 +1,6 @@
 // Run the built applications at a non-root URL with real Wasm GC, EH and C imports.
 import assert from "node:assert/strict";
+import { noAdapter, webgpuLifetime } from "./webgpu.mjs";
 import { galleryTests } from "./gallery.mjs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -796,15 +797,23 @@ async function editing(page) {
     assert.equal(await page.evaluate(() => canvas.style.cursor),"");
 }
 
-const tests = { lifecycle, redraw: page => externalRedraw(page, "raster"),
-    gpuRedraw: page => externalRedraw(page, "webgl2"), counter, state, editor, webgl, gpu, gpuEditor, gpuState, selection, inputs, editing,
-    ...galleryTests({ engine, probeWebGL, mount, close, quiet, screenshot, restore }) };
+let webgpu = engine === "chromium" && process.env.SCOOP_TEST_WEBGPU === "1";
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
     browser = await ({ chromium, firefox, webkit })[engine].launch(
         engine === "chromium" && process.env.CHROME ? { executablePath: process.env.CHROME } : {});
     console.log(engine, browser.version());
+    if (engine === "chromium" && process.env.SCOOP_TEST_WEBGPU === "auto") {
+        const probe = await browser.newPage();
+        await probe.goto("http://127.0.0.1:" + server.address().port + "/");
+        webgpu = await probe.evaluate(async () => !!await navigator.gpu?.requestAdapter());
+        await probe.close();
+        if (!webgpu) console.log("No WebGPU adapter on this runner. Running strict selection tests only for WebGPU.");
+    }
+    const tests = { noAdapter, ...(webgpu ? { webgpuLifetime } : {}), lifecycle, redraw: page => externalRedraw(page, "raster"),
+        gpuRedraw: page => externalRedraw(page, "webgl2"), counter, state, editor, webgl, gpu, gpuEditor, gpuState, selection, inputs, editing,
+        ...galleryTests({ engine, webgpu, probeWebGL, mount, close, quiet, screenshot, restore }) };
     for (const name of selected.length ? selected : Object.keys(tests)) {
         if (name === "measureGallery" || name === "measureEditor") {
             assert.equal(engine, "chromium");
@@ -818,7 +827,10 @@ try {
             if (name.startsWith("gallery")) page.setDefaultTimeout(10000);
             const errors = [];
             page.on("pageerror", error => { console.error(error); errors.push(error.message); });
-            page.on("console", m => { if (m.type() !== "warning") console.log(m.text()); });
+            page.on("console", m => {
+                if (m.type() !== "warning") console.log(m.text());
+                if (webgpu && m.type() === "error" && m.text().startsWith("[skia]")) errors.push(m.text());
+            });
             await open(page, "http://127.0.0.1:" + server.address().port + "/");
             console.log(name, "DPR", ratio);
             await tests[name](page);

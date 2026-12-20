@@ -154,15 +154,17 @@ jobs:
           gn=$(PYTHONPATH=sysroot/libraries/base/scripts/registry python -c \
             'import os, pathlib, build_native; print(build_native.fetch_gn(pathlib.Path(os.environ["RUNNER_TEMP"])))')
           target=wasm32-unknown-wasmgc
-          python scripts/build_skia.py --target "$target" --gn "$gn" \
+          python scripts/build_skia.py --target "$target" --webgpu --gn "$gn" \
             --build-dir "$RUNNER_TEMP/skia" --prefix "$SCOOP_SYSROOT/lib/$target"
           web="$RUNNER_TEMP/browser"
-          python tests/web/prepare.py "$web/apps"
+          # The SDK also adds include flags to already preprocessed input.
+          EMCC_CFLAGS="--use-port=emdawnwebgpu -Wno-unused-command-line-argument" \
+            python tests/web/prepare.py "$web/apps"
           npm install --prefix "$web" --no-save playwright@1.66.1
           "$web/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
           cp tests/web/*.mjs "$web/"
           for engine in chromium firefox webkit; do
-            node "$web/browser.mjs" "$engine" "$web/apps"
+            SCOOP_TEST_WEBGPU=auto node "$web/browser.mjs" "$engine" "$web/apps"
           done
       - name: Test core
         run: |

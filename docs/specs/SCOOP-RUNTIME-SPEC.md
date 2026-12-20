@@ -1062,7 +1062,9 @@ JSON／CLI 保留各自完整 token 语法，随后复用 std 的普通 Scoop �
 
 ### Web 应用实例与事件退出
 
-混合程序的默认入口接受可选的 `canvas` 与 `renderer`。后者只接受 `raster`（默认）、`webgl2` 和 `auto`，其余值在实例化前以 TypeError 拒绝。每个实例通过 `Module["scoopWindow"]` 独立取得 canvas 和请求的 renderer，在选定窗口后端后写入 activeRenderer。挂载句柄的只读 renderer 反映最后成功选择的后端，选择前为 null。未挂载窗口时返回原退出码。成功挂载则交给调用者可重复调用的 `close()` 和观察结束的 `done` Promise。主入口只调用一次。DOM、代理和帧事件通过 §4.3 的注册入口同步投递。显式退出正常完成并保留指定退出码。回调返回后检查失败，未处理的语言异常报告为 Scoop 错误。JS 异常、链接失败、引擎 trap 保持原错误类型。退出或失败时停止投递，安全退出活动调用后释放资源和固定区，废弃实例。启动失败不返回半挂载的实例。
+混合程序的默认入口接受可选的 `canvas` 与 `renderer`。后者只接受 `raster`（默认）、`webgl2`、`webgpu` 和 `auto`，其余值在实例化前以 TypeError 拒绝。每个实例通过 `Module["scoopWindow"]` 独立取得 canvas 和请求的 renderer，在选定窗口后端后写入 activeRenderer。挂载句柄的只读 renderer 反映最后成功选择的后端，选择前为 null。未挂载窗口时返回原退出码。成功挂载则交给调用者可重复调用的 `close()` 和观察结束的 `done` Promise。主入口只调用一次。DOM、代理和帧事件通过 §4.3 的注册入口同步投递。显式退出正常完成并保留指定退出码。回调返回后检查失败，未处理的语言异常报告为 Scoop 错误。JS 异常、链接失败、引擎 trap 保持原错误类型。退出或失败时停止投递，安全退出活动调用后释放资源和固定区，废弃实例。启动失败不返回半挂载的实例。
+
+显式请求 `webgpu` 时，装载器在编译应用的同时通过浏览器申请本次运行独占的 GPUDevice。原生模块初始化时通过 scoopWindow.webgpuSupported 声明支持。缺少原生支持、画布、适配器或设备时启动失败。进入用户代码前通过 scoopWindow.gpuDevice 传入设备。设备丢失或未捕获的设备错误终止挂载，done 拒绝并报告错误。启动失败、提前退出及正常关闭都释放设备。其他模式不申请设备。
 
 ## 7. 程序启动与退出
 

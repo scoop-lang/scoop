@@ -1,3 +1,4 @@
+import { observeWebGPU } from "./webgpu.mjs";
 // Each marker is a distinct action or fragment in the detail pane, separate
 // from the navigation title. Any new, missing or duplicate page fails the tour.
 import assert from "node:assert/strict";
@@ -139,9 +140,10 @@ async function size(page, width, height = 760) {
     await settle(page);
 }
 
-export function galleryTests({ engine, probeWebGL, mount, close, quiet, screenshot, restore }) {
+export function galleryTests({ engine, webgpu, probeWebGL, mount, close, quiet, screenshot, restore }) {
     async function start(page, renderer) {
         if (renderer === "webgl2" && !await probeWebGL(page)) return false;
+        if (renderer === "webgpu") await observeWebGPU(page);
         await size(page, 500);
         await page.evaluate(install);
         await mount(page, "gallery", renderer);
@@ -174,7 +176,7 @@ export function galleryTests({ engine, probeWebGL, mount, close, quiet, screensh
         console.log(renderer, titles.length, "gallery pages");
         await settle(page);
         await quiet(page);
-        if (renderer === "webgl2") assert.equal(await page.evaluate(() => framesSeen + readbacks), 0);
+        if (renderer !== "raster") assert.equal(await page.evaluate(() => framesSeen + readbacks), 0);
         await close(page);
     }
 
@@ -360,6 +362,11 @@ export function galleryTests({ engine, probeWebGL, mount, close, quiet, screensh
     }
 
     return {
+        ...(webgpu ? {
+            galleryWebGPU: page => interactions(page, "webgpu"),
+            galleryWebGPUTasks: page => tasks(page, "webgpu"),
+            galleryWebGPUTour: page => tour(page, "webgpu"),
+        } : {}),
         galleryHost,
         gallery: page => interactions(page, "raster"),
         galleryGpu: page => interactions(page, "webgl2"),
