@@ -1118,18 +1118,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scoop-api"
-version = "0.1.3"
-dependencies = [
- "clap",
- "scoop-source",
- "scoop-target-data",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "scoop-ast"
 version = "0.1.3"
 dependencies = [
@@ -1178,7 +1166,6 @@ dependencies = [
  "minijinja",
  "pathdiff",
  "pulldown-cmark",
- "scoop-api",
  "scoop-ast",
  "scoop-hir",
  "scoop-identity",

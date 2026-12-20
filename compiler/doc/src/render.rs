@@ -4,6 +4,7 @@ use crate::model::*;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
+mod api;
 mod catalog;
 mod data;
 mod markdown;

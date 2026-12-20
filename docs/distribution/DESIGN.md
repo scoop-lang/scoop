@@ -28,7 +28,7 @@ Scoop 的 `sysroot/src/` 保存两个系统 Cone，`sysroot/vendor/` 保存直�
 | `target-<triple>` | 每个 canonical triple 一份，含本目标四种 runtime、其链接必需文件、随附 SDK、支持的 profiling 变体，以及 `scoop.core`、`scoop.test` 的预编译库及随库文档。 | 默认装 host 的 `default-target`。交叉编译用 `target add <triple>`，同一 triple 的目标包可由多个 host 共用。 |
 | registry Cone | 其余 Cone（含 `scoop.std`、`scoop.platform`）各用自己的 `group:name:version` 发布。一版一份共享源码归档，内含独立 `Cone.toml`、Scoop／C 等源码、头文件、资源及许可。拥有第三方静态库的 Cone 还为每个适用 triple 发布一份包含该目标全部随包 `.a` 的归档。 | PM 为项目选择版本和目标，按操作取得所需归档。纯源码 Cone 和仅使用系统 SDK 的 Cone 只发源码。 |
 
-**宿主资源。** 随附命令安装在 `libexec/scoop/commands/`，包括 `scoop-api` 和 `scoop-pgo`。驱动优先查找所选工具链，随后查找用户命令目录 `$SCOOP_HOME/commands`（默认 `~/.scoop/commands`）。[桌面打包工具](https://github.com/scoop-lang/scoop-bundle) 通过 `scoop install scoop:scoop-bundle` 安装。[示例阅读器](https://github.com/scoop-lang/scoop-example) 通过 `scoop install scoop:scoop-example` 安装到用户命令目录，示例材料内嵌在可执行文件中。[iOS](https://github.com/scoop-lang/scoop-ios) 和 [HarmonyOS](https://github.com/scoop-lang/scoop-hmos) 工程工具也通过 `scoop install` 安装，分别由 `scoop:scoop-ios` 和 `scoop:scoop-hmos` 提供工程模板。宿主包的 `share/scoop/include/` 提供 runtime 和平台公共头文件，供 native 编译使用。[宿主构建](../../scripts/build_host.py) · [扩展命令发现](../../compiler/scoop/src/cli/external.rs) · [原生编译入口](../../compiler/toolchain/src/native/prepare.rs)
+**宿主资源。** 随附命令 `scoop-pgo` 安装在 `libexec/scoop/commands/`。驱动优先查找所选工具链，随后查找用户命令目录 `$SCOOP_HOME/commands`（默认 `~/.scoop/commands`）。[API 阅读器](https://github.com/scoop-lang/scoop-api) 通过 `scoop install scoop:scoop-api` 安装。[桌面打包工具](https://github.com/scoop-lang/scoop-bundle) 通过 `scoop install scoop:scoop-bundle` 安装。[示例阅读器](https://github.com/scoop-lang/scoop-example) 通过 `scoop install scoop:scoop-example` 安装到用户命令目录，示例材料内嵌在可执行文件中。[iOS](https://github.com/scoop-lang/scoop-ios) 和 [HarmonyOS](https://github.com/scoop-lang/scoop-hmos) 工程工具也通过 `scoop install` 安装，分别由 `scoop:scoop-ios` 和 `scoop:scoop-hmos` 提供工程模板。宿主包的 `share/scoop/include/` 提供 runtime 和平台公共头文件，供 native 编译使用。[宿主构建](../../scripts/build_host.py) · [扩展命令发现](../../compiler/scoop/src/cli/external.rs) · [原生编译入口](../../compiler/toolchain/src/native/prepare.rs)
 
 Windows 宿主包按 PE 导入表收集随工具分发的 DLL。优先使用 LLVM、调试器及 Python 提供的私有依赖。Windows 加载器负责解析 API 集和系统目录中的 DLL，打包时跳过这些导入，也不继续遍历系统 DLL 的依赖。找不到普通 DLL 时，打包失败并指出导入者。
 
@@ -55,7 +55,7 @@ Windows 宿主包按 PE 导入表收集随工具分发的 DLL。优先使用 LLV
 
 - **发布构建。** 把宿主二进制、随附子命令与公共头装入 `toolchain`。将 core 和 test 及其依赖闭包作为目标构建入口，解除 `build_target.py`、`prepare_sysroot.py`、打包文件列表、许可证归集对全量 base／GUI 和第三方配方的依赖。Skia、OpenSSL、压缩库、PCRE2 等改为各 Cone 的发布输入。开发全库测试可显式准备源码 workspace，同一轮发行的 target 作业只生产 runtime 和core 和 test。同步精简宿主 `share/scoop/toolchain.toml` 中按 target 枚举的系统库与上游版本，独立库版本与原生配方由各 Cone 维护。上游 vendor 源码与完整开发 SDK 作为维护构建输入。同步 workflow、manifest 片段合并及归档引用检查。[目标构建](../../scripts/build_target.py) · [sysroot 准备](../../scripts/prepare_sysroot.py) · [组件打包](../../scripts/package_component.py) · [发行工作流](../../.github/workflows/release.yml)
 - **安装器与官网。** `scoop-install` 改写 manifest 解析、默认归档选择、安装状态和组件增删。默认下载 host toolchain、一个 target 及其必要 native SDK。增删 target 只变更其独占文件，升级保留用户选择的目标。发布前须确认配套安装器可读取没有共享工具包的清单，升级时跳过旧版独有的组件。新版本在自己的目录完成安装后切换活动版本及命令入口。官网索引生成器和 CI 识别新 ID、生产宿主与对象路径。官网 `install.sh`／`install.ps1` 指向支持 schema 3 的安装器并透传组件选项。固定版本清单就绪后再更新 `latest.toml`。[安装器组件模型](https://github.com/scoop-lang/scoop-install/blob/e5d887582c6a27c4a9d6a83d0268dbff4a06620e/src/model.rs) · [官网发布工具](https://github.com/scoop-lang/scoop-lang.org/blob/22b8c603dd15171ed60967fb450ec3cc849694fc/tools/publish_release_index.py)
-- **消费入口。** 随库交付的 API 站点替代安装后的全库源码扫描，`scoop-install docs` 与两个 `post-install` 脚本改为按已装目标发现站点。更新 `scoop api` 对安装根的推断、LSP 对 registry 源码的定位、PGO 对项目依赖的源码发现，以及示例、fixture 与编程材料中关于预装 GUI／安装 sources 的说明。PM 管理 registry 缓存，安装器按发行版本和组件管理文件。构建缺少目标环境时提示 `scoop-install target add <triple>`，安装 target 时只下载发行清单列出的组件。[API 命令](../../compiler/api/src/main.rs) · [PGO 库发现](../../compiler/scoop/src/discovery/profile_libraries.rs) · [安装后脚本](../../scripts/distribution/post-install.sh)
+- **消费入口。** 随库交付的 API 站点替代安装后的全库源码扫描，`scoop-install docs` 与两个 `post-install` 脚本改为按已装目标发现站点。更新 LSP 对 registry 源码的定位、PGO 对项目依赖的源码发现，以及示例、fixture 与编程材料中关于预装 GUI／安装 sources 的说明。PM 管理 registry 缓存，安装器按发行版本和组件管理文件。构建缺少目标环境时提示 `scoop-install target add <triple>`，安装 target 时只下载发行清单列出的组件。[API 数据](../scoop-doc/API.md) · [PGO 库发现](../../compiler/scoop/src/discovery/profile_libraries.rs) · [安装后脚本](../../scripts/distribution/post-install.sh)
 
 ### 实施顺序与验收
 
@@ -153,7 +153,7 @@ LLVM 源码包保存构建输入；prefix 中的生成头、CMake exports 和机
 
 | 资源 | 发行处理 |
 | --- | --- |
-| Scoop 五个宿主命令、`scoop-api` 和 `scoop-pgo` | 保留当前公开名称、命令目录和版本信息 |
+| Scoop 五个宿主命令和 `scoop-pgo` | 保留当前公开名称、命令目录和版本信息 |
 | Clang／clang++／clang-cl、LLD 各实际入口 | 保留供已有 native 编译和链接流程使用的入口及其正常别名 |
 | LLVM 对象、归档和资源工具 | 保留 `llvm-ar`／ranlib、readobj、nm、objcopy、strip、symbolizer、dsymutil；Windows 保留 rc／windres／cvtres |
 | LLDB／lldb-dap、argdumper、平台 debug server | 保留现有调试功能使用的程序、Python 模块和 formatter |

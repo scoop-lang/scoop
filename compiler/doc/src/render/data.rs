@@ -1,7 +1,6 @@
 //! The public API format is a projection, not the private ConeInput cache format.
 
 use super::*;
-use scoop_api as api;
 
 impl SiteRenderer<'_, '_> {
     pub fn api_index(&self, target: &str) -> Result<RenderedFile> {

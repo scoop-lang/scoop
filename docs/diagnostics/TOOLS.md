@@ -46,19 +46,19 @@
 
 | 清单序号 | 领域/实现模块 | 来源形式 | 英文文案模板 | 实现位置 |
 | --- | --- | --- | --- | --- |
-| <a id="t0034"></a>34 | main | 错误构造/上下文 | ` cannot locate installation root ` | [api/src/main.rs:60](../../compiler/api/src/main.rs#L60) |
-| <a id="t0035"></a>35 | main | 错误构造/上下文 | ` provide --sysroot or --docs, or install scoop-api in <SYSROOT>/commands ` | [api/src/main.rs:65](../../compiler/api/src/main.rs#L65) |
-| <a id="t0036"></a>36 | main | 错误构造/上下文 | ` query must be nonempty and limit must be positive ` | [api/src/main.rs:81](../../compiler/api/src/main.rs#L81) |
-| <a id="t0037"></a>37 | main | 错误构造/上下文 | ` unknown host default; provide --target or --docs ` | [api/src/main.rs:96](../../compiler/api/src/main.rs#L96) |
-| <a id="t0038"></a>38 | main | 错误构造/上下文 | ` unknown complete target {target:?} ` | [api/src/main.rs:104](../../compiler/api/src/main.rs#L104) |
-| <a id="t0039"></a>39 | query | 错误构造/上下文 | ` cannot read {}: {e} ` | [api/src/query.rs:59](../../compiler/api/src/query.rs#L59)；[toolchain/src/c_bridge.rs:67](../../compiler/toolchain/src/c_bridge.rs#L67) |
-| <a id="t0040"></a>40 | query | 错误构造/上下文 | ` invalid API data {}: {e} ` | [api/src/query.rs:60](../../compiler/api/src/query.rs#L60) |
-| <a id="t0041"></a>41 | query | 错误构造/上下文 | ` unsupported API schema {actual}; expected {SCHEMA} ` | [api/src/query.rs:68](../../compiler/api/src/query.rs#L68) |
-| <a id="t0042"></a>42 | query | 错误构造/上下文 | ` {error}; generate documentation explicitly with scoop doc, or update installed documentation with scoop-install docs ` | [api/src/query.rs:76](../../compiler/api/src/query.rs#L76) |
-| <a id="t0043"></a>43 | query | 错误构造/上下文 | ` documentation target is {}, requested {target} ` | [api/src/query.rs:82](../../compiler/api/src/query.rs#L82) |
-| <a id="t0044"></a>44 | query | 错误构造/上下文 | ` API coordinate mismatch in {} ` | [api/src/query.rs:93](../../compiler/api/src/query.rs#L93) |
-| <a id="t0045"></a>45 | query | 错误构造/上下文 | ` duplicate API declaration {key} ` | [api/src/query.rs:108](../../compiler/api/src/query.rs#L108) |
-| <a id="t0046"></a>46 | query | 错误构造/上下文 | ` cyclic API parent at {key} ` | [api/src/query.rs:163](../../compiler/api/src/query.rs#L163) |
+| <a id="t0034"></a>34 | main | 错误构造/上下文 | ` cannot locate installation root ` | [api/src/main.rs:60](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/main.rs#L60) |
+| <a id="t0035"></a>35 | main | 错误构造/上下文 | ` provide --sysroot or --docs, or install scoop-api in <SYSROOT>/commands ` | [api/src/main.rs:65](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/main.rs#L65) |
+| <a id="t0036"></a>36 | main | 错误构造/上下文 | ` query must be nonempty and limit must be positive ` | [api/src/main.rs:81](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/main.rs#L81) |
+| <a id="t0037"></a>37 | main | 错误构造/上下文 | ` unknown host default; provide --target or --docs ` | [api/src/main.rs:96](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/main.rs#L96) |
+| <a id="t0038"></a>38 | main | 错误构造/上下文 | ` unknown complete target {target:?} ` | [api/src/main.rs:104](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/main.rs#L104) |
+| <a id="t0039"></a>39 | query | 错误构造/上下文 | ` cannot read {}: {e} ` | [api/src/query.rs:59](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L59)；[toolchain/src/c_bridge.rs:67](../../compiler/toolchain/src/c_bridge.rs#L67) |
+| <a id="t0040"></a>40 | query | 错误构造/上下文 | ` invalid API data {}: {e} ` | [api/src/query.rs:60](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L60) |
+| <a id="t0041"></a>41 | query | 错误构造/上下文 | ` unsupported API schema {actual}; expected {SCHEMA} ` | [api/src/query.rs:68](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L68) |
+| <a id="t0042"></a>42 | query | 错误构造/上下文 | ` {error}; generate documentation explicitly with scoop doc, or update installed documentation with scoop-install docs ` | [api/src/query.rs:76](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L76) |
+| <a id="t0043"></a>43 | query | 错误构造/上下文 | ` documentation target is {}, requested {target} ` | [api/src/query.rs:82](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L82) |
+| <a id="t0044"></a>44 | query | 错误构造/上下文 | ` API coordinate mismatch in {} ` | [api/src/query.rs:93](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L93) |
+| <a id="t0045"></a>45 | query | 错误构造/上下文 | ` duplicate API declaration {key} ` | [api/src/query.rs:108](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L108) |
+| <a id="t0046"></a>46 | query | 错误构造/上下文 | ` cyclic API parent at {key} ` | [api/src/query.rs:163](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L163) |
 
 ## lsp（45 条）
 

@@ -1,3 +1,7 @@
+# 未发布
+
+宿主包不再附带 `scoop-api`。目标包继续提供离线文档和 API 索引。需要命令行查询时，先运行 `scoop install scoop:scoop-codec-generator`，再运行 `scoop install scoop:scoop-api` 安装[独立阅读器](https://github.com/scoop-lang/scoop-api)。原有的 `scoop api search` 和 `scoop api show` 用法不变。Windows 使用 `sco`。
+
 # Scoop 0.1.3
 
 使用生成器的 Cone 可在 `[build-dependencies]` 中声明工具。例如运行 `scoop pm add scoop:scoop-cli-generator --purpose build --version 0.1.0` 添加命令行生成器。PM 将工具与应用分别锁定，驱动自动为构建机编译和缓存工具。显式 `--generator` 优先于项目声明，未声明的名称仍可通过 `scoop install` 提供。

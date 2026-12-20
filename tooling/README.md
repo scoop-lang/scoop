@@ -2,7 +2,7 @@
 
 [scoop-example](https://github.com/scoop-lang/scoop-example) 是用 Scoop 编写的离线示例阅读器。使用 `scoop install scoop:scoop-example` 安装后，运行 `scoop example --list` 浏览主题。
 
-Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 `sco ...`。例如 `sco api` 运行 `scoop-api.exe`，编辑器使用 `scoop-lsp.exe`。macOS／Linux 的命令名保持不变。
+Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 `sco ...`。例如 `sco pgo` 运行 `scoop-pgo.exe`，编辑器使用 `scoop-lsp.exe`。macOS／Linux 的命令名保持不变。
 
 [`scoop pgo`](scoop-pgo/README.md) 提供 profiling 训练与反馈构建入口：`instrument` 构建并运行带计数的程序，`optimize` 复用训练设置和数据生成无探针 binary。使用前单独安装所选目标的 profiling 系统库组件；训练数据缺省为 cwd 下的 `target/pgo`。
 
@@ -29,7 +29,7 @@ npx skills add scoop-lang/scoop-programming-skill
 
 ## API 查询
 
-[`scoop api search/show`](../docs/scoop-doc/API.md) 通过 `compiler/api` 的独立命令读取 `scoop doc` 发布的 JSON，提供完整声明、receiver、约束、访问器、导入路径、文档与源码位置。安装根与应用目标必须对应；查询不构建或安装资源。开发安装见 [scripts](../scripts/README.md)。
+[scoop-api](https://github.com/scoop-lang/scoop-api) 在独立仓库维护。安装 0.1.0 时先运行 `scoop install scoop:scoop-codec-generator`，再运行 `scoop install scoop:scoop-api`。安装后用 `scoop api search` 查找声明，用 `scoop api show` 查看重载、导入路径和源码位置。阅读器直接读取 `scoop doc` 发布的 [JSON 数据](../docs/scoop-doc/API.md)。
 
 ## 编辑器工具
 

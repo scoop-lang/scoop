@@ -134,7 +134,7 @@ native companion 显式作为 input，并用普通 argv 步骤调用 `${cc}`、`
 `${fixture}`、`${root}`、`${repo}`、`${runtime}`、`${target}` 也是内置值；Scoop
 工具默认从 `target/debug` 取得，可用 CLI 参数或 `SCOOP_TEST_PAIRED_*` 指定。
 
-API 阅读器用例声明 `tools = ["scoop-api"]`，配套程序由 `cargo build -p scoop-api` 构建，路径可用 `--scoop-api` 或 `SCOOP_TEST_PAIRED_SCOOP_API` 指定。它读取公开文档数据，不启动编译器。
+文档用例直接检查 `scoop doc` 发布的 `api/index.json` 和各 Cone 的[公开数据](../../docs/scoop-doc/API.md)，无需安装查询命令。
 
 PGO 命令用例声明 `tools = ["scoop-pgo", ...]`，配套程序由 `cargo build -p scoop-pgo` 构建，路径可用 `--scoop-pgo` 或 `SCOOP_TEST_PAIRED_SCOOP_PGO` 指定。它经正式 build 入口训练和反馈构建，需事先准备所选目标的 profiling 系统库组件；fixture 不自动重建系统库。
 

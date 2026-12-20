@@ -8,7 +8,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-DRIVER, PM, API, SYSROOT, CACHE = sys.argv[1:]
+DRIVER, PM, SYSROOT, CACHE = sys.argv[1:]
 FIXTURE = Path(__file__).parent
 HOME = Path.cwd() / "user home" / ".scoop"
 SUFFIX = ".exe" if os.name == "nt" else ""
@@ -72,9 +72,13 @@ def tools():
     scoop("pm", "add", key, consumer, "--registry", "local", "--version", package["version"])
     site = consumer / "target/docs"
     scoop("doc", consumer, "--offline", "--output-dir", site)
-    assert "test.tools.common.report" in run(API, "--docs", site, "search", "report")
-    assert "public fun report(): String" in run(
-        API, "--docs", site, "show", "test.tools.common.report"
+    index = json.loads((site / "api/index.json").read_text(encoding="utf-8"))
+    common = next(c for c in index["cones"] if c["coordinate"] == "test.tools:common:1.0.0")
+    data = json.loads((site / common["file"]).read_text(encoding="utf-8"))
+    assert any(
+        item["qualifiedName"] == "test.tools.common.report"
+        and item["signature"] == "public fun report(): String"
+        for item in data["declarations"]
     )
     (consumer / "src/main.scoop").write_text(
         "package test.consumer\nimport test.tools.common.report\nfun main() { println(report()) }\n"

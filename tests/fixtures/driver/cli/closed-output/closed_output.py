@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-compiler, linker, pm, api, scoop, cone = sys.argv[1:]
+compiler, linker, pm, scoop, cone = sys.argv[1:]
 reader, writer = os.pipe()
 os.close(reader)
 with os.fdopen(writer, "wb") as pipe:
@@ -15,14 +15,13 @@ with os.fdopen(writer, "wb") as pipe:
         if result.returncode != 1 or not result.stderr.startswith(b"error[E2204]"):
             sys.exit(f"unexpected stdout failure: {result!r}")
 
-    for argv, code in (
-        ([compiler, "--unknown-option"], 1),
-        ([linker, "--unknown-option"], 1),
-        ([pm, "members", "missing-cone"], 1),
-        ([api, "--unknown-option"], 2),
+    for argv in (
+        [compiler, "--unknown-option"],
+        [linker, "--unknown-option"],
+        [pm, "members", "missing-cone"],
     ):
         result = subprocess.run(argv, stderr=pipe)
-        if result.returncode != code:
+        if result.returncode != 1:
             sys.exit(f"unexpected diagnostic exit: {result!r}")
 
     with TemporaryDirectory() as directory:

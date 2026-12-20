@@ -430,7 +430,7 @@
 
 | 规则编号 | 规则 | 触发条件与归并边界 | 代表证据 |
 | --- | --- | --- | --- |
-| <a id="e2301"></a>`E2301` | 不支持或不认识目标配置 | target triple、机器、object format 或 native feature 组合不支持。 | [T0037](TOOLS.md#t0037)；[T0038](TOOLS.md#t0038)；[D0530](BUILD.md#d0530)；[api/src/main.rs:96](../../compiler/api/src/main.rs#L96) |
+| <a id="e2301"></a>`E2301` | 不支持或不认识目标配置 | target triple、机器、object format 或 native feature 组合不支持。 | [T0037](TOOLS.md#t0037)；[T0038](TOOLS.md#t0038)；[D0530](BUILD.md#d0530)；[api/src/main.rs:96](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/main.rs#L96) |
 | <a id="e2302"></a>`E2302` | 找不到所需工具或 native 组件 | paired compiler/C/C++/SDK/runtime/native 库等资源缺失；具体组件为参数。 | [D0101](BUILD.md#d0101)；[D0103](BUILD.md#d0103)；[D0318](BUILD.md#d0318)；[driver/src/trusted_core.rs:55](../../compiler/driver/src/trusted_core.rs#L55) |
 | <a id="e2303"></a>`E2303` | 工具链不符合选定目标合同 | C bridge probe、SDK/compiler identity、target/profile 等配置或返回不符合要求；不按每个 Mach-O 字段分主码。 | [D0463](BUILD.md#d0463)；[D0464](BUILD.md#d0464)；[D0465](BUILD.md#d0465)；[toolchain/src/c_bridge.rs:29](../../compiler/toolchain/src/c_bridge.rs#L29) |
 | <a id="e2304"></a>`E2304` | 最终链接失败 | 系统 linker 返回失败，保留命令及 stderr；Scoop 先验输入合同错误用更具体的产物/native 码。 | [A1882](ARTIFACTS.md#a1882)；[A1888](ARTIFACTS.md#a1888)；[A1892](ARTIFACTS.md#a1892)；[linker/src/link/darwin.rs:46](../../compiler/linker/src/link/darwin.rs#L46) |
@@ -645,7 +645,7 @@
 
 | 规则编号 | 规则 | 触发条件与归并边界 | 代表证据 |
 | --- | --- | --- | --- |
-| <a id="h1801"></a>`H1801` | 生成或更新 API 文档 | scoop doc 或 scoop-install docs，底层缺失/格式错误仍保留原编号。 | [T0042](TOOLS.md#t0042)；[api/src/query.rs:76](../../compiler/api/src/query.rs#L76) |
+| <a id="h1801"></a>`H1801` | 生成或更新 API 文档 | scoop doc 或 scoop-install docs，底层缺失/格式错误仍保留原编号。 | [T0042](TOOLS.md#t0042)；[api/src/query.rs:76](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/api/src/query.rs#L76) |
 
 ### 20 · 命令、项目与源码输入
 

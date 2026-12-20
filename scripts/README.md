@@ -258,7 +258,7 @@ python3 scripts/package_manifest.py "$@" --output DIST/manifest.toml DIST/manife
 
 本机只组装部分目标时使用 `--local` 代替整组 `--release-host`。合并局部清单会保留所有实际提供的 triple。从源码安装若继承其他作业的目标，提供包含全部选中资源的 `--prepared-sysroot`。可以使用配套目标的构建目录，也可把各目标归档解压到同一目录，保留库、SDK 及 `share/licenses/`。缺少该目录时在构建前列出无法本地生产的目标，原安装保持不变。组件字段见[发行索引](../docs/distribution/MANIFEST.md)。
 
-`release_smoke.py` 解包当前宿主和清单所列的目标，检查宿主元数据与离线 API。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。发布检查还会用解包后的驱动从 registry 安装 CLI 生成器和 `scoop-bundle` 0.1.0，运行 `bundle --help`，安装 `scoop:scoop-db-generator`，再对 `sysroot/libraries/versions.toml` 指定的基础库源码离线运行行映射测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
+`release_smoke.py` 解包当前宿主和清单所列的目标，检查宿主元数据、随附命令和离线 API 文件。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。发布检查还会用解包后的驱动从 registry 安装所需生成器、`scoop-api` 和 `scoop-bundle`，运行 `api show String --cone scoop.core` 和 `bundle --help`，再对 `sysroot/libraries/versions.toml` 指定的基础库源码离线运行行映射测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
 
 ## 从源码更新本地工具链
 
@@ -296,9 +296,9 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 ## 独立外部命令
 
-`python3 scripts/build_external_command.py scoop-api` 构建无 LLVM 执行依赖的 `scoop-api` 并安装到开发 sysroot 的 `libexec/scoop/commands/`；使用 workspace lockfile，可指定 `--sysroot` 与 `--target-dir`。完整发行流程也包含该命令。API 数据由目标构建使用 `scoop doc` 随同页面生成，查询不触发生成。用法和格式见 [API 查询](../docs/scoop-doc/API.md)。
+[scoop-api](https://github.com/scoop-lang/scoop-api) 在独立仓库发布。使用 0.1.0 时先运行 `scoop install scoop:scoop-codec-generator`，再用 `scoop install scoop:scoop-api` 安装到用户命令目录。也可以用 `scoop install --path ../scoop-api` 从相邻源码目录安装。目标构建用 `scoop doc` 生成[离线 API 数据](../docs/scoop-doc/API.md)，无需安装阅读器。
 
-`python3 scripts/build_external_command.py scoop-pgo` 构建并安装独立 `scoop-pgo`，同样使用 workspace lockfile，接受 `--sysroot` 与 `--target-dir`。正式入口为 `scoop pgo instrument/optimize`，从当前目标包选择训练或反馈库；训练数据与普通构建缓存分开。开发时可用 `--llvm-profdata` 指向配套 LLVM 22.1，完整发行流程会安装该工具。Linux x86_64 GNU 还可用普通 Release 程序配合 perf 采样，Linux 宿主包内的 `llvm-profgen` 负责转换。使用方式见 [PGO 命令](../tooling/scoop-pgo/README.md)。
+`python3 scripts/build_external_command.py scoop-pgo` 使用 workspace lockfile 构建 `scoop-pgo` 并安装到开发 sysroot 的 `libexec/scoop/commands/`，接受 `--sysroot` 与 `--target-dir`。正式入口为 `scoop pgo instrument/optimize`，从当前目标包选择训练或反馈库；训练数据与普通构建缓存分开。开发时可用 `--llvm-profdata` 指向配套 LLVM 22.1，完整发行流程会安装该工具。Linux x86_64 GNU 还可用普通 Release 程序配合 perf 采样，Linux 宿主包内的 `llvm-profgen` 负责转换。使用方式见 [PGO 命令](../tooling/scoop-pgo/README.md)。
 
 [scoop-example](https://github.com/scoop-lang/scoop-example) 的命令和示例由独立仓库发布。在本仓库根目录运行 `scoop install --path ../scoop-example` 即可从相邻的源码目录安装阅读器。
 

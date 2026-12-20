@@ -51,7 +51,13 @@ scoop run --release .
 scoop test --release .
 ```
 
-用 `scoop pm search "http client"` 或 `scoop pm search 数据库 --json` [搜索第三方库](docs/specs/SCOOP-PACKAGE-SPEC.md#84-包发现)。用 `scoop pm info group:name` 查看说明、版本与支持平台。添加依赖后，用 `scoop doc . --output-dir target/docs` 生成依赖文档，再用 `scoop api --docs target/docs search 名称` 核实声明。
+用 `scoop pm search "http client"` 或 `scoop pm search 数据库 --json` [搜索第三方库](docs/specs/SCOOP-PACKAGE-SPEC.md#84-包发现)。用 `scoop pm info group:name` 查看说明、版本与支持平台。添加依赖后，用 `scoop doc . --output-dir target/docs` 生成依赖文档。需要在终端查询时，安装[独立阅读器](https://github.com/scoop-lang/scoop-api) 后核实声明。0.1.0 需要 `scoop.codec` 生成器。
+
+```sh
+scoop install scoop:scoop-codec-generator
+scoop install scoop:scoop-api
+scoop api --docs target/docs search 名称
+```
 
 要将当前项目装为自己的命令，可以直接运行 `scoop install --path .`。要让其他项目或工具按版本使用它，可先发布到本机仓库，再按坐标安装。
 
@@ -154,7 +160,7 @@ scoop run --target wasm32-unknown-wasmgc --release main.scoop
 LLVM_SYS_221_PREFIX=$(python3 scripts/prepare_support.py)
 export LLVM_SYS_221_PREFIX
 export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"
-cargo build --release -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-api --bins
+cargo build --release -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-pgo --bins
 export PATH="$PWD/target/release:$PATH"
 ```
 
@@ -187,7 +193,7 @@ cargo test --workspace
 正式 CLI fixture 使用配套命令和已准备的开发 sysroot。runner 默认从 `target/debug` 读取工具。先构建配套命令，再用新驱动安装测试需要的生成器。
 
 ```sh
-cargo build -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-api --bins
+cargo build -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-pgo --bins
 export SCOOP_SYSROOT="$PWD/sysroot"
 for name in codec cli db; do
   target/debug/scoop install "scoop:scoop-$name-generator:0.1.0"

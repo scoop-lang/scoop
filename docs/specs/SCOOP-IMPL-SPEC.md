@@ -2,7 +2,7 @@
 
 本文规定编译阶段的输入输出、实体身份、目标 ABI、`.slib` 格式、构建命令、缓存与链接契约。源码语义见 [语言规范](SCOOP-SPEC.md)，对象表示、GC 与 native 运行边界见 [运行时规范](SCOOP-RUNTIME-SPEC.md)。
 
-主驱动的安装名称由宿主平台决定：Windows 为 `sco.exe`（命令 `sco`），macOS／Linux 仍为 `scoop`。本文后续的 `scoop ...` 命令在 Windows 上对应 `sco ...`，不随应用 target 改名。其他可执行文件名保持不变，包括 `scoopc.exe`、`scoop-link.exe`、`scoop-lsp.exe`、`scoop-pm.exe` 和外部命令 `scoop-<command>.exe`；例如 Windows 的 `sco api` 调用 `libexec/scoop/commands/scoop-api.exe`。环境变量和安装目录名称继续使用 `SCOOP_*` 与 `scoop`。Cargo package／内部构建产物仍名为 `scoop`，发行组装时仅将 Windows 主驱动复制为 `bin/sco.exe`。
+主驱动的安装名称由宿主平台决定：Windows 为 `sco.exe`（命令 `sco`），macOS／Linux 仍为 `scoop`。本文后续的 `scoop ...` 命令在 Windows 上对应 `sco ...`，不随应用 target 改名。其他可执行文件名保持不变，包括 `scoopc.exe`、`scoop-link.exe`、`scoop-lsp.exe`、`scoop-pm.exe` 和外部命令 `scoop-<command>.exe`；例如 Windows 的 `sco pgo` 调用 `libexec/scoop/commands/scoop-pgo.exe`。环境变量和安装目录名称继续使用 `SCOOP_*` 与 `scoop`。Cargo package／内部构建产物仍名为 `scoop`，发行组装时仅将 Windows 主驱动复制为 `bin/sco.exe`。
 
 ## 1. 范围与目标兼容性
 
@@ -14,7 +14,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 [scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-api` 和 `scoop-pgo`。桌面应用打包工具、示例阅读器和移动应用工程工具由独立的可执行 Cone `scoop:scoop-bundle`、`scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
+发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-pgo`。API 查询、桌面应用打包、示例阅读和移动应用工程工具由独立的可执行 Cone `scoop:scoop-api`、`scoop:scoop-bundle`、`scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
 标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`。两步都成功后，稳定版本和预发布版本均更新根目录的 `latest.toml`。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
 
@@ -1661,7 +1661,7 @@ runtime object index schema 8 保存一份 native 归档的相对路径（field 
 
 每个实际目标站点同时发布 `api/index.json` 与按 Cone 分开的 `api/<doc-cone-key>.json`，采用公开 schema 1。它们从现有 `ConeInput`、有效可见性、声明签名、文档和 export binding 投影，保存目标、坐标、完整重载、receiver、约束、可导入绑定、源码位置及已有说明；缺失说明保持缺失，不从名称推测异常或资源合同。文档键仍为展示地址，不替代语言实体 id。发布、更新判断和失败不发布使用原有文档流程，命中时不重读输入或重验产物；私有文档缓存不是查询接口。
 
-外部命令 `scoop api search`／`scoop api show` 读取这些公开数据，提供 text／JSON、目标和 Cone 筛选。默认读取所选安装根的宿主默认目标文档；`--docs` 选择一个具体项目站点，`--target` 在提供时必须与其记录相同。search 搜索名称、package、receiver、文档与别名，show 按名称、限定名或文档键保留全部匹配重载；有多个声明时列出实际候选，不猜测当前位置的可调用性。正常查询包括空结果退出 0；读取／格式错误退出 1，用法错误退出 2；JSON 使用显式 schema、kind 和 status，错误写 stderr。查询不隐式执行编译、安装、网络访问或缓存准备，文档中存在 API 也不代表当前项目已声明依赖。具体字段与命令见 [API 查询](../scoop-doc/API.md)。
+公开数据的字段见 [API 文档数据](../scoop-doc/API.md)。[scoop-api](https://github.com/scoop-lang/scoop-api) 独立维护查询命令和输出格式。通过 `scoop install scoop:scoop-api` 安装后，驱动按普通外部子命令规则转发 `scoop api`。生成和交付文档不依赖阅读器。
 
 普通 build／run／test 的 executable 和两个 link 命令默认消费 `lib/<canonical-target-triple>/runtime/index.cbor`，不触发 runtime 源码构建。显式 `--runtime-objects` 选择另一份索引；build／run／test 的 `--runtime-root` 明确请求从源码构建，与对象选项互斥。缺失实际需要的索引时报告目标和所选路径，不补建或改选其他目标；library 构建不读取未使用的 runtime。
 

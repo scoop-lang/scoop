@@ -9,7 +9,7 @@ from pathlib import Path
 from build_support import ROOT
 from target_catalog import host_definition
 
-COMMANDS = ("scoop-api", "scoop-pgo")
+COMMANDS = ("scoop-pgo",)
 
 
 def build(name, target_dir):

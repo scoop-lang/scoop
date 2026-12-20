@@ -22,7 +22,7 @@ fn cone_lists_sort_names_on_index_sidebar_and_api_index() {
             );
         }
     }
-    let index: scoop_api::Index = serde_json::from_slice(
+    let index: api::Index = serde_json::from_slice(
         &SiteRenderer::new(&catalog)
             .unwrap()
             .api_index("aarch64-apple-darwin")
