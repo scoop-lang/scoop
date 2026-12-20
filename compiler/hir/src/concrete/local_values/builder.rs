@@ -84,7 +84,7 @@ impl<'a> LocalValueIdentityBuilder<'a> {
                 return Err(LocalValueIdentityError::MissingCapturedValue {
                     function: alias.function,
                     capture: alias.capture,
-                    binding: alias.binding.into_raw(),
+                    binding: alias.binding,
                 });
             };
             function_locals[arena_index(*function)][arena_index(*local)] = Some(identity);

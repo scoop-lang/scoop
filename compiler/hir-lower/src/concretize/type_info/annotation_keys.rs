@@ -23,7 +23,6 @@ impl Concretizer<'_> {
         let concrete::TypeKind::Function(function_type) = self.types[fields[2]].kind else {
             unreachable!("AnnotationKey.describeBody is an ordinary closure")
         };
-        let description = self.function_types[function_type].return_type;
         let current = self
             .current_body
             .expect("metadata is generated in a callable body");
@@ -41,7 +40,7 @@ impl Concretizer<'_> {
         let source = FunctionSource::AnnotationDescription {
             annotation,
             parent,
-            result: description,
+            function_type,
             origin,
         };
         let key = self.function_key(source, owner, arguments);
@@ -62,10 +61,30 @@ impl Concretizer<'_> {
 
     pub(in crate::concretize) fn lower_annotation_description(
         &mut self,
+        function: concrete::FunctionId,
         annotation: PersistentAnnotationId,
-        result: concrete::TypeId,
+        function_type: concrete::FunctionTypeId,
         origin: export::ConcreteExpressionOrigin,
     ) -> functions::PendingFunction {
+        let signature = &self.function_types[function_type];
+        let result = signature.return_type;
+        let ty = signature.canonical_type;
+        let mut locals = Arena::new();
+        let name = "$closure".to_owned();
+        let local = locals.alloc(concrete::Local {
+            binding: concrete::BindingId::AnnotationReceiver(function),
+            selector: scoop_identity::LocalValueSelector::Synthetic {
+                path: StructuralDefinitionPath::from_first(
+                    StructuralPathSegment::new(StructuralDefinitionSiteRole::SyntheticValue, 0),
+                    [],
+                ),
+                role: scoop_identity::SyntheticLocalRole::Temporary,
+            },
+            definition: export::LocalValueDefinitionSite::Synthetic,
+            name: name.clone(),
+            ty,
+            mutable: false,
+        });
         let fields = self.metadata_fields(result);
         let declaration = self
             .source
@@ -88,12 +107,12 @@ impl Concretizer<'_> {
             name: format!("<annotation-description:{annotation}>"),
             is_suspend: false,
             modifiers: export::CallableModifiers::default(),
-            params: Vec::new(),
+            params: vec![concrete::Param { name, ty, local }],
             capture_parameters: Vec::new(),
             return_ty: result,
             attributes: export::FunctionAttributes::default(),
             kind: concrete::FunctionKind::User(concrete::Body {
-                locals: Arena::new(),
+                locals,
                 statements: vec![concrete::Statement {
                     kind: concrete::StatementKind::Return { value: description },
                     span: origin.definition.span,

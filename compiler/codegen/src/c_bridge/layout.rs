@@ -150,16 +150,29 @@ fn target_profile_assertions(profile: scoop_lir::LirTargetProfile) -> Result<Str
         "#include <limits.h>\n#include <stddef.h>\n#include <stdint.h>\n\n\
 typedef void (*scoop_target_function_pointer)(void);\n\
 _Static_assert(CHAR_BIT == 8, \"Scoop requires 8-bit bytes\");\n\
-_Static_assert(UINTPTR_MAX == UINT64_MAX, \"Scoop uintptr_t value width\");\n\
+_Static_assert(UINTPTR_MAX == UINT{data_bits}_MAX, \"Scoop uintptr_t value width\");\n\
 _Static_assert(sizeof(uintptr_t) == {data_size}, \"Scoop uintptr_t size\");\n\
 _Static_assert(_Alignof(uintptr_t) == {data_align}, \"Scoop uintptr_t alignment\");\n\
 _Static_assert(sizeof(void *) == {data_size}, \"Scoop data pointer size\");\n\
 _Static_assert(_Alignof(void *) == {data_align}, \"Scoop data pointer alignment\");\n\
 _Static_assert(sizeof(scoop_target_function_pointer) == {code_size}, \"Scoop function pointer size\");\n\
 _Static_assert(_Alignof(scoop_target_function_pointer) == {code_align}, \"Scoop function pointer alignment\");\n\n",
+        data_bits = data_layout.size_bytes() * u64::from(u8::BITS),
         data_size = data_layout.size_bytes(),
         data_align = data_layout.alignment_bytes(),
         code_size = code_layout.size_bytes(),
         code_align = code_layout.alignment_bytes(),
     ))
+}
+
+#[test]
+fn ilp32_bridges_require_a_32_bit_uintptr() {
+    for profile in [
+        scoop_target_data::LINUX_ARMV7_GNU,
+        scoop_target_data::WASM32_WASIP1,
+    ] {
+        let source = target_profile_assertions(profile).expect("ILP32 C layout");
+        assert!(source.contains("_Static_assert(UINTPTR_MAX == UINT32_MAX"));
+        assert!(source.contains("_Static_assert(sizeof(uintptr_t) == 4"));
+    }
 }

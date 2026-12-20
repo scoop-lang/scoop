@@ -30,7 +30,7 @@ pub(super) enum FunctionSource {
     AnnotationDescription {
         annotation: scoop_identity::PersistentAnnotationId,
         parent: type_info::CallableBody,
-        result: concrete::TypeId,
+        function_type: concrete::FunctionTypeId,
         origin: export::ConcreteExpressionOrigin,
     },
     Local(export::FunctionId),

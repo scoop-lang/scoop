@@ -27,10 +27,10 @@ pub(super) fn storage_type<'ctx>(
                 "MaybeUninit reference lies outside its storage".into(),
             ));
         }
-        push_raw_storage(context, &mut fields, offset - cursor, align)?;
+        push_raw_storage(context, &mut fields, cursor, offset, align)?;
         fields.push(managed_ptr_ty(context, address_space).into());
         cursor = end;
     }
-    push_raw_storage(context, &mut fields, size - cursor, align)?;
+    push_raw_storage(context, &mut fields, cursor, size, align)?;
     Ok(context.struct_type(&fields, false))
 }

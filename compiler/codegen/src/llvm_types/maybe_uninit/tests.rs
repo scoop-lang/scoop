@@ -112,3 +112,35 @@ exit:
         assert!(!ir.contains("load i8") && !ir.contains(" x i8>"), "{ir}");
     }
 }
+
+#[test]
+fn ilp32_storage_keeps_references_between_wide_payloads_at_lir_offsets() {
+    let context = Context::create();
+    for target in [
+        scoop_target_data::LINUX_ARMV7_GNU,
+        scoop_target_data::WASM32_WASIP1,
+    ] {
+        let selection = scoop_target_data::definition(target.id())
+            .unwrap()
+            .selection;
+        let profile = ValidatedBackendProfile::for_selection(selection).unwrap();
+        let layout = inkwell::targets::TargetData::create(target.canonical_llvm_data_layout());
+        let managed = profile.managed_address_space_contract();
+        let scan = RefScan::References(vec![8, 24]);
+        for ty in [
+            storage_type(&context, managed, 40, 8, &scan).unwrap(),
+            tagged_ty(&context, managed, IntegerWidth::W64, 40, 8, &scan).unwrap(),
+        ] {
+            assert_eq!(layout.get_store_size(&ty), 40);
+            assert_eq!(layout.get_abi_alignment(&ty), 8);
+            let slots = ty
+                .get_field_types()
+                .iter()
+                .enumerate()
+                .filter(|(_, field)| field.is_pointer_type())
+                .map(|(index, _)| layout.offset_of_element(&ty, index as u32).unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(slots, [8, 24]);
+        }
+    }
+}
