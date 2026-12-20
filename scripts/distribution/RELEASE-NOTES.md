@@ -1,4 +1,10 @@
-# 未发布
+# Scoop 0.1.4
+
+新增 `armv7-unknown-linux-gnueabihf` 和 `wasm32-wasip1` 两个 LLVM 交叉编译目标。两者均使用 32 位指针、显式根帧与 Scoop Immix，支持独立重链和调试产物。WASI Preview 1 生成单线程命令模块，可用 Wasmtime 执行。原有 WasmGC 目标继续使用引擎管理的引用。
+
+交叉编译需要相应的 C sysroot，并从源码准备目标 runtime 和系统库，详见[准备步骤](https://github.com/scoop-lang/scoop/blob/v0.1.4/scripts/README.md#显式根帧交叉目标)。本版宿主工具使用 [Scoop Support v22.1.8-4](https://github.com/scoop-lang/scoop-support/releases/tag/v22.1.8-4) 的补丁版 LLVM 22.1.8，包含 ARM 和 WebAssembly 后端。
+
+工具链安装器更名为 `scoopup`。使用 `scoopup toolchain install 0.1.4` 安装此版本。`scoop install` 继续用于安装独立工具。
 
 宿主包不再附带 `scoop-api`。目标包继续提供离线文档和 API 索引。需要命令行查询时，先运行 `scoop install scoop:scoop-codec-generator`，再运行 `scoop install scoop:scoop-api` 安装[独立阅读器](https://github.com/scoop-lang/scoop-api)。原有的 `scoop api search` 和 `scoop api show` 用法不变。Windows 使用 `sco`。
 

@@ -357,7 +357,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [发布工作流](../.github/workflows/release.yml) 在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.1-rc.1` 生成预发布版，`v0.1.1` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
 
-如果打包环境缺少依赖且版本尚未发布，可以在 `main` 修复工作流后，用 `gh workflow run release.yml --ref main -f tag=v0.1.3` 重试相应标签。工作流仍从该标签读取源码和提交号，重新执行全部打包和烟测。已公开的发行版不可覆盖。
+如果打包环境缺少依赖且版本尚未发布，可以在 `main` 修复工作流后，用 `gh workflow run release.yml --ref main -f tag=v0.1.4` 重试相应标签。工作流仍从该标签读取源码和提交号，重新执行全部打包和烟测。已公开的发行版不可覆盖。
 
 在 Scoop 仓库的 **Settings → Secrets and variables → Actions** 配置以下 R2 设置，名称与安装器仓库一致：
 

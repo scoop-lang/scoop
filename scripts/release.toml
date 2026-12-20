@@ -1,4 +1,4 @@
-support_tag = "v22.1.8-3"
+support_tag = "v22.1.8-4"
 llvm = "22.1.8"
 macos_host_minimum = "27.0.1"
 linux_host_minimum_libc = "2.35"
