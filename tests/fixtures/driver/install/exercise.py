@@ -180,7 +180,12 @@ def declared_generator(source, original):
     scoop("doc", project, "--frozen")
     scoop("pm", "publish", "generator", "--registry", "local", "--offline")
     scoop("pm", "publish", project, "--registry", "local", "--offline")
+    # Exercise the default cache for a registry install with native generator inputs.
+    ENV["XDG_CACHE_HOME"] = ENV["LOCALAPPDATA"] = str(HOME.parent / "cache")
+    cache = ENV.pop("SCOOP_CACHE_DIR")
     scoop("install", "test.consumer:generated-project", "--registry", "local", "--offline")
+    ENV["SCOOP_CACHE_DIR"] = cache
+    assert any(HOME.parent.glob("**/toolchains/*"))
     assert run(HOME / "bin" / ("generated-project" + SUFFIX)) == "789\n"
     assert not (HOME / "generators" / ("scoop.db" + SUFFIX)).exists()
     assert key not in scoop("install", "--list")

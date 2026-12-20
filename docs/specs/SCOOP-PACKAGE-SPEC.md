@@ -614,7 +614,7 @@ scoop install --list
 scoop uninstall dev.tools:lint
 ```
 
-`install` 选择一个 `kind = "executable"` 的 manifest Cone，用宿主目标的 release 配置构建。路径模式使用普通 workspace 选择和 lock，可用 `-p group:name` 指定成员。坐标模式与路径模式互斥，按 `--registry`、用户默认值、官方地址的顺序确定一个来源，不读取当前项目。省略版本选择支持宿主且未撤回的最高稳定 executable 版本，指定三段坐标则精确匹配（含预发布版本）。PM 以该版本为根求解生产依赖，使用包缓存下独立的锁与构建目录，不写入共享源码。依赖仍限 library。两种模式均支持 `--offline`。
+`install` 选择一个 `kind = "executable"` 的 manifest Cone，用宿主目标的 release 配置构建。路径模式使用普通 workspace 选择和 lock，可用 `-p group:name` 指定成员。坐标模式与路径模式互斥，按 `--registry`、用户默认值、官方地址的顺序确定一个来源，不读取当前项目。省略版本选择支持宿主且未撤回的最高稳定 executable 版本，指定三段坐标则精确匹配（含预发布版本）。PM 以该版本为根求解生产依赖。锁与最终输出位于包缓存下的独立安装目录，不写入共享源码。按坐标安装时，中间产物和生成器使用 `SCOOP_CACHE_DIR` 或平台默认缓存目录，避免把原生编译工作目录嵌套在 registry 版本目录下。路径安装沿用项目的构建缓存。生产依赖仍限 library，生成器按 §2.5 处理。两种模式均支持 `--offline`。
 
 在可执行 Cone 的 `Cone.toml` 中可以同时声明独立命令和 Scoop 子命令。
 

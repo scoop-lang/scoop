@@ -4,7 +4,7 @@ use scoop::{
     ArtifactSearchRoot, BuildContext, BuildProfile, BuildRequest, BuildResult, DiagnosticsPolicy,
     GraphTarget, PairedScoopcLocator, RuntimeInput, TrustedSysrootRoot,
 };
-use scoop_protocol::CompilationPurpose;
+use scoop_protocol::{CompilationPurpose, package::PackageMemberSelectionV1};
 
 use super::args::BuildOptions;
 use super::commands::{absolute, config, paths, target};
@@ -26,7 +26,7 @@ pub(super) fn plan(
     enable_gc_stress: bool,
     enable_startup_stats: bool,
     diagnostics: DiagnosticsPolicy,
-    install: Option<scoop_protocol::package::PackageMemberSelectionV1>,
+    install: Option<PackageMemberSelectionV1>,
 ) -> BuildResult<Plan> {
     let cwd = std::env::current_dir().map_err(config)?;
     let args = args.normalized(&cwd)?;
@@ -127,6 +127,7 @@ pub(super) fn plan(
             .map(|path| absolute(&cwd, path))
             .transpose()?,
     );
+    let registry_install = matches!(install, Some(PackageMemberSelectionV1::Install { .. }));
     let mut inputs = prepare(PrepareInput {
         install,
         diagnostics,
@@ -144,14 +145,23 @@ pub(super) fn plan(
     })?;
     let target_dir = inputs.target_root(&cwd, args.target_dir)?;
     let (c_toolchain, mut final_link) = args.native.resolve(&cwd, &sysroot)?;
-    let cache = super::paths::build_cache(
-        &cwd,
-        &target_dir,
-        selection.canonical_triple(),
-        profile,
-        args.cache_dir,
-        c_toolchain.native_sysroot.as_deref(),
-    )?;
+    let native_sysroot = c_toolchain.native_sysroot.as_deref();
+    let cache = if registry_install {
+        // Nesting native scratch directories under registry/<hash>/install/... can
+        // exceed the Windows working directory limit when starting clang-cl.
+        let root = scoop_toolchain::configured_cache_root(args.cache_dir, native_sysroot)
+            .map_err(super::commands::toolchain)?;
+        scoop::ArtifactCacheRoot::new(absolute(&cwd, root)?).map_err(config)?
+    } else {
+        super::paths::build_cache(
+            &cwd,
+            &target_dir,
+            selection.canonical_triple(),
+            profile,
+            args.cache_dir,
+            native_sysroot,
+        )?
+    };
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
         None => scoop_toolchain::installed_host_tool("scoopc")
