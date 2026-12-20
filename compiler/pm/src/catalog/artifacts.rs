@@ -11,7 +11,7 @@ impl Catalog<'_> {
             if error.kind() == std::io::ErrorKind::NotFound && let LockedSource::Sysroot { name } = &source {
                 let target = self.options.target.canonical_triple();
                 return PmError::new(scoop_source::DiagnosticCode::E2101, format!(
-                    "system library {name} for {target} was not found at {}. For an installed toolchain, run `scoop-install target add {target}`",
+                    "system library {name} for {target} was not found at {}. For an installed toolchain, run `scoopup target add {target}`",
                     path.display()
                 ));
             }

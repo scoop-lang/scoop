@@ -158,7 +158,7 @@ fn check_names(entries: &InstallEntriesV1, sysroot: &Path, home: &Path) -> Build
         // A manual toolchain may share the user bin directory. Ownership checks
         // there must allow upgrades of tools installed by the same package.
         let destination = home.join("bin").join(host_executable_name(name));
-        if name == "scoop-install"
+        if name == "scoopup"
             || name == DRIVER_NAME
             || (path != destination && path.try_exists().map_err(config)?)
         {

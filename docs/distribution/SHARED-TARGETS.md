@@ -2,12 +2,12 @@
 
 2026-12-10。本文说明新发行的构建、安装和验收规则。第 6 节记录[早期三宿主候选清单](https://release.scoop-lang.org/versions/0.1.0-alpha.1.toml)的验证基线。新方案的实测结果见[发行验收](VALIDATION.md)。
 
-一次发行只维护一组可安装的目标。用户在 macOS、Linux 或 Windows 上执行 `scoop-install target list`，看到相同的 triple 集合。每个宿主只默认安装自己的工具链和一个目标。追加某个目标时，所有宿主下载同一份目标包。能否链接项目取决于这次构建用到的工具、目标 SDK 和原生库，能否运行还取决于执行环境。
+一次发行只维护一组可安装的目标。用户在 macOS、Linux 或 Windows 上执行 `scoopup target list`，看到相同的 triple 集合。每个宿主只默认安装自己的工具链和一个目标。追加某个目标时，所有宿主下载同一份目标包。能否链接项目取决于这次构建用到的工具、目标 SDK 和原生库，能否运行还取决于执行环境。
 
 例如，Apple Silicon 用户要为 Windows MinGW UCRT 构建已声明 `scoop.regex` 依赖的项目，可以在项目根执行以下命令。
 
 ```sh
-scoop-install target add x86_64-w64-windows-llvm-mingw-ucrt
+scoopup target add x86_64-w64-windows-llvm-mingw-ucrt
 scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 ```
 
@@ -64,15 +64,15 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 | `scoop-toolchain.toml` | 项目声明的 `[toolchain].targets` 在选择该版本时检查。缺少已发布的目标时提示带 `--toolchain <version>` 的安装命令。 |
 | `update` | 将已选目标和 tooling 带到新版本。新清单缺少用户已选目标时列出缺项，保留原默认版本和选择。成功安装后才切换默认版本。 |
 
-[安装器的组件选择](https://github.com/scoop-lang/scoop-install/blob/1133d7da2117fe3f59a15ee85f12a889e4e171c4/src/model.rs) 可继续按所选版本的宿主记录查找目标。生成器保证新清单中的宿主列表一致，安装器无需维护编译器目标目录或第二份平台表。旧版清单及已经保存在安装目录中的清单仍按各自原文解释。
+[安装器的组件选择](https://github.com/scoop-lang/scoopup/blob/1133d7da2117fe3f59a15ee85f12a889e4e171c4/src/model.rs) 可继续按所选版本的宿主记录查找目标。生成器保证新清单中的宿主列表一致，安装器无需维护编译器目标目录或第二份平台表。旧版清单及已经保存在安装目录中的清单仍按各自原文解释。
 
-`scoop-install` 增删组件时通过安装状态更新 `docs/index.html`。显式 `scoop-install docs` 和手工解压还会调用 [POSIX 脚本](../../scripts/distribution/post-install.sh) 或 [PowerShell 脚本](../../scripts/distribution/post-install.ps1)。两者按宿主包内完整的 `targets.list` 排序，默认目标排首位。`--all-targets` 只索引实际安装的目标，`--target` 按现有 `scoop.core.slib` 和站点入口判断目标是否就绪。发布验收要分别覆盖自动更新入口和显式重建入口。
+`scoopup` 增删组件时通过安装状态更新 `docs/index.html`。显式 `scoopup docs` 和手工解压还会调用 [POSIX 脚本](../../scripts/distribution/post-install.sh) 或 [PowerShell 脚本](../../scripts/distribution/post-install.ps1)。两者按宿主包内完整的 `targets.list` 排序，默认目标排首位。`--all-targets` 只索引实际安装的目标，`--target` 按现有 `scoop.core.slib` 和站点入口判断目标是否就绪。发布验收要分别覆盖自动更新入口和显式重建入口。
 
 从源码运行 [`install_toolchain.py`](../../scripts/install_toolchain.py) 时，继承的目标中可能包含其他机器生产的包。显式传入 `--prepared-sysroot` 时，从配套目录组装所有选定目标。目录可以来自源码构建，也可将匹配的目标归档解压到同一根目录。解压时保留 `lib/` 和 `share/licenses/`，打包入口会重新生成离线文档。自动从源码构建时，先将已选目标与本机生产范围比较。若超出范围，列出需要准备的 triple，提示提供完整的 `--prepared-sysroot`，保留原安装和默认选择。
 
 ## 4. 从依赖求解到运行
 
-1. **选择目标。** `scoop build --target <triple>` 显式选取 canonical triple。省略时取宿主默认目标。编译器按目标目录和所选 Scoop sysroot 工作，普通编译无需读取发行站点或 CI 矩阵。缺少系统库或 runtime 时指出缺少的 triple 和所选 sysroot，普通安装布局下给出 `scoop-install target add <triple>` 提示。
+1. **选择目标。** `scoop build --target <triple>` 显式选取 canonical triple。省略时取宿主默认目标。编译器按目标目录和所选 Scoop sysroot 工作，普通编译无需读取发行站点或 CI 矩阵。缺少系统库或 runtime 时指出缺少的 triple 和所选 sysroot，普通安装布局下给出 `scoopup target add <triple>` 提示。
 2. **求解和下载。** PM 按根、用途和目标筛选版本与条件依赖，从该目标的两个系统库中选取所需依赖。同一项目、同一工具链版本和同一目标在不同宿主可沿用格式 2 的 `Cone.lock`。`source.native` 绑定目标归档及摘要。构建机路径、SDK 位置和宿主工具选择只在本机解析。更换 CRT 时使用另一份 resolution，复用相同版本的共享源码。`resolve` 取得求解所需的元数据和源码，`fetch --locked` 或实际链接按需补取当前目标的静态库。`--frozen` 缺少锁定输入时直接报告。详见[包管理规范](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)。
 3. **编译和链接。** 使用现有工具链选择与缓存更新逻辑。实际需要生成 C 桥、编译 C/C++、调用 Swift 或链接时才准备相应工具和 SDK。库编译只要求本次使用的输入，最终链接再解析所需的 CRT、启动对象、系统库和 framework。外部 SDK 通过 `--native-sysroot` 选择，Scoop 系统库通过 `--sysroot` 选择。跨目标链接严格使用目标 ABI 和目标库搜索路径。[工具链合同](../specs/SCOOP-IMPL-SPEC.md#1-范围与目标兼容性)
 4. **执行。** 编译和链接完成即满足 `build` 的产物要求。`run`、`test` 及 PGO 采集还需要实际执行条件。跨宿主 CI 可把产物送到匹配的系统执行，移动应用交给对应的模拟器或设备。运行失败时分别报告产物目标、当前宿主和执行错误。

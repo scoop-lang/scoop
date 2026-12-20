@@ -69,14 +69,14 @@ def main(argv=None):
     parser.add_argument("--skip-docs", action="store_true", help="Skip offline API documentation")
     args = parser.parse_args(argv)
     install_dir = args.install_dir.expanduser().resolve()
-    name = "scoop-install.exe" if os.name == "nt" else "scoop-install"
+    name = "scoopup.exe" if os.name == "nt" else "scoopup"
     installer = (
         shutil.which(str(install_dir / "bin" / name))
         or shutil.which(str(default_dir / "bin" / name))
         or shutil.which(name)
     )
     if installer is None:
-        parser.error("scoop-install is required in the selected home, ~/.scoop/bin or PATH")
+        parser.error(f"cannot find {name} in <install-dir>/bin, ~/.scoop/bin or PATH")
 
     args.version = f"{workspace_version()}.local.{datetime.now(UTC):%Y%m%d%H%M%S%f}"
     host = current_host()

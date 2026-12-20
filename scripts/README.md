@@ -160,7 +160,7 @@ PCRE2 的三个 Windows target 在 Windows 构建，使用原生 Ninja；Microso
 
 维护脚本共用 `compiler/target-data/targets.toml` 的目标与宿主事实。CMake 的 Apple 架构名及 C/C++ CPU 参数从所选架构产生，Darwin 不隐含 arm64；OpenSSL Configure 和 Rust 标准库仍选择各自实际需要的 recipe／Rust target。宿主工具默认目标与发行包携带的目标资源分别配置，fixture 的执行能力也不从发行组合推导。
 
-Apple Silicon macOS 上执行 `scoop-install component add ios`，一次安装 iPhone／iPad 真机和 arm64 模拟器的全部 iOS 系统 Cone、UI、原生后端与 runtime。两种目标分别使用对应的 Xcode SDK。组件还包含前台 HTTP 客户端与服务端使用的 OpenSSL、zstd、zlib-ng 和 Brotli 静态库，以及 Unix 文件、终端编解码和行编辑的预编译 Cone。
+Apple Silicon macOS 上执行 `scoopup component add ios`，一次安装 iPhone／iPad 真机和 arm64 模拟器的全部 iOS 系统 Cone、UI、原生后端与 runtime。两种目标分别使用对应的 Xcode SDK。组件还包含前台 HTTP 客户端与服务端使用的 OpenSSL、zstd、zlib-ng 和 Brotli 静态库，以及 Unix 文件、终端编解码和行编辑的预编译 Cone。
 
 本地开发 iOS 图形应用时，可用下列命令准备模拟器专用的原生库。Skia 从仓库的固定归档构建，文字后端使用 vendored Rust 依赖。设备资源将目标改为 `aarch64-apple-ios` 并选择单独的工作目录。下例用 rustup 安装目标标准库，已有该标准库时可直接构建。
 
@@ -332,9 +332,9 @@ python3 scripts/install_toolchain.py
 python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 ```
 
-默认安装根为 `~/.scoop`。Ubuntu 22.04 使用 `scoop-install 0.6.1` 或更新版本。默认安装宿主和默认目标，更新时保留所选目标。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
+默认安装根为 `~/.scoop`。请先准备 [scoopup 0.7.0 或更新版本](https://github.com/scoop-lang/scoopup)。脚本依次查找所选安装目录的 `bin`、`~/.scoop/bin` 和 PATH，Windows 使用 `scoopup.exe`。默认安装宿主和默认目标，更新时保留所选目标。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
 
-本地入口默认复用相邻的 `scoop-dep/downloads`（如果存在），按标签选择支持包。可用 `--work-dir`、`--download-dir` 和 `--support-dir` 指定其他位置。打包使用与 LLDB 匹配的 Python，可通过 `--debugger-python` 指定。Cargo 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓离线文档入口索引生成，之后用 `scoop-install docs` 补齐。
+本地入口默认复用相邻的 `scoop-dep/downloads`（如果存在），按标签选择支持包。可用 `--work-dir`、`--download-dir` 和 `--support-dir` 指定其他位置。打包使用与 LLDB 匹配的 Python，可通过 `--debugger-python` 指定。Cargo 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓离线文档入口索引生成，之后用 `scoopup docs` 补齐。
 
 ## GitHub Actions
 
@@ -373,9 +373,9 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 和 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 由各自的可执行 Cone 发布和测试。用 `scoop install scoop:scoop-hmos` 或 `scoop install scoop:scoop-ios` 安装。调试相邻源码仓库时，分别使用 `scoop install --path ../scoop-hmos` 和 `scoop install --path ../scoop-ios`。用户命令位于 `$SCOOP_HOME/commands/`，缺省为 `~/.scoop/commands/`。仍随附同名命令的旧工具链会优先运行随附版本。
 
-鸿蒙应用用 `scoop hmos new hello --group dev.example` 创建，`--template ui` 选择 Scoop UI。Windows 的主命令是 `sco`。开发环境设置 `SCOOP_HMOS_HOME` 指向 HarmonyOS Command Line Tools。`scoop-install target add aarch64-unknown-linux-ohos` 提供原生目标资源。
+鸿蒙应用用 `scoop hmos new hello --group dev.example` 创建，`--template ui` 选择 Scoop UI。Windows 的主命令是 `sco`。开发环境设置 `SCOOP_HMOS_HOME` 指向 HarmonyOS Command Line Tools。`scoopup target add aarch64-unknown-linux-ohos` 提供原生目标资源。
 
-在 Apple Silicon Mac 上运行 `scoop-install component add ios` 安装设备和模拟器目标，再用 `scoop ios new counter --group dev.example` 创建 Xcode 工程。构建需要完整 Xcode。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
+在 Apple Silicon Mac 上运行 `scoopup component add ios` 安装设备和模拟器目标，再用 `scoop ios new counter --group dev.example` 创建 Xcode 工程。构建需要完整 Xcode。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
 
 使用源码构建的驱动和开发 sysroot 时，先按上文准备对应资源并设置 `LLVM_SYS_221_PREFIX`，再运行 `target/release/scoop --sysroot "$PWD/sysroot" ios new counter --group dev.example` 或对应的 `hmos` 命令。驱动向用户命令传入 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。
 

@@ -94,7 +94,7 @@ def tools():
         ('subcommand = "report"', "already installed by test.tools:report"),
         ('subcommand = "run"', "provided by the toolchain"),
         ('bin = "../oops"', "invalid [tool.install]"),
-        ('bin = "scoop-install"', "provided by the toolchain"),
+        ('bin = "scoopup"', "provided by the toolchain"),
         ('invalid = "oops"', "invalid [tool.install]"),
         ("", "must declare"),
     ]:

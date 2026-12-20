@@ -115,4 +115,4 @@
 
 真机的 XCTest 运行器已安装并启动，但在第一个用例开始前，设备拒绝了与 Xcode 的测试连接（退出码 74）。无线和 USB 均复现。真机验收使用 Device Hub 和手机上的人工操作。完成后已移除临时测试运行器，手机保留 Gallery。
 
-早期验证使用本地开发包。现在可用 `scoop-install component add ios` 准备目标，用 `scoop install scoop:scoop-ios` 安装工程工具。Gallery 使用 `scoop ios generate` 生成的共享工程。[Gallery Xcode 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [Gallery 场景入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/src/app.scoop) · [系统交互测试](../../tests/ios-native-app/interaction/GalleryTests.swift)
+早期验证使用本地开发包。现在可用 `scoopup component add ios` 准备目标，用 `scoop install scoop:scoop-ios` 安装工程工具。Gallery 使用 `scoop ios generate` 生成的共享工程。[Gallery Xcode 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [Gallery 场景入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/src/app.scoop) · [系统交互测试](../../tests/ios-native-app/interaction/GalleryTests.swift)

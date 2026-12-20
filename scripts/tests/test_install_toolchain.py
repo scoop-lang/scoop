@@ -77,7 +77,7 @@ class InstallToolchainTests(unittest.TestCase):
         work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.home = work / "user home"
         self.default_dir = self.home / ".scoop"
-        name = "scoop-install.exe" if os.name == "nt" else "scoop-install"
+        name = "scoopup.exe" if os.name == "nt" else "scoopup"
         self.installer = self.default_dir / "bin" / name
         self.installer.parent.mkdir(parents=True)
         self.installer.touch()
@@ -118,6 +118,16 @@ class InstallToolchainTests(unittest.TestCase):
             self.host,
             *arguments,
         ]
+
+    def test_missing_scoopup_is_reported_before_building(self):
+        with (
+            patch.object(install_toolchain.shutil, "which", return_value=None),
+            patch("sys.stderr", new_callable=io.StringIO) as error,
+            self.assertRaises(SystemExit),
+        ):
+            install_toolchain.main([])
+        self.assertIn(f"cannot find {self.installer.name} in <install-dir>/bin", error.getvalue())
+        self.build.assert_not_called()
 
     def test_updates_existing_default_in_default_directory(self):
         (self.default_dir / "settings.toml").write_text('default = "old"\n', encoding="utf-8")

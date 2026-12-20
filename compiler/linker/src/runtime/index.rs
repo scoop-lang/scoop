@@ -34,7 +34,7 @@ impl RuntimeObjectSet {
                     .any(|dir| dir.ends_with(Path::new("lib").join(triple)))
             {
                 message.push_str(&format!(
-                    ". For an installed toolchain, run `scoop-install target add {triple}`"
+                    ". For an installed toolchain, run `scoopup target add {triple}`"
                 ));
             }
             error(scoop_source::DiagnosticCode::E2201, message)

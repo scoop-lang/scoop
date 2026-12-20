@@ -153,7 +153,7 @@ impl fmt::Display for DependencyLocatorError {
             } => {
                 write!(
                     formatter,
-                    "sysroot artifact {coordinate} for {target} was not found at {}. For an installed toolchain, run `scoop-install target add {target}`",
+                    "sysroot artifact {coordinate} for {target} was not found at {}. For an installed toolchain, run `scoopup target add {target}`",
                     path.display()
                 )
             }

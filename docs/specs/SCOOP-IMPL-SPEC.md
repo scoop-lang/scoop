@@ -67,7 +67,7 @@ Apple 部署平台是目录的显式目标事实，选择对应的 SDK、带版�
 
 output target、编译器 host 与发行资源是三个独立支持结果。backend 能发射某一 output target 不自动要求同架构 host 包，也不证明该 target 的 runtime、系统库和发行资源已经准备；反向也不能由 host 可执行或资源目录推定 output target 已完成 ABI、GC、EH 与链接验收。
 
-缺少所选目标的系统库或 runtime 索引时，诊断包含 canonical triple、实际查找路径和发行安装使用的 `scoop-install target add <triple>` 提示。需要原生工具时才解析相应输入。Linux 驱动或 libc 头探测失败、MSVC 缺少外部 SDK 时保留原始错误，说明所需目标环境和适用的 `--cc`、`--native-sysroot` 配置。执行 `run`、`test` 或 PGO 采集程序失败时报告程序目标、当前宿主和系统错误，允许系统已有的兼容执行环境工作。构建完成无需本机能执行产物。
+缺少所选目标的系统库或 runtime 索引时，诊断包含 canonical triple、实际查找路径和发行安装使用的 `scoopup target add <triple>` 提示。需要原生工具时才解析相应输入。Linux 驱动或 libc 头探测失败、MSVC 缺少外部 SDK 时保留原始错误，说明所需目标环境和适用的 `--cc`、`--native-sysroot` 配置。执行 `run`、`test` 或 PGO 采集程序失败时报告程序目标、当前宿主和系统错误，允许系统已有的兼容执行环境工作。构建完成无需本机能执行产物。
 
 Darwin/amd64 使用 `org.scoop-lang.backend-profile/llvm-22-1-darwin-x86-64/1`，CPU 基线为 x86-64，LLVM data layout 为 `e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128`。Scoop 小值／interface 分量规则复用现有实现；C 固定签名使用 SysV AMD64 分类，包含 narrow integer 扩展、整 aggregate 的寄存器耗尽回退、byval 与 sret。EH 使用 Darwin 系统 unwind 与 Dwarf personality，LSDA 为 LPStart `0xff`、type table `0x9b`、call-site `0x01`，无 type table 时允许 `0xff`。managed frame 明确选择 SysV AMD64 固定帧，配套 Mach-O anchor 使用 Apple 符号命名，保持 frame pointer、禁用 red zone 与尾调用。
 
@@ -1218,9 +1218,9 @@ Windows 默认工具选择分别保存实际宿主安装根与所选 Scoop sysro
 
 宿主的 `share/scoop/install/targets.list` 按顺序记录可安装的目标，首行为默认目标。`post-install.sh` 和 `post-install.ps1` 使用随目标交付的 `docs/<triple>/index.html` 更新顶层入口。可用 `--target` 指定已安装的目标，或用 `--all-targets` 枚举已安装的目标。离线 API 由发行构建生成，安装端只需 POSIX shell 或 PowerShell。
 
-发行工作流分别构建 macOS ARM64、Windows x64 和 Linux GNU x64／ARM64 的宿主工具及各自负责的目标。各作业只生产自身负责的目标。验收分别选择安装、交叉链接和实际运行的目标，按需取得其他作业生产的归档。可安装范围不构成本机 SDK 或执行能力的保证。官网 bootstrap 将选择交给 scoop-install，由安装器安装所选归档、生成命令代理并更新离线文档入口。
+发行工作流分别构建 macOS ARM64、Windows x64 和 Linux GNU x64／ARM64 的宿主工具及各自负责的目标。各作业只生产自身负责的目标。验收分别选择安装、交叉链接和实际运行的目标，按需取得其他作业生产的归档。可安装范围不构成本机 SDK 或执行能力的保证。官网 bootstrap 将选择交给 `scoopup`，由安装器安装所选归档、生成命令代理并更新离线文档入口。
 
-`scripts/install_toolchain.py` 使用现有打包入口从当前源码生成独立的本地版本，构建成功后把生成的 manifest 交给 `scoop-install`。安装根默认为 `~/.scoop`，可用 `--install-dir` 指定。首次安装选择宿主工具与默认目标。更新继承原默认工具链已选的目标，完整安装成功后切换默认版本，并保留旧版本。归档与 manifest 留在打包输出目录，供后续追加目标或组件使用。
+`scripts/install_toolchain.py` 使用现有打包入口从当前源码生成独立的本地版本，构建成功后把生成的 manifest 交给 `scoopup`（Windows 为 `scoopup.exe`）。脚本依次在所选安装根的 `bin`、`~/.scoop/bin` 和 PATH 中查找安装器。安装根默认为 `~/.scoop`，可用 `--install-dir` 指定。首次安装选择宿主工具与默认目标。更新继承原默认工具链已选的目标，完整安装成功后切换默认版本，并保留旧版本。归档与 manifest 留在打包输出目录，供后续追加目标或组件使用。
 
 [Scoop 编程 skill](https://github.com/scoop-lang/scoop-programming-skill) 在独立仓库维护，通过 `npx skills` 安装。发行归档和宿主元数据均不包含编程 skill 或 VS Code 扩展。
 
@@ -1254,7 +1254,7 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 
 低层 `scoop-link` 使用相同的普通产物链接合同。manifest build/run省略root时按包管理规范3.1从cwd定位最近清单及所属workspace，成员内默认该成员，workspace根采用default-members；`run -- args`也采用该选择，必须得到唯一executable。低层scoopc输入必需。单文件与 artifact-only link 均不读取相邻 workspace。后者只消费产物，不启动 PM。
 
-`install` 与 `uninstall` 是主驱动内置命令，用户工具安装见[包管理规范 §10.1](SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。PM 提供唯一 executable 根、精确依赖和安装入口。驱动复用普通宿主 release 构建、链接和缓存，将成功的程序安装到 `SCOOP_HOME` 下，与工具链版本目录分开。独立的 `scoop-install` 继续管理工具链。
+`install` 与 `uninstall` 是主驱动内置命令，用户工具安装见[包管理规范 §10.1](SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。PM 提供唯一 executable 根、精确依赖和安装入口。驱动复用普通宿主 release 构建、链接和缓存，将成功的程序安装到 `SCOOP_HOME` 下，与工具链版本目录分开。独立的 `scoopup` 管理工具链，用户包不能占用该命令名。
 
 `scoop` 优先解析内置子命令；其余子命令名称必须是单个文件名，优先执行所选 `<SYSROOT>/libexec/scoop/commands/scoop-<名称>`，不存在时查找 `SCOOP_HOME/commands` 下的同名共享自定义命令（未设置 SCOOP_HOME 时为用户 `~/.scoop/commands`），Windows 使用 `scoop-<名称>.exe`。目标为宿主可直接执行的程序（Unix 包括带解释器声明的脚本），不经过 shell 解释或 PATH 搜索。子命令名称之后的全部参数原样传递，包含选项、`--`、空字符串及宿主原始参数字节；Windows 保留原 UTF-16 参数。`scoop` 自身的选项必须放在外部子命令之前。`--sysroot` 采用本节既有的显式参数、`SCOOP_SYSROOT`、安装根优先顺序，对内置子命令仍可放在子命令前后。外部程序继承 cwd 和标准输入输出。驱动在继承的环境中设置 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`，分别指向当前驱动的可执行文件和本次选定的系统根目录。正常退出码与信号终止状态由 `scoop` 传回；程序缺失、不可执行或启动失败按实际路径报告，不触发编译、链接或工具探测。
 
@@ -1494,7 +1494,7 @@ native 对象和最终链接结果的更新键显式包含已选目标的 canoni
 
 实际预处理时，已存在的目标 include 根和选中的头文件使用一致的路径解析后映射为逻辑位置，避免系统目录别名使行标记残留安装路径。未使用目标资源的普通 native 源码不要求目标资源目录存在；其他实际 I/O 错误照常报告。
 
-编译缓存由 scoop 管理，默认位于项目 target 中；发行版自带系统 `.slib`，额外依赖不建立全局 `.slib` 编译缓存。同一工作区、Cone、Production/Test、target、profile 可直接定位普通构建记录；本机路径可参与记录定位，不进入语言身份。记录保存有效配置、选中输入的逻辑名／修改时间／大小、实际依赖输入键／必要语义摘要、生成物及用户输出位置。更新判定先于源码读取、输入复制、预处理、工具定位／探测和链接准备。输入内容在确需编译时读取，供 parser 与必要语义计算共用。通过 `scoop-install` 或使用另一发行版的实际命令切换时，默认及显式缓存根均按明确发行身份选择命名空间，不需要先清理其他版本的缓存。显式 `--native-sysroot` 选择的绝对路径也参与工具链缓存命名空间。新增、去掉或切换该参数后，C/C++ 对象、runtime 和最终程序必须使用对应的头文件和库。切回原配置时仍可直接复用原记录。此选择只使用请求中的路径，不读取 SDK 内容或探测工具。该机制不监视同一路径下工具文件或 SDK 内容的变化。
+编译缓存由 scoop 管理，默认位于项目 target 中；发行版自带系统 `.slib`，额外依赖不建立全局 `.slib` 编译缓存。同一工作区、Cone、Production/Test、target、profile 可直接定位普通构建记录；本机路径可参与记录定位，不进入语言身份。记录保存有效配置、选中输入的逻辑名／修改时间／大小、实际依赖输入键／必要语义摘要、生成物及用户输出位置。更新判定先于源码读取、输入复制、预处理、工具定位／探测和链接准备。输入内容在确需编译时读取，供 parser 与必要语义计算共用。通过 `scoopup` 或使用另一发行版的实际命令切换时，默认及显式缓存根均按明确发行身份选择命名空间，不需要先清理其他版本的缓存。显式 `--native-sysroot` 选择的绝对路径也参与工具链缓存命名空间。新增、去掉或切换该参数后，C/C++ 对象、runtime 和最终程序必须使用对应的头文件和库。切回原配置时仍可直接复用原记录。此选择只使用请求中的路径，不读取 SDK 内容或探测工具。该机制不监视同一路径下工具文件或 SDK 内容的变化。
 
 PM的全局源码/解析缓存与编译缓存职责分离，默认布局和覆盖参数见[包管理规范11.1](SCOOP-PACKAGE-SPEC.md#111-跨项目共享目录)。多个项目可直接引用同一registry版本的解包目录或同一Git commit的checkout，不为每个项目复制依赖源码。同Cone在不同精确依赖绑定、target或profile下的编译结果仍分别判断更新；共享下载不能被当作共享编译结果的充分条件。
 

@@ -12,7 +12,7 @@
 
 # Scoop 0.1.2
 
-Linux x86_64 和 ARM64 的安装器、编译器、LLVM 和 LLDB 支持 Ubuntu 22.04（glibc 2.35）。在 22.04 上请使用 scoop-install 0.6.1 或更新版本。
+Linux x86_64 和 ARM64 的安装器、编译器、LLVM 和 LLDB 支持 Ubuntu 22.04（glibc 2.35）。在 22.04 上可使用 scoopup 0.7.0 或更新版本。
 
 普通 GNU 程序可用 `--native-sysroot` 指定 Ubuntu 20.04 的开发文件，配合随包 runtime 部署到 glibc 2.31。切换目标开发文件路径会选择独立的缓存目录。已补齐 LLVM libunwind 对 libdl 的链接依赖。musl 目标使用 1.2.2 构建，默认静态链接。GTK、libadwaita 和异步 I/O 要求保持不变。详见[应用部署说明](README.md#linux-应用部署)。
 
@@ -22,19 +22,19 @@ iOS 和 HarmonyOS 工程工具及模板已移出宿主包。在 macOS 上运行 
 
 示例阅读器和示例材料已移出宿主包，改由 [scoop-example](https://github.com/scoop-lang/scoop-example) 单独发布。运行 `scoop install scoop:scoop-example` 后即可使用 `scoop example`。Windows 上对应 `sco install scoop:scoop-example` 和 `sco example`。
 
-从 0.1.0-alpha.7 开始，schema 3 发行清单只包含宿主工具链和目标包。请使用 scoop-install 0.6.0 或更新版本。VS Code 扩展由[独立仓库](https://github.com/scoop-lang/scoop-vscode-extension)发布，编程 skill 单独维护。目标包自带 `scoop.core`、`scoop.test`、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。`scoop.std` 和 `scoop.platform` 由 scoop-base-cones 发布。单文件只隐式依赖 core，其他直接依赖通过 `//! dep: group:name:version` 声明精确版本。裸依赖按坐标和版本查找工具链产物，找不到时由 PM 从 registry 获取。缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
+从 0.1.0-alpha.7 开始，schema 3 发行清单只包含宿主工具链和目标包。当前的 scoopup 支持这一格式。VS Code 扩展由[独立仓库](https://github.com/scoop-lang/scoop-vscode-extension)发布，编程 skill 单独维护。目标包自带 `scoop.core`、`scoop.test`、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。`scoop.std` 和 `scoop.platform` 由 scoop-base-cones 发布。单文件只隐式依赖 core，其他直接依赖通过 `//! dep: group:name:version` 声明精确版本。裸依赖按坐标和版本查找工具链产物，找不到时由 PM 从 registry 获取。缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
 
 `scoop pm resolve`、`fetch`、`update` 和自动准备依赖的构建命令会显示 registry 下载进度，原生归档标明目标 triple。缓存命中时没有下载日志。可写模式下，PM 会在求解和下载成功后自动重建格式 1 的 `Cone.lock`。`--locked` 和 `--frozen` 仍禁止改写锁文件。
 
 编解码、命令行参数和数据库行映射生成器已移至 [scoop-generators](https://github.com/scoop-lang/scoop-generators)。升级后，在构建机上按需运行 `scoop install scoop:scoop-codec-generator`、`scoop install scoop:scoop-cli-generator` 或 `scoop install scoop:scoop-db-generator`。现有 `@GenerateWith` 声明沿用 `scoop.codec`、`scoop.cli` 和 `scoop.db`。
 
-采用共享目标清单后，各宿主的 `scoop-install target list` 提供同一组 triple，默认只装本机目标。`target add` 按需下载对应归档。`target list --installed` 显示本机选择。交叉链接取决于目标 SDK 和外部开发库，跨系统生成的程序要在匹配的环境里运行。
+采用共享目标清单后，各宿主的 `scoopup target list` 提供同一组 triple，默认只装本机目标。`target add` 按需下载对应归档。`target list --installed` 显示本机选择。交叉链接取决于目标 SDK 和外部开发库，跨系统生成的程序要在匹配的环境里运行。
 
 ## 之前发行的记录（schema 2）
 
 新增 `scoop pgo instrument/optimize`：训练使用 profiling/full，反馈构建复用实际项目与参数，生成无探针的 release binary。支持追加及外部训练、独立数据目录和优化决策报告；需要所选目标的 profiling 组件。
 
-新增按目标独立安装的 `lib-profiling-<target>` 组件，包含全部系统 Cone 的 Profiling/full 和 Release/full 两套 `.slib`、训练位置映射以及采集 runtime。通过 `scoop-install component add profiling --target <target>` 追加，普通构建继续选择原系统库；使用 GUI 时仍安装同目标 gui 组件以提供 native 资源。宿主包提供 `scoop-llvm-profdata`，训练 raw 数据由配套 LLVM 工具合并。Linux 宿主工具还包含 `llvm-profgen`，供 x86_64 GNU 的 `scoop pgo sample-build` 与 `optimize --sample-build … --perf-data …` 导入带分支栈的 perf 记录。PGO 命令与反馈优化的可用范围见所用版本的命令帮助及实施记录。
+新增按目标独立安装的 `lib-profiling-<target>` 组件，包含全部系统 Cone 的 Profiling/full 和 Release/full 两套 `.slib`、训练位置映射以及采集 runtime。通过 `scoopup component add profiling --target <target>` 追加，普通构建继续选择原系统库；使用 GUI 时仍安装同目标 gui 组件以提供 native 资源。宿主包提供 `scoop-llvm-profdata`，训练 raw 数据由配套 LLVM 工具合并。Linux 宿主工具还包含 `llvm-profgen`，供 x86_64 GNU 的 `scoop pgo sample-build` 与 `optimize --sample-build … --perf-data …` 导入带分支栈的 perf 记录。PGO 命令与反馈优化的可用范围见所用版本的命令帮助及实施记录。
 
 宿主工具统一由 `scoop-<version>-bin-<host>.tar.xz` 提供，包括 Scoop 命令、外部命令、所需 LLVM／LLDB 工具、Python 与实际动态依赖。停止生成独立的 llvm 宿主包；LLVM SDK 开发头、静态库、CMake exports、llvm-config 和 llc 留在维护构建目录。Windows 在同一 bin 归档内以硬链接共享相同 DLL，保留加载所需的相邻文件名。base／GUI 包只保留 .slib、对象、链接库、runtime 索引和许可，移除第三方开发头。Windows 的两个 MinGW 目标分别新增 native 包，保存 CRT 配置、启动对象、导入库、C++ 库和 compiler-rt；公共工具和头文件随 bin 共享。全局 sources 只保留自有 Cone、胶水、头、资源与示例，上游源码及补丁改由按需的 vendor 组件交付；系统库预编译，post-install 只生成已安装目标的 API 文档。
 

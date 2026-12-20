@@ -98,7 +98,7 @@ OpenSSL、压缩库等脚本的 `--target` 选项取自宿主目录中的 `distr
 
 ## 阶段三　发行、桌面与开发工具
 
-**发行与安装。** 在 ARM64 Linux runner 原生构建宿主命令、配套 LLVM／LLDB／Python，并按 GNU 宿主的目标清单打包资源。把 release workflow 的 x86 UAPI、musl include 路径改为所选机器的 multiarch 目录。以仓库已有的 Ubuntu 26.04.1、glibc 2.43、musl 1.2.5 为候选发行基线，在对应 ARM64 环境验证后写入发行说明。同步独立 `scoop-install` 的 Linux ARM64 宿主识别及构建矩阵。[发行基线](../../scripts/release.toml) · [发行 workflow](../../.github/workflows/release.yml) · [scoop-install](https://github.com/scoop-lang/scoop-install)
+**发行与安装。** 在 ARM64 Linux runner 原生构建宿主命令、配套 LLVM／LLDB／Python，并按 GNU 宿主的目标清单打包资源。把 release workflow 的 x86 UAPI、musl include 路径改为所选机器的 multiarch 目录。以仓库已有的 Ubuntu 26.04.1、glibc 2.43、musl 1.2.5 为候选发行基线，在对应 ARM64 环境验证后写入发行说明。同步独立 `scoopup` 的 Linux ARM64 宿主识别及构建矩阵。[发行基线](../../scripts/release.toml) · [发行 workflow](../../.github/workflows/release.yml) · [scoopup](https://github.com/scoop-lang/scoopup)
 
 | 新增组件 | 安装用途 |
 | --- | --- |
