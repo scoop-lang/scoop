@@ -5,11 +5,11 @@
 
 日期：2026-11-11。状态：源码拆包、共享下载目录、结构化发行索引和独立安装器接入已实现；验收结果见[实施记录](IMPLEMENTATION.md)。
 
-本设计落实两项生产侧改动：将源码发行拆为 `sources`／`vendor`，以及允许打包脚本指定并复用外部依赖的下载目录。安装管理程序名称固定为 `scoop-install`，位于独立仓库；其设计见[安装程序文档](https://github.com/scoop-lang/scoop-install/blob/codex/scoop-install/docs/DESIGN.md)。
+本设计落实两项生产侧改动：将源码发行拆为 `sources`／`vendor`，以及允许打包脚本指定并复用外部依赖的下载目录。安装管理程序名称固定为 `scoopup`，位于独立仓库；其设计见[安装程序文档](https://github.com/scoop-lang/scoopup/blob/main/docs/DESIGN.md)。
 
 ## 1. 仓库分工与当前问题
 
-Scoop 仓库继续负责依赖维护、编译、目标资源、发行组件和 manifest。独立的 `scoop-install` 消费已发布归档，负责用户机器上的版本与组件选择。上游依赖下载目录属于本仓库维护脚本，不与安装器的组件下载、PM 源码缓存混为一个缓存。
+Scoop 仓库继续负责依赖维护、编译、目标资源、发行组件和 manifest。独立的 `scoopup` 消费已发布归档，负责用户机器上的版本与组件选择。上游依赖下载目录属于本仓库维护脚本，不与安装器的组件下载、PM 源码缓存混为一个缓存。
 
 现有实现存在以下具体问题：
 
@@ -128,7 +128,7 @@ vendor 组装从本次选中的上游输入清单取得归档或源码树，再�
 
 CI 为本次任务明确设置 download-dir，并将其作为可恢复的下载文件集合；与 LLVM／LLDB 已构建 SDK 缓存、Cargo 产物缓存分别配置。恢复出的原始文件按同一固定条目直接复用，不逐项扫描内容。更换 work-dir、构建另一个 target 或同上游版本的新 Scoop release 不应重新获取相同下载。
 
-官网安装入口、发布索引生成和随包说明同步采用 `scoop-install`、sources／vendor 组件名。安装器仓库有自己的构建和发行流程，Scoop workflow 只提供安装器需要的工具链组件与 manifest。
+官网安装入口、发布索引生成和随包说明同步采用 `scoopup`、sources／vendor 组件名。安装器仓库有自己的构建和发行流程，Scoop workflow 只提供安装器需要的工具链组件与 manifest。
 
 ## 8. 实施顺序与验收
 
@@ -158,4 +158,4 @@ Python 实现变更后先执行仓库要求的格式化与 lint，再运行维�
 - [发行组装](../../scripts/package_toolchain.py)、[LLVM 输入准备](../../scripts/package_llvm.py)、[构建更新与锁](../../scripts/build_support.py)。
 - [Release workflow](../../.github/workflows/release.yml)、[维护脚本说明](../../scripts/README.md)、[发行许可收集](../../scripts/package_licenses.py)。
 - [现有 LSP 源码关联](../../compiler/analysis/src/workspace/attached_sources.rs)、[初始发行调查](INSTALLER-RESEARCH.md)。
-- [独立安装器设计](https://github.com/scoop-lang/scoop-install/blob/codex/scoop-install/docs/DESIGN.md)。
+- [独立安装器设计](https://github.com/scoop-lang/scoopup/blob/main/docs/DESIGN.md)。

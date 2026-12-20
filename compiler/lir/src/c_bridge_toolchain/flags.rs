@@ -14,6 +14,8 @@ pub enum CanonicalCBridgeFlagContractV1 {
     LinuxClangX86_64,
     WindowsClangAmd64,
     HmosClangAarch64,
+    LinuxArmv7,
+    WasiClang,
 }
 
 impl CanonicalCBridgeFlagContractV1 {
@@ -25,6 +27,19 @@ impl CanonicalCBridgeFlagContractV1 {
             Self::LinuxGccAarch64 => &CanonicalCBridgeFlagV1::LINUX_GCC_AARCH64,
             Self::LinuxClangX86_64 => &CanonicalCBridgeFlagV1::LINUX_CLANG_X86_64,
             Self::LinuxClangAarch64 => &CanonicalCBridgeFlagV1::LINUX_CLANG_AARCH64,
+            Self::LinuxArmv7 | Self::WasiClang => &[
+                CanonicalCBridgeFlagV1::ExplicitCanonicalTarget,
+                CanonicalCBridgeFlagV1::ExplicitResolvedSdkRoot,
+                CanonicalCBridgeFlagV1::C11,
+                CanonicalCBridgeFlagV1::RelocatableObject,
+                CanonicalCBridgeFlagV1::SelectedOptimization,
+                CanonicalCBridgeFlagV1::NoDebugInformation,
+                CanonicalCBridgeFlagV1::NoCommonSymbols,
+                CanonicalCBridgeFlagV1::OmitCompilerIdentification,
+                CanonicalCBridgeFlagV1::NoStackProtector,
+                CanonicalCBridgeFlagV1::NoBuiltinSubstitution,
+                CanonicalCBridgeFlagV1::SeparateFunctionAndDataSections,
+            ],
             Self::HmosClangAarch64 => &CanonicalCBridgeFlagV1::HMOS_CLANG_AARCH64,
             Self::WindowsClangAmd64 => &CanonicalCBridgeFlagV1::WINDOWS_CLANG_AMD64,
         }

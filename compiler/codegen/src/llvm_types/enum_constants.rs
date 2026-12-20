@@ -95,23 +95,25 @@ pub(super) fn enum_constant<'ctx>(
                                 "enum constant reference has the wrong pointer provenance".into(),
                             ));
                         }
-                        offset += 8;
+                        offset += target_data.get_pointer_byte_size(None) as usize;
                         pointer.into()
                     }
                     BasicTypeEnum::ArrayType(ty) if ty.is_empty() => ty.const_zero().into(),
                     BasicTypeEnum::ArrayType(ty) => {
-                        // The tag and all GC slots bound naturally aligned 64-bit runs.
+                        let word = ty.get_element_type().into_int_type();
+                        let width = (word.get_bit_width() / 8) as usize;
                         let size = (ty.len() as usize)
-                            .checked_mul(8)
+                            .checked_mul(width)
                             .ok_or_else(bounds_error)?;
                         let end = offset.checked_add(size).ok_or_else(bounds_error)?;
                         let bytes = encoder.bytes.get(offset..end).ok_or_else(bounds_error)?;
-                        let word = context.i64_type();
                         let words = bytes
-                            .as_chunks::<8>()
-                            .0
-                            .iter()
-                            .map(|bytes| word.const_int(u64::from_le_bytes(*bytes), false))
+                            .chunks_exact(width)
+                            .map(|bytes| {
+                                let mut value = [0; 8];
+                                value[..width].copy_from_slice(bytes);
+                                word.const_int(u64::from_le_bytes(value), false)
+                            })
                             .collect::<Vec<_>>();
                         offset = end;
                         word.const_array(&words).into()
@@ -274,9 +276,10 @@ impl<'ctx> EnumConstantEncoder<'_, 'ctx> {
             {
                 self.write(offset, &bits.to_le_bytes())
             }
-            LirConstantImage::NullPointer(kind) if ty == &LirType::Ptr(*kind) => {
-                self.write(offset, &[0; 8])
-            }
+            LirConstantImage::NullPointer(kind) if ty == &LirType::Ptr(*kind) => self.write(
+                offset,
+                &[0; 8][..self.target_data.get_pointer_byte_size(None) as usize],
+            ),
             LirConstantImage::GlobalPointer {
                 kind: PointerKind::Managed,
                 ..

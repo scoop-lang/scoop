@@ -133,6 +133,7 @@ mod object_envelope;
 pub use object_envelope::*;
 
 mod elf;
+mod wasm;
 pub use elf::{
     ElfArchitecture, ElfObjectError, ElfRelocation, ValidatedElfObject,
     validate_elf_object_envelope_v1,

@@ -53,7 +53,7 @@ pub struct BuildOptions {
     /// only on scoop.core. Declare registry dependencies with //! dep: group:name:version.
     #[serde(with = "paths::optional")]
     pub root_input: Option<PathBuf>,
-    /// Build for a native target or wasm32-unknown-wasmgc. Wasm executables use .wasm or a .web directory for C dependencies.
+    /// Build for a native target, wasm32-wasip1 or wasm32-unknown-wasmgc. WASI commands use .wasm. Wasm GC with C dependencies uses a .web directory.
     #[arg(long)]
     pub target: Option<String>,
     #[command(flatten)]

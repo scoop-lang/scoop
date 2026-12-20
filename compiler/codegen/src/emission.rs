@@ -365,8 +365,12 @@ fn emit_llvm_module_with_surface<'ctx, R>(
     {
         crate::coff_llvm::prepare(&llvm, symbol_plans)?;
     }
-    if module.target.meta.target_profile.native_object_format()
-        == scoop_lir::NativeObjectFormat::Elf64
+    if module
+        .target
+        .meta
+        .target_profile
+        .native_object_format()
+        .is_elf()
     {
         if !matches!(selection, StrongObjectEmissionSelection::CallableBody(_)) {
             symbol_plans.prepare(&llvm)?;

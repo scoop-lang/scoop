@@ -19,7 +19,11 @@ static void scan_thread(const ScoopThreadState *thread, ScoopGcRootVisitor visit
     if (mode == SCOOP_THREAD_PARKED || mode == SCOOP_THREAD_COLLECTOR) {
         pending = thread->parked_from == SCOOP_THREAD_MANAGED_PENDING;
         if (thread->parked_from == SCOOP_THREAD_MANAGED) {
+#ifndef SCOOP_EXPLICIT_FRAMES
             scoop_gc_visit_managed_stack(thread, visitor);
+#else
+            if (thread->managed_anchor == NULL) scoop_gc_roots_fatal("missing managed anchor");
+#endif
         } else if (!pending && thread->parked_from != SCOOP_THREAD_NATIVE_BORROWED) {
             scoop_gc_roots_fatal("parked thread has an invalid source mode");
         }
@@ -32,6 +36,14 @@ static void scan_thread(const ScoopThreadState *thread, ScoopGcRootVisitor visit
     }
     for (ScoopCallerRootFrame *frame = thread->caller_roots; frame != NULL;
          frame = frame->previous) {
+#ifdef SCOOP_EXPLICIT_FRAMES
+        if (frame->entries == NULL) {
+            void **slots = (void **)(frame + 1);
+            for (uint64_t index = 0; index < frame->count; index++)
+                visitor.visit_slot(&slots[index], visitor.context);
+            continue;
+        }
+#endif
         for (uint64_t index = 0; index < frame->count; index++) {
             visitor.visit_region(frame->entries[index].base, frame->entries[index].scan,
                                  visitor.context);
@@ -50,6 +62,7 @@ static void scan_thread(const ScoopThreadState *thread, ScoopGcRootVisitor visit
             visitor.visit_slot(frame->slots[index], visitor.context);
         }
     }
+#ifndef SCOOP_EXPLICIT_FRAMES
     for (const ScoopThreadTransition *transition = thread->current_transition; transition != NULL;
          transition = transition->previous) {
         if (transition->caller_roots == NULL || transition->managed_return_pc == 0 ||
@@ -61,6 +74,7 @@ static void scan_thread(const ScoopThreadState *thread, ScoopGcRootVisitor visit
             thread, transition->managed_return_pc, transition->managed_stack_pointer,
             transition->managed_frame_pointer, transition->managed_stack_high, visitor);
     }
+#endif
 }
 
 void scoop_gc_scan_roots(ScoopGcRootVisitor visitor) {

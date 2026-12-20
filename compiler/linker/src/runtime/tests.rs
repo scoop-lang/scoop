@@ -78,7 +78,7 @@ fn linux_runtime_sources_compile_and_define_the_complete_runtime_abi() {
                 assert!(!definitions.contains_key(&name));
                 continue;
             }
-            let kind = match contract.symbol().machine_contract() {
+            let kind = match contract.symbol().machine_contract(target) {
                 CompilerNativeContractV1::Data {
                     thread_local: true, ..
                 } => SymbolKind::Tls,

@@ -121,6 +121,15 @@ scoop hmos new hello --group dev.example --template ui
 
 使用仍自带同名命令的工具链时，直接调用已有命令。新建工程无需目标 SDK，构建前按[安装说明](scripts/distribution/README.md)添加所需目标。
 
+## 交叉编译 ARMv7 和 WASI
+
+从源码[准备交叉工具链和系统库](scripts/README.md#显式根帧交叉目标)后，可以选择以下目标。两者都在 32 位地址空间中使用 Scoop Immix 和显式根帧。
+
+| 目标 | 产物 | 运行环境 |
+| --- | --- | --- |
+| `armv7-unknown-linux-gnueabihf` | ELF32 动态 PIE，硬浮点 ABI | ARMv7 Linux glibc 或 QEMU |
+| `wasm32-wasip1` | 普通 Wasm 命令模块 | WASI Preview 1，`scoop run` 调用 Wasmtime |
+
 ## 在 Wasm GC 上运行
 
 为工具链[安装对应目标](scripts/distribution/README.md#wasm-gc)或从源码[准备目标系统库](scripts/README.md#wasm-gc-开发环境)。把以下程序保存为 `main.scoop`。
@@ -178,7 +187,7 @@ export SCOOP_SYSROOT="$PWD/sysroot"
 
 普通构建和测试消费已准备的系统库与 runtime；首次运行或内置库变更后需重新执行对应准备步骤。开发构建通过 `SCOOP_SYSROOT` 选择仓库资源，安装包则默认使用安装目录中的资源。
 
-目标包括 macOS AArch64／x86_64、iOS arm64 真机与模拟器、Linux AArch64／x86_64（均支持 glibc 和 musl），以及 Windows x86_64 的 MSVC UCRT、LLVM-MinGW MSVCRT／UCRT。目标与 ABI 规则见[编译器与产物规范](docs/specs/SCOOP-IMPL-SPEC.md)，构建环境基线见[发行配置](scripts/release.toml)；各目标需要匹配的 SDK 和 native 资源。
+目标包括 macOS AArch64／x86_64、iOS arm64 真机与模拟器、Linux AArch64／x86_64（均支持 glibc 和 musl）、Linux ARMv7（glibc 硬浮点）、Windows x86_64 的 MSVC UCRT、LLVM-MinGW MSVCRT／UCRT，以及 wasm32 WASI Preview 1 和 Wasm GC。目标与 ABI 规则见[编译器与产物规范](docs/specs/SCOOP-IMPL-SPEC.md)，构建环境基线见[发行配置](scripts/release.toml)；各目标需要匹配的 SDK 和 native 资源。
 
 ## 开发与验证
 

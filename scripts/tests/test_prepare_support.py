@@ -83,6 +83,9 @@ class SupportTests(unittest.TestCase):
         for target, facts in TARGETS.items():
             with self.subTest(target=target):
                 files = {}
+                if facts["exception_model"] == "Explicit":
+                    self.assertNotIn(target, prepare_support.RUNTIME_TARGETS)
+                    continue
                 if facts["os"] in ("linux", "windows"):
                     files.update(
                         {

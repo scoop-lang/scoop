@@ -14,6 +14,7 @@ fn elf_static_immortal_and_lazy_initialization_registrations() {
         let builtins = fixture.builtins(&fixture.objects);
         let production = fixture.emitted.production.registration_production();
         let immortals = compute_strong_immortal_object_fingerprints_v1(
+            builtins.member_plan().target(),
             production.immortal_objects().clone(),
             fixture.emitted.production.canonical_shape_definitions(),
         )

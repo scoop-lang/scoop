@@ -155,3 +155,47 @@ fn assert_machine_root_counts(
         .collect::<BTreeMap<_, _>>();
     assert_eq!(actual, expected);
 }
+
+#[test]
+fn explicit_frames_publish_only_object_bases_and_restore_interior_addresses() {
+    // No machine backend is needed to exercise the post-RS4GC pass.
+    for profile in [
+        scoop_target_data::LINUX_ARMV7_GNU_LLVM_22_1,
+        scoop_target_data::WASM32_WASIP1_LLVM_22_1,
+    ] {
+        let profile = ValidatedBackendProfile::for_selection(profile).unwrap();
+        let context = Context::create();
+        let module = parse(
+            &context,
+            r#"
+target datalayout = "e-p:32:32-i64:64"
+declare void @collect()
+declare token @llvm.experimental.gc.statepoint.p0(i64, i32, ptr, i32, i32, ...)
+declare ptr addrspace(1) @llvm.experimental.gc.relocate.p1(token, i32, i32)
+define i8 @read(ptr addrspace(1) %root, i32 %offset) gc "statepoint-example" {
+  %field = getelementptr i8, ptr addrspace(1) %root, i32 %offset
+  %s = call token (i64, i32, ptr, i32, i32, ...) @llvm.experimental.gc.statepoint.p0(i64 1, i32 0, ptr elementtype(void ()) @collect, i32 0, i32 0, i32 0, i32 0) ["gc-live"(ptr addrspace(1) %root, ptr addrspace(1) %field)]
+  %r = call ptr addrspace(1) @llvm.experimental.gc.relocate.p1(token %s, i32 0, i32 1)
+  %result = load i8, ptr addrspace(1) %r
+  ret i8 %result
+}
+"#,
+        );
+        super::lowered::explicit_frames(&module, profile).unwrap();
+        let ir = module.print_to_string().to_string();
+        assert!(
+            ir.lines().any(
+                |line| line.contains("call void @scoop_rt_push_caller_roots(")
+                    && line.contains("ptr null, i64 1)")
+            ),
+            "{ir}"
+        );
+        let after = ir.split_once("call void @collect()").unwrap().1;
+        assert!(
+            after.contains("getelementptr i8")
+                && after.contains("call void @scoop_rt_pop_caller_roots"),
+            "{ir}"
+        );
+        assert!(!ir.contains("call token"), "{ir}");
+    }
+}

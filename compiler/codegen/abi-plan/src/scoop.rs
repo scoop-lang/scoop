@@ -13,7 +13,10 @@ fn value(
         V::Interface(value)
             if matches!(
                 (abi, position),
-                (ProcedureAbi::Win64, lir::AbiValuePosition::Result)
+                (
+                    ProcedureAbi::Win64 | ProcedureAbi::WasmBasic | ProcedureAbi::Aapcs32Vfp,
+                    lir::AbiValuePosition::Result
+                )
             ) =>
         {
             A::Indirect(value.clone(), super::indirect_passing(abi, value))

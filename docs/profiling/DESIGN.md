@@ -351,7 +351,7 @@ profiling 可以链接用户显式选择的无插桩第三方预编译库，报�
 
 ```sh
 # 安装提供 profiling 的目标包，已安装的目标可直接开始训练。
-scoop-install target add aarch64-apple-darwin
+scoopup target add aarch64-apple-darwin
 
 # 构建并运行第一份训练输入。
 scoop pgo instrument . -- data/train-small.json

@@ -131,6 +131,11 @@ fn compute_strong_initialization_fingerprints<D>(
         let registration = RegistrationAbiV1::from_owner(
             plan.definition_owner(),
             scoop_lir::RegistrationTableV1::InitializationUnit,
+            callable_bodies
+                .registrations()
+                .builtins()
+                .member_plan()
+                .target(),
         )
         .map_err(|source| StrongInitializationFingerprintError::Hash { unit, source })?;
         fingerprints.push(InitializationFingerprintV1 {

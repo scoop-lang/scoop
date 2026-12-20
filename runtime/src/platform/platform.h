@@ -31,6 +31,8 @@ typedef struct ScoopPlatformMetadataImages {
     size_t range_count;
 } ScoopPlatformMetadataImages;
 
+bool scoop_image_code_range_contains(const ScoopPlatformMetadataImages *images,
+                                      uintptr_t entry, uintptr_t pc);
 bool scoop_image_range_contains(const ScoopPlatformMetadataImages *images, const void *pointer,
                                 uint64_t size, uint64_t alignment);
 

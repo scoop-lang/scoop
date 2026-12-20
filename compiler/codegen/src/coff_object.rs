@@ -39,6 +39,7 @@ impl<'a> CoffObject<'a> {
         let architecture = match object_target.machine() {
             ObjectMachineV1::Aarch64 => object::Architecture::Aarch64,
             ObjectMachineV1::X86_64 => object::Architecture::X86_64,
+            _ => return Err(error("incompatible machine for 64-bit atom writer")),
         };
         let (symbol_bytes, table_offset_field, table_count_field, sections_offset) =
             match object::FileKind::parse(bytes).map_err(error)? {

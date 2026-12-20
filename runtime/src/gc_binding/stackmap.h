@@ -14,7 +14,7 @@ typedef struct ScoopGcPcEntry {
     const ScoopGcSiteV1 *site;
 } ScoopGcPcEntry;
 
-_Static_assert(sizeof(ScoopGcPcEntry) == 24, "compact GC PC index entry");
+_Static_assert(sizeof(ScoopGcPcEntry) == 3 * sizeof(void *), "compact GC PC index entry");
 
 typedef struct ScoopStackMapIndex {
     ScoopGcPcEntry *records;

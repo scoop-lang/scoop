@@ -18,6 +18,7 @@ impl RegistrationAbiV1 {
     pub(super) fn from_owner(
         owner: RegistrationDefinitionOwner,
         table: RegistrationTableV1,
+        target: scoop_lir::LirTargetProfile,
     ) -> Result<Self, HashError> {
         match owner {
             RegistrationDefinitionOwner::Strong => Ok(Self::Strong),
@@ -28,6 +29,7 @@ impl RegistrationAbiV1 {
                         group,
                         member,
                         table,
+                        target,
                     },
                 )?;
                 Ok(Self::Odr(OdrMemberAbiV1::new(

@@ -62,7 +62,7 @@ pub enum VerifiedObjectRelocationShapeV1 {
         storage_width: u8,
         target: VerifiedRelocationTargetV1,
     },
-    ElfRela {
+    SymbolWithAddend {
         machine: scoop_lir::ObjectMachineV1,
         kind: u32,
         addend: i64,
@@ -130,7 +130,7 @@ pub enum VerifiedObjectRelocationFormV1 {
         kind: u16,
         storage_width: u8,
     },
-    ElfRela {
+    SymbolWithAddend {
         machine: scoop_lir::ObjectMachineV1,
         kind: u32,
         addend: i64,
@@ -172,13 +172,13 @@ impl VerifiedObjectRelocationShapeV1 {
                 kind: *kind,
                 storage_width: *storage_width,
             },
-            Self::ElfRela {
+            Self::SymbolWithAddend {
                 machine,
                 kind,
                 addend,
                 storage_width,
                 ..
-            } => VerifiedObjectRelocationFormV1::ElfRela {
+            } => VerifiedObjectRelocationFormV1::SymbolWithAddend {
                 machine: *machine,
                 kind: *kind,
                 addend: *addend,

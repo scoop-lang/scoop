@@ -19,7 +19,9 @@ pub(in crate::emission) fn boundaries(
                 native_symbol.clone(),
                 match format {
                     scoop_lir::NativeObjectFormat::MachO64 => 24,
-                    scoop_lir::NativeObjectFormat::Elf64
+                    scoop_lir::NativeObjectFormat::Elf32
+                    | scoop_lir::NativeObjectFormat::Wasm
+                    | scoop_lir::NativeObjectFormat::Elf64
                     | scoop_lir::NativeObjectFormat::Coff64 => size,
                 },
             ),
@@ -37,9 +39,9 @@ pub(in crate::emission) fn boundaries(
         for (request, offset) in [(boundary.start(), 0), (boundary.end(), extent)] {
             let name = normalization.compiler_generated_object_symbol(request.symbol().as_str());
             assembly.push_str(&format!(".globl {name}\n{name} = {owner} + {offset}\n"));
-            if format == scoop_lir::NativeObjectFormat::Elf64 {
+            if format.is_elf() {
                 assembly.push_str(&format!(
-                    ".hidden {name}\n.type {name},@tls_object\n.size {name},0\n"
+                    ".hidden {name}\n.type {name},%tls_object\n.size {name},0\n"
                 ));
             }
         }

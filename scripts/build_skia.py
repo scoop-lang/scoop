@@ -21,8 +21,8 @@ from build_support import (
     apple_architecture,
     build_lock,
     cpu_flag,
+    cross_compiler,
     gn_cpu,
-    hmos_compiler,
     metadata,
     reusable,
     save_record,
@@ -33,6 +33,7 @@ from target_catalog import (
     COMPILATION_TARGETS,
     HMOS_TARGET,
     IOS_TARGETS,
+    LINUX_GNU_TARGETS,
     WASM_GC,
     native_configuration,
 )
@@ -42,8 +43,7 @@ REVISION = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 DISTRIBUTION_TARGETS = tuple(
     name
     for name, target in CATALOG_TARGETS.items()
-    if target["os"] in {"darwin", "ios", "windows", "hmos"}
-    or target["native_environment"] == "LinuxGnu"
+    if target["os"] in {"darwin", "ios", "windows", "hmos"} or name in LINUX_GNU_TARGETS
 )
 LIBRARY = "libscoop_skia.a"
 ZLIB = "646b7f569718921d7d4b5b8e22572ff6c76f2596"
@@ -551,7 +551,7 @@ def main():
             args.native_sysroot
             or (args.prefix or ROOT / "sysroot/lib" / args.target) / "native/sysroot"
         ).resolve()
-        args.cc = hmos_compiler(args.cc)
+        args.cc = cross_compiler(args.cc)
         if args.sdk is not None:
             parser.error("HMOS uses --native-sysroot rather than an Apple --sdk")
     else:

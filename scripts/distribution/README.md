@@ -1,12 +1,12 @@
 # 安装 Scoop 工具链
 
-按发行清单选择与本机匹配的 `toolchain-<host>` 和一个 `target-<triple>`。例如 Apple Silicon 上可使用以下命令。
+使用 [scoopup](https://github.com/scoop-lang/scoopup) 0.7.0 或更新版本管理工具链。按发行清单选择与本机匹配的 `toolchain-<host>` 和一个 `target-<triple>`。例如 Apple Silicon 上可使用以下命令。
 
 ```sh
-scoop-install toolchain install latest
-scoop-install target list
-scoop-install target add x86_64-apple-darwin
-scoop-install target list --installed
+scoopup toolchain install latest
+scoopup target list
+scoopup target add x86_64-apple-darwin
+scoopup target list --installed
 scoop --version
 ```
 
@@ -26,10 +26,10 @@ scoop api show String --cone scoop.core
 
 ## Wasm GC
 
-当 `scoop-install target list` 列出 `wasm32-unknown-wasmgc` 时，可以为当前工具链添加该组件。以下命令假定已有 `main.scoop`，且 PATH 中提供 Node.js 26。
+当 `scoopup target list` 列出 `wasm32-unknown-wasmgc` 时，可以为当前工具链添加该组件。以下命令假定已有 `main.scoop`，且 PATH 中提供 Node.js 26。
 
 ```sh
-scoop-install target add wasm32-unknown-wasmgc
+scoopup target add wasm32-unknown-wasmgc
 scoop build main.scoop --target wasm32-unknown-wasmgc --release -o main.wasm
 scoop run main.scoop --target wasm32-unknown-wasmgc --release
 ```
@@ -154,8 +154,8 @@ scoop bundle --help
 
 | 平台 | 工程工具 | 编译目标与宿主环境 |
 | --- | --- | --- |
-| [iOS](https://github.com/scoop-lang/scoop-ios) | `scoop install scoop:scoop-ios` | 在 Apple Silicon Mac 安装 Xcode，运行 `scoop-install component add ios` 准备设备和模拟器资源。 |
-| [HarmonyOS](https://github.com/scoop-lang/scoop-hmos) | `scoop install scoop:scoop-hmos` | 运行 `scoop-install target add aarch64-unknown-linux-ohos`，构建 HAP 还需 HarmonyOS Command Line Tools。 |
+| [iOS](https://github.com/scoop-lang/scoop-ios) | `scoop install scoop:scoop-ios` | 在 Apple Silicon Mac 安装 Xcode，运行 `scoopup component add ios` 准备设备和模拟器资源。 |
+| [HarmonyOS](https://github.com/scoop-lang/scoop-hmos) | `scoop install scoop:scoop-hmos` | 运行 `scoopup target add aarch64-unknown-linux-ohos`，构建 HAP 还需 HarmonyOS Command Line Tools。 |
 
 Windows 用 `sco install scoop:scoop-hmos` 安装。移动端 UI 等库由 PM 根据应用的 `Cone.toml` 解析。已经生成的工程如果记录了原工具链下的子命令路径，更新本机配置后再用 IDE 构建。
 

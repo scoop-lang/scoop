@@ -86,28 +86,46 @@ enum TailCallPolicy {
 /// lowering to substitute an unrelated integer or silently truncate a wider
 /// profile field when constructing an inkwell pointer type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ManagedAddressSpace(u16);
+pub(crate) struct ManagedAddressSpace {
+    number: u16,
+    pub(crate) profile: LirTargetProfile,
+}
 
 impl ManagedAddressSpace {
-    pub(crate) const MOVING_GC: Self = Self(1);
+    #[cfg(test)]
+    pub(crate) const MOVING_GC: Self = Self::for_test(1);
 
     #[cfg(test)]
     pub(crate) const fn for_test(value: u16) -> Self {
-        Self(value)
+        Self {
+            number: value,
+            profile: scoop_target_data::DARWIN_AARCH64,
+        }
     }
 
     pub(crate) fn inkwell(self) -> AddressSpace {
-        AddressSpace::from(self.0)
+        AddressSpace::from(self.number)
     }
 
     pub(crate) fn llvm(self) -> u32 {
-        u32::from(self.0)
+        u32::from(self.number)
     }
 
     pub(crate) fn data_layout(
         self,
         target: &inkwell::targets::TargetData,
     ) -> inkwell::data_layout::DataLayout {
+        if target
+            .get_data_layout()
+            .as_str()
+            .to_string_lossy()
+            .split('-')
+            .filter_map(|field| field.strip_prefix("ni:"))
+            .flat_map(|spaces| spaces.split(':'))
+            .any(|s| s.parse::<u32>() == Ok(self.llvm()))
+        {
+            return target.get_data_layout();
+        }
         let layout = format!(
             "{}-ni:{}",
             target.get_data_layout().as_str().to_string_lossy(),
@@ -162,7 +180,9 @@ impl ValidatedBackendProfile {
                     "__DATA,__bss",
                     "__TEXT,__cstring,cstring_literals",
                 ),
-                ObjectFormat::Elf64 => (".data", ".bss", ".rodata.str1.1"),
+                ObjectFormat::Elf32 | ObjectFormat::Wasm | ObjectFormat::Elf64 => {
+                    (".data", ".bss", ".rodata.str1.1")
+                }
                 ObjectFormat::Coff64 => (".data", ".bss", ".rdata$scoop.strings"),
             };
         Self {
@@ -176,7 +196,11 @@ impl ValidatedBackendProfile {
             optimization: scoop_lir::OptimizationMode::Debug,
             debug_info: scoop_lir::DebugInfoLevel::None,
             debug_information_format: selection.backend().contract().debug_information,
-            relocation: RelocMode::PIC,
+            relocation: if matches!(object_format, ObjectFormat::Wasm) {
+                RelocMode::Static
+            } else {
+                RelocMode::PIC
+            },
             code_model: CodeModel::Default,
             object_format,
             writable_storage_section,
@@ -185,7 +209,10 @@ impl ValidatedBackendProfile {
             llvm_architecture: selection.backend().contract().llvm_architecture,
             red_zone: selection.backend().contract().red_zone,
             machine_pipeline: MachinePipeline::Llvm22SelectionDagStandard,
-            managed_address_space: ManagedAddressSpace::MOVING_GC,
+            managed_address_space: ManagedAddressSpace {
+                number: 1,
+                profile: selection.target(),
+            },
             frame_pointers: FramePointerPolicy::All,
             tail_calls: TailCallPolicy::Disabled,
         }
@@ -317,7 +344,9 @@ impl ValidatedBackendProfile {
     pub(crate) const fn read_only_metadata_section(self) -> &'static str {
         match self.object_format {
             ObjectFormat::MachO64 => "__DATA_CONST,__const",
-            ObjectFormat::Elf64 => ".data.rel.ro.scoop.metadata",
+            ObjectFormat::Elf32 | ObjectFormat::Wasm | ObjectFormat::Elf64 => {
+                ".data.rel.ro.scoop.metadata"
+            }
             ObjectFormat::Coff64 => ".rdata$scoop.metadata",
         }
     }
@@ -397,7 +426,7 @@ impl ValidatedBackendProfile {
         optimization: OptimizationLevel,
     ) -> Result<TargetMachine, CodegenError> {
         machine::initialize_process_options();
-        architecture::initialize(self.llvm_architecture);
+        architecture::initialize(self.llvm_architecture)?;
         let triple = TargetTriple::create(
             &self
                 .deployment
@@ -456,3 +485,16 @@ fn validate_llvm_version(version: LlvmVersion) -> Result<LlvmVersion, CodegenErr
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) fn installed_targets()
+-> impl Iterator<Item = &'static scoop_target_data::TargetDefinition> {
+    use scoop_lir::LlvmArchitecture;
+    scoop_target_data::TARGETS.iter().filter(|target| {
+        match target.selection.backend().contract().llvm_architecture {
+            LlvmArchitecture::Arm => cfg!(llvm_arm),
+            LlvmArchitecture::WebAssembly => cfg!(llvm_webassembly),
+            LlvmArchitecture::Aarch64 | LlvmArchitecture::X86 => true,
+        }
+    })
+}

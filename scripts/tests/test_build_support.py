@@ -10,11 +10,39 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from build_support import build_lock, configure_cmake, metadata, reusable, save_record
+from build_support import (
+    build_lock,
+    configure_cmake,
+    configure_cross_cmake,
+    metadata,
+    reusable,
+    save_record,
+)
 
 
 def ninja_path(path):
     return str(path).replace("\\", "/").replace("$", "$$").replace(" ", "$ ").replace(":", "$:")
+
+
+class CrossBuildTests(unittest.TestCase):
+    def test_c_and_cxx_use_the_target_c_sdk(self):
+        for target, system, arch, llvm_triple in (
+            ("armv7-unknown-linux-gnueabihf", "Linux", "armv7", "armv7-unknown-linux-gnueabihf"),
+            ("wasm32-wasip1", "WASI", "wasm32", "wasm32-unknown-wasip1"),
+            ("aarch64-unknown-linux-ohos", "Linux", "aarch64", "aarch64-unknown-linux-ohos"),
+        ):
+            with self.subTest(target=target):
+                options = {"CMAKE_C_FLAGS": ""}
+                configure_cross_cmake(options, target, "bin/clang", "sdk", cxx=True)
+                self.assertEqual(options["CMAKE_SYSTEM_NAME"], system)
+                self.assertEqual(options["CMAKE_SYSTEM_PROCESSOR"], arch)
+                self.assertEqual(options["CMAKE_SYSROOT"], "sdk")
+                for lang in ("C", "CXX"):
+                    self.assertEqual(options[f"CMAKE_{lang}_COMPILER_TARGET"], llvm_triple)
+                    self.assertEqual(
+                        "-fno-emulated-tls" in options[f"CMAKE_{lang}_FLAGS"],
+                        target.endswith("-ohos"),
+                    )
 
 
 class NinjaDependencyTests(unittest.TestCase):

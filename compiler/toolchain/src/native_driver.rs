@@ -31,6 +31,42 @@ impl NativeCompilerFamily {
     }
 }
 
+/// GNU-style C drivers select ISA features separately from the calling convention.
+/// A cross GCC driver already has a configured target triple.
+pub(crate) fn configure_gnu_target(
+    command: &mut std::process::Command,
+    target: scoop_lir::LirTargetProfile,
+    family: NativeCompilerFamily,
+) {
+    use scoop_lir::{ProcedureAbi, TargetArchitecture};
+    if family == NativeCompilerFamily::Clang {
+        let triple = scoop_target_data::definition(target.id())
+            .expect("registered target")
+            .llvm_triple;
+        command.arg(format!("--target={triple}"));
+    }
+    let isa: &[&str] = match target.architecture() {
+        TargetArchitecture::X86_64 => &["-march=x86-64"],
+        TargetArchitecture::Aarch64 => &["-march=armv8-a"],
+        TargetArchitecture::Armv7 => &["-march=armv7-a", "-mfpu=vfpv3-d16"],
+        TargetArchitecture::Wasm32 => &[],
+    };
+    command.args(isa);
+    if target.procedure_abi() == ProcedureAbi::Aapcs32Vfp {
+        command.arg("-mfloat-abi=hard");
+    }
+}
+
+pub(crate) fn object_architecture(machine: scoop_lir::ObjectMachineV1) -> object::Architecture {
+    use scoop_lir::ObjectMachineV1;
+    match machine {
+        ObjectMachineV1::Arm => object::Architecture::Arm,
+        ObjectMachineV1::Aarch64 => object::Architecture::Aarch64,
+        ObjectMachineV1::X86_64 => object::Architecture::X86_64,
+        ObjectMachineV1::Wasm32 => object::Architecture::Wasm32,
+    }
+}
+
 pub(crate) fn macro_number(macros: &str, name: &str) -> Result<u32, ToolchainError> {
     let prefix = format!("#define {name} ");
     macros

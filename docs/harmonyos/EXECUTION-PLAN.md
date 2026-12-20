@@ -23,7 +23,7 @@
 | 构建职责 | Scoop 负责 Cone、依赖、runtime、动态库和增量构建；Hvigor / CMake 负责 ArkTS、NAPI 宿主、HAP 和平台签名；HDC 负责安装与启动。 |
 | IDE 集成 | DevEco Studio 直接 Build / Run 和 `scoop hmos build/run` 使用同一工程、同一个 Scoop 构建任务。每次应用构建都调用 Scoop，由 Scoop 判断输入是否更新。 |
 | 更新方式 | 明确作者文件与生成文件。`generate` 只更新工具拥有的集成文件；相同输入不改内容和 mtime，保留应用源码、资源、签名和用户配置。 |
-| 发布 | 在开发主机上运行 `scoop install scoop:scoop-hmos`。命令安装到 `$SCOOP_HOME/commands/`，默认是 `~/.scoop/commands/`。目标资源用 `scoop-install target add aarch64-unknown-linux-ohos` 单独安装。 |
+| 发布 | 在开发主机上运行 `scoop install scoop:scoop-hmos`。命令安装到 `$SCOOP_HOME/commands/`，默认是 `~/.scoop/commands/`。目标资源用 `scoopup target add aarch64-unknown-linux-ohos` 单独安装。 |
 
 工程集成可参考 [iOS 设计](../scoop-ios/DESIGN.md)、[iOS 工具](https://github.com/scoop-lang/scoop-ios)和[鸿蒙工具的 PM 成员选择](https://github.com/scoop-lang/scoop-hmos/blob/main/src/member.scoop)。
 

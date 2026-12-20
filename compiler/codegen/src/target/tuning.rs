@@ -31,7 +31,8 @@ impl TargetTuning {
                 retain_card_stack_reloads: true,
                 explicit_call_root_slots: true,
             },
-            scoop_target_data::CodegenTuning::LinuxAarch64 => Self {
+            scoop_target_data::CodegenTuning::Generic
+            | scoop_target_data::CodegenTuning::LinuxAarch64 => Self {
                 fold_exhaustive_switches: false,
                 interleave_float_transforms: false,
                 reuse_interface_values: false,

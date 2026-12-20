@@ -1,6 +1,5 @@
 use super::*;
 use object::elf;
-use object::read::elf::{ElfFile64, SectionHeader};
 
 pub(super) fn read(
     bytes: &[u8],
@@ -8,15 +7,16 @@ pub(super) fn read(
 ) -> Result<NativeObjectInfo, LinkError> {
     let machine = scoop_slib::ElfArchitecture::for_target(target)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2301, cause))?;
-    let file: ElfFile64<'_> = ElfFile64::parse(bytes)
+    let file = object::File::parse(bytes)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2305, cause))?;
     if file.architecture() != machine.object_architecture()
+        || file.format() != object::BinaryFormat::Elf
         || !file.is_little_endian()
         || file.kind() != ObjectKind::Relocatable
     {
         return Err(error(
             scoop_source::DiagnosticCode::E2305,
-            "native input must be a little-endian ELF64 object for the selected target",
+            "native input must be a little-endian ELF object for the selected target",
         ));
     }
     let mut definitions = BTreeMap::new();
@@ -53,8 +53,7 @@ pub(super) fn read(
                 let section = file
                     .section_by_index(index)
                     .map_err(|cause| error(scoop_source::DiagnosticCode::E2305, cause))?;
-                section.elf_section_header().sh_flags(file.endian()) & u64::from(elf::SHF_WRITE)
-                    == 0
+                matches!(section.flags(),object::SectionFlags::Elf{sh_flags} if sh_flags & u64::from(elf::SHF_WRITE)==0)
                     || section
                         .name()
                         .map_err(|cause| error(scoop_source::DiagnosticCode::E2305, cause))?
@@ -69,7 +68,7 @@ pub(super) fn read(
                     kind,
                     read_only,
                     binding: NativeSymbolBinding::from_weak(
-                        symbol.is_weak() || symbol.elf_symbol().st_bind() == elf::STB_GNU_UNIQUE,
+                        symbol.is_weak() || matches!(symbol.flags(),object::SymbolFlags::Elf{st_info,..} if st_info>>4 == elf::STB_GNU_UNIQUE),
                     ),
                 },
             )

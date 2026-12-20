@@ -282,7 +282,7 @@ fn callback_float_header(module: &Module) -> Option<&'static str> {
         ProcedureAbi::SysvAmd64 | ProcedureAbi::Win64 => Some(include_str!(
             "../../../runtime/src/platform/arch/x86_64_float.h"
         )),
-        ProcedureAbi::Aapcs64 => None,
+        ProcedureAbi::WasmBasic | ProcedureAbi::Aapcs32Vfp | ProcedureAbi::Aapcs64 => None,
     }
 }
 
@@ -401,7 +401,9 @@ fn render_foreign_callback(
     ));
     let section = match module.target.meta.target_profile.native_object_format() {
         scoop_lir::NativeObjectFormat::MachO64 => "__TEXT,__scoop_sig".to_owned(),
-        scoop_lir::NativeObjectFormat::Elf64 => {
+        scoop_lir::NativeObjectFormat::Elf32
+        | scoop_lir::NativeObjectFormat::Wasm
+        | scoop_lir::NativeObjectFormat::Elf64 => {
             format!(".rodata.scoop_sig.{}", callback.trampoline.entry().unit())
         }
         scoop_lir::NativeObjectFormat::Coff64 => format!(

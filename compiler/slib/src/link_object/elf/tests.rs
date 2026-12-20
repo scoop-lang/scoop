@@ -78,7 +78,7 @@ odr: .quad 7
         assert_eq!(odr.kind(), ObjectSymbolKindV1::ExternalWeakDefinition);
         for relocation in envelope.relocations() {
             assert_eq!(relocation.encoded_value(), 0);
-            let ObjectRelocationShapeV1::ElfRela {
+            let ObjectRelocationShapeV1::SymbolWithAddend {
                 machine: scoop_lir::ObjectMachineV1::X86_64,
                 kind,
                 addend,
@@ -176,7 +176,7 @@ fn same_offset_rela_records_keep_separate_symbol_bindings() {
     let (index, local) = relocs.next().unwrap();
     assert!(matches!(
         local.shape(),
-        VerifiedObjectRelocationShapeV1::ElfRela {
+        VerifiedObjectRelocationShapeV1::SymbolWithAddend {
             target: VerifiedRelocationTargetV1::SectionBase { .. },
             ..
         }

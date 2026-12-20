@@ -9,6 +9,7 @@ use crate::CodegenError;
 
 const METADATA_ABI_VERSION: u64 = scoop_lir::RUNTIME_METADATA_ABI_VERSION_V1 as u64;
 const ROOT_ENTRY_DESCRIPTOR_MAGIC: u64 = 0x5343_4f4f_5045_4e54;
+#[cfg(test)]
 const ROOT_ENTRY_DESCRIPTOR_SIZE: u64 = 128;
 
 /// Emitted executable root descriptor.
@@ -139,7 +140,11 @@ fn emit_root_entry_v1<'ctx>(
     let prefix = types.descriptor_prefix.const_named_struct(&[
         i64.const_int(magic, false).into(),
         i32.const_int(METADATA_ABI_VERSION, false).into(),
-        i32.const_int(ROOT_ENTRY_DESCRIPTOR_SIZE, false).into(),
+        i32.const_int(
+            super::descriptor_size(llvm, super::ROOT_ENTRY_DESCRIPTOR),
+            false,
+        )
+        .into(),
     ]);
     let descriptor_value = descriptor_type.const_named_struct(&[
         prefix.into(),

@@ -338,7 +338,7 @@ static void finish_small_allocation(ScoopGcMutator *mutator, void *object,
                                 block->head->generation == SCOOP_GC_YOUNG);
 }
 
-void scoop_runtime_finish_tlab_alloc(void *object, const ScoopTypeDescriptor *td, size_t size) {
+void scoop_runtime_finish_tlab_alloc(void *object, const ScoopTypeDescriptor *td, uint64_t size) {
     /* Generated code has already aligned and bounded this nursery bump. */
     ScoopGcMutator *mutator = scoop_gc_current_mutator();
     initialize_small_allocation(mutator, mutator->allocation_block, object, td, size, true);

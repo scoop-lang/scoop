@@ -60,6 +60,7 @@ impl ImmortalObjectFingerprintSetV1 {
 }
 
 pub fn compute_strong_immortal_object_fingerprints_v1(
+    target: scoop_lir::LirTargetProfile,
     plan: StrongImmortalObjectRegistrationPlanSetV1,
     canonical: &scoop_lir::CanonicalShapeAbisV1,
 ) -> Result<ImmortalObjectFingerprintSetV1, StrongImmortalObjectFingerprintError> {
@@ -82,6 +83,7 @@ pub fn compute_strong_immortal_object_fingerprints_v1(
         let registration = RegistrationAbiV1::from_owner(
             plan.definition_owner(),
             scoop_lir::RegistrationTableV1::ImmortalObject,
+            target,
         )
         .map_err(|source| StrongImmortalObjectFingerprintError::Hash { object, source })?;
         fingerprints.push(ImmortalObjectFingerprintV1 {

@@ -218,6 +218,7 @@ impl CanonicalLirFoundation {
                         DefinitionAtomRole::EhFrame,
                         DefinitionAtomRole::CompactUnwind,
                     ],
+                    crate::ObjectUnwindImageV1::Explicit => &[],
                     crate::ObjectUnwindImageV1::ElfEhFrame => &[DefinitionAtomRole::EhFrame],
                     crate::ObjectUnwindImageV1::CoffAmd64PdataXdata => &[
                         DefinitionAtomRole::WindowsUnwindTable,
@@ -388,6 +389,7 @@ pub(super) fn callable_body_associated_atoms(
             | crate::ObjectUnwindImageV1::MachOX86_64CompactUnwindAndEhFrame => {
                 &[DefinitionAtomRole::CompactUnwind]
             }
+            crate::ObjectUnwindImageV1::Explicit => &[],
             crate::ObjectUnwindImageV1::ElfEhFrame => &[DefinitionAtomRole::EhFrame],
             crate::ObjectUnwindImageV1::CoffAmd64PdataXdata => &[
                 DefinitionAtomRole::WindowsUnwindTable,
@@ -399,10 +401,11 @@ pub(super) fn callable_body_associated_atoms(
     if !function.execution.safepoints.is_empty() {
         associated.push((DefinitionAtomRole::Stackmap, subkey()));
     }
-    if function
-        .blocks
-        .iter()
-        .any(|(_, block)| matches!(block.terminator, crate::Terminator::Invoke { .. }))
+    if unwind_image != crate::ObjectUnwindImageV1::Explicit
+        && function
+            .blocks
+            .iter()
+            .any(|(_, block)| matches!(block.terminator, crate::Terminator::Invoke { .. }))
     {
         associated.push((DefinitionAtomRole::Lsda, subkey()));
         if matches!(

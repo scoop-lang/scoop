@@ -26,6 +26,7 @@ mod cxx;
 mod final_link;
 mod generators;
 pub use generators::{GeneratorPrograms, record_generator_input};
+mod clang_sdk;
 mod hmos;
 mod linux_c;
 mod linux_target;

@@ -76,7 +76,7 @@ pub enum CBridgePlatformContractV1 {
     Windows {
         compiler: ClangCompilerIdentityV1,
     },
-    Hmos {
+    ClangSysroot {
         compiler: ClangCompilerIdentityV1,
     },
 }
@@ -85,7 +85,7 @@ pub enum CBridgePlatformContractV1 {
 pub enum CBridgePlatformError {
     ExpectedDarwin,
     ExpectedLinux,
-    ExpectedHmos,
+    ExpectedClangSysroot,
     ExpectedWindows,
     UnsupportedWindowsMachine,
 }
@@ -95,7 +95,7 @@ impl fmt::Display for CBridgePlatformError {
         formatter.write_str(match self {
             Self::ExpectedDarwin => "a Darwin C toolchain is required for Mach-O deployment",
             Self::ExpectedLinux => "a Linux target is required for the Linux C toolchain",
-            Self::ExpectedHmos => "an HMOS Clang toolchain is required for OHOS targets",
+            Self::ExpectedClangSysroot => "a Clang SDK target is required",
             Self::ExpectedWindows => "a Windows target is required for the Windows C toolchain",
             Self::UnsupportedWindowsMachine => {
                 "the selected Windows machine has no generated-C flag contract"
@@ -176,7 +176,9 @@ impl CBridgeToolchainContractV1 {
             CBridgePlatformContractV1::Darwin { deployment, .. } => Ok(deployment),
             CBridgePlatformContractV1::Linux { .. }
             | CBridgePlatformContractV1::Windows { .. }
-            | CBridgePlatformContractV1::Hmos { .. } => Err(CBridgePlatformError::ExpectedDarwin),
+            | CBridgePlatformContractV1::ClangSysroot { .. } => {
+                Err(CBridgePlatformError::ExpectedDarwin)
+            }
         }
     }
 
@@ -185,7 +187,9 @@ impl CBridgeToolchainContractV1 {
             CBridgePlatformContractV1::Darwin { compiler, .. } => Ok(compiler),
             CBridgePlatformContractV1::Linux { .. }
             | CBridgePlatformContractV1::Windows { .. }
-            | CBridgePlatformContractV1::Hmos { .. } => Err(CBridgePlatformError::ExpectedDarwin),
+            | CBridgePlatformContractV1::ClangSysroot { .. } => {
+                Err(CBridgePlatformError::ExpectedDarwin)
+            }
         }
     }
 
@@ -228,7 +232,7 @@ impl WireEncode for CBridgeToolchainContractV1 {
                 encoder.field(5)?;
                 compiler.encode(encoder)?;
             }
-            CBridgePlatformContractV1::Hmos { compiler } => {
+            CBridgePlatformContractV1::ClangSysroot { compiler } => {
                 encoder.map(1)?;
                 encoder.field(1)?;
                 encoder.unsigned(4)?;

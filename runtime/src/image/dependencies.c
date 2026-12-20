@@ -55,7 +55,7 @@ static void collect_images(ScoopImageRegistry *registry,
     if (image_count == 0) {
         scoop_metadata_fatal(&check, "empty input closure");
     }
-    scoop_metadata_range(&check, images, image_count, sizeof *images, 8, "input pointer span");
+    scoop_metadata_range(&check, images, image_count, sizeof *images, _Alignof(void *), "input pointer span");
     registry->image_count = (size_t)image_count;
     registry->images = scoop_metadata_allocate((size_t)image_count, sizeof *images);
     for (size_t index = 0; index < image_count; index++) {

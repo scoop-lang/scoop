@@ -54,8 +54,8 @@ Windows 宿主包按 PE 导入表收集随工具分发的 DLL。优先使用 LLV
 | `targets.<triple>.requirements` | 该目标的 OS、CPU、SDK 与 ABI 要求。目标专用 SDK 与可用的 profiling 变体均随 `target` 归档下载。 |
 
 - **发布构建。** 把宿主二进制、随附子命令与公共头装入 `toolchain`。将 core 和 test 及其依赖闭包作为目标构建入口，解除 `build_target.py`、`prepare_sysroot.py`、打包文件列表、许可证归集对全量 base／GUI 和第三方配方的依赖。Skia、OpenSSL、压缩库、PCRE2 等改为各 Cone 的发布输入。开发全库测试可显式准备源码 workspace，同一轮发行的 target 作业只生产 runtime 和core 和 test。同步精简宿主 `share/scoop/toolchain.toml` 中按 target 枚举的系统库与上游版本，独立库版本与原生配方由各 Cone 维护。上游 vendor 源码与完整开发 SDK 作为维护构建输入。同步 workflow、manifest 片段合并及归档引用检查。[目标构建](../../scripts/build_target.py) · [sysroot 准备](../../scripts/prepare_sysroot.py) · [组件打包](../../scripts/package_component.py) · [发行工作流](../../.github/workflows/release.yml)
-- **安装器与官网。** `scoop-install` 改写 manifest 解析、默认归档选择、安装状态和组件增删。默认下载 host toolchain、一个 target 及其必要 native SDK。增删 target 只变更其独占文件，升级保留用户选择的目标。发布前须确认配套安装器可读取没有共享工具包的清单，升级时跳过旧版独有的组件。新版本在自己的目录完成安装后切换活动版本及命令入口。官网索引生成器和 CI 识别新 ID、生产宿主与对象路径。官网 `install.sh`／`install.ps1` 指向支持 schema 3 的安装器并透传组件选项。固定版本清单就绪后再更新 `latest.toml`。[安装器组件模型](https://github.com/scoop-lang/scoop-install/blob/e5d887582c6a27c4a9d6a83d0268dbff4a06620e/src/model.rs) · [官网发布工具](https://github.com/scoop-lang/scoop-lang.org/blob/22b8c603dd15171ed60967fb450ec3cc849694fc/tools/publish_release_index.py)
-- **消费入口。** 随库交付的 API 站点替代安装后的全库源码扫描，`scoop-install docs` 与两个 `post-install` 脚本改为按已装目标发现站点。更新 LSP 对 registry 源码的定位、PGO 对项目依赖的源码发现，以及示例、fixture 与编程材料中关于预装 GUI／安装 sources 的说明。PM 管理 registry 缓存，安装器按发行版本和组件管理文件。构建缺少目标环境时提示 `scoop-install target add <triple>`，安装 target 时只下载发行清单列出的组件。[API 数据](../scoop-doc/API.md) · [PGO 库发现](../../compiler/scoop/src/discovery/profile_libraries.rs) · [安装后脚本](../../scripts/distribution/post-install.sh)
+- **安装器与官网。** `scoopup` 改写 manifest 解析、默认归档选择、安装状态和组件增删。默认下载 host toolchain、一个 target 及其必要 native SDK。增删 target 只变更其独占文件，升级保留用户选择的目标。发布前须确认配套安装器可读取没有共享工具包的清单，升级时跳过旧版独有的组件。新版本在自己的目录完成安装后切换活动版本及命令入口。官网索引生成器和 CI 识别新 ID、生产宿主与对象路径。官网 `install.sh`／`install.ps1` 指向支持 schema 3 的安装器并透传组件选项。固定版本清单就绪后再更新 `latest.toml`。[安装器组件模型](https://github.com/scoop-lang/scoopup/blob/e5d887582c6a27c4a9d6a83d0268dbff4a06620e/src/model.rs) · [官网发布工具](https://github.com/scoop-lang/scoop-lang.org/blob/22b8c603dd15171ed60967fb450ec3cc849694fc/tools/publish_release_index.py)
+- **消费入口。** 随库交付的 API 站点替代安装后的全库源码扫描，`scoopup docs` 与两个 `post-install` 脚本改为按已装目标发现站点。更新 LSP 对 registry 源码的定位、PGO 对项目依赖的源码发现，以及示例、fixture 与编程材料中关于预装 GUI／安装 sources 的说明。PM 管理 registry 缓存，安装器按发行版本和组件管理文件。构建缺少目标环境时提示 `scoopup target add <triple>`，安装 target 时只下载发行清单列出的组件。[API 数据](../scoop-doc/API.md) · [PGO 库发现](../../compiler/scoop/src/discovery/profile_libraries.rs) · [安装后脚本](../../scripts/distribution/post-install.sh)
 
 ### 实施顺序与验收
 
@@ -279,11 +279,11 @@ Windows 原生 `tar` 解压与 Python 使用的解包方式均纳入验收。硬
 
 归档继续采用暂存写入和成功后替换。一次发布只上传本次明确生成的组件列表；重复组装同一版本时，停止发行的旧 `llvm-<host>` 文件不得因目录 glob 被再次上传或纳入下载索引。退役附件与远端索引的清理属于显式发布步骤，不在普通构建中执行。
 
-同一次安装的组件取自同一发行，按所选 target 与可选 GUI／vendor 组合安装。独立的 `scoop-install` 将各版本放入 `toolchains/<version>-<host>`，升级时保留所选组件与旧版本，保留共享的用户包缓存及自定义命令；构建缓存按工具链发行身份区分。不保留旧包名别名或两套发行模式。
+同一次安装的组件取自同一发行，按所选 target 与可选 GUI／vendor 组合安装。独立的 `scoopup` 将各版本放入 `toolchains/<version>-<host>`，升级时保留所选组件与旧版本，保留共享的用户包缓存及自定义命令；构建缓存按工具链发行身份区分。不保留旧包名别名或两套发行模式。
 
 post-install 继续按已安装 base／GUI 选择文档来源。缺少 MinGW native 资源时，由实际使用该资源的工具发现报告目标及所需组件；不通过新建逐文件安装验收清单让普通命令先完整扫描目录。
 
-官网仓库维护 bootstrap，下载对应宿主的 `scoop-install` 并转交安装参数；安装器按 [manifest](MANIFEST.md) 读取组件关系，确保 native 包进入相应 Windows 组合，退役 LLVM 包不再被列出。安装页、手动安装示例和安装测试采用相同入口。安装完成只需将管理目录的公开 `bin` 加入 PATH。
+官网仓库维护 bootstrap，下载对应宿主的 `scoopup` 并转交安装参数；安装器按 [manifest](MANIFEST.md) 读取组件关系，确保 native 包进入相应 Windows 组合，退役 LLVM 包不再被列出。安装页、手动安装示例和安装测试采用相同入口。安装完成只需将管理目录的公开 `bin` 加入 PATH。
 
 ### 9. 代码改动位置
 

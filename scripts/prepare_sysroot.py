@@ -14,7 +14,7 @@ from pathlib import Path
 
 from build_support import GUI_ROOT_CONES, ROOT, SYSTEM_CONES, build_lock
 from library_sources import BUNDLED_CONES, cone_directories, public_headers
-from target_catalog import COMPILATION_TARGETS, TARGET_FACTS, TARGETS, WASM_GC
+from target_catalog import COMPILATION_TARGETS, TARGET_FACTS, UNWIND_TARGETS, WASM_GC
 
 
 def host_path(carrier):
@@ -72,7 +72,7 @@ def target_dependencies(manifest, target):
 
 def cone_plan(sysroot, work, target):
     directories = cone_directories(sysroot)
-    configured = SYSTEM_CONES.get(COMPILATION_TARGETS[target]["os"])
+    configured = SYSTEM_CONES.get(target, SYSTEM_CONES.get(COMPILATION_TARGETS[target]["os"]))
     names = directories if configured is None else configured
     for name in names:
         if name not in directories:
@@ -244,11 +244,13 @@ def development_workspace(work, sources, names, library_root):
         aliases[root] = alias.name
     members = [f"{aliases[sources[name].parent]}/{name}" for name in names]
     lines = ["schema = 1", "[workspace]", "members = " + json.dumps(members), "[overrides]"]
+    coordinates = {}
     for name, source in sorted(sources.items()):
+        with (source / "Cone.toml").open("rb") as stream:
+            cone = tomllib.load(stream)["cone"]
+        coordinates[name] = f"{cone['group']}:{cone['name']}"
         if name not in BUNDLED_CONES:
-            with (source / "Cone.toml").open("rb") as stream:
-                cone = tomllib.load(stream)["cone"]
-            coordinate = json.dumps(f"{cone['group']}:{cone['name']}")
+            coordinate = json.dumps(coordinates[name])
             path = json.dumps(str(library_root / f"{name}.slib"))
             version = json.dumps("=" + cone["version"])
             lines.append(f"{coordinate} = {{ artifact = {path}, version = {version} }}")
@@ -256,7 +258,7 @@ def development_workspace(work, sources, names, library_root):
     content = "\n".join(lines) + "\n"
     if not manifest.is_file() or manifest.read_text(encoding="utf-8") != content:
         manifest.write_text(content, encoding="utf-8")
-    return workspace
+    return workspace, coordinates
 
 
 def build_cones(
@@ -284,14 +286,18 @@ def build_cones(
         if bundled_only
         else cone_directories(source)
     )
-    workspace = None if bundled_only else development_workspace(work, sources, names, library_root)
+    if bundled_only:
+        inputs = {name: [sources[name]] for name in names}
+    else:
+        workspace, coordinates = development_workspace(work, sources, names, library_root)
+        inputs = {name: [workspace, "--package", coordinates[name]] for name in names}
     for name in names:
         print(f"Building {name} for {target}", flush=True)
         subprocess.run(
             [
                 binaries[0],
                 "build",
-                *([workspace, "--package", f"scoop:{name}"] if workspace else [sources[name]]),
+                *inputs[name],
                 "--profile",
                 profile,
                 "--export-ir",
@@ -386,15 +392,7 @@ def main():
     scratch = work / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch))
-    if (
-        not wasm
-        and args.unwind_prefix is None
-        and TARGETS[args.target]["native_environment"]
-        not in (
-            "Darwin",
-            "Hmos",
-        )
-    ):
+    if args.target in UNWIND_TARGETS and args.unwind_prefix is None:
         args.unwind_prefix = args.sysroot / "lib" / args.target / "unwind"
     native = []
     for flag, value in (

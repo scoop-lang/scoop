@@ -321,7 +321,7 @@ impl<'a> LocalValueIdentityBuilder<'a> {
                     .ok_or(LocalValueIdentityError::MissingClosureCapture {
                         owner,
                         capture: capture as u32,
-                        binding: declaration.binding.into_raw(),
+                        binding: declaration.binding,
                     })
             })
             .collect()

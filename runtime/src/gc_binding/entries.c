@@ -13,7 +13,11 @@
 #include "scoop_rt.h"
 
 void scoop_rt_gc_init(const ScoopImageRegistry *registry) {
+#ifndef SCOOP_EXPLICIT_FRAMES
     scoop_gc_stackmaps_init(&registry->stackmaps);
+#else
+    (void)registry;
+#endif
     scoop_gc_heap_init();
 }
 

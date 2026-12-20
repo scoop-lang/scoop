@@ -356,6 +356,7 @@ uint64_t scoop_rt_thread_debug_transition_depth(void);
 /* Read-only raw process arguments, available during eager initialization. */
 int32_t scoop_rt_program_argc(void);
 const char *scoop_rt_program_argv(int32_t index);
+uint64_t scoop_rt_c_string_length(const char *pointer);
 
 #undef SCOOP_RT_NORETURN
 

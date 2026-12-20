@@ -1,0 +1,39 @@
+schema = 1
+name = "explicit-frames-armv7"
+root = "moving.scoop"
+inputs = ["moving.scoop"]
+tools = ["scoop", "scoopc", "cc"]
+tags = ["gc", "abi", "compiler-correctness"]
+
+[vars]
+toolchain = ["--target", "armv7-unknown-linux-gnueabihf", "--cc", "${cc}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--message-format", "json"]
+build_args = ["--scoopc", "${scoopc}", "--target-dir", "${work}/target"]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "${root}", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, {each = "${build_args}"}, "--release", "--enable-gc-stress"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "relink"
+argv = ["${scoop}", "link", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, "--enable-gc-stress", "--root-slib", "${build.result.root.path}", {each = "${build.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "-o", "${work}/linked"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${work}/linked", same_as = "${build.result.output}"}]
+
+[[steps]]
+name = "debug"
+argv = ["${scoop}", "build", "${root}", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, {each = "${build_args}"}, "--profile", "debug", "-o", "${work}/debug"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${work}/debug.debug", exists = true}]

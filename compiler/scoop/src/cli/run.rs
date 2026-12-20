@@ -25,6 +25,19 @@ fn a_failed_launch_reports_both_platforms_and_the_os_error() {
     assert!(message.contains("os error"), "{message}");
 }
 
+pub(super) fn wasi_command(triple: &str) -> Option<std::process::Command> {
+    let target = scoop_target_data::named_target(triple)?;
+    if target.os != scoop_target_data::TargetOs::Wasi {
+        return None;
+    }
+    let mut command = std::process::Command::new("wasmtime");
+    command.arg("run");
+    if std::env::var_os("SCOOP_GC_STRESS_MOVE").is_some() {
+        command.args(["--env", "SCOOP_GC_STRESS_MOVE"]);
+    }
+    Some(command)
+}
+
 pub(super) fn program(
     executable: &Path,
     output: &Path,
@@ -32,6 +45,22 @@ pub(super) fn program(
     cwd: &Path,
     triple: &str,
 ) -> BuildResult<ExitStatus> {
+    if let Some(mut command) = wasi_command(triple) {
+        use scoop_process::CommandExt;
+        return command
+            .arg(executable)
+            .args(args)
+            .current_dir(cwd)
+            .scoop_spawn()
+            .and_then(|mut child| child.wait())
+            .map_err(|error| {
+                BuildFailure::tool(
+                    scoop_source::DiagnosticCode::E2204,
+                    BuildFailurePhase::Run,
+                    format!("cannot run {triple} with Wasmtime: {error}"),
+                )
+            });
+    }
     if triple == scoop_target_data::WASM32_GC.canonical {
         use scoop_process::CommandExt;
         const RUNNER: &str = concat!(

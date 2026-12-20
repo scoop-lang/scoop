@@ -16,7 +16,7 @@ path = "tests"
 
 [[test.sources]]
 path = "platform/native"
-when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
+when = { os = ["darwin", "linux", "ios", "hmos", "windows", "wasi"] }
 
 [[test.sources]]
 path = "platform/wasmgc"

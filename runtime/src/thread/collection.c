@@ -81,9 +81,11 @@ void scoop_thread_native_borrowed_entry(void) {
     if (state->managed_anchor != NULL || state->managed_stack_boundary != NULL ||
         state->current_transition == NULL || state->caller_roots == NULL ||
         state->current_transition->caller_roots != state->caller_roots ||
+#ifndef SCOOP_EXPLICIT_FRAMES
         state->current_transition->managed_return_pc == 0 ||
         state->current_transition->managed_stack_pointer == 0 ||
         state->current_transition->managed_frame_pointer == 0 ||
+#endif
         state->current_transition->managed_stack_high == 0) {
         scoop_thread_fatal("native-borrowed runtime entry has incomplete published roots");
     }
@@ -99,6 +101,7 @@ void scoop_thread_native_borrowed_entry(void) {
 void scoop_thread_push_managed_anchor(ScoopManagedAnchor *anchor, uintptr_t return_pc,
                                       uintptr_t stack_pointer, uintptr_t frame_pointer) {
     ScoopThreadState *state = scoop_thread_require_managed();
+#ifndef SCOOP_EXPLICIT_FRAMES
     uintptr_t boundary = (uintptr_t)state->managed_stack_boundary;
     scoop_thread_ensure_stack_range(state, stack_pointer, boundary);
     uintptr_t stack_low = (uintptr_t)state->stack_low;
@@ -106,6 +109,9 @@ void scoop_thread_push_managed_anchor(ScoopManagedAnchor *anchor, uintptr_t retu
     if (anchor == NULL || return_pc == 0 || stack_pointer < stack_low ||
         stack_pointer >= boundary || frame_pointer < stack_pointer || frame_pointer >= boundary ||
         boundary > stack_high || state->managed_anchor != NULL) {
+#else
+    if (anchor == NULL || state->managed_anchor != NULL) {
+#endif
         scoop_thread_fatal("managed entry published an invalid anchor");
     }
     *anchor = (ScoopManagedAnchor){

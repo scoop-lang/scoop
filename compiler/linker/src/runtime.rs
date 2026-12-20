@@ -349,7 +349,7 @@ fn check_exports(target: LirTargetProfile, merged: &NativeObjectInfo) -> Result<
         if contract.symbol() == RuntimeAbiSymbolV1::CoreStringTypeDescriptor {
             continue;
         }
-        let expected = match contract.symbol().machine_contract() {
+        let expected = match contract.symbol().machine_contract(target) {
             CompilerNativeContractV1::Data {
                 thread_local: true, ..
             } => NativeSymbolKind::ThreadLocal,

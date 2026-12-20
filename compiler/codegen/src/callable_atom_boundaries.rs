@@ -14,6 +14,13 @@ pub(crate) fn materialize_v1(
     target: LirTargetProfile,
     plan: &DefinitionSymbolPlanV1,
 ) -> Result<(), CodegenError> {
+    if matches!(
+        target.native_object_format(),
+        scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Wasm
+    ) {
+        // These readers use the defining symbol's extent directly.
+        return Ok(());
+    }
     if target.native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
         return elf::materialize(bytes, target.object_target(), plan);
     }

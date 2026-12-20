@@ -180,6 +180,26 @@ fn link_inputs(
             dead_strip,
             &function_order,
         )?,
+        ValidatedFinalLinkProfile::Wasi(wasi) => {
+            let mut command = wasi.command(directory.path(), &candidate)?;
+            if !retain_symbols {
+                command.arg("--strip-all");
+            }
+            command
+                .arg("--whole-archive")
+                .args(&archives)
+                .arg("--no-whole-archive")
+                .args(&wasi.inputs()[1..]);
+            let result = command
+                .scoop_output()
+                .map_err(|err| error(scoop_source::DiagnosticCode::E2202, err))?;
+            if !result.status.success() {
+                return Err(error(
+                    scoop_source::DiagnosticCode::E2304,
+                    String::from_utf8_lossy(&result.stderr),
+                ));
+            }
+        }
         ValidatedFinalLinkProfile::Linux(linux) => {
             let mut command = linux
                 .command(elf_directory, &candidate)
@@ -274,9 +294,9 @@ fn link_inputs(
             let path = file.kind.output_path(&output);
             match file.kind {
                 scoop_toolchain::DebugFileKind::Dsym => replace_bundle(&file.path, &path),
-                scoop_toolchain::DebugFileKind::Elf | scoop_toolchain::DebugFileKind::Pdb => {
-                    std::fs::rename(&file.path, &path)
-                }
+                scoop_toolchain::DebugFileKind::Wasm
+                | scoop_toolchain::DebugFileKind::Elf
+                | scoop_toolchain::DebugFileKind::Pdb => std::fs::rename(&file.path, &path),
             }
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
             Ok::<_, LinkError>(DebugFile {
@@ -422,6 +442,7 @@ fn dump(
         inputs.string_target
     ));
     text.push_str(match profile {
+        ValidatedFinalLinkProfile::Wasi(_) => "link inputs: WASI command, cone/member order, runtime, libc, builtins\n",
         ValidatedFinalLinkProfile::Darwin(_) => "link inputs: startup, cone/member order, runtime/object order, libSystem\n",
         ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::Hmos(_) => "link inputs: startup, cone/member order, runtime/object order, native CRT/libc/LLVM unwind\n",
         ValidatedFinalLinkProfile::Windows(_) => "link inputs: Unicode startup, cone/member order, runtime/object order, COFF/import libraries, selected Windows CRT/LLVM unwind\n",

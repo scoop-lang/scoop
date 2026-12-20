@@ -28,7 +28,7 @@ enum PlatformRecord {
         compiler: LinuxCompilerRecord,
         configuration: [u8; 32],
     },
-    Hmos {
+    ClangSysroot {
         native_sysroot: HostPathCarrier,
         search_path: HostPathCarrier,
         system_root: Option<HostPathCarrier>,
@@ -58,7 +58,7 @@ impl InvocationRecord {
         c: &ValidatedCBridgeToolchainInvocation,
     ) -> Result<Self, ToolchainError> {
         let platform = match c.profile().contract().platform() {
-            CBridgePlatformContractV1::Hmos { compiler } => {
+            CBridgePlatformContractV1::ClangSysroot { compiler } => {
                 let command = c.driver_command();
                 let environment = |name| {
                     command
@@ -66,9 +66,9 @@ impl InvocationRecord {
                         .find(|(key, _)| *key == name)
                         .and_then(|(_, value)| value)
                 };
-                PlatformRecord::Hmos {
-                    native_sysroot: path(c.native_sysroot().expect("HMOS sysroot"))?,
-                    search_path: path(Path::new(environment("PATH").expect("HMOS PATH")))?,
+                PlatformRecord::ClangSysroot {
+                    native_sysroot: path(c.native_sysroot().expect("Clang sysroot"))?,
+                    search_path: path(Path::new(environment("PATH").expect("Clang PATH")))?,
                     system_root: environment("SystemRoot")
                         .map(|value| path(Path::new(value)))
                         .transpose()?,
@@ -177,7 +177,7 @@ impl InvocationRecord {
             ));
         }
         match self.platform {
-            PlatformRecord::Hmos {
+            PlatformRecord::ClangSysroot {
                 native_sysroot,
                 search_path,
                 system_root,
@@ -192,9 +192,9 @@ impl InvocationRecord {
                     version,
                     Digest256::from_array(configuration),
                 );
-                let profile = scoop_target_data::hmos_c_bridge_profile(target, compiler)
+                let profile = scoop_target_data::clang_sysroot_c_bridge_profile(target, compiler)
                     .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
-                ValidatedCBridgeToolchainInvocation::new_hmos(
+                ValidatedCBridgeToolchainInvocation::new_clang_sysroot(
                     target,
                     profile,
                     driver,

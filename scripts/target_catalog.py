@@ -34,6 +34,11 @@ NATIVE_TARGETS = {
     and target["os"] != "ios"
     and target["native_environment"] in _NATIVE_RECIPE_TOOLS
 }
+UNWIND_TARGETS = tuple(
+    name
+    for name, target in TARGETS.items()
+    if target["os"] in ("linux", "windows") and target["exception_model"] != "Explicit"
+)
 PROFILING_TARGETS = tuple(
     target
     for target in NATIVE_TARGETS
@@ -43,7 +48,9 @@ IOS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == 
 IOS_NATIVE_TARGETS = dict.fromkeys(IOS_TARGETS, ("Darwin", "/usr/bin/clang"))
 HMOS_TARGET = "aarch64-unknown-linux-ohos"
 HMOS_PRODUCER = "aarch64-apple-darwin"
-HMOS_NATIVE_TARGETS = {HMOS_TARGET: (None, "clang")}
+ARMHF_TARGET = "armv7-unknown-linux-gnueabihf"
+WASI_TARGET = "wasm32-wasip1"
+CROSS_NATIVE_TARGETS = dict.fromkeys((HMOS_TARGET, ARMHF_TARGET, WASI_TARGET), (None, "clang"))
 
 
 def produced_targets(host):
@@ -88,7 +95,7 @@ def ios_sdk(target):
 
 
 LINUX_GNU_TARGETS = tuple(
-    name for name, target in TARGETS.items() if target["native_environment"] == "LinuxGnu"
+    name for name in NATIVE_TARGETS if TARGETS[name]["native_environment"] == "LinuxGnu"
 )
 WINDOWS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "windows")
 _LLVM_MINGW_RESOURCE_TRIPLE_BY_ARCH = {"x86_64": "x86_64-w64-mingw32"}

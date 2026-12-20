@@ -292,7 +292,8 @@ pub(crate) fn llvm_constant<'ctx>(
                             &storage_type,
                             value,
                         )?);
-                        cursor = field.layout.offset + c_field_size(structs, enums, &storage_type)?;
+                        cursor = field.layout.offset
+                            + c_field_size(structs, managed_address_space.profile, &field.ty);
                     }
                     if payload_values.len() < payload_types.len() {
                         payload_values.push(payload_types[payload_values.len()].const_zero());
@@ -435,21 +436,22 @@ pub(crate) fn tagged_ty<'ctx>(
 
     let mut fields: Vec<BasicTypeEnum> = vec![integer_ty(context, tag).into()];
     let mut cursor = tag.bytes();
+    let pointer = managed_address_space.profile.managed_pointer_layout();
     for offset in references {
-        let end = offset.checked_add(8).ok_or_else(|| {
+        let end = offset.checked_add(pointer.size_bytes()).ok_or_else(|| {
             CodegenError::internal("tagged enum reference offset overflows u64".to_string())
         })?;
-        if offset < cursor || offset % 8 != 0 || end > size {
+        if offset < cursor || offset % pointer.alignment_bytes() != 0 || end > size {
             return Err(CodegenError::internal(format!(
                 "invalid tagged enum reference slot [{offset}, {end}) for size {size}"
             )));
         }
-        push_raw_storage(context, &mut fields, offset - cursor, align)?;
+        push_raw_storage(context, &mut fields, cursor, offset, align)?;
         fields.push(managed_ptr_ty(context, managed_address_space).into());
         cursor = end;
     }
-    push_raw_storage(context, &mut fields, size - cursor, align)?;
-    if align > 8 {
+    push_raw_storage(context, &mut fields, cursor, size, align)?;
+    if align > tag.bytes() {
         fields.push(alignment_anchor(context, align)?);
     }
     Ok(context.struct_type(&fields, false))
@@ -473,28 +475,26 @@ pub(crate) fn flatten_ref_scan(scan: &RefScan, offsets: &mut Vec<u64>) {
 fn push_raw_storage<'ctx>(
     context: &'ctx Context,
     fields: &mut Vec<BasicTypeEnum<'ctx>>,
-    bytes: u64,
+    start: u64,
+    end: u64,
     align: u64,
 ) -> Result<(), CodegenError> {
-    let width = align.min(8);
-    let words = u32::try_from(bytes / width).map_err(|cause| {
+    if start == end {
+        return Ok(());
+    }
+    // Use the widest cells that divide both boundaries. In particular, an
+    // i64 array after a 32-bit reference could insert implicit LLVM padding.
+    let width = align.min(8).min(1u64 << (start | end).trailing_zeros());
+    let words = u32::try_from((end - start) / width).map_err(|cause| {
         CodegenError::internal_cause("raw storage exceeds u32::MAX cells".into(), cause)
     })?;
-    if words != 0 {
-        // Integer cells preserve every bit without payload validity assumptions.
-        // Byte arrays otherwise make SROA expose byte assembly to vectorization.
-        let cell = match width {
-            1 => context.i8_type(),
-            2 => context.i16_type(),
-            4 => context.i32_type(),
-            _ => context.i64_type(),
-        };
-        fields.push(cell.array_type(words).into());
-    }
-    let tail = (bytes % width) as u32;
-    if tail != 0 {
-        fields.push(context.i8_type().array_type(tail).into());
-    }
+    let cell = match width {
+        1 => context.i8_type(),
+        2 => context.i16_type(),
+        4 => context.i32_type(),
+        _ => context.i64_type(),
+    };
+    fields.push(cell.array_type(words).into());
     Ok(())
 }
 

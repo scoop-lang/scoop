@@ -98,9 +98,7 @@ impl<'ctx> MetadataModule<'ctx> {
                 profile.lir_target_profile(),
             )?;
         }
-        if profile.lir_target_profile().native_object_format()
-            == scoop_lir::NativeObjectFormat::Elf64
-        {
+        if profile.lir_target_profile().native_object_format().is_elf() {
             for global in llvm.get_globals().filter(|value| value.is_declaration()) {
                 crate::elf_llvm::apply_visibility(global);
             }

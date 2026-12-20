@@ -19,7 +19,7 @@ fn elf_section_symbol_page_and_load_select_the_same_constant() {
         bytes: [vec![0x11; 16], vec![0x22; 16]].concat(),
     }]);
     for kind in [R_AARCH64_ADR_PREL_PG_HI21, R_AARCH64_LDST128_ABS_LO12_NC] {
-        let form = |addend| VerifiedObjectRelocationFormV1::ElfRela {
+        let form = |addend| VerifiedObjectRelocationFormV1::SymbolWithAddend {
             machine: scoop_lir::ObjectMachineV1::Aarch64,
             kind,
             storage_width: 4,
@@ -67,7 +67,7 @@ fn elf_cst32_page_and_add_select_the_full_element() {
     let pool = read_pool(&bytes, &section, ordinal, 0, width, section.byte_size()).unwrap();
     let pools = LiteralPools(vec![pool]);
     for kind in [R_AARCH64_ADR_PREL_PG_HI21, R_AARCH64_ADD_ABS_LO12_NC] {
-        let form = |addend| VerifiedObjectRelocationFormV1::ElfRela {
+        let form = |addend| VerifiedObjectRelocationFormV1::SymbolWithAddend {
             machine: scoop_lir::ObjectMachineV1::Aarch64,
             kind,
             storage_width: 4,
@@ -114,7 +114,7 @@ fn elf_mergeable_strings_use_complete_code_units_and_stop_at_the_terminator() {
     let pool = read_pool(&bytes, &section, ordinal, 0, width, section.byte_size()).unwrap();
     let pools = LiteralPools(vec![pool]);
     for (start, end) in [(0, 16), (4, 16), (12, 16), (16, 24)] {
-        let mut form = VerifiedObjectRelocationFormV1::ElfRela {
+        let mut form = VerifiedObjectRelocationFormV1::SymbolWithAddend {
             machine: scoop_lir::ObjectMachineV1::Aarch64,
             kind: R_AARCH64_ADD_ABS_LO12_NC,
             storage_width: 4,
@@ -129,7 +129,7 @@ fn elf_mergeable_strings_use_complete_code_units_and_stop_at_the_terminator() {
         );
         assert!(matches!(
             form,
-            VerifiedObjectRelocationFormV1::ElfRela { addend: 0, .. }
+            VerifiedObjectRelocationFormV1::SymbolWithAddend { addend: 0, .. }
         ));
     }
     assert!(pools.at(ordinal, 1).is_none());

@@ -4,7 +4,9 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
+#ifndef SCOOP_EXPLICIT_EH
 #include <unwind.h>
+#endif
 
 #define SCOOP_EXCEPTION_CLASS UINT64_C(0x53434f4f50000000)
 
@@ -26,9 +28,12 @@ typedef struct ScoopExceptionRecord {
     struct ScoopExceptionRecord *caught_previous;
     struct ScoopExceptionRecord *active_previous;
     struct ScoopExceptionRecord *active_next;
+#ifndef SCOOP_EXPLICIT_EH
     struct _Unwind_Exception unwind;
+#endif
 } ScoopExceptionRecord;
 
+#ifndef SCOOP_EXPLICIT_EH
 _Static_assert(CHAR_BIT == 8, "the Scoop EH ABI requires 8-bit bytes");
 _Static_assert(sizeof(uintptr_t) == sizeof(uint64_t),
                "the Scoop EH profile requires 64-bit uintptr_t");
@@ -99,6 +104,7 @@ _Unwind_Reason_Code scoop_eh_personality(int version, _Unwind_Action actions,
                                          struct _Unwind_Exception *exception_object,
                                          struct _Unwind_Context *context);
 
+#endif
 void scoop_eh_prepare_shutdown(void);
 
 #endif /* SCOOP_RT_EH_INTERNAL_H */

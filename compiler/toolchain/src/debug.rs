@@ -8,6 +8,7 @@ use crate::ToolchainError;
 pub enum DebugFileKind {
     Dsym,
     Elf,
+    Wasm,
     Pdb,
 }
 
@@ -16,7 +17,7 @@ impl DebugFileKind {
         let mut name = executable.as_os_str().to_os_string();
         name.push(match self {
             Self::Dsym => ".dSYM",
-            Self::Elf => ".debug",
+            Self::Elf | Self::Wasm => ".debug",
             Self::Pdb => ".pdb",
         });
         PathBuf::from(name)
@@ -29,6 +30,9 @@ pub enum NativeDebugTools {
         dsymutil: PathBuf,
         strip: PathBuf,
         codesign: PathBuf,
+    },
+    Wasm {
+        objcopy: PathBuf,
     },
     Elf {
         objcopy: PathBuf,
@@ -56,9 +60,14 @@ impl NativeDebugTools {
                     codesign,
                 })
             }
-            scoop_lir::NativeObjectFormat::Elf64 => Ok(Self::Elf {
+            scoop_lir::NativeObjectFormat::Wasm => Ok(Self::Wasm {
                 objcopy: llvm_tool("llvm-objcopy")?,
             }),
+            scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Elf64 => {
+                Ok(Self::Elf {
+                    objcopy: llvm_tool("llvm-objcopy")?,
+                })
+            }
             scoop_lir::NativeObjectFormat::Coff64
                 if definition.os == scoop_target_data::TargetOs::Windows =>
             {
@@ -76,6 +85,7 @@ impl NativeDebugTools {
             Self::Windows => DebugFileKind::Pdb,
             Self::Darwin { .. } => DebugFileKind::Dsym,
             Self::Elf { .. } => DebugFileKind::Elf,
+            Self::Wasm { .. } => DebugFileKind::Wasm,
         }
     }
 }

@@ -1,0 +1,20 @@
+package scoop.test.execution
+
+/** The host has selected this case and created its instance or process. */
+public fun runSelectedTestCase(
+    arguments: Array<String>,
+    caseIndex: String,
+    caseName: String,
+    useProcess: Boolean,
+    location: SourceLocation,
+    initialize: () -> TestActions
+): Boolean = when (runReportedTestCase(caseIndex, location, initialize)) {
+    case TestResult.Passed -> true
+    case TestResult.Failed(_, _) -> false
+}
+
+/** Report the result of this instance. */
+public fun finishTestRun(arguments: Array<String>, status: Int): Int {
+    completeTestRun()
+    return status
+}

@@ -22,7 +22,7 @@ impl WireEncode for LinuxFinalLinkProfile {
         e.unsigned(1)?;
         e.field(6)?;
         match &self.data.runtime {
-            RuntimeLibraries::C { .. } => e.array(0),
+            RuntimeLibraries::Libc | RuntimeLibraries::C { .. } => e.array(0),
             RuntimeLibraries::Cxx(cxx) => {
                 e.array(1)?;
                 cxx.fingerprint().encode(e)

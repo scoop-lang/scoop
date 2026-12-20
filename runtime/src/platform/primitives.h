@@ -5,7 +5,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(_WIN32)
+#if defined(__wasi__)
+typedef unsigned ScoopPlatformMutex;
+typedef unsigned ScoopPlatformCondition;
+typedef unsigned ScoopPlatformOnce;
+typedef unsigned ScoopPlatformThread;
+#define SCOOP_PLATFORM_MUTEX_INIT 0
+#define SCOOP_PLATFORM_CONDITION_INIT 0
+#define SCOOP_PLATFORM_ONCE_INIT 0
+#elif defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

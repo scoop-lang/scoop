@@ -7,7 +7,7 @@
 支持 profiling 的目标包包含 Profiling/full 训练库与 Release/full 无探针库。装好目标后即可运行训练和优化。
 
 ```sh
-scoop-install target add aarch64-apple-darwin
+scoopup target add aarch64-apple-darwin
 scoop pgo instrument . -- data/train-small.json
 scoop pgo instrument . -- data/train-large.json
 scoop pgo optimize -o dist/app

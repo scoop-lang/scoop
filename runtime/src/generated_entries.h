@@ -29,12 +29,12 @@ typedef struct ScoopAllocationContext {
 /* The TLS view is the prefix of its owning mutator, including these counters. */
 #define SCOOP_ALLOCATION_COUNTERS_OFFSET 128
 
-_Static_assert(sizeof(ScoopAllocationContext) == 32 && _Alignof(ScoopAllocationContext) == 8,
+_Static_assert(sizeof(ScoopAllocationContext) == 4 * sizeof(void *) && _Alignof(ScoopAllocationContext) == _Alignof(void *),
                "generated allocation context layout drifted");
 _Static_assert(offsetof(ScoopAllocationContext, cursor) == 0 &&
-                   offsetof(ScoopAllocationContext, limit) == 8 &&
-                   offsetof(ScoopAllocationContext, block_start) == 16 &&
-                   offsetof(ScoopAllocationContext, starts) == 24,
+                   offsetof(ScoopAllocationContext, limit) == sizeof(void *) &&
+                   offsetof(ScoopAllocationContext, block_start) == 2 * sizeof(void *) &&
+                   offsetof(ScoopAllocationContext, starts) == 3 * sizeof(void *),
                "generated allocation context offsets drifted");
 _Static_assert(sizeof(ScoopGcAllocationCounters) == 32 &&
                    _Alignof(ScoopGcAllocationCounters) == 8 &&
@@ -66,12 +66,12 @@ extern _Thread_local struct ScoopTaskContext **scoop_rt_context_slot;
 extern _Atomic(uint32_t) scoop_thread_world_phase;
 extern _Atomic(uint64_t) scoop_thread_gc_epoch;
 
-void scoop_runtime_finish_tlab_alloc(void *object, const ScoopTypeDescriptor *td, size_t size);
+void scoop_runtime_finish_tlab_alloc(void *object, const ScoopTypeDescriptor *td, uint64_t size);
 
 /* ManagedEntry functions. The target-specific entry stub captures the direct
  * managed caller before branching to the corresponding RuntimeInternal
  * implementation declared in managed_entries.h. */
-void *scoop_runtime_alloc_slow(const ScoopTypeDescriptor *td, size_t size);
+void *scoop_runtime_alloc_slow(const ScoopTypeDescriptor *td, uint64_t size);
 void scoop_rt_safepoint(void);
 _Noreturn void scoop_rt_fatal(const char *message);
 void *scoop_rt_prepare_throwable(void *exception, const ScoopTypeDescriptor *trace_bytes_td);
@@ -82,8 +82,14 @@ void scoop_rt_unbox_zst(const void *object, const ScoopTypeDescriptor *expected_
 void scoop_rt_unbox_value(const void *object, const ScoopTypeDescriptor *expected_td,
                           void *destination);
 void scoop_rt_gc_collect(void);
+#ifndef SCOOP_EXPLICIT_EH
 _Noreturn void scoop_rt_throw(const void *object);
 _Noreturn void scoop_rt_rethrow(void);
+#else
+void scoop_rt_throw(const void *object);
+void scoop_rt_rethrow(void);
+#endif
+
 void *scoop_rt_begin_catch(void *raw_exception);
 void scoop_rt_end_catch(void);
 uint64_t scoop_rt_init_enter(const ScoopInitializationUnitDescriptorV1 *unit);
@@ -150,9 +156,16 @@ void scoop_rt_leave_native_safe(ScoopThreadTransition *transition);
 void scoop_rt_enter_native_borrowed(ScoopThreadTransition *transition, uintptr_t managed_stack_low);
 void scoop_rt_leave_native_borrowed(ScoopThreadTransition *transition);
 
-/* Four radix levels of 4096 atomic pointers; see runtime spec section 3.6. */
+/* Cover all chunk numbers without shifts beyond the address width. */
+#if UINTPTR_MAX == UINT32_MAX
+#define SCOOP_GC_RADIX_BITS 8
+#define SCOOP_GC_RADIX_LEVELS 2
+#else
+#define SCOOP_GC_RADIX_BITS 12
+#define SCOOP_GC_RADIX_LEVELS 4
+#endif
 typedef _Atomic(void *) ScoopGcPageMapEntry;
-extern ScoopGcPageMapEntry scoop_gc_page_map[4096];
+extern ScoopGcPageMapEntry scoop_gc_page_map[1u << SCOOP_GC_RADIX_BITS];
 
 /* Other compiler/runtime ABI declarations that are not part of the native
  * FFI-author surface. */

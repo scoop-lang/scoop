@@ -10,7 +10,7 @@ import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
-from target_catalog import HMOS_TARGET, native_configuration
+from target_catalog import CROSS_NATIVE_TARGETS, HMOS_TARGET, native_configuration
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_CONFIG = ROOT / "scripts/release.toml"
@@ -30,7 +30,7 @@ def apple_architecture(architecture):
     return {"aarch64": "arm64", "x86_64": "x86_64"}[architecture]
 
 
-def hmos_compiler(explicit=None):
+def cross_compiler(explicit=None):
     if explicit:
         return explicit
     prefix = os.environ.get("LLVM_SYS_221_PREFIX")
@@ -38,15 +38,27 @@ def hmos_compiler(explicit=None):
     return str(Path(prefix) / "bin" / executable) if prefix else executable
 
 
-def configure_hmos_cmake(options, compiler, native_sysroot, *, cxx=False):
+def select_cross_compiler(parser, args, prefix):
+    if args.target in CROSS_NATIVE_TARGETS:
+        if args.native_sysroot is None and args.target != HMOS_TARGET:
+            parser.error(f"--native-sysroot is required for {args.target}")
+        args.native_sysroot = (args.native_sysroot or prefix / "native/sysroot").resolve()
+        args.cc = cross_compiler(args.cc)
+    elif args.native_sysroot is not None:
+        parser.error("--native-sysroot requires a cross-compilation target")
+
+
+def configure_cross_cmake(options, target, compiler, native_sysroot, *, cxx=False):
+    config = native_configuration(target)
+    if target == HMOS_TARGET:
+        options["CMAKE_C_FLAGS"] += " -fPIC -fno-emulated-tls"
     tools = Path(compiler).parent
     suffix = ".exe" if os.name == "nt" else ""
     options.update(
-        CMAKE_SYSTEM_NAME="Linux",
-        CMAKE_SYSTEM_PROCESSOR="aarch64",
+        CMAKE_SYSTEM_NAME="WASI" if config["os"] == "wasi" else "Linux",
+        CMAKE_SYSTEM_PROCESSOR=config["arch"],
         CMAKE_SYSROOT=str(native_sysroot),
-        CMAKE_C_COMPILER_TARGET=native_configuration(HMOS_TARGET)["llvm_triple"],
-        CMAKE_C_FLAGS=options["CMAKE_C_FLAGS"] + " -fPIC -fno-emulated-tls",
+        CMAKE_C_COMPILER_TARGET=config["llvm_triple"],
         CMAKE_TRY_COMPILE_TARGET_TYPE="STATIC_LIBRARY",
         CMAKE_AR=str(tools / ("llvm-ar" + suffix)),
         CMAKE_RANLIB=str(tools / ("llvm-ranlib" + suffix)),

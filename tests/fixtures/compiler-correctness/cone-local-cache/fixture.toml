@@ -71,7 +71,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{glob = "${work}/cone/target/${target}/build/debug/toolchains/*/documentation-v5", not_equals = []}]
+checks = [{glob = "${work}/cone/target/${target}/build/debug/toolchains/*/documentation-v6", not_equals = []}]
 
 [[steps]]
 name = "relocated"

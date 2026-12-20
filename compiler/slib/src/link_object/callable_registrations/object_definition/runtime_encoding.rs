@@ -209,12 +209,14 @@ fn encode_relocation_form(
             encoder.u32(u32::from(kind))?;
             encoder.u32(u32::from(storage_width))
         }
-        CanonicalObjectRelocationFormV1::Object(VerifiedObjectRelocationFormV1::ElfRela {
-            machine,
-            kind,
-            addend,
-            storage_width,
-        }) => {
+        CanonicalObjectRelocationFormV1::Object(
+            VerifiedObjectRelocationFormV1::SymbolWithAddend {
+                machine,
+                kind,
+                addend,
+                storage_width,
+            },
+        ) => {
             encoder.u32(17)?;
             encode_machine(encoder, machine)?;
             encoder.u32(kind)?;
@@ -231,6 +233,8 @@ fn encode_machine(
     encoder.u32(match machine {
         scoop_lir::ObjectMachineV1::Aarch64 => 1,
         scoop_lir::ObjectMachineV1::X86_64 => 2,
+        scoop_lir::ObjectMachineV1::Arm => 3,
+        scoop_lir::ObjectMachineV1::Wasm32 => 4,
     })
 }
 

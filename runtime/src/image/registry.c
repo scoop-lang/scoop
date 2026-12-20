@@ -66,7 +66,9 @@ void scoop_image_registry_dispose(ScoopImageRegistry *registry) {
     free(registry->eager_units);
     free(registry->context_cells);
     scoop_metadata_scan_dispose(registry);
+#ifndef SCOOP_EXPLICIT_FRAMES
     scoop_stackmap_dispose_index(&registry->stackmaps);
+#endif
     free(registry);
 }
 

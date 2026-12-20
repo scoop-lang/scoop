@@ -8,7 +8,7 @@ use super::*;
 fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
     #[cfg(target_os = "linux")]
     let parent = tempfile::tempdir().unwrap();
-    for definition in scoop_target_data::TARGETS {
+    for definition in crate::target::installed_targets() {
         if definition.os != scoop_target_data::TargetOs::Linux {
             continue;
         }
@@ -100,14 +100,41 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
                         );
                         let start_name = boundary.start().symbol();
                         let end_name = boundary.end().symbol();
-                        let start = file.symbol_by_name(start_name.as_str()).unwrap();
-                        let end = file.symbol_by_name(end_name.as_str()).unwrap();
-                        assert_eq!(start.section_index(), end.section_index());
-                        assert!(end.address() > start.address());
-                        assert_eq!(end.size(), 0, "{end_name}");
-                        assert!(
-                            matches!(end.flags(), SymbolFlags::Elf { st_other, .. } if st_other & 3 == elf::STV_HIDDEN)
-                        );
+                        let start = if plan.definition_role()
+                            == scoop_lir::StrongDefinitionRole::CallableBody
+                            && input
+                                .module()
+                                .target
+                                .meta
+                                .target_profile
+                                .native_object_format()
+                                == scoop_lir::NativeObjectFormat::Elf32
+                        {
+                            // ARM functions are bounded by STT_FUNC and st_size.
+                            assert_eq!(
+                                boundary.atom_role(),
+                                scoop_lir::DefinitionAtomRole::Primary
+                            );
+                            let function = file
+                                .symbol_by_name(plan.primary_symbol().symbol().as_str())
+                                .unwrap();
+                            assert_eq!(function.kind(), SymbolKind::Text);
+                            assert!(function.size() > 0);
+                            assert!(
+                                matches!(function.flags(), SymbolFlags::Elf { st_other, .. } if st_other & 3 == elf::STV_HIDDEN)
+                            );
+                            function
+                        } else {
+                            let start = file.symbol_by_name(start_name.as_str()).unwrap();
+                            let end = file.symbol_by_name(end_name.as_str()).unwrap();
+                            assert_eq!(start.section_index(), end.section_index());
+                            assert!(end.address() > start.address());
+                            assert_eq!(end.size(), 0, "{end_name}");
+                            assert!(
+                                matches!(end.flags(), SymbolFlags::Elf { st_other, .. } if st_other & 3 == elf::STV_HIDDEN)
+                            );
+                            start
+                        };
                         if plan.primary_symbol().linkage() == scoop_lir::LinkageClass::OdrWeak {
                             let group = file
                                 .comdats()

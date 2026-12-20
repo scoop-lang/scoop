@@ -97,6 +97,9 @@ void scoop_shape_validate_object_size(const void *object, size_t object_size,
     if (shape->instance_kind == SCOOP_TYPE_INSTANCE_ABSTRACT_REF_V1 || object_size != expected ||
         !valid_alignment(shape->instance_alignment) ||
         (uintptr_t)object % shape->instance_alignment != 0) {
+        fprintf(stderr, "scoop runtime shape: kind=%u size=%zu expected=%zu alignment=%llu\n",
+                shape->instance_kind, object_size, expected,
+                (unsigned long long)shape->instance_alignment);
         scoop_shape_fatal("object count, alignment or side-metadata size is invalid");
     }
 }

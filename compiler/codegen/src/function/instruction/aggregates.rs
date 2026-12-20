@@ -86,8 +86,12 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         .into_struct_type();
                     let mut payload = payload_ty.get_undef();
                     for (index, element) in elements.iter().enumerate() {
-                        let physical =
-                            c_physical_field_index(self.structs, self.enums, layout, index as u32)?;
+                        let physical = c_physical_field_index(
+                            self.structs,
+                            self.managed_address_space.profile,
+                            layout,
+                            index as u32,
+                        )?;
                         payload = builder
                             .build_insert_value(payload, self.value(*element)?, physical, &name)
                             .map_err(|e| {
@@ -190,7 +194,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         .into_struct_value();
                     let physical = c_physical_field_index(
                         self.structs,
-                        self.enums,
+                        self.managed_address_space.profile,
                         self.structs.c(reference),
                         *index,
                     )?;

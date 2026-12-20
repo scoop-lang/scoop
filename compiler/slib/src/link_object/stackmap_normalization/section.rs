@@ -141,7 +141,7 @@ pub fn read_object_stackmap_section_v3(
                     },
                 ..
             } => target,
-            ObjectRelocationShapeV1::ElfRela {
+            ObjectRelocationShapeV1::SymbolWithAddend {
                 machine,
                 kind,
                 target_symbol,

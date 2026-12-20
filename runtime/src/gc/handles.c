@@ -182,7 +182,7 @@ const void *scoop_rt_pin(const void *object) {
         }
         entry->count++;
     } else {
-        if (pinned_len == UINT64_MAX >> GC_PIN_INDEX_SHIFT) {
+        if ((uint64_t)pinned_len == UINT64_MAX >> GC_PIN_INDEX_SHIFT) {
             scoop_gc_roots_fatal("pinned registry index overflow");
         }
         if (pinned_len == pinned_cap) {

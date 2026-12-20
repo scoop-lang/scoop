@@ -22,8 +22,13 @@ impl std::error::Error for ProducerSymbolError {}
 
 /// Called only for verified compiler/bridge objects, after range consumers.
 pub fn remove_production_end_symbols(bytes: &[u8]) -> Result<Vec<u8>> {
+    // Targets with sized symbols have no auxiliary end labels to strip.
+    if bytes.starts_with(b"\0asm") {
+        return Ok(bytes.to_vec());
+    }
     match object::FileKind::parse(bytes).map_err(error)? {
         object::FileKind::MachO64 => macho::strip(bytes, macho::Selection::ProductionEnds),
+        object::FileKind::Elf32 => Ok(bytes.to_vec()),
         object::FileKind::Elf64 => elf::strip(bytes),
         object::FileKind::Coff => coff::strip(bytes, false),
         object::FileKind::CoffBig => coff::strip(bytes, true),

@@ -233,9 +233,12 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 (0..definition.field_count())
                     .map(|i| {
                         let index = match c_layout {
-                            Some(layout) => {
-                                c_physical_field_index(self.structs, self.enums, layout, i as u32)?
-                            }
+                            Some(layout) => c_physical_field_index(
+                                self.structs,
+                                self.managed_address_space.profile,
+                                layout,
+                                i as u32,
+                            )?,
                             None => natural_field_index(self.structs, ty, i as u32),
                         };
                         Ok((

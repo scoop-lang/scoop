@@ -227,6 +227,7 @@ mod tests {
                     "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_macho_metadata_image_ops",
                     "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_darwin_thread_vm_ops",
                     "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_darwin_aarch64_managed_frame_ops",
+                    "-DSCOOP_TARGET_POINTER_SIZE=8",
                     "-DSCOOP_TARGET_LONG_SIZE=8",
                     "-DSCOOP_PLATFORM_INLINE_GC_FORWARDING=0",
                     "-DSCOOP_EH_LP_START_ENCODING=0xff",

@@ -151,6 +151,8 @@ impl WireEncode for TargetProfileContract {
         encoder.unsigned(match self.profile.architecture() {
             super::TargetArchitecture::Aarch64 => 1,
             super::TargetArchitecture::X86_64 => 2,
+            super::TargetArchitecture::Armv7 => 3,
+            super::TargetArchitecture::Wasm32 => 4,
         })?;
         encoder.field(17)?;
         encoder.unsigned(match self.profile.procedure_abi() {
@@ -158,22 +160,29 @@ impl WireEncode for TargetProfileContract {
             super::ProcedureAbi::SysvAmd64 => 2,
             super::ProcedureAbi::Win64 => 3,
             super::ProcedureAbi::Aapcs64 => 4,
+            super::ProcedureAbi::Aapcs32Vfp => 5,
+            super::ProcedureAbi::WasmBasic => 6,
         })?;
         encoder.field(18)?;
         encoder.unsigned(match self.profile.exception_model() {
             super::TargetExceptionModelV1::ItaniumDwarf => 1,
             super::TargetExceptionModelV1::ItaniumWindowsSeh => 2,
+            super::TargetExceptionModelV1::Explicit => 3,
         })?;
         encoder.field(19)?;
         encoder.unsigned(match self.object_target().machine() {
             super::ObjectMachineV1::Aarch64 => 1,
             super::ObjectMachineV1::X86_64 => 2,
+            super::ObjectMachineV1::Arm => 3,
+            super::ObjectMachineV1::Wasm32 => 4,
         })?;
         encoder.field(20)?;
         encoder.unsigned(match self.object_target().header_abi() {
             super::ObjectHeaderAbiV1::MachO64 => 1,
             super::ObjectHeaderAbiV1::ElfFlagsZero => 2,
             super::ObjectHeaderAbiV1::CoffAmd64 => 3,
+            super::ObjectHeaderAbiV1::ArmEabi5 => 4,
+            super::ObjectHeaderAbiV1::WasmLinkingV2 => 5,
         })?;
         encoder.field(21)?;
         encoder.unsigned(match self.object_target().relocation_profile() {
@@ -182,6 +191,8 @@ impl WireEncode for TargetProfileContract {
             super::ObjectRelocationProfileV1::ElfX86_64Rela => 3,
             super::ObjectRelocationProfileV1::CoffAmd64 => 4,
             super::ObjectRelocationProfileV1::ElfAarch64Rela => 5,
+            super::ObjectRelocationProfileV1::ElfArmRel => 6,
+            super::ObjectRelocationProfileV1::Wasm => 7,
         })?;
         encoder.field(22)?;
         encoder.unsigned(match self.object_target().unwind_image() {
@@ -189,6 +200,7 @@ impl WireEncode for TargetProfileContract {
             super::ObjectUnwindImageV1::MachOX86_64CompactUnwindAndEhFrame => 2,
             super::ObjectUnwindImageV1::ElfEhFrame => 3,
             super::ObjectUnwindImageV1::CoffAmd64PdataXdata => 4,
+            super::ObjectUnwindImageV1::Explicit => 5,
         })
     }
 }

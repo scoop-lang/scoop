@@ -17,17 +17,17 @@ from build_support import (
     apple_architecture,
     build_lock,
     configure_cmake,
-    configure_hmos_cmake,
+    configure_cross_cmake,
     cpu_flag,
-    hmos_compiler,
     metadata,
     reusable,
     save_record,
+    select_cross_compiler,
 )
 from library_sources import BASE
 from target_catalog import (
     COMPILATION_TARGETS,
-    HMOS_NATIVE_TARGETS,
+    CROSS_NATIVE_TARGETS,
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
     NATIVE_TARGETS,
@@ -36,7 +36,7 @@ from target_catalog import (
     native_configuration,
 )
 
-TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS | {WASM_GC: (None, "emcc")}
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | CROSS_NATIVE_TARGETS | {WASM_GC: (None, "emcc")}
 
 VERSION = "10.49"
 
@@ -71,7 +71,7 @@ def prepare(args):
         "target_configuration": configuration,
         "prefix": str(prefix),
         "cc": args.cc or default_cc,
-        "native_sysroot": str(args.native_sysroot) if args.target == HMOS_TARGET else None,
+        "native_sysroot": str(args.native_sysroot) if args.target in CROSS_NATIVE_TARGETS else None,
         "options": OPTIONS,
         "path": os.environ.get("PATH"),
         "msvc_environment": {
@@ -119,7 +119,7 @@ def prepare(args):
         configure.insert(0, emcmake)
         options["CMAKE_C_FLAGS"] = "-sSUPPORT_LONGJMP=wasm -sWASM_LEGACY_EXCEPTIONS=0"
         options["PCRE2_SUPPORT_JIT"] = "OFF"
-    else:
+    elif args.target not in CROSS_NATIVE_TARGETS or args.target == HMOS_TARGET:
         release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
         options["CMAKE_C_FLAGS"] = cpu_flag(configuration["arch"], release["cpu"])
     if ninja:
@@ -143,8 +143,8 @@ def prepare(args):
         if args.target in IOS_NATIVE_TARGETS:
             options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
             options["PCRE2_SUPPORT_JIT"] = "OFF"
-    if args.target == HMOS_TARGET:
-        configure_hmos_cmake(options, cc, args.native_sysroot)
+    if args.target in CROSS_NATIVE_TARGETS:
+        configure_cross_cmake(options, args.target, cc, args.native_sysroot)
         options["PCRE2_SUPPORT_JIT"] = "OFF"
     scratch = build / "scratch"
     scratch.mkdir(exist_ok=True)
@@ -191,7 +191,7 @@ def prepare(args):
         shutil.copy2(built, temporary)
         temporary.replace(output)
     tools = [cc, *configure]
-    if args.target == HMOS_TARGET:
+    if args.target in CROSS_NATIVE_TARGETS:
         tools += [options["CMAKE_AR"], options["CMAKE_RANLIB"]]
     if ninja:
         tools.append(ninja)
@@ -205,7 +205,7 @@ def main():
     parser.add_argument("--build-dir", required=True, type=Path)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--cc")
-    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
+    parser.add_argument("--native-sysroot", type=Path, help="target C SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
     if TARGETS[args.target][0] is not None and platform.system() != TARGETS[args.target][0]:
@@ -216,11 +216,7 @@ def main():
         parser.error("--cc must select clang.exe from the LLVM-MinGW prefix for this CRT")
     args.build_dir = args.build_dir.resolve()
     args.prefix = (args.prefix or ROOT / "sysroot/lib" / args.target).resolve()
-    if args.target == HMOS_TARGET:
-        args.native_sysroot = (args.native_sysroot or args.prefix / "native/sysroot").resolve()
-        args.cc = hmos_compiler(args.cc)
-    elif args.native_sysroot is not None:
-        parser.error("--native-sysroot is only used for the HMOS target")
+    select_cross_compiler(parser, args, args.prefix)
     args.build_dir.mkdir(parents=True, exist_ok=True)
     with build_lock(args.build_dir / "build.lock"):
         prepare(args)

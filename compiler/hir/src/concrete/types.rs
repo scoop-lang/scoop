@@ -52,15 +52,15 @@ impl InterfaceFamilyId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct BindingId(u32);
+pub enum BindingId {
+    Source(u32),
+    // Generated descriptions share the query's materialization context.
+    AnnotationReceiver(FunctionId),
+}
 
 impl BindingId {
     pub const fn from_raw(raw: u32) -> Self {
-        Self(raw)
-    }
-
-    pub const fn into_raw(self) -> u32 {
-        self.0
+        Self::Source(raw)
     }
 }
 

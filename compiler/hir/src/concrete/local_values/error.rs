@@ -2,7 +2,7 @@ use std::fmt;
 
 use scoop_identity::{SourceOriginError, SourceSpanError};
 
-use super::{CaptureOwnerLocation, LocalValueLocation};
+use super::{BindingId, CaptureOwnerLocation, LocalValueLocation};
 
 #[derive(Debug)]
 pub enum LocalValueIdentityError {
@@ -24,12 +24,12 @@ pub enum LocalValueIdentityError {
     MissingCapturedValue {
         function: u32,
         capture: u32,
-        binding: u32,
+        binding: BindingId,
     },
     MissingClosureCapture {
         owner: CaptureOwnerLocation,
         capture: u32,
-        binding: u32,
+        binding: BindingId,
     },
     MissingFunctionLocal {
         function: u32,
@@ -92,7 +92,7 @@ impl fmt::Display for LocalValueIdentityError {
                 binding,
             } => write!(
                 formatter,
-                "local function {function} capture {capture} references missing binding {binding}"
+                "local function {function} capture {capture} references missing binding {binding:?}"
             ),
             Self::MissingClosureCapture {
                 owner,
@@ -100,7 +100,7 @@ impl fmt::Display for LocalValueIdentityError {
                 binding,
             } => write!(
                 formatter,
-                "closure {owner:?} capture {capture} references missing or ambiguous binding {binding}"
+                "closure {owner:?} capture {capture} references missing or ambiguous binding {binding:?}"
             ),
             Self::MissingFunctionLocal { function, local } => write!(
                 formatter,

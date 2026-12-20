@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "internal.h"
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__wasi__)
 static pthread_once_t key_once = PTHREAD_ONCE_INIT;
 static pthread_key_t attachment_key;
 static _Atomic(bool) key_ready;
@@ -27,7 +27,7 @@ static ScoopThreadState *exit_attachment(void) {
 ScoopThreadState *scoop_thread_attach_foreign(void) {
     if (scoop_thread_tls != NULL)
         return NULL;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__wasi__)
     ScoopThreadState *previous = exit_attachment();
     if (previous != NULL) {
         /* Another pthread destructor reentered after C TLS was cleared. */
@@ -42,7 +42,7 @@ bool scoop_rt_attach_foreign_thread(void) {
     ScoopThreadState *owned = scoop_thread_attach_foreign();
     if (owned == NULL)
         return false;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__wasi__)
     if (pthread_once(&key_once, create_attachment_key) != 0 ||
         pthread_setspecific(attachment_key, owned) != 0) {
         scoop_thread_detach_foreign(owned);
@@ -53,7 +53,7 @@ bool scoop_rt_attach_foreign_thread(void) {
 }
 
 void scoop_rt_detach_foreign_thread(void) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__wasi__)
     ScoopThreadState *state = scoop_thread_current_required();
 #else
     ScoopThreadState *state = exit_attachment();

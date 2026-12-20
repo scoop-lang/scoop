@@ -251,3 +251,42 @@ fn libc_environment_does_not_change_runtime_component_selection() {
         assert_eq!(baseline.runtime_c_flags(), candidate.runtime_c_flags());
     }
 }
+
+#[test]
+fn explicit_roots_do_not_link_stack_walkers_or_native_unwinders() {
+    for (target, image, os) in [
+        (scoop_target_data::LINUX_ARMV7_GNU, "elf", "linux"),
+        (scoop_target_data::WASM32_WASIP1, "static", "wasi"),
+    ] {
+        let profile = ValidatedRuntimeBuildProfile::for_target(target).unwrap();
+        let files = profile.runtime_sources(false);
+        assert_eq!(files.len(), files.iter().collect::<BTreeSet<_>>().len());
+        for name in [
+            "gc/collector",
+            "gc/evacuation",
+            "platform/frame/explicit",
+            "stack_trace/disabled",
+            &format!("platform/image/{image}"),
+            &format!("platform/os/{os}"),
+        ] {
+            assert!(
+                files.contains(&format!("runtime/src/{name}.c").as_str()),
+                "{name}"
+            );
+        }
+        assert!(!files.iter().any(|file| file.contains("stackmap")
+            || file.contains("stack_roots")
+            || file.contains("libbacktrace")
+            || file.contains("lsda")
+            || file.ends_with(".S")));
+        let flags = profile.runtime_c_flags();
+        for flag in [
+            "SCOOP_TARGET_LONG_SIZE=4",
+            "SCOOP_TARGET_POINTER_SIZE=4",
+            "SCOOP_EXPLICIT_FRAMES=1",
+            "SCOOP_EXPLICIT_EH=1",
+        ] {
+            assert!(flags.contains(&format!("-D{flag}")), "{flag}");
+        }
+    }
+}

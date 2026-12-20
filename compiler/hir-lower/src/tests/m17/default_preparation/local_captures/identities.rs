@@ -71,7 +71,7 @@ pub(super) fn check_default_local_and_expansion_values(output: &hir::Output) {
     let mut evaluated = HashSet::new();
     for (id, lambda) in module.lambdas.iter() {
         for (index, capture) in lambda.captures.iter().enumerate() {
-            if capture.binding.into_raw() != source.binding.into_raw() {
+            if capture.binding != concrete::BindingId::Source(source.binding.into_raw()) {
                 continue;
             }
             let value = module.local_value_identities.lambda_capture(id, index);

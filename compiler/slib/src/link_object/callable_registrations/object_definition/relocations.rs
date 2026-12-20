@@ -59,7 +59,7 @@ pub(in crate::link_object) fn canonicalize_relocations_with_associated_atoms(
                     section_ordinal, ..
                 } if matches!(
                     form,
-                    VerifiedObjectRelocationFormV1::ElfRela { .. }
+                    VerifiedObjectRelocationFormV1::SymbolWithAddend { .. }
                         | VerifiedObjectRelocationFormV1::Coff { .. }
                 ) =>
                 {
@@ -186,7 +186,7 @@ pub(in crate::link_object) fn canonicalize_relocations_with_associated_atoms(
         let width = match relocation.form {
             CanonicalObjectRelocationFormV1::Absolute64 => 8,
             CanonicalObjectRelocationFormV1::Object(
-                VerifiedObjectRelocationFormV1::ElfRela { storage_width, .. }
+                VerifiedObjectRelocationFormV1::SymbolWithAddend { storage_width, .. }
                 | VerifiedObjectRelocationFormV1::Coff { storage_width, .. },
             ) => usize::from(storage_width),
             CanonicalObjectRelocationFormV1::Object(VerifiedObjectRelocationFormV1::MachO {
@@ -209,7 +209,7 @@ fn relocation_targets(
 ) -> Vec<(RelocationTargetSlotV1, &VerifiedRelocationTargetV1)> {
     match shape {
         VerifiedObjectRelocationShapeV1::Coff { target, .. }
-        | VerifiedObjectRelocationShapeV1::ElfRela { target, .. } => {
+        | VerifiedObjectRelocationShapeV1::SymbolWithAddend { target, .. } => {
             vec![(RelocationTargetSlotV1::Single, target)]
         }
         VerifiedObjectRelocationShapeV1::MachO { shape, .. } => match shape {

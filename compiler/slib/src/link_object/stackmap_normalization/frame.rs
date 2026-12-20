@@ -6,7 +6,7 @@ use scoop_lir::MachineFrameRecoveryV1 as StackmapFrame;
 
 pub(super) fn for_target(target: TargetProfileId) -> Option<StackmapFrame> {
     scoop_target_data::selection(target)
-        .map(|selection| selection.backend().contract().machine_frame_recovery)
+        .and_then(|selection| selection.backend().contract().stack_roots.machine_frame())
 }
 
 pub(super) fn valid_stack_size(frame: StackmapFrame, size: u64) -> bool {

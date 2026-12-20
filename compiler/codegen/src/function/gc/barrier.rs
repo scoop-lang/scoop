@@ -67,12 +67,17 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         if bytes.get_zero_extended_constant() == Some(0) {
             return Ok(());
         }
+        let word = self.context.ptr_sized_int_type(self.target_data, None);
+        let bytes = self
+            .builder
+            .build_int_truncate_or_bit_cast(bytes, word, "barrier.size")
+            .map_err(|e| CodegenError::backend(format!("barrier size: {e}"), e))?;
         let barrier = self.gc_leaf_fn(
             scoop_lir::RuntimeAbiSymbolV1::WriteBarrier.logical_symbol(),
             self.context.void_type().fn_type(
                 &[
                     managed_ptr_ty(self.context, self.managed_address_space).into(),
-                    self.context.i64_type().into(),
+                    word.into(),
                 ],
                 false,
             ),

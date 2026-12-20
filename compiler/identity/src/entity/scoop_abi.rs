@@ -116,7 +116,10 @@ impl ScoopAbiReturn {
     pub fn indirect(storage: CanonicalScoopStorage) -> Result<Self, ScoopAbiError> {
         if storage.shape() == ScoopAbiValueShape::Interface {
             // Win64 is the only ABI with an indirect interface result.
-            if storage.byte_size() != 16 || storage.alignment().get() != 8 {
+            if !matches!(
+                (storage.byte_size(), storage.alignment().get()),
+                (8, 4) | (16, 8)
+            ) {
                 return Err(ScoopAbiError::PassingShapeMismatch);
             }
         } else {

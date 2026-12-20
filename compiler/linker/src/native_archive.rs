@@ -29,7 +29,9 @@ pub(crate) fn prepare_object(
 pub(crate) fn format(target: LirTargetProfile) -> (ArchiveKind, &'static str) {
     match target.native_object_format() {
         NativeObjectFormat::MachO64 => (ArchiveKind::Darwin, "a"),
-        NativeObjectFormat::Elf64 => (ArchiveKind::Gnu, "a"),
+        NativeObjectFormat::Elf32 | NativeObjectFormat::Wasm | NativeObjectFormat::Elf64 => {
+            (ArchiveKind::Gnu, "a")
+        }
         NativeObjectFormat::Coff64 => (ArchiveKind::Coff, "lib"),
     }
 }

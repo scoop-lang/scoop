@@ -32,7 +32,11 @@ pub(crate) fn sections(
 
 fn classify(name: &[u8], kind: u32, flags: u64) -> Role {
     use object::elf::*;
-    if flags & u64::from(SHF_ALLOC) == 0 {
+    // ARM EHABI index entries (including cantunwind) are associated with
+    // their text section by SHF_LINK_ORDER and retained by the ELF linker.
+    if flags & u64::from(SHF_ALLOC) == 0
+        || (kind == SHT_ARM_EXIDX && name.starts_with(b".ARM.exidx"))
+    {
         return Role::ObjectMetadata;
     }
     if matches!(

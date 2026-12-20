@@ -67,7 +67,7 @@ pub(super) fn check_compiler_contract(
     let known = scoop_lir::RuntimeAbiSymbolV1::ALL
         .into_iter()
         .find(|entry| normalize(entry.logical_symbol()) == symbol)
-        .map(|entry| entry.machine_contract())
+        .map(|entry| entry.machine_contract(profile.target()))
         .or_else(|| {
             scoop_lir::TargetEhSupportV1::ALL
                 .into_iter()

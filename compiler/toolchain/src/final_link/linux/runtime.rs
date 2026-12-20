@@ -3,6 +3,7 @@ use crate::ValidatedCxxToolchain;
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) enum RuntimeLibraries {
+    Libc,
     C {
         #[serde(with = "crate::build_record::values::path")]
         unwind_prefix: PathBuf,
@@ -18,6 +19,9 @@ impl RuntimeLibraries {
     ) -> Result<Self, ToolchainError> {
         if let Some(cxx) = cxx {
             return Ok(Self::Cxx(cxx));
+        }
+        if target.exception_model() == scoop_lir::TargetExceptionModelV1::Explicit {
+            return Ok(Self::Libc);
         }
         let prefix = crate::selected_unwind_prefix(
             target,
@@ -49,7 +53,7 @@ impl RuntimeLibraries {
 
     pub(super) fn command(&self, startup: &ValidatedCBridgeToolchainInvocation) -> Command {
         match self {
-            Self::C { .. } => startup.driver_command(),
+            Self::Libc | Self::C { .. } => startup.driver_command(),
             Self::Cxx(cxx) => cxx.command(startup),
         }
     }
@@ -57,7 +61,7 @@ impl RuntimeLibraries {
     pub(super) fn unwind_prefix(&self) -> Option<&Path> {
         match self {
             Self::C { unwind_prefix, .. } => Some(unwind_prefix),
-            Self::Cxx(_) => None,
+            Self::Cxx(_) | Self::Libc => None,
         }
     }
 }

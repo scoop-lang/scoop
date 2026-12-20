@@ -20,8 +20,8 @@ static const ScoopRegisteredRecord *claim_storage(const ScoopImageRegistry *regi
     }
     claimed[index] = true;
     if (failure &&
-        (storage->byte_size != 8 || storage->allocation_extent != 8 ||
-         storage->required_alignment != 8 || storage->scan_kind != SCOOP_STATIC_SCAN_RECURSIVE_V1 ||
+        (storage->byte_size != sizeof(void *) || storage->allocation_extent != sizeof(void *) ||
+         storage->required_alignment != _Alignof(void *) || storage->scan_kind != SCOOP_STATIC_SCAN_RECURSIVE_V1 ||
          storage->scan_program[0] != 1 || storage->scan_program[1] != 0)) {
         scoop_metadata_fatal(check, "failure root must be a dedicated reference slot");
     }

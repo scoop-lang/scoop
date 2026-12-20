@@ -38,7 +38,7 @@ fn symbol_plans() -> SymbolPlanIndex {
 fn optimized_declarations_do_not_leave_hidden_undefined_elf_symbols() {
     let directory = tempfile::tempdir().unwrap();
     let plans = symbol_plans();
-    for definition in scoop_target_data::TARGETS {
+    for definition in crate::target::installed_targets() {
         if definition.os != scoop_target_data::TargetOs::Linux {
             continue;
         }

@@ -425,9 +425,14 @@ fn output_path(
         if graph.root_kind() == RequestedConeKind::NativeApp {
             name = match native.native_object_format() {
                 scoop_lir::NativeObjectFormat::MachO64 => format!("lib{name}.dylib"),
-                scoop_lir::NativeObjectFormat::Elf64 => format!("lib{name}.so"),
+                scoop_lir::NativeObjectFormat::Wasm => format!("{name}.wasm"),
+                scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Elf64 => {
+                    format!("lib{name}.so")
+                }
                 scoop_lir::NativeObjectFormat::Coff64 => format!("{name}.dll"),
             };
+        } else if native.native_object_format() == scoop_lir::NativeObjectFormat::Wasm {
+            name.push_str(".wasm");
         } else if scoop_target_data::definition(native.id())
             .is_some_and(|t| t.final_link.is_windows())
         {

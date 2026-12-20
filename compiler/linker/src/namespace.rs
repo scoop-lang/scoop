@@ -20,12 +20,14 @@ pub(crate) struct DarwinNamespace {
 }
 
 pub(crate) enum NativeNamespace {
+    System(std::collections::BTreeSet<String>, Vec<PathBuf>),
     Darwin(DarwinNamespace),
     Elf(ElfNamespace),
     Coff(coff::CoffNamespace),
 }
 
 pub(crate) enum NativeBinding {
+    System,
     Darwin(DynamicBinding),
     Elf(elf::ElfBinding),
     Coff(coff::CoffBinding),
@@ -40,7 +42,9 @@ impl NativeBinding {
                 coff::CoffBinding::Import { definition, .. }
                 | coff::CoffBinding::LongImport { definition, .. },
             ) => definition.binding,
-            Self::Coff(coff::CoffBinding::Linker) => crate::NativeSymbolBinding::Weak,
+            Self::System | Self::Coff(coff::CoffBinding::Linker) => {
+                crate::NativeSymbolBinding::Weak
+            }
         }
     }
 
@@ -55,7 +59,7 @@ impl NativeBinding {
                 coff::CoffBinding::Import { definition, .. }
                 | coff::CoffBinding::LongImport { definition, .. },
             ) => Some(*definition),
-            Self::Coff(coff::CoffBinding::Linker) => None,
+            Self::System | Self::Coff(coff::CoffBinding::Linker) => None,
         }
     }
 
@@ -67,7 +71,7 @@ impl NativeBinding {
                 coff::CoffBinding::Import { definition, .. }
                 | coff::CoffBinding::LongImport { definition, .. },
             ) => Some(definition.kind == NativeSymbolKind::ThreadLocal),
-            Self::Coff(coff::CoffBinding::Linker) => None,
+            Self::System | Self::Coff(coff::CoffBinding::Linker) => None,
         }
     }
 }
@@ -81,7 +85,7 @@ impl NativeNamespace {
     ) -> Result<(), LinkError> {
         match self {
             Self::Darwin(namespace) => namespace.providers.extend(native, roots, profile),
-            Self::Elf(_) | Self::Coff(_) => Ok(()),
+            Self::Elf(_) | Self::System(..) | Self::Coff(_) => Ok(()),
         }
     }
 
@@ -95,6 +99,17 @@ impl NativeNamespace {
                 providers: DynamicInputs::read(native, roots, profile)?,
                 bindings: BTreeMap::new(),
             })),
+            NativeObjectFormat::Wasm | NativeObjectFormat::Elf32 => {
+                let paths = match profile {
+                    ValidatedFinalLinkProfile::Wasi(wasi) => wasi.inputs().to_vec(),
+                    _ => profile
+                        .elf_inputs()
+                        .expect("ELF link")
+                        .system_paths
+                        .to_vec(),
+                };
+                Ok(Self::System(Default::default(), paths))
+            }
             NativeObjectFormat::Elf64 => ElfNamespace::read(native, roots, profile).map(Self::Elf),
             NativeObjectFormat::Coff64 => Ok(Self::Coff(coff::CoffNamespace::default())),
         }
@@ -103,7 +118,7 @@ impl NativeNamespace {
     pub fn darwin(&self) -> Result<&DarwinNamespace, LinkError> {
         match self {
             Self::Darwin(namespace) => Ok(namespace),
-            Self::Elf(_) | Self::Coff(_) => Err(error(
+            Self::System(..) | Self::Elf(_) | Self::Coff(_) => Err(error(
                 scoop_source::DiagnosticCode::ICE2201,
                 "Mach-O operation requires a Darwin namespace",
             )),
@@ -122,6 +137,7 @@ impl NativeNamespace {
                 .providers
                 .candidates(native, symbol, explicit)
                 .map(|values| values.into_iter().map(NativeBinding::Darwin).collect()),
+            Self::System(..) => Ok(vec![]),
             Self::Elf(namespace) => Ok(namespace.candidates(symbol, explicit, system_alias)),
             Self::Coff(namespace) => Ok(namespace.candidates(native, symbol, explicit)),
         }
@@ -136,6 +152,9 @@ impl NativeNamespace {
         match (self, binding) {
             (Self::Darwin(namespace), NativeBinding::Darwin(binding)) => {
                 namespace.bindings.insert(symbol, binding);
+            }
+            (Self::System(names, _), NativeBinding::System) => {
+                names.insert(symbol);
             }
             (Self::Elf(namespace), NativeBinding::Elf(binding)) => {
                 requirements = namespace.import_requirements(&binding);
@@ -157,6 +176,7 @@ impl NativeNamespace {
     pub fn bound_symbols(&self) -> Vec<&String> {
         match self {
             Self::Darwin(namespace) => namespace.bindings.keys().collect(),
+            Self::System(names, _) => names.iter().collect(),
             Self::Elf(namespace) => namespace.bindings.keys().collect(),
             Self::Coff(namespace) => namespace.bindings.keys().collect(),
         }
@@ -166,6 +186,9 @@ impl NativeNamespace {
         match self {
             Self::Darwin(namespace) => {
                 namespace.bindings.remove(symbol);
+            }
+            Self::System(names, _) => {
+                names.remove(symbol);
             }
             Self::Elf(namespace) => {
                 namespace.bindings.remove(symbol);
@@ -189,7 +212,7 @@ impl NativeNamespace {
                     .project(&namespace.bindings, roots, profile)
             }
             Self::Elf(namespace) => namespace.project(definitions),
-            Self::Coff(_) => Ok(()),
+            Self::System(..) | Self::Coff(_) => Ok(()),
         }
     }
 
@@ -201,6 +224,7 @@ impl NativeNamespace {
                 .values()
                 .map(|p| p.locator.clone())
                 .collect(),
+            Self::System(_, paths) => paths.clone(),
             Self::Elf(namespace) => namespace.paths.clone(),
             Self::Coff(_) => Vec::new(),
         }
@@ -209,6 +233,13 @@ impl NativeNamespace {
     pub fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
             Self::Darwin(namespace) => namespace.providers.encode(&namespace.bindings, e),
+            Self::System(names, _) => {
+                e.array(names.len() as u64)?;
+                for name in names {
+                    e.text(name)?;
+                }
+                Ok(())
+            }
             Self::Elf(namespace) => namespace.encode(e),
             Self::Coff(namespace) => namespace.encode(e),
         }
@@ -217,6 +248,7 @@ impl NativeNamespace {
     pub fn dump(&self) -> String {
         match self {
             Self::Darwin(namespace) => namespace.providers.dump(&namespace.bindings),
+            Self::System(names, _) => format!("system linker references={}\n", names.len()),
             Self::Elf(namespace) => namespace.dump(),
             Self::Coff(namespace) => namespace.dump(),
         }

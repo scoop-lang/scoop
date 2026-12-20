@@ -87,13 +87,13 @@ counter/
 
 ## 4. 安装与已有应用接入
 
-[scoop-ios](https://github.com/scoop-lang/scoop-ios) 是独立的 Scoop 可执行 Cone，工程模板内嵌在命令中。通过 `scoop install scoop:scoop-ios` 安装到 `$SCOOP_HOME/commands/scoop-ios`，未设置 `SCOOP_HOME` 时使用 `~/.scoop/commands/scoop-ios`。在 Apple Silicon Mac 上用 `scoop-install component add ios` 准备设备和模拟器目标。构建默认计数器需要完整 Xcode，主题和控件由 PM 按应用清单解析。运行模拟器还需安装 Simulator runtime。
+[scoop-ios](https://github.com/scoop-lang/scoop-ios) 是独立的 Scoop 可执行 Cone，工程模板内嵌在命令中。通过 `scoop install scoop:scoop-ios` 安装到 `$SCOOP_HOME/commands/scoop-ios`，未设置 `SCOOP_HOME` 时使用 `~/.scoop/commands/scoop-ios`。在 Apple Silicon Mac 上用 `scoopup component add ios` 准备设备和模拟器目标。构建默认计数器需要完整 Xcode，主题和控件由 PM 按应用清单解析。运行模拟器还需安装 Simulator runtime。
 
 `new` 在忽略提交的 `ios/Local.xcconfig` 中记录 `SCOOP_IOS_EXECUTABLE`、`SCOOP_TOOLCHAIN_ROOT`、`SCOOP_EXECUTABLE` 及显式选择的 `SCOOP_SYSROOT`，使从 Finder 打开的 Xcode 也能定位用户命令、驱动和公共头。切换工具链或移动工程后按需更新该文件。开发 LLVM 沿用 `LLVM_SYS_221_PREFIX`。[安装根与目标资源规则](../../scripts/README.md)
 
-终端中的 `generate` 优先使用 `SCOOP_EXECUTABLE`，其次使用驱动传入的 `SCOOP_DRIVER` 查询成员。`scoop --sysroot <目录> ios …` 把该目录传给用户命令作为 `SCOOP_SYSROOT`。直接运行独立工具时可以通过本机 `scoop-install show` 定位当前工具链。
+终端中的 `generate` 优先使用 `SCOOP_EXECUTABLE`，其次使用驱动传入的 `SCOOP_DRIVER` 查询成员。`scoop --sysroot <目录> ios …` 把该目录传给用户命令作为 `SCOOP_SYSROOT`。直接运行独立工具时可以通过本机 `scoopup show` 定位当前工具链。
 
-Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoop-install component add ios` 安装设备和模拟器目标资源。[Gallery 成员](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift) · [本地图形库准备](../../scripts/build_target.py)
+Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoopup component add ios` 安装设备和模拟器目标资源。[Gallery 成员](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift) · [本地图形库准备](../../scripts/build_target.py)
 
 ## 5. 实施顺序和验收
 

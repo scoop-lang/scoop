@@ -3,6 +3,8 @@
 #include "scoop_rt.h"
 #include "value_shape.h"
 
+uint64_t scoop_rt_c_string_length(const char *pointer) { return strlen(pointer); }
+
 static uint32_t decode_scalar(const unsigned char *bytes) {
     uint32_t first = bytes[0];
     if (first <= 0x7f) {

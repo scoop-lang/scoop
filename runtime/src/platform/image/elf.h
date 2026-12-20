@@ -5,18 +5,20 @@
 
 #include "../platform.h"
 
-#if UINTPTR_MAX != UINT64_MAX
-#error "the ELF64 image parser requires 64-bit pointers"
+#if UINTPTR_MAX == UINT64_MAX
+typedef Elf64_Phdr ScoopElfPhdr;
+#else
+typedef Elf32_Phdr ScoopElfPhdr;
 #endif
 
 typedef struct ScoopElfLoadedImageView {
     uintptr_t load_bias;
-    const Elf64_Phdr *program_headers;
+    const ScoopElfPhdr *program_headers;
     size_t program_header_count;
 } ScoopElfLoadedImageView;
 
 static inline bool scoop_elf_loaded_segment_range(const ScoopElfLoadedImageView *view,
-                                                  const Elf64_Phdr *header, uintptr_t *start,
+                                                  const ScoopElfPhdr *header, uintptr_t *start,
                                                   uintptr_t *end) {
     if (view == NULL || header == NULL || start == NULL || end == NULL ||
         header->p_vaddr > UINTPTR_MAX - view->load_bias) {

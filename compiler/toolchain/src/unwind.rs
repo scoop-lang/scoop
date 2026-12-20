@@ -30,6 +30,9 @@ pub fn runtime_unwind_include(
         .selection
         .backend()
         .contract();
+    if backend.unwind_provider == scoop_lir::UnwindProviderV1::Explicit {
+        return Ok(None);
+    }
     if scoop_target_data::definition(target.id())
         .is_some_and(|definition| definition.os == scoop_target_data::TargetOs::Hmos)
     {

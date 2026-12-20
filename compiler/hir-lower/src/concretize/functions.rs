@@ -72,12 +72,17 @@ impl Concretizer<'_> {
     pub(super) fn lower_function(&mut self, key: &FunctionKey) -> PendingFunction {
         if let FunctionSource::AnnotationDescription {
             annotation,
-            result,
+            function_type,
             origin,
             ..
         } = self.function_source(key)
         {
-            return self.lower_annotation_description(annotation, result, origin);
+            return self.lower_annotation_description(
+                self.function_by_key[key],
+                annotation,
+                function_type,
+                origin,
+            );
         }
         if self.type_use_site.is_none()
             && let FunctionSource::Local(id) = self.function_source(key)

@@ -19,8 +19,8 @@ extern "C" {
 #define SCOOP_METADATA_ALIGNOF _Alignof
 #endif
 
-#if UINTPTR_MAX != UINT64_MAX
-#error "Scoop runtime metadata ABI v1 requires 64-bit pointers"
+#if UINTPTR_MAX != UINT64_MAX && UINTPTR_MAX != UINT32_MAX
+#error "Scoop runtime metadata ABI v1 requires 32-bit or 64-bit pointers"
 #endif
 
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
@@ -276,8 +276,8 @@ struct ScoopImageDescriptorV1 {
     SCOOP_METADATA_STATIC_ASSERT(offsetof(type, field) == (offset), #type "." #field " offse"  \
                                                                           "t")
 
-SCOOP_METADATA_STATIC_ASSERT(sizeof(void *) == 8, "runtime metadata pointer size");
-SCOOP_METADATA_STATIC_ASSERT(SCOOP_METADATA_ALIGNOF(void *) == 8,
+#define SCOOP_ABI_SIZE(wide, narrow) (sizeof(void *) == 8 ? (wide) : (narrow))
+SCOOP_METADATA_STATIC_ASSERT(SCOOP_METADATA_ALIGNOF(void *) == sizeof(void *),
                              "runtime metadata pointer alignment");
 SCOOP_METADATA_ASSERT_LAYOUT(ScoopDescriptorPrefixV1, 16, 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopDescriptorPrefixV1, magic, 0);
@@ -306,23 +306,23 @@ SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeInstanceShapeV1, inline_size, 32);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeInstanceShapeV1, inline_stride, 40);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeInstanceShapeV1, inline_alignment, 48);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeInstanceShapeV1, inline_scan, 56);
-SCOOP_METADATA_ASSERT_LAYOUT(ScoopItableEntryV1, 16, 8);
+SCOOP_METADATA_ASSERT_LAYOUT(ScoopItableEntryV1, SCOOP_ABI_SIZE(16, 8), SCOOP_ABI_SIZE(8, 4));
 SCOOP_METADATA_ASSERT_OFFSET(ScoopItableEntryV1, interface_type, 0);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopItableEntryV1, slots, 8);
-SCOOP_METADATA_ASSERT_LAYOUT(ScoopTypeDescriptor, 152, 8);
+SCOOP_METADATA_ASSERT_OFFSET(ScoopItableEntryV1, slots, SCOOP_ABI_SIZE(8, 4));
+SCOOP_METADATA_ASSERT_LAYOUT(ScoopTypeDescriptor, SCOOP_ABI_SIZE(152, 128), 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, type_id, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, instance_shape, 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, object_scan, 72);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, parent, 80);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, vtable, 88);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, itables, 96);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, itable_count, 104);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, diagnostic_name, 112);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, relation_kind, 128);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, related_type_count, 132);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, function_result, 136);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, release_hook, 144);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, related_types, 152);
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, parent, SCOOP_ABI_SIZE(80, 76));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, vtable, SCOOP_ABI_SIZE(88, 80));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, itables, SCOOP_ABI_SIZE(96, 84));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, itable_count, SCOOP_ABI_SIZE(104, 88));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, diagnostic_name, SCOOP_ABI_SIZE(112, 96));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, relation_kind, SCOOP_ABI_SIZE(128, 112));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, related_type_count, SCOOP_ABI_SIZE(132, 116));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, function_result, SCOOP_ABI_SIZE(136, 120));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, release_hook, SCOOP_ABI_SIZE(144, 124));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeDescriptor, related_types, SCOOP_ABI_SIZE(152, 128));
 SCOOP_METADATA_ASSERT_LAYOUT(ScoopRegistrationIdentityV1, 104, 4);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopRegistrationIdentityV1, linkage_kind, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopRegistrationIdentityV1, reserved_zero, 4);
@@ -351,7 +351,7 @@ SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeRegistrationDescriptorV1, registration, 16
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeRegistrationDescriptorV1, runtime_type_id, 120);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeRegistrationDescriptorV1, reserved_zero, 128);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopTypeRegistrationDescriptorV1, descriptor, 136);
-SCOOP_METADATA_ASSERT_LAYOUT(ScoopContextKeyUseV1, 40, 8);
+SCOOP_METADATA_ASSERT_LAYOUT(ScoopContextKeyUseV1, SCOOP_ABI_SIZE(40, 36), SCOOP_ABI_SIZE(8, 4));
 SCOOP_METADATA_ASSERT_OFFSET(ScoopContextKeyUseV1, exact_key, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopContextKeyUseV1, slot_cell, 32);
 SCOOP_METADATA_ASSERT_LAYOUT(ScoopCallableGcMapV1, 32, 8);
@@ -362,13 +362,13 @@ SCOOP_METADATA_ASSERT_LAYOUT(ScoopGcSiteV1, 16, 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopGcSiteV1, safepoint_id, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopGcSiteV1, instruction_offset, 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopGcSiteV1, layout_word_offset, 12);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, gc_map, 144);
-SCOOP_METADATA_ASSERT_LAYOUT(ScoopCallableRegistrationDescriptorV1, 152, 8);
+SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, gc_map, SCOOP_ABI_SIZE(144, 136));
+SCOOP_METADATA_ASSERT_LAYOUT(ScoopCallableRegistrationDescriptorV1, SCOOP_ABI_SIZE(152, 144), 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, prefix, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, registration, 16);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, entry, 120);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, context_keys, 128);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, context_key_count, 136);
+SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, context_keys, SCOOP_ABI_SIZE(128, 124));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopCallableRegistrationDescriptorV1, context_key_count, SCOOP_ABI_SIZE(136, 128));
 SCOOP_METADATA_ASSERT_LAYOUT(ScoopImmortalObjectDescriptorV1, 152, 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopImmortalObjectDescriptorV1, prefix, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopImmortalObjectDescriptorV1, registration, 16);
@@ -376,37 +376,36 @@ SCOOP_METADATA_ASSERT_OFFSET(ScoopImmortalObjectDescriptorV1, object_start, 120)
 SCOOP_METADATA_ASSERT_OFFSET(ScoopImmortalObjectDescriptorV1, object_size, 128);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopImmortalObjectDescriptorV1, required_alignment, 136);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopImmortalObjectDescriptorV1, type_registration, 144);
-SCOOP_METADATA_ASSERT_LAYOUT(ScoopInitializationUnitDescriptorV1, 288, 8);
+SCOOP_METADATA_ASSERT_LAYOUT(ScoopInitializationUnitDescriptorV1, SCOOP_ABI_SIZE(288, 264), 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, prefix, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, registration, 16);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, schedule_kind, 120);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, reserved_zero, 124);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, diagnostic_path, 128);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, cell, 144);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, storage, 152);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, failure_root, 160);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, initializer_callable_id, 168);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, ensure_callable_id, 200);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, initializer_entry, 232);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, ensure_entry, 240);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, startup_gateway_callable_id,
-                             248);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, startup_gateway, 280);
-SCOOP_METADATA_ASSERT_LAYOUT(ScoopRootEntryDescriptorV1, 128, 8);
+SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, storage, SCOOP_ABI_SIZE(152, 148));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, failure_root, SCOOP_ABI_SIZE(160, 152));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, initializer_callable_id, SCOOP_ABI_SIZE(168, 156));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, ensure_callable_id, SCOOP_ABI_SIZE(200, 188));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, initializer_entry, SCOOP_ABI_SIZE(232, 220));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, ensure_entry, SCOOP_ABI_SIZE(240, 224));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, startup_gateway_callable_id, SCOOP_ABI_SIZE(248, 228));
+SCOOP_METADATA_ASSERT_OFFSET(ScoopInitializationUnitDescriptorV1, startup_gateway, SCOOP_ABI_SIZE(280, 260));
+SCOOP_METADATA_ASSERT_LAYOUT(ScoopRootEntryDescriptorV1, SCOOP_ABI_SIZE(128, 120), 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopRootEntryDescriptorV1, prefix, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopRootEntryDescriptorV1, owner_cone_identity, 16);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopRootEntryDescriptorV1, callable_id, 48);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopRootEntryDescriptorV1, gateway_callable_id, 80);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopRootEntryDescriptorV1, failure_root, 112);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopRootEntryDescriptorV1, gateway, 120);
+SCOOP_METADATA_ASSERT_OFFSET(ScoopRootEntryDescriptorV1, gateway, SCOOP_ABI_SIZE(120, 116));
 
-SCOOP_METADATA_ASSERT_LAYOUT(ScoopNativeAppEntryDescriptorV1, 128, 8);
+SCOOP_METADATA_ASSERT_LAYOUT(ScoopNativeAppEntryDescriptorV1, SCOOP_ABI_SIZE(128, 120), 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopNativeAppEntryDescriptorV1, prefix, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopNativeAppEntryDescriptorV1, owner_cone_identity, 16);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopNativeAppEntryDescriptorV1, callable_id, 48);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopNativeAppEntryDescriptorV1, gateway_callable_id, 80);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopNativeAppEntryDescriptorV1, failure_root, 112);
-SCOOP_METADATA_ASSERT_OFFSET(ScoopNativeAppEntryDescriptorV1, gateway, 120);
+SCOOP_METADATA_ASSERT_OFFSET(ScoopNativeAppEntryDescriptorV1, gateway, SCOOP_ABI_SIZE(120, 116));
 SCOOP_METADATA_ASSERT_LAYOUT(ScoopImageDescriptorV1, 192, 8);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopImageDescriptorV1, prefix, 0);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopImageDescriptorV1, cone, 16);
@@ -424,6 +423,7 @@ SCOOP_METADATA_ASSERT_OFFSET(ScoopImageDescriptorV1, callables, 176);
 SCOOP_METADATA_ASSERT_OFFSET(ScoopImageDescriptorV1, callable_count, 184);
 
 #undef SCOOP_METADATA_ASSERT_OFFSET
+#undef SCOOP_ABI_SIZE
 #undef SCOOP_METADATA_ASSERT_LAYOUT
 
 #undef SCOOP_METADATA_STATIC_ASSERT

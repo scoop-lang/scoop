@@ -11,7 +11,7 @@ path = "src"
 
 [[sources]]
 path = "platform/native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows", "wasi"] }
 
 [[sources]]
 path = "platform/wasmgc"
@@ -19,7 +19,7 @@ when = { env = "wasmgc" }
 
 [[sources]]
 path = "platform/unix"
-when = { os = ["darwin", "ios", "linux", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "wasi"] }
 
 [[sources]]
 path = "platform/windows"

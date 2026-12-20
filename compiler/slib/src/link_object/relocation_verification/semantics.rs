@@ -25,7 +25,7 @@ impl Form {
                         kind: super::MachOX86_64PcRelativeKindV1::Tlv,
                     },
             } => true,
-            Self::ElfRela {
+            Self::SymbolWithAddend {
                 machine,
                 kind,
                 storage_width,
@@ -50,13 +50,13 @@ mod tests {
             scoop_target_data::LINUX_X86_64_GNU,
             scoop_target_data::LINUX_X86_64_MUSL,
         ] {
-            let data = Form::ElfRela {
+            let data = Form::SymbolWithAddend {
                 machine: scoop_lir::ObjectMachineV1::X86_64,
                 kind: R_X86_64_REX_GOTPCRELX,
                 storage_width: 4,
                 addend: -4,
             };
-            let tls = Form::ElfRela {
+            let tls = Form::SymbolWithAddend {
                 machine: scoop_lir::ObjectMachineV1::X86_64,
                 kind: R_X86_64_TLSGD,
                 storage_width: 4,

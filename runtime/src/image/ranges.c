@@ -31,3 +31,15 @@ bool scoop_image_range_contains(const ScoopPlatformMetadataImages *images, const
     }
     return false;
 }
+
+bool scoop_image_code_range_contains(const ScoopPlatformMetadataImages *loaded, uintptr_t entry,
+                                     uintptr_t pc) {
+    for (size_t index = 0; index < loaded->code_range_count; index++) {
+        const ScoopPlatformCodeRange *range = &loaded->code_ranges[index];
+        if (entry >= range->text_start && entry < range->text_end && pc >= range->text_start &&
+            pc < range->text_end) {
+            return true;
+        }
+    }
+    return false;
+}

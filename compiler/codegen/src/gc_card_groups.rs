@@ -95,26 +95,20 @@ pub(crate) fn inline_fast_paths(
         .expect("record has a card index")
         .into_int_value();
     let ptr = context.ptr_type(AddressSpace::default());
-    let i64 = context.i64_type();
-    // SAFETY: ABI 17 publishes the immutable card-group pointer at offset 24.
-    let slot = unsafe {
-        builder.build_gep(
-            context.i8_type(),
-            region,
-            &[i64.const_int(24, false)],
-            "card.groups_slot",
-        )
-    }
-    .map_err(error)?;
+    let word = card.get_type();
+    // SAFETY: The first three fields are the base, size and card table.
+    let slot =
+        unsafe { builder.build_gep(ptr, region, &[word.const_int(3, false)], "card.groups_slot") }
+            .map_err(error)?;
     let groups = builder
         .build_load(ptr, slot, "card.groups")
         .map_err(error)?
         .into_pointer_value();
     let index = builder
-        .build_right_shift(card, i64.const_int(6, false), false, "card.group_index")
+        .build_right_shift(card, word.const_int(6, false), false, "card.group_index")
         .map_err(error)?;
     let group_type = context.struct_type(&[ptr.into(), ptr.into()], false);
-    // SAFETY: one 16-byte node exists for each 64-card group of the mapping.
+    // SAFETY: one two-pointer node exists for each 64-card group of the mapping.
     let group =
         unsafe { builder.build_gep(group_type, groups, &[index], "card.group") }.map_err(error)?;
     let next = builder

@@ -29,10 +29,18 @@ pub fn validate_scoop_lir_llvm_22_1_object_envelope_v1(
     if scoop_target_data::layout(target.id()) != Some(target) {
         return Err(ScoopLirObjectEnvelopeValidationError::UnsupportedTarget);
     }
-    if target.native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
+    if matches!(
+        target.native_object_format(),
+        scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Elf64
+    ) {
         return crate::link_object::elf::builtin::sections(bytes, target.id())
             .map(|sections| ValidatedScoopLirObjectEnvelopeV1 { sections })
             .map_err(ScoopLirObjectEnvelopeValidationError::Elf);
+    }
+    if target.native_object_format() == scoop_lir::NativeObjectFormat::Wasm {
+        return super::wasm::sections(bytes, target.id())
+            .map(|sections| ValidatedScoopLirObjectEnvelopeV1 { sections })
+            .map_err(ScoopLirObjectEnvelopeValidationError::Wasm);
     }
     if target.native_object_format() == scoop_lir::NativeObjectFormat::Coff64 {
         return crate::link_object::coff::builtin::sections(bytes, target.id())
@@ -58,7 +66,9 @@ pub fn read_generated_c_object_sections_v1(
                 .map_err(GeneratedCBridgeObjectEnvelopeValidationError::Envelope)?;
             Ok(read_builtin_object_sections_v1(envelope))
         }
-        scoop_lir::NativeObjectFormat::Elf64 => {
+        scoop_lir::NativeObjectFormat::Wasm => super::wasm::sections(bytes, target)
+            .map_err(GeneratedCBridgeObjectEnvelopeValidationError::Wasm),
+        scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Elf64 => {
             crate::link_object::elf::builtin::sections(bytes, target)
                 .map_err(GeneratedCBridgeObjectEnvelopeValidationError::Elf)
         }
@@ -72,6 +82,7 @@ pub fn read_generated_c_object_sections_v1(
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ScoopLirObjectEnvelopeValidationError {
     UnsupportedTarget,
+    Wasm(String),
     Elf(crate::link_object::ElfObjectError),
     Coff(crate::link_object::CoffObjectError),
     Envelope(ObjectEnvelopeValidationError),
@@ -91,6 +102,7 @@ impl std::error::Error for ScoopLirObjectEnvelopeValidationError {}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum GeneratedCBridgeObjectEnvelopeValidationError {
     UnsupportedTarget,
+    Wasm(String),
     Elf(crate::link_object::ElfObjectError),
     Coff(crate::link_object::CoffObjectError),
     Envelope(ObjectEnvelopeValidationError),

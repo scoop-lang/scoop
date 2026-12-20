@@ -160,7 +160,7 @@ PCRE2 的三个 Windows target 在 Windows 构建，使用原生 Ninja；Microso
 
 维护脚本共用 `compiler/target-data/targets.toml` 的目标与宿主事实。CMake 的 Apple 架构名及 C/C++ CPU 参数从所选架构产生，Darwin 不隐含 arm64；OpenSSL Configure 和 Rust 标准库仍选择各自实际需要的 recipe／Rust target。宿主工具默认目标与发行包携带的目标资源分别配置，fixture 的执行能力也不从发行组合推导。
 
-Apple Silicon macOS 上执行 `scoop-install component add ios`，一次安装 iPhone／iPad 真机和 arm64 模拟器的全部 iOS 系统 Cone、UI、原生后端与 runtime。两种目标分别使用对应的 Xcode SDK。组件还包含前台 HTTP 客户端与服务端使用的 OpenSSL、zstd、zlib-ng 和 Brotli 静态库，以及 Unix 文件、终端编解码和行编辑的预编译 Cone。
+Apple Silicon macOS 上执行 `scoopup component add ios`，一次安装 iPhone／iPad 真机和 arm64 模拟器的全部 iOS 系统 Cone、UI、原生后端与 runtime。两种目标分别使用对应的 Xcode SDK。组件还包含前台 HTTP 客户端与服务端使用的 OpenSSL、zstd、zlib-ng 和 Brotli 静态库，以及 Unix 文件、终端编解码和行编辑的预编译 Cone。
 
 本地开发 iOS 图形应用时，可用下列命令准备模拟器专用的原生库。Skia 从仓库的固定归档构建，文字后端使用 vendored Rust 依赖。设备资源将目标改为 `aarch64-apple-ios` 并选择单独的工作目录。下例用 rustup 安装目标标准库，已有该标准库时可直接构建。
 
@@ -172,6 +172,84 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按发行组件的构建顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `gui` 编译 `release.toml` 中 `gui_root_cones` 列出的根库以及按目标选入的所有依赖它们的库，`base` 编译其余库。根库用清单坐标 `group:name` 指定。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
+
+## 显式根帧交叉目标
+
+从源码构建时，用 `llvm-config --targets-built` 检查 LLVM 22.1 SDK。ARMv7 需要 `ARM`，普通 wasm32 需要 `WebAssembly`。已发布的部分补丁版 SDK 仅含 `AArch64` 和 `X86`，仍可构建原有目标。下述步骤使用有对应后端的 Clang、LLD 和 llvm-objcopy。要从本地 [scoop-support](https://github.com/scoop-lang/scoop-support) 构建同时包含四个后端的补丁版 SDK，可在 Scoop 根目录执行以下命令。这里使用独立目录解包，保留原有发行 SDK。
+
+```sh
+(cd ../scoop-support && python3.13 scripts/build_release.py --part llvm)
+LLVM_SYS_221_PREFIX=$(python3 scripts/prepare_support.py --support-dir ../scoop-support/dist --work-dir tmp/explicit-sdk)
+export LLVM_SYS_221_PREFIX
+export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"
+export PATH="$LLVM_SYS_221_PREFIX/bin:$PATH"
+llvm-config --targets-built
+```
+
+- `ARMHF_SYSROOT` 指向 armhf Linux GNU 开发 sysroot，包含 glibc 头文件、`ld-linux-armhf.so.3`、启动对象、libgcc 和链接脚本。Clang 须能通过 `--target=armv7-unknown-linux-gnueabihf --sysroot=...` 找到这些资源。运行可使用带对应动态加载器的 Linux 设备或 `qemu-arm -L`。
+- `WASI_SYSROOT` 指向 WASI Preview 1 C sysroot，包含头文件及 `lib/wasm32-wasip1` 或 `lib/wasm32-wasi` 下的 `crt1-command.o` 和 `libc.a`。`libclang_rt.builtins-wasm32.a` 可与 libc 放在一起，或由对应 Clang 的 `-print-libgcc-file-name` 定位。最终链接使用 `wasm-ld`。`scoop run` 和 `scoop test` 还需要 PATH 中的 `wasmtime`。
+
+在仓库根目录执行。`SCOOP_SYSROOT` 存放生成的目标资源，`--native-sysroot` 提供目标 C 开发文件。可只准备其中一个目标。
+
+```sh
+cargo build --locked -p scoop -p scoopc -p scoop-pm -p scoop-linker -p scoop-runtime-builder --bins
+tools="${CARGO_TARGET_DIR:-target}/debug"
+export PATH="$tools:$PATH"
+export SCOOP_SYSROOT="$PWD/tmp/explicit-sysroot"
+cc="$LLVM_SYS_221_PREFIX/bin/clang"
+arm=armv7-unknown-linux-gnueabihf
+wasi=wasm32-wasip1
+
+prepare_cross_system() {
+  python3 scripts/prepare_sysroot.py --part system --target "$1" \
+    --native-sysroot "$2" --cc "$cc" --runtime-root "$PWD/runtime" \
+    --source-sysroot "$PWD/sysroot" --sysroot "$SCOOP_SYSROOT" \
+    --work-dir "$PWD/tmp/cross-$1" --scoop "$tools/scoop" --scoopc "$tools/scoopc" \
+    --runtime-builder "$tools/scoop-runtime-builder"
+}
+prepare_cross_system "$arm" "$ARMHF_SYSROOT"
+prepare_cross_system "$wasi" "$WASI_SYSROOT"
+```
+
+基础库的原生依赖也使用同一套 Clang 和目标 C sysroot。两个目标都能构建 PCRE2、zstd、zlib-ng 和 Brotli。OpenSSL 使用 ARMv7 Linux 配置。归档安装在各自的目标目录，发布目标列表由宿主发行计划单独选择。
+
+```sh
+prepare_cross_libraries() {
+  for recipe in pcre2 compression; do
+    python3 "scripts/build_$recipe.py" --target "$1" --cc "$cc" --native-sysroot "$2" \
+      --build-dir "$PWD/tmp/cross-$1/$recipe" --prefix "$SCOOP_SYSROOT/lib/$1"
+  done
+}
+prepare_cross_libraries "$arm" "$ARMHF_SYSROOT"
+prepare_cross_libraries "$wasi" "$WASI_SYSROOT"
+python3 scripts/build_openssl.py --target "$arm" --cc "$cc" --native-sysroot "$ARMHF_SYSROOT" \
+  --build-dir "$PWD/tmp/cross-$arm/openssl" --prefix "$SCOOP_SYSROOT/lib/$arm/openssl"
+```
+
+下面的用例在递归过程中触发 GC，在异常捕获后再次回收并读取子树。两次运行都应打印 `256`。
+
+```sh
+scoop build tests/explicit-frames/moving.scoop --release --enable-gc-stress \
+  --target "$arm" --cc "$cc" --native-sysroot "$ARMHF_SYSROOT" -o "$PWD/tmp/tree-arm"
+qemu-arm -L "$ARMHF_SYSROOT" -E SCOOP_GC_STRESS_MOVE=1 "$PWD/tmp/tree-arm"
+SCOOP_GC_STRESS_MOVE=1 scoop run tests/explicit-frames/moving.scoop --release --enable-gc-stress \
+  --target "$wasi" --cc "$cc" --native-sysroot "$WASI_SYSROOT"
+```
+
+独立的 [fixture](../tests/explicit-frames) 覆盖 release 构建、消费 .slib 重链、产物逐字节比较和 debug 文件。WASI 同时执行强制搬迁，ARMv7 的运行步骤如上。跨库用例还会检查参数、泛型、回调、异常和协程取消，预期依次输出 `共享`、`46`、`42`、`9`。
+
+```sh
+python3 tests/run_fixtures.py --suite tests/explicit-frames --filter explicit-frames-armv7 \
+  --scoop "$tools/scoop" --scoopc "$tools/scoopc" --cc "$cc" --native-sysroot "$ARMHF_SYSROOT"
+python3 tests/run_fixtures.py --suite tests/explicit-frames --filter explicit-frames-wasi \
+  --scoop "$tools/scoop" --scoopc "$tools/scoopc" --cc "$cc" --native-sysroot "$WASI_SYSROOT"
+scoop run tests/fixtures/driver/wasm-gc/app --target "$wasi" --release \
+  --cc "$cc" --native-sysroot "$WASI_SYSROOT" -- 共享
+scoop test tests/fixtures/driver/wasm-gc-test/program --target "$wasi" --release \
+  --cc "$cc" --native-sysroot "$WASI_SYSROOT" --filter standalone
+```
+
+两个目标均使用 Scoop 的 C runtime、scoop.core 和 scoop.test，无需 LLVM 栈图与 libunwind。物理栈回溯不可用，调试构建仍产生独立 .debug 文件。WASI 使用单线程、非共享线性内存和静态命令模块，支持 C 调用。测试时只映射临时报告目录，输出按实例捕获。普通程序没有预先打开的宿主目录。发布包和完整外部基础库的目标列表独立维护。
 
 ## Wasm GC 开发环境
 
@@ -269,9 +347,9 @@ python3 scripts/install_toolchain.py
 python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 ```
 
-默认安装根为 `~/.scoop`。Ubuntu 22.04 使用 `scoop-install 0.6.1` 或更新版本。默认安装宿主和默认目标，更新时保留所选目标。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
+默认安装根为 `~/.scoop`。请先准备 [scoopup 0.7.0 或更新版本](https://github.com/scoop-lang/scoopup)。脚本依次查找所选安装目录的 `bin`、`~/.scoop/bin` 和 PATH，Windows 使用 `scoopup.exe`。默认安装宿主和默认目标，更新时保留所选目标。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
 
-本地入口默认复用相邻的 `scoop-dep/downloads`（如果存在），按标签选择支持包。可用 `--work-dir`、`--download-dir` 和 `--support-dir` 指定其他位置。打包使用与 LLDB 匹配的 Python，可通过 `--debugger-python` 指定。Cargo 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓离线文档入口索引生成，之后用 `scoop-install docs` 补齐。
+本地入口默认复用相邻的 `scoop-dep/downloads`（如果存在），按标签选择支持包。可用 `--work-dir`、`--download-dir` 和 `--support-dir` 指定其他位置。打包使用与 LLDB 匹配的 Python，可通过 `--debugger-python` 指定。Cargo 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓离线文档入口索引生成，之后用 `scoopup docs` 补齐。
 
 ## GitHub Actions
 
@@ -279,7 +357,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [发布工作流](../.github/workflows/release.yml) 在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.1-rc.1` 生成预发布版，`v0.1.1` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
 
-如果打包环境缺少依赖且版本尚未发布，可以在 `main` 修复工作流后，用 `gh workflow run release.yml --ref main -f tag=v0.1.3` 重试相应标签。工作流仍从该标签读取源码和提交号，重新执行全部打包和烟测。已公开的发行版不可覆盖。
+如果打包环境缺少依赖且版本尚未发布，可以在 `main` 修复工作流后，用 `gh workflow run release.yml --ref main -f tag=v0.1.4` 重试相应标签。工作流仍从该标签读取源码和提交号，重新执行全部打包和烟测。已公开的发行版不可覆盖。
 
 在 Scoop 仓库的 **Settings → Secrets and variables → Actions** 配置以下 R2 设置，名称与安装器仓库一致：
 
@@ -310,9 +388,9 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 和 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 由各自的可执行 Cone 发布和测试。用 `scoop install scoop:scoop-hmos` 或 `scoop install scoop:scoop-ios` 安装。调试相邻源码仓库时，分别使用 `scoop install --path ../scoop-hmos` 和 `scoop install --path ../scoop-ios`。用户命令位于 `$SCOOP_HOME/commands/`，缺省为 `~/.scoop/commands/`。仍随附同名命令的旧工具链会优先运行随附版本。
 
-鸿蒙应用用 `scoop hmos new hello --group dev.example` 创建，`--template ui` 选择 Scoop UI。Windows 的主命令是 `sco`。开发环境设置 `SCOOP_HMOS_HOME` 指向 HarmonyOS Command Line Tools。`scoop-install target add aarch64-unknown-linux-ohos` 提供原生目标资源。
+鸿蒙应用用 `scoop hmos new hello --group dev.example` 创建，`--template ui` 选择 Scoop UI。Windows 的主命令是 `sco`。开发环境设置 `SCOOP_HMOS_HOME` 指向 HarmonyOS Command Line Tools。`scoopup target add aarch64-unknown-linux-ohos` 提供原生目标资源。
 
-在 Apple Silicon Mac 上运行 `scoop-install component add ios` 安装设备和模拟器目标，再用 `scoop ios new counter --group dev.example` 创建 Xcode 工程。构建需要完整 Xcode。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
+在 Apple Silicon Mac 上运行 `scoopup component add ios` 安装设备和模拟器目标，再用 `scoop ios new counter --group dev.example` 创建 Xcode 工程。构建需要完整 Xcode。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
 
 使用源码构建的驱动和开发 sysroot 时，先按上文准备对应资源并设置 `LLVM_SYS_221_PREFIX`，再运行 `target/release/scoop --sysroot "$PWD/sysroot" ios new counter --group dev.example` 或对应的 `hmos` 命令。驱动向用户命令传入 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。
 

@@ -82,6 +82,7 @@ pub fn compute_strong_callable_fingerprints_v1(
         let registration = RegistrationAbiV1::from_owner(
             plan.definition_owner(),
             scoop_lir::RegistrationTableV1::Callable,
+            registrations.builtins().member_plan().target(),
         )
         .map_err(|source| StrongCallableFingerprintError::Hash { body, source })?;
         fingerprints.push(VerifiedStrongCallableFingerprintV1 {

@@ -8,10 +8,13 @@ pub(super) fn linker(
     runtime: &RuntimeLibraries,
 ) -> Result<PathBuf, ToolchainError> {
     let command = runtime.command(startup);
+    if startup.target().architecture() == scoop_lir::TargetArchitecture::Armv7 {
+        return crate::clang_sdk::llvm_tool("ld.lld", None);
+    }
     if startup.target().architecture() != scoop_lir::TargetArchitecture::Aarch64 {
         return driver_program(command, "ld");
     }
-    let packaged = crate::linux_c::bundled_llvm_tool("ld.lld")?;
+    let packaged = crate::paths::bundled_llvm_tool("ld.lld")?;
     let sdk = std::env::var_os("LLVM_SYS_221_PREFIX")
         .map(|prefix| PathBuf::from(prefix).join("bin/ld.lld"));
     if let Some(path) = std::iter::once(packaged)
@@ -66,7 +69,17 @@ pub(super) fn system_inputs(
     }
     profile.append_system_libraries(&mut command);
     run(&mut command)?;
-    linker_libraries(&depfile, &output)
+    let paths = linker_libraries(&depfile, &output)?;
+    if !paths.iter().any(|path| {
+        path.file_name()
+            .is_some_and(|name| name == "libc.so" || name == "libc.a")
+    }) {
+        return Err(error(
+            scoop_source::DiagnosticCode::E2303,
+            "linker dependencies do not identify the selected libc development input",
+        ));
+    }
+    Ok(paths)
 }
 
 pub(super) fn linker_libraries(
@@ -105,15 +118,6 @@ pub(super) fn linker_libraries(
                     .is_some_and(|name| name.ends_with(".a") || name.contains(".so"))
         })
         .collect::<BTreeSet<_>>();
-    if !paths.iter().any(|path| {
-        path.file_name()
-            .is_some_and(|name| name == "libc.so" || name == "libc.a")
-    }) {
-        return Err(error(
-            scoop_source::DiagnosticCode::E2303,
-            "linker dependencies do not identify the selected libc development input",
-        ));
-    }
     Ok(paths.into_iter().collect())
 }
 

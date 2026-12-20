@@ -14,12 +14,23 @@ path = "platform/native"
 when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
 
 [[sources]]
+path = "platform/wasm"
+when = { arch = "wasm32" }
+
+[[sources]]
+path = "platform/native/report.scoop"
+when = { os = "wasi" }
+
+[[sources]]
 path = "platform/wasmgc"
 when = { env = "wasmgc" }
 
 [[native.sources]]
 path = "native/events.c"
-when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
+when = { os = ["darwin", "linux", "ios", "hmos", "windows", "wasi"] }
+[[native.sources]]
+path = "platform/wasi/capture.c"
+when = { os = "wasi" }
 [[native.sources]]
 path = "native/capture.c"
 when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }

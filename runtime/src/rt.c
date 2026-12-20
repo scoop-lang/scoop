@@ -12,7 +12,7 @@
 
 /* TypeDescriptor for String, emitted by generated code (runtime spec
  * 2.2). Referenced by scoop_rt_string_concat when allocating. */
-extern const ScoopTypeDescriptor scoop_td_String;
+#include "string_descriptor.h"
 
 const ScoopString *scoop_rt_string_concat_impl(const ScoopString *a,
                                                const ScoopString *b,
@@ -27,8 +27,8 @@ const ScoopString *scoop_rt_string_concat_impl(const ScoopString *a,
     ScoopNativeRootFrame roots;
     scoop_rt_push_native_roots(&roots, root_slots, 2);
     uint64_t count = scoop_shape_add(rooted_a->len, rooted_b->len);
-    size_t size = scoop_shape_allocation_size(&scoop_td_String, count);
-    ScoopString *result = scoop_gc_alloc_internal(&scoop_td_String, size);
+    size_t size = scoop_shape_allocation_size(SCOOP_STRING_DESCRIPTOR, count);
+    ScoopString *result = scoop_gc_alloc_internal(SCOOP_STRING_DESCRIPTOR, size);
     result->len = count;
     memcpy(result->data, rooted_a->data, rooted_a->len);
     memcpy(result->data + rooted_a->len, rooted_b->data, rooted_b->len);
