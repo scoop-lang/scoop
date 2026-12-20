@@ -105,7 +105,9 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
         crate::profiling::lower_counters(&llvm, machine);
     }
     statepoint::optimize(&llvm, machine, expected, profile)?;
-    let has_unwind = prune_unused_personalities(&llvm);
+    let has_unwind = prune_unused_personalities(&llvm)
+        && profile.lir_target_profile().exception_model()
+            != scoop_lir::TargetExceptionModelV1::Explicit;
     let safepoints = statepoint::lower(&llvm, machine, profile)?;
     let gc_map =
         runtime_metadata_v1::bind_callable_gc_map(context, &llvm, production, body, &safepoints)?;
@@ -121,7 +123,7 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
         })?;
         crate::coff_llvm::prepare(&llvm, symbol_plans)?;
     }
-    if profile.lir_target_profile().native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
+    if profile.lir_target_profile().native_object_format().is_elf() {
         symbol_plans.prepare_callable(&llvm, machine)?;
         if !module.target.meta.profile_bodies.is_empty() {
             crate::profiling::associate_elf_callable_record(&llvm, function.symbol())?;
@@ -149,6 +151,17 @@ fn optimize_and_lower_module(
         crate::profiling::lower_counters(llvm, machine);
     }
     statepoint::optimize(llvm, machine, expected_safepoints, profile)?;
+    // Static metadata contains no collecting code. Keep explicit-frame
+    // targets' global aliases intact until the final member is partitioned.
+    if profile
+        .lir_target_selection()
+        .backend()
+        .contract()
+        .stack_roots
+        == scoop_lir::StackRoots::ExplicitFrames
+    {
+        return Ok(());
+    }
     statepoint::lower(llvm, machine, profile).map(|_| ())
 }
 

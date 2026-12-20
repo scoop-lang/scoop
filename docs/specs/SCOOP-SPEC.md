@@ -3105,6 +3105,8 @@ Apple 目标（macOS 和 iOS）选中的 `.m` 使用同一目标的 Apple Clang�
 
 #### 12.2.2 Scoop 源码选择与平台条件
 
+`armv7-unknown-linux-gnueabihf` 选择 `arch = "armv7"`、`os = "linux"`、`env = "gnu"`，使用 ARM EABI 硬浮点约定。`wasm32-wasip1` 选择 `arch = "wasm32"`、`os = "wasi"`、`env = "p1"`，使用 WASI Preview 1 命令接口。两者的托管对象均由 Scoop Immix 管理。
+
 `wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C/C++ 翻译单元、头文件、编译选项、目标静态归档和 SDK 目标默认库。后者的逻辑库名由 Emscripten 解析。不接受原生应用入口、平台框架、动态库或 Swift 包。
 
 平台条件的允许 os/arch/env 值来自 driver 提供给 manifest 解析器的实际支持目标目录，不由公共身份类型或 LLVM 枚举推导；条件始终按构建 target 选择，与宿主平台无关。HarmonyOS ARM64 的正式目标为 `aarch64-unknown-linux-ohos`，条件为 `os = "hmos"`、`arch = "aarch64"`、`env = "ohos"`；不匹配 Linux GNU 或 musl 条件。对应 native 宏为 `SCOOP_TARGET_OS_HMOS`、`SCOOP_TARGET_ARCH_AARCH64` 和 `SCOOP_TARGET_ENV_OHOS`。该目标支持 native C / C++，以 OHOS libc 和 libc++ 为原生环境，复用第 13 章的 C ABI 及 12.4.4 的 native-app 入口。
@@ -3127,7 +3129,7 @@ when = { os = "darwin" }
 - **默认模式**：未出现顶层 `sources` 字段时，递归收集 `src/` 下扩展名精确为 `.scoop` 的 regular files。`native.sources` 不改变这一默认规则。
 - **显式模式**：出现 `sources` 字段后，它就是完整的 Scoop 源码选择清单，公共目录或公共文件也必须列出；不再隐式扫描或追加 `src/`。显式空数组、所有条件都不匹配或选中目录没有源码时，不回退到默认模式；最终源码集合为空是构建错误。
 - **路径**：`path` 是 Cone 相对的目录或单个 `.scoop` regular file，不限于 `src/`。使用 `/` 分隔，折叠重复分隔符和 `.`，并按词法消去不越出 Cone 根的 `..`；`.` 可选择 Cone 根。空路径、绝对路径、盘符前缀、反斜线、NUL 和 glob 元字符 `*?[]` 不合法，归一化结果也必须满足这些约束。目录递归收集 `.scoop` 文件。非 UTF-8、选中路径不存在或类型不符、实际 I/O 或目录遍历循环错误在 parse 前报告。symlink 按普通文件定位规则使用，不以目标是否位于 Cone 根下决定允许读取，也不审计 owner、权限或 inode。
-- **条件**：省略 `when` 表示无条件；`os ∈ {darwin, ios, linux, hmos, windows, none}`、`arch ∈ {aarch64, x86_64, wasm32}`、`env ∈ {gnu, musl, ohos, none, simulator, msvc-ucrt, llvm-mingw-msvcrt, llvm-mingw-ucrt, wasmgc}`，均按构建 target 求值。`darwin` 选择 macOS 源码，`ios` 选择 iOS 源码，`env = "simulator"` 选择模拟器。多个键取“与”，同一键的字符串数组取“或”；未知字段、键、值或错误的数据类型是 manifest 错误。`native.sources`、`native.libraries` 及 12.2 的依赖条件共用该谓词。
+- **条件**：省略 `when` 表示无条件；`os ∈ {darwin, ios, linux, hmos, windows, wasi, none}`、`arch ∈ {aarch64, x86_64, armv7, wasm32}`、`env ∈ {gnu, musl, ohos, none, simulator, msvc-ucrt, llvm-mingw-msvcrt, llvm-mingw-ucrt, wasmgc, p1}`，均按构建 target 求值。`darwin` 选择 macOS 源码，`ios` 选择 iOS 源码，`env = "simulator"` 选择模拟器。多个键取“与”，同一键的字符串数组取“或”；未知字段、键、值或错误的数据类型是 manifest 错误。`native.sources`、`native.libraries` 及 12.2 的依赖条件共用该谓词。
 - **选择顺序**：先校验全部条目的字段、路径形式和 `when`，再按 target 筛选；只对选中的路径检查文件系统存在性、枚举源码并进行解析和语义检查。没有被任何匹配条目选中的文件不参与编译，不能由默认扫描补入。
 - **重叠与重复**：同一 target 下选中的目录不能相同或互相包含，选中的单文件不能同时被选中目录覆盖。重复的规范化路径、或经 symlink 解析到同一源文件的重复选择，均报构建错误并指出相关条目；不静默去重，不定义先后覆盖。互斥条件在不同 target 选中同一路径不构成重复。
 - **确定性**：最终文件按完整的 normalized Cone-relative `/` path 的 UTF-8 byte order 排序。相同文件的 source identity 不因显式/默认选择、清单顺序或源码根分组改变。源码选择与缓存规则见实现规范 2.1、2.7。
@@ -3674,7 +3676,7 @@ needValue("hello")    // 编译错误：String 不是值类型
 
 `Ptr`、`FunPtr` 与 `GCLeafFunPtr` 定义于 `scoop.core`，是 FFI 的基础辅助类型，均为值类型。
 
-数据地址和函数指针各自遵守目标表示。现有原生目标均为 64 位。wasm32 GC 的 `Ptr<T>` 是 32 位线性内存偏移，`FunPtr<F>` 和 `GCLeafFunPtr<F>` 是应用实例的 C 函数表索引，三者均为 4 字节、对齐 4。各自保留零值表示空位。托管引用不属于这两个地址域。两种函数指针均没有整数构造或整数转换。`ForeignCallback.function` 在该表中使用与 C 签名对应的入口，须同时传递同一注册的 `context`。`ULong` 始终为 64 位。
+数据地址和函数指针各自遵守目标表示。指针宽度由目标数据布局确定。ARMv7 Linux 和普通 wasm32 采用 4 字节指针、4 字节对齐，后者的数据指针是线性内存偏移，函数指针是表索引。wasm32 GC 的 `Ptr<T>` 是 32 位线性内存偏移，`FunPtr<F>` 和 `GCLeafFunPtr<F>` 是应用实例的 C 函数表索引，三者均为 4 字节、对齐 4。各自保留零值表示空位。托管引用不属于这两个地址域。两种函数指针均没有整数构造或整数转换。`ForeignCallback.function` 在该表中使用与 C 签名对应的入口，须同时传递同一注册的 `context`。`ULong` 始终为 64 位。
 
 #### `Ptr<T>`
 
@@ -3728,7 +3730,7 @@ public fun <T : value> addressOf(v: T): Ptr<T>
 ```
 
 - `core_ptr`登记为一个以exact GC-free value pointee type参数化、以data pointer表示的compiler-represented value family；它没有源码可见field或普通primary constructor，不能被字段访问、解构或copy update。源码`T : value`只表达kind，不能证明GC-free：每个concrete `Ptr<T>` application还必须递归证明`T`为GC-free；generic template中出现`Ptr<T>`时保存并向实例化者传播该typed deferred条件，所有type argument具体化后失败即为编译错误。`equals`是普通core body；其余上述方法均为compiler intrinsic且都是unsafe function（见13.3）。按13.1的规则`@Intrinsic`通常不得与其他注解共存；此处是单独说明的例外：这些intrinsic允许与`@NoGC`/`@Unsafe`组合。
-- registry只为显式`Ptr<T>(raw: ULong)`提供一个call-shaped、`@NoGC @Unsafe`的特殊construction entry；它不是普通struct constructor，也不能由representation field合成。该entry是从integer显式制造data pointer的唯一形态，要求unsafe context及原始值处于目标非零数据地址范围内。wasm32 GC 要求 `1uL..=0xffff_ffffuL`，`toULong()` 进行零扩展。越界或为零的常量在实参处直接诊断。运行期值违反该unsafe前置条件时行为未定义。它不建立隐式conversion，未对齐、越界、悬垂地址、算术结果变为零及生命周期均由unsafe调用者负责。
+- registry只为显式`Ptr<T>(raw: ULong)`提供一个call-shaped、`@NoGC @Unsafe`的特殊construction entry；它不是普通struct constructor，也不能由representation field合成。该entry是从integer显式制造data pointer的唯一形态，要求unsafe context及原始值处于目标非零数据地址范围内。所有 32 位数据地址目标要求 `1uL..=0xffff_ffffuL`，`toULong()` 进行零扩展。越界或为零的常量在实参处直接诊断。运行期值违反该unsafe前置条件时行为未定义。它不建立隐式conversion，未对齐、越界、悬垂地址、算术结果变为零及生命周期均由unsafe调用者负责。
 - 该 construction entry 由普通名称查找得到的实际 `core_ptr` 类型声明提供，声明来自当前 Cone 或依赖时规则相同；导入别名保留该绑定，普通同名声明按既有遮蔽与重载规则处理。`T` 可显式给出，也可由期望的 `Ptr<T>` 类型推断（包括 `_`）；指向完整 `Ptr<T>` application 的非泛型 typealias 固定其类型实参，并作为非参数化候选参与选择。唯一值参数是 `raw: ULong`，允许位置或命名传参，不接受 spread、默认值或隐式整数转换。泛型正文及默认值保留显式构造与 pointee 类型，按既有规则向实例化者传播 GC-free 条件。
 - unsafe context 与编译期常量范围检查对已选 construction entry 生效；不得因这些检查失败而跳过更具体的构造候选，转而调用同名的普通函数。未选候选不产生上述诊断或求值。
 - 源码中的 `pointer + offset` / `pointer - offset` 分别按 `ptr_plus` / `ptr_minus` 的契约处理；`offset: Long` 以**元素个数**计，其数学byte displacement为`offset`与`sizeOf<T>()`数值的乘积，与非ZST C object pointer算术一致。带 `offset` 的 `load` / `store` 使用相同的元素偏移语义。对ZST pointee，任意offset的物理byte displacement恒为0且所得pointer bit值不变；`load`产生该exact ZST值，`store`不写payload byte，但receiver、offset、value仍求值，且unsafe调用者仍必须保证pointer非null、满足alignment/lifetime并指向相应逻辑place。算法不得用ZST pointer值变化表达迭代进度；`Ptr<Unit>`若需要逐byte移动必须先使用语义上正确的`Ptr<UInt8>`，不能把opaque `void *`自动当byte pointer；

@@ -99,13 +99,15 @@ impl StrongImmortalObjectSemanticPlanSetV1 {
         string_type: ImmortalObjectTypeRegistrationRefV1,
     ) -> Result<Self, StrongImmortalObjectSemanticPlanBuildError> {
         let mut objects = BTreeMap::new();
+        let string_shape = crate::TypeInstanceShapeV1::inline_bytes(meta.target_profile)
+            .map_err(|_| StrongImmortalObjectSemanticPlanBuildError::ObjectSizeOverflow)?;
         for (_, global) in globals.iter() {
             let (identity, object_size, required_alignment, type_registration) =
                 match &global.init {
                     GlobalInit::StringConst { identity, value } => (
                         identity,
-                        string_object_size(meta.target_profile, value.len())?,
-                        string_object_alignment(meta.target_profile),
+                        string_object_size(meta.target_profile, &string_shape, value.len())?,
+                        string_shape.instance_alignment(),
                         string_type,
                     ),
                     GlobalInit::EmbeddedFileArrayConst {
@@ -240,30 +242,18 @@ fn type_registration(
     }
 }
 
-fn string_object_alignment(target: LirTargetProfile) -> u64 {
-    target.metadata_pointer_layout().alignment_bytes().max(
-        target
-            .scalar_layout(crate::BackendScalarKind::I64)
-            .alignment_bytes(),
-    )
-}
-
 fn string_object_size(
     target: LirTargetProfile,
+    shape: &crate::TypeInstanceShapeV1,
     byte_length: usize,
 ) -> Result<u64, StrongImmortalObjectSemanticPlanBuildError> {
-    let pointer = target.metadata_pointer_layout().size_bytes();
-    let word = target
-        .scalar_layout(crate::BackendScalarKind::I64)
-        .size_bytes();
     let byte_length = u64::try_from(byte_length)
         .map_err(|_| StrongImmortalObjectSemanticPlanBuildError::ObjectSizeOverflow)?;
-    let unaligned = pointer
-        .checked_add(word)
-        .and_then(|size| size.checked_add(word))
-        .and_then(|size| size.checked_add(byte_length))
+    let unaligned = shape
+        .minimum_size()
+        .checked_add(byte_length)
         .ok_or(StrongImmortalObjectSemanticPlanBuildError::ObjectSizeOverflow)?;
-    let alignment = string_object_alignment(target);
+    let alignment = shape.instance_alignment();
     let size = unaligned
         .checked_add(alignment - 1)
         .map(|size| size & !(alignment - 1))

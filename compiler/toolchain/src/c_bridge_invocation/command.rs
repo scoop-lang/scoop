@@ -21,7 +21,8 @@ impl ValidatedCBridgeToolchainInvocation {
                 source,
                 object,
             ),
-            CBridgeCommandParameters::Linux { .. } | CBridgeCommandParameters::Hmos { .. } => {
+            CBridgeCommandParameters::Linux { .. }
+            | CBridgeCommandParameters::ClangSysroot { .. } => {
                 let mut command = self.driver_command();
                 command
                     .arg("-std=c11")
@@ -35,13 +36,16 @@ impl ValidatedCBridgeToolchainInvocation {
                         "-fno-common",
                         "-fno-ident",
                         "-fno-stack-protector",
-                        "-funwind-tables",
-                        "-fasynchronous-unwind-tables",
                         "-fno-builtin",
                         "-ffunction-sections",
                         "-fdata-sections",
-                        "-fPIC",
                     ]);
+                if self.target.exception_model() != scoop_lir::TargetExceptionModelV1::Explicit {
+                    command.args(["-funwind-tables", "-fasynchronous-unwind-tables"]);
+                }
+                if self.target.native_object_format() != scoop_lir::NativeObjectFormat::Wasm {
+                    command.arg("-fPIC");
+                }
                 command
             }
             CBridgeCommandParameters::Windows(_) => {

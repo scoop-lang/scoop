@@ -112,6 +112,16 @@ class SharedTargets(unittest.TestCase):
         licenses = [key for key, _ in package_component.target_licenses(self.work, WASM_GC)]
         self.assertEqual(licenses, ["ryu"])
 
+    def test_explicit_frame_targets_do_not_package_native_unwind(self):
+        for target in ("armv7-unknown-linux-gnueabihf", "wasm32-wasip1"):
+            with self.subTest(target=target):
+                files = package_component.library_files(self.work, target)
+                self.assertNotIn("libunwind.a", [dest.name for _, dest in files])
+                self.assertEqual(
+                    [name for name, _ in package_component.target_licenses(self.work, target)],
+                    ["ryu"],
+                )
+
     def test_incomplete_or_conflicting_release_stops_before_publication(self):
         paths = self.fragments()
         with self.assertRaisesRegex(ValueError, "Duplicate.*" + MINGW):

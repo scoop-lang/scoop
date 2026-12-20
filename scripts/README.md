@@ -173,6 +173,69 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
 
+## 显式根帧交叉目标
+
+从源码构建时，用 `llvm-config --targets-built` 检查 LLVM 22.1 SDK。ARMv7 需要 `ARM`，普通 wasm32 需要 `WebAssembly`。已发布的部分补丁版 SDK 仅含 `AArch64` 和 `X86`，仍可构建原有目标。下述步骤使用有对应后端的 Clang、LLD 和 llvm-objcopy。要从本地 [scoop-support](https://github.com/scoop-lang/scoop-support) 构建同时包含四个后端的补丁版 SDK，可在 Scoop 根目录执行以下命令。这里使用独立目录解包，保留原有发行 SDK。
+
+```sh
+(cd ../scoop-support && python3.13 scripts/build_release.py --part llvm)
+LLVM_SYS_221_PREFIX=$(python3 scripts/prepare_support.py --support-dir ../scoop-support/dist --work-dir tmp/explicit-sdk)
+export LLVM_SYS_221_PREFIX
+export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"
+export PATH="$LLVM_SYS_221_PREFIX/bin:$PATH"
+llvm-config --targets-built
+```
+
+- `ARMHF_SYSROOT` 指向 armhf Linux GNU 开发 sysroot，包含 glibc 头文件、`ld-linux-armhf.so.3`、启动对象、libgcc 和链接脚本。Clang 须能通过 `--target=armv7-unknown-linux-gnueabihf --sysroot=...` 找到这些资源。运行可使用带对应动态加载器的 Linux 设备或 `qemu-arm -L`。
+- `WASI_SYSROOT` 指向 WASI Preview 1 C sysroot，包含头文件及 `lib/wasm32-wasip1` 或 `lib/wasm32-wasi` 下的 `crt1-command.o` 和 `libc.a`。`libclang_rt.builtins-wasm32.a` 可与 libc 放在一起，或由对应 Clang 的 `-print-libgcc-file-name` 定位。最终链接使用 `wasm-ld`。`scoop run` 和 `scoop test` 还需要 PATH 中的 `wasmtime`。
+
+在仓库根目录执行。`SCOOP_SYSROOT` 存放生成的目标资源，`--native-sysroot` 提供目标 C 开发文件。可只准备其中一个目标。
+
+```sh
+cargo build --locked -p scoop -p scoopc -p scoop-pm -p scoop-linker -p scoop-runtime-builder --bins
+tools="${CARGO_TARGET_DIR:-target}/debug"
+export PATH="$tools:$PATH"
+export SCOOP_SYSROOT="$PWD/tmp/explicit-sysroot"
+cc="$LLVM_SYS_221_PREFIX/bin/clang"
+arm=armv7-unknown-linux-gnueabihf
+wasi=wasm32-wasip1
+
+prepare_cross_system() {
+  python3 scripts/prepare_sysroot.py --part system --target "$1" \
+    --native-sysroot "$2" --cc "$cc" --runtime-root "$PWD/runtime" \
+    --source-sysroot "$PWD/sysroot" --sysroot "$SCOOP_SYSROOT" \
+    --work-dir "$PWD/tmp/cross-$1" --scoop "$tools/scoop" --scoopc "$tools/scoopc" \
+    --runtime-builder "$tools/scoop-runtime-builder"
+}
+prepare_cross_system "$arm" "$ARMHF_SYSROOT"
+prepare_cross_system "$wasi" "$WASI_SYSROOT"
+```
+
+下面的用例在递归过程中触发 GC，在异常捕获后再次回收并读取子树。两次运行都应打印 `256`。
+
+```sh
+scoop build tests/explicit-frames/moving.scoop --release --enable-gc-stress \
+  --target "$arm" --cc "$cc" --native-sysroot "$ARMHF_SYSROOT" -o "$PWD/tmp/tree-arm"
+qemu-arm -L "$ARMHF_SYSROOT" -E SCOOP_GC_STRESS_MOVE=1 "$PWD/tmp/tree-arm"
+SCOOP_GC_STRESS_MOVE=1 scoop run tests/explicit-frames/moving.scoop --release --enable-gc-stress \
+  --target "$wasi" --cc "$cc" --native-sysroot "$WASI_SYSROOT"
+```
+
+独立的 [fixture](../tests/explicit-frames) 覆盖 release 构建、消费 .slib 重链、产物逐字节比较和 debug 文件。WASI 同时执行强制搬迁，ARMv7 的运行步骤如上。跨库用例还会检查参数、泛型、回调、异常和协程取消，预期依次输出 `共享`、`46`、`42`、`9`。
+
+```sh
+python3 tests/run_fixtures.py --suite tests/explicit-frames --filter explicit-frames-armv7 \
+  --scoop "$tools/scoop" --scoopc "$tools/scoopc" --cc "$cc" --native-sysroot "$ARMHF_SYSROOT"
+python3 tests/run_fixtures.py --suite tests/explicit-frames --filter explicit-frames-wasi \
+  --scoop "$tools/scoop" --scoopc "$tools/scoopc" --cc "$cc" --native-sysroot "$WASI_SYSROOT"
+scoop run tests/fixtures/driver/wasm-gc/app --target "$wasi" --release \
+  --cc "$cc" --native-sysroot "$WASI_SYSROOT" -- 共享
+scoop test tests/fixtures/driver/wasm-gc-test/program --target "$wasi" --release \
+  --cc "$cc" --native-sysroot "$WASI_SYSROOT" --filter standalone
+```
+
+两个目标均使用 Scoop 的 C runtime、scoop.core 和 scoop.test，无需 LLVM 栈图与 libunwind。物理栈回溯不可用，调试构建仍产生独立 .debug 文件。WASI 使用单线程、非共享线性内存和静态命令模块，支持 C 调用。测试时只映射临时报告目录，输出按实例捕获。普通程序没有预先打开的宿主目录。发布包和完整外部基础库的目标列表独立维护。
+
 ## Wasm GC 开发环境
 
 纯 Scoop 不依赖 Emscripten。使用 C/C++ 源或 SDK 库时激活 Emscripten 7.0.5，确保 `emcc` 和需要时的 `em++` 可执行。构建、检查及独立重链都可用 `--cc`、`--cxx` 指定驱动。准备以下系统库后，在仓库根运行 `python3 tests/run_fixtures.py --suite tests/wasm` 验证混合构建和增量更新。浏览器加载见[部署说明](distribution/README.md#wasm-web)。

@@ -143,7 +143,7 @@ pub(super) struct LinkArgs {
     pub dependency_slib: Vec<PathBuf>,
     #[arg(long)]
     pub cone_path: Vec<PathBuf>,
-    /// Link for a native target or wasm32-unknown-wasmgc. All input artifacts must match.
+    /// Link for a native target, wasm32-wasip1 or wasm32-unknown-wasmgc. All input artifacts must match.
     #[arg(long)]
     pub target: Option<String>,
     #[command(flatten)]

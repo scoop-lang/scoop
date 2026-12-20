@@ -72,7 +72,7 @@ impl LiteralPools {
         form: &mut VerifiedObjectRelocationFormV1,
     ) -> Option<ObjectLiteral> {
         use object::elf::*;
-        let VerifiedObjectRelocationFormV1::ElfRela {
+        let VerifiedObjectRelocationFormV1::SymbolWithAddend {
             machine: scoop_lir::ObjectMachineV1::Aarch64,
             kind:
                 R_AARCH64_ADR_PREL_PG_HI21

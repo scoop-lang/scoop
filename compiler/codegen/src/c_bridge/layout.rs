@@ -137,8 +137,6 @@ fn target_profile_assertions(profile: scoop_lir::LirTargetProfile) -> Result<Str
     let code_pointer = profile.code_pointer();
     if data_pointer.null_encoding() != scoop_lir::PointerNullEncoding::AllZeroBits
         || code_pointer.null_encoding() != scoop_lir::PointerNullEncoding::AllZeroBits
-        || data_pointer.carrier() != scoop_lir::InternalPointerCarrier::BitPreservingU64
-        || code_pointer.carrier() != scoop_lir::InternalPointerCarrier::BitPreservingU64
     {
         return Err(CodegenError::internal(format!(
             "target profile `{}` has no qualified C pointer representation",

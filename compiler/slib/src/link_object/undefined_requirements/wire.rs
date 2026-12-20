@@ -126,7 +126,7 @@ fn encode_relocation_form(
             encoder.field(2)?;
             encode_macho_relocation_form(encoder, form)
         }
-        VerifiedObjectRelocationFormV1::ElfRela {
+        VerifiedObjectRelocationFormV1::SymbolWithAddend {
             machine,
             kind,
             addend,
@@ -167,6 +167,8 @@ fn encode_machine(
     encoder.unsigned(match machine {
         scoop_lir::ObjectMachineV1::Aarch64 => 1,
         scoop_lir::ObjectMachineV1::X86_64 => 2,
+        scoop_lir::ObjectMachineV1::Arm => 3,
+        scoop_lir::ObjectMachineV1::Wasm32 => 4,
     })
 }
 

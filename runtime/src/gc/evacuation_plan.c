@@ -16,7 +16,7 @@ typedef struct PendingMove {
     void **entry;
 } PendingMove;
 
-_Static_assert(sizeof(PendingMove) == sizeof(ScoopObjectHeader) &&
+_Static_assert(sizeof(PendingMove) <= sizeof(ScoopObjectHeader) &&
                    _Alignof(PendingMove) <= _Alignof(ScoopObjectHeader),
                "pending move must fit in the unpublished target header");
 

@@ -186,7 +186,7 @@ impl CanonicalObjectRelocationV1 {
                 *byte &= 0x80;
             }
             CanonicalObjectRelocationFormV1::Object(
-                VerifiedObjectRelocationFormV1::ElfRela { storage_width, .. }
+                VerifiedObjectRelocationFormV1::SymbolWithAddend { storage_width, .. }
                 | VerifiedObjectRelocationFormV1::Coff { storage_width, .. },
             ) => {
                 let slot = bytes

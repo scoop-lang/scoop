@@ -141,6 +141,7 @@ where
         let registration = RegistrationAbiV1::from_owner(
             plan.definition_owner(),
             scoop_lir::RegistrationTableV1::Type,
+            registrations.builtins().member_plan().target(),
         )
         .map_err(|source| StrongTypeFingerprintError::Hash { exact_type, source })?;
         fingerprints.push(TypeFingerprintV1 {

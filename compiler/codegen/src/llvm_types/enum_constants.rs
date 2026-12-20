@@ -95,7 +95,7 @@ pub(super) fn enum_constant<'ctx>(
                                 "enum constant reference has the wrong pointer provenance".into(),
                             ));
                         }
-                        offset += 8;
+                        offset += target_data.get_pointer_byte_size(None) as usize;
                         pointer.into()
                     }
                     BasicTypeEnum::ArrayType(ty) if ty.is_empty() => ty.const_zero().into(),
@@ -274,9 +274,10 @@ impl<'ctx> EnumConstantEncoder<'_, 'ctx> {
             {
                 self.write(offset, &bits.to_le_bytes())
             }
-            LirConstantImage::NullPointer(kind) if ty == &LirType::Ptr(*kind) => {
-                self.write(offset, &[0; 8])
-            }
+            LirConstantImage::NullPointer(kind) if ty == &LirType::Ptr(*kind) => self.write(
+                offset,
+                &[0; 8][..self.target_data.get_pointer_byte_size(None) as usize],
+            ),
             LirConstantImage::GlobalPointer {
                 kind: PointerKind::Managed,
                 ..

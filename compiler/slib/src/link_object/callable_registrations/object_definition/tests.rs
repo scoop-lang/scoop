@@ -79,13 +79,14 @@ fn native_symbol_names_and_relocations_are_distinct_fingerprint_inputs() {
                 symbol: symbol.to_vec(),
             },
         );
-        relocation.form =
-            CanonicalObjectRelocationFormV1::Object(VerifiedObjectRelocationFormV1::ElfRela {
+        relocation.form = CanonicalObjectRelocationFormV1::Object(
+            VerifiedObjectRelocationFormV1::SymbolWithAddend {
                 machine: scoop_lir::ObjectMachineV1::X86_64,
                 kind: object::elf::R_X86_64_PLT32,
                 addend,
                 storage_width: 4,
-            });
+            },
+        );
         encode_runtime(&ObjectDefinitionFingerprintInputV1 {
             bytes: &[0; 16],
             relocations: &[relocation],

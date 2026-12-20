@@ -28,7 +28,7 @@ struct Cli {
     dependencies: Vec<PathBuf>,
     #[arg(long = "runtime-objects")]
     runtime_index: Option<PathBuf>,
-    /// Native target triple or wasm32-unknown-wasmgc.
+    /// Native target triple, wasm32-wasip1 or wasm32-unknown-wasmgc.
     #[arg(long)]
     target: String,
     /// Native C compiler driver for the selected target.

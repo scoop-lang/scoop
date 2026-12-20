@@ -2,7 +2,6 @@
 
 pub(in crate::link_object) mod object_definition;
 pub use object_definition::ObjectDefinitionRelocationFailureV1;
-pub(in crate::link_object) mod record;
 
 mod body_fingerprints;
 pub use body_fingerprints::*;

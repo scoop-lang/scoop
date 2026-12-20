@@ -18,6 +18,7 @@ use crate::target::ValidatedBackendProfile;
 
 const METADATA_ABI_VERSION: u64 = scoop_lir::RUNTIME_METADATA_ABI_VERSION_V1 as u64;
 const INITIALIZATION_UNIT_DESCRIPTOR_MAGIC: u64 = 0x5343_4f4f_5049_4e49;
+#[cfg(test)]
 const INITIALIZATION_UNIT_DESCRIPTOR_SIZE: u64 = 288;
 
 #[derive(Clone, Copy, Debug)]
@@ -138,8 +139,11 @@ fn emit_registration<'ctx, D>(
         i64.const_int(INITIALIZATION_UNIT_DESCRIPTOR_MAGIC, false)
             .into(),
         i32.const_int(METADATA_ABI_VERSION, false).into(),
-        i32.const_int(INITIALIZATION_UNIT_DESCRIPTOR_SIZE, false)
-            .into(),
+        i32.const_int(
+            super::descriptor_size(llvm, super::INITIALIZATION_UNIT_DESCRIPTOR),
+            false,
+        )
+        .into(),
     ]);
     let identity = super::registration_identity::registration_identity_value(
         context,

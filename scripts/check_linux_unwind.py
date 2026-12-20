@@ -7,7 +7,13 @@ import subprocess
 from pathlib import Path
 
 from build_support import LLVM_VERSION as VERSION
-from target_catalog import TARGETS, current_host, linux_compiler_builtins, native_configuration
+from target_catalog import (
+    TARGETS,
+    UNWIND_TARGETS,
+    current_host,
+    linux_compiler_builtins,
+    native_configuration,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -18,7 +24,7 @@ def main():
     parser.add_argument("--llvm-prefix", type=Path, default=os.environ.get("LLVM_SYS_221_PREFIX"))
     parser.add_argument("--gnu-cc", default="gcc")
     parser.add_argument("--musl-cc", default="musl-gcc")
-    linux_targets = [name for name, target in TARGETS.items() if target["os"] == "linux"]
+    linux_targets = [name for name in UNWIND_TARGETS if TARGETS[name]["os"] == "linux"]
     parser.add_argument("--target", choices=linux_targets, help="run a single native Linux target")
     parser.add_argument("--work-dir", type=Path, default=ROOT / "tmp/unwind-tests")
     args = parser.parse_args()

@@ -18,6 +18,7 @@ from target_catalog import (
     HMOS_TARGET,
     LINUX_GNU_TARGETS,
     PROFILING_TARGETS,
+    UNWIND_TARGETS,
     WASM_GC,
 )
 
@@ -130,7 +131,7 @@ def prepare(args, target, part, work, sysroot):
         ):
             dependency(script, name, prefix, options)
     if part in ("target-native", "vendor-base"):
-        if facts["os"] in ("linux", "windows"):
+        if target in UNWIND_TARGETS:
             unwind = prepare_support.prepare(args, "target", target) / "unwind"
             publish_files(
                 lib / "unwind",
@@ -178,7 +179,7 @@ def prepare(args, target, part, work, sysroot):
         raise FileNotFoundError(f"{target} {part} requires the host driver at {driver}")
     if part == "gui" and not (lib / "scoop.core.slib").is_file():
         raise FileNotFoundError(f"{target} gui requires the base libraries at {lib}")
-    if facts["os"] in ("windows", "linux"):
+    if target in UNWIND_TARGETS:
         native += ["--unwind-prefix", lib / "unwind"]
     if part == "profiling":
         profile = prepare_support.prepare(args, "target", target) / "profile"

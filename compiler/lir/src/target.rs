@@ -188,12 +188,16 @@ pub enum NativeObjectFormat {
     MachO64,
     Elf64,
     Coff64,
+    Elf32,
+    Wasm,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Ord, PartialOrd)]
 pub enum ObjectMachineV1 {
     Aarch64,
     X86_64,
+    Arm,
+    Wasm32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -201,6 +205,8 @@ pub enum ObjectHeaderAbiV1 {
     MachO64,
     ElfFlagsZero,
     CoffAmd64,
+    ArmEabi5,
+    WasmLinkingV2,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -210,6 +216,8 @@ pub enum ObjectRelocationProfileV1 {
     ElfX86_64Rela,
     ElfAarch64Rela,
     CoffAmd64,
+    ElfArmRel,
+    Wasm,
 }
 
 /// Object-file unwind record forms emitted and consumed for an object target.
@@ -221,21 +229,24 @@ pub enum ObjectUnwindImageV1 {
     MachOX86_64CompactUnwindAndEhFrame,
     ElfEhFrame,
     CoffAmd64PdataXdata,
+    Explicit,
 }
 
 impl ObjectUnwindImageV1 {
     pub const fn supports_exception_model(self, model: TargetExceptionModelV1) -> bool {
         matches!(
             (self, model),
-            (
-                Self::MachOAarch64CompactUnwindAndEhFrame
-                    | Self::MachOX86_64CompactUnwindAndEhFrame
-                    | Self::ElfEhFrame,
-                TargetExceptionModelV1::ItaniumDwarf
-            ) | (
-                Self::CoffAmd64PdataXdata,
-                TargetExceptionModelV1::ItaniumWindowsSeh
-            )
+            (Self::Explicit, TargetExceptionModelV1::Explicit)
+                | (
+                    Self::MachOAarch64CompactUnwindAndEhFrame
+                        | Self::MachOX86_64CompactUnwindAndEhFrame
+                        | Self::ElfEhFrame,
+                    TargetExceptionModelV1::ItaniumDwarf
+                )
+                | (
+                    Self::CoffAmd64PdataXdata,
+                    TargetExceptionModelV1::ItaniumWindowsSeh
+                )
         )
     }
 }
@@ -249,6 +260,8 @@ pub enum ObjectTargetProfileV1 {
     ElfX86_64,
     ElfAarch64,
     CoffAmd64,
+    ElfArm,
+    Wasm32,
 }
 
 impl ObjectTargetProfileV1 {
@@ -256,12 +269,16 @@ impl ObjectTargetProfileV1 {
         match self {
             Self::MachOAarch64 | Self::MachOX86_64 => NativeObjectFormat::MachO64,
             Self::ElfX86_64 | Self::ElfAarch64 => NativeObjectFormat::Elf64,
+            Self::ElfArm => NativeObjectFormat::Elf32,
+            Self::Wasm32 => NativeObjectFormat::Wasm,
             Self::CoffAmd64 => NativeObjectFormat::Coff64,
         }
     }
 
     pub const fn machine(self) -> ObjectMachineV1 {
         match self {
+            Self::ElfArm => ObjectMachineV1::Arm,
+            Self::Wasm32 => ObjectMachineV1::Wasm32,
             Self::MachOAarch64 | Self::ElfAarch64 => ObjectMachineV1::Aarch64,
             Self::MachOX86_64 | Self::ElfX86_64 | Self::CoffAmd64 => ObjectMachineV1::X86_64,
         }
@@ -271,6 +288,8 @@ impl ObjectTargetProfileV1 {
         match self {
             Self::MachOAarch64 | Self::MachOX86_64 => ObjectHeaderAbiV1::MachO64,
             Self::ElfX86_64 | Self::ElfAarch64 => ObjectHeaderAbiV1::ElfFlagsZero,
+            Self::ElfArm => ObjectHeaderAbiV1::ArmEabi5,
+            Self::Wasm32 => ObjectHeaderAbiV1::WasmLinkingV2,
             Self::CoffAmd64 => ObjectHeaderAbiV1::CoffAmd64,
         }
     }
@@ -281,6 +300,8 @@ impl ObjectTargetProfileV1 {
             Self::MachOX86_64 => ObjectRelocationProfileV1::MachOX86_64,
             Self::ElfX86_64 => ObjectRelocationProfileV1::ElfX86_64Rela,
             Self::ElfAarch64 => ObjectRelocationProfileV1::ElfAarch64Rela,
+            Self::ElfArm => ObjectRelocationProfileV1::ElfArmRel,
+            Self::Wasm32 => ObjectRelocationProfileV1::Wasm,
             Self::CoffAmd64 => ObjectRelocationProfileV1::CoffAmd64,
         }
     }
@@ -290,6 +311,7 @@ impl ObjectTargetProfileV1 {
             Self::MachOAarch64 => ObjectUnwindImageV1::MachOAarch64CompactUnwindAndEhFrame,
             Self::MachOX86_64 => ObjectUnwindImageV1::MachOX86_64CompactUnwindAndEhFrame,
             Self::ElfX86_64 | Self::ElfAarch64 => ObjectUnwindImageV1::ElfEhFrame,
+            Self::ElfArm | Self::Wasm32 => ObjectUnwindImageV1::Explicit,
             Self::CoffAmd64 => ObjectUnwindImageV1::CoffAmd64PdataXdata,
         }
     }
@@ -305,6 +327,8 @@ impl ObjectTargetProfileV1 {
                 NativeSymbolNormalization::MachOExternalUnderscore
             }
             Self::ElfX86_64 | Self::ElfAarch64 => NativeSymbolNormalization::ElfIdentity,
+            Self::ElfArm => NativeSymbolNormalization::ElfIdentity,
+            Self::Wasm32 => NativeSymbolNormalization::WasmIdentity,
             Self::CoffAmd64 => NativeSymbolNormalization::CoffIdentity,
         }
     }
@@ -314,6 +338,8 @@ impl ObjectTargetProfileV1 {
 pub enum TargetArchitecture {
     Aarch64,
     X86_64,
+    Armv7,
+    Wasm32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -322,12 +348,15 @@ pub enum ProcedureAbi {
     Aapcs64,
     SysvAmd64,
     Win64,
+    Aapcs32Vfp,
+    WasmBasic,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TargetExceptionModelV1 {
     ItaniumDwarf,
     ItaniumWindowsSeh,
+    Explicit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -348,10 +377,15 @@ pub struct TargetLayoutDescription {
 }
 
 impl NativeObjectFormat {
+    pub const fn is_elf(self) -> bool {
+        matches!(self, Self::Elf32 | Self::Elf64)
+    }
+
     pub fn wire_id(self) -> scoop_identity::ObjectFormatId {
         match self {
             Self::MachO64 => scoop_identity::ObjectFormatId::macho_relocatable(),
-            Self::Elf64 => scoop_identity::ObjectFormatId::elf_relocatable(),
+            Self::Wasm => scoop_identity::ObjectFormatId::wasm_relocatable(),
+            Self::Elf32 | Self::Elf64 => scoop_identity::ObjectFormatId::elf_relocatable(),
             Self::Coff64 => scoop_identity::ObjectFormatId::coff_relocatable(),
         }
     }

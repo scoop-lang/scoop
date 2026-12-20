@@ -17,7 +17,9 @@ pub(crate) struct StartupObject {
 fn startup_section(target: scoop_lir::LirTargetProfile) -> &'static str {
     match target.native_object_format() {
         scoop_lir::NativeObjectFormat::MachO64 => "__DATA_CONST,__const",
-        scoop_lir::NativeObjectFormat::Elf64 => ".data.rel.ro.scoop.startup",
+        scoop_lir::NativeObjectFormat::Wasm
+        | scoop_lir::NativeObjectFormat::Elf32
+        | scoop_lir::NativeObjectFormat::Elf64 => ".data.rel.ro.scoop.startup",
         scoop_lir::NativeObjectFormat::Coff64 => ".rdata$scoop_startup",
     }
 }
@@ -33,23 +35,32 @@ impl StartupObject {
         source.push_str(images::TYPES);
         let section = startup_section(profile.target());
         images::emit(&mut source, &inputs.final_images, section);
+        let mut references = inputs
+            .final_images
+            .iter()
+            .flat_map(|image| image.references().cloned())
+            .collect::<BTreeSet<_>>();
+        let mut definitions = inputs
+            .final_images
+            .iter()
+            .flat_map(|image| {
+                std::iter::once(image.name.clone())
+                    .chain(image.traps.iter().map(|(name, _)| name.clone()))
+            })
+            .collect::<BTreeSet<_>>();
+        if matches!(profile, ValidatedFinalLinkProfile::Wasi(_)) {
+            // wasm-ld has no ELF --defsym. Bind the String descriptor with
+            // a data relocation in the generated startup object.
+            source.push_str(&format!("extern const uint8_t string_descriptor[] __asm__(\"{}\");\nconst void *const scoop_td_String=string_descriptor;\n",inputs.string_target));
+            definitions.insert("scoop_td_String".into());
+            references.insert(inputs.string_target.clone());
+        }
         Self::build_source(
             source,
             inputs.images.len(),
             &inputs.root,
-            inputs
-                .final_images
-                .iter()
-                .flat_map(|image| image.references().cloned())
-                .collect(),
-            inputs
-                .final_images
-                .iter()
-                .flat_map(|image| {
-                    std::iter::once(image.name.clone())
-                        .chain(image.traps.iter().map(|(name, _)| name.clone()))
-                })
-                .collect(),
+            references,
+            definitions,
             profile,
             enable_stack_trace,
             directory,
@@ -129,7 +140,13 @@ impl StartupObject {
             info.requirements.remove(got);
         }
         let normalization = profile.target().contract().native_symbol_normalization();
-        let main = normalization.compiler_generated_object_symbol(entry);
+        let main = normalization.compiler_generated_object_symbol(
+            if matches!(profile, ValidatedFinalLinkProfile::Wasi(_)) {
+                "__main_argc_argv"
+            } else {
+                entry
+            },
+        );
         references.extend([
             root.to_owned(),
             normalization.compiler_generated_object_symbol(runtime),

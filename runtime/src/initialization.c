@@ -23,7 +23,7 @@ enum {
     SCOOP_INIT_CYCLE = 3,
 };
 
-extern const ScoopTypeDescriptor scoop_td_String;
+#include "string_descriptor.h"
 
 static _Noreturn void initialization_fatal(const char *message) {
     fprintf(stderr, "scoop initialization: %s\n", message);
@@ -366,7 +366,7 @@ scoop_rt_init_cycle_message_impl(const ScoopInitializationUnitDescriptorV1 *unit
     memcpy(path, thread->initialization_cycle_path, length + 1);
     scoop_thread_registry_unlock();
     ScoopString *message =
-        scoop_gc_alloc_internal(&scoop_td_String, sizeof(ScoopString) + length);
+        scoop_gc_alloc_internal(SCOOP_STRING_DESCRIPTOR, sizeof(ScoopString) + length);
     message->len = (uint64_t)length;
     memcpy(message->data, path, length);
     free(path);

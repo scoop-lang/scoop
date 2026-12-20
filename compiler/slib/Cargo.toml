@@ -7,6 +7,7 @@ rust-version.workspace = true
 [dependencies]
 scoop-target-data.workspace = true
 object.workspace = true
+wasmparser.workspace = true
 scoop-hir.workspace = true
 scoop-identity.workspace = true
 scoop-source.workspace = true

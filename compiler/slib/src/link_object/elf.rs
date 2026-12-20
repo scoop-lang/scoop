@@ -1,4 +1,4 @@
-//! Shared ELF64 relocatable-file bounds and references, independent of LLVM.
+//! Shared ELF relocatable-file bounds and references, independent of LLVM.
 use object::read::elf::{ElfFile64, FileHeader};
 use object::{Object, ObjectKind, SectionIndex, SymbolIndex};
 use scoop_identity::TargetProfileId;
@@ -18,6 +18,7 @@ mod tests;
 #[derive(Clone, Copy)]
 pub(super) enum ElfRelocationKind {
     Absolute64,
+    Absolute32,
     TlsReference(u8),
     Other(u8),
 }
@@ -25,6 +26,16 @@ pub(super) enum ElfRelocationKind {
 impl ElfRelocationKind {
     pub(super) fn classify(machine: ObjectMachineV1, kind: u32, width: u8) -> Option<Self> {
         let kind = match machine {
+            ObjectMachineV1::Arm => match kind {
+                object::elf::R_ARM_ABS32 => Self::Absolute32,
+                object::elf::R_ARM_TLS_GD32
+                | object::elf::R_ARM_TLS_IE32
+                | object::elf::R_ARM_TLS_LE32
+                | object::elf::R_ARM_TLS_LDM32
+                | object::elf::R_ARM_TLS_LDO32 => Self::TlsReference(4),
+                _ => Self::Other(4),
+            },
+            ObjectMachineV1::Wasm32 => return None,
             ObjectMachineV1::X86_64 => x86_64::relocation_kind(kind)?,
             ObjectMachineV1::Aarch64 => aarch64::relocation_kind(kind)?,
         };
@@ -34,6 +45,7 @@ impl ElfRelocationKind {
     const fn width(self) -> u8 {
         match self {
             Self::Absolute64 => 8,
+            Self::Absolute32 => 4,
             Self::TlsReference(width) | Self::Other(width) => width,
         }
     }

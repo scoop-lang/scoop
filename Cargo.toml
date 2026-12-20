@@ -49,7 +49,7 @@ wasmparser = { version = "0.264.0", default-features = false, features = ["std",
 base64 = "0.23.1"
 rustc_apfloat = "=0.2.3"
 # External LLVM 22.1; independent of the Rust toolchain LLVM version.
-inkwell = { version = "0.10", default-features = false, features = ["llvm22-1-prefer-dynamic", "target-aarch64", "target-x86"] }
+inkwell = { version = "0.10", default-features = false, features = ["llvm22-1-prefer-dynamic", "target-aarch64", "target-x86", "target-arm", "target-webassembly"] }
 llvm-sys = "221"
 clap = { version = "4", features = ["derive"] }
 annotate-snippets = "=0.12.16"

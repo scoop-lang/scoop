@@ -13,14 +13,19 @@
 
 /* Keep cookies below bit 47 so integer -> pointer -> integer round-trips as a
  * canonical userspace address on the supported 64-bit POSIX targets. */
+#if UINTPTR_MAX == UINT64_MAX
 #define CALLBACK_SLOT_BITS 24
+#define CALLBACK_GENERATION_BITS 23
+#else
+#define CALLBACK_SLOT_BITS 16
+#define CALLBACK_GENERATION_BITS 16
+#endif
 #define CALLBACK_SLOT_MASK ((UINT64_C(1) << CALLBACK_SLOT_BITS) - 1)
-#define CALLBACK_GENERATION_BITS (47 - CALLBACK_SLOT_BITS)
 #define CALLBACK_GENERATION_MAX ((UINT32_C(1) << CALLBACK_GENERATION_BITS) - 1)
 #define ACTIVE_BITS (64 - CALLBACK_GENERATION_BITS)
 #define ACTIVE_MASK ((UINT64_C(1) << ACTIVE_BITS) - 1)
 
-_Static_assert(UINTPTR_MAX == UINT64_MAX, "M13 callback cookies require a 64-bit uintptr_t");
+_Static_assert(CALLBACK_SLOT_BITS + CALLBACK_GENERATION_BITS <= sizeof(uintptr_t) * 8, "cookie width");
 
 typedef struct ScoopCallbackToken {
     const void *signature;

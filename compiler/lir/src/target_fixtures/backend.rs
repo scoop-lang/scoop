@@ -21,13 +21,13 @@ pub const LLVM_22_1_DARWIN_AARCH64: BackendProfile = BackendProfile::new(
         llvm_architecture: scoop_lir::LlvmArchitecture::Aarch64,
         unwind_provider: UnwindProviderV1::DarwinLibSystem,
         artifact_inspection: ObjectTargetProfileV1::MachOAarch64,
-        lsda: BackendLsdaEncodingsV1 {
+        lsda: Some(BackendLsdaEncodingsV1 {
             lp_start: 0xff,
             type_table: 0x9b,
             call_site: 0x01,
             omitted_type_table: None,
-        },
-        machine_frame_recovery: MachineFrameRecoveryV1::DarwinAarch64Fixed,
+        }),
+        stack_roots: scoop_lir::StackRoots::StackMap(MachineFrameRecoveryV1::DarwinAarch64Fixed),
         red_zone: scoop_lir::BackendRedZoneV1::Enabled,
         debug_information: BackendDebugInformationFormatV1::Dwarf5,
     },
@@ -40,11 +40,11 @@ pub const LLVM_22_1_LINUX_X86_64: BackendProfile = BackendProfile::new(
         llvm_architecture: scoop_lir::LlvmArchitecture::X86,
         unwind_provider: UnwindProviderV1::LlvmLibunwindDwarf,
         artifact_inspection: ObjectTargetProfileV1::ElfX86_64,
-        lsda: BackendLsdaEncodingsV1 {
+        lsda: Some(BackendLsdaEncodingsV1 {
             omitted_type_table: Some(0xff),
-            ..LLVM_22_1_DARWIN_AARCH64.contract().lsda
-        },
-        machine_frame_recovery: MachineFrameRecoveryV1::SysvAmd64Fixed,
+            ..LLVM_22_1_DARWIN_AARCH64.contract().lsda.unwrap()
+        }),
+        stack_roots: scoop_lir::StackRoots::StackMap(MachineFrameRecoveryV1::SysvAmd64Fixed),
         red_zone: scoop_lir::BackendRedZoneV1::Disabled,
         debug_information: BackendDebugInformationFormatV1::Dwarf5,
         ..LLVM_22_1_DARWIN_AARCH64.contract()

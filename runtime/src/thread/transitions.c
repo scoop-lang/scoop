@@ -143,6 +143,7 @@ static void enter_native(ScoopThreadTransition *transition, uintptr_t managed_st
                          ScoopThreadMode native_mode) {
     ScoopThreadState *state = scoop_thread_require_managed();
     uintptr_t managed_boundary = (uintptr_t)state->managed_stack_boundary;
+#ifndef SCOOP_EXPLICIT_FRAMES
     scoop_thread_ensure_stack_range(
         state, managed_stack_low < stack_pointer ? managed_stack_low : stack_pointer,
         managed_boundary);
@@ -151,6 +152,9 @@ static void enter_native(ScoopThreadTransition *transition, uintptr_t managed_st
         stack_pointer < (uintptr_t)state->stack_low || stack_pointer >= managed_boundary ||
         frame_pointer < stack_pointer || frame_pointer >= managed_boundary ||
         managed_boundary > (uintptr_t)state->stack_high) {
+#else
+    if (transition == NULL || state->managed_anchor != NULL || !managed_boundary) {
+#endif
         scoop_thread_fatal("native transition published an invalid managed stack segment");
     }
 #ifndef NDEBUG

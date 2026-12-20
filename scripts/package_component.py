@@ -17,6 +17,7 @@ from target_catalog import (
     HMOS_TARGET,
     PROFILING_TARGETS,
     TARGETS,
+    UNWIND_TARGETS,
     WASM_GC,
     linux_compiler_builtins,
 )
@@ -48,9 +49,9 @@ def target_licenses(sysroot, target):
     yield "ryu", package_licenses.license_files(source / "ryu")
     if target == WASM_GC:
         return
-    if TARGETS[target]["os"] != "windows":
+    if TARGETS[target]["os"] != "windows" and TARGETS[target]["exception_model"] != "Explicit":
         yield "libbacktrace", package_licenses.license_files(source / "libbacktrace")
-    if TARGETS[target]["os"] in ("linux", "windows"):
+    if target in UNWIND_TARGETS:
         yield llvm("libunwind", "unwind/share/libunwind")
     if linux_compiler_builtins(target):
         yield llvm("compiler-builtins", "unwind/share/compiler-rt")

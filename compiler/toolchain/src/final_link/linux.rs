@@ -99,7 +99,10 @@ impl LinuxFinalLinkProfile {
         }
     }
     fn uses_paired_lld(&self) -> bool {
-        self.startup.target().architecture() == scoop_lir::TargetArchitecture::Aarch64
+        matches!(
+            self.startup.target().architecture(),
+            scoop_lir::TargetArchitecture::Aarch64 | scoop_lir::TargetArchitecture::Armv7
+        )
     }
 
     fn driver_options(&self) -> &'static [&'static str] {
@@ -149,7 +152,17 @@ impl LinuxFinalLinkProfile {
 
     /// Append after the ordinary objects, so archive extraction sees their uses.
     pub fn append_system_libraries(&self, command: &mut Command) {
-        if let Some(prefix) = self.unwind_prefix() {
+        if matches!(self.data.runtime, RuntimeLibraries::Libc) {
+            command.args([
+                "-Wl,--start-group",
+                "-lc",
+                "-lm",
+                "-lpthread",
+                "-ldl",
+                "-lgcc",
+                "-Wl,--end-group",
+            ]);
+        } else if let Some(prefix) = self.unwind_prefix() {
             command
                 .arg("-Wl,--start-group")
                 .arg(prefix.join("lib/libunwind.a"))

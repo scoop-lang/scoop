@@ -132,6 +132,12 @@ pub(crate) fn object_architecture(
         ));
     }
     Ok(match object_target.machine() {
+        ObjectMachineV1::Arm | ObjectMachineV1::Wasm32 => {
+            return Err(error(
+                scoop_source::DiagnosticCode::E2301,
+                "unsupported COFF machine",
+            ));
+        }
         ObjectMachineV1::Aarch64 => Architecture::Aarch64,
         ObjectMachineV1::X86_64 => Architecture::X86_64,
     })

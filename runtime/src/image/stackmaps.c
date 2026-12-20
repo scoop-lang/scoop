@@ -4,18 +4,6 @@
 
 #include "internal.h"
 
-static bool code_range_contains(const ScoopPlatformMetadataImages *loaded, uintptr_t entry,
-                                uintptr_t pc) {
-    for (size_t index = 0; index < loaded->code_range_count; index++) {
-        const ScoopPlatformCodeRange *range = &loaded->code_ranges[index];
-        if (entry >= range->text_start && entry < range->text_end && pc >= range->text_start &&
-            pc < range->text_end) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static uint64_t map_size(const ScoopMetadataCheck *check, const ScoopCallableGcMapV1 *map) {
     scoop_metadata_prefix(check, map, SCOOP_CALLABLE_GC_MAP_MAGIC_V1, sizeof *map);
     if (map->site_count == 0 || map->layout_word_count == 0) {
@@ -65,7 +53,7 @@ static void read_map(const ScoopMetadataCheck *check,
             scoop_metadata_fatal(check, "GC site order, ID or root layout offset");
         }
         if (site->instruction_offset > UINTPTR_MAX - entry ||
-            !code_range_contains(check->loaded, entry, entry + site->instruction_offset)) {
+            !scoop_image_code_range_contains(check->loaded, entry, entry + site->instruction_offset)) {
             scoop_metadata_fatal(check, "GC return PC outside loaded code");
         }
         output[index] = (ScoopGcPcEntry){entry + site->instruction_offset, map, site};

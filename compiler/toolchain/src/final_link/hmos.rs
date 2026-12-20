@@ -58,7 +58,7 @@ impl HmosFinalLinkProfile {
         start_objects.push(sdk.required(sdk.compiler_rt.join("clang_rt.crtbegin.o"))?);
         let end_object = sdk.required(sdk.compiler_rt.join("clang_rt.crtend.o"))?;
         sdk.required(sdk.system.join("crtn.o"))?;
-        let linker = crate::hmos::llvm_tool("ld.lld", options.linker.as_deref())?;
+        let linker = crate::clang_sdk::llvm_tool("ld.lld", options.linker.as_deref())?;
         let libraries = inputs.clone();
         inputs.extend(start_objects.iter().cloned());
         inputs.push(end_object.clone());

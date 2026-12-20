@@ -81,6 +81,7 @@ impl StaticStorageFingerprintSetV1 {
 }
 
 pub fn compute_strong_static_storage_fingerprints_v1(
+    target: scoop_lir::LirTargetProfile,
     shapes: StaticStorageShapeFingerprintSetV1,
     canonical: &scoop_lir::CanonicalShapeAbisV1,
 ) -> Result<StaticStorageFingerprintSetV1, StrongStaticStorageFingerprintError> {
@@ -109,6 +110,7 @@ pub fn compute_strong_static_storage_fingerprints_v1(
         let registration = RegistrationAbiV1::from_owner(
             plan.definition_owner(),
             scoop_lir::RegistrationTableV1::StaticStorage,
+            target,
         )
         .map_err(|source| StrongStaticStorageFingerprintError::Hash { storage, source })?;
         fingerprints.push(StaticStorageFingerprintV1 {

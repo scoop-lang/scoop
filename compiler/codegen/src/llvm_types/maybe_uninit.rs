@@ -17,10 +17,12 @@ pub(super) fn storage_type<'ctx>(
     flatten_ref_scan(scan, &mut references);
     let mut cursor = 0;
     for offset in references {
-        let end = offset.checked_add(8).ok_or_else(|| {
-            CodegenError::internal("MaybeUninit reference offset overflow".into())
-        })?;
-        if offset < cursor || offset % 8 != 0 || end > size {
+        let end = offset
+            .checked_add(address_space.layout.size_bytes())
+            .ok_or_else(|| {
+                CodegenError::internal("MaybeUninit reference offset overflow".into())
+            })?;
+        if offset < cursor || offset % address_space.layout.alignment_bytes() != 0 || end > size {
             return Err(CodegenError::internal(
                 "MaybeUninit reference lies outside its storage".into(),
             ));

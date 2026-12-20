@@ -6,6 +6,7 @@ use scoop_target_data::{ApplePlatform, DeploymentProfile};
 pub(super) enum ObjectDeployment {
     Apple(ApplePlatform, DarwinPackedVersionV1),
     Linux,
+    Wasi,
     Hmos,
     Windows,
 }
@@ -30,6 +31,7 @@ impl ObjectDeployment {
                 Self::Apple(platform, version)
             }
             DeploymentProfile::Linux => Self::Linux,
+            DeploymentProfile::Wasi => Self::Wasi,
             DeploymentProfile::Hmos => Self::Hmos,
             DeploymentProfile::Windows => Self::Windows,
         }
@@ -52,7 +54,12 @@ impl ObjectDeployment {
                 CBridgePlatformContractV1::Darwin { deployment, .. },
             ) => Ok(Self::Apple(platform, deployment.minimum_os())),
             (DeploymentProfile::Linux, CBridgePlatformContractV1::Linux { .. }) => Ok(Self::Linux),
-            (DeploymentProfile::Hmos, CBridgePlatformContractV1::Hmos { .. }) => Ok(Self::Hmos),
+            (DeploymentProfile::Wasi, CBridgePlatformContractV1::ClangSysroot { .. }) => {
+                Ok(Self::Wasi)
+            }
+            (DeploymentProfile::Hmos, CBridgePlatformContractV1::ClangSysroot { .. }) => {
+                Ok(Self::Hmos)
+            }
             (DeploymentProfile::Windows, CBridgePlatformContractV1::Windows { .. }) => {
                 Ok(Self::Windows)
             }
@@ -70,7 +77,7 @@ impl ObjectDeployment {
     ) -> String {
         match self {
             Self::Apple(platform, version) => platform.llvm_triple(architecture, version),
-            Self::Linux | Self::Hmos | Self::Windows => llvm_triple.into(),
+            Self::Linux | Self::Wasi | Self::Hmos | Self::Windows => llvm_triple.into(),
         }
     }
 }

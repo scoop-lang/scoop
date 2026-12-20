@@ -204,9 +204,60 @@ pub fn read_member_object_definitions_v1(
             );
         }
     }
+    // ELF32 and Wasm encode extents directly in st_size / linking symbols.
+    // Retain real table indices only. Boundary roles still use the same range
+    // and overlap validation as targets that emit explicit assembler labels.
+    let mut starts = BTreeMap::new();
+    if matches!(
+        sections.envelope().format().machine(),
+        scoop_lir::ObjectMachineV1::Arm | scoop_lir::ObjectMachineV1::Wasm32
+    ) {
+        for (&name, &planned) in &expected {
+            if let Some(&observed) = actual.get(name) {
+                match planned.role() {
+                    PlannedStrongObjectSymbolRoleV1::PrimaryDefinition { primary_atom, .. } => {
+                        starts.entry(primary_atom).or_insert(observed);
+                    }
+                    PlannedStrongObjectSymbolRoleV1::AtomBoundaryStart { atom, .. } => {
+                        starts.insert(atom, observed);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
     let mut symbols = Vec::with_capacity(expected.len());
     let mut definitions = BTreeMap::<ObjectDefinitionPlanId, DefinitionAccumulator>::new();
     for (name, planned) in expected {
+        if !actual.contains_key(name) {
+            use super::ObjectSymbolAttributesV1 as Attrs;
+            use PlannedStrongObjectSymbolRoleV1 as Role;
+            if let Role::AtomBoundaryEnd { atom, .. } | Role::AtomBoundaryStart { atom, .. } =
+                planned.role()
+                && let Some(start) = starts.get(&atom)
+                && let Some(section_ordinal) = start.section_ordinal()
+                && let Attrs::Elf { size, .. } | Attrs::Wasm { size, .. } = start.attributes()
+            {
+                let value = if matches!(planned.role(), Role::AtomBoundaryEnd { .. }) {
+                    start
+                        .value()
+                        .checked_add(size)
+                        .ok_or(ObjectDefinitionReadError::InvalidPlannedSymbolSet)?
+                } else {
+                    start.value()
+                };
+                record_definition_symbol(
+                    &mut definitions,
+                    planned.role(),
+                    SymbolLocation {
+                        table_index: start.table_index(),
+                        section_ordinal,
+                        value,
+                    },
+                )?;
+                continue;
+            }
+        }
         let observed = actual.get(&name).ok_or_else(|| {
             ObjectDefinitionReadError::MissingExternalStrongDefinition {
                 name: name.to_vec(),

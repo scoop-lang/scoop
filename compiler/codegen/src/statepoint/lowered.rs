@@ -86,3 +86,31 @@ pub(super) fn finalize(module: &LlvmModule<'_>, explicit_call_slots: bool) -> Lo
     }
     LoweredSafepoints { roots }
 }
+
+pub(super) fn explicit_frames(
+    module: &LlvmModule<'_>,
+    profile: ValidatedBackendProfile,
+) -> Result<LoweredSafepoints, CodegenError> {
+    unsafe extern "C" {
+        fn scoop_lower_explicit_frames(module: LLVMModuleRef, wasm: bool) -> *mut std::ffi::c_char;
+    }
+    // SAFETY: the pass runs synchronously on this owned module and returns
+    // either null or a diagnostic allocated with LLVMCreateMessage.
+    let diagnostic = unsafe {
+        scoop_lower_explicit_frames(
+            module.as_mut_ptr(),
+            profile.lir_target_profile().native_object_format()
+                == scoop_lir::NativeObjectFormat::Wasm,
+        )
+    };
+    if !diagnostic.is_null() {
+        let reason = unsafe { std::ffi::CStr::from_ptr(diagnostic) }
+            .to_string_lossy()
+            .into_owned();
+        unsafe { inkwell::llvm_sys::core::LLVMDisposeMessage(diagnostic) };
+        return Err(CodegenError::internal(reason));
+    }
+    Ok(LoweredSafepoints {
+        roots: BTreeMap::new(),
+    })
+}

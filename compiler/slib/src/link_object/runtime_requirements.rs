@@ -95,7 +95,11 @@ pub fn verify_runtime_and_eh_requirements_v1(
         let eh = eh_registry.requirement_for_object_symbol(binding.symbol());
         match (runtime, eh) {
             (Some(contract), None) => {
-                validate_runtime_relocation(contract, binding.relocation_form())?;
+                validate_runtime_relocation(
+                    selection.target(),
+                    contract,
+                    binding.relocation_form(),
+                )?;
                 runtime_requirements.push(RuntimeAbiRequirementUseV1 {
                     use_site: CanonicalUndefinedRelocationUseV1::from(binding),
                     contract: contract.clone(),
@@ -136,11 +140,12 @@ pub fn verify_runtime_and_eh_requirements_v1(
 }
 
 fn validate_runtime_relocation(
+    target: scoop_lir::LirTargetProfile,
     contract: &RuntimeSymbolContractV1,
     form: VerifiedObjectRelocationFormV1,
 ) -> Result<(), RuntimeAndEhRequirementValidationError> {
     let is_thread_local = matches!(
-        contract.symbol().machine_contract(),
+        contract.symbol().machine_contract(target),
         scoop_lir::CompilerNativeContractV1::Data {
             thread_local: true,
             ..

@@ -4,7 +4,14 @@ from pathlib import Path
 
 from build_support import ROOT
 from library_sources import BUNDLED_CONES
-from target_catalog import HMOS_TARGET, PROFILING_TARGETS, TARGETS, WASM_GC, linux_compiler_builtins
+from target_catalog import (
+    HMOS_TARGET,
+    PROFILING_TARGETS,
+    TARGETS,
+    UNWIND_TARGETS,
+    WASM_GC,
+    linux_compiler_builtins,
+)
 
 
 def library_files(sysroot, target):
@@ -24,7 +31,7 @@ def library_files(sysroot, target):
     )
     names = [f"{cone}.slib" for cone in BUNDLED_CONES]
     names.extend(f"{variant}/{name}" for variant in variants for name in (archive, "index.cbor"))
-    if facts["os"] in ("windows", "linux"):
+    if target in UNWIND_TARGETS:
         names.append("unwind/lib/libunwind.a")
     if builtins := linux_compiler_builtins(target):
         names.append(f"unwind/lib/{builtins}")

@@ -436,10 +436,15 @@ pub(crate) fn tagged_ty<'ctx>(
     let mut fields: Vec<BasicTypeEnum> = vec![integer_ty(context, tag).into()];
     let mut cursor = tag.bytes();
     for offset in references {
-        let end = offset.checked_add(8).ok_or_else(|| {
-            CodegenError::internal("tagged enum reference offset overflows u64".to_string())
-        })?;
-        if offset < cursor || offset % 8 != 0 || end > size {
+        let end = offset
+            .checked_add(managed_address_space.layout.size_bytes())
+            .ok_or_else(|| {
+                CodegenError::internal("tagged enum reference offset overflows u64".to_string())
+            })?;
+        if offset < cursor
+            || offset % managed_address_space.layout.alignment_bytes() != 0
+            || end > size
+        {
             return Err(CodegenError::internal(format!(
                 "invalid tagged enum reference slot [{offset}, {end}) for size {size}"
             )));

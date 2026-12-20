@@ -11,6 +11,8 @@
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Target/TargetMachine.h"
 
+void scoop_lower_metadata_addresses(llvm::Module &M);
+
 extern "C" LLVMMemoryBufferRef
 scoop_emit_metadata_object(LLVMTargetMachineRef target, LLVMModuleRef module) {
   auto &machine = *reinterpret_cast<llvm::TargetMachine *>(target);
@@ -28,6 +30,7 @@ scoop_emit_metadata_object(LLVMTargetMachineRef target, LLVMModuleRef module) {
     return nullptr;
   // The metadata partition contains globals, aliases and function declarations.
   // AsmPrinter still owns target layout, TLS, debug info and inline assembly.
+  scoop_lower_metadata_addresses(*llvm::unwrap(module));
   passes.run(*llvm::unwrap(module));
   return LLVMCreateMemoryBufferWithMemoryRangeCopy(bytes.data(), bytes.size(),
                                                    "scoop metadata");

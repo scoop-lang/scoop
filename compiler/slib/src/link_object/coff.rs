@@ -29,7 +29,7 @@ impl CoffRelocationKind {
     fn decode(machine: ObjectMachineV1, kind: u16) -> Option<Self> {
         match machine {
             ObjectMachineV1::X86_64 => amd64::relocation_kind(kind),
-            ObjectMachineV1::Aarch64 => None,
+            ObjectMachineV1::Aarch64 | ObjectMachineV1::Arm | ObjectMachineV1::Wasm32 => None,
         }
     }
 
@@ -87,6 +87,8 @@ fn envelope<'data, H: CoffHeader>(
     let machine = object_target.machine();
     let architecture = match machine {
         ObjectMachineV1::Aarch64 => Architecture::Aarch64,
+        ObjectMachineV1::Arm => Architecture::Arm,
+        ObjectMachineV1::Wasm32 => return Err(error("Wasm has no COFF machine")),
         ObjectMachineV1::X86_64 => Architecture::X86_64,
     };
     if file.architecture() != architecture || file.kind() != ObjectKind::Relocatable {

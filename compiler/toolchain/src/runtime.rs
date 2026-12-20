@@ -29,6 +29,9 @@ struct RuntimeComponents {
     arch: &'static [&'static str],
     frame: &'static [&'static str],
     managed_entry: &'static [&'static str],
+    stack_maps: &'static [&'static str],
+    trace_capture: &'static [&'static str],
+    trace_format: &'static [&'static str],
     trace: &'static [&'static str],
     trace_loader: &'static [&'static str],
     metadata_image_ops_flag: &'static str,
@@ -36,7 +39,7 @@ struct RuntimeComponents {
     managed_frame_ops_flag: &'static str,
     c_long_size_flag: &'static str,
     gc_forwarding_flag: &'static str,
-    lsda: BackendLsdaEncodingsV1,
+    lsda: Option<BackendLsdaEncodingsV1>,
     os_flags: &'static [&'static str],
     image_flags: &'static [&'static str],
     frame_flags: &'static [&'static str],
@@ -66,6 +69,12 @@ impl ValidatedRuntimeBuildProfile {
                 sources::UNIX_TRACE,
                 sources::LINUX_THREAD_VM_OPS,
             ),
+            TargetOs::Wasi => (
+                sources::WASI_OS,
+                &[],
+                &[] as &[&str],
+                "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_wasi_thread_vm_ops",
+            ),
             TargetOs::Windows => (
                 sources::WINDOWS_OS,
                 &["-D__SEH__", "-D_CRT_SECURE_NO_WARNINGS"],
@@ -73,7 +82,7 @@ impl ValidatedRuntimeBuildProfile {
                 sources::WINDOWS_THREAD_VM_OPS,
             ),
         };
-        let c_long_size_flag = match definition.native_environment.c_long_size_bytes() {
+        let c_long_size_flag = match definition.data_model.c_long_size_bytes() {
             4 => "-DSCOOP_TARGET_LONG_SIZE=4",
             8 => "-DSCOOP_TARGET_LONG_SIZE=8",
             size => {
@@ -93,8 +102,11 @@ impl ValidatedRuntimeBuildProfile {
             target.native_object_format(),
             target.object_target().machine(),
         ) {
+            (NativeObjectFormat::Wasm, _) => (sources::STATIC_IMAGE, &[]),
             (NativeObjectFormat::MachO64, _) => (sources::MACHO_IMAGE, &[]),
-            (NativeObjectFormat::Elf64, _) => (sources::ELF_IMAGE, &["-fvisibility=hidden"]),
+            (NativeObjectFormat::Elf64 | NativeObjectFormat::Elf32, _) => {
+                (sources::ELF_IMAGE, &["-fvisibility=hidden"])
+            }
             (NativeObjectFormat::Coff64, scoop_lir::ObjectMachineV1::X86_64) => {
                 (sources::PE_IMAGE, &[sources::PE_AMD64_IMAGE_MACHINE])
             }
@@ -107,7 +119,15 @@ impl ValidatedRuntimeBuildProfile {
         };
         let (loaded_image, trace_loader, metadata_image_ops_flag): (&[&str], &[&str], &str) =
             match (definition.os, target.native_object_format()) {
-                (TargetOs::Linux | TargetOs::Hmos, NativeObjectFormat::Elf64) => (
+                (TargetOs::Wasi, NativeObjectFormat::Wasm) => (
+                    &[],
+                    &[],
+                    "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_static_metadata_image_ops",
+                ),
+                (
+                    TargetOs::Linux | TargetOs::Hmos,
+                    NativeObjectFormat::Elf64 | NativeObjectFormat::Elf32,
+                ) => (
                     sources::LINUX_ELF_LOADED_IMAGE,
                     sources::LINUX_ELF_TRACE_LOADER,
                     sources::LINUX_ELF_METADATA_IMAGE_OPS,
@@ -126,23 +146,25 @@ impl ValidatedRuntimeBuildProfile {
                 }
             };
         let arch = match target.architecture() {
+            TargetArchitecture::Armv7 | TargetArchitecture::Wasm32 => sources::PORTABLE_FLOAT,
             TargetArchitecture::Aarch64 => sources::AARCH64,
             TargetArchitecture::X86_64 => sources::X86_64,
         };
         let backend = definition.selection.backend().contract();
-        let (frame, managed_frame_ops_flag) = match backend.machine_frame_recovery {
-            MachineFrameRecoveryV1::DarwinAarch64Fixed => (
+        let (frame, managed_frame_ops_flag) = match backend.stack_roots.machine_frame() {
+            None => (&[] as &[&str], "-DSCOOP_EXPLICIT_FRAMES=1"),
+            Some(MachineFrameRecoveryV1::DarwinAarch64Fixed) => (
                 sources::DARWIN_AARCH64_FRAME,
                 sources::DARWIN_AARCH64_FRAME_OPS,
             ),
-            MachineFrameRecoveryV1::LinuxAarch64Fixed => (
+            Some(MachineFrameRecoveryV1::LinuxAarch64Fixed) => (
                 sources::LINUX_AARCH64_FRAME,
                 sources::LINUX_AARCH64_FRAME_OPS,
             ),
-            MachineFrameRecoveryV1::SysvAmd64Fixed => {
+            Some(MachineFrameRecoveryV1::SysvAmd64Fixed) => {
                 (sources::SYSV_AMD64_FRAME, sources::SYSV_AMD64_FRAME_OPS)
             }
-            MachineFrameRecoveryV1::WindowsAmd64VirtualUnwind => (
+            Some(MachineFrameRecoveryV1::WindowsAmd64VirtualUnwind) => (
                 sources::WINDOWS_AMD64_VIRTUAL_UNWIND,
                 sources::WINDOWS_AMD64_FRAME_OPS,
             ),
@@ -152,29 +174,39 @@ impl ValidatedRuntimeBuildProfile {
             // Linux AAPCS64 already forbids a red zone. GCC has no AArch64 flag for it.
             _ => &[],
         };
-        let managed_entry = match (target.procedure_abi(), target.object_target()) {
-            (ProcedureAbi::DarwinAarch64, ObjectTargetProfileV1::MachOAarch64) => {
-                sources::DARWIN_AARCH64_MACHO_MANAGED_ENTRY
+        let physical = backend.stack_roots.machine_frame().is_some();
+        let managed_entry = if !physical {
+            sources::EXPLICIT_ENTRIES
+        } else {
+            match (target.procedure_abi(), target.object_target()) {
+                (ProcedureAbi::DarwinAarch64, ObjectTargetProfileV1::MachOAarch64) => {
+                    sources::DARWIN_AARCH64_MACHO_MANAGED_ENTRY
+                }
+                (ProcedureAbi::Aapcs64, ObjectTargetProfileV1::ElfAarch64) => {
+                    sources::AAPCS64_ELF_MANAGED_ENTRY
+                }
+                (ProcedureAbi::SysvAmd64, ObjectTargetProfileV1::MachOX86_64) => {
+                    sources::SYSV_AMD64_MACHO_MANAGED_ENTRY
+                }
+                (ProcedureAbi::SysvAmd64, ObjectTargetProfileV1::ElfX86_64) => {
+                    sources::SYSV_AMD64_ELF_MANAGED_ENTRY
+                }
+                (ProcedureAbi::Win64, ObjectTargetProfileV1::CoffAmd64) => {
+                    sources::WIN64_COFF_MANAGED_ENTRY
+                }
+                _ => {
+                    return Err(crate::ToolchainError::new(
+                        scoop_source::DiagnosticCode::E2307,
+                        "no runtime ManagedEntry for the selected procedure ABI and object target"
+                            .into(),
+                    ));
+                }
             }
-            (ProcedureAbi::Aapcs64, ObjectTargetProfileV1::ElfAarch64) => {
-                sources::AAPCS64_ELF_MANAGED_ENTRY
-            }
-            (ProcedureAbi::SysvAmd64, ObjectTargetProfileV1::MachOX86_64) => {
-                sources::SYSV_AMD64_MACHO_MANAGED_ENTRY
-            }
-            (ProcedureAbi::SysvAmd64, ObjectTargetProfileV1::ElfX86_64) => {
-                sources::SYSV_AMD64_ELF_MANAGED_ENTRY
-            }
-            (ProcedureAbi::Win64, ObjectTargetProfileV1::CoffAmd64) => {
-                sources::WIN64_COFF_MANAGED_ENTRY
-            }
-            _ => {
-                return Err(crate::ToolchainError::new(
-                    scoop_source::DiagnosticCode::E2307,
-                    "no runtime ManagedEntry for the selected procedure ABI and object target"
-                        .into(),
-                ));
-            }
+        };
+        let trace_format: &[&str] = match target.native_object_format() {
+            NativeObjectFormat::Elf32 | NativeObjectFormat::Elf64 => sources::ELF_TRACE,
+            NativeObjectFormat::MachO64 => sources::MACHO_TRACE,
+            NativeObjectFormat::Coff64 | NativeObjectFormat::Wasm => &[],
         };
         let components = RuntimeComponents {
             os,
@@ -183,8 +215,15 @@ impl ValidatedRuntimeBuildProfile {
             arch,
             frame,
             managed_entry,
-            trace,
-            trace_loader,
+            stack_maps: if physical { sources::STACK_MAPS } else { &[] },
+            trace_capture: if physical {
+                sources::PHYSICAL_TRACE
+            } else {
+                sources::DISABLED_TRACE
+            },
+            trace_format: if physical { trace_format } else { &[] },
+            trace: if physical { trace } else { &[] },
+            trace_loader: if physical { trace_loader } else { &[] },
             metadata_image_ops_flag,
             thread_vm_ops_flag,
             managed_frame_ops_flag,
@@ -207,6 +246,16 @@ impl ValidatedRuntimeBuildProfile {
         let components = self.components;
         sources::COMMON
             .iter()
+            .chain(components.stack_maps)
+            .chain(
+                if self.target.exception_model() == scoop_lir::TargetExceptionModelV1::Explicit {
+                    &[]
+                } else {
+                    sources::NATIVE_EH
+                },
+            )
+            .chain(components.trace_capture)
+            .chain(components.trace_format)
             .chain(if enable_profiling {
                 sources::PROFILING
             } else {
@@ -228,7 +277,7 @@ impl ValidatedRuntimeBuildProfile {
     pub fn runtime_c_flags(self) -> Vec<String> {
         let components = self.components;
         let lsda = components.lsda;
-        let omitted_type_table = lsda.omitted_type_table.unwrap_or(0xff);
+
         components
             .os_flags
             .iter()
@@ -239,22 +288,32 @@ impl ValidatedRuntimeBuildProfile {
             .chain(match self.target.procedure_abi() {
                 ProcedureAbi::DarwinAarch64 => Some("-DSCOOP_DARWIN_AARCH64_FLOAT=1"),
                 ProcedureAbi::SysvAmd64 | ProcedureAbi::Win64 => Some("-DSCOOP_X86_64_FLOAT=1"),
-                ProcedureAbi::Aapcs64 => None,
+                ProcedureAbi::Aapcs64 | ProcedureAbi::Aapcs32Vfp | ProcedureAbi::WasmBasic => None,
             })
             .chain([
                 components.metadata_image_ops_flag,
                 components.thread_vm_ops_flag,
                 components.managed_frame_ops_flag,
-                components.c_long_size_flag,
-                components.gc_forwarding_flag,
             ])
             .map(str::to_owned)
-            .chain([
-                format!("-DSCOOP_EH_LP_START_ENCODING={:#04x}", lsda.lp_start),
-                format!("-DSCOOP_EH_TTYPE_ENCODING={:#04x}", lsda.type_table),
-                format!("-DSCOOP_EH_CALL_SITE_ENCODING={:#04x}", lsda.call_site),
-                format!("-DSCOOP_EH_OMITTED_TTYPE_ENCODING={omitted_type_table:#04x}"),
-            ])
+            .chain([format!(
+                "-DSCOOP_TARGET_POINTER_SIZE={}",
+                self.target.data_pointer().layout().size_bytes()
+            )])
+            .chain(
+                (self.target.exception_model() == scoop_lir::TargetExceptionModelV1::Explicit)
+                    .then(|| "-DSCOOP_EXPLICIT_EH=1".to_owned()),
+            )
+            .chain([components.c_long_size_flag, components.gc_forwarding_flag].map(str::to_owned))
+            .chain(lsda.into_iter().flat_map(|lsda| {
+                let omitted_type_table = lsda.omitted_type_table.unwrap_or(0xff);
+                [
+                    format!("-DSCOOP_EH_LP_START_ENCODING={:#04x}", lsda.lp_start),
+                    format!("-DSCOOP_EH_TTYPE_ENCODING={:#04x}", lsda.type_table),
+                    format!("-DSCOOP_EH_CALL_SITE_ENCODING={:#04x}", lsda.call_site),
+                    format!("-DSCOOP_EH_OMITTED_TTYPE_ENCODING={omitted_type_table:#04x}"),
+                ]
+            }))
             .collect()
     }
 

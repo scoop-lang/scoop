@@ -110,6 +110,7 @@ pub(super) fn finalized_link_object_fixture() -> (
     )
     .unwrap();
     let immortal_objects = crate::compute_strong_immortal_object_fingerprints_v1(
+        selection().target(),
         registrations.immortal_objects().clone(),
         production.canonical_shape_definitions(),
     )
@@ -121,6 +122,7 @@ pub(super) fn finalized_link_object_fixture() -> (
         crate::compute_strong_static_storage_shape_fingerprints_v1(static_storage_definitions)
             .unwrap();
     let static_storages = crate::compute_strong_static_storage_fingerprints_v1(
+        selection().target(),
         static_storage_shapes,
         production.canonical_shape_definitions(),
     )

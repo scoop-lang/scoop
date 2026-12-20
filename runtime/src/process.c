@@ -66,12 +66,18 @@ __attribute__((noinline)) static _Noreturn void report_failure(const char *messa
     terminate_process(1);
 }
 
+#ifdef SCOOP_EXPLICIT_FRAMES
+#define SCOOP_CALLER_PC 0
+#else
+#define SCOOP_CALLER_PC ((uintptr_t)__builtin_return_address(0))
+#endif
+
 _Noreturn void scoop_rt_trap(const char *message) {
-    report_failure(message, (uintptr_t)__builtin_return_address(0), 0);
+    report_failure(message, SCOOP_CALLER_PC, 0);
 }
 
 _Noreturn void scoop_rt_fatal(const char *message) {
-    report_failure(message, (uintptr_t)__builtin_return_address(0), 1);
+    report_failure(message, SCOOP_CALLER_PC, 1);
 }
 
 _Noreturn void scoop_rt_allocation_overflow(void) { scoop_rt_trap("array size overflow"); }

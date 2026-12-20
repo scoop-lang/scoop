@@ -15,9 +15,9 @@ typedef struct ScoopTaskContext {
     void *execution;
 } ScoopTaskContext;
 
-_Static_assert(sizeof(ScoopContextNode) == 48, "Context node ABI");
-_Static_assert(sizeof(ScoopTaskContext) == 32, "Task Context ABI");
+_Static_assert(sizeof(ScoopContextNode) == 16 + 4 * sizeof(void *), "Context node ABI");
+_Static_assert(sizeof(ScoopTaskContext) == 16 + 2 * sizeof(void *), "Task Context ABI");
 _Static_assert(offsetof(ScoopTaskContext, root) == 16, "Task Context root ABI");
-_Static_assert(offsetof(ScoopTaskContext, execution) == 24, "Task Context execution ABI");
+_Static_assert(offsetof(ScoopTaskContext, execution) == 16 + sizeof(void *), "Task Context execution ABI");
 
 #endif

@@ -28,6 +28,23 @@ impl Aggregate<'_> {
             ProcedureAbi::DarwinAarch64 | ProcedureAbi::Aapcs64 => self.aarch64(abi, position),
             ProcedureAbi::SysvAmd64 => self.sysv(),
             ProcedureAbi::Win64 => self.win64(),
+            ProcedureAbi::WasmBasic => {
+                let leaf = self.leaves.first()?;
+                (self.leaves.len() == 1
+                    && leaf.offset == 0
+                    && leaf.carrier.byte_size() == self.size)
+                    .then(|| AbiCoercion::One(self.part(leaf.carrier, 0, self.size)))
+            }
+            ProcedureAbi::Aapcs32Vfp => {
+                let carrier = if let Some(hfa) = self.hfa(position == AbiValuePosition::Argument) {
+                    hfa
+                } else if position == AbiValuePosition::Result && self.size <= 4 {
+                    AbiCarrier::Integer((self.size * 8) as u8)
+                } else {
+                    return None;
+                };
+                Some(AbiCoercion::One(self.part(carrier, 0, self.size)))
+            }
         }
     }
 
@@ -203,6 +220,9 @@ pub fn indirect_passing(abi: ProcedureAbi, value: &lir::NativeValue) -> lir::Ind
     match abi {
         ProcedureAbi::DarwinAarch64 | ProcedureAbi::Aapcs64 => {
             lir::IndirectPassing::CallerCopy { alignment: natural }
+        }
+        ProcedureAbi::Aapcs32Vfp | ProcedureAbi::WasmBasic => {
+            lir::IndirectPassing::ByValue { alignment: natural }
         }
         ProcedureAbi::SysvAmd64 => lir::IndirectPassing::ByValue {
             alignment: natural.max(std::num::NonZeroU64::new(8).unwrap()),

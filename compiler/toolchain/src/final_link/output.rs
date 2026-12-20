@@ -14,8 +14,8 @@ impl FinalOutputKind {
     pub fn dead_strip(self, target: LirTargetProfile, retain_symbols: bool) -> bool {
         use scoop_lir::NativeObjectFormat::*;
         match target.native_object_format() {
-            MachO64 | Elf64 => self == Self::Executable && !retain_symbols,
-            Coff64 => true,
+            MachO64 | Elf32 | Elf64 => self == Self::Executable && !retain_symbols,
+            Coff64 | Wasm => true,
         }
     }
 }

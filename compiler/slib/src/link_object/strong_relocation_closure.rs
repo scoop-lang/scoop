@@ -346,7 +346,7 @@ fn collect_relocation_bindings(
 ) -> Result<(), StrongRelocationClosureValidationError> {
     match relocation.shape() {
         VerifiedObjectRelocationShapeV1::Coff { target, .. }
-        | VerifiedObjectRelocationShapeV1::ElfRela { target, .. } => {
+        | VerifiedObjectRelocationShapeV1::SymbolWithAddend { target, .. } => {
             collect_target_binding(
                 relocation_index,
                 relocation,

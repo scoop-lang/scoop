@@ -307,6 +307,7 @@ fn actual_generic_library_emits_shared_odr_objects() {
                     DefinitionAtomRole::CompactUnwind,
                     DefinitionAtomRole::Stackmap,
                 ],
+                scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Wasm => &[],
                 scoop_lir::NativeObjectFormat::Elf64 => &[
                     DefinitionAtomRole::Lsda,
                     DefinitionAtomRole::EhFrame,

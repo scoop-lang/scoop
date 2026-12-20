@@ -29,6 +29,7 @@ typedef struct TypeMetadata {
 typedef struct Fixture {
     TypeMetadata *data;
     size_t size;
+    ScoopPlatformCodeRange code;
     ScoopPlatformImageRange ranges[2];
     ScoopPlatformMetadataImages loaded;
 } Fixture;
@@ -77,9 +78,11 @@ static void setup(Fixture *fixture) {
     fixture->ranges[0] =
         (ScoopPlatformImageRange){(uintptr_t)data, (uintptr_t)data + fixture->size};
     fixture->ranges[1] = (ScoopPlatformImageRange){low, high + 4};
+    fixture->code = (ScoopPlatformCodeRange){low, high + 4};
     qsort(fixture->ranges, 2, sizeof *fixture->ranges, range_order);
     fixture->loaded =
-        (ScoopPlatformMetadataImages){.ranges = fixture->ranges, .range_count = 2};
+        (ScoopPlatformMetadataImages){.code_ranges = &fixture->code, .code_range_count = 1,
+                                      .ranges = fixture->ranges, .range_count = 2};
     strcpy(data->text, "test");
     ScoopByteSpanV1 name = {(const uint8_t *)data->text, 4};
     data->image = (ScoopImageDescriptorV1){

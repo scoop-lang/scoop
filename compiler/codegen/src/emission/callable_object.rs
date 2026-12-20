@@ -6,7 +6,7 @@ use llvm_sys::core::LLVMDisposeMessage;
 use llvm_sys::prelude::{LLVMMemoryBufferRef, LLVMModuleRef, LLVMValueRef};
 use llvm_sys::target_machine::LLVMTargetMachineRef;
 use scoop_lir::{
-    CallableConstantKind, DefinitionSymbolPlanV1, LirTargetProfile, NativeObjectFormat,
+    CallableConstantKind, DefinitionSymbolPlanV1, NativeObjectFormat, ValidatedLirTargetSelection,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{CStr, c_char, c_void};
@@ -44,7 +44,7 @@ impl EmittedCallable {
 pub(super) fn emit(
     machine: &TargetMachine,
     prepared: PreparedCallableModule<'_>,
-    target: LirTargetProfile,
+    selection: ValidatedLirTargetSelection,
     definition: &DefinitionSymbolPlanV1,
 ) -> Result<EmittedCallable, CodegenError> {
     unsafe extern "C" fn record(output: *mut c_void, owner: LLVMValueRef, id: u64) {
@@ -52,6 +52,20 @@ pub(super) fn emit(
         unsafe { &mut *output.cast::<Vec<(LLVMValueRef, u64)>>() }.push((owner, id));
     }
 
+    let target = selection.target();
+    if selection.backend().contract().stack_roots == scoop_lir::StackRoots::ExplicitFrames {
+        let buffer = machine
+            .write_to_memory_buffer(&prepared.llvm, inkwell::targets::FileType::Object)
+            .map_err(|e| CodegenError::backend(format!("LLVM object emission: {e}"), e))?;
+        return Ok(EmittedCallable {
+            bytes: buffer.as_slice().to_vec(),
+            plan: CallableCodePlan {
+                safepoints: BTreeMap::new(),
+                has_unwind: prepared.has_unwind,
+            },
+            backend_constants: BTreeSet::new(),
+        });
+    }
     let owner = prepared.owner.as_value_ref();
     let mut sites = Vec::<(LLVMValueRef, u64)>::with_capacity(prepared.lowered.site_count());
     let mut message = ptr::null_mut();

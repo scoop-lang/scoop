@@ -55,6 +55,7 @@ pub(super) fn finalize(
     .map_err(BuiltinObjectProductionError::TypeFingerprints)?;
 
     let immortals = compute_strong_immortal_object_fingerprints_v1(
+        input.target_selection.target(),
         production.immortal_registrations().clone(),
         production.canonical_shape_definitions(),
     )
@@ -64,6 +65,7 @@ pub(super) fn finalize(
     let storages = compute_strong_static_storage_shape_fingerprints_v1(storages)
         .map_err(BuiltinObjectProductionError::StaticStorageShapeFingerprints)?;
     let storages = compute_strong_static_storage_fingerprints_v1(
+        input.target_selection.target(),
         storages,
         production.canonical_shape_definitions(),
     )

@@ -40,7 +40,7 @@ pub(super) fn generate(
                 .args(["--force", "--sign", "-"])
                 .arg(executable))?;
         }
-        NativeDebugTools::Elf { objcopy, .. } => {
+        NativeDebugTools::Elf { objcopy } | NativeDebugTools::Wasm { objcopy } => {
             run(Command::new(objcopy)
                 .arg("--only-keep-debug")
                 .arg(executable)
@@ -52,9 +52,11 @@ pub(super) fn generate(
                     "--strip-all"
                 })
                 .arg(executable))?;
-            let mut debuglink = std::ffi::OsString::from("--add-gnu-debuglink=");
-            debuglink.push(&path);
-            run(Command::new(objcopy).arg(debuglink).arg(executable))?;
+            if kind == DebugFileKind::Elf {
+                let mut debuglink = std::ffi::OsString::from("--add-gnu-debuglink=");
+                debuglink.push(&path);
+                run(Command::new(objcopy).arg(debuglink).arg(executable))?;
+            }
         }
     }
     if !path

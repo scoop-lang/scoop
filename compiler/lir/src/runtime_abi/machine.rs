@@ -27,10 +27,18 @@ pub enum CompilerNativeContractV1 {
 }
 
 impl RuntimeAbiSymbolV1 {
-    pub const fn machine_contract(self) -> CompilerNativeContractV1 {
+    pub const fn machine_contract(
+        self,
+        target: crate::LirTargetProfile,
+    ) -> CompilerNativeContractV1 {
         use CompilerNativeValueV1::{Boolean, Integer as I, Pointer as P, Void as V};
         use ManagedRuntimeFunction as M;
         use NoGcRuntimeFunction as N;
+        let word = target.data_pointer().layout().size_bytes();
+        let tls = !matches!(
+            target.native_object_format(),
+            crate::NativeObjectFormat::Wasm
+        );
         match self {
             Self::LirCall(RuntimeFunction::Managed(function)) => {
                 let (parameters, result): (&'static [_], _) = match function {
@@ -74,19 +82,20 @@ impl RuntimeAbiSymbolV1 {
                 leaf(parameters, result)
             }
             Self::CoreStringTypeDescriptor => CompilerNativeContractV1::Data {
-                byte_size: 152,
+                byte_size: if word == 4 { 128 } else { 152 },
                 alignment: 8,
                 thread_local: false,
                 mutable: false,
             },
-            Self::AllocationContext | Self::PollState | Self::ContextSlot => {
-                CompilerNativeContractV1::Data {
-                    byte_size: 8,
-                    alignment: 8,
-                    thread_local: true,
-                    mutable: true,
-                }
-            }
+            Self::AllocationContext
+            | Self::PollState
+            | Self::ContextSlot
+            | Self::PendingException => CompilerNativeContractV1::Data {
+                byte_size: word,
+                alignment: word,
+                thread_local: tls,
+                mutable: true,
+            },
             Self::GcEpoch => CompilerNativeContractV1::Data {
                 byte_size: 8,
                 alignment: 8,
@@ -94,8 +103,8 @@ impl RuntimeAbiSymbolV1 {
                 mutable: true,
             },
             Self::PageMap => CompilerNativeContractV1::Data {
-                byte_size: 32768,
-                alignment: 8,
+                byte_size: word * if word == 4 { 256 } else { 4096 },
+                alignment: word,
                 thread_local: false,
                 mutable: true,
             },
@@ -106,7 +115,16 @@ impl RuntimeAbiSymbolV1 {
                 mutable: true,
             },
             Self::AllocateSlow => managed(&[P, I(64)], P),
-            Self::WriteBarrier | Self::RecordDirtyCardGroup => leaf(&[P, I(64)], V),
+            Self::WriteBarrier
+            | Self::RecordDirtyCardGroup
+            | Self::EnterNativeSafe
+            | Self::EnterNativeBorrowed => {
+                if word == 4 {
+                    leaf(&[P, I(32)], V)
+                } else {
+                    leaf(&[P, I(64)], V)
+                }
+            }
             Self::PushPinFrame => leaf(&[P, P], V),
             Self::PopPinFrame => leaf(&[P], V),
             Self::FinishTlabAllocation | Self::PushCallerRoots => leaf(&[P, P, I(64)], V),
@@ -116,7 +134,6 @@ impl RuntimeAbiSymbolV1 {
             | Self::LeaveNativeSafe
             | Self::LeaveNativeBorrowed
             | Self::CallbackRelease => leaf(&[P], V),
-            Self::EnterNativeSafe | Self::EnterNativeBorrowed => leaf(&[P, I(64)], V),
             Self::CallbackRegister => leaf(&[P, P, P, I(32)], P),
             Self::CallbackState => leaf(&[P], I(32)),
             Self::CallbackInvoke => managed(&[P, P, P, P], I(32)),

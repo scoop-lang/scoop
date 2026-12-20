@@ -6,20 +6,26 @@ void scoop_rt_push_caller_roots(ScoopCallerRootFrame *frame, ScoopCallerRootEntr
     if (frame == NULL) {
         scoop_thread_fatal("invalid caller root frame");
     }
+#ifndef SCOOP_EXPLICIT_FRAMES
     if (count != 0 && entries == NULL) {
         scoop_thread_fatal("invalid caller root frame");
     }
-    for (uint64_t i = 0; i < count; i++) {
+#endif
+    for (uint64_t i = 0; entries != NULL && i < count; i++) {
         if (entries[i].base == NULL || entries[i].scan == NULL) {
             scoop_thread_fatal("invalid caller root frame");
         }
     }
+#ifndef SCOOP_EXPLICIT_FRAMES
     for (ScoopCallerRootFrame *active = state->caller_roots; active != NULL;
          active = active->previous) {
         if (active == frame) {
             scoop_thread_fatal("caller root frame is already active");
         }
     }
+#else
+    if (state->caller_roots == frame) scoop_thread_fatal("duplicate caller root frame");
+#endif
     frame->previous = state->caller_roots;
     frame->entries = entries;
     frame->count = count;

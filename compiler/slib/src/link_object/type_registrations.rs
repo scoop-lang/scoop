@@ -2,7 +2,6 @@
 
 mod binding;
 pub use binding::*;
-pub(in crate::link_object) mod record;
 mod versioned;
 pub(in crate::link_object) use versioned::{
     LinkDescriptorReference, LinkDispatchCallableReference,

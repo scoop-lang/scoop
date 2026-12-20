@@ -12,7 +12,8 @@ pub(super) fn find(
     let format = profile.target().native_object_format();
     let suffixes = match format {
         NativeObjectFormat::Coff64 => windows::suffixes(key)?,
-        NativeObjectFormat::Elf64 => {
+        NativeObjectFormat::Wasm => elf_suffixes(name, key.kind(), LinkMode::Static)?,
+        NativeObjectFormat::Elf32 | NativeObjectFormat::Elf64 => {
             let elf = profile.elf_inputs().ok_or_else(|| {
                 error(
                     scoop_source::DiagnosticCode::ICE2201,

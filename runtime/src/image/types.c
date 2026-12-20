@@ -30,7 +30,7 @@ static void collect_types(ScoopImageRegistry *registry) {
         }
         const ScoopTypeDescriptor *td = type->descriptor;
         scoop_metadata_range(&check, td, 1, sizeof *td, 8, "TypeDescriptor header range");
-        scoop_metadata_range(&check, td, sizeof *td + (uint64_t)td->related_type_count * 8, 1,
+        scoop_metadata_range(&check, td, sizeof *td + (uint64_t)td->related_type_count * sizeof(void *), 1,
                              8, "TypeDescriptor related types range");
         scoop_metadata_bytes(&check, td->diagnostic_name, "diagnostic name span");
         if (td->diagnostic_name.length == 0) {
@@ -53,8 +53,10 @@ static void collect_callables(ScoopImageRegistry *registry) {
     for (size_t index = 0; index < table->count; index++) {
         ScoopMetadataCheck check = scoop_record_check(registry, SCOOP_RECORD_CALLABLE, index);
         const ScoopCallableRegistrationDescriptorV1 *callable = table->entries[index].record;
-        scoop_metadata_range(&check, (const void *)(uintptr_t)callable->entry, 1, 1, 1,
-                             "entry range");
+        uintptr_t entry = (uintptr_t)callable->entry;
+        if (!scoop_image_code_range_contains(check.loaded, entry, entry)) {
+            scoop_metadata_fatal(&check, "entry range");
+        }
         registry->callable_addresses[index] =
             (ScoopRecordAddress){(uintptr_t)callable->entry, index};
     }

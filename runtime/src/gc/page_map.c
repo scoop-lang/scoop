@@ -15,7 +15,7 @@ static size_t radix_index(uintptr_t address, unsigned shift) {
 
 ScoopGcRegion *scoop_heap_region_for_address(uintptr_t address) {
     PageMapEntry *node = scoop_gc_page_map;
-    for (unsigned shift = 52; shift > GC_CHUNK_SHIFT; shift -= GC_RADIX_BITS) {
+    for (unsigned shift = sizeof(uintptr_t) * 8 - GC_RADIX_BITS; shift > GC_CHUNK_SHIFT; shift -= GC_RADIX_BITS) {
         node = atomic_load_explicit(&node[radix_index(address, shift)], memory_order_acquire);
         if (node == NULL) {
             return NULL;
@@ -26,7 +26,7 @@ ScoopGcRegion *scoop_heap_region_for_address(uintptr_t address) {
 
 static PageMapEntry *leaf_for_publication(uintptr_t address) {
     PageMapEntry *node = scoop_gc_page_map;
-    for (unsigned shift = 52; shift > GC_CHUNK_SHIFT; shift -= GC_RADIX_BITS) {
+    for (unsigned shift = sizeof(uintptr_t) * 8 - GC_RADIX_BITS; shift > GC_CHUNK_SHIFT; shift -= GC_RADIX_BITS) {
         PageMapEntry *slot = &node[radix_index(address, shift)];
         PageMapEntry *child = atomic_load_explicit(slot, memory_order_relaxed);
         if (child == NULL) {
@@ -55,7 +55,7 @@ void scoop_heap_page_map_remove(const ScoopGcRegion *region) {
     for (size_t offset = 0; offset < region->size; offset += GC_CHUNK_SIZE) {
         uintptr_t address = region->base + offset;
         PageMapEntry *node = scoop_gc_page_map;
-        for (unsigned shift = 52; shift > GC_CHUNK_SHIFT; shift -= GC_RADIX_BITS) {
+        for (unsigned shift = sizeof(uintptr_t) * 8 - GC_RADIX_BITS; shift > GC_CHUNK_SHIFT; shift -= GC_RADIX_BITS) {
             node = atomic_load_explicit(&node[radix_index(address, shift)], memory_order_relaxed);
         }
         atomic_store_explicit(&node[radix_index(address, GC_CHUNK_SHIFT)], NULL,
@@ -80,4 +80,4 @@ static bool prune_node(PageMapEntry *node, unsigned depth) {
     return empty;
 }
 
-void scoop_heap_page_map_prune(void) { (void)prune_node(scoop_gc_page_map, 3); }
+void scoop_heap_page_map_prune(void) { (void)prune_node(scoop_gc_page_map, SCOOP_GC_RADIX_LEVELS - 1); }

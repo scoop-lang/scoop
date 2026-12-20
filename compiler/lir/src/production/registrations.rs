@@ -326,6 +326,31 @@ pub enum RegistrationTableV1 {
     Callable,
 }
 
+impl RegistrationTableV1 {
+    /// Physical record size in scoop_runtime_metadata_v1.h, including tail padding.
+    pub const fn descriptor_size(self, pointer_bytes: u32) -> u64 {
+        match self {
+            Self::StaticStorage => 200,
+            Self::ImmortalObject => 152,
+            Self::InitializationUnit => {
+                if pointer_bytes == 4 {
+                    264
+                } else {
+                    288
+                }
+            }
+            Self::Type => 144,
+            Self::Callable => {
+                if pointer_bytes == 4 {
+                    144
+                } else {
+                    152
+                }
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RegistrationIdentityBuildError {
     UnknownDefinition(ObjectDefinitionPlanId),

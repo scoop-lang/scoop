@@ -60,6 +60,9 @@ impl ApplePlatform {
         let architecture = match architecture {
             TargetArchitecture::Aarch64 => "aarch64",
             TargetArchitecture::X86_64 => "x86_64",
+            TargetArchitecture::Armv7 | TargetArchitecture::Wasm32 => {
+                panic!("not an Apple architecture")
+            }
         };
         self.versioned_triple(architecture, minimum)
     }
@@ -86,5 +89,8 @@ pub const fn apple_architecture(architecture: TargetArchitecture) -> &'static st
     match architecture {
         TargetArchitecture::Aarch64 => "arm64",
         TargetArchitecture::X86_64 => "x86_64",
+        TargetArchitecture::Armv7 | TargetArchitecture::Wasm32 => {
+            panic!("not an Apple architecture")
+        }
     }
 }

@@ -148,7 +148,14 @@ class SysrootSelectionTests(unittest.TestCase):
             for target, facts in TARGET_FACTS.items():
                 with self.subTest(target=target):
                     plan = cone_plan(SYSROOT, Path(temporary), target)
-                    configured = prepare_sysroot.SYSTEM_CONES.get(facts["os"], sources)
+                    if target in (
+                        "armv7-unknown-linux-gnueabihf",
+                        "wasm32-wasip1",
+                        "wasm32-unknown-wasmgc",
+                    ):
+                        configured = ("scoop.core", "scoop.test")
+                    else:
+                        configured = prepare_sysroot.SYSTEM_CONES.get(facts["os"], sources)
                     selected = [
                         name for name in configured if has_target_sources(sources[name], target)
                     ]

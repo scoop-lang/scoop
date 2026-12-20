@@ -84,7 +84,10 @@ pub fn c_integer_extension(abi: ProcedureAbi, ty: &lir::CType) -> lir::CIntegerE
             lir::CType::Boolean => Extension::Zero,
             _ => Extension::None,
         },
-        ProcedureAbi::DarwinAarch64 | ProcedureAbi::SysvAmd64 => match ty {
+        ProcedureAbi::Aapcs32Vfp
+        | ProcedureAbi::WasmBasic
+        | ProcedureAbi::DarwinAarch64
+        | ProcedureAbi::SysvAmd64 => match ty {
             lir::CType::Integer(kind) | lir::CType::IntegralEnum { kind, .. }
                 if kind.width().bits() < 32 =>
             {

@@ -37,7 +37,7 @@ enum CBridgeCommandParameters {
         search_path: OsString,
     },
     Windows(crate::windows_c::WindowsCEnvironment),
-    Hmos {
+    ClangSysroot {
         native_sysroot: PathBuf,
         search_path: OsString,
         system_root: Option<OsString>,
@@ -126,7 +126,7 @@ impl ValidatedCBridgeToolchainInvocation {
         match &self.parameters {
             CBridgeCommandParameters::Darwin { sdk_root, .. } => Ok(sdk_root),
             CBridgeCommandParameters::Linux { .. }
-            | CBridgeCommandParameters::Hmos { .. }
+            | CBridgeCommandParameters::ClangSysroot { .. }
             | CBridgeCommandParameters::Windows(_) => {
                 Err(scoop_lir::CBridgePlatformError::ExpectedDarwin)
             }
@@ -137,12 +137,12 @@ impl ValidatedCBridgeToolchainInvocation {
         match self.parameters {
             CBridgeCommandParameters::Darwin { platform, .. } => Some(platform),
             CBridgeCommandParameters::Linux { .. }
-            | CBridgeCommandParameters::Hmos { .. }
+            | CBridgeCommandParameters::ClangSysroot { .. }
             | CBridgeCommandParameters::Windows(_) => None,
         }
     }
 
-    pub(crate) fn new_hmos(
+    pub(crate) fn new_clang_sysroot(
         target: LirTargetProfile,
         profile: CBridgeToolchainProfileV1,
         compiler_driver: PathBuf,
@@ -152,10 +152,10 @@ impl ValidatedCBridgeToolchainInvocation {
     ) -> Result<Self, CBridgeToolchainInvocationError> {
         if !matches!(
             profile.contract().platform(),
-            scoop_lir::CBridgePlatformContractV1::Hmos { .. }
+            scoop_lir::CBridgePlatformContractV1::ClangSysroot { .. }
         ) {
             return Err(CBridgeToolchainInvocationError::Platform(
-                scoop_lir::CBridgePlatformError::ExpectedHmos,
+                scoop_lir::CBridgePlatformError::ExpectedClangSysroot,
             ));
         }
         if !compiler_driver.is_absolute() {
@@ -169,7 +169,7 @@ impl ValidatedCBridgeToolchainInvocation {
             profile,
             compiler_driver,
             optimization: scoop_lir::OptimizationMode::Debug,
-            parameters: CBridgeCommandParameters::Hmos {
+            parameters: CBridgeCommandParameters::ClangSysroot {
                 native_sysroot,
                 search_path,
                 system_root,
@@ -230,7 +230,7 @@ impl ValidatedCBridgeToolchainInvocation {
         match &self.parameters {
             CBridgeCommandParameters::Darwin { sdk_root, .. } => Some(sdk_root),
             CBridgeCommandParameters::Linux { native_sysroot, .. } => native_sysroot.as_deref(),
-            CBridgeCommandParameters::Hmos { native_sysroot, .. } => Some(native_sysroot),
+            CBridgeCommandParameters::ClangSysroot { native_sysroot, .. } => Some(native_sysroot),
             CBridgeCommandParameters::Windows(environment) => environment.native_sysroot.as_deref(),
         }
     }
@@ -250,7 +250,7 @@ impl ValidatedCBridgeToolchainInvocation {
                 Some(("PATH", search_path.as_os_str())),
                 real_gcc.as_ref().map(|path| ("REALGCC", path.as_os_str())),
             ]),
-            CBridgeCommandParameters::Hmos {
+            CBridgeCommandParameters::ClangSysroot {
                 search_path,
                 system_root,
                 ..
@@ -330,26 +330,13 @@ impl ValidatedCBridgeToolchainInvocation {
                 }
             }
             CBridgeCommandParameters::Linux { native_sysroot, .. } => {
-                if family == crate::native_driver::NativeCompilerFamily::Clang {
-                    command.arg(format!(
-                        "--target={}",
-                        scoop_target_data::definition(self.target.id())
-                            .expect("validated target")
-                            .llvm_triple
-                    ));
-                }
-                command.args(
-                    crate::linux_target::LinuxTarget::select(self.target.id())
-                        .expect("validated Linux target")
-                        .machine
-                        .compiler_flags(),
-                );
+                crate::native_driver::configure_gnu_target(&mut command, self.target, family);
                 if let Some(root) = native_sysroot {
                     command.arg("--sysroot").arg(root);
                 }
             }
-            CBridgeCommandParameters::Hmos { native_sysroot, .. } => {
-                crate::hmos::configure_c(&mut command, native_sysroot);
+            CBridgeCommandParameters::ClangSysroot { native_sysroot, .. } => {
+                crate::clang_sdk::configure_c(self.target, &mut command, native_sysroot);
             }
             CBridgeCommandParameters::Windows(_) => {
                 unreachable!("Windows command was handled above")

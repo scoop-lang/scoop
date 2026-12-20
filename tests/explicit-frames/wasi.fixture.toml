@@ -1,0 +1,73 @@
+schema = 1
+name = "explicit-frames-wasi"
+root = "moving.scoop"
+inputs = ["moving.scoop"]
+tools = ["scoop", "scoopc", "cc"]
+tags = ["gc", "abi", "compiler-correctness"]
+
+[vars]
+toolchain = ["--target", "wasm32-wasip1", "--cc", "${cc}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--message-format", "json"]
+build_args = ["--scoopc", "${scoopc}", "--target-dir", "${work}/target"]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "${root}", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, {each = "${build_args}"}, "--release", "--enable-gc-stress"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "relink"
+argv = ["${scoop}", "link", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, "--enable-gc-stress", "--root-slib", "${build.result.root.path}", {each = "${build.result.dependencies}", field = "path", prefix = "--dependency-slib"}, "-o", "${work}/linked.wasm"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${work}/linked.wasm", same_as = "${build.result.output}"}]
+
+[[steps]]
+name = "debug"
+argv = ["${scoop}", "build", "${root}", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, {each = "${build_args}"}, "--profile", "debug", "-o", "${work}/debug.wasm"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${work}/debug.wasm.debug", exists = true}]
+
+[[steps]]
+name = "move"
+argv = ["${scoop}", "run", "${root}", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, {each = "${build_args}"}, "--release", "--enable-gc-stress"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "256\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+# The same cross-Cone application exercises argv, closures, exceptions and borrowed arrays on Wasm GC.
+[[steps]]
+name = "dependencies"
+argv = ["${scoop}", "run", "${repo}/tests/fixtures/driver/wasm-gc/app", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, {each = "${build_args}"}, "--release", "--enable-gc-stress", "--lockfile", "${work}/app.lock", "--", "共享"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "共享\n46\n42\n9\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "isolated"
+argv = ["${scoop}", "test", "${repo}/tests/fixtures/driver/wasm-gc-test/program", {each = "${toolchain}"}, {each = "${native_sysroot_args}"}, {each = "${build_args}"}, "--release", "--filter", "standalone", "--lockfile", "${work}/tests.lock"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "test-stderr"
+diagnostics = []
+checks = [
+    {actual = "${isolated.test_result.complete}", equals = true},
+    {actual = "${isolated.test_result.counts.passed}", equals = 1},
+]

@@ -87,11 +87,15 @@ impl Inputs {
                 } else {
                     "-DSCOOP_ENABLE_PROFILING=0"
                 }])
-                .chain([
-                    "-funwind-tables",
-                    "-fasynchronous-unwind-tables",
-                    "-fno-lto",
-                ])
+                .chain(
+                    ["-funwind-tables", "-fasynchronous-unwind-tables"]
+                        .into_iter()
+                        .filter(|_| {
+                            request.target.lir_target().exception_model()
+                                != scoop_lir::TargetExceptionModelV1::Explicit
+                        }),
+                )
+                .chain(["-fno-lto"])
                 .map(str::to_owned),
         );
         let path = |p: &Path| {
@@ -109,7 +113,7 @@ impl Inputs {
                 Some(deployment.minimum_os().packed())
             }
             scoop_lir::CBridgePlatformContractV1::Linux { .. }
-            | scoop_lir::CBridgePlatformContractV1::Hmos { .. }
+            | scoop_lir::CBridgePlatformContractV1::ClangSysroot { .. }
             | scoop_lir::CBridgePlatformContractV1::Windows { .. } => None,
         };
         let key = serde_json::to_vec(&(

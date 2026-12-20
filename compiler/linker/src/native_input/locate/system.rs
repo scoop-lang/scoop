@@ -10,6 +10,7 @@ pub(super) fn find(
 ) -> Result<LibraryResolution, LinkError> {
     match profile {
         ValidatedFinalLinkProfile::Darwin(_) => darwin(key, profile, observed),
+        ValidatedFinalLinkProfile::Wasi(_) => Err(missing(key, profile)),
         ValidatedFinalLinkProfile::Linux(linux) => linux_library(key, profile, linux),
         ValidatedFinalLinkProfile::Hmos(hmos) => hmos_library(key, profile, hmos, observed),
         ValidatedFinalLinkProfile::Windows(windows) => {

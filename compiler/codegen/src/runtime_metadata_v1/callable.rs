@@ -13,6 +13,7 @@ mod context_keys;
 
 const METADATA_ABI_VERSION: u64 = scoop_lir::RUNTIME_METADATA_ABI_VERSION_V1 as u64;
 const CALLABLE_REGISTRATION_DESCRIPTOR_MAGIC: u64 = 0x5343_4f4f_5043_414c;
+#[cfg(test)]
 const CALLABLE_REGISTRATION_DESCRIPTOR_SIZE: u64 = 152;
 
 /// One emitted runtime callable registration.
@@ -144,8 +145,11 @@ fn emit_registration<'ctx>(
         i64.const_int(CALLABLE_REGISTRATION_DESCRIPTOR_MAGIC, false)
             .into(),
         i32.const_int(METADATA_ABI_VERSION, false).into(),
-        i32.const_int(CALLABLE_REGISTRATION_DESCRIPTOR_SIZE, false)
-            .into(),
+        i32.const_int(
+            super::descriptor_size(llvm, super::CALLABLE_REGISTRATION_DESCRIPTOR),
+            false,
+        )
+        .into(),
     ]);
     let identity = registration_identity_value(
         context,

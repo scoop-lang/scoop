@@ -78,23 +78,33 @@ pub(crate) fn page_mapping<'ctx>(
     module: &Module<'ctx>,
     builder: &Builder<'ctx>,
     address: IntValue<'ctx>,
+    pointer_bytes: u32,
 ) -> Result<PointerValue<'ctx>, CodegenError> {
     let context = module.get_context();
     let ptr = context.ptr_type(AddressSpace::default());
     let i64_ty = context.i64_type();
     let symbol = scoop_lir::RuntimeAbiSymbolV1::PageMap.logical_symbol();
+    let (entries, shifts): (u32, &[u64]) = if pointer_bytes == 4 {
+        (256, &[24, 16])
+    } else {
+        (4096, &[52, 40, 28, 16])
+    };
     let root = module
         .get_global(symbol)
-        .unwrap_or_else(|| module.add_global(ptr.array_type(4096), None, symbol));
+        .unwrap_or_else(|| module.add_global(ptr.array_type(entries), None, symbol));
     let mut node = root.as_pointer_value();
-    for shift in [52, 40, 28, 16] {
+    for &shift in shifts {
         let shifted = builder
             .build_right_shift(address, i64_ty.const_int(shift, false), false, "page_shift")
             .map_err(error)?;
         let index = builder
-            .build_and(shifted, i64_ty.const_int(4095, false), "page_index")
+            .build_and(
+                shifted,
+                i64_ty.const_int(u64::from(entries - 1), false),
+                "page_index",
+            )
             .map_err(error)?;
-        // SAFETY: a heap destination has a published path of 4096-slot nodes.
+        // SAFETY: a heap destination has a published path of radix nodes.
         let slot = unsafe { builder.build_gep(ptr, node, &[index], "page_slot") }.map_err(error)?;
         let loaded = builder.build_load(ptr, slot, "page_entry").map_err(error)?;
         loaded

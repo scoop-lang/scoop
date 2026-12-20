@@ -77,6 +77,91 @@ macro_rules! expected_fields {
     };
 }
 
+impl ExpectedStruct {
+    fn for_pointer_bytes(self, pointer_bytes: u32) -> Self {
+        if pointer_bytes != 4 {
+            return self;
+        }
+        match self.name {
+            "ScoopItableEntryV1" => Self {
+                size: 8,
+                alignment: 4,
+                fields: expected_fields!("interface" => 0, "slots" => 4),
+                ..self
+            },
+            "ScoopTypeDescriptor" => Self {
+                size: 128,
+                fields: expected_fields!(
+                    "type_id" => 0,"instance_shape" => 8,"object_scan" => 72,"parent" => 76,
+                    "vtable" => 80,"itables" => 84,"itable_count" => 88,
+                    "diagnostic_name" => 96,"relation_kind" => 112,"related_type_count" => 116,
+                    "function_result" => 120,"release_hook" => 124,
+                ),
+                ..self
+            },
+            "ScoopCallableRegistrationDescriptorV1" => Self {
+                size: scoop_lir::RegistrationTableV1::Callable.descriptor_size(pointer_bytes),
+                alignment: 8,
+                fields: expected_fields!(
+                    "prefix" => 0,
+                    "registration" => 16,
+                    "entry" => 120,
+                    "context_keys" => 124,
+                    "context_key_count" => 128,
+                    "gc_map" => 136,
+                ),
+                ..self
+            },
+            "ScoopInitializationUnitDescriptorV1" => Self {
+                size: scoop_lir::RegistrationTableV1::InitializationUnit
+                    .descriptor_size(pointer_bytes),
+                alignment: 8,
+                fields: expected_fields!(
+                    "prefix" => 0,
+                    "registration" => 16,
+                    "schedule_kind" => 120,
+                    "reserved_zero" => 124,
+                    "diagnostic_path" => 128,
+                    "cell" => 144,
+                    "storage" => 148,
+                    "failure_root" => 152,
+                    "initializer_callable_id" => 156,
+                    "ensure_callable_id" => 188,
+                    "initializer_entry" => 220,
+                    "ensure_entry" => 224,
+                    "startup_gateway_callable_id" => 228,
+                    "startup_gateway" => 260,
+                ),
+                ..self
+            },
+            "ScoopRootEntryDescriptorV1" | "ScoopNativeAppEntryDescriptorV1" => Self {
+                size: 120,
+                alignment: 8,
+                fields: expected_fields!(
+                    "prefix" => 0,
+                    "owner_cone_identity" => 16,
+                    "callable_id" => 48,
+                    "gateway_callable_id" => 80,
+                    "failure_root" => 112,
+                    "gateway" => 116,
+                ),
+                ..self
+            },
+            _ => self,
+        }
+    }
+}
+
+fn descriptor_size(llvm: &inkwell::module::Module<'_>, descriptor: ExpectedStruct) -> u64 {
+    // SAFETY: the module owns the data layout for the duration of this query.
+    let bytes = unsafe {
+        llvm_sys::target::LLVMPointerSize(llvm_sys::target::LLVMGetModuleDataLayout(
+            llvm.as_mut_ptr(),
+        ))
+    };
+    descriptor.for_pointer_bytes(bytes).size
+}
+
 const DESCRIPTOR_PREFIX: ExpectedStruct = ExpectedStruct {
     name: "ScoopDescriptorPrefixV1",
     size: 16,
@@ -168,7 +253,7 @@ const STATIC_IMMORTAL_RELOCATION: ExpectedStruct = ExpectedStruct {
 };
 const STATIC_STORAGE_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
     name: "ScoopStaticStorageDescriptorV1",
-    size: 200,
+    size: scoop_lir::RegistrationTableV1::StaticStorage.descriptor_size(8),
     alignment: 8,
     fields: expected_fields!(
         "prefix" => 0,
@@ -187,7 +272,7 @@ const STATIC_STORAGE_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
 };
 const TYPE_REGISTRATION_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
     name: "ScoopTypeRegistrationDescriptorV1",
-    size: 144,
+    size: scoop_lir::RegistrationTableV1::Type.descriptor_size(8),
     alignment: 8,
     fields: expected_fields!(
         "prefix" => 0,
@@ -199,7 +284,7 @@ const TYPE_REGISTRATION_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
 };
 const CALLABLE_REGISTRATION_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
     name: "ScoopCallableRegistrationDescriptorV1",
-    size: 152,
+    size: scoop_lir::RegistrationTableV1::Callable.descriptor_size(8),
     alignment: 8,
     fields: expected_fields!(
         "prefix" => 0,
@@ -212,7 +297,7 @@ const CALLABLE_REGISTRATION_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
 };
 const IMMORTAL_OBJECT_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
     name: "ScoopImmortalObjectDescriptorV1",
-    size: 152,
+    size: scoop_lir::RegistrationTableV1::ImmortalObject.descriptor_size(8),
     alignment: 8,
     fields: expected_fields!(
         "prefix" => 0,
@@ -225,7 +310,7 @@ const IMMORTAL_OBJECT_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
 };
 const INITIALIZATION_UNIT_DESCRIPTOR: ExpectedStruct = ExpectedStruct {
     name: "ScoopInitializationUnitDescriptorV1",
-    size: 288,
+    size: scoop_lir::RegistrationTableV1::InitializationUnit.descriptor_size(8),
     alignment: 8,
     fields: expected_fields!(
         "prefix" => 0,
@@ -518,7 +603,11 @@ impl<'ctx> RuntimeMetadataV1Types<'ctx> {
             ),
             (IMAGE_DESCRIPTOR, self.image_descriptor),
         ] {
-            validate_struct_layout(target_data, expected, actual)?;
+            validate_struct_layout(
+                target_data,
+                expected.for_pointer_bytes(target_data.get_pointer_byte_size(None)),
+                actual,
+            )?;
         }
         Ok(())
     }
@@ -620,12 +709,16 @@ mod tests {
     }
 
     #[test]
-    fn metadata_layout_rejects_a_non_64_bit_pointer_profile() {
+    fn metadata_layout_matches_ilp32_targets() {
         let context = Context::create();
-        let target_data = TargetData::create("e-p:32:32-i64:64");
-        let error = RuntimeMetadataV1Types::new(&context)
-            .validate_layout(&target_data)
-            .expect_err("32-bit pointers must not satisfy metadata v1");
-        assert!(error.to_string().contains("ScoopItableEntryV1"), "{error}");
+        for target in [
+            scoop_target_data::LINUX_ARMV7_GNU,
+            scoop_target_data::WASM32_WASIP1,
+        ] {
+            let data = TargetData::create(target.canonical_llvm_data_layout());
+            RuntimeMetadataV1Types::new(&context)
+                .validate_layout(&data)
+                .expect("ILP32 runtime C ABI");
+        }
     }
 }

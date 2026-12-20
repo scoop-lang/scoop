@@ -1,0 +1,25 @@
+private class Node(val value: Int, val left: Node?, val right: Node?)
+private fun tree(depth: Int): Node {
+    if (depth == 0) return Node(1, None, None)
+    val left = tree(depth - 1)
+    if (depth == 3) gcCollect()
+    val right = tree(depth - 1)
+    return Node(left.value + right.value, Some(left), Some(right))
+}
+private fun fail(root: Node) {
+    gcCollect()
+    if (root.value == 256) throw IllegalArgumentException()
+}
+fun main() {
+    val root = tree(8)
+    try {
+        fail(root)
+        throw IllegalStateException()
+    } catch (_: IllegalArgumentException) {
+        gcCollect()
+        if (root.left!!.right!!.value != 64 || root.right!!.left!!.value != 64) {
+            throw IllegalStateException()
+        }
+        println(root.value)
+    }
+}

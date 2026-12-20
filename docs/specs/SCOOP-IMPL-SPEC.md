@@ -12,7 +12,7 @@ Wasm GC 的 `scoop link` 与 `scoop-link` 和普通应用构建复用同一 Wasm
 
 Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT 与 LLVM-MinGW＋UCRT，提供 Win64、SEH／statepoint 和 C++。构建与系统库入口见 [Windows 支持范围](../windows-targets/README.md)。项目仍处于未发布阶段；目标实现须满足本规范的编译／链接、运行时规范的 GC／异常合同及对应功能验收，不提供关闭异常或缺少精确根的临时 target。
 
-[scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
+[scoop-support](https://github.com/scoop-lang/scoop-support) 维护 LLVM、LLD、LLDB 和 libunwind 的补丁与原生构建。宿主 LLVM SDK 同时提供 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 启用实际使用的 AArch64、X86、ARM 和 WebAssembly backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
 发行清单 schema 3 关联每个 host 的 toolchain 和每个 canonical triple 的 target。toolchain 提供原生命令、扩展、LLVM／LLDB／Python、公共 C 头及许可。宿主包随附的外部子命令为 `scoop-pgo`。API 查询、桌面应用打包、示例阅读和移动应用工程工具由独立的可执行 Cone `scoop:scoop-api`、`scoop:scoop-bundle`、`scoop:scoop-example`、`scoop:scoop-ios`、`scoop:scoop-hmos` 及其内嵌材料提供，通过 `scoop install` 安装。原生目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。Wasm GC 目标包由 macOS ARM64 作业生成，所有宿主共用其中的 core／test、离线 API 和 `lib/wasm32-unknown-wasmgc/host.mjs`。离线查询与编译按同一目标目录选择文档。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
@@ -142,6 +142,19 @@ ELF image parser 按对象格式选入，只解释 program header、segment、Sc
 Darwin 的 metadata image 组件按运行时规范 2.8 定位承载 runtime 的实际模块。普通 executable 与 native host 加载的 dylib 使用同一 parser；地址范围、代码区间与普通 metadata 均来自该模块，GC 表由 callable 登记引用，不依赖专用 stackmap 段。runtime 源码变化沿原更新记录重建，不增加目标 profile、产物版本或独立镜像登记机制。
 
 Mach-O／ELF／COFF 的容器事实与其 machine 规则分别表达。共享对象 envelope 保存已选目标；Mach-O 符号、section、fat slice 和动态输入通过所选 machine 处理，不从 Mach-O 格式隐含 Darwin AArch64 身份。各架构 relocation 解码保留在对象所属模块，新增架构不得复用另一架构的 relocation 编码。
+
+### 1.1 显式根帧目标
+
+| canonical triple | 数据模型 | ISA | OS | 过程 ABI | 对象 | 栈根 | 最终链接 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `armv7-unknown-linux-gnueabihf` | ILP32 | ARMv7-A | Linux | AAPCS32 VFP | ELF32 EABI5 REL | 显式帧 | Linux GNU |
+| `wasm32-wasip1` | ILP32 | wasm32 | WASI | WebAssembly Basic C ABI | Wasm relocatable | 显式帧 | WASI command |
+
+目标目录独立选择 C 数据模型、栈对齐、ISA、OS、环境、过程 ABI、对象合同、异常模型、栈根和链接方式。C long 的宽度由数据模型给出。指针、槽、元数据和派发步长使用目标布局，语言整数宽度不变。WasmGC 继续由引擎管理引用，不能因为 ISA 相同选择其 LIR、库或链接器。
+
+两项均沿 LLVM 代码生成与 .slib 路径。精确活跃性在 LLVM IR 上计算，显式帧在机器指令选择前落实，沿正常和异常边执行 [运行时规范 §1.2](SCOOP-RUNTIME-SPEC.md) 的根恢复。仅机器栈图目标生成 PC 根表、执行机器帧恢复与栈图归一化。显式异常传播不产生原生 LSDA 依赖。宿主 LLVM SDK 的代码生成后端和目标运行库归档分开选择。ARMv7 与普通 wasm32 分别使用 ARM 和 WebAssembly 后端，由配套的 ld.lld 和 wasm-ld 链接，均不消费单独的 libunwind 归档。最终使用相应目标的 C 运行库及链接工具。交叉目标资源按 canonical triple 隔离。ELF32 沿用 ELF 的独立 DWARF 文件和 GNU debug link。WASI 的独立调试文件为保留 DWARF 自定义段的 Wasm 文件，后缀为 .debug，主模块不写 GNU debug link。
+
+WASI 的 run 和 test 用 PATH 中的 wasmtime 运行命令模块。应用接收命令行参数，测试时仅将临时事件目录映射给 WASI。普通测试使用模块级输出捕获，需要隔离的测试在独立实例中运行。ARMv7 在兼容 Linux 环境运行，也可交叉构建后交给模拟器。
 
 ## 2. 编译阶段与产物契约
 

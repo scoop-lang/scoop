@@ -10,8 +10,38 @@ pub fn validate_elf_object_envelope_v1(
     bytes: &[u8],
     target: TargetProfileId,
 ) -> Result<ValidatedObjectEnvelopeV1, ElfObjectError> {
+    let (object_target, architecture) = ElfArchitecture::select(target)?;
+    if architecture == ElfArchitecture::Arm {
+        let file = object::read::elf::ElfFile32::parse(bytes).map_err(error)?;
+        if !file.is_little_endian()
+            || file.kind() != ObjectKind::Relocatable
+            || file.architecture() != architecture.object_architecture()
+        {
+            return Err(error(
+                "expected a little-endian ARM ELF32 relocatable object",
+            ));
+        }
+        architecture.check_flags(file.elf_header().e_flags(file.endian()))?;
+        let rels = relocations::read_rel(&file, architecture)?;
+        return collect(&file, bytes, target, object_target, &rels);
+    }
     let object = ValidatedElfObject::read(bytes, target)?;
-    let file = object.file();
+    collect(
+        object.file(),
+        bytes,
+        target,
+        object.object_target,
+        object.relocations(),
+    )
+}
+
+fn collect<'data, H: FileHeader>(
+    file: &object::read::elf::ElfFile<'data, H>,
+    bytes: &'data [u8],
+    target: TargetProfileId,
+    object_target: ObjectTargetProfileV1,
+    relocations: &[ElfRelocation],
+) -> Result<ValidatedObjectEnvelopeV1, ElfObjectError> {
     let endian = file.endian();
     let mut sections = Vec::new();
     for section in file.sections() {
@@ -23,8 +53,8 @@ pub fn validate_elf_object_envelope_v1(
             file_offset: section.file_range().map(|r| r.0),
             flags: ObjectSectionFlagsV1::Elf {
                 section_type: header.sh_type(endian),
-                flags: header.sh_flags(endian),
-                entry_size: header.sh_entsize(endian),
+                flags: header.sh_flags(endian).into(),
+                entry_size: header.sh_entsize(endian).into(),
             },
             byte_size: section.size(),
             alignment_power: section.align().max(1).trailing_zeros(),
@@ -78,8 +108,7 @@ pub fn validate_elf_object_envelope_v1(
             },
         });
     }
-    let relocations = object
-        .relocations()
+    let relocations = relocations
         .iter()
         .map(|r| {
             let section = file.section_by_index(r.section).map_err(error)?;
@@ -102,8 +131,8 @@ pub fn validate_elf_object_envelope_v1(
                 .ok_or_else(|| error("null relocation section"))?,
                 offset: r.offset,
                 encoded_value: u64::from_le_bytes(value),
-                shape: ObjectRelocationShapeV1::ElfRela {
-                    machine: object.object_target.machine(),
+                shape: ObjectRelocationShapeV1::SymbolWithAddend {
+                    machine: object_target.machine(),
                     kind: r.kind,
                     target_symbol: u32::try_from(r.symbol.0).map_err(error)?,
                     addend: r.addend,
@@ -114,7 +143,7 @@ pub fn validate_elf_object_envelope_v1(
         .collect::<Result<_, ElfObjectError>>()?;
     Ok(ValidatedObjectEnvelopeV1 {
         byte_length: bytes.len() as u64,
-        format: ObjectEnvelopeFormatV1::new(target, object.object_target),
+        format: ObjectEnvelopeFormatV1::new(target, object_target),
         sections,
         symbols,
         relocations,

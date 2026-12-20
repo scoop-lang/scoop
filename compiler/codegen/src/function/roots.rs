@@ -127,7 +127,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             for leaf in item.leaves.as_slice() {
                 if leaf
                     .byte_offset
-                    .checked_add(8)
+                    .checked_add(u64::from(self.target_data.get_pointer_byte_size(None)))
                     .is_none_or(|end| end > source_size)
                 {
                     return Err(CodegenError::internal(format!(

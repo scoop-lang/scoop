@@ -127,6 +127,22 @@ pub fn host_executable_name(name: impl AsRef<OsStr>) -> OsString {
     name
 }
 
+pub(crate) fn bundled_llvm_tool(name: &str) -> Result<PathBuf, crate::ToolchainError> {
+    crate::installed_executable()?
+        .parent()
+        .and_then(Path::parent)
+        .map(|root| {
+            root.join("libexec/llvm/bin")
+                .join(crate::host_executable_name(name))
+        })
+        .ok_or_else(|| {
+            crate::ToolchainError::new(
+                scoop_source::DiagnosticCode::E2302,
+                "cannot locate the installed LLVM tools".into(),
+            )
+        })
+}
+
 pub fn installed_host_tool(name: &str) -> Result<PathBuf, crate::ToolchainError> {
     installed_executable().map(|path| path.with_file_name(host_executable_name(name)))
 }

@@ -36,7 +36,7 @@ static bool collect_ranges(const ScoopElfLoadedImageView *view,
                            ScoopPlatformCodeRange *stackmaps) {
     ScoopPlatformImageRange *ranges = NULL;
     for (size_t index = 0; index < view->program_header_count; ++index) {
-        const Elf64_Phdr *header = &view->program_headers[index];
+        const ScoopElfPhdr *header = &view->program_headers[index];
         if (header->p_type != PT_LOAD || header->p_memsz == 0) {
             continue;
         }

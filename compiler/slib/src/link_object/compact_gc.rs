@@ -32,7 +32,9 @@ pub fn compact_callable_gc_object_v1(
         .ok_or_else(|| error("unknown GC frame profile"))?
         .backend()
         .contract()
-        .machine_frame_recovery;
+        .stack_roots
+        .machine_frame()
+        .ok_or_else(|| error("target does not emit stack maps"))?;
     let map = codec::encode(frame, records.iter().map(|record| record.normalized()))?;
     match object::FileKind::parse(bytes).map_err(error)? {
         object::FileKind::MachO64 => macho::replace(bytes, &map),

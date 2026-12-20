@@ -19,7 +19,7 @@ pub(super) struct CheckArgs {
     /// Include test sources and dependencies and check the generated test entry.
     #[arg(long)]
     tests: bool,
-    /// Check sources and dependencies for a native target or wasm32-unknown-wasmgc.
+    /// Check sources and dependencies for a native target, wasm32-wasip1 or wasm32-unknown-wasmgc.
     #[arg(long)]
     target: Option<String>,
     #[arg(long)]

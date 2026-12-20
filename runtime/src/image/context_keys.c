@@ -27,7 +27,7 @@ void scoop_image_context_keys(ScoopImageRegistry *registry) {
             continue;
         }
         scoop_metadata_range(&check, body->context_keys, body->context_key_count,
-                             sizeof *body->context_keys, 8, "Context key table range");
+                             sizeof *body->context_keys, _Alignof(ScoopContextKeyUseV1), "Context key table range");
         if (body->context_key_count > SIZE_MAX - count) {
             scoop_metadata_fatal(&check, "Context key table size overflow");
         }

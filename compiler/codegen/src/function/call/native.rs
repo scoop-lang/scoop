@@ -134,15 +134,16 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             )
             .map_err(|error| CodegenError::backend(format!("push caller roots: {error}"), error))?;
 
+        let word = context.ptr_sized_int_type(self.target_data, None);
         let transition_ty = context.struct_type(
             &[
                 ptr.into(),
                 ptr.into(),
-                i64_ty.into(),
-                i64_ty.into(),
-                i64_ty.into(),
-                i64_ty.into(),
-                i64_ty.into(),
+                word.into(),
+                word.into(),
+                word.into(),
+                word.into(),
+                word.into(),
                 context.i32_type().into(),
                 context.i32_type().into(),
             ],
@@ -155,7 +156,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 CodegenError::backend(format!("zero native transition: {error}"), error)
             })?;
         let stack_pointer = builder
-            .build_ptr_to_int(transition, i64_ty, "managed_stack_pointer")
+            .build_ptr_to_int(transition, word, "managed_stack_pointer")
             .map_err(|error| {
                 CodegenError::backend(format!("managed stack pointer: {error}"), error)
             })?;
@@ -171,7 +172,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             enter_symbol,
             context
                 .void_type()
-                .fn_type(&[ptr.into(), i64_ty.into()], false),
+                .fn_type(&[ptr.into(), word.into()], false),
         );
         let enter_args = [transition.into(), stack_pointer.into()];
         statepoint::build_zero_live_call(

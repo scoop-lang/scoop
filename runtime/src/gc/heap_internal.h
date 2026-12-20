@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "scoop_rt.h"
+#include "../generated_entries.h"
 #include "../platform/platform.h"
 #include "stress.h"
 
@@ -35,7 +36,7 @@
 #define GC_REGION_BLOCKS (GC_REGION_SIZE / GC_BLOCK_SIZE)
 #define GC_CHUNK_SHIFT 16
 #define GC_CHUNK_SIZE ((size_t)1 << GC_CHUNK_SHIFT)
-#define GC_RADIX_BITS 12
+#define GC_RADIX_BITS SCOOP_GC_RADIX_BITS
 #define GC_RADIX_ENTRIES ((size_t)1 << GC_RADIX_BITS)
 #define GC_CARD_SHIFT 9
 #define GC_CARD_GROUP_SHIFT 6
@@ -92,7 +93,7 @@ typedef struct ScoopGcBlockHead {
     };
 } ScoopGcBlockHead;
 
-_Static_assert(sizeof(ScoopGcBlockHead) == 16, "compact block head layout drifted");
+_Static_assert(sizeof(ScoopGcBlockHead) == sizeof(void *) + 8, "compact block head layout drifted");
 
 typedef struct ScoopGcBlockMeta {
     ScoopGcRegion *region;
@@ -185,14 +186,14 @@ struct ScoopGcRegion {
     uint64_t *marks;
 };
 
-_Static_assert(sizeof(uintptr_t) == 8 && GC_CHUNK_SHIFT + 4 * GC_RADIX_BITS == 64,
+_Static_assert(GC_CHUNK_SHIFT + SCOOP_GC_RADIX_LEVELS * GC_RADIX_BITS == 8 * sizeof(uintptr_t),
                "page map must cover every target address bit");
-_Static_assert(offsetof(ScoopGcRegion, base) == 0 && offsetof(ScoopGcRegion, size) == 8 &&
-                   offsetof(ScoopGcRegion, cards) == 16 &&
-                   offsetof(ScoopGcRegion, card_groups) == 24,
+_Static_assert(offsetof(ScoopGcRegion, base) == 0 && offsetof(ScoopGcRegion, size) == sizeof(void *) &&
+                   offsetof(ScoopGcRegion, cards) == 2 * sizeof(void *) &&
+                   offsetof(ScoopGcRegion, card_groups) == 3 * sizeof(void *),
                "generated region metadata prefix drifted");
-_Static_assert(sizeof(ScoopGcCardGroup) == 16 && offsetof(ScoopGcCardGroup, next) == 0 &&
-                   offsetof(ScoopGcCardGroup, region) == 8 && _Alignof(ScoopGcCardGroup) == 8,
+_Static_assert(sizeof(ScoopGcCardGroup) == 2 * sizeof(void *) && offsetof(ScoopGcCardGroup, next) == 0 &&
+                   offsetof(ScoopGcCardGroup, region) == sizeof(void *) && _Alignof(ScoopGcCardGroup) == _Alignof(void *),
                "generated card group layout drifted");
 _Static_assert(GC_CARDS_PER_GROUP << GC_CARD_SHIFT == GC_BLOCK_SIZE,
                "one dirty card group covers one ordinary block");

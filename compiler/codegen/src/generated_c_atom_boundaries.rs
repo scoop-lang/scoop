@@ -42,6 +42,7 @@ pub(crate) fn materialize_v1(
         .collect::<Result<Vec<_>, _>>()?;
     match target.native_object_format() {
         scoop_lir::NativeObjectFormat::MachO64 => macho::materialize(bytes, target, &atoms),
+        scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Wasm => Ok(bytes),
         scoop_lir::NativeObjectFormat::Elf64 => {
             elf::materialize(&bytes, target.object_target(), &atoms)
         }

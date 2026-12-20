@@ -41,8 +41,8 @@ pub struct BackendProfileContract {
     pub llvm_architecture: LlvmArchitecture,
     pub unwind_provider: UnwindProviderV1,
     pub artifact_inspection: crate::ObjectTargetProfileV1,
-    pub lsda: BackendLsdaEncodingsV1,
-    pub machine_frame_recovery: MachineFrameRecoveryV1,
+    pub lsda: Option<BackendLsdaEncodingsV1>,
+    pub stack_roots: StackRoots,
     pub red_zone: BackendRedZoneV1,
     pub debug_information: BackendDebugInformationFormatV1,
 }
@@ -51,6 +51,8 @@ pub struct BackendProfileContract {
 pub enum LlvmArchitecture {
     Aarch64,
     X86,
+    Arm,
+    WebAssembly,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -70,19 +72,22 @@ pub enum UnwindProviderV1 {
     DarwinLibSystem,
     LlvmLibunwindDwarf,
     LlvmLibunwindWindowsSeh,
+    Explicit,
 }
 
 impl UnwindProviderV1 {
     pub const fn supports_exception_model(self, model: crate::TargetExceptionModelV1) -> bool {
         matches!(
             (self, model),
-            (
-                Self::DarwinLibSystem | Self::LlvmLibunwindDwarf,
-                crate::TargetExceptionModelV1::ItaniumDwarf
-            ) | (
-                Self::LlvmLibunwindWindowsSeh,
-                crate::TargetExceptionModelV1::ItaniumWindowsSeh
-            )
+            (Self::Explicit, crate::TargetExceptionModelV1::Explicit)
+                | (
+                    Self::DarwinLibSystem | Self::LlvmLibunwindDwarf,
+                    crate::TargetExceptionModelV1::ItaniumDwarf
+                )
+                | (
+                    Self::LlvmLibunwindWindowsSeh,
+                    crate::TargetExceptionModelV1::ItaniumWindowsSeh
+                )
         )
     }
 }
@@ -94,6 +99,21 @@ pub struct BackendLsdaEncodingsV1 {
     pub call_site: u8,
     /// An absent encoding uses the standard DW_EH_PE_omit value.
     pub omitted_type_table: Option<u8>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum StackRoots {
+    StackMap(MachineFrameRecoveryV1),
+    ExplicitFrames,
+}
+
+impl StackRoots {
+    pub const fn machine_frame(self) -> Option<MachineFrameRecoveryV1> {
+        match self {
+            Self::StackMap(frame) => Some(frame),
+            Self::ExplicitFrames => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

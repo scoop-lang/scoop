@@ -122,6 +122,13 @@ pub(crate) fn materialize_global_linkages_v1(
     surface: &ObjectSymbolSurfaceV1,
     definitions: &[scoop_lir::ObjectDefinitionPlanId],
 ) -> Result<(), CodegenError> {
+    if target.native_object_format() == scoop_lir::NativeObjectFormat::Wasm {
+        // Wasm data symbols carry their own extents.
+        return Ok(());
+    }
+    if target.native_object_format() == scoop_lir::NativeObjectFormat::Elf32 {
+        return elf::materialize32(bytes, surface, definitions);
+    }
     if target.native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
         return elf::materialize(bytes, target.object_target(), surface, definitions);
     }

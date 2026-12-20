@@ -14,7 +14,7 @@ from pathlib import Path
 
 from build_support import GUI_ROOT_CONES, ROOT, SYSTEM_CONES, build_lock
 from library_sources import BUNDLED_CONES, cone_directories, public_headers
-from target_catalog import COMPILATION_TARGETS, TARGET_FACTS, TARGETS, WASM_GC
+from target_catalog import COMPILATION_TARGETS, TARGET_FACTS, UNWIND_TARGETS, WASM_GC
 
 
 def host_path(carrier):
@@ -72,7 +72,7 @@ def target_dependencies(manifest, target):
 
 def cone_plan(sysroot, work, target):
     directories = cone_directories(sysroot)
-    configured = SYSTEM_CONES.get(COMPILATION_TARGETS[target]["os"])
+    configured = SYSTEM_CONES.get(target, SYSTEM_CONES.get(COMPILATION_TARGETS[target]["os"]))
     names = directories if configured is None else configured
     for name in names:
         if name not in directories:
@@ -386,15 +386,7 @@ def main():
     scratch = work / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch))
-    if (
-        not wasm
-        and args.unwind_prefix is None
-        and TARGETS[args.target]["native_environment"]
-        not in (
-            "Darwin",
-            "Hmos",
-        )
-    ):
+    if args.target in UNWIND_TARGETS and args.unwind_prefix is None:
         args.unwind_prefix = args.sysroot / "lib" / args.target / "unwind"
     native = []
     for flag, value in (

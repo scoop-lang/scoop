@@ -3,12 +3,12 @@
 
 #include "../image/elf.h"
 
-#if !defined(__linux__) || UINTPTR_MAX != UINT64_MAX
-#error "the Linux ELF loaded-image provider requires 64-bit Linux"
+#if !defined(__linux__)
+#error "the Linux ELF loaded-image provider requires Linux"
 #endif
 
-_Static_assert(sizeof(ElfW(Phdr)) == sizeof(Elf64_Phdr), "Linux ELF program header size");
-_Static_assert(_Alignof(ElfW(Phdr)) == _Alignof(Elf64_Phdr),
+_Static_assert(sizeof(ElfW(Phdr)) == sizeof(ScoopElfPhdr), "Linux ELF program header size");
+_Static_assert(_Alignof(ElfW(Phdr)) == _Alignof(ScoopElfPhdr),
                "Linux ELF program header alignment");
 
 typedef struct LinuxElfImageQuery {
@@ -22,7 +22,7 @@ static bool linux_elf_loaded_images(ScoopPlatformMetadataImages *images,
 static ScoopElfLoadedImageView loaded_image_view(const struct dl_phdr_info *info) {
     return (ScoopElfLoadedImageView){
         .load_bias = (uintptr_t)info->dlpi_addr,
-        .program_headers = (const Elf64_Phdr *)info->dlpi_phdr,
+        .program_headers = (const ScoopElfPhdr *)info->dlpi_phdr,
         .program_header_count = info->dlpi_phnum,
     };
 }
@@ -33,7 +33,7 @@ static int collect_runtime_image(struct dl_phdr_info *info, size_t size, void *d
     ScoopElfLoadedImageView view = loaded_image_view(info);
     uintptr_t own_code = (uintptr_t)linux_elf_loaded_images;
     for (size_t index = 0; index < view.program_header_count; ++index) {
-        const Elf64_Phdr *header = &view.program_headers[index];
+        const ScoopElfPhdr *header = &view.program_headers[index];
         uintptr_t start, end;
         if (header->p_type == PT_LOAD &&
             scoop_elf_loaded_segment_range(&view, header, &start, &end) && own_code >= start &&

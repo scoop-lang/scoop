@@ -14,11 +14,7 @@ pub(super) const COMMON: &[&str] = &[
     "runtime/src/value_shape.c",
     "runtime/src/eh.c",
     "runtime/src/throwable.c",
-    "runtime/src/stack_trace/capture.c",
-    "runtime/src/stack_trace/render.c",
     "runtime/src/stack_trace/throwable_report.c",
-    "runtime/src/eh_personality.c",
-    "runtime/src/eh/lsda.c",
     "runtime/src/initialization.c",
     "runtime/src/image/ranges.c",
     "runtime/src/image/checks.c",
@@ -35,7 +31,6 @@ pub(super) const COMMON: &[&str] = &[
     "runtime/src/image/immortals.c",
     "runtime/src/image/units.c",
     "runtime/src/image/allocation_ranges.c",
-    "runtime/src/image/stackmaps.c",
     "runtime/src/gc_binding/entries.c",
     "runtime/src/gc_binding/pressure.c",
     "runtime/src/gc/pressure.c",
@@ -70,8 +65,6 @@ pub(super) const COMMON: &[&str] = &[
     "runtime/src/gc/handles.c",
     "runtime/src/gc_binding/root_frames.c",
     "runtime/src/gc_binding/roots.c",
-    "runtime/src/gc_binding/stackmap.c",
-    "runtime/src/gc_binding/stack_roots.c",
     "runtime/src/thread.c",
     "runtime/src/thread/foreign.c",
     "runtime/src/thread/collection.c",
@@ -132,16 +125,8 @@ pub(super) const LINUX_OS: &[&str] = &[
 ];
 pub(super) const LINUX_ELF_LOADED_IMAGE: &[&str] = &["runtime/src/platform/loader/linux_elf.c"];
 pub(super) const LINUX_ELF_TRACE_LOADER: &[&str] = &["runtime/src/stack_trace/linux.c"];
-pub(super) const MACHO_IMAGE: &[&str] = &[
-    "runtime/src/platform/image/macho.c",
-    "runtime/src/stack_trace/macho.c",
-    "vendor/libbacktrace/macho.c",
-];
-pub(super) const ELF_IMAGE: &[&str] = &[
-    "runtime/src/platform/image/elf.c",
-    "runtime/src/stack_trace/elf.c",
-    "vendor/libbacktrace/elf.c",
-];
+pub(super) const MACHO_IMAGE: &[&str] = &["runtime/src/platform/image/macho.c"];
+pub(super) const ELF_IMAGE: &[&str] = &["runtime/src/platform/image/elf.c"];
 pub(super) const PE_IMAGE: &[&str] = &["runtime/src/platform/image/pe.c"];
 pub(super) const WINDOWS_OS: &[&str] = &[
     "runtime/src/platform/os/windows.c",
@@ -169,4 +154,27 @@ pub(super) const PROFILING: &[&str] = &[
     "runtime/src/profiling.c",
     "runtime/src/profiling/path.c",
     "runtime/src/profiling/gc.c",
+];
+
+pub(super) const WASI_OS: &[&str] = &["runtime/src/platform/os/wasi.c"];
+pub(super) const STATIC_IMAGE: &[&str] = &["runtime/src/platform/image/static.c"];
+pub(super) const PORTABLE_FLOAT: &[&str] =
+    &["runtime/src/platform/arch/portable_float_environment.c"];
+pub(super) const DISABLED_TRACE: &[&str] = &["runtime/src/stack_trace/disabled.c"];
+pub(super) const EXPLICIT_ENTRIES: &[&str] = &["runtime/src/platform/frame/explicit.c"];
+pub(super) const STACK_MAPS: &[&str] = &[
+    "runtime/src/image/stackmaps.c",
+    "runtime/src/gc_binding/stack_roots.c",
+    "runtime/src/gc_binding/stackmap.c",
+];
+pub(super) const NATIVE_EH: &[&str] = &["runtime/src/eh_personality.c", "runtime/src/eh/lsda.c"];
+pub(super) const PHYSICAL_TRACE: &[&str] = &[
+    "runtime/src/stack_trace/capture.c",
+    "runtime/src/stack_trace/render.c",
+];
+pub(super) const ELF_TRACE: &[&str] =
+    &["runtime/src/stack_trace/elf.c", "vendor/libbacktrace/elf.c"];
+pub(super) const MACHO_TRACE: &[&str] = &[
+    "runtime/src/stack_trace/macho.c",
+    "vendor/libbacktrace/macho.c",
 ];

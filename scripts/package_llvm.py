@@ -13,6 +13,7 @@ TOOLS = (
     "lld",
     "lld-link",
     "ld.lld",
+    "wasm-ld",
     "llvm-ar",
     "llvm-ranlib",
     "llvm-readobj",
@@ -80,7 +81,7 @@ def share_windows_aliases(root, public_tools):
         [llvm / (name + ".exe") for name in names]
         for names in (
             ("clang", "clang++", "clang-cl"),
-            ("lld", "lld-link", "ld.lld"),
+            ("lld", "lld-link", "ld.lld", "wasm-ld"),
             ("llvm-ar", "llvm-ranlib"),
             ("llvm-objcopy", "llvm-strip"),
         )

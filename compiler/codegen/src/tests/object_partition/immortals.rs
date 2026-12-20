@@ -5,7 +5,7 @@ use scoop_lir::{
 
 #[test]
 fn immortal_members_define_only_their_own_object_and_registration() {
-    for target in scoop_target_data::TARGETS {
+    for target in crate::target::installed_targets() {
         for mode in [OptimizationMode::Debug, OptimizationMode::Release] {
             let mut module = values_module();
             module.target.meta = string_metadata_for(target.selection.target());
@@ -90,13 +90,18 @@ fn immortal_members_define_only_their_own_object_and_registration() {
                         );
                     }
                 }
-                let file = object::File::parse(member.bytes.as_slice()).unwrap();
+                let envelope = scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
+                    target.selection.target(),
+                    &member.bytes,
+                )
+                .unwrap();
+                let symbols = envelope.sections().envelope().symbols();
                 for plan in &plans {
                     let name = normalization
                         .compiler_generated_object_symbol(plan.primary_symbol().symbol().as_str());
-                    let present = file
-                        .symbol_by_name(&name)
-                        .is_some_and(|symbol| symbol.is_definition());
+                    let present = symbols.iter().any(|symbol| {
+                        symbol.name() == name.as_bytes() && symbol.section_ordinal().is_some()
+                    });
                     let expected = member
                         .units
                         .definition_plans()

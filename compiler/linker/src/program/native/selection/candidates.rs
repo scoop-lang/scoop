@@ -80,6 +80,12 @@ pub(in crate::program::native) fn candidate(
             ),
         )),
         NativeLibraryBinding::DefaultNativeNamespace => {
+            if matches!(
+                inputs.namespace,
+                crate::namespace::NativeNamespace::System(..)
+            ) {
+                return Ok(Candidate::Dynamic(crate::namespace::NativeBinding::System));
+            }
             if matches!(inputs.namespace, crate::namespace::NativeNamespace::Coff(_)) {
                 return Ok(Candidate::Dynamic(crate::namespace::NativeBinding::Coff(
                     crate::namespace::coff::CoffBinding::Linker,

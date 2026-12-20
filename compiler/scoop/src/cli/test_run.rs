@@ -55,6 +55,73 @@ fn run_cases(
     options: &Options,
     cwd: &Path,
 ) -> BuildResult<(RunResult, ExitStatus)> {
+    let indices = &selected.case_indices;
+    if super::run::wasi_command(options.triple).is_some() {
+        // Preview 1 has no fork. Launch isolated cases from the host, keeping
+        // ordinary cases together and preserving the original case indices.
+        let isolated = selected
+            .containers
+            .iter()
+            .flat_map(|c| &c.cases)
+            .filter(|case| case.ignore_reason.is_some() == selected.run_ignored)
+            .map(|case| options.isolate || case.use_process)
+            .collect::<Vec<_>>();
+        if isolated.contains(&true) {
+            let mut result = RunResult::empty(indices.len());
+            let mut status = None;
+            let mut start = 0;
+            while start < indices.len() {
+                let mut end = start + 1;
+                if !isolated[start] {
+                    while end < indices.len() && !isolated[end] {
+                        end += 1;
+                    }
+                }
+                let (mut group, exit) = run_group(
+                    executable,
+                    output,
+                    selected,
+                    options,
+                    cwd,
+                    &indices[start..end],
+                )?;
+                if isolated[start] {
+                    group.cases[0].output = group.output.take();
+                    group.cases[0].process = Some(model::ProcessStatus {
+                        code: exit.code(),
+                        signal: None,
+                    });
+                }
+                if let Some(output) = group.output {
+                    let combined = result.output.get_or_insert_with(Output::default);
+                    combined.stdout.extend(output.stdout);
+                    combined.stderr.extend(output.stderr);
+                }
+                result.cases[start..end].swap_with_slice(&mut group.cases);
+                if !exit.success() || status.is_none() {
+                    status = Some(exit);
+                }
+                result.target_failure = group.target_failure;
+                if result.target_failure.is_some() {
+                    break;
+                }
+                start = end;
+            }
+            result.complete = start == indices.len();
+            return Ok((result, status.expect("nonempty test selection")));
+        }
+    }
+    run_group(executable, output, selected, options, cwd, indices)
+}
+
+fn run_group(
+    executable: &Path,
+    output: &Path,
+    selected: &SelectedTests<'_>,
+    options: &Options,
+    cwd: &Path,
+    indices: &[usize],
+) -> BuildResult<(RunResult, ExitStatus)> {
     let parent = output.parent().ok_or_else(|| {
         failure(
             scoop_source::DiagnosticCode::E2201,
@@ -68,7 +135,7 @@ fn run_cases(
         .prefix(".test-run-")
         .tempdir_in(parent)
         .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
-    let keys: Vec<_> = selected.case_indices.iter().map(usize::to_string).collect();
+    let keys: Vec<_> = indices.iter().map(usize::to_string).collect();
     let mut command = if options.triple == scoop_target_data::WASM32_GC.canonical {
         let mut command = Command::new("node");
         const RUNNER: &str = concat!(
@@ -94,6 +161,17 @@ fn run_cases(
                 key.clone()
             });
         }
+        command
+    } else if let Some(mut command) = super::run::wasi_command(options.triple) {
+        let mut directory = run.path().as_os_str().to_owned();
+        directory.push("::/scoop-test");
+        command
+            .arg("--dir")
+            .arg(directory)
+            .args(["--env", "SCOOP_TEST_RUN_DIR=/scoop-test"])
+            .arg(executable)
+            .arg("--scoop-test-cases")
+            .args(&keys);
         command
     } else {
         let mut command = Command::new(executable);

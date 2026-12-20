@@ -5,6 +5,7 @@ pub(super) struct RegistrationAbi {
     pub(super) group: OdrGroupId,
     pub(super) member: OdrMemberId,
     pub(super) table: RegistrationTableV1,
+    pub(super) target: scoop_lir::LirTargetProfile,
 }
 
 impl WireEncode for RegistrationAbi {
@@ -17,34 +18,23 @@ impl WireEncode for RegistrationAbi {
         encoder.field(3)?;
         OdrMemberRole::RegistrationRecord.encode(encoder)?;
         encoder.field(4)?;
-        let (kind, version, size) = match self.table {
-            RegistrationTableV1::StaticStorage => {
-                use crate::link_object::static_storage_registrations::record;
-                (1, record::ABI_VERSION, record::DESCRIPTOR_SIZE)
-            }
-            RegistrationTableV1::ImmortalObject => {
-                use crate::link_object::immortal_registrations::record;
-                (2, record::ABI_VERSION, record::DESCRIPTOR_SIZE)
-            }
-            RegistrationTableV1::InitializationUnit => {
-                use crate::link_object::initialization_registrations::record;
-                (3, record::ABI_VERSION, record::DESCRIPTOR_SIZE)
-            }
-            RegistrationTableV1::Type => {
-                use crate::link_object::type_registrations::record;
-                (4, record::ABI_VERSION, record::DESCRIPTOR_SIZE)
-            }
-            RegistrationTableV1::Callable => {
-                use crate::link_object::callable_registrations::record;
-                (5, record::ABI_VERSION, record::DESCRIPTOR_SIZE)
-            }
+        let kind = match self.table {
+            RegistrationTableV1::StaticStorage => 1,
+            RegistrationTableV1::ImmortalObject => 2,
+            RegistrationTableV1::InitializationUnit => 3,
+            RegistrationTableV1::Type => 4,
+            RegistrationTableV1::Callable => 5,
         };
+        let version = scoop_lir::RUNTIME_METADATA_ABI_VERSION_V1;
+        let size = self
+            .table
+            .descriptor_size(self.target.metadata_pointer_layout().size_bytes() as u32);
         encoder.map(3)?;
         encoder.field(0)?;
         encoder.unsigned(kind)?;
         encoder.field(1)?;
         encoder.unsigned(u64::from(version))?;
         encoder.field(2)?;
-        encoder.unsigned(size as u64)
+        encoder.unsigned(size)
     }
 }

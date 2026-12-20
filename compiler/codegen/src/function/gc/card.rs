@@ -45,7 +45,12 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             .builder
             .build_ptr_to_int(addr, self.context.i64_type(), "card_addr")
             .map_err(card_error)?;
-        crate::gc_regions::page_mapping(self.llvm, self.builder, address)
+        crate::gc_regions::page_mapping(
+            self.llvm,
+            self.builder,
+            address,
+            self.target_data.get_pointer_byte_size(None),
+        )
     }
 
     fn card_region_from_mapping(
@@ -56,7 +61,8 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let builder = self.builder;
         let ptr = ptr_ty(context);
         let i64_ty = context.i64_type();
-        let prefix = context.struct_type(&[i64_ty.into(), i64_ty.into(), ptr.into()], false);
+        let word = context.ptr_sized_int_type(self.target_data, None);
+        let prefix = context.struct_type(&[word.into(), word.into(), ptr.into()], false);
         let base_slot = builder
             .build_struct_gep(prefix, node, 0, "region_base_slot")
             .map_err(card_error)?;
@@ -64,9 +70,12 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             .build_struct_gep(prefix, node, 2, "region_cards_slot")
             .map_err(card_error)?;
         let base = builder
-            .build_load(i64_ty, base_slot, "region_base")
+            .build_load(word, base_slot, "region_base")
             .map_err(card_error)?
             .into_int_value();
+        let base = builder
+            .build_int_z_extend_or_bit_cast(base, i64_ty, "base64")
+            .map_err(card_error)?;
         let cards = builder
             .build_load(ptr, cards_slot, "region_cards")
             .map_err(card_error)?
@@ -114,11 +123,15 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             .map_err(|error| {
                 CodegenError::backend(format!("card mark atomic store: {error}"), error)
             })?;
+        let word = context.ptr_sized_int_type(self.target_data, None);
+        let card = builder
+            .build_int_truncate_or_bit_cast(card, word, "card.index")
+            .map_err(card_error)?;
         let record = self.gc_leaf_fn(
             scoop_lir::RuntimeAbiSymbolV1::RecordDirtyCardGroup.logical_symbol(),
             context
                 .void_type()
-                .fn_type(&[ptr_ty(context).into(), i64_ty.into()], false),
+                .fn_type(&[ptr_ty(context).into(), word.into()], false),
         );
         record.add_attribute(
             AttributeLoc::Function,

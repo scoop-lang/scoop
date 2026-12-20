@@ -27,7 +27,7 @@ pub(super) fn resolve_shape(
                 target,
             });
         }
-        crate::link_object::ObjectRelocationShapeV1::ElfRela {
+        crate::link_object::ObjectRelocationShapeV1::SymbolWithAddend {
             machine,
             kind,
             target_symbol,
@@ -39,7 +39,7 @@ pub(super) fn resolve_shape(
                 definitions,
                 local_symbol_owners,
             )?;
-            return Ok(VerifiedObjectRelocationShapeV1::ElfRela {
+            return Ok(VerifiedObjectRelocationShapeV1::SymbolWithAddend {
                 machine,
                 kind,
                 addend,

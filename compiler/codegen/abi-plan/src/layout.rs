@@ -15,7 +15,8 @@ pub(super) fn coercion(
     };
     // AArch64 may use up to four doubles for an HFA. SysV admits two eightbytes.
     let maximum = match abi {
-        ProcedureAbi::DarwinAarch64 | ProcedureAbi::Aapcs64 => 32,
+        ProcedureAbi::DarwinAarch64 | ProcedureAbi::Aapcs64 | ProcedureAbi::Aapcs32Vfp => 32,
+        ProcedureAbi::WasmBasic => 8,
         ProcedureAbi::SysvAmd64 => 16,
         ProcedureAbi::Win64 => 8,
     };

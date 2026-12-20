@@ -239,6 +239,8 @@ fn large_scoop_hfas_follow_the_target_and_copy_addresses_meet_native_alignment()
         scoop_target_data::DARWIN_AARCH64,
         scoop_target_data::LINUX_AARCH64_GNU,
         scoop_target_data::LINUX_X86_64_GNU,
+        scoop_target_data::LINUX_ARMV7_GNU,
+        scoop_target_data::WASM32_WASIP1,
         scoop_target_data::WINDOWS_X86_64_MSVC_UCRT,
     ] {
         let mut input = input(target);
@@ -281,7 +283,11 @@ fn large_scoop_hfas_follow_the_target_and_copy_addresses_meet_native_alignment()
                 assert!(matches!(copy, IndirectPassing::CallerCopy { .. }));
                 assert_eq!(copy.alignment().get(), 8);
             }
-            ProcedureAbi::SysvAmd64 => {
+            ProcedureAbi::Aapcs32Vfp => {
+                assert!(matches!(copy, IndirectPassing::ByValue { .. }));
+                assert!(!signature.result().is_indirect());
+            }
+            ProcedureAbi::SysvAmd64 | ProcedureAbi::WasmBasic => {
                 assert!(matches!(
                     signature.arguments()[0],
                     AbiArgument::Indirect(_, IndirectPassing::ByValue { .. })

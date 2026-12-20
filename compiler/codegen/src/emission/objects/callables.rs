@@ -71,7 +71,7 @@ pub(super) fn emit_callables<D: Sync, C: Sync, I: Sync>(
                 let emitted = callable_object::emit(
                     &machine,
                     prepared,
-                    profile.lir_target_profile(),
+                    profile.lir_target_selection(),
                     definitions[&body],
                 )?;
                 Ok((body, emitted))

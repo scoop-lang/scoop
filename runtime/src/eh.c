@@ -37,6 +37,7 @@ static void scoop_eh_unregister_record(ScoopThreadState *thread, ScoopExceptionR
     }
 }
 
+#ifndef SCOOP_EXPLICIT_EH
 static ScoopExceptionRecord *scoop_eh_record_from_unwind(struct _Unwind_Exception *unwind) {
     if (unwind == NULL) {
         scoop_eh_state_error("invalid Scoop unwind record");
@@ -52,6 +53,9 @@ static ScoopExceptionRecord *scoop_eh_record_from_unwind(struct _Unwind_Exceptio
     return (ScoopExceptionRecord *)(unwind_address - unwind_offset);
 }
 
+#else
+_Thread_local ScoopExceptionRecord *scoop_eh_pending;
+#endif
 static ScoopExceptionRecord *scoop_eh_allocate_record(const void *object, ScoopThreadState *owner) {
     const ScoopObjectHeader *header = object;
     if (header->td->instance_shape.instance_kind != SCOOP_TYPE_INSTANCE_FIXED_OBJECT_V1) {
@@ -64,7 +68,9 @@ static ScoopExceptionRecord *scoop_eh_allocate_record(const void *object, ScoopT
     record->state = SCOOP_EXCEPTION_IN_FLIGHT;
     record->object = (void *)object;
     record->owner = owner;
+#ifndef SCOOP_EXPLICIT_EH
     record->unwind.exception_class = (_Unwind_Exception_Class)SCOOP_EXCEPTION_CLASS;
+#endif
     return record;
 }
 
@@ -76,6 +82,7 @@ static void scoop_eh_pop_caught(ScoopThreadState *thread, ScoopExceptionRecord *
     record->caught_previous = NULL;
 }
 
+#ifndef SCOOP_EXPLICIT_EH
 static void scoop_eh_exception_cleanup(_Unwind_Reason_Code reason,
                                        struct _Unwind_Exception *unwind) {
     (void)reason;
@@ -138,22 +145,34 @@ static _Noreturn void scoop_eh_finish_failed_raise(ScoopExceptionRecord *record,
 }
 
 _Noreturn void scoop_rt_throw(const void *object) {
+#else
+void scoop_rt_throw(const void *object) {
+#endif
     ScoopThreadState *thread = scoop_thread_require_managed();
     if (object == NULL) {
         scoop_eh_state_error("throw source is null");
     }
 
     ScoopExceptionRecord *record = scoop_eh_allocate_record(object, thread);
+#ifndef SCOOP_EXPLICIT_EH
     record->unwind.exception_cleanup = scoop_eh_exception_cleanup;
     scoop_eh_register_record(thread, record);
 
     _Unwind_Reason_Code reason = _Unwind_RaiseException(&record->unwind);
     scoop_eh_finish_failed_raise(record, reason, "raise");
+#else
+    scoop_eh_register_record(thread, record);
+    scoop_eh_pending = record;
+#endif
 }
 
 void *scoop_rt_begin_catch(void *raw_exception) {
     ScoopThreadState *thread = scoop_thread_require_managed();
+#ifndef SCOOP_EXPLICIT_EH
     ScoopExceptionRecord *record = scoop_eh_record_from_unwind(raw_exception);
+#else
+    ScoopExceptionRecord *record = raw_exception;
+#endif
     if (record->owner != thread || record->state != SCOOP_EXCEPTION_IN_FLIGHT ||
         record->caught_previous != NULL) {
         scoop_eh_state_error("begin-catch observed an invalid record state");
@@ -180,17 +199,26 @@ void scoop_rt_end_catch(void) {
         scoop_eh_state_error("end-catch observed an invalid record state");
     }
     scoop_eh_pop_caught(thread, record);
+#ifndef SCOOP_EXPLICIT_EH
     record->state = SCOOP_EXCEPTION_DELETING;
     _Unwind_DeleteException(&record->unwind);
 }
 
 _Noreturn void scoop_rt_rethrow(void) {
+#else
+    scoop_eh_unregister_record(thread, record);
+    free(record);
+}
+
+void scoop_rt_rethrow(void) {
+#endif
     ScoopThreadState *thread = scoop_thread_require_managed();
     ScoopExceptionRecord *record = thread->caught_exception_top;
     if (record == NULL || record->owner != thread || record->state != SCOOP_EXCEPTION_CAUGHT) {
         scoop_eh_state_error("rethrow has no current caught exception");
     }
     record->state = SCOOP_EXCEPTION_RETHROWING;
+#ifndef SCOOP_EXPLICIT_EH
     _Unwind_Reason_Code reason = _Unwind_RaiseException(&record->unwind);
 
     if (thread->caught_exception_top == record) {
@@ -203,6 +231,9 @@ _Noreturn void scoop_rt_rethrow(void) {
         scoop_eh_state_error("failed rethrow left a corrupt catch stack");
     }
     scoop_eh_finish_failed_raise(record, reason, "rethrow");
+#else
+    scoop_eh_pending = record;
+#endif
 }
 
 void scoop_eh_prepare_shutdown(void) {

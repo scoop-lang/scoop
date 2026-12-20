@@ -16,22 +16,6 @@ use crate::ToolchainError;
 use crate::linux_target::{LinuxLibc, LinuxTarget};
 use crate::paths::find_program;
 
-pub(crate) fn bundled_llvm_tool(name: &str) -> Result<PathBuf, ToolchainError> {
-    crate::installed_executable()?
-        .parent()
-        .and_then(Path::parent)
-        .map(|root| {
-            root.join("libexec/llvm/bin")
-                .join(crate::host_executable_name(name))
-        })
-        .ok_or_else(|| {
-            error(
-                scoop_source::DiagnosticCode::E2302,
-                "cannot locate the installed LLVM tools",
-            )
-        })
-}
-
 pub fn resolve_linux_c_toolchain(
     target: LirTargetProfile,
     compiler: Option<&Path>,
@@ -40,7 +24,7 @@ pub fn resolve_linux_c_toolchain(
     let selected = LinuxTarget::select(target.id())?;
     let default_driver = selected.libc.default_c_driver();
     let bundled = (compiler.is_none() && selected.libc == LinuxLibc::Gnu)
-        .then(|| bundled_llvm_tool("clang"))
+        .then(|| crate::paths::bundled_llvm_tool("clang"))
         .transpose()?;
     let selected_driver = compiler
         .or_else(|| bundled.as_deref().filter(|path| path.is_file()))
@@ -86,9 +70,15 @@ pub fn resolve_linux_c_toolchain(
     let source = directory.path().join("probe.c");
     let object = directory.path().join("probe.o");
     let libc_check = selected.libc.header_probe();
+    let width = target.data_pointer().layout().size_bytes();
+    let abi = if target.procedure_abi() == scoop_lir::ProcedureAbi::Aapcs32Vfp {
+        "#ifndef __ARM_PCS_VFP\n#error ARM hard float required\n#endif\n"
+    } else {
+        ""
+    };
     std::fs::write(
         &source,
-        format!("{PROBE_PREFIX}{libc_check}\nint scoop_linux_c_probe(void) {{ return 0; }}\n"),
+        format!("{PROBE_PREFIX}{libc_check}{abi}_Static_assert(sizeof(void *) == {width} && sizeof(long) == {width}, \"wrong Linux data model\");\nint scoop_linux_c_probe(void) {{ return 0; }}\n"),
     )
     .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let macros = run(paths.command().args(["-dM", "-E"]).arg(&source)).map_err(|cause| {
@@ -146,16 +136,17 @@ pub fn resolve_linux_c_toolchain(
         std::fs::read(object).map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let file = object::File::parse(bytes.as_slice())
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2303, cause))?;
-    if file.architecture() != selected.machine.object_architecture()
+    if file.architecture()
+        != crate::native_driver::object_architecture(target.object_target().machine())
         || file.format() != BinaryFormat::Elf
         || file.kind() != ObjectKind::Relocatable
         || !file.is_little_endian()
-        || !file.is_64()
+        || file.is_64() != (width == 8)
         || file.symbol_by_name("scoop_linux_c_probe").is_none()
     {
         return Err(error(
             scoop_source::DiagnosticCode::E2303,
-            "C driver did not emit the selected ELF64 C object",
+            "C driver did not emit the selected ELF C object",
         ));
     }
     Ok(invocation)
@@ -163,7 +154,7 @@ pub fn resolve_linux_c_toolchain(
 
 const PROBE_PREFIX: &str = "#include <features.h>\n#include <stdint.h>\n#include <stddef.h>\n#include <stdlib.h>\n#include <limits.h>\n\
 #if !defined(__GNUC__) && !defined(__clang__)\n#error this Linux C driver requires GCC or Clang\n#endif\n\
-_Static_assert(CHAR_BIT == 8 && sizeof(void *) == 8 && sizeof(long) == 8, \"LP64 required\");\n";
+_Static_assert(CHAR_BIT == 8, \"8-bit bytes required\");\n";
 
 struct CompilerPaths {
     target: LirTargetProfile,
@@ -178,20 +169,7 @@ struct CompilerPaths {
 impl CompilerPaths {
     fn command(&self) -> Command {
         let mut command = self.bare_command();
-        if self.family == NativeCompilerFamily::Clang {
-            command.arg(format!(
-                "--target={}",
-                scoop_target_data::definition(self.target.id())
-                    .expect("selected target")
-                    .llvm_triple
-            ));
-        }
-        command.args(
-            LinuxTarget::select(self.target.id())
-                .expect("selected Linux target")
-                .machine
-                .compiler_flags(),
-        );
+        crate::native_driver::configure_gnu_target(&mut command, self.target, self.family);
         command
     }
 

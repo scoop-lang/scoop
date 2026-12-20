@@ -214,6 +214,15 @@ pub(crate) fn lower(
     // registration counts. Returning calls retain their call-duration roots.
     lowered::discard_terminal_relocations(module);
     crate::debug::finalize_values(module);
+    if profile
+        .lir_target_selection()
+        .backend()
+        .contract()
+        .stack_roots
+        == scoop_lir::StackRoots::ExplicitFrames
+    {
+        return lowered::explicit_frames(module, profile);
+    }
     Ok(lowered::finalize(
         module,
         profile.tuning().explicit_call_root_slots,

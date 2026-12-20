@@ -34,6 +34,11 @@ NATIVE_TARGETS = {
     and target["os"] != "ios"
     and target["native_environment"] in _NATIVE_RECIPE_TOOLS
 }
+UNWIND_TARGETS = tuple(
+    name
+    for name, target in TARGETS.items()
+    if target["os"] in ("linux", "windows") and target["exception_model"] != "Explicit"
+)
 PROFILING_TARGETS = tuple(
     target
     for target in NATIVE_TARGETS
@@ -88,7 +93,7 @@ def ios_sdk(target):
 
 
 LINUX_GNU_TARGETS = tuple(
-    name for name, target in TARGETS.items() if target["native_environment"] == "LinuxGnu"
+    name for name in NATIVE_TARGETS if TARGETS[name]["native_environment"] == "LinuxGnu"
 )
 WINDOWS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "windows")
 _LLVM_MINGW_RESOURCE_TRIPLE_BY_ARCH = {"x86_64": "x86_64-w64-mingw32"}

@@ -14,7 +14,7 @@ M63的workspace、Git/registry依赖与锁文件见[包管理规范](SCOOP-PACKA
 
 M42 的平台无关标准基础库按 [标准基础库规范](SCOOP-STDLIB-SPEC.md) 完全使用普通 Scoop Cone 实现，只通过公开 core API 使用既有运行时能力。集合、排序、文本和字节处理、数值文本转换、RNG、日期／时间运算均不增加 runtime helper、native 后备或专用 ABI；Clock／TimeSource 只有普通库接口，没有系统取时实现。库代码触发的实际 GC、异常或 ABI 缺陷必须先在对应底层修复并建立独立回归，不能将缺陷处理转移成库专用绕行。
 
-本规范中原生对象头、栈根、Immix、机器展开、FFI 与 image 条款适用于原生目标。当前原生平台使用 little-endian、64-bit data/code pointer 和 natural 8-byte metadata alignment。所有大小、数量、对齐和地址范围计算必须检查溢出及实际存储边界。引用槽、数组长度、数据地址和表索引分别遵守各自的存储合同。
+本规范中原生对象头、栈根、Immix、机器展开、FFI 与 image 条款适用于原生目标。Immix 目标为 little-endian，数据、代码、元数据和托管引用分别采用目标布局。64 位布局的具体偏移只约束 64 位目标。所有大小、数量、对齐和地址范围计算必须检查溢出及实际存储边界。引用槽、数组长度、数据地址和表索引分别遵守各自的存储合同。
 
 ### 1.1 WebAssembly 引擎 GC
 
@@ -30,13 +30,21 @@ M42 的平台无关标准基础库按 [标准基础库规范](SCOOP-STDLIB-SPEC.
 - 与宿主同名的 Scoop 声明使用 `scoop_host_` 前缀。流、索引、参数数量与退出码用 Int，偏移用 `Ptr<UInt8>`，字节数用 UInt。`exit` 返回 Nothing，其他无值调用返回 Unit。`scoop_wasm_allocation_overflow()` 是直接降低的无参 Unit 入口，不引入宿主依赖。
 - 宿主先实例化并绑定导出的 `memory`，再调用一次 `scoop_main() → i32`，实例化时不运行用户代码。导入按实际引用选择，`scoop_host` 提供 `write(stream, offset, size)`、`flush(stream)`、`arg_count() → i32`、`arg_size(index) → i32`、`arg_read(index, offset, size)` 和不返回的 `exit(code)`。测试可另用 `test_event(offset, size)`。所有参数均为 i32，无结果的导入返回空元组。字节区间按无符号数检查，内存增长后重取视图。流 1 与 2 分别是标准输出与错误输出。参数 0 为模块显示名。宿主同步复制 UTF-8 字节，不保留视图或回调。按 §7 区分正常返回、未捕获异常与宿主终止。
 
+### 1.2 显式根帧和 32 位布局
+
+ARMv7 Linux 和 WASI 的裸指针、元数据指针、托管槽与函数指针各为 4 字节，对齐 4。对象头仍占 16 字节，TD 之后补齐至偏移 8，GC 字、数组长度及统计量保持 64 位。接口两个分量占 8 字节。页表按地址空间宽度覆盖块号，分配和数组字节计算先检查范围后缩窄。WASI 使用单线程和非共享线性内存，ARM Linux 使用 POSIX 线程。WASI 的 GC 耗时采用单调时钟，不提供 RSS，已释放区间用填充值隔离，不请求操作系统丢弃物理页。两个显式帧目标均不提供物理栈回溯。
+
+显式根帧目标不读取返回 PC、寄存器或机器栈图。每个线程维护可写根链，调用前发布活对象槽和带扫描描述的存储区，停稳期间由 §3 的同一收集器扫描与回写。调用后先恢复更新的引用，正常与异常出口均退链。没有活根时沿用父链，原生过渡和重入保持外层链可见。对象内部地址以重定位后的基址重建。栈图目标的机器栈遍历规则保持不变。
+
+这两个目标以显式异常传播保留 §5 的语义。异常记录由当前线程保活，调用者在可能抛出的调用后沿既有异常边执行捕获、清理和重抛。不得将引擎 trap 当作语言异常。物理栈回溯独立于根扫描。
+
 ## 2. 对象模型
 
 ### 2.1 Managed 对象
 
-managed reference 是对象起点的直接指针；对象可能移动。对象头固定为 16 bytes，依次包含 TypeDescriptor 指针与 GC 状态字，各占 8 bytes。null 仅用于允许空状态的内部存储，不能作为普通非空 Scoop 引用。
+managed reference 是对象起点的直接指针；对象可能移动。对象头固定为 16 bytes，依次包含 TypeDescriptor 指针与偏移 8 的 64 位 GC 状态字。null 仅用于允许空状态的内部存储，不能作为普通非空 Scoop 引用。
 
-普通 interface value 是 `{ object: managed pointer, itab: metadata pointer }`，size 16、alignment 8，offset 分别为 0、8；itab 指向对象实际类型对静态 exact interface 的完整 slots 视图。TD 目录的 `ScoopItableEntryV1.slots` 保存一个规范片段；从其他菱形路径投影得到的等价片段可以具有不同地址，但具有相同槽序、最终实现和调用 ABI，不能以 itab 地址判断接口值身份。class、Any、String、Array 和普通函数值仍为单字引用。空接口的合法 slot table 可以为 null，引用有效性只由 object 决定。身份比较、pin 和 handle 只使用 object；值转接口仍按既有语义装箱。
+普通 interface value 是 `{ object: managed pointer, itab: metadata pointer }`，在 64 位目标 size 16、alignment 8，offset 分别为 0、8；itab 指向对象实际类型对静态 exact interface 的完整 slots 视图。TD 目录的 `ScoopItableEntryV1.slots` 保存一个规范片段；从其他菱形路径投影得到的等价片段可以具有不同地址，但具有相同槽序、最终实现和调用 ABI，不能以 itab 地址判断接口值身份。class、Any、String、Array 和普通函数值仍为单字引用。空接口的合法 slot table 可以为 null，引用有效性只由 object 决定。身份比较、pin 和 handle 只使用 object；值转接口仍按既有语义装箱。
 
 转换在建立接口视图时取得目标 exact interface 的表。每个具体实现类型的子接口表完整内嵌同一类型的父接口表；单继承为完整前缀，多继承按声明序具有固定偏移，菱形保留父表完整片段。Child → 静态已知 Parent 直接复用或调整 itab，不扫描对象 TD 目录；TD 的父接口目录项复用内嵌片段。其物理槽及只读表符号遵循实现规范 2.9、所有构建 profile 使用同一 ABI。已知实际类型时可直接引用静态表；相同 exact interface 的复制保留两个分量。接口调用直接读取已有 itab 的 slot，隐藏 receiver 只传 object，其余参数／结果遵守完整 Scoop ABI。default、boxed value 和变型入口按实际 typed adapter 适配；普通 class 实现不为相同签名额外增加转发调用。
 
@@ -299,6 +307,7 @@ int scoop_rt_run_program(
 
 int32_t scoop_rt_program_argc(void);
 const char *scoop_rt_program_argv(int32_t index);
+uint64_t scoop_rt_c_string_length(const char *pointer);
 ```
 
 `scoop_rt_run_program` 每进程只调用一次。images 非空且恰为 root 的完整依赖闭包；输入顺序不承担初始化语义。调用方传入原生 argc/argv，`argc >= 1`，argv 含至少 `argc + 1` 项且 `argv[argc] == NULL`；前 `argc` 项各指向 NUL 结尾的非 null 字节串。runtime 在 eager 初始化前保存该 pointer/count，不复制或修改原始字节；调用方保证其到进程结束均有效，其他代码也不得修改已交给 runtime 的参数。`argv[0]` 保留启动者给出的可执行程序启动路径，不要求绝对路径或 canonical path。

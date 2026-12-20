@@ -117,11 +117,17 @@ fn verified_initialization_fingerprints(
 fn static_storage_fingerprints(fixture: &Fixture) -> StaticStorageFingerprintSetV1 {
     let registrations = fixture.static_storage_registration_plan.clone();
     let shapes = compute_strong_static_storage_shape_fingerprints_v1(registrations).unwrap();
-    compute_strong_static_storage_fingerprints_v1(shapes, &fixture.canonical_shapes).unwrap()
+    compute_strong_static_storage_fingerprints_v1(
+        scoop_target_data::DARWIN_AARCH64,
+        shapes,
+        &fixture.canonical_shapes,
+    )
+    .unwrap()
 }
 
 fn immortal_object_fingerprints(fixture: &Fixture) -> ImmortalObjectFingerprintSetV1 {
     compute_strong_immortal_object_fingerprints_v1(
+        scoop_target_data::DARWIN_AARCH64,
         fixture.immortal_registration_plan.clone(),
         &fixture.canonical_shapes,
     )

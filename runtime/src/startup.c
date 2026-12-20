@@ -13,7 +13,7 @@
 #include "startup/internal.h"
 #include "thread.h"
 
-extern const ScoopTypeDescriptor scoop_td_String;
+#include "string_descriptor.h"
 
 static atomic_flag program_started = ATOMIC_FLAG_INIT;
 /* The registry borrows these ranges until program shutdown or process exit. */
@@ -112,15 +112,18 @@ const char *scoop_rt_program_argv(int32_t index) {
 static const ScoopPlatformBundle *require_platform(void) {
     const ScoopPlatformBundle *bundle = scoop_platform_bundle();
     if (bundle == NULL || bundle->metadata_images == NULL || bundle->thread_vm == NULL ||
-        bundle->managed_frames == NULL || bundle->metadata_images->loaded_images == NULL ||
+        bundle->metadata_images->loaded_images == NULL ||
         bundle->metadata_images->dispose_images == NULL ||
         bundle->thread_vm->stack_bounds == NULL ||
         bundle->thread_vm->reserve_read_write == NULL || bundle->thread_vm->page_size == NULL ||
-        bundle->thread_vm->protect_none == NULL ||
+#ifndef SCOOP_EXPLICIT_FRAMES
+        bundle->managed_frames == NULL ||
         bundle->managed_frames->validate_record == NULL ||
         bundle->managed_frames->frame_from_anchor == NULL ||
         bundle->managed_frames->resolve_root == NULL ||
-        bundle->managed_frames->next_frame == NULL) {
+        bundle->managed_frames->next_frame == NULL ||
+#endif
+        bundle->thread_vm->protect_none == NULL) {
         scoop_startup_fatal("selected platform bundle is incomplete");
     }
     return bundle;
@@ -145,7 +148,11 @@ static StartupResult initialize(const ScoopImageDescriptorV1 *const *images,
                                 uint32_t enable_stack_trace) {
     if (atomic_flag_test_and_set_explicit(&program_started, memory_order_relaxed))
         scoop_startup_fatal("program runtime may only be started once");
+#ifdef SCOOP_EXPLICIT_FRAMES
+    (void)enable_stack_trace;
+#else
     scoop_stack_trace_enabled = enable_stack_trace != 0;
+#endif
 #ifdef _WIN32
     if (entry.kind == STARTUP_NATIVE_APP)
         scoop_trace_use_native_host();
@@ -168,10 +175,12 @@ static StartupResult initialize(const ScoopImageDescriptorV1 *const *images,
     STARTUP_MEASURE(STARTUP_CODE_AND_TYPES);
     scoop_image_validate_storage_and_units(registry);
     STARTUP_MEASURE(STARTUP_STORAGE_AND_UNITS);
+#ifndef SCOOP_EXPLICIT_FRAMES
     scoop_image_stackmaps(registry, platform->managed_frames);
+#endif
     STARTUP_MEASURE(STARTUP_STACKMAPS);
-    if (scoop_image_type(registry, &scoop_td_String) == NULL ||
-        scoop_td_String.instance_shape.instance_kind != SCOOP_TYPE_INSTANCE_INLINE_BYTES_V1) {
+    if (scoop_image_type(registry, SCOOP_STRING_DESCRIPTOR) == NULL ||
+        SCOOP_STRING_DESCRIPTOR->instance_shape.instance_kind != SCOOP_TYPE_INSTANCE_INLINE_BYTES_V1) {
         scoop_startup_fatal("String binding is not a registered InlineBytes type");
     }
     scoop_image_publish(registry);

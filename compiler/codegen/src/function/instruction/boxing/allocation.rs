@@ -32,7 +32,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             let destination = self.byte_gep(object, payload.payload_offset(), "box.payload")?;
             let size = self
                 .context
-                .i64_type()
+                .ptr_sized_int_type(self.target_data, None)
                 .const_int(layout.size().get(), false);
             if instance_layout.size().get() > 128 {
                 self.copy_large_box_payload(destination, source, size)?;

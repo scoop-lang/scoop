@@ -8,10 +8,13 @@ pub(super) fn linker(
     runtime: &RuntimeLibraries,
 ) -> Result<PathBuf, ToolchainError> {
     let command = runtime.command(startup);
+    if startup.target().architecture() == scoop_lir::TargetArchitecture::Armv7 {
+        return crate::clang_sdk::llvm_tool("ld.lld", None);
+    }
     if startup.target().architecture() != scoop_lir::TargetArchitecture::Aarch64 {
         return driver_program(command, "ld");
     }
-    let packaged = crate::linux_c::bundled_llvm_tool("ld.lld")?;
+    let packaged = crate::paths::bundled_llvm_tool("ld.lld")?;
     let sdk = std::env::var_os("LLVM_SYS_221_PREFIX")
         .map(|prefix| PathBuf::from(prefix).join("bin/ld.lld"));
     if let Some(path) = std::iter::once(packaged)

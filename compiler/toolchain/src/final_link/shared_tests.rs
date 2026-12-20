@@ -24,6 +24,9 @@ fn system_libraries(profile: &ValidatedFinalLinkProfile, command: &mut Command, 
             darwin_support::append_libraries(profile, command, directory);
         }
         ValidatedFinalLinkProfile::Linux(profile) => profile.append_system_libraries(command),
+        ValidatedFinalLinkProfile::Wasi(profile) => {
+            command.args(&profile.inputs()[1..]);
+        }
         ValidatedFinalLinkProfile::Hmos(profile) => profile.append_system_libraries(command),
         ValidatedFinalLinkProfile::Windows(_) => panic!("Unix test profile"),
     }
@@ -142,6 +145,7 @@ fn shared_libraries_load_with_hidden_callbacks_and_existing_thread_tls() {
             ValidatedFinalLinkProfile::Linux(_) => {
                 command.args(["-Wl,--export-dynamic", "-ldl", "-lpthread"]);
             }
+            ValidatedFinalLinkProfile::Wasi(_) => panic!("WASI is not a shared-library target"),
             ValidatedFinalLinkProfile::Hmos(_) => {
                 command.arg("-Wl,--export-dynamic");
             }

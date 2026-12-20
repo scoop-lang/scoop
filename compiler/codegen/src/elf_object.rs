@@ -42,6 +42,7 @@ impl<'a> ElfObject<'a> {
         let architecture = match object_target.machine() {
             ObjectMachineV1::Aarch64 => object::Architecture::Aarch64,
             ObjectMachineV1::X86_64 => object::Architecture::X86_64,
+            _ => return Err(error("incompatible machine for 64-bit atom writer")),
         };
         let file = ElfFile64::<LE>::parse(bytes).map_err(error)?;
         if !file.is_little_endian()
@@ -313,7 +314,7 @@ impl<'a> ElfObject<'a> {
     }
 }
 
-fn binding(linkage: LinkageClass) -> Result<u8, CodegenError> {
+pub(crate) fn binding(linkage: LinkageClass) -> Result<u8, CodegenError> {
     match linkage {
         LinkageClass::ConeStrong | LinkageClass::TemplateSupportHidden => Ok(elf::STB_GLOBAL),
         LinkageClass::OdrWeak => Ok(elf::STB_WEAK),

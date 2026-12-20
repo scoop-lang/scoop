@@ -14,6 +14,7 @@ from download_support import download_directory, obtain
 from target_catalog import (
     PROFILING_TARGETS,
     TARGETS,
+    UNWIND_TARGETS,
     current_host,
     host_definition,
     linux_compiler_builtins,
@@ -21,9 +22,7 @@ from target_catalog import (
 
 RELEASE_URL = f"https://github.com/scoop-lang/scoop-support/releases/download/{TAG}"
 RUNTIME_TARGETS = tuple(
-    name
-    for name, facts in TARGETS.items()
-    if facts["os"] in ("linux", "windows") or name in PROFILING_TARGETS
+    name for name in TARGETS if name in UNWIND_TARGETS or name in PROFILING_TARGETS
 )
 
 
@@ -52,7 +51,7 @@ def fetch(archive):
 
 def required_files(component, triple):
     if component == "target":
-        if TARGETS[triple]["os"] in ("linux", "windows"):
+        if triple in UNWIND_TARGETS:
             yield from (
                 "unwind/include/unwind.h",
                 "unwind/lib/libunwind.a",

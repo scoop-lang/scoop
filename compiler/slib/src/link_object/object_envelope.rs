@@ -81,6 +81,7 @@ impl ValidatedObjectEnvelopeV1 {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ObjectSectionFlagsV1 {
     MachO(u32),
+    Wasm,
     Elf {
         section_type: u32,
         flags: u64,
@@ -141,6 +142,11 @@ pub enum ObjectSymbolAttributesV1 {
     MachO {
         no_dead_strip: bool,
         private_external: bool,
+    },
+    Wasm {
+        size: u64,
+        hidden: bool,
+        weak: bool,
     },
     Elf {
         size: u64,
@@ -216,6 +222,7 @@ impl ObservedObjectSymbolV1 {
                 private_external, ..
             } => private_external,
             ObjectSymbolAttributesV1::Elf { other, .. } => other & 3 == object::elf::STV_HIDDEN,
+            ObjectSymbolAttributesV1::Wasm { hidden, .. } => hidden,
             ObjectSymbolAttributesV1::Coff { .. } => false,
         }
     }
@@ -227,7 +234,7 @@ pub enum ObjectRelocationShapeV1 {
         machine: scoop_lir::ObjectMachineV1,
         shape: MachORelocationShapeV1,
     },
-    ElfRela {
+    SymbolWithAddend {
         machine: scoop_lir::ObjectMachineV1,
         kind: u32,
         target_symbol: u32,
@@ -246,7 +253,9 @@ impl ObjectRelocationShapeV1 {
     pub const fn width_bytes(self) -> u8 {
         match self {
             Self::MachO { shape, .. } => shape.width_bytes(),
-            Self::ElfRela { storage_width, .. } | Self::Coff { storage_width, .. } => storage_width,
+            Self::SymbolWithAddend { storage_width, .. } | Self::Coff { storage_width, .. } => {
+                storage_width
+            }
         }
     }
 }

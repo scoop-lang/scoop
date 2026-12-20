@@ -17,7 +17,10 @@ skia = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 gui_root_cones = ["scoop:scoop.window", "scoop:scoop.graphics"]
 
 [system_cones]
-none = ["scoop.core", "scoop.test"]
+# Per-target selections override the OS-wide library set.
+armv7-unknown-linux-gnueabihf = ["scoop.core", "scoop.test"]
+wasm32-wasip1 = ["scoop.core", "scoop.test"]
+wasm32-unknown-wasmgc = ["scoop.core", "scoop.test"]
 hmos = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",
     "scoop.core", "scoop.crypto", "scoop.http", "scoop.http.asyncio", "scoop.http.client",

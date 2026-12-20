@@ -8,6 +8,7 @@ pub enum TargetOs {
     Linux,
     Hmos,
     Windows,
+    Wasi,
 }
 
 impl TargetOs {
@@ -18,6 +19,7 @@ impl TargetOs {
             Self::Linux => "linux",
             Self::Hmos => "hmos",
             Self::Windows => "windows",
+            Self::Wasi => "wasi",
         }
     }
 }
@@ -31,6 +33,7 @@ pub enum NativeEnvironment {
     MicrosoftUcrt,
     LlvmMingwMsvcrt,
     LlvmMingwUcrt,
+    Wasi,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +42,7 @@ pub enum FinalLinkProfile {
     Linux,
     Hmos,
     Windows,
+    Wasi,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +51,7 @@ pub enum DeploymentProfile {
     Linux,
     Hmos,
     Windows,
+    Wasi,
 }
 
 impl FinalLinkProfile {
@@ -56,6 +61,7 @@ impl FinalLinkProfile {
             Self::Linux => "linux",
             Self::Hmos => "hmos",
             Self::Windows => "windows",
+            Self::Wasi => "wasi",
         }
     }
 
@@ -64,18 +70,25 @@ impl FinalLinkProfile {
     }
 }
 
-impl NativeEnvironment {
-    /// Width of the target C ABI's `long` type in bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DataModel {
+    Ilp32,
+    Lp64,
+    Llp64,
+}
+
+impl DataModel {
     pub const fn c_long_size_bytes(self) -> u8 {
         match self {
-            Self::Darwin | Self::LinuxGnu | Self::LinuxMusl | Self::Hmos => 8,
-            Self::MicrosoftUcrt | Self::LlvmMingwMsvcrt | Self::LlvmMingwUcrt => 4,
+            Self::Lp64 => 8,
+            Self::Llp64 | Self::Ilp32 => 4,
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CodegenTuning {
+    Generic,
     DarwinAarch64,
     LinuxAarch64,
     X86_64,
@@ -89,6 +102,7 @@ pub enum RuntimeTuning {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TargetDefinition {
+    pub data_model: DataModel,
     pub selection: ValidatedLirTargetSelection,
     pub aliases: &'static [&'static str],
     pub versioned_aliases: &'static [&'static str],
@@ -117,7 +131,10 @@ impl TargetDefinition {
     pub const fn apple_platform(self) -> Option<crate::ApplePlatform> {
         match self.deployment {
             DeploymentProfile::Apple(platform) => Some(platform),
-            DeploymentProfile::Linux | DeploymentProfile::Hmos | DeploymentProfile::Windows => None,
+            DeploymentProfile::Wasi
+            | DeploymentProfile::Linux
+            | DeploymentProfile::Hmos
+            | DeploymentProfile::Windows => None,
         }
     }
 
@@ -125,6 +142,8 @@ impl TargetDefinition {
         match self.architecture {
             TargetArchitecture::Aarch64 => "aarch64",
             TargetArchitecture::X86_64 => "x86_64",
+            TargetArchitecture::Armv7 => "armv7",
+            TargetArchitecture::Wasm32 => "wasm32",
         }
     }
 }

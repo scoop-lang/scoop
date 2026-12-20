@@ -31,22 +31,28 @@ impl WireEncode for BackendProfileContract {
             match self.llvm_architecture {
                 LlvmArchitecture::Aarch64 => 1,
                 LlvmArchitecture::X86 => 2,
+                LlvmArchitecture::Arm => 3,
+                LlvmArchitecture::WebAssembly => 4,
             },
         )?;
         encode_unsigned_field(encoder, 20, 1)?;
         encode_unsigned_field(encoder, 21, 1)?;
         encode_unsigned_field(encoder, 22, 2)?;
         encoder.field(23)?;
-        encoder.map(if self.lsda.omitted_type_table.is_some() {
-            4
+        if let Some(lsda) = self.lsda {
+            encoder.map(if lsda.omitted_type_table.is_some() {
+                4
+            } else {
+                3
+            })?;
+            encode_unsigned_field(encoder, 1, u64::from(lsda.lp_start))?;
+            encode_unsigned_field(encoder, 2, u64::from(lsda.type_table))?;
+            encode_unsigned_field(encoder, 3, u64::from(lsda.call_site))?;
+            if let Some(encoding) = lsda.omitted_type_table {
+                encode_unsigned_field(encoder, 4, u64::from(encoding))?;
+            }
         } else {
-            3
-        })?;
-        encode_unsigned_field(encoder, 1, u64::from(self.lsda.lp_start))?;
-        encode_unsigned_field(encoder, 2, u64::from(self.lsda.type_table))?;
-        encode_unsigned_field(encoder, 3, u64::from(self.lsda.call_site))?;
-        if let Some(encoding) = self.lsda.omitted_type_table {
-            encode_unsigned_field(encoder, 4, u64::from(encoding))?;
+            encoder.map(0)?;
         }
         encode_unsigned_field(
             encoder,
@@ -55,6 +61,7 @@ impl WireEncode for BackendProfileContract {
                 UnwindProviderV1::DarwinLibSystem => 1,
                 UnwindProviderV1::LlvmLibunwindDwarf => 2,
                 UnwindProviderV1::LlvmLibunwindWindowsSeh => 3,
+                UnwindProviderV1::Explicit => 4,
             },
         )?;
         encode_unsigned_field(
@@ -66,23 +73,31 @@ impl WireEncode for BackendProfileContract {
                 crate::ObjectTargetProfileV1::ElfX86_64 => 3,
                 crate::ObjectTargetProfileV1::CoffAmd64 => 4,
                 crate::ObjectTargetProfileV1::ElfAarch64 => 5,
+                crate::ObjectTargetProfileV1::ElfArm => 6,
+                crate::ObjectTargetProfileV1::Wasm32 => 7,
             },
         )?;
-        let (tag, record) = match self.machine_frame_recovery {
-            MachineFrameRecoveryV1::DarwinAarch64Fixed => (3, Some(16)),
-            MachineFrameRecoveryV1::LinuxAarch64Fixed => (4, Some(16)),
-            MachineFrameRecoveryV1::SysvAmd64Fixed => (1, Some(16)),
-            MachineFrameRecoveryV1::WindowsAmd64VirtualUnwind => (2, None),
-        };
-        let (sp, fp) = self.machine_frame_recovery.registers();
-        encode_unsigned_field(encoder, 26, tag)?;
-        encoder.field(27)?;
-        encoder.map(if record.is_some() { 4 } else { 3 })?;
-        for (field, value) in [(1, u64::from(sp)), (2, u64::from(fp)), (3, 8)] {
-            encode_unsigned_field(encoder, field, value)?;
-        }
-        if let Some(bytes) = record {
-            encode_unsigned_field(encoder, 4, bytes)?;
+        if let Some(frame) = self.stack_roots.machine_frame() {
+            let (tag, record) = match frame {
+                MachineFrameRecoveryV1::DarwinAarch64Fixed => (3, Some(16)),
+                MachineFrameRecoveryV1::LinuxAarch64Fixed => (4, Some(16)),
+                MachineFrameRecoveryV1::SysvAmd64Fixed => (1, Some(16)),
+                MachineFrameRecoveryV1::WindowsAmd64VirtualUnwind => (2, None),
+            };
+            let (sp, fp) = frame.registers();
+            encode_unsigned_field(encoder, 26, tag)?;
+            encoder.field(27)?;
+            encoder.map(if record.is_some() { 4 } else { 3 })?;
+            for (field, value) in [(1, u64::from(sp)), (2, u64::from(fp)), (3, 8)] {
+                encode_unsigned_field(encoder, field, value)?;
+            }
+            if let Some(bytes) = record {
+                encode_unsigned_field(encoder, 4, bytes)?;
+            }
+        } else {
+            encode_unsigned_field(encoder, 26, 5)?;
+            encoder.field(27)?;
+            encoder.map(0)?;
         }
         // Qualified ordinary passes and final physical GC/EH emission plans.
         encode_unsigned_field(encoder, 28, 1)?;

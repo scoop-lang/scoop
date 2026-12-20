@@ -9,7 +9,7 @@ fn hmos_has_independent_identity_and_reuses_the_aapcs64_backend() {
     );
     assert_eq!(target.native_environment, crate::NativeEnvironment::Hmos);
     assert_eq!(target.final_link, crate::FinalLinkProfile::Hmos);
-    assert_eq!(target.native_environment.c_long_size_bytes(), 8);
+    assert_eq!(target.data_model.c_long_size_bytes(), 8);
     assert_eq!(
         target.selection.backend(),
         crate::LINUX_AARCH64_GNU_LLVM_22_1.backend()
@@ -67,6 +67,12 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
             ) | (
                 scoop_lir::TargetArchitecture::X86_64,
                 scoop_lir::ObjectMachineV1::X86_64
+            ) | (
+                scoop_lir::TargetArchitecture::Armv7,
+                scoop_lir::ObjectMachineV1::Arm
+            ) | (
+                scoop_lir::TargetArchitecture::Wasm32,
+                scoop_lir::ObjectMachineV1::Wasm32
             )
         ));
         let exception_model = target.selection.target().exception_model();
@@ -104,12 +110,17 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
                 crate::TargetOs::Windows,
                 crate::DeploymentProfile::Windows,
                 crate::FinalLinkProfile::Windows
+            ) | (
+                crate::TargetOs::Wasi,
+                crate::DeploymentProfile::Wasi,
+                crate::FinalLinkProfile::Wasi
             )
         ));
         let expected_debug_information = match target.os {
             crate::TargetOs::Darwin
             | crate::TargetOs::Ios
             | crate::TargetOs::Linux
+            | crate::TargetOs::Wasi
             | crate::TargetOs::Hmos => scoop_lir::BackendDebugInformationFormatV1::Dwarf5,
             crate::TargetOs::Windows => scoop_lir::BackendDebugInformationFormatV1::CodeView,
         };
@@ -236,7 +247,12 @@ fn windows_environments_keep_distinct_identity_and_seh_frame_recovery() {
             scoop_lir::ObjectUnwindImageV1::CoffAmd64PdataXdata
         );
         assert!(matches!(
-            selection.backend().contract().machine_frame_recovery,
+            selection
+                .backend()
+                .contract()
+                .stack_roots
+                .machine_frame()
+                .unwrap(),
             scoop_lir::MachineFrameRecoveryV1::WindowsAmd64VirtualUnwind
         ));
         assert_eq!(
@@ -292,4 +308,56 @@ fn linux_libcs_have_distinct_targets_and_share_each_machines_backend() {
             );
         }
     }
+}
+
+#[test]
+fn ilp32_keeps_execution_abi_and_object_format_independent() {
+    use scoop_lir::{NativeObjectFormat as Format, ProcedureAbi as Abi, StackRoots};
+    for (profile, os, abi, format, stack) in [
+        (
+            crate::LINUX_ARMV7_GNU,
+            "linux",
+            Abi::Aapcs32Vfp,
+            Format::Elf32,
+            8,
+        ),
+        (
+            crate::WASM32_WASIP1,
+            "wasi",
+            Abi::WasmBasic,
+            Format::Wasm,
+            16,
+        ),
+    ] {
+        let target = crate::definition(profile.id()).unwrap();
+        assert_eq!(target.source_os(), os);
+        assert_eq!(target.data_model, crate::DataModel::Ilp32);
+        assert_eq!(profile.procedure_abi(), abi);
+        assert_eq!(profile.native_object_format(), format);
+        assert_eq!(profile.description().stack_alignment, stack);
+        assert_eq!(profile.array_length_layout().size_bytes(), 8);
+        for pointer in [
+            profile.data_pointer().layout(),
+            profile.code_pointer().layout(),
+            profile.metadata_pointer_layout(),
+            profile.managed_pointer_layout(),
+        ] {
+            assert_eq!(pointer, scoop_lir::ScalarLayout::new(4, 4));
+        }
+        let backend = target.selection.backend().contract();
+        assert_eq!(backend.stack_roots, StackRoots::ExplicitFrames);
+        assert!(backend.lsda.is_none());
+        assert!(crate::wasm_gc_target(profile.id()).is_none());
+    }
+    assert_eq!(
+        crate::LINUX_AARCH64_GNU
+            .data_pointer()
+            .layout()
+            .size_bytes(),
+        8
+    );
+    assert_ne!(
+        crate::compilation_target("wasm32-wasip1"),
+        crate::compilation_target(crate::WASM32_GC.canonical)
+    );
 }

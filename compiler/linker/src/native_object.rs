@@ -11,6 +11,7 @@ use crate::{LinkError, error};
 
 pub(crate) mod coff;
 mod elf;
+mod wasm;
 mod wire;
 
 #[cfg(all(test, target_os = "macos", target_arch = "aarch64"))]
@@ -80,7 +81,10 @@ impl NativeObjectInfo {
                     .deployment()
                     .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
             ),
-            scoop_lir::NativeObjectFormat::Elf64 => elf::read(bytes, target),
+            scoop_lir::NativeObjectFormat::Wasm => wasm::read(bytes, target),
+            scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Elf64 => {
+                elf::read(bytes, target)
+            }
             scoop_lir::NativeObjectFormat::Coff64 => coff::read(bytes, profile),
         }
     }

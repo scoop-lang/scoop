@@ -1,6 +1,9 @@
 use super::*;
+use crate::CToolchainOptions;
 use crate::{FinalLinkOptions, FinalOutputKind, ResolvedTargetProfile, ValidatedFinalLinkProfile};
-use object::ObjectSymbol;
+use object::{Object, ObjectKind, ObjectSymbol};
+use scoop_lir::ClangCompilerIdentityV1;
+use scoop_process::CommandExt;
 
 #[test]
 fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
@@ -8,12 +11,12 @@ fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
     let sysroot = directory.path().join("OHOS SDK/sysroot");
     std::fs::create_dir_all(&sysroot).unwrap();
     let target = scoop_target_data::HMOS_AARCH64;
-    let profile = scoop_target_data::hmos_c_bridge_profile(
+    let profile = scoop_target_data::clang_sysroot_c_bridge_profile(
         target,
         ClangCompilerIdentityV1::new([22, 1, 8], scoop_wire::sha256(b"test compiler")),
     )
     .unwrap();
-    let invocation = ValidatedCBridgeToolchainInvocation::new_hmos(
+    let invocation = ValidatedCBridgeToolchainInvocation::new_clang_sysroot(
         target,
         profile,
         directory.path().join(crate::host_executable_name("clang")),
@@ -45,7 +48,7 @@ fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
         scoop_target_data::NativeEnvironment::Hmos
     );
     assert!(
-        scoop_target_data::hmos_c_bridge_profile(
+        scoop_target_data::clang_sysroot_c_bridge_profile(
             scoop_target_data::LINUX_AARCH64_MUSL,
             ClangCompilerIdentityV1::new([22, 1, 8], scoop_wire::sha256(b"test compiler")),
         )
@@ -122,7 +125,7 @@ extern "C" int scoop_app_init(const void *input, void *, void *) {
     else {
         panic!("expected HMOS final link")
     };
-    let output = Command::new(llvm_tool("llvm-ar", None).unwrap())
+    let output = Command::new(crate::clang_sdk::llvm_tool("llvm-ar", None).unwrap())
         .arg("rcs")
         .arg(&archive)
         .arg(&object)

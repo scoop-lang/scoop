@@ -55,6 +55,7 @@ typedef struct ScoopStorageFixture {
     StorageMetadata *data;
     StorageState *state;
     size_t size, page;
+    ScoopPlatformCodeRange code;
     ScoopPlatformImageRange ranges[3];
     ScoopPlatformMetadataImages loaded;
 } ScoopStorageFixture;

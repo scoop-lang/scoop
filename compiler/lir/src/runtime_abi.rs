@@ -117,6 +117,7 @@ pub enum RuntimeAbiSymbolV1 {
     WorldPhase,
     GcEpoch,
     PageMap,
+    PendingException,
     WriteBarrier,
     RecordDirtyCardGroup,
     FinishTlabAllocation,
@@ -142,7 +143,7 @@ pub enum RuntimeAbiSymbolV1 {
 }
 
 impl RuntimeAbiSymbolV1 {
-    pub const ALL: [Self; 63] = [
+    pub const ALL: [Self; 64] = [
         Self::ContextSlot,
         Self::PollState,
         Self::WorldPhase,
@@ -208,6 +209,7 @@ impl RuntimeAbiSymbolV1 {
         Self::CoreStringTypeDescriptor,
         Self::AllocationContext,
         Self::PageMap,
+        Self::PendingException,
         Self::WriteBarrier,
         Self::RecordDirtyCardGroup,
         Self::FinishTlabAllocation,
@@ -331,6 +333,7 @@ impl RuntimeAbiSymbolV1 {
             Self::WorldPhase => "scoop_thread_world_phase",
             Self::GcEpoch => "scoop_thread_gc_epoch",
             Self::PageMap => "scoop_gc_page_map",
+            Self::PendingException => "scoop_eh_pending",
             Self::WriteBarrier => "scoop_rt_gc_write_barrier",
             Self::RecordDirtyCardGroup => "scoop_runtime_record_dirty_card_group",
             Self::FinishTlabAllocation => "scoop_runtime_finish_tlab_alloc",
@@ -364,6 +367,7 @@ impl RuntimeAbiSymbolV1 {
             Self::AllocationContext => 5,
             Self::ContextSlot => 34,
             Self::PageMap => 32,
+            Self::PendingException => 37,
             Self::FinishTlabAllocation => 7,
             Self::AllocateSlow => 8,
             Self::BeginCatch => 9,
@@ -551,6 +555,11 @@ impl RuntimeSymbolContractRegistryV1 {
     pub fn current(target: LirTargetProfile) -> Result<Self, RuntimeRequirementRegistryError> {
         let mut by_object_symbol = BTreeMap::new();
         for symbol in RuntimeAbiSymbolV1::ALL {
+            if symbol == RuntimeAbiSymbolV1::PendingException
+                && target.exception_model() != crate::TargetExceptionModelV1::Explicit
+            {
+                continue;
+            }
             let contract = RuntimeSymbolContractV1::current(target, symbol)?;
             let object_symbol = contract.object_symbol(target);
             if by_object_symbol
@@ -747,7 +756,9 @@ impl TargetEhRequirementRegistryV1 {
         selection: ValidatedLirTargetSelection,
     ) -> Result<Self, RuntimeRequirementRegistryError> {
         let mut by_object_symbol = BTreeMap::new();
-        for support in TargetEhSupportV1::ALL {
+        for support in TargetEhSupportV1::ALL.into_iter().filter(|_| {
+            selection.target().exception_model() != crate::TargetExceptionModelV1::Explicit
+        }) {
             let requirement = TargetEhRequirementV1::current(selection, support)?;
             let object_symbol = requirement.object_symbol(selection.target());
             if by_object_symbol
@@ -870,7 +881,8 @@ mod tests {
         assert_eq!(function.symbol(), "scoop_rt_itable_find");
         assert!(!function.requires_dedicated_operation());
         assert_eq!(
-            RuntimeAbiSymbolV1::LirCall(function).machine_contract(),
+            RuntimeAbiSymbolV1::LirCall(function)
+                .machine_contract(crate::target_fixtures::DARWIN_AARCH64),
             CompilerNativeContractV1::Function {
                 parameters: &[
                     CompilerNativeValueV1::Pointer,
@@ -888,7 +900,7 @@ mod tests {
         assert_eq!(symbol.logical_symbol(), "scoop_rt_context_slot");
         assert_eq!(hex(&encode(&symbol).unwrap()), "a1001822");
         assert_eq!(
-            symbol.machine_contract(),
+            symbol.machine_contract(crate::target_fixtures::DARWIN_AARCH64),
             CompilerNativeContractV1::Data {
                 byte_size: 8,
                 alignment: 8,
@@ -902,14 +914,17 @@ mod tests {
     fn runtime_registry_has_one_contract_per_typed_symbol() {
         let target = crate::target_fixtures::DARWIN_AARCH64;
         let registry = RuntimeSymbolContractRegistryV1::current(target).unwrap();
-        assert_eq!(registry.contracts().len(), RuntimeAbiSymbolV1::ALL.len());
+        assert_eq!(
+            registry.contracts().len(),
+            RuntimeAbiSymbolV1::ALL.len() - 1
+        );
         assert_eq!(
             registry
                 .contracts()
                 .map(RuntimeSymbolContractV1::id)
                 .collect::<BTreeSet<_>>()
                 .len(),
-            RuntimeAbiSymbolV1::ALL.len()
+            RuntimeAbiSymbolV1::ALL.len() - 1
         );
         let allocation = registry
             .contract_for_object_symbol(b"_scoop_rt_allocation_context")

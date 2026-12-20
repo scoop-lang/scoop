@@ -71,7 +71,9 @@ pub(crate) fn resolve(
                 minimum.expect("Apple targets have a deployment baseline"),
             )?
         }
-        scoop_target_data::TargetOs::Hmos => crate::hmos::resolve(target, options)?,
+        scoop_target_data::TargetOs::Wasi | scoop_target_data::TargetOs::Hmos => {
+            crate::clang_sdk::resolve(target, options)?
+        }
         scoop_target_data::TargetOs::Windows => crate::windows_c::resolve_default(
             target,
             options.native_sysroot.as_deref(),

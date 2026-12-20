@@ -42,6 +42,12 @@ pub(super) fn append_inputs(
         inputs.symbol("scoop_td_String"),
         inputs.string_target
     ));
+    if matches!(
+        inputs.namespace,
+        crate::namespace::NativeNamespace::System(..)
+    ) {
+        return Ok(());
+    }
     let crate::namespace::NativeNamespace::Elf(namespace) = &inputs.namespace else {
         return Err(error(
             scoop_source::DiagnosticCode::ICE2201,
