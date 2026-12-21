@@ -179,7 +179,11 @@ impl LinuxFinalLinkProfile {
 
     /// Append after the ordinary objects, so archive extraction sees their uses.
     pub fn append_system_libraries(&self, command: &mut Command) {
-        if matches!(self.data.runtime, RuntimeLibraries::Libc) {
+        if self.cxx() {
+            // The C++ driver supplies the unwinder, but the module loader
+            // still needs libdl on glibc targets older than 2.34.
+            command.arg("-ldl");
+        } else if matches!(self.data.runtime, RuntimeLibraries::Libc) {
             command.args([
                 "-Wl,--start-group",
                 "-lc",
