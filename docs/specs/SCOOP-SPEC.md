@@ -3105,7 +3105,7 @@ Apple 目标（macOS 和 iOS）选中的 `.m` 使用同一目标的 Apple Clang�
 
 #### 12.2.2 Scoop 源码选择与平台条件
 
-`armv7-unknown-linux-gnueabihf` 选择 `arch = "armv7"`、`os = "linux"`、`env = "gnu"`，使用 ARM EABI 硬浮点约定。`wasm32-wasip1` 选择 `arch = "wasm32"`、`os = "wasi"`、`env = "p1"`，使用 WASI Preview 1 命令接口。两者的托管对象均由 Scoop Immix 管理。
+ARMv7 Linux 两个目标都选择 `arch = "armv7"`、`os = "linux"` 并使用 ARM EABI 硬浮点约定。`armv7-unknown-linux-gnueabihf` 选择 `env = "gnu"`，`armv7-unknown-linux-musleabihf` 选择 `env = "musl"`。WASI 命令选择 `arch = "wasm32"`、`os = "wasi"`。`wasm32-wasip1`、`wasm32-wasip2`、`wasm32-wasip3` 分别选择 `env = "p1"`、`"p2"`、`"p3"`，对应 Preview 1 核心模块和 WASI 0.2、0.3 命令组件。五个目标的托管对象均由 Scoop Immix 管理。
 
 `wasm32-unknown-wasmgc` 的源码条件为 `arch = "wasm32"`、`os = "none"`、`env = "wasmgc"`。Node.js 和浏览器选择相同源。按 §12.2.3 选择 C/C++ 翻译单元、头文件、编译选项、目标静态归档和 SDK 目标默认库。后者的逻辑库名由 Emscripten 解析。不接受原生应用入口、平台框架、动态库或 Swift 包。
 
@@ -3129,7 +3129,7 @@ when = { os = "darwin" }
 - **默认模式**：未出现顶层 `sources` 字段时，递归收集 `src/` 下扩展名精确为 `.scoop` 的 regular files。`native.sources` 不改变这一默认规则。
 - **显式模式**：出现 `sources` 字段后，它就是完整的 Scoop 源码选择清单，公共目录或公共文件也必须列出；不再隐式扫描或追加 `src/`。显式空数组、所有条件都不匹配或选中目录没有源码时，不回退到默认模式；最终源码集合为空是构建错误。
 - **路径**：`path` 是 Cone 相对的目录或单个 `.scoop` regular file，不限于 `src/`。使用 `/` 分隔，折叠重复分隔符和 `.`，并按词法消去不越出 Cone 根的 `..`；`.` 可选择 Cone 根。空路径、绝对路径、盘符前缀、反斜线、NUL 和 glob 元字符 `*?[]` 不合法，归一化结果也必须满足这些约束。目录递归收集 `.scoop` 文件。非 UTF-8、选中路径不存在或类型不符、实际 I/O 或目录遍历循环错误在 parse 前报告。symlink 按普通文件定位规则使用，不以目标是否位于 Cone 根下决定允许读取，也不审计 owner、权限或 inode。
-- **条件**：省略 `when` 表示无条件；`os ∈ {darwin, ios, linux, hmos, windows, wasi, none}`、`arch ∈ {aarch64, x86_64, armv7, wasm32}`、`env ∈ {gnu, musl, ohos, none, simulator, msvc-ucrt, llvm-mingw-msvcrt, llvm-mingw-ucrt, wasmgc, p1}`，均按构建 target 求值。`darwin` 选择 macOS 源码，`ios` 选择 iOS 源码，`env = "simulator"` 选择模拟器。多个键取“与”，同一键的字符串数组取“或”；未知字段、键、值或错误的数据类型是 manifest 错误。`native.sources`、`native.libraries` 及 12.2 的依赖条件共用该谓词。
+- **条件**：省略 `when` 表示无条件；`os ∈ {darwin, ios, linux, hmos, windows, wasi, none}`、`arch ∈ {aarch64, x86_64, armv7, wasm32}`、`env ∈ {gnu, musl, ohos, none, simulator, msvc-ucrt, llvm-mingw-msvcrt, llvm-mingw-ucrt, wasmgc, p1, p2, p3}`，均按构建 target 求值。`darwin` 选择 macOS 源码，`ios` 选择 iOS 源码，`env = "simulator"` 选择模拟器。多个键取“与”，同一键的字符串数组取“或”；未知字段、键、值或错误的数据类型是 manifest 错误。`native.sources`、`native.libraries` 及 12.2 的依赖条件共用该谓词。
 - **选择顺序**：先校验全部条目的字段、路径形式和 `when`，再按 target 筛选；只对选中的路径检查文件系统存在性、枚举源码并进行解析和语义检查。没有被任何匹配条目选中的文件不参与编译，不能由默认扫描补入。
 - **重叠与重复**：同一 target 下选中的目录不能相同或互相包含，选中的单文件不能同时被选中目录覆盖。重复的规范化路径、或经 symlink 解析到同一源文件的重复选择，均报构建错误并指出相关条目；不静默去重，不定义先后覆盖。互斥条件在不同 target 选中同一路径不构成重复。
 - **确定性**：最终文件按完整的 normalized Cone-relative `/` path 的 UTF-8 byte order 排序。相同文件的 source identity 不因显式/默认选择、清单顺序或源码根分组改变。源码选择与缓存规则见实现规范 2.1、2.7。

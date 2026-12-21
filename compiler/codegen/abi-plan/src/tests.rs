@@ -240,7 +240,10 @@ fn large_scoop_hfas_follow_the_target_and_copy_addresses_meet_native_alignment()
         scoop_target_data::LINUX_AARCH64_GNU,
         scoop_target_data::LINUX_X86_64_GNU,
         scoop_target_data::LINUX_ARMV7_GNU,
+        scoop_target_data::LINUX_ARMV7_MUSL,
         scoop_target_data::WASM32_WASIP1,
+        scoop_target_data::WASM32_WASIP2,
+        scoop_target_data::WASM32_WASIP3,
         scoop_target_data::WINDOWS_X86_64_MSVC_UCRT,
     ] {
         let mut input = input(target);

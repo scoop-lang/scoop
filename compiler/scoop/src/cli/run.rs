@@ -32,6 +32,9 @@ pub(super) fn wasi_command(triple: &str) -> Option<std::process::Command> {
     }
     let mut command = std::process::Command::new("wasmtime");
     command.arg("run");
+    if target.env == "p3" {
+        command.args(["-S", "p3", "-W", "component-model-threading"]);
+    }
     if std::env::var_os("SCOOP_GC_STRESS_MOVE").is_some() {
         command.args(["--env", "SCOOP_GC_STRESS_MOVE"]);
     }

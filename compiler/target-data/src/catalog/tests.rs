@@ -322,7 +322,28 @@ fn ilp32_keeps_execution_abi_and_object_format_independent() {
             8,
         ),
         (
+            crate::LINUX_ARMV7_MUSL,
+            "linux",
+            Abi::Aapcs32Vfp,
+            Format::Elf32,
+            8,
+        ),
+        (
             crate::WASM32_WASIP1,
+            "wasi",
+            Abi::WasmBasic,
+            Format::Wasm,
+            16,
+        ),
+        (
+            crate::WASM32_WASIP2,
+            "wasi",
+            Abi::WasmBasic,
+            Format::Wasm,
+            16,
+        ),
+        (
+            crate::WASM32_WASIP3,
             "wasi",
             Abi::WasmBasic,
             Format::Wasm,

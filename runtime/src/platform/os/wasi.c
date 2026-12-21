@@ -68,12 +68,12 @@ bool scoop_runtime_platform_monotonic_ns(uint64_t *value) {
     return true;
 }
 bool scoop_runtime_platform_thread_cpu_ns(uint64_t *value) {
-    // Preview 1 hosts need not expose a thread CPU clock. Report elapsed
+    // WASI hosts need not expose a thread CPU clock. Report elapsed
     // collector time on this single-thread target.
     return scoop_runtime_platform_monotonic_ns(value);
 }
 
-// Preview 1 command modules have a single mutator and no worker threads.
+// Each WASI command has one mutator, including across P3 suspension.
 int scoop_runtime_platform_mutex_init(ScoopPlatformMutex *m) {
     *m = 0;
     return 0;

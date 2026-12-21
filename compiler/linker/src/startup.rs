@@ -206,6 +206,20 @@ const struct {{
             },
         );
         references.extend([normalization.compiler_generated_object_symbol(runtime)]);
+        // On WASIp3 the backend reads and restores the task context through
+        // libcalls instead of mutable Wasm globals, even in generated C.
+        if profile.target() == scoop_target_data::WASM32_WASIP3 {
+            for helper in [
+                "__wasm_get_stack_pointer",
+                "__wasm_set_stack_pointer",
+                "__wasm_get_tls_base",
+                "__wasm_set_tls_base",
+            ] {
+                if info.requirements.contains(helper) {
+                    references.insert(helper.to_owned());
+                }
+            }
+        }
         if info.requirements != references
             || info.definitions.len() != 1 + definitions.len()
             || definitions.iter().any(|name| {

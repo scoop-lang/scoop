@@ -191,7 +191,10 @@ _Static_assert(_Alignof(scoop_target_function_pointer) == {code_align}, \"Scoop 
 fn ilp32_bridges_require_a_32_bit_uintptr() {
     for profile in [
         scoop_target_data::LINUX_ARMV7_GNU,
+        scoop_target_data::LINUX_ARMV7_MUSL,
         scoop_target_data::WASM32_WASIP1,
+        scoop_target_data::WASM32_WASIP2,
+        scoop_target_data::WASM32_WASIP3,
     ] {
         let source = target_profile_assertions(profile).expect("ILP32 C layout");
         assert!(source.contains("_Static_assert(UINTPTR_MAX == UINT32_MAX"));

@@ -343,6 +343,31 @@ c_bridge_profile = "linux-armv7-gnueabihf-clang"
 native_rust_target = "armv7-unknown-linux-gnueabihf"
 
 [[targets]]
+symbol = "LINUX_ARMV7_MUSL"
+canonical = "armv7-unknown-linux-musleabihf"
+profile = "linux-armv7-musleabihf"
+version = 1
+os = "linux"
+arch = "armv7"
+env = "musl"
+data_model = "Ilp32"
+stack_alignment = 8
+llvm_triple = "armv7-unknown-linux-musleabihf"
+llvm_data_layout = "e-m:e-p:32:32-Fi8-i64:64-v128:64:128-a:0:32-n32-S64"
+object_target = "ElfArm"
+procedure_abi = "Aapcs32Vfp"
+scoop_abi = "TargetAggregateParts"
+exception_model = "Explicit"
+tuning = "Generic"
+runtime_tuning = "InlineGcForwarding"
+backend = "LLVM_23_1_ARMV7"
+deployment = "Linux"
+native_environment = "LinuxMusl"
+final_link = "Linux"
+c_bridge_profile = "linux-armv7-musleabihf-clang"
+native_rust_target = "armv7-unknown-linux-musleabihf"
+
+[[targets]]
 symbol = "WASM32_WASIP1"
 canonical = "wasm32-wasip1"
 profile = "wasm32-wasip1"
@@ -366,6 +391,56 @@ native_environment = "Wasi"
 final_link = "Wasi"
 c_bridge_profile = "wasm32-wasip1-clang"
 native_rust_target = "wasm32-wasip1"
+
+[[targets]]
+symbol = "WASM32_WASIP2"
+canonical = "wasm32-wasip2"
+profile = "wasm32-wasip2"
+version = 1
+os = "wasi"
+arch = "wasm32"
+env = "p2"
+data_model = "Ilp32"
+stack_alignment = 16
+llvm_triple = "wasm32-unknown-wasip2"
+llvm_data_layout = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-i128:128-n32:64-S128-ni:1:10:20"
+object_target = "Wasm32"
+procedure_abi = "WasmBasic"
+scoop_abi = "TargetAggregateParts"
+exception_model = "Explicit"
+tuning = "Generic"
+runtime_tuning = "InlineGcForwarding"
+backend = "LLVM_23_1_WASM32"
+deployment = "Wasi"
+native_environment = "Wasi"
+final_link = "Wasi"
+c_bridge_profile = "wasm32-wasip2-clang"
+native_rust_target = "wasm32-wasip2"
+
+[[targets]]
+symbol = "WASM32_WASIP3"
+canonical = "wasm32-wasip3"
+profile = "wasm32-wasip3"
+version = 1
+os = "wasi"
+arch = "wasm32"
+env = "p3"
+data_model = "Ilp32"
+stack_alignment = 16
+llvm_triple = "wasm32-unknown-wasip3"
+llvm_data_layout = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-i128:128-n32:64-S128-ni:1:10:20"
+object_target = "Wasm32"
+procedure_abi = "WasmBasic"
+scoop_abi = "TargetAggregateParts"
+exception_model = "Explicit"
+tuning = "Generic"
+runtime_tuning = "InlineGcForwarding"
+backend = "LLVM_23_1_WASM32"
+deployment = "Wasi"
+native_environment = "Wasi"
+final_link = "Wasi"
+c_bridge_profile = "wasm32-wasip3-clang"
+native_rust_target = "wasm32-wasip3"
 
 # Hosts describe executable tools and defaults, independently of output targets.
 [[hosts]]

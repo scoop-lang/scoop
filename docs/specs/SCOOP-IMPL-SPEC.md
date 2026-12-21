@@ -152,13 +152,16 @@ Mach-O／ELF／COFF 的容器事实与其 machine 规则分别表达。共享对
 | canonical triple | 数据模型 | ISA | OS | 过程 ABI | 对象 | 栈根 | 最终链接 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `armv7-unknown-linux-gnueabihf` | ILP32 | ARMv7-A | Linux | AAPCS32 VFP | ELF32 EABI5 REL | 显式帧 | Linux GNU |
-| `wasm32-wasip1` | ILP32 | wasm32 | WASI | WebAssembly Basic C ABI | Wasm relocatable | 显式帧 | WASI command |
+| `armv7-unknown-linux-musleabihf` | ILP32 | ARMv7-A | Linux | AAPCS32 VFP | ELF32 EABI5 REL | 显式帧 | Linux musl |
+| `wasm32-wasip1` | ILP32 | wasm32 | WASI | WebAssembly Basic C ABI | Wasm relocatable | 显式帧 | WASI Preview 1 |
+| `wasm32-wasip2` | ILP32 | wasm32 | WASI | WebAssembly Basic C ABI | Wasm relocatable | 显式帧 | WASI 0.2 command |
+| `wasm32-wasip3` | ILP32 | wasm32 | WASI | WebAssembly Basic C ABI | Wasm relocatable | 显式帧 | WASI 0.3 command |
 
 目标目录独立选择 C 数据模型、栈对齐、ISA、OS、环境、过程 ABI、对象合同、异常模型、栈根和链接方式。C long 的宽度由数据模型给出。指针、槽、元数据和派发步长使用目标布局，语言整数宽度不变。WasmGC 继续由引擎管理引用，不能因为 ISA 相同选择其 LIR、库或链接器。
 
-两项均沿 LLVM 代码生成与 .slib 路径。精确活跃性在 LLVM IR 上计算，显式帧在机器指令选择前落实，沿正常和异常边执行 [运行时规范 §1.2](SCOOP-RUNTIME-SPEC.md) 的根恢复。仅机器栈图目标生成 PC 根表、执行机器帧恢复与栈图归一化。显式异常传播不产生原生 LSDA 依赖。宿主 LLVM SDK 的代码生成后端和目标运行库归档分开选择。ARMv7 与普通 wasm32 分别使用 ARM 和 WebAssembly 后端，由配套的 ld.lld 和 wasm-ld 链接，均不消费单独的 libunwind 归档。最终使用相应目标的 C 运行库及链接工具。Linux 原生库查找复用最终链接所选的驱动与链接器，通过链接依赖文件识别脚本和空的兼容归档。WASI 的系统静态库从所选 command CRT 同目录查找。交叉目标资源按 canonical triple 隔离。ELF32 沿用 ELF 的独立 DWARF 文件和 GNU debug link。WASI 的独立调试文件为保留 DWARF 自定义段的 Wasm 文件，后缀为 .debug，主模块不写 GNU debug link。
+五个目标均沿 LLVM 代码生成与 .slib 路径。精确活跃性在 LLVM IR 上计算，显式帧在机器指令选择前落实，沿正常和异常边执行 [运行时规范 §1.2](SCOOP-RUNTIME-SPEC.md) 的根恢复。仅机器栈图目标生成 PC 根表、执行机器帧恢复与栈图归一化。显式异常传播不产生原生 LSDA 依赖。宿主 LLVM SDK 的代码生成后端和目标运行库归档分开选择。ARMv7 与普通 wasm32 分别使用 ARM 和 WebAssembly 后端，由配套的 ld.lld 和 wasm-ld 链接，均不消费单独的 libunwind 归档。最终使用相应目标的 C 运行库及链接工具。Linux 原生库查找复用最终链接所选的驱动与链接器，通过链接依赖文件识别脚本和空的兼容归档。WASI 的系统静态库从所选 command CRT 同目录查找。交叉目标资源按 canonical triple 隔离。ELF32 沿用 ELF 的独立 DWARF 文件和 GNU debug link。WASI 的独立调试文件为保留 DWARF 自定义段的 Wasm 文件，后缀为 .debug，主模块不写 GNU debug link。
 
-WASI 的 run 和 test 用 PATH 中的 wasmtime 运行命令模块。应用接收命令行参数，测试时仅将临时事件目录映射给 WASI。普通测试使用模块级输出捕获，需要隔离的测试在独立实例中运行。ARMv7 在兼容 Linux 环境运行，也可交叉构建后交给模拟器。
+WASI 的 run 和 test 用 PATH 中的 wasmtime 运行命令，P3 启用 p3 和 component-model-threading。应用接收命令行参数，测试时仅将临时事件目录映射给 WASI。普通测试使用模块级输出捕获，需要隔离的测试在独立实例中运行。ARMv7 在兼容 Linux 环境运行，也可交叉构建后交给模拟器。
 
 ## 2. 编译阶段与产物契约
 
@@ -725,6 +728,8 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 整型枚举的 MIR/LIR 保留 exact enum 身份并直接使用底层整数标量布局；variant 构造产生其已检查常量，匹配按该表示区分 variant。参数、结果、字段、数组及 C ABI 使用同一整数的 size、alignment、signedness 与目标分类，不添加 tag、payload 区域或值域检查。boxed enum 的父 TD 指向 boxed integer，父整数解箱与函数值适配遵守运行时规范 2.3。Option 的现有 niche 范围不变，源码 enum 身份不能因机器签名相同而合并。
 
 ### 2.5 Codegen 与对象合同
+
+§1.1 中的 ARM 目标采用 ARMv7-A、VFPv3-D16 和硬浮点调用约定。WASI 的 Scoop、C 桥、用户 C 对象和 runtime 均按相同版本的 `wasm32-unknown-wasipN` 生成可重定位核心对象，使用非共享 memory32。P3 挂起不改变显式根帧协议，唯一线程状态仍可静态取址。各目标使用独立的目标标识、原生输入和系统库。
 
 生成的 TaskContext 会保存擦除为 Any 的绑定。即使本 Cone 只导出泛型模板、没有直接使用 Any，LocalConcrete HIR 和 MIR 也保留该 core 类型的精确身份与实际 provider。
 
@@ -1609,6 +1614,10 @@ SwiftPM scratch 按 package／实际编译配置保持以复用其内部增量�
 源码 library build 和 `--emit-slib` 同样生产 Swift 配套库，`.slib` 与 `<slib-stem>.native/` 成为本次交付；配套目录保存实际库、同次生成的配套原生文件和资源，不是新的语言归档格式。只改变 Swift 实现时可以单独更新配套结果而不重写 `.slib`。构建 JSON 返回 `native_outputs`，包含逻辑库名、产物种类、linkage、实际二进制／framework／配套原生文件／资源路径，命中返回同一已存描述。配套目录的 `native-outputs.json` 使用同一描述与目录内相对路径，支持独立链接及整体搬迁；字段服务工具交接，不写入语言实体身份。
 
 ### 2.8 程序链接与最终结果复用
+
+ARMv7 使用指定的 armhf C sysroot 和配套 Clang、ld.lld。glibc 默认动态 PIE，解释器为 `/lib/ld-linux-armhf.so.3`。musl 默认静态且无解释器，显式动态 PIE 使用 `/lib/ld-musl-armhf.so.1`。两者均为硬浮点 ELF32，使用目标的启动对象与编译器支持库。
+
+WASI 按目标从所选 SDK 的 `lib/wasm32-wasipN` 选取命令 CRT 与 libc，并使用该目标的 compiler-rt builtins。仅 P1 接受 `lib/wasm32-wasi`。P1 用 wasm-ld 产出导出 `_start` 的核心模块。P2、P3 用 wasm-component-ld 调用配套 wasm-ld，直接产出分别导出 `wasi:cli/run@0.2.x` 和 `wasi:cli/run@0.3.x` 的组件，禁止由 P1 适配。P3 还需要 `--cooperative-threading` 和目标 pthread。独立调试信息取自相同输入链接的核心模块，组件组装前移除相应调试段，保留组件类型信息。源码构建和独立重链共用此合同。
 
 影响内联的布局进入现有 `RuntimeAbiContract`。默认布局保持原 ABI 版本 39 和原编码，替代布局在该 32 位版本值的高两个字节依次编码 block 和 card 的移位数。低 16 位仍表示基础版本。固定字段布局若再次演进，按普通 ABI 变更处理。消费 `.slib` 和 runtime 索引时使用原相容性比较，构建记录沿用原更新判断。执行器、收集调度和同一语义的内联选择不改变布局版本。WasmGC 继续使用独立合同。
 

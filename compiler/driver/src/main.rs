@@ -58,7 +58,7 @@ struct BuildArgs {
     /// Required destination for the validated current-Cone artifact.
     #[arg(long = "out-slib")]
     out_slib: PathBuf,
-    /// Native target triple (defaults to the host), wasm32-wasip1 or wasm32-unknown-wasmgc.
+    /// Native target triple (defaults to the host), wasm32-wasip1, wasm32-wasip2, wasm32-wasip3 or wasm32-unknown-wasmgc.
     #[arg(long)]
     target: Option<String>,
     /// Build profile: debug, release, or profiling (release optimization with runtime counters).

@@ -56,7 +56,7 @@ pub struct FinalLinkOptions {
     pub install_name: Option<String>,
     /// Override the SONAME of an ELF shared library.
     pub soname: Option<String>,
-    /// Darwin/HMOS LLD or Windows linker executable, independently of the native producer.
+    /// Darwin/HMOS LLD, Windows linker or WASI command linker, independently of the native producer.
     pub linker: Option<PathBuf>,
     pub sysroot: Option<PathBuf>,
     pub unwind_prefix: Option<PathBuf>,
@@ -247,7 +247,7 @@ impl ValidatedFinalLinkProfile {
             Self::Darwin(profile) => profile.linker_args(),
             Self::Linux(profile) => profile.linker_args(),
             Self::Hmos(profile) => profile.linker_args(),
-            Self::Wasi(_) => wasi::FLAGS.to_vec(),
+            Self::Wasi(profile) => profile.flags(),
             Self::Windows(profile) => profile.linker_args(),
         }
     }
@@ -281,7 +281,7 @@ impl ValidatedFinalLinkProfile {
             ),
             Self::Linux(profile) => profile.command(scratch, output),
             Self::Hmos(profile) => profile.command(scratch, output),
-            Self::Wasi(profile) => profile.command(scratch, output),
+            Self::Wasi(profile) => Ok(profile.command(scratch, output)),
             Self::Windows(profile) => profile.command(scratch, output),
         }
     }

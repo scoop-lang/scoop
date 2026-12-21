@@ -101,7 +101,9 @@ impl NativeNamespace {
             })),
             NativeObjectFormat::Wasm | NativeObjectFormat::Elf32 => {
                 let paths = match profile {
-                    ValidatedFinalLinkProfile::Wasi(wasi) => wasi.inputs().to_vec(),
+                    ValidatedFinalLinkProfile::Wasi(wasi) => std::iter::once(wasi.crt().to_owned())
+                        .chain(wasi.libraries().iter().cloned())
+                        .collect(),
                     _ => profile
                         .elf_inputs()
                         .expect("ELF link")

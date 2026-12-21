@@ -18,7 +18,7 @@ pub(super) struct DocArgs {
     pub jobs: Option<std::num::NonZeroUsize>,
     /// Cone directories or Cone.toml files; defaults to ./Cone.toml.
     pub roots: Vec<PathBuf>,
-    /// Select declarations for a native target, wasm32-wasip1 or wasm32-unknown-wasmgc.
+    /// Select declarations for a native target, wasm32-wasip1, wasm32-wasip2, wasm32-wasip3 or wasm32-unknown-wasmgc.
     #[arg(long)]
     pub target: Option<String>,
     #[arg(long)]

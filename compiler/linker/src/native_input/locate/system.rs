@@ -18,7 +18,7 @@ pub(super) fn find(
                 return Err(missing(key, profile));
             }
             let name = key.library().as_str();
-            let path = wasi.inputs()[0].with_file_name(format!("lib{name}.a"));
+            let path = wasi.crt().with_file_name(format!("lib{name}.a"));
             observed.push(path.clone());
             if !path
                 .try_exists()

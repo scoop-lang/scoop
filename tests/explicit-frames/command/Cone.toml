@@ -1,0 +1,19 @@
+schema = 1
+
+[cone]
+group = "dev.probe"
+name = "command"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"demo:provider" = { path = "../../fixtures/driver/wasm-gc/provider", when = { env = ["gnu", "musl", "p1", "p2", "p3"] } }
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"
+
+[[native.sources]]
+path = "probe.c"
+
+[[test.sources]]
+path = "tests"

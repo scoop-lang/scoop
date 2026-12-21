@@ -57,7 +57,7 @@ fn run_cases(
 ) -> BuildResult<(RunResult, ExitStatus)> {
     let indices = &selected.case_indices;
     if super::run::wasi_command(options.triple).is_some() {
-        // Preview 1 has no fork. Launch isolated cases from the host, keeping
+        // WASI commands have no fork. Launch isolated cases from the host, keeping
         // ordinary cases together and preserving the original case indices.
         let isolated = selected
             .containers
