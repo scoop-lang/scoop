@@ -20,6 +20,10 @@
 
 Linux ARM64 上用有、无展开信息的函数分别查询同一 ELF 索引，原版 libunwind 对未命中的地址继续扫描整段，补丁版在索引处结束。原版的 Windows MSVC 交叉配置直接拒绝 libunwind，静态 SEH 补丁版通过 clang-cl 配置并保留 `/MD` 和展开表。AArch64 的 Linux 和 OHOS 对象用上游 TLS 选项验证重定位。用 0.1.5 生成的 `.slib` 在原工具链重链成功，0.1.6 以 E2404 拒绝 LLVM 22 的后端标识。
 
+在 Debian ARM64 容器内用[支持仓候选归档](https://github.com/scoop-lang/scoop-support/actions/runs/50868101211/job/157051866481)构建编译器。GNU 动态和 musl 静态程序均通过 161 项 core、完整调试信息下的断点和移动 GC 检查。LLD 链接后，LLDB DAP 在两个程序中均读到 `threadCounter = 12`。另验 GNU 动态、musl 静态和动态三种异常展开。GCC 14 在 `-O2` 下将测试用的模拟栈帧内联到外部回调，导致帧地址越界。保留独立调用帧后原用例通过。
+
+macOS ARM64 用安装包的发行版命令和配套开发 sysroot 完整运行 CLI fixture，4,305 项通过，31 项不适用，共 4,573 个变体。调试器和 WASI 诊断调整后全量复跑结果一致。
+
 ### 与 0.1.5 的本机对照
 
 macOS ARM64 上用公开的 0.1.5 和本地 0.1.6 候选交替构建 [release 基准](../../tests/benchmarks/README.md)。每项预热一次，随后三次使用独立的空缓存与输出目录。程序再预热两次，用 `compare.py` 交替运行 11 轮。下表列中位数，运行时间包含进程启动。同期有其他测试运行，毫秒级差异只作为本次样本记录。
