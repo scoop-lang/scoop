@@ -4,6 +4,7 @@ use super::*;
 use scoop_identity::ObjectDefinitionPlanId;
 use scoop_slib::ProgramLinkArtifact;
 
+#[derive(Clone)]
 pub(crate) struct SelectedImage {
     pub name: String,
     pub coordinate: [Vec<u8>; 3],

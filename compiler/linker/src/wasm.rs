@@ -147,6 +147,7 @@ pub fn link_wasm(
         )
         .map_err(io)?;
     Ok(ProgramLinkOutput {
+        shared_files: Vec::new(),
         layout,
         path: output.to_owned(),
         fingerprint,

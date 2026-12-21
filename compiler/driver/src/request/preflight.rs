@@ -17,6 +17,7 @@ use super::{
     StageDumpKind, StageDumpPolicy, StageObservation, TrustedCoreInput,
 };
 
+mod c_exports;
 mod current_hir;
 pub use current_hir::CurrentConeHirStageError;
 mod dependencies;
@@ -166,7 +167,7 @@ impl SingleConeBuildRequest {
                     )),
                 ))
             })?;
-        let sources = loaded
+        let (sources, exports) = loaded
             .parse_sources()
             .map_err(SingleConeProductionError::Sources)?;
         let validated = loaded
@@ -175,6 +176,7 @@ impl SingleConeBuildRequest {
         let parsed = ParsedSingleConeBuildRequest {
             request: validated,
             sources,
+            exports,
         };
         parsed
             .compile(temporary_parent.as_deref(), stop_after, work)
@@ -271,6 +273,7 @@ fn load_current_input(
 pub struct ParsedSingleConeBuildRequest<'artifact> {
     request: ValidatedSingleConeBuildRequest<'artifact>,
     sources: CurrentConeParsedSources,
+    exports: c_exports::Expansion,
 }
 
 impl<'artifact> ParsedSingleConeBuildRequest<'artifact> {

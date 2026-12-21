@@ -72,7 +72,7 @@ impl LockedResolution {
                     format!("lock resolution has more than one node for {key}"),
                 ));
             }
-            if node.coordinate != self.root_coordinate && node.kind != RequestedConeKind::Library {
+            if node.coordinate != self.root_coordinate && !node.kind.is_library() {
                 return Err(PmError::new(
                     scoop_source::DiagnosticCode::E2113,
                     format!("locked dependency {} must be a library", node.coordinate),

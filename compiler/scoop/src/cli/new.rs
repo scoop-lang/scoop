@@ -35,6 +35,7 @@ pub(super) struct NewArgs {
 pub(super) enum Kind {
     Executable,
     Library,
+    DynamicLibrary,
 }
 
 pub(super) fn execute(args: NewArgs) -> BuildResult<()> {
@@ -85,6 +86,11 @@ fn template(args: &NewArgs) -> BuildResult<Vec<(&'static str, String)>> {
             "library",
             "src/lib.scoop",
             "fun greeting(): String = \"Hello, Scoop!\"\n",
+        ),
+        Kind::DynamicLibrary => (
+            "dynamic-library",
+            "src/lib.scoop",
+            "@Export\npublic fun greeting(): String = \"Hello, Scoop!\"\n",
         ),
     };
     let mut manifest = format!(

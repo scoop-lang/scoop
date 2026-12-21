@@ -186,7 +186,7 @@ impl<'a> ElfObject<'a> {
             CodegenError::internal("ELF symbol lies outside its table".into())
                 .with_code(scoop_source::DiagnosticCode::ICE2302)
         })?;
-        entry[4] = binding(linkage)? << 4 | (entry[4] & 15);
+        entry[4] = boundary_info(binding(linkage)?, entry[4]);
         entry[5] = (entry[5] & !3) | elf::STV_HIDDEN;
         if end {
             entry[16..24].copy_from_slice(&0u64.to_le_bytes());
@@ -312,6 +312,17 @@ impl<'a> ElfObject<'a> {
         }
         Ok(self.bytes)
     }
+}
+
+// LLVM can leave aliases of preemptible data as zero-sized STT_NOTYPE
+// symbols on AArch64. Give these defined section markers the same type as
+// boundaries created by ElfObject::boundary, preserving TLS and function types.
+pub(super) fn boundary_info(binding: u8, info: u8) -> u8 {
+    let kind = match info & 15 {
+        elf::STT_NOTYPE => elf::STT_OBJECT,
+        kind => kind,
+    };
+    (binding << 4) | kind
 }
 
 pub(crate) fn binding(linkage: LinkageClass) -> Result<u8, CodegenError> {

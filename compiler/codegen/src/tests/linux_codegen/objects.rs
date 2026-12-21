@@ -93,6 +93,23 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
                         .canonical_definitions()
                         .plan(*definition)
                         .unwrap();
+                    // The final link can put a caller and its callee in separate DSOs.
+                    // ARMv7 also uses this same symbol to describe the function extent.
+                    let function = if plan.definition_role()
+                        == scoop_lir::StrongDefinitionRole::CallableBody
+                    {
+                        let name = plan.primary_symbol().symbol();
+                        let function = file.symbol_by_name(name.as_str()).unwrap();
+                        assert_eq!(function.kind(), SymbolKind::Text);
+                        assert!(function.size() > 0);
+                        assert!(
+                            matches!(function.flags(), SymbolFlags::Elf { st_other, .. } if st_other & 3 == elf::STV_DEFAULT),
+                            "{target:?}: {name}"
+                        );
+                        Some(function)
+                    } else {
+                        None
+                    };
                     for boundary in plan.atom_boundaries() {
                         assert_ne!(
                             boundary.atom_role(),
@@ -100,14 +117,8 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
                         );
                         let start_name = boundary.start().symbol();
                         let end_name = boundary.end().symbol();
-                        let start = if plan.definition_role()
-                            == scoop_lir::StrongDefinitionRole::CallableBody
-                            && input
-                                .module()
-                                .target
-                                .meta
-                                .target_profile
-                                .native_object_format()
+                        let section = if let Some(function) = &function
+                            && profile.lir_target_profile().native_object_format()
                                 == scoop_lir::NativeObjectFormat::Elf32
                         {
                             // ARM functions are bounded by STT_FUNC and st_size.
@@ -115,25 +126,22 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
                                 boundary.atom_role(),
                                 scoop_lir::DefinitionAtomRole::Primary
                             );
-                            let function = file
-                                .symbol_by_name(plan.primary_symbol().symbol().as_str())
-                                .unwrap();
-                            assert_eq!(function.kind(), SymbolKind::Text);
-                            assert!(function.size() > 0);
-                            assert!(
-                                matches!(function.flags(), SymbolFlags::Elf { st_other, .. } if st_other & 3 == elf::STV_HIDDEN)
-                            );
-                            function
+                            function.section_index()
                         } else {
                             let start = file.symbol_by_name(start_name.as_str()).unwrap();
                             let end = file.symbol_by_name(end_name.as_str()).unwrap();
                             assert_eq!(start.section_index(), end.section_index());
                             assert!(end.address() > start.address());
                             assert_eq!(end.size(), 0, "{end_name}");
-                            assert!(
-                                matches!(end.flags(), SymbolFlags::Elf { st_other, .. } if st_other & 3 == elf::STV_HIDDEN)
-                            );
-                            start
+                            for marker in [&start, &end] {
+                                assert!(
+                                    matches!(marker.flags(), SymbolFlags::Elf { st_info, st_other }
+                                        if st_other & 3 == elf::STV_HIDDEN && st_info & 15 != elf::STT_NOTYPE),
+                                    "{target:?}: {}",
+                                    marker.name().unwrap()
+                                );
+                            }
+                            start.section_index()
                         };
                         if plan.primary_symbol().linkage() == scoop_lir::LinkageClass::OdrWeak {
                             let group = file
@@ -146,11 +154,7 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
                                         == plan.primary_symbol().symbol().as_str()
                                 })
                                 .expect("definition COMDAT");
-                            assert!(
-                                group
-                                    .sections()
-                                    .any(|section| Some(section) == start.section_index())
-                            );
+                            assert!(group.sections().any(|member| Some(member) == section));
                         }
                     }
                 }

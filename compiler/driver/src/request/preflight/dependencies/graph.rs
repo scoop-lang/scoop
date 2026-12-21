@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use scoop_identity::{ConeCoordinate, ConeIdentity};
 use scoop_manifest::LoadedConeManifest;
-use scoop_slib::{ArtifactManifestSummaryV1, ConeKind, ConeSourceForm};
+use scoop_slib::{ArtifactManifestSummaryV1, ConeSourceForm};
 
 use super::{
     DependencyValidationResult, ExplicitDependencyArtifactInput, ExplicitDependencyRole,
@@ -22,7 +22,7 @@ pub(super) fn validate_artifact_shape(
 ) -> DependencyValidationResult<()> {
     let cone = summary.cone();
     debug_assert_ne!(cone.identity(), current_identity);
-    if cone.kind() != ConeKind::Library || cone.source_form() != ConeSourceForm::Manifest {
+    if !cone.kind().is_library() || cone.source_form() != ConeSourceForm::Manifest {
         return Err(
             ExplicitDependencyValidationError::UnsupportedArtifactShape {
                 input: input.clone(),

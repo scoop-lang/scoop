@@ -119,9 +119,9 @@ static bool image_slide(const struct mach_header_64 *header, intptr_t *slide) {
     return false;
 }
 
-static bool collect(ScoopPlatformMetadataImages *images) {
+static bool collect(const void *anchor, ScoopPlatformMetadataImages *images) {
     Dl_info module = {0};
-    if (dladdr((const void *)collect, &module) == 0) {
+    if (dladdr(anchor, &module) == 0) {
         return false;
     }
     const struct mach_header_64 *header = module.dli_fbase;
@@ -188,7 +188,7 @@ static bool macho_loaded_images(ScoopPlatformMetadataImages *images,
         return false;
     }
     *images = (ScoopPlatformMetadataImages){0};
-    if (!collect(images)) {
+    if (!collect((const void *)collect, images)) {
         macho_dispose_images(images);
         error->code = SCOOP_PLATFORM_METADATA_UNAVAILABLE;
         return false;
@@ -199,5 +199,6 @@ static bool macho_loaded_images(ScoopPlatformMetadataImages *images,
 
 const ScoopMetadataImageOps scoop_macho_metadata_image_ops = {
     .loaded_images = macho_loaded_images,
+    .image_at = collect,
     .dispose_images = macho_dispose_images,
 };

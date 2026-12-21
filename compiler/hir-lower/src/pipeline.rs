@@ -460,6 +460,7 @@ impl Lowerer {
             in_semantic_query: false,
             intrinsic_sources: Shared::default(),
             test_dependencies: Default::default(),
+            dynamic_exports: None,
             source_names: Shared::default(),
             compile_time_inputs: None,
             constant_call_context: None,

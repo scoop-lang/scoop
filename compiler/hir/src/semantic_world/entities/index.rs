@@ -16,7 +16,7 @@ use crate::{
 };
 
 pub(in crate::semantic_world) struct ImportedEntityIndex {
-    nominals: BTreeMap<SourceNominalId, ConeIdentity>,
+    pub(in crate::semantic_world) nominals: BTreeMap<SourceNominalId, ConeIdentity>,
     callables: BTreeMap<CallableTemplateOrigin, ConeIdentity>,
     properties: BTreeMap<PropertyOwner, ConeIdentity>,
     aliases: BTreeMap<PersistentTypeAliasId, ConeIdentity>,

@@ -1,0 +1,33 @@
+package dev.probe.app
+
+import dev.probe.api.*
+import dev.probe.producer.*
+import dev.probe.consumer.*
+
+private class HostStep(private val expected: Packet) : Step {
+    public override fun apply(input: Packet): Packet {
+        gcCollect()
+        input.count += 1
+        return input
+    }
+    public override fun fail() {
+        throw IllegalArgumentException()
+    }
+    public override fun recognizes(input: Packet): Boolean = input === expected
+}
+
+fun main(): Int {
+    val pair = Pair64(12)
+    if (!pair.isDiagonal || Pair64(1L, 2L).swapped().x != 2L) return 2
+    val p = make()
+    val sameCompanion = Delivery.Factory === Delivery.Companion
+    if (!sameCompanion || Delivery.wrap(p).isEmpty) return 3
+    Inbox.publish(p)
+    val result = consume(stepper(), p)
+    gcCollect()
+    if (result !== p || !same(p) || result.count != 42) return 1
+    val local = Packet(41)
+    if (consume(HostStep(local), local) !== local || local.count != 42) return 4
+    println("Scoop host result=42")
+    return 0
+}

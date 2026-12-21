@@ -1,0 +1,7 @@
+schema = 1
+[cone]
+group = "dev.probe"
+name = "invalid"
+version = "0.1.0"
+kind = "dynamic-library"
+[dependencies]

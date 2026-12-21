@@ -3,6 +3,8 @@ use outbound::render_outbound_function;
 
 use super::*;
 
+mod exports;
+pub use exports::render_c_exports;
 mod layout;
 mod render;
 

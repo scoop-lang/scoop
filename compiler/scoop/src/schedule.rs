@@ -101,13 +101,15 @@ impl ExecutedBuildGraph {
                 observations: self.observations,
                 swift: self.swift,
             },
-            ConeKind::Executable | ConeKind::NativeApp => BuildGraphOutcome::FinalArtifact {
-                root,
-                artifacts,
-                warnings,
-                observations: self.observations,
-                swift: self.swift,
-            },
+            ConeKind::Executable | ConeKind::NativeApp | ConeKind::DynamicLibrary => {
+                BuildGraphOutcome::FinalArtifact {
+                    root,
+                    artifacts,
+                    warnings,
+                    observations: self.observations,
+                    swift: self.swift,
+                }
+            }
         }
     }
 }

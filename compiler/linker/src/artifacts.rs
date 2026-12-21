@@ -124,7 +124,9 @@ pub fn resolve_program_link_profile(
     let mut options = options.clone();
     options.output_kind = match closure.root_kind() {
         scoop_slib::ConeKind::Executable => scoop_toolchain::FinalOutputKind::Executable,
-        scoop_slib::ConeKind::NativeApp => scoop_toolchain::FinalOutputKind::SharedLibrary,
+        scoop_slib::ConeKind::NativeApp | scoop_slib::ConeKind::DynamicLibrary => {
+            scoop_toolchain::FinalOutputKind::SharedLibrary
+        }
         scoop_slib::ConeKind::Library => {
             return Err(error(
                 scoop_source::DiagnosticCode::E2001,

@@ -52,7 +52,7 @@ pub(super) fn materialize32(
     surface: &ObjectSymbolSurfaceV1,
     definitions: &[scoop_lir::ObjectDefinitionPlanId],
 ) -> Result<(), CodegenError> {
-    use crate::elf_object::{binding, error};
+    use crate::elf_object::{binding, boundary_info, error};
     use object::{LittleEndian, Object, ObjectSection, elf};
     let input = object::read::elf::ElfFile32::<LittleEndian>::parse(&*bytes).map_err(error)?;
     let symtab = input
@@ -80,7 +80,7 @@ pub(super) fn materialize32(
         let entry = bytes
             .get_mut(offset..offset + 16)
             .ok_or_else(|| error("invalid ELF32 symbol index"))?;
-        entry[12] = (binding << 4) | (entry[12] & 15);
+        entry[12] = boundary_info(binding, entry[12]);
         entry[13] = (entry[13] & !3) | elf::STV_HIDDEN;
         if end {
             entry[8..12].fill(0);

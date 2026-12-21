@@ -1,0 +1,40 @@
+package dev.probe.consumer
+
+import dev.probe.api.*
+
+@Export(abi = "scoop")
+public fun consume(step: Step, input: Packet): Packet {
+    gcCollect()
+    val bound = context(step) {
+        gcCollect()
+        contextOrNone<Step>()!!
+    }
+    if (bound !== step) throw IllegalStateException()
+    input.remember(Packet(17))
+    val result = step.checked(input)
+    try {
+        step.fail()
+        throw IllegalStateException()
+    } catch (_e: IllegalArgumentException) {
+        gcCollect()
+    }
+    if (result.remembered().count != 17) throw IllegalStateException()
+    if (result !== input || !step.recognizes(result)) throw IllegalStateException()
+    return result
+}
+
+@Export(abi = "c", name = "use_packet")
+public fun usePacket(s: GcHandle<Step>, h: GcHandle<Packet>): Int {
+    gcCollect()
+    @Unsafe {
+        val step = releaseGcHandle(s)
+        val input = releaseGcHandle(h)
+        val result = consume(step, input)
+        gcCollect()
+        return when (Inbox.latest) {
+            case Empty -> -1
+            case Ready(val p) ->
+                if (p === result && result === input && step.recognizes(p)) result.count else -2
+        }
+    }
+}

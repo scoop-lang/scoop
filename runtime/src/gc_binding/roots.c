@@ -92,10 +92,11 @@ void scoop_gc_visit_roots_locked(ScoopGcRootVisitor visitor) {
     if (visitor.visit_slot == NULL || visitor.visit_region == NULL) {
         scoop_gc_roots_fatal("collector supplied an incomplete root visitor");
     }
-    const ScoopImageRegistry *registry = scoop_image_current();
-    for (size_t index = 0; index < registry->static_root_count; index++) {
-        const ScoopStaticStorageDescriptorV1 *storage = registry->static_roots[index];
-        visitor.visit_region(storage->writable_base, storage->scan_program, visitor.context);
+    for (const ScoopImageRegistry *r = scoop_image_current(); r; r = r->previous) {
+        for (size_t index = 0; index < r->static_root_count; index++) {
+            const ScoopStaticStorageDescriptorV1 *storage = r->static_roots[index];
+            visitor.visit_region(storage->writable_base, storage->scan_program, visitor.context);
+        }
     }
     for (size_t index = 0; index < roots_len; index++) {
         visitor.visit_slot(roots[index], visitor.context);

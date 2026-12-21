@@ -127,16 +127,11 @@ pub fn lower_current_tests(
 
 /// Uses the same generation step while compiling the current Cone's tests.
 pub fn lower_current_tests_with_generator(
+    requested: scoop_identity::RequestedConeKind,
     input: &CurrentConeSources<'_, '_>,
     generator: &mut dyn hir::MethodBodyGenerator,
 ) -> Result<hir::DependencyHirOutput, CurrentHirFailure> {
-    lower_current_mode(
-        scoop_identity::RequestedConeKind::Executable,
-        input,
-        true,
-        Some(generator),
-    )
-    .map_err(CurrentHirFailure::new)
+    lower_current_mode(requested, input, true, Some(generator)).map_err(CurrentHirFailure::new)
 }
 
 fn lower_current_mode(
@@ -225,6 +220,15 @@ fn lower_current_export_inner<C>(
     }
     let world = input.semantic_world();
     let mut lowerer = prepare_current_lowerer(sources, world)?;
+    let projected;
+    let files = if requested == scoop_identity::RequestedConeKind::DynamicLibrary {
+        let (boundary, declarations) = crate::dynamic_exports::project(&files, world)?;
+        lowerer.dynamic_exports = Some(boundary.into());
+        projected = declarations;
+        projected.iter().collect()
+    } else {
+        files
+    };
     lowerer.source_target = input.source_target;
     lowerer.cancellation = cancellation;
     lowerer.source_names = input.source_names().clone().into();

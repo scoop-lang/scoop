@@ -31,6 +31,9 @@ impl Lowerer {
         span: ast::Span,
         declaration: &str,
     ) {
+        if self.check_export_boundary(access, signature_types, span, declaration) {
+            return;
+        }
         let mut dependencies = Vec::new();
         for &ty in signature_types {
             self.collect_type_dependencies(ty, &mut dependencies);
@@ -49,7 +52,7 @@ impl Lowerer {
     }
 
     pub(crate) fn validate_signature_exposure(&mut self) {
-        let functions = self
+        let mut functions = self
             .signatures
             .iter()
             .filter(|(id, _)| self.function_accessor_kind(**id).is_none())
@@ -66,10 +69,24 @@ impl Lowerer {
                 (id, types)
             })
             .collect::<Vec<_>>();
+        if self.dynamic_exports.is_some() {
+            functions
+                .sort_by_key(|&(id, _)| (self.function_files[&id], self.functions[id].span.start));
+        }
         for (id, types) in functions {
             self.current_file = self.function_files[&id];
             let access = self.functions[id].access.clone();
             let name = self.functions[id].name.clone();
+            if self.dynamic_exports.is_some()
+                && access.lookup.0 == hir::AccessDomain::universal()
+                && (self.functions[id].is_suspend || !self.signatures[&id].type_params.is_empty())
+            {
+                self.error(
+                    scoop_source::DiagnosticCode::E0410,
+                    self.functions[id].span,
+                    format!("generic and suspend functions cannot be exported: `{name}`"),
+                );
+            }
             self.check_signature_exposure(
                 &access,
                 &types,

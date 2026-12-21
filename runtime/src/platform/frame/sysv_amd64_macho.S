@@ -5,7 +5,6 @@
 .macro SCOOP_MANAGED_ENTRY public, implementation, pc, sp, fp
 .p2align 4
 .globl _\public
-.private_extern _\public
 _\public:
     .cfi_startproc
     movq (%rsp), \pc

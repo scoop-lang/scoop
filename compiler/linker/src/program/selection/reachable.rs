@@ -56,7 +56,10 @@ impl SelectedMembers {
                     }
                     ProgramLinkMember::Generated { .. } => true,
                 };
-                if root {
+                if root
+                    || (self.shared_runtime && cone == ConeIdentity::CORE)
+                    || artifact.manifest().cone().kind() == scoop_slib::ConeKind::DynamicLibrary
+                {
                     // Keep observable storage, initialization and native bridges.
                     pending.push((cone, member.member()));
                 }

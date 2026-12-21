@@ -1,0 +1,51 @@
+package dev.probe.api
+
+@Export
+public class Packet public constructor(public var count: Int) {
+    private var saved: Packet? = None
+
+    public fun remember(value: Packet) {
+        saved = Some(value)
+    }
+    public fun remembered(): Packet = saved!!
+}
+
+@Export
+public interface Step {
+    public fun apply(input: Packet): Packet
+    public fun checked(input: Packet): Packet {
+        val result = apply(input)
+        if (!recognizes(result)) throw IllegalStateException()
+        return result
+    }
+    public fun fail()
+    public fun recognizes(input: Packet): Boolean
+}
+
+@Export
+public enum Delivery {
+    Empty,
+    Ready(Packet)
+
+    public val isEmpty: Boolean get() = when (this) {
+        case Empty -> true
+        case Ready(_) -> false
+    }
+
+    public companion object Factory {
+        public val initial: Delivery = Delivery.Empty
+        public fun wrap(input: Packet): Delivery = Delivery.Ready(input)
+    }
+}
+
+@Export
+public object Inbox {
+    public var latest: Delivery = Delivery.initial
+        private set(next) { field = next }
+
+    public fun publish(input: Packet) {
+        latest = Delivery.wrap(input)
+    }
+}
+
+public fun localOnly(): Int = 17

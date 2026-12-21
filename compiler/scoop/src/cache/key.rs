@@ -402,6 +402,7 @@ fn encode_requested_kind(
         RequestedConeKind::Library => 1,
         RequestedConeKind::Executable => 2,
         RequestedConeKind::NativeApp => 3,
+        RequestedConeKind::DynamicLibrary => 4,
     })
 }
 

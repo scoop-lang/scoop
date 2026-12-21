@@ -15,6 +15,7 @@ pub use debug::{DebugFile, replace_bundle};
 mod elf;
 mod pe;
 mod response;
+mod shared;
 
 #[cfg(all(test, target_os = "macos"))]
 mod swift_tests;
@@ -50,6 +51,7 @@ pub struct ProgramLinkOptions<'a> {
 
 #[derive(Debug)]
 pub struct ProgramLinkOutput {
+    pub shared_files: Vec<PathBuf>,
     pub layout: crate::OutputLayout,
     pub path: PathBuf,
     pub debug_file: Option<DebugFile>,
@@ -103,23 +105,32 @@ fn link_inputs(
         .prefix(".scoop-link-")
         .tempdir_in(parent)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+    let modules = crate::startup::ModuleImages::new(closure, inputs);
     let startup = StartupObject::build(
         inputs,
+        modules.as_ref(),
         profile,
         options.enable_stack_trace,
         directory.path(),
     )?;
     let (cone_objects, native_objects) = inputs.objects.split_at(inputs.runtime_position);
-    let mut archives = archive::build(profile.target(), Some(&startup.bytes), cone_objects, cache)?;
-    archives.push(runtime.archive_path().to_owned());
-    if !native_objects.is_empty() {
-        archives.extend(archive::build(
-            profile.target(),
-            None,
-            native_objects,
-            cache,
-        )?);
-    }
+    let mut shared_files = Vec::new();
+    let archives = if modules.is_some() {
+        Vec::new()
+    } else {
+        let mut archives =
+            archive::build(profile.target(), Some(&startup.bytes), cone_objects, cache)?;
+        archives.push(runtime.archive_path().to_owned());
+        if !native_objects.is_empty() {
+            archives.extend(archive::build(
+                profile.target(),
+                None,
+                native_objects,
+                cache,
+            )?);
+        }
+        archives
+    };
     let basename = output.file_name().ok_or_else(|| {
         error(
             scoop_source::DiagnosticCode::E2020,
@@ -171,6 +182,18 @@ fn link_inputs(
         })
         .collect();
     match profile {
+        _ if let Some(modules) = modules => {
+            shared_files = shared::link(
+                closure,
+                inputs,
+                runtime,
+                &startup.bytes,
+                &modules,
+                profile,
+                &candidate,
+                cache,
+            )?;
+        }
         ValidatedFinalLinkProfile::Darwin(_) => darwin::link(
             profile,
             inputs,
@@ -305,6 +328,12 @@ fn link_inputs(
             })
         })
         .transpose()?;
+    for file in &mut shared_files {
+        let destination = parent.join(file.file_name().expect("shared output name"));
+        std::fs::rename(&*file, &destination)
+            .map_err(|e| error(scoop_source::DiagnosticCode::E2201, e))?;
+        *file = destination;
+    }
     std::fs::rename(candidate, &output).map_err(|err| {
         error(
             scoop_source::DiagnosticCode::E2201,
@@ -312,6 +341,7 @@ fn link_inputs(
         )
     })?;
     Ok(ProgramLinkOutput {
+        shared_files,
         layout: crate::OutputLayout::File,
         native_outputs: inputs.native_outputs.clone(),
         path: output,

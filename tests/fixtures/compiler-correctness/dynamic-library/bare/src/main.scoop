@@ -1,0 +1,10 @@
+package dev.probe.bare
+
+fun main() {
+    gcCollect()
+    val library = DynamicLibrary.load("./libapi.so")
+    @Unsafe {
+        val answer = library.function<FunPtr<() -> Int>>("answer")
+        println(answer())
+    }
+}

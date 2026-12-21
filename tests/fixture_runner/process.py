@@ -43,6 +43,7 @@ def decode_streams(stdout, stderr, mode):
                 "library",
                 "executable",
                 "native-app",
+                "dynamic-library",
                 "link",
                 "documentation",
                 "check",

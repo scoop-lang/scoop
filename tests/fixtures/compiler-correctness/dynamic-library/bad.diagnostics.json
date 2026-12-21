@@ -1,0 +1,158 @@
+[
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of function `I.bad` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 129,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 99
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of function `C.Companion.bad` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 266,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 238
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of function `cLeak` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 439,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 382
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of function `leak` requires exported concrete types, found `Any`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 483,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 441
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of function `nested` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 583,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 533
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1201",
+    "message": "C export function `echo` is not C-FFI-safe: String: ref type `String` is managed",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 648,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 585
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of property `item` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 530,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 514
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of property `value` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 378,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 341
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of constructor of class `C` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 274,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 141
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of constructor of struct `Record` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 531,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 493
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of struct `Record` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 531,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 493
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0410",
+    "message": "`@Export` signature of enum `E` requires exported concrete types, found `Hidden`",
+    "notes": [],
+    "origin": {
+      "cone": "78c64e9144f5137f0841c27ba86f0f5933d0023e71ba102e20790f5049e51acf",
+      "end": 313,
+      "kind": "source",
+      "path": "src/bad.scoop",
+      "start": 276
+    },
+    "severity": "error"
+  }
+]

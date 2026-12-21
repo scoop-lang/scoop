@@ -53,7 +53,7 @@ impl CBridgeTypeSurface {
         Ok(surface)
     }
 
-    fn empty() -> Self {
+    pub(super) fn empty() -> Self {
         Self {
             function_types: Vec::new(),
             struct_declarations: HashSet::new(),
@@ -61,7 +61,7 @@ impl CBridgeTypeSurface {
         }
     }
 
-    fn visit_types(
+    pub(super) fn visit_types(
         &mut self,
         module: &Module,
         parameters: &[scoop_lir::CType],
@@ -212,11 +212,49 @@ fn exact_code_signature<'a>(
 
 pub(super) struct CTypeRenderer<'a> {
     function_types: &'a [scoop_lir::CFunctionType],
+    names: Option<super::exports::ExportNames<'a>>,
 }
 
 impl<'a> CTypeRenderer<'a> {
     pub(super) const fn new(function_types: &'a [scoop_lir::CFunctionType]) -> Self {
-        Self { function_types }
+        Self {
+            function_types,
+            names: None,
+        }
+    }
+
+    pub(super) fn for_exports(
+        function_types: &'a [scoop_lir::CFunctionType],
+        names: super::exports::ExportNames<'a>,
+    ) -> Self {
+        Self {
+            function_types,
+            names: Some(names),
+        }
+    }
+
+    pub(super) fn layout(&self, reference: scoop_lir::CStructRef) -> String {
+        match &self.names {
+            Some(names) => names.layout(reference),
+            None => format!("scoop_c_layout_{}", arena_index(reference.definition())),
+        }
+    }
+
+    pub(super) fn field(&self, id: scoop_lir::PersistentFieldId, index: usize) -> String {
+        self.names
+            .as_ref()
+            .and_then(|n| n.field(id))
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("_field_{index}"))
+    }
+
+    pub(super) fn exporting(&self) -> bool {
+        self.names.is_some()
+    }
+
+    fn pointer(&self, index: usize) -> String {
+        let prefix = self.names.as_ref().map_or("c", |n| n.prefix);
+        format!("scoop_{prefix}_funptr_{index}")
     }
 
     fn attach(base: &str, declarator: &str) -> String {
@@ -264,12 +302,11 @@ impl<'a> CTypeRenderer<'a> {
                                 .to_string(),
                         )
                     })?;
-                Ok(Self::attach(&format!("scoop_c_funptr_{index}"), declarator))
+                Ok(Self::attach(&self.pointer(index), declarator))
             }
-            scoop_lir::CType::Struct(reference) => Ok(Self::attach(
-                &format!("scoop_c_layout_{}", arena_index(reference.definition())),
-                declarator,
-            )),
+            scoop_lir::CType::Struct(reference) => {
+                Ok(Self::attach(&self.layout(*reference), declarator))
+            }
         }
     }
 
@@ -298,7 +335,7 @@ impl<'a> CTypeRenderer<'a> {
                     .collect::<Result<Vec<_>, _>>()?
                     .join(", ")
             };
-            let declarator = format!("(*scoop_c_funptr_{index})({params})");
+            let declarator = format!("(*{})({params})", self.pointer(index));
             out.push_str("typedef ");
             out.push_str(&self.return_declaration(&signature.return_type, &declarator)?);
             out.push_str(";\n");
@@ -311,13 +348,14 @@ impl<'a> CTypeRenderer<'a> {
 }
 
 pub(super) fn c_struct_forward_declarations(
+    renderer: &CTypeRenderer<'_>,
     module: &Module,
     surface: &CBridgeTypeSurface,
 ) -> String {
     let mut out = String::new();
     for (reference, _) in module.target.structs.iter_c() {
         if surface.declares_struct(reference) {
-            let name = format!("scoop_c_layout_{}", arena_index(reference.definition()));
+            let name = renderer.layout(reference);
             out.push_str(&format!("typedef struct {name} {name};\n"));
         }
     }

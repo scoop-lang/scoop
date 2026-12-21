@@ -29,7 +29,7 @@ fn elf_startup_passes_the_exact_image_order_and_root_to_the_runtime_entry() {
         let startup = StartupObject::build_source(
             source,
             2,
-            "scoop$test$root",
+            &crate::program::ProgramEntry::Managed("scoop$test$root".into()),
             BTreeSet::from(["scoop$test$image$a".into(), "scoop$test$image$b".into()]),
             BTreeSet::new(),
             &profile,

@@ -6,27 +6,17 @@
 #include "../thread.h"
 #include "internal.h"
 
-static const ScoopStackMapIndex *stackmaps;
-static const ScoopPlatformBundle *platform_bundle;
-
 static _Noreturn void stack_roots_fatal(const char *message) {
     fprintf(stderr, "scoop stackmap: %s\n", message);
     abort();
 }
 
-void scoop_gc_stackmaps_init(const ScoopStackMapIndex *index) {
-    if (stackmaps != NULL || index == NULL) {
-        stack_roots_fatal("invalid stack map index publication");
-    }
-    platform_bundle = scoop_platform_bundle();
-    stackmaps = index;
-}
-
 const ScoopGcPcEntry *scoop_gc_stackmap_lookup(uintptr_t return_pc) {
-    if (stackmaps == NULL) {
-        stack_roots_fatal("stack map lookup before initialization");
+    for (const ScoopImageRegistry *r = scoop_image_current(); r; r = r->previous) {
+        const ScoopGcPcEntry *pc = scoop_stackmap_lookup(&r->stackmaps, return_pc);
+        if (pc != NULL) return pc;
     }
-    return scoop_stackmap_lookup(stackmaps, return_pc);
+    return NULL;
 }
 
 static _Noreturn void managed_frame_fatal(ScoopPlatformError error) {
@@ -37,7 +27,8 @@ static _Noreturn void managed_frame_fatal(ScoopPlatformError error) {
 
 static void visit_managed_segment(const ScoopThreadState *thread, ScoopManagedAnchor cursor,
                                   uintptr_t boundary, ScoopGcRootVisitor visitor) {
-    if (stackmaps == NULL || platform_bundle == NULL) {
+    const ScoopPlatformBundle *platform_bundle = scoop_platform_bundle();
+    if (platform_bundle == NULL) {
         stack_roots_fatal("managed stack visit before platform initialization");
     }
     if (thread == NULL || visitor.visit_slot == NULL || cursor.return_pc == 0 ||

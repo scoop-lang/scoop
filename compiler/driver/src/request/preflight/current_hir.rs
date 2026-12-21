@@ -7,6 +7,7 @@ pub(super) mod test_directory;
 pub use errors::CurrentConeHirStageError;
 
 pub(super) struct CurrentConeHirArtifacts {
+    pub c_exports: Vec<scoop_hir_lower::CExport>,
     pub test_directory: Option<scoop_slib::TestDirectory>,
     pub hir: scoop_hir::DependencyHirOutput,
     pub foundation: scoop_hir::CanonicalHirFoundation,
@@ -43,6 +44,7 @@ impl CurrentConeHirArtifacts {
         let source = CurrentConeHir::lower_with_documentation(
             requested,
             sources,
+            &Default::default(),
             scoop_identity::SourceTarget::NATIVE64,
             protocols,
             world,
@@ -88,6 +90,7 @@ impl CurrentConeHirArtifacts {
             )
             .map_err(CurrentConeHirStageError::Foundation)?;
         Ok(Self {
+            c_exports: Vec::new(),
             test_directory: None,
             hir,
             foundation,

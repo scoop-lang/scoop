@@ -23,6 +23,7 @@ pub struct DecodedConeRecord {
     identity: DecodedPersistentId<ConeIdentity>,
     kind: u32,
     source_form: u32,
+    native_header: String,
     windows_subsystem: Option<u32>,
 }
 
@@ -43,6 +44,7 @@ impl DecodedConeRecord {
             1 => ConeKind::Library,
             2 => ConeKind::Executable,
             3 => ConeKind::NativeApp,
+            4 => ConeKind::DynamicLibrary,
             actual => return Err(ConeRecordValidationError::UnknownKind { actual }),
         };
         let source_form = match self.source_form {
@@ -53,6 +55,9 @@ impl DecodedConeRecord {
         let cone = ConeRecord::from_validated(coordinate, expected, kind, source_form)
             .map_err(ConeRecordValidationError::Record)?;
         match self.windows_subsystem {
+            None if kind == ConeKind::DynamicLibrary => {
+                Ok(cone.with_native_header(self.native_header))
+            }
             None => Ok(cone),
             Some(value) => {
                 let subsystem = match value {
@@ -71,7 +76,10 @@ impl DecodedConeRecord {
 
 impl WireEncode for DecodedConeRecord {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(4 + u64::from(self.windows_subsystem.is_some()))?;
+        encoder.map(
+            4 + u64::from(self.windows_subsystem.is_some())
+                + u64::from(!self.native_header.is_empty()),
+        )?;
         encoder.field(1)?;
         self.coordinate.encode(encoder)?;
         encoder.field(2)?;
@@ -80,6 +88,10 @@ impl WireEncode for DecodedConeRecord {
         encoder.unsigned(u64::from(self.kind))?;
         encoder.field(4)?;
         encoder.unsigned(u64::from(self.source_form))?;
+        if !self.native_header.is_empty() {
+            encoder.field(6)?;
+            encoder.text(&self.native_header)?;
+        }
         if let Some(subsystem) = self.windows_subsystem {
             encoder.field(5)?;
             encoder.unsigned(u64::from(subsystem))?;
@@ -101,12 +113,20 @@ impl WireDecode for DecodedConeRecord {
                 Some(decoder.position()),
             ));
         }
+        let coordinate = decoder.field(1, DecodedConeCoordinate::decode)?;
+        let identity = decoder.field(2, DecodedPersistentId::decode)?;
+        let kind = decoder.field(3, Decoder::u32)?;
         Ok(Self {
-            coordinate: decoder.field(1, DecodedConeCoordinate::decode)?,
-            identity: decoder.field(2, DecodedPersistentId::decode)?,
-            kind: decoder.field(3, Decoder::u32)?,
+            coordinate,
+            identity,
+            kind,
             source_form: decoder.field(4, Decoder::u32)?,
-            windows_subsystem: if length == 5 {
+            native_header: if length == 5 && kind == 4 {
+                decoder.field(6, Decoder::owned_text)?
+            } else {
+                String::new()
+            },
+            windows_subsystem: if length == 5 && kind != 4 {
                 Some(decoder.field(5, Decoder::u32)?)
             } else {
                 None

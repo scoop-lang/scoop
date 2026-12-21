@@ -34,6 +34,24 @@ diagnostics = []
 checks = [{"actual" = "${test.test_result.counts.passed}", "equals" = 1}]
 
 [[steps]]
+name = "dynamic"
+argv = ["${scoop}", "new", "${work}/shared", "--group", "dev.example", "--kind", "dynamic-library"]
+exit = 0
+stdout = ""
+stderr = "created ${work}/shared\n"
+checks = [{"file" = "${work}/shared/Cone.toml", "contains" = "kind = \"dynamic-library\""}, {"file" = "${work}/shared/src/lib.scoop", "contains" = "@Export\npublic fun greeting()"}]
+
+[[steps]]
+name = "dynamic_test"
+argv = ["${scoop}", "test", "${work}/shared", {"each" = "${link_args}"}, "--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "test-stderr"
+diagnostics = []
+checks = [{"actual" = "${dynamic_test.test_result.counts.passed}", "equals" = 1}]
+
+[[steps]]
 name = "library"
 argv = ["${scoop}", "new", "${work}/nested/tools", "--group", "dev.example", "--kind", "library", "--name", "utilities", "--version", "1.2.3", "--package", "dev.example.tools"]
 exit = 0

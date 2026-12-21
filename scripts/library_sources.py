@@ -48,7 +48,7 @@ def cone_directories(sysroot=SYSROOT):
 
 def public_headers(runtime_root, source_sysroot):
     """Yield each SDK header's source and its installed path below include/."""
-    for name in ("scoop_rt.h", "scoop_runtime_metadata_v1.h", "scoop_app.h"):
+    for name in ("scoop_rt.h", "scoop_runtime_metadata_v1.h", "scoop_app.h", "scoop_modules.h"):
         yield runtime_root / "include" / name, Path(name)
     root = BASE if source_sysroot.resolve() == SYSROOT else source_sysroot
     platform = root / "src/scoop.platform/native"

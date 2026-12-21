@@ -3039,7 +3039,7 @@ schema = 1
 group = "dev.example"
 name = "my-lib"
 version = "0.1.0"
-kind = "library" # 或 "executable"、"native-app"
+kind = "library" # 或 "dynamic-library"、"executable"、"native-app"
 
 [dependencies]
 "org.foo:bar" = { version = "1.2.3", path = "../bar" }
@@ -3047,7 +3047,7 @@ kind = "library" # 或 "executable"、"native-app"
 "org.other:log" = { version = "3.1.0", registry = "https://packages.example.org/" }
 ```
 
-- `schema`必需；普通Cone在展开workspace继承后必须具有`[cone]`的`group`、`name`、精确`version`和`kind`，kind只能是`library`、`executable`或`native-app`。virtual workspace只声明成员、不定义Cone。未知semantic field不能被静默忽略；
+- `schema`必需；普通Cone在展开workspace继承后必须具有`[cone]`的`group`、`name`、精确`version`和`kind`，kind只能是`library`、`dynamic-library`、`executable`或`native-app`。virtual workspace只声明成员、不定义Cone。未知semantic field不能被静默忽略；
 - dependency key是exact `group:name`，version是包管理规范2.2的要求；`"1.2.3"`默认caret，`"=1.2.3"`才是精确固定。来源可为path、Git/GitHub、registry、显式artifact或默认系统库。PM按完整闭包选择版本，写入`Cone.lock`；driver与编译器只消费精确绑定；
 - 没有显式来源的普通依赖使用明确配置的registry；`group = "scoop"`继续使用显式artifact search roots及`<sysroot>/lib/<canonical-target-triple>/<name>.slib`，core另遵守12.6。系统库必须匹配key并满足版本要求，且为当前目标的普通library。显式来源失败或不兼容时直接报错，不切换来源、读取随包源码或自动重建；
 - locator及registry URL、Git commit用于依赖选择、lock与构建更新，不进入ConeIdentity、实体identity、`.slib`语言身份、初始化顺序或源码诊断identity。相对路径以声明它的manifest为基准，workspace共享值以定义处为基准。所选source/artifact必须匹配key和版本要求；同坐标不同来源不能被静默合并；
@@ -3221,14 +3221,14 @@ fun swiftDigits(value: Int): Int
 依赖图必须在最终链接前完整确定。M63的PM按每个root/purpose/target独立求解和锁定；workspace的多个独立程序可以使用不同版本，同一程序内仍受下列单版本约束。构建、运行与产物链接命令的输入、输出和兼容性要求见编译器与产物规范 2.7～2.8。
 
 - 依赖边必须无环；同一图中同一 `group:name` 只能出现一个 version，同一 ConeIdentity 只能对应一致的产物与语义指纹。环、多个版本、同 identity 的内容冲突或 dependency coordinate 不匹配均为构建错误。
-- executable 与 native-app 不能作为另一个 Cone 的依赖。一次最终产物构建恰有一个 executable 或 native-app root，其余节点均为 library；library 单独构建不需要最终 root。native-app 将完整静态 Cone 闭包与一份私有 runtime 链入一个供非 Scoop host 加载的动态库，不可作为另一个 Cone 的语言依赖。
+- executable 与 native-app 不能作为另一个 Cone 的依赖。一次原生最终构建有一个 executable、native-app 或 dynamic-library 根，其余节点可为 library 或 dynamic-library。library 单独构建不需要最终 root。没有动态依赖的 native-app 将完整静态 Cone 闭包与一份私有 runtime 链入一个供非 Scoop host 加载的动态库，不可作为另一个 Cone 的语言依赖。
 - 除 core 自身外，每个未显式声明 core 的 Cone 都具有 12.6 的 core direct dependency；除此之外没有隐式依赖。core 可从普通 manifest 目录作为构建根，使用普通 library 规则，不加载另一份 core 或产生 self edge。sysroot 只提供默认定位位置。
 - single-file 的图包含唯一 synthetic executable root、始终直接可见的 core、头部显式依赖与它们的传递闭包；传递支持产物不自动获得 direct import 可见性。`@Extern` 的逻辑 native library 需求不属于 Cone dependency。
 - dependency path、manifest 枚举与输入顺序不影响初始化顺序。按 dependency-first 拓扑顺序处理 Cone；每一步从全部依赖已完成的 Cone 中，按 `(group UTF-8 bytes, name UTF-8 bytes, canonical version bytes)` 取最小者。
 - eager top-level initialization 按上述 Cone 顺序执行，同一 Cone 内按 9.1.3 的 PersistentInitializationUnitId bytes 排序。object、companion 与 generic delegated extension 等 lazy unit 不提前执行。初始化期间读取另一 unit 时，先完成目标 unit 的初始化，因此目标可以早于其通常排序位置执行。
 - 间接依赖的存在不使其声明自动成为源码候选。名称可到达性只由 12.4 的当前 Cone、direct dependency surface、re-export 与 core prelude 决定。
 - 源码或依赖变化时，缓存不得复用不相容的结果；没有源码可重建的 stale dependency 是构建错误。
-- registry下载、版本求解与lockfile只在编译前的独立PM中处理，见[包管理规范](SCOOP-PACKAGE-SPEC.md)；`.slib`已绑定的精确依赖不能按SemVer范围重新换绑。native-app 只提供 12.4.4 的固定 C bootstrap；允许 OS 加载整个最终模块，不提供运行期 Cone 动态链接、hot reload、image 卸载或运行期新增 Cone。
+- registry下载、版本求解与lockfile只在编译前的独立PM中处理，见[包管理规范](SCOOP-PACKAGE-SPEC.md)；`.slib`已绑定的精确依赖不能按SemVer范围重新换绑。native-app 只提供 12.4.4 的固定 C bootstrap；使用共享 runtime 的原生程序可按 §13.0 加入已链接的动态库。没有热替换与卸载。
 
 ### 12.4 `package`、`import`、re-export与编译单元
 
@@ -3309,9 +3309,9 @@ import 指向原声明；经不同依赖路径或 re-export 到达同一声明�
 
 生产 `native-app` 根必须恰有一个当前 Cone 的 top-level、具名、ordinary、non-generic、non-suspend、无 receiver 的 `appInit` 候选，并具有普通 Scoop 函数体。签名固定为 `fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>): Unit`；参数名不作要求，两个普通参数必须是透明 alias 展开后的实际 core `Ptr<Unit>`，返回实际 core `Unit`。入口可以 internal 或 public，可以 `@Unsafe`，不能 `@Extern`、vararg 或带 receiver。缺失、多个同名 top-level 候选、签名不合法均在 HIR 入口选择时给出源码诊断；依赖中的同名声明不参与竞争。入口通过独立的 typed native-app entry 调用，不借用 main 的身份或退出码。
 
-最终动态库只导出 `scoop_app_init(const void *host_api, void *out_app_api, ScoopAppError *out_error)`。两张表均为非 null 的应用自定义 GC-free C-layout 存储；host 表在协议上只读，输出表由 host 提供且只能在首次初始化成功后读取。eager initializer 按 12.3 的顺序先执行，host 配置只在 appInit 的参数中可见。appInit 普通异常转为可返回的初始化失败，runtime 和已建立的 GC 状态保留；状态、错误文本和 host 边界见运行时规范 2.8。native-app 原始参数集合为空，argc 为 0，任意 argv 查询返回 null。单文件模式仍只合成 executable，不合成 native-app。
+没有动态依赖时，native-app 最终动态库只导出 `scoop_app_init(const void *host_api, void *out_app_api, ScoopAppError *out_error)`。两张表均为非 null 的应用自定义 GC-free C-layout 存储；host 表在协议上只读，输出表由 host 提供且只能在首次初始化成功后读取。eager initializer 按 12.3 的顺序先执行，host 配置只在 appInit 的参数中可见。appInit 普通异常转为可返回的初始化失败，runtime 和已建立的 GC 状态保留；状态、错误文本和 host 边界见运行时规范 2.8。native-app 原始参数集合为空，argc 为 0，任意 argv 查询返回 null。单文件模式仍只合成 executable，不合成 native-app。
 
-测试用途为当前 Cone 合成独立的 executable entry，生产 manifest 的 library／executable／native-app kind 均可作为被测对象。合成入口使用 generated callable 身份，参数与返回值遵守上述入口 ABI；已有源码 main／appInit 保持普通声明，不参与测试入口选择，也不由测试启动自动调用。测试入口沿用既有 eager 初始化、root gateway、异常和 shutdown 语义。
+测试用途为当前 Cone 合成独立的 executable entry，生产 manifest 的 library／dynamic-library／executable／native-app kind 均可作为被测对象。合成入口使用 generated callable 身份，参数与返回值遵守上述入口 ABI；已有源码 main／appInit 保持普通声明，不参与测试入口选择，也不由测试启动自动调用。测试入口沿用既有 eager 初始化、root gateway、异常和 shutdown 语义。
 
 `args` 包含完整原生 argv：`args[0]` 是可执行程序自身的启动路径，后续元素才是用户传入的参数。这一点与 Java/Kotlin 的 `main(args)` **不一致**：Java/Kotlin 不在 `args` 中包含程序路径。Scoop 保留启动者传入的原生 `argv[0]` 字符串，不将其解析为绝对路径或规范化真实路径；`scoop run` 使用稳定的可执行输出路径。没有用户参数时 `args` 仍有这一项。参数按原有顺序保留，包括空字符串，不重新按空格拆分。
 
@@ -3364,7 +3364,7 @@ Wasm GC 的 C/C++ 翻译单元以可重定位的目标对象随 Cone 交付，�
 
 不同 Cone 使用同一 generic 或 structural application 时，必须维持唯一类型身份及共享的状态、初始化和分派。不同声明或不同 application 不因名称、布局或机器码相同而合并。ZST 仍保留类型、求值、调用与对象身份。产物合并规则见编译器与产物规范 2.13。
 
-所有 runtime image、类型、根、静态存储与初始化数据必须在首个 managed initializer 前登记；初始化顺序遵守 12.3。`.slib` 不提供运行期新增或卸载 Cone，也不承诺跨不兼容 schema、target 或 compiler ABI 的二进制兼容。
+各批 runtime image、类型、根、静态存储与初始化数据必须在该批首个 managed initializer 前登记；初始化顺序遵守 12.3。`.slib` 不提供运行期新增或卸载 Cone，也不承诺跨不兼容 schema、target 或 compiler ABI 的二进制兼容。
 
 ### 12.6 核心库
 
@@ -3409,6 +3409,16 @@ argv 已完成 shell 分词。支持 --name=value／--name value、-pvalue／-p=
 以下注解类定义于 `scoop.core`，随默认导入可用。它们修饰的约束大多在编译期检查，违反即为编译错误。
 
 本章使用 **GC-free**：一个完整类型的表示不直接或间接包含任何 managed ref 时为 GC-free；基本标量、Ptr、两种原生函数指针及不含 ref 的值类型满足此条件。enum 只有全部 variant 都满足时才 GC-free。未替换完类型参数的泛型使用符号条件，每个实际 application 都须满足条件。GC-free 函数不读写或创建 ref value（13.2）。
+
+### 13.0 `@Export` 与动态库
+
+`kind = "dynamic-library"` 是可作为依赖的原生动态库，无需 `main` 或 `appInit`。静态 library 维持既有 public 规则。动态库跨 Cone 的源码接口由显式导出决定。`@Export` 用于 public 类型和顶层函数。`@Export(abi = "scoop")` 等同于函数上的 `@Export`，`@Export(abi = "c", name = "symbol")` 生成具名 C 入口，默认名称为声明名，允许 `@CallingConvention` 选择目标支持的约定，省略时为 cdecl。调用约定只作用于原生入口。除默认 `cdecl` 外，ARM64 支持 `aarch64_vector_pcs`，x86-64 支持 `ms_abi` 和 `sysv_abi`。C 导出不能有扩展接收者、上下文参数或变长参数。表达式正文须显式写出 C 导出的结果类型。导入声明 `@Extern` 不能同时作为定义导出。
+
+非泛型 class、struct、enum、interface、object 整体导出。公开构造函数、方法、属性和公开 companion 的公开成员自动随类型导出，服从 §9.1.5 的有效可见性。enum 全部变体及载荷、struct 字段属于表示。object 和 companion 保留单例身份。引用对象的私有实现不进入接口。仅导出类型不生成 C 入口。
+
+逐项检查导出签名中的基类、接口、接收者、参数、结果、访问器、字段、变体载荷和嵌套指针与回调类型。展开别名后，每个具名类型须由其定义方导出。core 的整数、浮点数、Boolean、Char、Unit、String 和固定表示的内建指针、句柄免标，仍检查实参。暂不开放共享泛型、挂起和托管函数值。C 入口另须满足 §13.8。托管模块直接按普通 Scoop ABI 调用，可跨库抛出和捕获异常。外部宿主按运行时规范 §2.8 启动后再调用 C 入口，不得让异常展开穿过原生调用方。
+
+使用同一共享 runtime 和精确契约产物的独立动态库可按[运行时规范 §2.8](SCOOP-RUNTIME-SPEC.md)在启动时组合或运行中加入。按名称查找的 C 入口遵守 §13.8，调用方必须使用声明的原型和调用约定。工厂可将 `GcHandle<T>` 交给持有同一导出类型或接口 T 的宿主，消费句柄后照常调用 T。运行时装载不改变源码导入和重载解析。macOS 和 Linux 的 core 提供 `DynamicLibrary.start(paths)` 批量登记和 `DynamicLibrary.load(path)`。`@Unsafe` 下 `library.function<FunPtr<F>>(name)` 要求调用方给出匹配 C 导出的 cdecl 函数指针类型，`library.create<T>(name)` 调用无参且移交 `GcHandle<T>` 的 cdecl 工厂。加载失败抛出 IllegalStateException，查无导出抛出 IllegalArgumentException。工厂返回的句柄在转成 T 前消费一次，实际对象不满足 T 时抛出 ClassCastException。
 
 ### 13.1 `@Intrinsic`
 

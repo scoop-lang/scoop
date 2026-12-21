@@ -118,7 +118,7 @@ where
                 return Err(error);
             }
             let choice = candidate.choice();
-            if candidate.kind == RequestedConeKind::Library
+            if candidate.kind.is_library()
                 && self.policy.permitted(&candidate)
                 && dependency
                     .versions
@@ -164,8 +164,7 @@ where
         let eligible = |candidate: &Candidate| {
             range.contains(&candidate.choice())
                 && (key == &self.root
-                    || (candidate.kind == RequestedConeKind::Library
-                        && self.policy.permitted(candidate)))
+                    || (candidate.kind.is_library() && self.policy.permitted(candidate)))
         };
         let has_candidate = self
             .pool

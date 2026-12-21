@@ -3,6 +3,28 @@ use crate::cli::args::{Cli, Command};
 use clap::Parser;
 
 #[test]
+fn dynamic_library_exports_the_function_exercised_by_the_sample_test() {
+    let cli = Cli::try_parse_from([
+        "scoop",
+        "new",
+        "hello",
+        "--group",
+        "dev.example",
+        "--kind",
+        "dynamic-library",
+    ])
+    .unwrap();
+    let Command::New(args) = cli.command else {
+        panic!("expected new")
+    };
+    let files = template(&args).unwrap();
+    assert!(files[0].1.contains("kind = \"dynamic-library\""));
+    assert_eq!(files[1].0, "src/lib.scoop");
+    assert!(files[1].1.contains("@Export\npublic fun greeting()"));
+    assert!(files[2].1.contains("greeting()"));
+}
+
+#[test]
 fn group_and_path_are_required_without_build_options() {
     for arguments in [
         vec!["scoop", "new", "hello"],

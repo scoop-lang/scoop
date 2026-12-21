@@ -12,8 +12,18 @@ impl CurrentHirDiagnostics {
         warnings: Vec<scoop_ast::SourceDiagnostic>,
         parsed: &scoop_ast::CurrentConeParsedSources,
         generated: &[scoop_hir::GeneratedMethodSource],
+        exports: &super::super::c_exports::Expansion,
     ) -> Self {
-        let (primary, mut diagnostics) = failure.into_parts();
+        let (mut primary, mut diagnostics) = failure.into_parts();
+        if !exports.bindings.is_empty() {
+            exports.map_diagnostics(&mut diagnostics);
+            if let Some(error) = diagnostics
+                .iter()
+                .find(|d| d.severity == scoop_source::DiagnosticSeverity::Error)
+            {
+                primary = error.code.clone();
+            }
+        }
         diagnostics.extend(warnings);
         Self {
             primary,

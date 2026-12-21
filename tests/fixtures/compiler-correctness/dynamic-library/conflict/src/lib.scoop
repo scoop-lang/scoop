@@ -1,0 +1,4 @@
+package dev.probe.producer
+
+@Export(abi = "c")
+public fun other(): Int = 7

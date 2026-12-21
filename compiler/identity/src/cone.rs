@@ -17,6 +17,17 @@ pub enum RequestedConeKind {
     Library,
     Executable,
     NativeApp,
+    DynamicLibrary,
+}
+
+impl RequestedConeKind {
+    pub const fn is_library(self) -> bool {
+        matches!(self, Self::Library | Self::DynamicLibrary)
+    }
+
+    pub const fn is_shared_root(self) -> bool {
+        matches!(self, Self::NativeApp | Self::DynamicLibrary)
+    }
 }
 
 /// The Windows executable subsystem, independent of the program's Scoop ABI.

@@ -104,9 +104,7 @@ impl ValidatedRuntimeBuildProfile {
         ) {
             (NativeObjectFormat::Wasm, _) => (sources::STATIC_IMAGE, &[]),
             (NativeObjectFormat::MachO64, _) => (sources::MACHO_IMAGE, &[]),
-            (NativeObjectFormat::Elf64 | NativeObjectFormat::Elf32, _) => {
-                (sources::ELF_IMAGE, &["-fvisibility=hidden"])
-            }
+            (NativeObjectFormat::Elf64 | NativeObjectFormat::Elf32, _) => (sources::ELF_IMAGE, &[]),
             (NativeObjectFormat::Coff64, scoop_lir::ObjectMachineV1::X86_64) => {
                 (sources::PE_IMAGE, &[sources::PE_AMD64_IMAGE_MACHINE])
             }

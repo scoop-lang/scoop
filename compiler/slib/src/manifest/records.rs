@@ -77,6 +77,17 @@ pub enum ConeKind {
     Library,
     Executable,
     NativeApp,
+    DynamicLibrary,
+}
+
+impl ConeKind {
+    pub const fn is_library(self) -> bool {
+        matches!(self, Self::Library | Self::DynamicLibrary)
+    }
+
+    pub const fn is_shared_root(self) -> bool {
+        matches!(self, Self::NativeApp | Self::DynamicLibrary)
+    }
 }
 
 impl WireEncode for ConeKind {
@@ -85,6 +96,7 @@ impl WireEncode for ConeKind {
             Self::Library => 1,
             Self::Executable => 2,
             Self::NativeApp => 3,
+            Self::DynamicLibrary => 4,
         })
     }
 }
@@ -110,6 +122,7 @@ pub struct ConeRecord {
     identity: ConeIdentity,
     kind: ConeKind,
     source_form: ConeSourceForm,
+    native_header: String,
     windows_subsystem: Option<scoop_identity::WindowsSubsystem>,
 }
 
@@ -138,6 +151,7 @@ impl ConeRecord {
             identity,
             kind,
             source_form,
+            native_header: String::new(),
             windows_subsystem: None,
         })
     }
@@ -158,6 +172,16 @@ impl ConeRecord {
         self.source_form
     }
 
+    pub fn native_header(&self) -> &str {
+        &self.native_header
+    }
+
+    pub fn with_native_header(mut self, header: String) -> Self {
+        assert_eq!(self.kind, ConeKind::DynamicLibrary);
+        self.native_header = header;
+        self
+    }
+
     pub const fn windows_subsystem(&self) -> Option<scoop_identity::WindowsSubsystem> {
         self.windows_subsystem
     }
@@ -176,7 +200,10 @@ impl ConeRecord {
 
 impl WireEncode for ConeRecord {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(4 + u64::from(self.windows_subsystem.is_some()))?;
+        encoder.map(
+            4 + u64::from(self.windows_subsystem.is_some())
+                + u64::from(!self.native_header.is_empty()),
+        )?;
         encoder.field(1)?;
         self.coordinate.encode(encoder)?;
         encoder.field(2)?;
@@ -185,6 +212,10 @@ impl WireEncode for ConeRecord {
         self.kind.encode(encoder)?;
         encoder.field(4)?;
         self.source_form.encode(encoder)?;
+        if !self.native_header.is_empty() {
+            encoder.field(6)?;
+            encoder.text(&self.native_header)?;
+        }
         if let Some(subsystem) = self.windows_subsystem {
             encoder.field(5)?;
             subsystem.encode(encoder)?;

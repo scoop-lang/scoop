@@ -1,0 +1,9 @@
+schema = 1
+[cone]
+group = "dev.probe"
+name = "binary"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"dev.probe:api" = { version = "=0.1.0", artifact = "../prebuilt/api.slib" }

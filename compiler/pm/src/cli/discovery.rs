@@ -102,6 +102,7 @@ fn kind(release: &Release) -> &'static str {
         RequestedConeKind::Library => "library",
         RequestedConeKind::Executable => "executable",
         RequestedConeKind::NativeApp => "native-app",
+        RequestedConeKind::DynamicLibrary => "dynamic-library",
     }
 }
 

@@ -7,7 +7,7 @@ mod shared;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
 
-fn append_archives(
+pub(super) fn append_archives(
     command: &mut std::process::Command,
     directory: &Path,
     archives: &[PathBuf],
@@ -42,6 +42,14 @@ pub(super) fn append_inputs(
         inputs.symbol("scoop_td_String"),
         inputs.string_target
     ));
+    append_native(command, inputs, directory)
+}
+
+pub(super) fn append_native(
+    command: &mut std::process::Command,
+    inputs: &ProgramInputs<'_>,
+    directory: &Path,
+) -> Result<(), LinkError> {
     if matches!(
         inputs.namespace,
         crate::namespace::NativeNamespace::System(..)

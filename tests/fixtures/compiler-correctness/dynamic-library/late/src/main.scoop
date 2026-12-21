@@ -1,0 +1,52 @@
+package dev.probe.late
+
+import dev.probe.api.*
+
+fun main(args: Array<String>): Int {
+    val before = Packet(11)
+    gcCollect()
+    if (args.size > 1L) {
+        val paths = Array<String>(2L) { i ->
+            if (i == 0L) "./libconsumer.so" else "./libproducer.so"
+        }
+        DynamicLibrary.start(paths)
+    }
+    val producer = DynamicLibrary.load("./libproducer.so")
+    @Unsafe {
+        try {
+            producer.create<Packet>("new_step")
+            return 6
+        } catch (_: ClassCastException) {
+            gcCollect()
+        }
+        val step = producer.create<Step>("new_step")
+        val input = producer.create<Packet>("new_packet")
+        Inbox.publish(input)
+        gcCollect()
+        try {
+            DynamicLibrary.load("./libbroken.so")
+            return 4
+        } catch (_: IllegalStateException) {
+            gcCollect()
+        }
+        try {
+            producer.function<FunPtr<() -> Int>>("missing")
+            return 5
+        } catch (_: IllegalArgumentException) {
+            gcCollect()
+        }
+        val consumer = context(before) {
+            val loaded = DynamicLibrary.load("./libconsumer.so")
+            gcCollect()
+            if (contextOrNone<Packet>()!! !== before) throw IllegalStateException()
+            loaded
+        }
+        gcCollect()
+        if (before.count != 11 || !step.recognizes(input)) return 1
+        val use = consumer.function<FunPtr<(GcHandle<Step>, GcHandle<Packet>) -> Int>>("use_packet")
+        if (use(getGcHandle(step), getGcHandle(input)) != 42) return 2
+        if (step.checked(input) !== input || input.count != 44) return 3
+    }
+    println("Scoop late load OK")
+    return 0
+}

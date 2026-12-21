@@ -45,7 +45,7 @@ pub(crate) fn validate_artifact_graph<T: CrossConeClosureArtifact>(
         if positions.insert(identity, position).is_some() {
             return Err(CrossConeClosureGraphError::DuplicateArtifact { identity });
         }
-        if artifact.kind() != ConeKind::Library {
+        if !artifact.kind().is_library() {
             return Err(CrossConeClosureGraphError::InvalidProviderKind {
                 identity,
                 actual: artifact.kind(),

@@ -61,19 +61,32 @@ void scoop_image_context_keys(ScoopImageRegistry *registry) {
         }
     }
     qsort(registry->context_cells, count, sizeof *registry->context_cells, compare_key);
-    uint64_t distinct = 0;
+    uint64_t distinct = registry->previous ? registry->previous->context_key_count : 0;
+    uint64_t slot = 0;
     for (size_t index = 0; index < count; index++) {
         if (index == 0 || compare_key(&registry->context_cells[index - 1],
                                       &registry->context_cells[index]) != 0) {
-            distinct++;
+            slot = 0;
+            for (const ScoopImageRegistry *r = registry->previous; r && !slot; r = r->previous) {
+                const ScoopContextCell *existing = bsearch(&registry->context_cells[index],
+                    r->context_cells, r->context_cell_count, sizeof *r->context_cells, compare_key);
+                if (existing) slot = existing->encoded_slot;
+            }
+            if (!slot) slot = ++distinct;
             if (distinct > (UINT64_C(1) << 32)) {
                 scoop_metadata_fatal(
                     NULL, "Context key count exceeds the u32 slot representation");
             }
         }
-        registry->context_cells[index].encoded_slot = distinct;
+        registry->context_cells[index].encoded_slot = slot;
     }
     registry->context_key_count = distinct;
+    /* A snapshot contains only its root. Shared programs must keep the
+     * same radix depth even if later modules introduce new u32 keys. */
+    if (registry->shared_runtime) {
+        registry->context_height = 16;
+        return;
+    }
     uint64_t capacity = 1;
     while (capacity < distinct || (distinct != 0 && registry->context_height == 0)) {
         capacity *= 4;

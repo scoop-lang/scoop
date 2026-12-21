@@ -12,12 +12,7 @@
 #include "internal.h"
 #include "scoop_rt.h"
 
-void scoop_rt_gc_init(const ScoopImageRegistry *registry) {
-#ifndef SCOOP_EXPLICIT_FRAMES
-    scoop_gc_stackmaps_init(&registry->stackmaps);
-#else
-    (void)registry;
-#endif
+void scoop_rt_gc_init(void) {
     scoop_gc_heap_init();
 }
 

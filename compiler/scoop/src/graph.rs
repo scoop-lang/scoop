@@ -335,7 +335,7 @@ fn validate_nodes(
             });
         }
         validate_reserved_node(*identity, node)?;
-        if *identity != root && node_kind(node) != RequestedConeKind::Library {
+        if *identity != root && !node_kind(node).is_library() {
             return Err(ResolveBuildGraphError::NonLibraryDependency {
                 coordinate: node.coordinate().clone(),
             });
@@ -385,7 +385,7 @@ fn validate_reserved_node(
             let cone = prebuilt.first_candidate().summary().cone();
             if identity == ConeIdentity::SINGLE_FILE
                 || is_single_coordinate
-                || cone.kind() != ConeKind::Library
+                || !cone.kind().is_library()
                 || cone.source_form() != ConeSourceForm::Manifest
             {
                 return Err(ResolveBuildGraphError::InvalidReservedNode {
@@ -482,9 +482,7 @@ fn validate_edges(
                 actual: Box::new(edge.coordinate().clone()),
             });
         }
-        if node_kind(dependency) != RequestedConeKind::Library
-            || matches!(dependency, GraphNode::SingleFile(_))
-        {
+        if !node_kind(dependency).is_library() || matches!(dependency, GraphNode::SingleFile(_)) {
             return Err(ResolveBuildGraphError::NonLibraryDependency {
                 coordinate: dependency.coordinate().clone(),
             });
@@ -863,6 +861,7 @@ fn node_kind(node: &GraphNode) -> RequestedConeKind {
             ConeKind::Library => RequestedConeKind::Library,
             ConeKind::Executable => RequestedConeKind::Executable,
             ConeKind::NativeApp => RequestedConeKind::NativeApp,
+            ConeKind::DynamicLibrary => RequestedConeKind::DynamicLibrary,
         },
         GraphNode::SingleFile(_) => RequestedConeKind::Executable,
     }

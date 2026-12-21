@@ -84,6 +84,16 @@ static void collect_table(ScoopImageRegistry *registry, ScoopRecordKind kind) {
             memcpy(&record, (const uint8_t *)span.pointers + index * sizeof record,
                    sizeof record);
             ScoopMetadataCheck check = {.loaded = registry->loaded, .kind = span.name};
+            /* A native loader may have coalesced a private ODR instance.
+             * Do not republish its roots, key cells or return PCs. */
+            const ScoopRegisteredRecord *existing = NULL;
+            for (const ScoopImageRegistry *r = registry->previous; r && !existing; r = r->previous)
+                existing = scoop_record_by_address(r, kind, record);
+            if (existing) {
+                if (existing->identity->linkage_kind != SCOOP_REGISTRATION_LINKAGE_ODR_V1)
+                    scoop_metadata_fatal(&check, "duplicate Strong producer");
+                continue;
+            }
             scoop_metadata_prefix(&check, record, span.magic, span.size);
             check.identity =
                 (const ScoopRegistrationIdentityV1 *)((const uint8_t *)record +

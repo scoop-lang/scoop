@@ -1,6 +1,12 @@
 use super::*;
 
 impl NativeInputs {
+    pub(crate) fn embedded_owners(
+        &self,
+    ) -> impl Iterator<Item = (NativeInputId, scoop_identity::ConeIdentity)> + '_ {
+        self.embedded.iter().map(|(&(owner, _), &id)| (id, owner))
+    }
+
     pub fn include_embedded(
         &mut self,
         closure: &scoop_slib::ProgramLinkClosure,

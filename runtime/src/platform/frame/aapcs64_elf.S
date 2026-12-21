@@ -5,7 +5,6 @@
 .section .text.\public,"ax",%progbits
 .p2align 2
 .globl \public
-.hidden \public
 .type \public,%function
 \public:
     .cfi_startproc

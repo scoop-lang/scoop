@@ -1,0 +1,10 @@
+package dev.probe.binary
+
+import dev.probe.api.*
+
+fun main() {
+    val p = Packet(42)
+    Inbox.publish(p)
+    gcCollect()
+    println(p.count)
+}

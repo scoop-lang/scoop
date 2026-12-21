@@ -11,8 +11,9 @@ void scoop_image_immortals(ScoopImageRegistry *registry) {
         ScoopMetadataCheck check =
             scoop_record_check(registry, SCOOP_RECORD_IMMORTAL, index);
         const ScoopImmortalObjectDescriptorV1 *object = table->entries[index].record;
-        const ScoopRegisteredRecord *type = scoop_record_by_address(
-            registry, SCOOP_RECORD_TYPE, object->type_registration);
+        const ScoopRegisteredRecord *type = NULL;
+        for (const ScoopImageRegistry *r = registry; r && !type; r = r->previous)
+            type = scoop_record_by_address(r, SCOOP_RECORD_TYPE, object->type_registration);
         if (type == NULL) {
             scoop_metadata_fatal(&check, "unregistered type registration");
         }

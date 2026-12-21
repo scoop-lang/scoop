@@ -62,4 +62,6 @@ pub enum Kind {
     Executable,
     #[serde(rename = "native-app")]
     NativeApp,
+    #[serde(rename = "dynamic-library")]
+    DynamicLibrary,
 }

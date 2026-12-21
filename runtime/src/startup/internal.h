@@ -2,6 +2,12 @@
 #define SCOOP_RT_STARTUP_INTERNAL_H
 
 #include "../startup.h"
+#include "../image/registry.h"
+
+void scoop_startup_begin(bool host, uint32_t enable_stack_trace);
+void scoop_startup_runtime(const ScoopImageRegistry *registry);
+int32_t scoop_startup_claim_modules(bool *first);
+void scoop_startup_finish_modules(bool first, bool published, bool success);
 
 uint32_t scoop_startup_call_gateway(uint32_t (*gateway)(void));
 uint32_t scoop_startup_call_root(ScoopRootEntryGatewayFnV1 gateway, int32_t argc,

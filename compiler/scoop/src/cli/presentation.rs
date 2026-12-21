@@ -187,7 +187,7 @@ impl Reporter {
                 link_plan_fingerprint,
                 ..
             } => Some((runtime_index.as_deref(), link_plan_fingerprint)),
-            BuildOutcome::NativeApp {
+            BuildOutcome::SharedLibrary {
                 runtime_index,
                 link_plan_fingerprint,
                 ..
@@ -195,7 +195,14 @@ impl Reporter {
             _ => None,
         };
         if let Some((runtime_index, link_plan_fingerprint)) = product {
-            record["kind"] = json!(if matches!(outcome, BuildOutcome::NativeApp { .. }) {
+            record["kind"] = json!(if root.artifact().summary().cone().kind()
+                == scoop_slib::ConeKind::DynamicLibrary
+            {
+                let name = root.artifact().summary().cone().coordinate().name();
+                record["slib"] = path_value(&build.output.with_file_name(format!("{name}.slib")));
+                record["header"] = path_value(&build.output.with_file_name(format!("{name}.h")));
+                "dynamic-library"
+            } else if matches!(outcome, BuildOutcome::SharedLibrary { .. }) {
                 "native-app"
             } else {
                 "executable"

@@ -7,6 +7,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[derive(Clone)]
 pub(crate) enum ObjectBytes<'a> {
     Artifact {
         artifact: &'a scoop_slib::ProgramLinkArtifact,
@@ -21,6 +22,7 @@ pub(crate) enum ObjectBytes<'a> {
     },
 }
 
+#[derive(Clone)]
 pub(crate) struct InputObject<'a> {
     pub origin: ObjectOrigin,
     pub bytes: ObjectBytes<'a>,

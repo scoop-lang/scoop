@@ -71,7 +71,8 @@ void scoop_image_units(ScoopImageRegistry *registry) {
     for (size_t index = 0; index < units->count; index++) {
         check_unit(registry, index, claimed);
     }
-    check_root(registry, claimed);
+    if (!scoop_digest_zero(&registry->root.callable_id))
+        check_root(registry, claimed);
     for (size_t index = 0; index < storages->count; index++) {
         const ScoopStaticStorageDescriptorV1 *storage = storages->entries[index].record;
         if (storage->initial_state_kind == SCOOP_STATIC_INITIAL_ZEROED_FOR_RUNTIME_UNIT_V1 &&

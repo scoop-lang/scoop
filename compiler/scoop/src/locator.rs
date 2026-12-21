@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use scoop_identity::{ConeCoordinate, ConeIdentity};
-use scoop_slib::{ArtifactFingerprint, ArtifactManifestSummaryV1, ConeKind, ConeSourceForm};
+use scoop_slib::{ArtifactFingerprint, ArtifactManifestSummaryV1, ConeSourceForm};
 
 use crate::{ArtifactCacheRoot, ArtifactSearchRoot, BuildArtifact};
 
@@ -238,7 +238,7 @@ fn validate_artifact_shape(
             path: path.to_path_buf(),
         });
     }
-    if summary.cone().kind() != ConeKind::Library {
+    if !summary.cone().kind().is_library() {
         return Err(DependencyLocatorError::NonLibraryDependency {
             coordinate: expected.clone(),
             path: path.to_path_buf(),

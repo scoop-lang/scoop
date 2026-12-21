@@ -59,6 +59,7 @@ pub(super) struct Executable {
     pub runtime_index: Option<PathBuf>,
     pub debug_file: Option<scoop_linker::DebugFile>,
     pub import_library: Option<PathBuf>,
+    pub shared_files: Vec<PathBuf>,
     pub fingerprint: ResolvedLinkPlanFingerprint,
     pub result_key: [u8; 32],
     pub native_outputs: Vec<scoop_toolchain::NativeLibraryOutput>,
@@ -152,6 +153,7 @@ fn link(
         runtime_index,
         debug_file: linked.debug_file,
         import_library: linked.import_library,
+        shared_files: linked.shared_files,
         fingerprint: linked.fingerprint,
         result_key,
     };

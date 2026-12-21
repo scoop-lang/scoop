@@ -52,6 +52,5 @@ void scoop_test_image_init(const ScoopTypeDescriptor *const *types, size_t type_
           sizeof *registry.immortal_addresses, scoop_record_address_compare);
     registry.stackmaps = scoop_test_stackmaps();
     scoop_image_publish(&registry);
-    scoop_gc_stackmaps_init(&registry.stackmaps);
     scoop_gc_heap_init();
 }

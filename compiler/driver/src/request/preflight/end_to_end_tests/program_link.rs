@@ -61,6 +61,6 @@ fn program_link_reads_machine_data_from_actual_executable_artifacts() {
     assert!(
         library_root
             .to_string()
-            .contains("executable or native-app Cone")
+            .contains("executable, dynamic-library or native-app Cone")
     );
 }

@@ -11,6 +11,10 @@ int scoop_rt_run_program(const ScoopImageDescriptorV1 *const *images, uint64_t i
                          const ScoopRootEntryDescriptorV1 *root_entry, int32_t argc,
                          const char *const *argv, uint32_t enable_stack_trace);
 
+/* A shared library group has no user-defined root gateway. */
+int32_t scoop_rt_init_library(const ScoopImageDescriptorV1 *const *images,
+                              uint64_t image_count, uint32_t enable_stack_trace);
+
 /* A persistent runtime owned by one loaded native-app module. */
 int32_t scoop_rt_init_native_app(const ScoopImageDescriptorV1 *const *images, uint64_t image_count,
                                  const ScoopNativeAppEntryDescriptorV1 *root_entry,

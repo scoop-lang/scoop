@@ -1,0 +1,19 @@
+package dev.probe.api
+
+@Export
+@CLayout
+public struct Pair64(val x: Long, val y: Long) {
+    public constructor(n: Long) : this(n, n) {}
+    public val isDiagonal: Boolean get() = x == y
+    public fun swapped(): Pair64 = Pair64(y, x)
+}
+
+@Export(abi = "c", name = "pair_swap")
+@CallingConvention("cdecl")
+public fun swap(p: Pair64): Pair64 = p.swapped()
+
+@Export(abi = "c")
+public fun answer(): Int {
+    gcCollect()
+    return 42
+}

@@ -363,6 +363,18 @@ impl CanonicalHirFoundation {
         })
     }
 
+    /// Source names for the fields of native records in generated headers.
+    pub fn declared_field_names(&self) -> impl Iterator<Item = (PersistentFieldId, &str)> {
+        self.fields
+            .iter()
+            .filter_map(|field| match field.key().view() {
+                scoop_identity::FieldIdentityView::SourceDeclared { name, .. } => {
+                    Some((field.id(), name.as_str()))
+                }
+                _ => None,
+            })
+    }
+
     pub(crate) fn field_by_bytes(
         &self,
         bytes: &[u8; 32],

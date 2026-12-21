@@ -170,6 +170,7 @@ impl PreparedConeV1 {
                 scoop_slib::ConeKind::Library => RequestedConeKind::Library,
                 scoop_slib::ConeKind::Executable => RequestedConeKind::Executable,
                 scoop_slib::ConeKind::NativeApp => RequestedConeKind::NativeApp,
+                scoop_slib::ConeKind::DynamicLibrary => RequestedConeKind::DynamicLibrary,
             },
         }
     }

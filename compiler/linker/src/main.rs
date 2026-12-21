@@ -9,7 +9,7 @@ use scoop_linker::ArtifactLinkRequest;
 #[command(
     name = "scoop-link",
     version = scoop_toolchain::VERSION,
-    about = "Link Scoop artifacts into an executable, native-app shared library or Wasm GC module"
+    about = "Link Scoop artifacts into an executable, dynamic-library, native-app or Wasm GC module"
 )]
 struct Cli {
     #[command(flatten)]

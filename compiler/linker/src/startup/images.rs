@@ -22,7 +22,8 @@ typedef struct ScoopNativeAppEntryDescriptorV1 ScoopNativeAppEntryDescriptorV1;
 typedef struct ScoopAppError ScoopAppError;
 "#;
 
-pub(super) fn emit(source: &mut String, images: &[SelectedImage], section: &str) {
+pub(super) fn emit(source: &mut String, images: &[SelectedImage], section: &str, shared: bool) {
+    let visibility = if shared { "default" } else { "hidden" };
     for (index, image) in images.iter().enumerate() {
         for (part, bytes) in image.coordinate.iter().enumerate() {
             writeln!(
@@ -64,7 +65,7 @@ pub(super) fn emit(source: &mut String, images: &[SelectedImage], section: &str)
         for (trap, (name, bytes)) in image.traps.iter().enumerate() {
             writeln!(source, "const uint8_t trap_{index}_{trap}[] __asm__(\"{name}\") __attribute__((used, visibility(\"hidden\"))) = {{{}}};", initializer(bytes)).unwrap();
         }
-        writeln!(source, "const ScoopImageDescriptorV1 image_{index} __asm__(\"{}\") __attribute__((used, visibility(\"hidden\"), section(\"{section}\"))) = {{", image.name).unwrap();
+        writeln!(source, "const ScoopImageDescriptorV1 image_{index} __asm__(\"{}\") __attribute__((used, visibility(\"{visibility}\"), section(\"{section}\"))) = {{", image.name).unwrap();
         writeln!(
             source,
             "    UINT64_C(0x53434f4f50494d47), {}, 192,\n    {{",
