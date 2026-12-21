@@ -22,6 +22,10 @@ path = "platform/unix"
 when = { os = ["darwin", "ios", "linux", "hmos", "wasi"] }
 
 [[sources]]
+path = "platform/modules"
+when = { os = ["darwin", "linux"] }
+
+[[sources]]
 path = "platform/windows"
 when = { os = "windows" }
 

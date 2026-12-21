@@ -42,16 +42,22 @@ const ScoopRegisteredRecord *scoop_record_by_address(const ScoopImageRegistry *r
 
 const ScoopTypeRegistrationDescriptorV1 *
 scoop_image_type(const ScoopImageRegistry *registry, const ScoopTypeDescriptor *td) {
-    const ScoopRecordTable *types = &registry->tables[SCOOP_RECORD_TYPE];
-    size_t index = scoop_record_address_find(registry->type_addresses, types->count,
-                                             (uintptr_t)td);
-    return index == SIZE_MAX ? NULL : types->entries[index].record;
+    for (; registry != NULL; registry = registry->previous) {
+        const ScoopRecordTable *types = &registry->tables[SCOOP_RECORD_TYPE];
+        size_t index = scoop_record_address_find(registry->type_addresses, types->count,
+                                                 (uintptr_t)td);
+        if (index != SIZE_MAX) return types->entries[index].record;
+    }
+    return NULL;
 }
 
 const ScoopImmortalObjectDescriptorV1 *
 scoop_image_immortal(const ScoopImageRegistry *registry, const void *object) {
-    const ScoopRecordTable *table = &registry->tables[SCOOP_RECORD_IMMORTAL];
-    size_t index = scoop_record_address_find(registry->immortal_addresses, table->count,
-                                             (uintptr_t)object);
-    return index == SIZE_MAX ? NULL : table->entries[index].record;
+    for (; registry != NULL; registry = registry->previous) {
+        const ScoopRecordTable *table = &registry->tables[SCOOP_RECORD_IMMORTAL];
+        size_t index = scoop_record_address_find(registry->immortal_addresses, table->count,
+                                                 (uintptr_t)object);
+        if (index != SIZE_MAX) return table->entries[index].record;
+    }
+    return NULL;
 }

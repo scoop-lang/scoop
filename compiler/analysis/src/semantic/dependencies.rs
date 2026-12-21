@@ -165,7 +165,25 @@ pub(super) fn world<'a>(
             support.push(provider.input());
         }
     }
+    let dynamic = project
+        .cones
+        .iter()
+        .filter_map(|(&cone, input)| match input {
+            ConeInput::Source(source)
+                if source.manifest.parsed().semantic().requested_kind()
+                    == scoop_identity::RequestedConeKind::DynamicLibrary =>
+            {
+                Some(cone)
+            }
+            ConeInput::Artifact(artifact)
+                if artifact.summary.cone().kind() == scoop_slib::ConeKind::DynamicLibrary =>
+            {
+                Some(cone)
+            }
+            _ => None,
+        });
     hir::ImportedSemanticWorld::from_dependencies(current, direct, support)
+        .map(|world| world.with_dynamic_providers(dynamic))
         .map_err(|error| Error::Dependency(error.to_string()))
 }
 

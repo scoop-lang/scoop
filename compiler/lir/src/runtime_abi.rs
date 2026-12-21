@@ -77,6 +77,8 @@ impl fmt::Display for RuntimeAbiFingerprint {
     }
 }
 
+pub const RUNTIME_ABI_VERSION: u64 = 39;
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct RuntimeAbiContract;
 
@@ -93,7 +95,7 @@ impl WireEncode for RuntimeAbiContract {
         for field in 1..=3 {
             encoder.field(field)?;
             encoder.unsigned(match field {
-                1 => 38,
+                1 => RUNTIME_ABI_VERSION,
                 3 => 2,
                 _ => INITIAL_SCHEMA,
             })?;
@@ -833,11 +835,11 @@ mod tests {
     fn runtime_abi_contract_versions_current_metadata_layout() {
         assert_eq!(
             hex(&encode(&RuntimeAbiContract).unwrap()),
-            "a301182602010302"
+            "a301182702010302"
         );
         assert_eq!(
             RuntimeAbiContract.fingerprint().unwrap().to_string(),
-            "40dd39e6b00fc8116daa55b15c98f23b4f2b992bd133cc351de80ec28ddd0cc6"
+            "91be3103a6188bd5e28df5325453178a779d4a9560b08b006ea748d25c66304f"
         );
     }
 
@@ -932,7 +934,7 @@ mod tests {
         assert_eq!(allocation.symbol(), RuntimeAbiSymbolV1::AllocationContext);
         assert_eq!(
             allocation.id().to_string(),
-            "2c084948e59e62163c6aa055f0d8355e97d4ddd7caee515ade2314e93fdb976a"
+            "bffbf32ab6f6093f2a5cb120b576734e6ec87d8ff69a5eca1ea033b939af89dc"
         );
         assert!(
             registry
@@ -988,7 +990,7 @@ mod tests {
                 .unwrap()
                 .id()
                 .to_string(),
-            "67607b6fa2eb9656ca1e01d30791ae863d3ffb6d8a010af7b436eb99ee38e175"
+            "947b11dcf6461ff7978c9df5b70c5ee049ce852089030ca10d3c4e699f899030"
         );
     }
 

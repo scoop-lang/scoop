@@ -70,6 +70,7 @@ typedef struct ScoopPlatformError {
 typedef struct ScoopMetadataImageOps {
     bool (*loaded_images)(ScoopPlatformMetadataImages *images, ScoopPlatformError *error);
     void (*dispose_images)(ScoopPlatformMetadataImages *images);
+    bool (*image_at)(const void *anchor, ScoopPlatformMetadataImages *images);
 } ScoopMetadataImageOps;
 
 typedef struct ScoopThreadVmOps {

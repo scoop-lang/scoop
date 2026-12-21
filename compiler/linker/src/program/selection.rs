@@ -10,6 +10,7 @@ mod safepoints;
 
 #[derive(Default)]
 pub(crate) struct SelectedMembers {
+    pub(crate) shared_runtime: bool,
     members: BTreeSet<(ConeIdentity, SlibMemberId)>,
     definitions: BTreeMap<ConeIdentity, BTreeSet<ObjectDefinitionPlanId>>,
 }
@@ -17,14 +18,52 @@ pub(crate) struct SelectedMembers {
 impl SelectedMembers {
     pub(super) fn new<'a>(
         closure: &ProgramLinkClosure,
-        native_references: impl Iterator<Item = &'a str>,
+        native_references: impl Iterator<Item = &'a str> + Clone,
     ) -> Result<Self, LinkError> {
-        let mut result = Self::default();
+        let shared = closure
+            .artifacts()
+            .any(|(a, _)| a.manifest().cone().kind() == scoop_slib::ConeKind::DynamicLibrary);
+        let mut selection = Self::select(closure, native_references.clone(), shared)?;
+        // The host may have no compile-time plugin dependencies. Only a live
+        // reference to the loader changes the provider order and core closure.
+        if !shared
+            && closure.artifacts().any(|(artifact, symbols)| {
+                symbols.requirements().iter().any(|r| {
+                    matches!(
+                        r.symbol(),
+                        b"scoop_module_load"
+                            | b"_scoop_module_load"
+                            | b"scoop_module_start"
+                            | b"_scoop_module_start"
+                    ) && selection.contains(artifact.identity(), r.member())
+                })
+            })
+        {
+            selection = Self::select(closure, native_references, true)?;
+        }
+        selection.check_safepoints(closure)?;
+        Ok(selection)
+    }
+
+    fn select<'a>(
+        closure: &ProgramLinkClosure,
+        native_references: impl Iterator<Item = &'a str>,
+        shared_runtime: bool,
+    ) -> Result<Self, LinkError> {
+        let mut result = Self {
+            shared_runtime,
+            ..Self::default()
+        };
         let mut shared = BTreeSet::<OdrMemberId>::new();
-        let artifacts =
+        // A separately deployed dependency must keep its own ODR providers,
+        // independent of the identities of future consumers.
+        let artifacts = if shared_runtime {
+            closure.artifacts().collect()
+        } else {
             scoop_lir::link_selection::provider_order(closure.artifacts(), |(artifact, _)| {
                 artifact.identity()
-            });
+            })
+        };
         for (artifact, symbols) in artifacts {
             let cone = artifact.identity();
             let selected = result.definitions.entry(cone).or_default();
@@ -120,7 +159,6 @@ impl SelectedMembers {
             }
         }
         result.retain_reachable(closure, native_references)?;
-        result.check_safepoints(closure)?;
         Ok(result)
     }
 

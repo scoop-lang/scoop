@@ -147,7 +147,7 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
             .publish(&file.path, None)
             .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
     }
-    if let Some(file) = &linked.import_library {
+    for file in linked.import_library.iter().chain(&linked.shared_files) {
         let name = file.file_name().expect("import library has a basename");
         OutputLocation::new(&output.parent().join(name))
             .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?

@@ -1,0 +1,60 @@
+package dev.probe.producer
+
+import dev.probe.api.*
+
+private var previous: Packet? = None
+
+private class Add : Step {
+    public override fun recognizes(input: Packet): Boolean = same(input)
+    public override fun apply(input: Packet): Packet {
+        gcCollect()
+        input.count += 2
+        return input
+    }
+    public override fun fail() {
+        throw IllegalArgumentException()
+    }
+}
+
+@Export
+public fun make(): Packet {
+    val input = Packet(40)
+    previous = Some(input)
+    return input
+}
+
+@Export
+public fun same(value: Packet): Boolean = previous!! === value
+
+@Export
+public fun stepper(): Step = Add()
+
+@Export(abi = "c", name = "make_packet")
+public fun makePacket(out: Ptr<GcHandle<Step>>): GcHandle<Packet> {
+    @Unsafe {
+        out.store(getGcHandle(stepper()))
+        val p = make()
+        Inbox.publish(p)
+        return getGcHandle(p)
+    }
+}
+
+@Export(abi = "c", name = "new_step")
+public fun newStep(): GcHandle<Step> {
+    @Unsafe {
+        return getGcHandle(stepper())
+    }
+}
+
+@Export(abi = "c", name = "new_packet")
+public fun newPacket(): GcHandle<Packet> {
+    @Unsafe {
+        return getGcHandle(make())
+    }
+}
+
+@Export(abi = "c", name = "collect_again")
+public fun collectAgain(): Int {
+    gcCollect()
+    return 42
+}

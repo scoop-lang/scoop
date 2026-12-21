@@ -13,8 +13,18 @@ pub(super) fn render_c_layout_assertions(
     module: &Module,
     surface: &CBridgeTypeSurface,
 ) -> Result<String, CodegenError> {
-    let renderer = CTypeRenderer::new(surface.function_types());
+    render_layout(
+        module,
+        surface,
+        &CTypeRenderer::new(surface.function_types()),
+    )
+}
 
+pub(super) fn render_layout(
+    module: &Module,
+    surface: &CBridgeTypeSurface,
+    renderer: &CTypeRenderer<'_>,
+) -> Result<String, CodegenError> {
     fn visit(
         module: &Module,
         reference: scoop_lir::CStructRef,
@@ -54,14 +64,19 @@ pub(super) fn render_c_layout_assertions(
     }
 
     let mut out = target_profile_assertions(module.target.meta.target_profile)?;
-    out.push_str(&c_struct_forward_declarations(module, surface));
+    out.push_str(&c_struct_forward_declarations(renderer, module, surface));
     out.push_str(&renderer.function_pointer_typedefs()?);
     for reference in order {
-        let id = reference.definition();
         let view = module.target.structs.c(reference);
         let definition = view.definition;
         let fields = view.fields;
-        let name = format!("scoop_c_layout_{}", arena_index(id));
+        let name = renderer.layout(reference);
+        if renderer.exporting() {
+            let key = definition.exact_type;
+            out.push_str(&format!(
+                "#ifndef SCOOP_LAYOUT_{key}\n#define SCOOP_LAYOUT_{key}\n"
+            ));
+        }
         out.push_str(&format!(
             "struct __attribute__((packed, aligned({}))) {} {{\n",
             definition.align, name
@@ -87,7 +102,7 @@ pub(super) fn render_c_layout_assertions(
                 module.target.meta.target_profile,
                 &field.ty,
             );
-            let field_name = format!("_field_{field_index}");
+            let field_name = renderer.field(field.identity, field_index);
             let field_declaration = if module.target.meta.target_profile.procedure_abi()
                 == scoop_lir::ProcedureAbi::Win64
                 && let scoop_lir::CType::Struct(nested) = field.ty
@@ -123,9 +138,16 @@ pub(super) fn render_c_layout_assertions(
         ));
         for (field_index, field) in fields.iter().enumerate() {
             out.push_str(&format!(
-                "_Static_assert(offsetof({}, _field_{}) == {}, \"{} field {} offset\");\n",
-                name, field_index, field.layout.offset, name, field_index
+                "_Static_assert(offsetof({}, {}) == {}, \"{} field {} offset\");\n",
+                name,
+                renderer.field(field.identity, field_index),
+                field.layout.offset,
+                name,
+                field_index
             ));
+        }
+        if renderer.exporting() {
+            out.push_str("#endif\n");
         }
         out.push('\n');
     }

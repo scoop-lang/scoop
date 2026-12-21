@@ -7,9 +7,8 @@
 
 struct ScoopThreadState;
 
-/* Startup publishes the complete, already resolved loaded-image index. */
-void scoop_rt_gc_init(const ScoopImageRegistry *registry);
-void scoop_gc_stackmaps_init(const ScoopStackMapIndex *index);
+/* Startup publishes the first registry before heap initialization. */
+void scoop_rt_gc_init(void);
 const ScoopGcPcEntry *scoop_gc_stackmap_lookup(uintptr_t return_pc);
 void scoop_gc_visit_managed_stack(const struct ScoopThreadState *thread,
                                   ScoopGcRootVisitor visitor);

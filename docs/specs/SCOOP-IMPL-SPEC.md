@@ -1076,7 +1076,7 @@ Export HIR 的当前目标测试目录按语言规范 16.4 保留 typed class／
 
 测试用途产物在可选 manifest section `org.scoop-lang.manifest/test-directory/2` 中保存该目录的展示投影：容器限定名、用例方法名与完整显示名、各自的 Cone-relative 源码路径及一基行列、忽略原因和用例的 `use_process`。目录按前端顺序嵌套保存容器与用例，不通过解析显示名恢复关系；可执行调用仍使用 HIR 中的 typed 引用。该 section 不参与 Compile／Link 的语义要求，受普通 ArtifactFingerprint 覆盖；生产产物不写入，测试产物即使无容器也写入空目录。manifest summary 在读取边界解码并复用该投影，缓存命中不重新发现测试或加载完整 HIR。
 
-入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 38、metadata ABI 12 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
+入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 39、metadata ABI 12 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
 
 operator equals 的成员签名、operator 标记、已绑定调用及必要的派生正文使用既有 callable、模板与 exact-type metadata。`Equals<T>.equals` 的显式 conformance、接口 slot、实现和分派适配使用普通 interface metadata；该 slot 使用源码显式声明的 operator 实现，不按结构比较补齐接口，也不保存 Equals 专用的 core protocol 或条件接口规则。
 
@@ -1231,7 +1231,7 @@ Windows 组装 LLDB／Python 的原生依赖时，在环境 `PATH` 之前查找�
 M63 在同一 `bin` 布局中分发配套 `scoop-pm`，宿主构建与第三方许可证收集均包含该程序及其依赖，它本身不依赖 LLVM；独立`pm`转发优先于既有`commands/`外部子命令查找。源码包registry的package/静态索引维护由PM负责，不与此处工具链/sysroot发行组装混为一个发布入口。
 
 ```text
-scoop new <path> --group group [--name name] [--kind executable|library] [--version version] [--package package] [--no-tests]
+scoop new <path> --group group [--name name] [--kind executable|library|dynamic-library] [--version version] [--package package] [--no-tests]
 scoop build [root-input]
 scoop build [--workspace | -p group:name] [--lockfile path] [--locked] [--offline]
 scoop pm <command> [arg...]
@@ -1264,7 +1264,7 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 
 Xcode 在 macOS 上通过 `scoop-ios xcode-framework` 请求当前平台的动态框架，使用成员的 `[tool.ios]` 元数据生成宿主。Hvigor 通过 `scoop-hmos hvigor-library` 传入所选 SDK 和构建配置，为 `aarch64-unknown-linux-ohos` 生成 `libscoop_app.so`。两个宿主均使用普通增量构建与 `scoop_app_init` ABI。原生产物与链接约定见 2.8.2 和 2.8.3。
 
-`scoop new` 创建普通 manifest Cone，group 必需，name 默认取目标目录名，kind 默认 executable，version 默认 0.1.0，package 默认 group；名称、版本与 package 使用现有 coordinate 和源码名称规则，显式 package 必须为 group 本身或其子包。生成 package 时按名称段转义连字符或关键字。固定模板包含 Cone.toml、executable 的 src/main.scoop 或 library 的 src/lib.scoop；默认还包含 tests/basic.scoop 及 scoop.test 测试依赖，`--no-tests` 同时省略两者。生产依赖沿用 manifest 的默认 core 规则，library 不生成 main。所有参数先验证，再创建目标目录；目标必须不存在，普通文件、空目录、非空目录均拒绝覆盖。父目录可按实际需要创建，I/O 失败按原路径报告；此命令不构建、不下载模板，也不读取 sysroot 或构建缓存。 `new` 的 CLI 参数校验可对内存中的 package 声明调用现有 parser，以复用转义标识符和关键字规则；它不读取或解析项目源码。构建编排库继续通过 scoopc 执行源码编译，不调用 HIR/MIR/LIR lowering 或 codegen 实现。
+`scoop new` 创建普通 manifest Cone，group 必需，name 默认取目标目录名，kind 默认 executable，version 默认 0.1.0，package 默认 group；名称、版本与 package 使用现有 coordinate 和源码名称规则，显式 package 必须为 group 本身或其子包。生成 package 时按名称段转义连字符或关键字。固定模板包含 Cone.toml、executable 的 src/main.scoop 或 library 和 dynamic-library 的 src/lib.scoop。dynamic-library 模板给 greeting 函数加 `@Export`。默认还包含 tests/basic.scoop 及 scoop.test 测试依赖，`--no-tests` 同时省略两者。生产依赖沿用 manifest 的默认 core 规则，library 不生成 main。所有参数先验证，再创建目标目录；目标必须不存在，普通文件、空目录、非空目录均拒绝覆盖。父目录可按实际需要创建，I/O 失败按原路径报告；此命令不构建、不下载模板，也不读取 sysroot 或构建缓存。 `new` 的 CLI 参数校验可对内存中的 package 声明调用现有 parser，以复用转义标识符和关键字规则；它不读取或解析项目源码。构建编排库继续通过 scoopc 执行源码编译，不调用 HIR/MIR/LIR lowering 或 codegen 实现。
 
 **源码格式化与检查。** `scoop fmt`、`scoop check` 及低层 `scoopc check` 的完整命令、格式规则、缓存和验收范围见[设计](../fmt-check/DESIGN.md)。两项命令均已实现，验证状态见设计文首及验证记录。
 
@@ -1328,7 +1328,7 @@ Cone、package、类型、函数 overload 组与源码页在所属 catalog 内�
 
 `scoop-doc` 使用 pulldown-cmark 处理 Markdown，使用 MiniJinja 的内置模板与 HTML 转义生成页面；原始 HTML 当作文本显示，不执行代码示例或活动 URL。站点共享样式和脚本保存在本地，导航在无 JavaScript 时仍可用；搜索索引通过普通静态 JavaScript 加载，覆盖 Cone／package、名称、声明种类、摘要、DocAlias 及可见 re-export，不使用 fetch、CDN 或外部服务。渲染只消费投影、README 内容与调用方已确定的资源路由，不重新发现或读取源码。
 
-完整项目示例和独立测试项目由 PM 按[包管理规范 §3.4](SCOOP-PACKAGE-SPEC.md#34-示例与独立测试子项目)选择。`build/check/run/test` 使用各选中根自身的精确图，`run` 选唯一 executable，native-app 使用对应宿主。`test --example <name>` 可执行示例自己的测试；`test --test-cones` 批量构建并执行独立测试根，`check --test-cone <name>` 及 `check --test-cones` 检查 Test 用途。普通 `test` 执行原选中成员的单元测试。格式化按同一登记选择成员，覆盖所选项目各平台的生产与测试源码。
+完整项目示例和独立测试项目由 PM 按[包管理规范 §3.4](SCOOP-PACKAGE-SPEC.md#34-示例与独立测试子项目)选择。`build/check/run/test` 使用各选中根自身的精确图，`run` 选唯一 executable，native-app 和 dynamic-library 使用对应宿主。`test --example <name>` 可执行示例自己的测试；`test --test-cones` 批量构建并执行独立测试根，`check --test-cone <name>` 及 `check --test-cones` 检查 Test 用途。普通 `test` 执行原选中成员的单元测试。格式化按同一登记选择成员，覆盖所选项目各平台的生产与测试源码。
 
 语言服务打开父 Cone 或外层 workspace 时，根据已打开文件和 PM 登记路径按需加载子项目；嵌套登记优先匹配最深目录。第一次打开已登记项目的测试源码时，auto 为它准备当前目标下缺少的 Test 记录；打开其他源码时使用适用的生产配置。新增记录只解析所需的磁盘清单，未保存清单继续通过离线覆盖读取，已有记录按 §2.7 的锁定规则使用。无需为未打开的子项目准备依赖；一个成员的配置诊断不阻断其他成员的语义服务。
 
@@ -1588,6 +1588,10 @@ SwiftPM scratch 按 package／实际编译配置保持以复用其内部增量�
 
 ### 2.8 程序链接与最终结果复用
 
+`dynamic-library` 在 Cone kind 中编码为 4，HIR、MIR 和 LIR 复用无入口的库输出。导出边界在 HIR 确定，动态库导出的源码接口只包含语言规范 §13.0 允许的声明。最终链接先统一选择物理定义，再按模块放置代码和随附的注册记录。runtime 和 core 只有一个提供方。最终根负责启动，依赖库不重复启动。动态产物和依赖库须随构建结果发布，更新判断涵盖这些文件。动态库根兼有类型检查产物和原生共享库，普通 executable 和 native-app 可依赖动态库。
+
+ConeRecord 的可选字段 6 保存由 C ABI 签名生成的 UTF-8 头文件正文。构建动态库根时，在输出旁发布 `<name>.slib` 和含 `scoop_library_init` 声明的 `<name>.h`。JSON 结果的 `kind` 为 `dynamic-library`，`slib` 和 `header` 分别指向这两个文件。直接 `scoop link` 使用已有的 .slib。每个带 C 入口的依赖库也生成自己的头文件。macOS 和 Linux 上共享的 runtime 库分别为 `libscoop_runtime.dylib` 和 `libscoop_runtime.so`，依赖库按 `lib<name>` 加平台后缀命名。发现同名输出时链接失败。加载器从所在目录解析库组依赖。Linux 需要动态链接模式。独立根可只针对其依赖构建。除 dynamic-library 依赖外，用到模块加载入口的宿主也选择共享链接。共享链接按依赖优先顺序选择 ODR 提供者，保留完整 core 与动态依赖提供的后续绑定。各自的 image 表随定义它的模块发射，原生 image 符号包含对应的 Artifact 指纹。库根输出 `scoop_module_v1`，记录 runtime、元数据版本和精确产物闭包。公共依赖和 runtime 在部署目录中各放置一份，独立根共享实际提供方。运行期加载使用原生文件，不再读取 .slib。细节和分阶段验收见[独立模块设计](../dynamic-library/MODULES.md)。Windows、Wasm 和模块卸载不在本次范围。
+
 Wasm 链接先合并闭包内全部声明合同，在 Strong／ODR 选择及可达遍历中取得实际 C 根。仅在有根时按归档语义提供嵌入对象，使用 Emscripten 一次链接无 main 的 ES 模块，核对所需导出与物理类型。按运行时规范 §1.1，混合应用导入 C 内存和固定区基址，使用同一分配器。成员以重定位表示栈顶读写、局部地址和函数指针，链接时统一分配函数、表和全局量索引。混合程序从导入表的原长度起安装可达入口，函数取址只加一次表基址。接收 C 槽直接按物理签名间接调用。内部类型化分派与闭包不参与表槽分配。栈界和初始化状态在相对坐标中计算，公开地址只加一次基址。混合程序的固定字节用被动数据段在用户初始化之前写入，固定区覆盖实际数据尾端且满足全部对齐要求。纯程序默认输出 `<name>.wasm`，混合程序默认输出 `<name>.web/`，内含 `app.wasm`、`native.wasm`、`native.mjs`、装载入口 `app.mjs` 和资源文件名列表 `resources.json`。浏览器入口须异步编译和实例化应用模块，以便在主线程装载大型程序。独立宿主模块提供异步 `runScoopAsync`，保留同步 `runScoop` 供允许同步实例化的环境使用。两者共用参数、输出、退出和每实例隔离语义。显式输出路径保持原值。报告和更新记录区分文件、目录、入口和必需成员。链接键包含代码指纹、工具选择、实际库输入和装载模板。在输出锁内发布成功结果，禁止覆盖无关目录或以不同类型替换已有路径。
 
 混合应用的 build、run、test、link 与独立 scoop-link 接受可重复的 `--web-resource FILE`。每个文件以其 UTF-8 基名放入应用目录，与入口和其他文件的名字不得冲突。资源内容不参与代码生成和链接，部署用普通文件元数据判定更新。仅变更外部文件时复用模块与装载器，在输出锁内一次发布完整目录，失败保留上次结果。纯模块与机器目标没有应用目录，不接受该选项。Node 与浏览器按入口相对位置装入这些字节，传给本次实例的库适配代码。
@@ -1620,7 +1624,7 @@ final-link profile 由完整 target 显式引用，不能从 ELF／Mach-O／COFF
 
 原生符号命名空间、显式 library root 的候选格式及 native-app 默认共享库名称按对象格式选择。ELF 读取符号和 DSO 依赖时消费所选最终链接配置提供的链接模式、固定系统输入、兼容库别名及 unwind 冲突规则。Linux 的 libc 文件名和额外 unwind 库处理由 Linux 配置提供。GNU ELF 的对象归档、response file、DSO 和裁剪参数加到已选平台的命令中，平台配置在实际对象之后追加所需系统库。
 
-Darwin 的 executable 与 native-app 共享库直接调用宿主配套的 LLVM LLD，以开头的 `-flavor darwin` 选择 Mach-O 链接；包含 C++ 依赖时也使用同一路径，libc++／ABI 运行库继续由已有 native 依赖闭包及所选 SDK 的显式 stub 提供。`--linker` 可显式选择 LLD executable；省略时依次查找宿主安装根的 `libexec/llvm/bin/lld`、`LLVM_SYS_221_PREFIX/bin/lld` 与 PATH 中的 `lld`，缺失时报告正常工具错误，不回退到 Apple ld。C／C++／Objective-C 编译及 SDK 选择继续使用配套 Apple Clang。最终链接探测复用已读取的目标系统导出生成普通单目标 stub，与 program-link 保持一致，不将其他架构的 SDK stub 条目交给 LLD。
+Darwin 的 executable、dynamic-library 与 native-app 共享库直接调用宿主配套的 LLVM LLD，以开头的 `-flavor darwin` 选择 Mach-O 链接；包含 C++ 依赖时也使用同一路径，libc++／ABI 运行库继续由已有 native 依赖闭包及所选 SDK 的显式 stub 提供。`--linker` 可显式选择 LLD executable；省略时依次查找宿主安装根的 `libexec/llvm/bin/lld`、`LLVM_SYS_221_PREFIX/bin/lld` 与 PATH 中的 `lld`，缺失时报告正常工具错误，不回退到 Apple ld。C／C++／Objective-C 编译及 SDK 选择继续使用配套 Apple Clang。最终链接探测复用已读取的目标系统导出生成普通单目标 stub，与 program-link 保持一致，不将其他架构的 SDK stub 条目交给 LLD。
 
 LLD 选择路径、搜索配置及实际工具 metadata 进入既有 final-link 与 executable 更新记录；未变化命中不重新发现或执行工具。Darwin 保留 compact unwind、DWARF EH 与现有系统 unwind provider；切换链接器不消除 compact unwind 最多三个非零 personality 索引的格式限制，也不通过关闭展开数据绕过该限制。
 
@@ -2130,7 +2134,7 @@ OdrMemberKey 为 `{1=group, 2=role, 3=typed discriminator}`，`OdrMemberId = H("
 
 链接器从已保存的初始化语义投影识别 eager／lazy 调度与单元的存储、调用和依赖。eager 启动单元保留；各 image 的五张登记表由同一最终成员集合产生。真实可达的 lazy 失败根和结果根在初始化之前登记。
 
-runtime metadata ABI 11、runtime ABI contract 34 的字段与启动协议由运行时规范 2.7、2.8、9.2 定义。RootEntry 的物理大小为 128 bytes，旧版 ABI 不可混用。每个 `.slib` 的机器对象保存完整候选 registration，metadata 保存链接所需的 identity 与物理归属；最终 image 表只包含选中的 producer records。
+runtime metadata ABI 12、runtime ABI contract 39 的字段与启动协议由运行时规范 2.7、2.8、9.2 定义。RootEntry 的物理大小为 128 bytes，旧版 ABI 不可混用。每个 `.slib` 的机器对象保存完整候选 registration，metadata 保存链接所需的 identity 与物理归属；最终 image 表只包含选中的 producer records。
 
 image、root entry、main body、root gateway、initializer、ensure、startup gateway 和 release hook 使用各自身份。根、cell、storage 和失败状态完整关联，不以可空函数指针或命名约定推断 unit kind。
 

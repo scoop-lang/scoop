@@ -7,7 +7,7 @@ struct SignatureValidation {
 }
 
 impl Lowerer {
-    fn struct_has_scalar_c_abi(&self, template: hir::SourceNominalId) -> bool {
+    pub(crate) fn struct_has_scalar_c_abi(&self, template: hir::SourceNominalId) -> bool {
         if let Some(definition) = self.loaded_struct_definitions.get(&template) {
             return matches!(
                 definition.declaration.c_abi,

@@ -10,6 +10,8 @@ struct Record {
     executable: HostPathCarrier,
     runtime_index: Option<HostPathCarrier>,
     import_library: Option<HostPathCarrier>,
+    #[serde(default)]
+    shared_files: Vec<HostPathCarrier>,
     debug_file: Option<(scoop_toolchain::DebugFileKind, HostPathCarrier)>,
     fingerprint: [u8; 32],
     result_key: [u8; 32],
@@ -73,7 +75,18 @@ pub(super) fn load(path: &Path) -> BuildResult<Option<Executable>> {
     {
         return Ok(None);
     }
+    let mut shared_files = Vec::new();
+    for file in &record.shared_files {
+        let path = file
+            .to_path_buf()
+            .map_err(|e| failure(scoop_source::DiagnosticCode::ICE2201, e))?;
+        if !path.try_exists().map_err(link_io_error)? {
+            return Ok(None);
+        }
+        shared_files.push(path);
+    }
     Ok(Some(Executable {
+        shared_files,
         layout: record.layout,
         native_outputs: record.native_outputs,
         path,
@@ -97,6 +110,12 @@ pub(super) fn save(
 ) -> BuildResult<()> {
     let record = Record {
         layout: executable.layout,
+        shared_files: executable
+            .shared_files
+            .iter()
+            .map(|file| HostPathCarrier::from_path(file))
+            .collect::<Result<_, _>>()
+            .map_err(|e| failure(scoop_source::DiagnosticCode::ICE2201, e))?,
         native_outputs: executable.native_outputs.clone(),
         inputs,
         import_library: executable

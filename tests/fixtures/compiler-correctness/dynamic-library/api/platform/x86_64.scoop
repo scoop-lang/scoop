@@ -1,0 +1,6 @@
+package dev.probe.api
+
+@Export(abi = "c")
+@CallingConvention("ms_abi")
+public fun combine(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int): Int =
+    a + b + c + d + e + f

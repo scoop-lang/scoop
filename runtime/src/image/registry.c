@@ -14,6 +14,20 @@ static ScoopImageRegistry *collect(const ScoopPlatformMetadataImages *loaded,
     return registry;
 }
 
+ScoopImageRegistry *scoop_image_extend(ScoopPlatformMetadataImages ranges, void *handle,
+                                       const ScoopImageDescriptorV1 *const *images,
+                                       size_t count, const ScoopImageRegistry *previous) {
+    ScoopImageRegistry *registry = scoop_metadata_allocate(1, sizeof *registry);
+    registry->previous = previous;
+    registry->shared_runtime = true;
+    registry->module_handle = handle;
+    registry->module_ranges = ranges;
+    registry->loaded = &registry->module_ranges;
+    scoop_image_order(registry, images, count);
+    scoop_image_records(registry);
+    return registry;
+}
+
 static ScoopMetadataCheck root_check(const ScoopPlatformMetadataImages *loaded) {
     ScoopMetadataCheck check = {.loaded = loaded, .kind = "root"};
     if (loaded == NULL || loaded->ranges == NULL || loaded->range_count == 0)
@@ -39,6 +53,8 @@ ScoopImageRegistry *scoop_image_collect_native_app(
     const ScoopPlatformMetadataImages *loaded, const ScoopImageDescriptorV1 *const *images,
     uint64_t image_count, const ScoopNativeAppEntryDescriptorV1 *root) {
     ScoopMetadataCheck check = root_check(loaded);
+    if (root == NULL)
+        return collect(loaded, images, image_count, (ScoopRootEntryView){0});
     scoop_metadata_prefix(&check, root, SCOOP_NATIVE_APP_ENTRY_DESCRIPTOR_MAGIC_V1,
                           sizeof *root);
     if (scoop_digest_zero(&root->owner_cone_identity) ||
@@ -59,7 +75,12 @@ void scoop_image_registry_dispose(ScoopImageRegistry *registry) {
     }
     free(registry->images);
     free(registry->image_order);
+    /* The extension owns the concatenated buffers built by include_module.
+     * The initial platform image remains borrowed from startup. */
+    free((void *)registry->module_ranges.ranges);
+    free((void *)registry->module_ranges.code_ranges);
     free(registry->type_addresses);
+    free(registry->type_ids);
     free(registry->callable_addresses);
     free(registry->immortal_addresses);
     free(registry->static_roots);

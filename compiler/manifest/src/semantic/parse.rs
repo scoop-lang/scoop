@@ -115,6 +115,7 @@ pub fn parse_cone_manifest(
         "library" => RequestedConeKind::Library,
         "executable" => RequestedConeKind::Executable,
         "native-app" => RequestedConeKind::NativeApp,
+        "dynamic-library" => RequestedConeKind::DynamicLibrary,
         _ => {
             return Err(ManifestParseError::new(
                 ManifestParseErrorKind::InvalidConeKind(kind),

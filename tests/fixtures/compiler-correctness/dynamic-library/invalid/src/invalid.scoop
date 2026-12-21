@@ -1,0 +1,24 @@
+package dev.probe.invalid
+
+@Export
+public fun <T> shared(x: T): T = x
+
+@Export(abi = "c")
+public class Bad
+
+@Export
+@CallingConvention("cdecl")
+public fun wrongAbi(): Int = 0
+
+@Export(abi = "c")
+@CallingConvention("unsupported")
+public fun wrongConvention(): Int = 1
+
+@Export
+private fun hidden(): Int = 0
+
+@Export(abi = "c", name = "alias")
+public fun first(): Int = 1
+
+@Export(abi = "c", name = "alias")
+public fun second(): Int = 2

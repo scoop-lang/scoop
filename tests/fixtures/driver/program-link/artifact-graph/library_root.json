@@ -1,7 +1,7 @@
 [
   {
     "code": "E2001",
-    "message": "program root must be an executable or native-app Cone",
+    "message": "program root must be an executable, dynamic-library or native-app Cone",
     "notes": [],
     "origin": {
       "kind": "artifact",

@@ -45,7 +45,7 @@ impl ProfileUseBuildOutput {
 pub enum BuildOutcome {
     Artifact(BuiltArtifacts),
     Library(BuiltArtifacts),
-    NativeApp {
+    SharedLibrary {
         build: BuiltArtifacts,
         library: PathBuf,
         runtime_index: PathBuf,
@@ -66,7 +66,7 @@ impl BuildOutcome {
             Self::Artifact(build)
             | Self::Library(build)
             | Self::Executable { build, .. }
-            | Self::NativeApp { build, .. } => build,
+            | Self::SharedLibrary { build, .. } => build,
         }
     }
 }

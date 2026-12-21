@@ -85,6 +85,8 @@ fn runtime_walks_and_rewrites_only_exact_stackmap_slots() {
         .arg(workspace.join("runtime/include"))
         .arg(workspace.join("runtime/src/gc_binding/stackmap.c"))
         .arg(workspace.join("runtime/src/gc_binding/stack_roots.c"))
+        .arg(workspace.join("runtime/src/image/active.c"))
+        .arg(workspace.join("runtime/src/image/lookup.c"))
         .arg(workspace.join("runtime/src/platform/frame/darwin_aarch64.c"))
         .arg(workspace.join(super::platform_support::native_os_source()))
         .arg(workspace.join("runtime/tests/platform/fake.c"))

@@ -344,7 +344,7 @@ impl PreparedBuildGraph {
                     ),
                     PreparedGraphNode::PrebuiltArtifact(node) => PlannedArtifactNode::new(
                         node.coordinate.clone(),
-                        ConeKind::Library,
+                        node.candidates.first.summary().cone().kind(),
                         ConeSourceForm::Manifest,
                         Some(node.artifact_fingerprint),
                     ),
@@ -397,5 +397,6 @@ const fn cone_kind(kind: RequestedConeKind) -> ConeKind {
         RequestedConeKind::Library => ConeKind::Library,
         RequestedConeKind::Executable => ConeKind::Executable,
         RequestedConeKind::NativeApp => ConeKind::NativeApp,
+        RequestedConeKind::DynamicLibrary => ConeKind::DynamicLibrary,
     }
 }

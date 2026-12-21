@@ -17,6 +17,8 @@ pub(crate) enum RequestedKind {
     Executable,
     #[serde(rename = "native-app")]
     NativeApp,
+    #[serde(rename = "dynamic-library")]
+    DynamicLibrary,
 }
 
 #[derive(Serialize, Deserialize)]

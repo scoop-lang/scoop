@@ -449,6 +449,26 @@ pub(super) fn assemble(
         });
     let producer = slib::ProducerRecord::new(concat!("scoopc/", env!("CARGO_PKG_VERSION")))
         .map_err(CurrentConeProductionFailure::Producer)?;
+    let mut fields = std::collections::HashMap::new();
+    if !hir.c_exports.is_empty() {
+        fields.extend(foundation.declared_field_names());
+        for provider in request.dependencies().semantic().hir_metadata() {
+            fields.extend(provider.foundation.declared_field_names());
+        }
+    }
+    let (header, export_source) = scoop_codegen::render_c_exports(
+        &lir,
+        &fields,
+        hir.c_exports
+            .iter()
+            .map(|e| (e.symbol.as_str(), e.convention.as_str())),
+    )
+    .map_err(Error::Codegen)?;
+    let cone = if header.is_empty() {
+        cone
+    } else {
+        cone.with_native_header(header)
+    };
     let identity = cone.identity();
     let ordinary = crate::CrossConeArtifactMetadataInputV1::new(
         producer,
@@ -509,8 +529,22 @@ pub(super) fn assemble(
     .map_err(Error::Codegen)?;
     drop(generated_slot);
     drop(lir);
-    let native_objects = super::native::compile(loaded, identity, work)
+    let mut native_objects = super::native::compile(loaded, identity, work)
         .map_err(CurrentConeProductionFailure::Native)?;
+    if !export_source.is_empty() {
+        native_objects.push(
+            super::native::compile_exports(
+                identity,
+                temporary_parent,
+                &target
+                    .c_bridge_toolchain()
+                    .clone()
+                    .with_optimization(loaded.optimization),
+                &export_source,
+            )
+            .map_err(CurrentConeProductionFailure::Native)?,
+        );
+    }
     metadata
         .with_dependencies(&publication_dependencies)
         .with_native_objects(native_objects)

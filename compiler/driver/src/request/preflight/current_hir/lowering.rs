@@ -13,6 +13,7 @@ impl CurrentConeHir {
     pub(in crate::request::preflight) fn lower_with_documentation(
         requested: scoop_identity::RequestedConeKind,
         parsed: &scoop_ast::CurrentConeParsedSources,
+        exports: &super::super::c_exports::Expansion,
         source_target: scoop_identity::SourceTarget,
         protocols: scoop_hir_lower::CoreProtocolInput,
         world: &scoop_hir::ImportedSemanticWorld<'_>,
@@ -47,7 +48,7 @@ impl CurrentConeHir {
         let mut generator = crate::generation::ExternalGenerator::new(programs);
         let result =
             scoop_hir_lower::lower_current_cone_with_generator(requested, &sources, &mut generator);
-        let hir = finish_lowering(result, parsed, &mut generator)?;
+        let hir = finish_lowering(result, parsed, &mut generator, exports)?;
         Ok(Self {
             hir,
             generated_sources: generator.sources,
@@ -63,6 +64,7 @@ impl CurrentConeHir {
 
     #[allow(clippy::too_many_arguments)]
     pub fn lower_tests(
+        requested: scoop_identity::RequestedConeKind,
         sources: &scoop_ast::CurrentConeParsedSources,
         source_target: scoop_identity::SourceTarget,
         protocols: scoop_hir_lower::CoreProtocolInput,
@@ -83,8 +85,12 @@ impl CurrentConeHir {
             .with_test_dependencies(test_dependencies)
             .map_err(CurrentConeHirStageError::Input)?;
         let mut generator = crate::generation::ExternalGenerator::new(programs);
-        let result = scoop_hir_lower::lower_current_tests_with_generator(&sources, &mut generator);
-        let hir = finish_lowering(result, parsed_sources, &mut generator)?;
+        let result = scoop_hir_lower::lower_current_tests_with_generator(
+            requested,
+            &sources,
+            &mut generator,
+        );
+        let hir = finish_lowering(result, parsed_sources, &mut generator, &Default::default())?;
         Ok(Self {
             hir,
             generated_sources: generator.sources,
@@ -103,6 +109,7 @@ fn finish_lowering(
     result: Result<scoop_hir::DependencyHirOutput, scoop_hir_lower::CurrentHirFailure>,
     parsed: &scoop_ast::CurrentConeParsedSources,
     generator: &mut crate::generation::ExternalGenerator<'_>,
+    exports: &super::super::c_exports::Expansion,
 ) -> Result<scoop_hir::DependencyHirOutput, CurrentConeHirStageError> {
     result.map_err(|failure| {
         let warnings = crate::CurrentConeDiagnosticSet::bind_local(
@@ -116,6 +123,7 @@ fn finish_lowering(
                     warnings,
                     parsed,
                     &generator.sources,
+                    exports,
                 ))
             }
             Err(error) => CurrentConeHirStageError::Diagnostics(error),

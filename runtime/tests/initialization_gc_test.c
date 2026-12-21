@@ -72,7 +72,7 @@ static void publish_fixture(void) {
     registry.static_root_count = UNIT_COUNT * 2;
     registry.stackmaps = scoop_test_stackmaps();
     scoop_image_publish(&registry);
-    scoop_rt_gc_init(&registry);
+    scoop_rt_gc_init();
 }
 
 static void frame_init(uintptr_t frame[4]) {

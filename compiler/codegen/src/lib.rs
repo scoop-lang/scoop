@@ -90,7 +90,7 @@ mod type_descriptors;
 
 pub use c_bridge::{
     GeneratedCBridgeSourceSetV1, GeneratedCBridgeSourceUnitV1, c_layout_assertions,
-    render_c_bridge_source_set,
+    render_c_bridge_source_set, render_c_exports,
 };
 pub use c_bridge_emission::{
     EmittedGeneratedCBridgeObjectMemberV1, EmittedGeneratedCBridgeObjectSetV1,

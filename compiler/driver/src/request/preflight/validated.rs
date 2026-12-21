@@ -135,10 +135,11 @@ impl<'input> ValidatedSingleConeBuildRequest<'input> {
     pub fn parse_current_sources(
         self,
     ) -> Result<ParsedSingleConeBuildRequest<'input>, CurrentConeSourceStageError> {
-        let sources = self.request.parse_sources()?;
+        let (sources, exports) = self.request.parse_sources()?;
         Ok(ParsedSingleConeBuildRequest {
             request: self,
             sources,
+            exports,
         })
     }
 }
@@ -146,15 +147,24 @@ impl<'input> ValidatedSingleConeBuildRequest<'input> {
 impl LoadedSingleConeBuildRequest {
     pub(super) fn parse_sources(
         &self,
-    ) -> Result<CurrentConeParsedSources, CurrentConeSourceStageError> {
-        match &self.current {
+    ) -> Result<(CurrentConeParsedSources, c_exports::Expansion), CurrentConeSourceStageError> {
+        let parsed = match &self.current {
             LoadedCurrentConeInput::Manifest { manifest } => {
-                parse_manifest_current(manifest, self.target.selection().id(), self.purpose)
+                let parsed =
+                    parse_manifest_current(manifest, self.target.selection().id(), self.purpose)?;
+                if self.purpose == CompilationPurpose::Production
+                    && manifest.parsed().semantic().requested_kind()
+                        == scoop_identity::RequestedConeKind::DynamicLibrary
+                {
+                    return c_exports::expand(parsed);
+                }
+                parsed
             }
             LoadedCurrentConeInput::SingleFile { input, .. } => {
-                parse_single_discovered_source(input)
+                parse_single_discovered_source(input)?
             }
-        }
+        };
+        Ok((parsed, c_exports::Expansion::default()))
     }
 
     pub(super) fn validate_inner(

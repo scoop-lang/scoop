@@ -39,7 +39,7 @@ impl SymbolPlanIndex {
             }
             let owner = definition_owner(value)?;
             let local_owner = matches!(owner.get_linkage(), Linkage::Private | Linkage::Internal);
-            owner.set_visibility(if local_owner {
+            owner.set_visibility(if local_owner || shared_symbol(owner) {
                 GlobalVisibility::Default
             } else {
                 GlobalVisibility::Hidden

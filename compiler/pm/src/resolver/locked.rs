@@ -38,7 +38,7 @@ pub fn try_locked(
         };
         let candidate = candidates.into_iter().find(|candidate| {
             candidate.key() == edge.key
-                && candidate.kind == RequestedConeKind::Library
+                && candidate.kind.is_library()
                 && policy.is_locked(candidate)
                 && policy.permitted(candidate)
                 && edge

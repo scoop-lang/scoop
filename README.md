@@ -12,6 +12,7 @@ Scoop 是一门静态类型的编程语言，以 Kotlin 核心语法为基础，
 - 原生 `struct`、`enum` 和 tuple 值类型，支持解构；使用 `Option<T>` 表达可选值。
 - 单态化泛型、静态类型检查，以及使用 `f"...${...}..."` 的字符串插值。
 - LLVM 原生代码生成、精确移动 GC、异常处理、线程与 C FFI。
+- [动态库与共享 GC](docs/dynamic-library/USAGE.md)。Scoop 与 C 宿主都可以按需装载独立构建的库，通过 `@Export` 共享具体类型、接口和函数。
 - 以 Cone 为编译和包管理单位，通过 `Cone.toml` 描述项目，使用 `.slib` 保存编译产物。
 - 配套构建、测试、格式化、文档和包管理命令，以及 LSP 和 Tree-sitter。
 
@@ -120,6 +121,15 @@ scoop hmos new hello --group dev.example --template ui
 ```
 
 使用仍自带同名命令的工具链时，直接调用已有命令。新建工程无需目标 SDK，构建前按[安装说明](scripts/distribution/README.md)添加所需目标。
+
+## 构建动态库
+
+```sh
+scoop new api --group dev.example --kind dynamic-library
+scoop build api --release
+```
+
+`Cone.toml` 中的 `kind = "dynamic-library"` 允许把该库作为其他 Cone 的依赖。对外提供的类型和函数用 `@Export` 标记，C 入口用 `@Export(abi = "c")`。macOS 和 Linux 上，一次最终链接可生成使用同一份 runtime 和 GC 的多个库。接入方式和两类宿主示例见[动态库使用说明](docs/dynamic-library/USAGE.md)。
 
 ## 交叉编译 ARMv7 和 WASI
 

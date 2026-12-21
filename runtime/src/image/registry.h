@@ -46,6 +46,11 @@ typedef struct ScoopRootEntryView {
 } ScoopRootEntryView;
 
 typedef struct ScoopImageRegistry {
+    const struct ScoopImageRegistry *previous;
+    bool shared_runtime;
+    bool initialization_failed;
+    void *module_handle;
+    ScoopPlatformMetadataImages module_ranges;
     const ScoopPlatformMetadataImages *loaded;
     const ScoopImageDescriptorV1 **images;
     const ScoopImageDescriptorV1 **image_order;
@@ -53,6 +58,7 @@ typedef struct ScoopImageRegistry {
     ScoopRootEntryView root;
     ScoopRecordTable tables[SCOOP_RECORD_KIND_COUNT];
     ScoopRecordAddress *type_addresses;
+    ScoopRecordAddress *type_ids;
     ScoopRecordAddress *callable_addresses;
     ScoopRecordAddress *immortal_addresses;
     const ScoopStaticStorageDescriptorV1 **static_roots;
@@ -77,6 +83,9 @@ ScoopImageRegistry *scoop_image_collect_native_app(const ScoopPlatformMetadataIm
                                                    const ScoopImageDescriptorV1 *const *images,
                                                    uint64_t image_count,
                                                    const ScoopNativeAppEntryDescriptorV1 *root);
+ScoopImageRegistry *scoop_image_extend(ScoopPlatformMetadataImages ranges, void *handle,
+                                       const ScoopImageDescriptorV1 *const *images,
+                                       size_t count, const ScoopImageRegistry *previous);
 void scoop_image_registry_dispose(ScoopImageRegistry *registry);
 void scoop_image_validate_code_and_types(ScoopImageRegistry *registry);
 #if (defined(SCOOP_ENABLE_STARTUP_STATS) && SCOOP_ENABLE_STARTUP_STATS) || \
@@ -90,12 +99,13 @@ const ScoopImmortalObjectDescriptorV1 *scoop_image_immortal(const ScoopImageRegi
                                                             const void *object);
 void scoop_image_stackmaps(ScoopImageRegistry *registry, const ScoopManagedFrameOps *frames);
 
-/* Published once after all loaded metadata has been resolved. Native boundaries
+/* Each publication adds an immutable segment. Native boundaries
  * check incoming addresses; internal operations reuse the immutable metadata.
  */
 void scoop_image_publish(const ScoopImageRegistry *registry);
 void scoop_image_unpublish(void);
 const ScoopImageRegistry *scoop_image_current(void);
+const ScoopImageRegistry *scoop_image_active(void);
 void scoop_image_require_type(const ScoopTypeDescriptor *td);
 void scoop_image_require_unit(const ScoopInitializationUnitDescriptorV1 *unit);
 

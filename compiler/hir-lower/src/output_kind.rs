@@ -15,7 +15,7 @@ pub fn select_cone_output_kind(
     module: &hir::ExportHir,
     requested: RequestedConeKind,
 ) -> Result<hir::ConeOutputKind, Vec<Diagnostic>> {
-    if requested == RequestedConeKind::Library {
+    if requested.is_library() {
         return Ok(hir::ConeOutputKind::Library);
     }
 
@@ -26,7 +26,9 @@ pub fn select_cone_output_kind(
     declarations.sort_by(|left, right| left.sort_key.cmp(&right.sort_key));
 
     let (kind, forms) = match requested {
-        RequestedConeKind::Library => unreachable!("library returned before entry selection"),
+        RequestedConeKind::Library | RequestedConeKind::DynamicLibrary => {
+            unreachable!("library returned before entry selection")
+        }
         RequestedConeKind::Executable => ("executable", ENTRY_FORMS),
         RequestedConeKind::NativeApp => ("native-app", NATIVE_APP_FORM),
     };
@@ -38,7 +40,9 @@ pub fn select_cone_output_kind(
         .collect::<Vec<_>>();
     match valid.as_slice() {
         [declaration] if declaration.rejections.is_empty() => match requested {
-            RequestedConeKind::Library => unreachable!("library returned before entry selection"),
+            RequestedConeKind::Library | RequestedConeKind::DynamicLibrary => {
+                unreachable!("library returned before entry selection")
+            }
             RequestedConeKind::Executable => {
                 hir::LocalExecutableEntry::try_new(module, declaration.function)
                     .map(|local_entry| hir::ConeOutputKind::Executable {

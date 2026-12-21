@@ -158,13 +158,22 @@ impl LinuxFinalLinkProfile {
     }
 
     pub fn command(&self, scratch: &Path, output: &Path) -> Result<Command, ToolchainError> {
+        self.module_command(scratch, output, None)
+    }
+
+    pub fn module_command(
+        &self,
+        scratch: &Path,
+        output: &Path,
+        module: Option<&str>,
+    ) -> Result<Command, ToolchainError> {
         let mut command = self.driver_command();
         if !self.cxx() {
             command.arg("-nodefaultlibs");
         }
         command.env("TMPDIR", scratch).args(self.driver_options());
         self.elf_plan()
-            .configure_command(&mut command, scratch, output)?;
+            .configure_module(&mut command, scratch, output, module)?;
         Ok(command)
     }
 

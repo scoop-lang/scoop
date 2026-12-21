@@ -1,15 +1,10 @@
 #include "internal.h"
 
-static size_t registered_type(const ScoopImageRegistry *registry,
-                              const ScoopMetadataCheck *check,
-                              const ScoopTypeDescriptor *td) {
-    size_t index = scoop_record_address_find(registry->type_addresses,
-                                             registry->tables[SCOOP_RECORD_TYPE].count,
-                                             (uintptr_t)td);
-    if (index == SIZE_MAX) {
+static void registered_type(const ScoopImageRegistry *registry,
+                            const ScoopMetadataCheck *check,
+                            const ScoopTypeDescriptor *td) {
+    if (scoop_image_type(registry, td) == NULL)
         scoop_metadata_fatal(check, "reference to an unregistered TypeDescriptor");
-    }
-    return index;
 }
 
 static void check_relations(const ScoopImageRegistry *registry, size_t index) {

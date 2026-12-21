@@ -66,6 +66,16 @@ impl<'a> GnuElfLinkPlan<'a> {
         scratch: &Path,
         output: &Path,
     ) -> Result<(), ToolchainError> {
+        self.configure_module(command, scratch, output, None)
+    }
+
+    pub(super) fn configure_module(
+        &self,
+        command: &mut Command,
+        scratch: &Path,
+        output: &Path,
+        module: Option<&str>,
+    ) -> Result<(), ToolchainError> {
         std::fs::create_dir_all(scratch)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
         let script = scratch.join("scoop-metadata.ld");
@@ -73,12 +83,20 @@ impl<'a> GnuElfLinkPlan<'a> {
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
         command
             .args(GNU_ELF_OPTIONS)
-            .args(self.output_flags())
+            .args(if module.is_some() {
+                &["-shared"][..]
+            } else {
+                self.output_flags()
+            })
             .arg("-o")
             .arg(output)
             .args(["-Xlinker", "-T", "-Xlinker"])
             .arg(script);
-        if self.output.kind() == FinalOutputKind::SharedLibrary {
+        if let Some(name) = module {
+            // A host can already have a different module with the same C
+            // entry name. Keep internal calls and registration addresses local.
+            command.args(["-Wl,-Bsymbolic", "-Xlinker", "-soname", "-Xlinker", name]);
+        } else if self.output.kind() == FinalOutputKind::SharedLibrary {
             let exports = scratch.join("native-app.exports");
             std::fs::write(
                 &exports,

@@ -141,6 +141,7 @@ fn cone(
         "library" => RequestedConeKind::Library,
         "executable" => RequestedConeKind::Executable,
         "native-app" => RequestedConeKind::NativeApp,
+        "dynamic-library" => RequestedConeKind::DynamicLibrary,
         value => {
             return Err(ManifestParseError::new(
                 ManifestParseErrorKind::InvalidConeKind(value.to_owned()),

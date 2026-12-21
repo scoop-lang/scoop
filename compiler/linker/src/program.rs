@@ -39,6 +39,20 @@ impl std::fmt::Display for ObjectOrigin {
     }
 }
 
+pub(crate) enum ProgramEntry {
+    Managed(String),
+    Library,
+}
+
+impl std::fmt::Display for ProgramEntry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Managed(name) => f.write_str(name),
+            Self::Library => f.write_str("scoop_library_init"),
+        }
+    }
+}
+
 pub(crate) struct ProgramInputs<'a> {
     pub objects: Vec<InputObject<'a>>,
     pub runtime_position: usize,
@@ -51,7 +65,7 @@ pub(crate) struct ProgramInputs<'a> {
     pub images: Vec<String>,
     pub final_images: Vec<image::SelectedImage>,
     pub selected: SelectedMembers,
-    pub root: String,
+    pub root: ProgramEntry,
     pub string_target: String,
     pub native: NativeInputs,
     pub native_outputs: Vec<scoop_toolchain::NativeLibraryOutput>,
@@ -66,7 +80,7 @@ impl<'a> ProgramInputs<'a> {
         library_paths: &[std::path::PathBuf],
         outputs: &[scoop_toolchain::NativeLibraryOutput],
     ) -> Result<Self, LinkError> {
-        if (closure.root_kind() == scoop_slib::ConeKind::NativeApp)
+        if closure.root_kind().is_shared_root()
             != (profile.output_kind() == scoop_toolchain::FinalOutputKind::SharedLibrary)
         {
             return Err(error(
@@ -308,34 +322,38 @@ impl<'a> ProgramInputs<'a> {
                     .push(format!("runtime object {}", object.id()));
             }
         }
-        let root = root.ok_or_else(|| {
-            error(
-                scoop_source::DiagnosticCode::E2308,
-                "executable closure has no root entry",
-            )
-        })?;
+        let root = match (closure.root_kind(), root) {
+            (scoop_slib::ConeKind::DynamicLibrary, None) => ProgramEntry::Library,
+            (_, Some(symbol)) => {
+                requirements.insert(symbol.clone());
+                ProgramEntry::Managed(symbol)
+            }
+            _ => {
+                return Err(error(
+                    scoop_source::DiagnosticCode::E2308,
+                    "executable closure has no root entry",
+                ));
+            }
+        };
         let string_target = string_target.ok_or_else(|| {
             error(
                 scoop_source::DiagnosticCode::E2409,
                 "executable closure has no typed runtime String alias",
             )
         })?;
-        requirements.extend([
-            root.clone(),
-            profile
-                .target()
-                .contract()
-                .native_symbol_normalization()
-                .compiler_generated_object_symbol(
-                    if profile.output_kind() == scoop_toolchain::FinalOutputKind::SharedLibrary {
-                        "scoop_rt_init_native_app"
-                    } else if target_os == scoop_target_data::TargetOs::Windows {
-                        "scoop_rt_run_program_utf16"
-                    } else {
-                        "scoop_rt_run_program"
-                    },
-                ),
-        ]);
+        requirements.extend([profile
+            .target()
+            .contract()
+            .native_symbol_normalization()
+            .compiler_generated_object_symbol(if matches!(root, ProgramEntry::Library) {
+                "scoop_rt_init_library"
+            } else if profile.output_kind() == scoop_toolchain::FinalOutputKind::SharedLibrary {
+                "scoop_rt_init_native_app"
+            } else if target_os == scoop_target_data::TargetOs::Windows {
+                "scoop_rt_run_program_utf16"
+            } else {
+                "scoop_rt_run_program"
+            })]);
         requirements.extend(
             profile
                 .linker_system_requirements()

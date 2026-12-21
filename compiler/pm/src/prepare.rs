@@ -356,9 +356,7 @@ pub fn bind_library(
     let Some(member) = workspace
         .members
         .get(&Key::from_coordinate(coordinate))
-        .filter(|member| {
-            &member.cone.coordinate == coordinate && member.cone.kind == RequestedConeKind::Library
-        })
+        .filter(|member| &member.cone.coordinate == coordinate && member.cone.kind.is_library())
     else {
         return Ok(None);
     };

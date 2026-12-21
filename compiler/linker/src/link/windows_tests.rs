@@ -336,19 +336,20 @@ fn validate_pe(profile: &ValidatedFinalLinkProfile, scratch: &Path) {
         images: images.iter().map(|image| image.name.clone()).collect(),
         final_images: images,
         selected: Default::default(),
-        root: "scoop$test$root".into(),
+        root: crate::program::ProgramEntry::Managed("scoop$test$root".into()),
         string_target: "scoop$test$String".into(),
         native,
         native_outputs: Vec::new(),
         windows_subsystem: scoop_identity::WindowsSubsystem::Console,
     };
-    let startup = StartupObject::build(&inputs, profile, true, scratch).unwrap_or_else(|error| {
-        let info = NativeObjectInfo::read_with_toolchain(
-            &std::fs::read(scratch.join("startup-compiled.o")).unwrap(),
-            profile.startup_toolchain().profile(),
-        );
-        panic!("{}: {error}; {info:?}", profile.canonical_triple());
-    });
+    let startup =
+        StartupObject::build(&inputs, None, profile, true, scratch).unwrap_or_else(|error| {
+            let info = NativeObjectInfo::read_with_toolchain(
+                &std::fs::read(scratch.join("startup-compiled.o")).unwrap(),
+                profile.startup_toolchain().profile(),
+            );
+            panic!("{}: {error}; {info:?}", profile.canonical_triple());
+        });
     let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../runtime");
     let arguments = scratch.join("UTF-16 arguments.obj");
     compile_runtime(

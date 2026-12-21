@@ -79,6 +79,9 @@ impl ParsedSingleConeBuildRequest<'_> {
             scoop_slib::ConeKind::Library => scoop_identity::RequestedConeKind::Library,
             scoop_slib::ConeKind::Executable => scoop_identity::RequestedConeKind::Executable,
             scoop_slib::ConeKind::NativeApp => scoop_identity::RequestedConeKind::NativeApp,
+            scoop_slib::ConeKind::DynamicLibrary => {
+                scoop_identity::RequestedConeKind::DynamicLibrary
+            }
         };
         let emit = self.request.emit();
         let mut dump = observation::ast_dumps(&self.sources, emit);
@@ -197,6 +200,7 @@ impl ParsedSingleConeBuildRequest<'_> {
             ));
         }
         drop(world);
+        hir.c_exports = self.exports.bindings;
         drop(self.sources);
         let loaded = self.request.request;
         let mut profile_map = None;
@@ -337,6 +341,7 @@ impl ParsedSingleConeBuildRequest<'_> {
                 })
                 .collect();
             return current_hir::CurrentConeHir::lower_tests(
+                manifest.parsed().semantic().requested_kind(),
                 &self.sources,
                 source_target,
                 protocols.hir_input(),
@@ -351,6 +356,7 @@ impl ParsedSingleConeBuildRequest<'_> {
         current_hir::CurrentConeHir::lower_with_documentation(
             requested,
             &self.sources,
+            &self.exports,
             source_target,
             protocols.hir_input(),
             world,
@@ -373,6 +379,9 @@ fn manifest_record(
         (_, scoop_identity::RequestedConeKind::Library) => scoop_slib::ConeKind::Library,
         (_, scoop_identity::RequestedConeKind::Executable) => scoop_slib::ConeKind::Executable,
         (_, scoop_identity::RequestedConeKind::NativeApp) => scoop_slib::ConeKind::NativeApp,
+        (_, scoop_identity::RequestedConeKind::DynamicLibrary) => {
+            scoop_slib::ConeKind::DynamicLibrary
+        }
     };
     scoop_slib::ConeRecord::new(
         semantic.coordinate().clone(),

@@ -1,0 +1,268 @@
+schema = 1
+name = "shared-scoop-modules"
+inputs = ["api", "producer", "consumer", "bundle", "app", "host.c", "loader.c", "bad", "invalid", "inaccessible", "binary", "late", "bare", "broken", "conflict", "independent.c"]
+tools = ["scoop", "scoopc", "scoop-link", "cc"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
+tags = ["dynamic-library", "abi", "gc", "compiler-correctness"]
+
+[[steps]]
+name = "prepare"
+files = [
+  {copy = {from = "${fixture}/conflict", to = "${work}/conflict"}},
+  {copy = {from = "${fixture}/broken", to = "${work}/broken"}},
+  {copy = {from = "${fixture}/bare", to = "${work}/bare"}},
+  {copy = {from = "${fixture}/late", to = "${work}/late"}},
+  {copy = {from = "${fixture}/api", to = "${work}/api"}},
+  {copy = {from = "${fixture}/producer", to = "${work}/producer"}},
+  {copy = {from = "${fixture}/consumer", to = "${work}/consumer"}},
+  {copy = {from = "${fixture}/bundle", to = "${work}/bundle"}},
+  {copy = {from = "${fixture}/app", to = "${work}/app"}},
+  {copy = {from = "${fixture}/invalid", to = "${work}/invalid"}},
+  {copy = {from = "${fixture}/inaccessible", to = "${work}/inaccessible"}},
+  {copy = {from = "${fixture}/binary", to = "${work}/binary"}},
+  {copy = {from = "${fixture}/bad", to = "${work}/bad"}}
+]
+
+[[steps]]
+name = "scoop-host"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/app", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/managed/probe", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "dispatch"
+argv = ["${work}/managed/probe"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "Scoop host result=42\n"
+stderr = ""
+
+[[steps]]
+name = "libraries"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/bundle", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/native/libbundle.so", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{actual = "${libraries.result.kind}", equals = "dynamic-library"}]
+
+[[steps]]
+name = "compile-host"
+argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", "${work}/native", "${fixture}/host.c", "${libraries.result.output}", "-L", "${work}/native", "-lproducer", "-lconsumer", "-lapi", "-Wl,-rpath,${work}/native", "-o", "${work}/native/host"]
+exit = 0
+
+[[steps]]
+name = "foreign-thread"
+argv = ["${work}/native/host"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "C host result=42\n"
+stderr = ""
+
+[[steps]]
+name = "artifact-link"
+argv = ["${scoop-link}", {each = "${link_args}"}, "--enable-gc-stress", "--root-slib", "${libraries.result.slib}", "--dep-slib", "${libraries.result.dependencies.3.path}", "--dep-slib", "${libraries.result.dependencies.2.path}", "--dep-slib", "${libraries.result.dependencies.1.path}", "--dep-slib", "${libraries.result.dependencies.0.path}", "--runtime-objects", "${libraries.result.runtime_index}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "-o", "${work}/relinked/libbundle.so"]
+exit = 0
+stdout = {regex = "link-plan [0-9a-f]{64}\\n"}
+stderr = ""
+
+[[steps]]
+name = "compile-loader"
+argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "${work}/relinked", "${fixture}/loader.c", "-ldl", "-o", "${work}/loader"]
+exit = 0
+
+[[steps]]
+name = "load-producer-first"
+argv = ["${work}/loader", "${work}/relinked"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "Loaded result=42\n"
+stderr = ""
+
+[[steps]]
+name = "load-consumer-first"
+argv = ["${work}/loader", "${work}/relinked", "reverse"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "Loaded result=42\n"
+stderr = ""
+
+[[steps]]
+name = "build-api"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/api", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/prebuilt/libapi.so", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "prebuilt-consumer"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/binary", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/binary-output/probe", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "prebuilt-run"
+argv = ["${work}/binary-output/probe"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "42\n"
+stderr = ""
+
+[[steps]]
+name = "independent-producer"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/producer", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/artifacts/producer/libproducer.so", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "independent-consumer"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/consumer", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/artifacts/consumer/libconsumer.so", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "independent-conflict"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/conflict", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/artifacts/conflict/libconflict.so", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "independent-broken"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/broken", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/artifacts/broken/libbroken.so", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "independent-late"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/late", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/installed/late", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "independent-bare"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/bare", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/standalone/bare", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "assemble"
+files = [
+  {copy = {from = "${work}/artifacts/producer/libproducer.so", to = "${work}/installed/libproducer.so"}},
+  {copy = {from = "${work}/artifacts/consumer/libconsumer.so", to = "${work}/installed/libconsumer.so"}},
+  {copy = {from = "${work}/artifacts/broken/libbroken.so", to = "${work}/installed/libbroken.so"}},
+  {copy = {from = "${work}/artifacts/conflict/libconflict.so", to = "${work}/installed/libconflict.so"}},
+  {copy = {from = "${work}/prebuilt/libapi.so", to = "${work}/standalone/libapi.so"}}
+]
+
+[[steps]]
+name = "compile-independent-host"
+argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", "${sysroot}/include", "${fixture}/independent.c", "-L", "${work}/installed", "-lscoop_runtime", "-Wl,-rpath,${work}/installed", "-o", "${work}/installed/foreign"]
+exit = 0
+
+[[steps]]
+name = "dynamic-bare"
+cwd = "${work}/standalone"
+argv = ["${work}/standalone/bare"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "42\n"
+stderr = ""
+
+[[steps]]
+name = "scoop-startup"
+cwd = "${work}/installed"
+argv = ["${work}/installed/late", "startup"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "Scoop late load OK\n"
+stderr = ""
+
+[[steps]]
+name = "scoop-late"
+cwd = "${work}/installed"
+argv = ["${work}/installed/late"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "Scoop late load OK\n"
+stderr = ""
+
+[[steps]]
+name = "foreign-startup"
+cwd = "${work}/installed"
+argv = ["${work}/installed/foreign", "both"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "Independent result=42\n"
+stderr = ""
+
+[[steps]]
+name = "foreign-reverse"
+cwd = "${work}/installed"
+argv = ["${work}/installed/foreign", "reverse"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "Independent result=42\n"
+stderr = ""
+
+[[steps]]
+name = "foreign-late"
+cwd = "${work}/installed"
+argv = ["${work}/installed/foreign"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "Independent result=42\n"
+stderr = ""
+
+[[steps]]
+name = "closure"
+argv = ["${scoop}", "build", "--release", "--emit-slib", {each = "${link_args}"}, "${work}/bad", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+exit = 1
+json = "stderr"
+stdout = ""
+stderr = ""
+diagnostics = {file = "bad.diagnostics.json"}
+
+[[steps]]
+name = "invalid-annotations"
+argv = ["${scoop}", "build", "--release", "--emit-slib", {each = "${link_args}"}, "${work}/invalid", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+exit = 1
+json = "stderr"
+stdout = ""
+stderr = ""
+diagnostics = {file = "invalid.diagnostics.json"}
+
+[[steps]]
+name = "hidden-to-consumer"
+argv = ["${scoop}", "build", "--release", "--emit-slib", {each = "${link_args}"}, "${work}/inaccessible", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+exit = 1
+json = "stderr"
+stdout = ""
+stderr = ""
+diagnostics = {file = "inaccessible.diagnostics.json"}

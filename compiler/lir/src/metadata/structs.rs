@@ -1,4 +1,5 @@
 use super::*;
+pub use scoop_identity::PersistentFieldId;
 
 #[derive(Debug)]
 pub struct StructDef {
@@ -185,7 +186,7 @@ pub struct StructField {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CStructField {
-    pub identity: scoop_identity::PersistentFieldId,
+    pub identity: PersistentFieldId,
     pub ty: CType,
     pub layout: FieldLayout,
 }

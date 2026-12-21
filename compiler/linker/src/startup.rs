@@ -7,6 +7,8 @@ use scoop_toolchain::ValidatedFinalLinkProfile;
 use crate::{LinkError, NativeObjectInfo, NativeSymbolKind, error, program::ProgramInputs};
 
 mod images;
+mod modules;
+pub(crate) use modules::ModuleImages;
 
 pub(crate) struct StartupObject {
     pub source: String,
@@ -24,9 +26,37 @@ fn startup_section(target: scoop_lir::LirTargetProfile) -> &'static str {
     }
 }
 
+fn compile_source(
+    source: &str,
+    profile: &ValidatedFinalLinkProfile,
+    directory: &Path,
+    stem: &str,
+) -> Result<std::path::PathBuf, LinkError> {
+    let source_path = directory.join(format!("{stem}.c"));
+    let object = directory.join(format!("{stem}-compiled.o"));
+    std::fs::write(&source_path, source)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+    let output = profile
+        .startup_toolchain()
+        .object_compilation_command(&source_path, &object)
+        .scoop_output()
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?;
+    if !output.status.success() {
+        return Err(error(
+            scoop_source::DiagnosticCode::E2203,
+            format!(
+                "startup C compilation failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ),
+        ));
+    }
+    Ok(object)
+}
+
 impl StartupObject {
     pub fn build(
         inputs: &ProgramInputs<'_>,
+        modules: Option<&ModuleImages>,
         profile: &ValidatedFinalLinkProfile,
         enable_stack_trace: bool,
         directory: &Path,
@@ -34,7 +64,20 @@ impl StartupObject {
         let mut source = String::from("#include <stddef.h>\n#include <stdint.h>\n");
         source.push_str(images::TYPES);
         let section = startup_section(profile.target());
-        images::emit(&mut source, &inputs.final_images, section);
+        if let Some(modules) = modules {
+            let references = modules.declare(&mut source);
+            return Self::build_source(
+                source,
+                inputs.images.len(),
+                &inputs.root,
+                references,
+                BTreeSet::new(),
+                profile,
+                enable_stack_trace,
+                directory,
+            );
+        }
+        images::emit(&mut source, &inputs.final_images, section, false);
         let mut references = inputs
             .final_images
             .iter()
@@ -71,9 +114,9 @@ impl StartupObject {
     fn build_source(
         mut source: String,
         image_count: usize,
-        root: &str,
+        root: &crate::program::ProgramEntry,
         mut references: BTreeSet<String>,
-        definitions: BTreeSet<String>,
+        mut definitions: BTreeSet<String>,
         profile: &ValidatedFinalLinkProfile,
         enable_stack_trace: bool,
         directory: &Path,
@@ -84,17 +127,25 @@ impl StartupObject {
         } else {
             "ScoopRootEntryDescriptorV1"
         };
-        source.push_str(&format!("extern const {descriptor} root_entry __asm__(\"{root}\") __attribute__((visibility(\"hidden\")));\n"));
+        let library = matches!(root, crate::program::ProgramEntry::Library);
+        if let crate::program::ProgramEntry::Managed(symbol) = root {
+            references.insert(symbol.clone());
+            source.push_str(&format!("extern const {descriptor} root_entry __asm__(\"{root}\") __attribute__((visibility(\"hidden\")));\n"));
+        }
         let section = startup_section(profile.target());
         let windows = matches!(profile, ValidatedFinalLinkProfile::Windows(_));
-        let (entry, runtime, argument_type) = if shared {
+        let (entry, runtime, argument_type) = if library {
+            ("scoop_library_init", "scoop_rt_init_library", "void")
+        } else if shared {
             ("scoop_app_init", "scoop_rt_init_native_app", "void")
         } else if windows {
             ("wmain", "scoop_rt_run_program_utf16", "uint16_t")
         } else {
             ("main", "scoop_rt_run_program", "char")
         };
-        if shared {
+        if library {
+            source.push_str("extern int32_t scoop_rt_init_library(const ScoopImageDescriptorV1 *const *, uint64_t, uint32_t);\n");
+        } else if shared {
             source.push_str(&format!("extern int32_t {runtime}(const ScoopImageDescriptorV1 *const *, uint64_t, const {descriptor} *, const void *, void *, ScoopAppError *, uint32_t);\n"));
         } else {
             source.push_str(&format!("extern int {runtime}(const ScoopImageDescriptorV1 *const *, uint64_t, const {descriptor} *, int32_t, const {argument_type} *const *, uint32_t);\n"));
@@ -104,29 +155,36 @@ impl StartupObject {
             source.push_str(&format!("    &image_{index},\n"));
         }
         source.push_str("};\n\n");
-        if shared {
+        if library {
+            definitions.insert(
+                profile
+                    .target()
+                    .contract()
+                    .native_symbol_normalization()
+                    .compiler_generated_object_symbol("scoop_module_v1"),
+            );
+            source.push_str(&format!(
+                r#"
+__attribute__((used, visibility("default")))
+const struct {{
+    uint32_t version, metadata, runtime, trace;
+    int32_t (*binding)(const ScoopImageDescriptorV1 *const *, uint64_t, uint32_t);
+    const ScoopImageDescriptorV1 *const *images;
+    uint64_t count;
+    const ScoopExportV1 *exports;
+}} scoop_module_v1 = {{1, {}, {}, {}, &scoop_rt_init_library, scoop_program_images, {image_count}, module_exports}};
+"#,
+                scoop_lir::RUNTIME_METADATA_ABI_VERSION_V1,
+                scoop_lir::RUNTIME_ABI_VERSION,
+                u32::from(enable_stack_trace)
+            ));
+            source.push_str(&format!("__attribute__((visibility(\"default\"))) int32_t {entry}(void) {{ return {runtime}(scoop_program_images, {image_count}, {}); }}\n", u32::from(enable_stack_trace)));
+        } else if shared {
             source.push_str(&format!("__attribute__((visibility(\"default\"))) int32_t {entry}(const void *host_api, void *out_app_api, ScoopAppError *out_error) {{\n    return {runtime}(scoop_program_images, sizeof(scoop_program_images) / sizeof(scoop_program_images[0]), &root_entry, host_api, out_app_api, out_error, {});\n}}\n", u32::from(enable_stack_trace)));
         } else {
             source.push_str(&format!("int {entry}(int argc, {argument_type} **argv) {{\n    return {runtime}(scoop_program_images, sizeof(scoop_program_images) / sizeof(scoop_program_images[0]), &root_entry, argc, (const {argument_type} *const *)argv, {});\n}}\n", u32::from(enable_stack_trace)));
         }
-        let source_path = directory.join("startup.c");
-        let object = directory.join("startup-compiled.o");
-        std::fs::write(&source_path, &source)
-            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
-        let output = profile
-            .startup_toolchain()
-            .object_compilation_command(&source_path, &object)
-            .scoop_output()
-            .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?;
-        if !output.status.success() {
-            return Err(error(
-                scoop_source::DiagnosticCode::E2203,
-                format!(
-                    "startup C compilation failed: {}",
-                    String::from_utf8_lossy(&output.stderr)
-                ),
-            ));
-        }
+        let object = compile_source(&source, profile, directory, "startup")?;
         let bytes = std::fs::read(object)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
         let mut info =
@@ -147,10 +205,7 @@ impl StartupObject {
                 entry
             },
         );
-        references.extend([
-            root.to_owned(),
-            normalization.compiler_generated_object_symbol(runtime),
-        ]);
+        references.extend([normalization.compiler_generated_object_symbol(runtime)]);
         if info.requirements != references
             || info.definitions.len() != 1 + definitions.len()
             || definitions.iter().any(|name| {

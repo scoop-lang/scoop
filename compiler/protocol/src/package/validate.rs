@@ -134,9 +134,7 @@ impl PreparedResolutionV1 {
                 let target = nodes
                     .get(&key)
                     .ok_or_else(|| format!("missing prepared node {edge}"))?;
-                if target.cone.coordinate() != edge
-                    || target.cone.kind() != RequestedConeKind::Library
-                {
+                if target.cone.coordinate() != edge || !target.cone.kind().is_library() {
                     return Err(format!(
                         "invalid prepared dependency from {coordinate} to {edge}"
                     ));

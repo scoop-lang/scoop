@@ -224,7 +224,14 @@ impl<'input> CompileDependencyClosure<'input> {
                 support.push(input);
             }
         }
-        hir::ImportedSemanticWorld::from_dependencies(self.current, direct, support)
+        hir::ImportedSemanticWorld::from_dependencies(self.current, direct, support).map(|world| {
+            world.with_dynamic_providers(
+                self.providers
+                    .iter()
+                    .filter(|p| p.graph.kind() == crate::ConeKind::DynamicLibrary)
+                    .map(|p| p.graph.identity()),
+            )
+        })
     }
 
     pub fn import_compiler_protocols(

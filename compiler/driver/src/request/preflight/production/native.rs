@@ -49,6 +49,24 @@ pub(super) fn compile(
         .collect()
 }
 
+pub(super) fn compile_exports(
+    cone: ConeIdentity,
+    parent: &std::path::Path,
+    compiler: &scoop_toolchain::ValidatedCBridgeToolchainInvocation,
+    source: &str,
+) -> Result<scoop_slib::UncompressedObjectMember, ToolchainError> {
+    let io = |cause| error(scoop_source::DiagnosticCode::E2201, cause);
+    let directory = tempfile::tempdir_in(parent).map_err(io)?;
+    let input = directory.path().join("exports.c");
+    let output = directory.path().join("exports.o");
+    std::fs::write(&input, source).map_err(io)?;
+    compiler.compile_object(&input, &output)?;
+    let path = NormalizedNativeSourcePath::new("generated/scoop_exports.c")
+        .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2401, cause))?;
+    scoop_slib::native_link_object_member(cone, &path, std::fs::read(output).map_err(io)?)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2302, cause))
+}
+
 fn error(code: scoop_source::DiagnosticCode, error: impl std::fmt::Display) -> ToolchainError {
     ToolchainError::new(code, format!("native compilation: {error}"))
 }

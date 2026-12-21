@@ -1,0 +1,7 @@
+schema = 1
+
+[cone]
+group = "dev.probe"
+name = "bare"
+version = "0.1.0"
+kind = "executable"

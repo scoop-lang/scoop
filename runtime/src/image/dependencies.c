@@ -23,6 +23,11 @@ static size_t find_image(const ScoopImageRegistry *registry, const ScoopDigest25
             low = mid + 1;
         }
     }
+    for (const ScoopImageRegistry *old = registry->previous; old; old = old->previous) {
+        for (size_t i = 0; i < old->image_count; i++)
+            if (scoop_digest_equal(&old->images[i]->cone.identity, identity))
+                return SIZE_MAX;
+    }
     scoop_metadata_fatal(NULL, "image dependency or root owner is absent");
 }
 
@@ -55,7 +60,9 @@ static void collect_images(ScoopImageRegistry *registry,
     if (image_count == 0) {
         scoop_metadata_fatal(&check, "empty input closure");
     }
-    scoop_metadata_range(&check, images, image_count, sizeof *images, _Alignof(void *), "input pointer span");
+    /* Extension vectors are runtime-owned subsets of checked module arrays. */
+    if (registry->previous == NULL)
+        scoop_metadata_range(&check, images, image_count, sizeof *images, _Alignof(void *), "input pointer span");
     registry->image_count = (size_t)image_count;
     registry->images = scoop_metadata_allocate((size_t)image_count, sizeof *images);
     for (size_t index = 0; index < image_count; index++) {
@@ -94,19 +101,19 @@ static ImageEdges *collect_edges(const ScoopImageRegistry *registry) {
     ImageEdges *edges = scoop_metadata_allocate(registry->image_count, sizeof *edges);
     for (size_t index = 0; index < registry->image_count; index++) {
         const ScoopImageDescriptorV1 *image = registry->images[index];
-        edges[index].count = (size_t)image->dependency_count;
-        edges[index].dependencies = scoop_metadata_allocate(edges[index].count, sizeof(size_t));
-        for (size_t dep = 0; dep < edges[index].count; dep++) {
+        edges[index].dependencies = scoop_metadata_allocate(image->dependency_count, sizeof(size_t));
+        for (size_t dep = 0; dep < image->dependency_count; dep++) {
             size_t target = find_image(registry, &image->dependencies[dep]);
+            if (target == SIZE_MAX) continue;
             if (target == index) {
                 scoop_metadata_fatal(NULL, "image self dependency");
             }
-            for (size_t previous = 0; previous < dep; previous++) {
+            for (size_t previous = 0; previous < edges[index].count; previous++) {
                 if (edges[index].dependencies[previous] == target) {
                     scoop_metadata_fatal(NULL, "duplicate image dependency");
                 }
             }
-            edges[index].dependencies[dep] = target;
+            edges[index].dependencies[edges[index].count++] = target;
         }
     }
     return edges;
@@ -140,7 +147,9 @@ void scoop_image_order(ScoopImageRegistry *registry, const ScoopImageDescriptorV
                        uint64_t image_count) {
     collect_images(registry, images, image_count);
     ImageEdges *edges = collect_edges(registry);
-    check_reachability(registry, edges);
+    /* An explicitly supplied library set has no user entry. */
+    if (!scoop_digest_zero(&registry->root.owner_cone_identity))
+        check_reachability(registry, edges);
     registry->image_order =
         scoop_metadata_allocate(registry->image_count, sizeof *registry->image_order);
     for (size_t output = 0; output < registry->image_count; output++) {

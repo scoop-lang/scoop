@@ -185,6 +185,7 @@ fn manifest_cache_inputs(
             RequestedConeKind::Library => ConeKind::Library,
             RequestedConeKind::Executable => ConeKind::Executable,
             RequestedConeKind::NativeApp => ConeKind::NativeApp,
+            RequestedConeKind::DynamicLibrary => ConeKind::DynamicLibrary,
         },
         ConeSourceForm::Manifest,
     )

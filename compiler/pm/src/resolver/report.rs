@@ -69,7 +69,9 @@ pub(super) fn failure(
                         for (choice, candidate) in candidates {
                             let mut reasons = Vec::new();
                             if let Some(kind) = match candidate.kind {
-                                RequestedConeKind::Library => None,
+                                RequestedConeKind::Library | RequestedConeKind::DynamicLibrary => {
+                                    None
+                                }
                                 RequestedConeKind::Executable => Some("executable"),
                                 RequestedConeKind::NativeApp => Some("native-app"),
                             } {

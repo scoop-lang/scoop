@@ -23,10 +23,13 @@ pub(super) fn read<'a, T: Copy + Eq + Into<lir::CompilationTarget>>(
     };
     let root = decode(root)?;
     let root_identity = root.identity();
-    if !matches!(root.kind(), ConeKind::Executable | ConeKind::NativeApp) {
+    if !matches!(
+        root.kind(),
+        ConeKind::Executable | ConeKind::NativeApp | ConeKind::DynamicLibrary
+    ) {
         return Err(error(
             scoop_source::DiagnosticCode::E2001,
-            "program root must be an executable or native-app Cone",
+            "program root must be an executable, dynamic-library or native-app Cone",
         )
         .at(root_identity, "manifest:cone.kind"));
     }

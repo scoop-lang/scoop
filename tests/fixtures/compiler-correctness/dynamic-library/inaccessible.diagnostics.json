@@ -1,0 +1,28 @@
+[
+  {
+    "code": "E0401",
+    "message": "unknown function `localOnly`",
+    "notes": [],
+    "origin": {
+      "cone": "025ee511b29cd786502d28735d7b7a1194b8719661525d7fe9d757fdab761a32",
+      "end": 94,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 85
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0401",
+    "message": "unknown function `answer`",
+    "notes": [],
+    "origin": {
+      "cone": "025ee511b29cd786502d28735d7b7a1194b8719661525d7fe9d757fdab761a32",
+      "end": 128,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 122
+    },
+    "severity": "error"
+  }
+]

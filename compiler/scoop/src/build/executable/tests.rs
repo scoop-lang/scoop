@@ -59,6 +59,7 @@ fn long_final_result_records_publish_reuse_and_replace() {
                 path: debug.clone(),
             }),
             import_library: None,
+            shared_files: Vec::new(),
             fingerprint: ResolvedLinkPlanFingerprint::from_array(result_key),
             result_key,
             native_outputs: Vec::new(),

@@ -43,7 +43,10 @@ static void collect_types(ScoopImageRegistry *registry) {
                      "different exact types share a TypeDescriptor address");
     unique_addresses(registry, SCOOP_RECORD_TYPE, runtime_ids,
                      "64-bit runtime type ID collision");
-    free(runtime_ids);
+    if (registry->shared_runtime)
+        registry->type_ids = runtime_ids;
+    else
+        free(runtime_ids);
 }
 
 static void collect_callables(ScoopImageRegistry *registry) {

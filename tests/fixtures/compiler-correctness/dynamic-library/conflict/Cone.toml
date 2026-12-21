@@ -1,0 +1,7 @@
+schema = 1
+
+[cone]
+group = "dev.probe"
+name = "producer"
+version = "0.2.0"
+kind = "dynamic-library"

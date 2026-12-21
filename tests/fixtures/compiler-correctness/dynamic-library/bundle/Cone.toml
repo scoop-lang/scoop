@@ -1,0 +1,10 @@
+schema = 1
+[cone]
+group = "dev.probe"
+name = "bundle"
+version = "0.1.0"
+kind = "dynamic-library"
+[dependencies]
+"dev.probe:api" = { version = "0.1.0", path = "../api" }
+"dev.probe:producer" = { version = "0.1.0", path = "../producer" }
+"dev.probe:consumer" = { version = "0.1.0", path = "../consumer" }

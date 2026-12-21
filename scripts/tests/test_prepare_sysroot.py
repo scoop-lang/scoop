@@ -57,7 +57,7 @@ class SysrootSelectionTests(unittest.TestCase):
                 path = platform / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(f"/* {name} */\n")
-            names = ("scoop_rt.h", "scoop_runtime_metadata_v1.h", "scoop_app.h")
+            names = ("scoop_rt.h", "scoop_runtime_metadata_v1.h", "scoop_app.h", "scoop_modules.h")
             for name in names:
                 (include / name).write_text("/* Runtime header. */\n")
             sysroot = root / "sysroot"
@@ -234,7 +234,12 @@ class SysrootSelectionTests(unittest.TestCase):
             root = Path(temporary)
             include = root / "runtime/include"
             include.mkdir(parents=True)
-            for name in ("scoop_rt.h", "scoop_runtime_metadata_v1.h", "scoop_app.h"):
+            for name in (
+                "scoop_rt.h",
+                "scoop_runtime_metadata_v1.h",
+                "scoop_app.h",
+                "scoop_modules.h",
+            ):
                 (include / name).write_text("/* Runtime header. */\n")
             arguments = [
                 "prepare_sysroot.py",

@@ -103,6 +103,8 @@ mod constructor_resolution;
 mod core_contract;
 mod current_input;
 mod current_lowering;
+mod dynamic_exports;
+pub use dynamic_exports::{CExport, c_export};
 mod declaration_inference;
 mod declaration_surface;
 mod declarations;
@@ -991,6 +993,7 @@ pub(crate) struct Lowerer {
     /// A binding keeps its declared storage type; reads select a known view.
     pub(crate) smart_casts: expr::SmartCastFacts,
     /// Index of the file currently being processed (diagnostics).
+    dynamic_exports: Option<std::sync::Arc<dynamic_exports::Boundary>>,
     pub(crate) current_file: usize,
     /// Text provenance may differ from the method's lexical input file.
     pub(crate) generated_source_file: Option<usize>,

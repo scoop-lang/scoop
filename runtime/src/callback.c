@@ -35,6 +35,9 @@ typedef struct ScoopCallbackToken {
     uint64_t owners;
     uint32_t next_free;
     uint32_t generation;
+    bool exported;
+    atomic_bool export_ready;
+    struct ScoopCallbackToken *next_export;
     bool one_shot;
     bool one_shot_claimed;
     bool live;
@@ -64,6 +67,7 @@ static uint32_t callback_free;
 static uint64_t callback_live_count;
 static bool callback_initialized;
 static bool callback_shutting_down;
+static ScoopCallbackToken *pending_exports;
 
 static _Noreturn void callback_fatal(const char *message) {
     fprintf(stderr, "scoop callback: %s\n", message);
@@ -233,6 +237,11 @@ ScoopCallbackShutdownCounts scoop_callback_prepare_shutdown(void) {
             callback_fatal("callback active count overflow");
         }
         counts.active += active;
+        if (token->exported && active == 0) {
+            token->owners--;
+            if (token->owners == 0)
+                finalize_locked(slot, token);
+        }
         counts.owned_tokens += token->owners != 0;
     }
     unlock_callbacks();
@@ -257,6 +266,7 @@ void *scoop_runtime_callback_register(const void *closure, ScoopForeignCallbackA
     scoop_gc_add_callback_roots(&token->roots, closure, snapshot);
     token->failure_handle = 0;
     token->owners = 1;
+    token->exported = false;
     token->one_shot = mode == SCOOP_FOREIGN_CALLBACK_ONE_SHOT;
     token->one_shot_claimed = false;
     token->live = true;
@@ -267,6 +277,36 @@ void *scoop_runtime_callback_register(const void *closure, ScoopForeignCallbackA
     }
     unlock_callbacks();
     return (void *)cookie;
+}
+
+/* The generated binder transfers one freshly-created reusable registration.
+ * The entry address and its cookie are published only after this call. */
+void scoop_runtime_callback_bind_export(void *context) {
+    lock_callbacks();
+    ScoopCallbackToken *token = require_cookie_locked(context);
+    if (token->one_shot || token->exported || token->owners != 1)
+        callback_fatal("invalid export registration");
+    token->exported = true;
+    atomic_init(&token->export_ready, false);
+    token->next_export = pending_exports;
+    pending_exports = token;
+    unlock_callbacks();
+}
+
+void scoop_callback_publish_exports(void) {
+    lock_callbacks();
+    while (pending_exports != NULL) {
+        ScoopCallbackToken *token = pending_exports;
+        pending_exports = token->next_export;
+        atomic_store_explicit(&token->export_ready, true, memory_order_release);
+    }
+    unlock_callbacks();
+}
+
+void scoop_callback_discard_exports(void) {
+    lock_callbacks();
+    pending_exports = NULL;
+    unlock_callbacks();
 }
 
 void *scoop_runtime_callback_retain(void *context) {
@@ -407,6 +447,8 @@ uint32_t scoop_runtime_callback_invoke(void *context, const void *signature_desc
     ScoopThreadState *current = scoop_thread_current();
     unsigned lane = current == NULL ? 0 : current->callback_lane % LEASE_LANES;
     CallbackLease lease = acquire_lease(context, signature_descriptor, lane);
+    if (lease.token->exported && !atomic_load_explicit(&lease.token->export_ready, memory_order_acquire))
+        callback_fatal("C export invoked before initialization completed");
     ScoopThreadState *owned_attachment = current == NULL ? scoop_thread_attach_foreign() : NULL;
     ScoopCallbackThreadEntry entry;
     entry.thread = NULL;
@@ -422,6 +464,8 @@ uint32_t scoop_runtime_callback_invoke(void *context, const void *signature_desc
                                            result_storage, argument_storage, &exception);
     uint64_t failure_handle = 0;
     if (status == SCOOP_FOREIGN_CALLBACK_THREW) {
+        if (lease.token->exported)
+            callback_fatal("uncaught exception in a C export");
         if (exception == NULL) {
             callback_fatal("callback adapter reported an empty exception");
         }

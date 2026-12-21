@@ -41,6 +41,7 @@ pub struct ImportedSemanticWorld<'input> {
     positions: BTreeMap<ConeIdentity, usize>,
     direct: Vec<ConeIdentity>,
     entities: ImportedEntityIndex,
+    dynamic_providers: std::collections::BTreeSet<ConeIdentity>,
     direct_packages: DirectPackageIndex,
 }
 
@@ -91,7 +92,21 @@ impl<'input> ImportedSemanticWorld<'input> {
             direct: direct_ids,
             entities,
             direct_packages,
+            dynamic_providers: Default::default(),
         })
+    }
+
+    pub fn with_dynamic_providers(mut self, cones: impl IntoIterator<Item = ConeIdentity>) -> Self {
+        self.dynamic_providers.extend(cones);
+        self
+    }
+
+    /// A dynamic provider exposes only its explicit public ABI to consumers.
+    pub fn shared_nominals(&self) -> impl Iterator<Item = SourceNominalId> + '_ {
+        self.entities
+            .nominals
+            .iter()
+            .filter_map(|(&id, cone)| self.dynamic_providers.contains(cone).then_some(id))
     }
 
     pub const fn current(&self) -> ConeIdentity {

@@ -1,0 +1,6 @@
+package dev.probe.inaccessible
+
+import dev.probe.api.*
+
+public fun useLocal(): Int = localOnly()
+public fun useC(): Int = answer()

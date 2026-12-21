@@ -1,0 +1,8 @@
+schema = 1
+[cone]
+group = "dev.probe"
+name = "producer"
+version = "0.1.0"
+kind = "dynamic-library"
+[dependencies]
+"dev.probe:api" = { version = "0.1.0", path = "../api" }

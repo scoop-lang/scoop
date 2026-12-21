@@ -1,0 +1,37 @@
+package dev.probe.bad
+
+@CLayout
+public struct Hidden(val x: Int)
+
+@Export
+public interface I {
+    public fun bad(h: Hidden): Int
+}
+
+@Export
+public class C public constructor(private val h: Hidden) {
+    public companion object {
+        public fun bad() = Hidden(2)
+    }
+}
+
+@Export
+public enum E { Bad(Hidden) }
+
+@Export
+public object O { public val value: Hidden = Hidden(42) }
+
+@Export(abi = "c")
+public fun cLeak(h: Hidden): Int = h.x
+
+@Export
+public fun leak(): Any = Hidden(0)
+
+@Export
+public struct Record(val item: Hidden)
+
+@Export
+public fun nested(p: Ptr<Hidden>): Int = 1
+
+@Export(abi = "c")
+public fun echo(text: String): String = text

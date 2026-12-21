@@ -59,7 +59,7 @@ impl ArtifactInputs {
                 ),
             ));
         }
-        if cone.kind() != scoop_slib::ConeKind::Library
+        if !cone.kind().is_library()
             || cone.source_form() != scoop_slib::ConeSourceForm::Manifest
             || cone.identity() == ConeIdentity::SINGLE_FILE
         {

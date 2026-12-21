@@ -43,7 +43,10 @@ static void replace_region(void *base, const uint64_t *scan, void *raw_state) {
 
 int main(void) {
     ScoopStackMapIndex index = scoop_test_stackmaps();
-    scoop_gc_stackmaps_init(&index);
+    ScoopImageRegistry base = {.stackmaps = index};
+    ScoopImageRegistry extension = {.previous = &base};
+    scoop_image_publish(&base);
+    scoop_image_publish(&extension);
 
     _Alignas(16) uintptr_t stack[16] = {0};
     void *original = (void *)(uintptr_t)0x1230;
@@ -125,6 +128,7 @@ int main(void) {
     assert(region_state.visits == 2);
     assert(values[0] == replacement && values[1] == replacement);
 
+    scoop_image_unpublish();
     scoop_stackmap_dispose_index(&index);
     puts("exact stack root walk passed");
     return 0;

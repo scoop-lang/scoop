@@ -1,0 +1,111 @@
+@Extern(name = "scoop_module_start", abi = "c")
+private fun startModules(paths: Ptr<Ptr<Int8>?>, count: ULong): Int
+
+@Unsafe
+private fun startWithPaths(
+    paths: Array<String>,
+    names: MutableArray<Ptr<Int8>?>,
+    index: Long
+): Int {
+    if (index == paths.size) {
+        return names
+            .withDataPointer<Ptr<Int8>?, Int>(
+                fun(p: Ptr<Ptr<Int8>?>, count: Long): Int {
+                    @Unsafe {
+                        return startModules(p, count.toULong())
+                    }
+                }
+            )
+    }
+    return paths[index]
+        .withCString<Int>(
+            fun(p: Ptr<Int8>): Int {
+                @Unsafe {
+                    names[index] = Some(p)
+                    return startWithPaths(paths, names, index + 1L)
+                }
+            }
+        )
+}
+
+@Extern(name = "scoop_module_load", abi = "c")
+private fun moduleLoad(path: Ptr<Int8>, output: Ptr<Ptr<Byte>?>): Int
+
+@Extern(name = "scoop_module_symbol", abi = "c")
+private fun moduleSymbol(handle: Ptr<Byte>, name: Ptr<Int8>): Ptr<Byte>?
+
+/** A resident Scoop library sharing this program's runtime and heap. */
+public class DynamicLibrary private constructor(private val handle: Ptr<Byte>) {
+    /** Provides explicit loading outside native loader callbacks. */
+    public companion object {
+        /**
+         * Registers a group of independent roots before running their initializers.
+         * @throws IllegalStateException If the group could not be loaded.
+         */
+        public fun start(paths: Array<String>) {
+            if (paths.size == 0L) return
+            @Unsafe {
+                val names = MutableArray<Ptr<Int8>?>(paths.size) { None }
+                val status = startWithPaths(paths, names, 0L)
+                if (status != 0)
+                    throw IllegalStateException(Some("module start failed: " + status.toString()))
+            }
+        }
+
+        /**
+         * Loads and initializes the library, or reuses its existing registration.
+         * @throws IllegalStateException If loading or initialization fails.
+         */
+        public fun load(path: String): DynamicLibrary {
+            @Unsafe {
+                return path
+                    .withCString<DynamicLibrary>(
+                        fun(p: Ptr<Int8>): DynamicLibrary {
+                            @Unsafe {
+                                var result: Ptr<Byte>? = None
+                                val status = moduleLoad(p, addressOf(result))
+                                if (status != 0)
+                                    throw IllegalStateException(
+                                        Some("module load failed: " + status.toString())
+                                    )
+                                return DynamicLibrary(result!!)
+                            }
+                        }
+                    )
+            }
+        }
+    }
+
+    /**
+     * Returns a C export. The caller must use FunPtr with its exact cdecl signature.
+     * @throws IllegalArgumentException If this library has no such export.
+     */
+    @Unsafe
+    public fun <F : value> function(name: String): F {
+        if (sizeOf<F>() != sizeOf<Ptr<Byte>>()) throw IllegalArgumentException()
+        val library = handle
+        val found = name
+            .withCString<Ptr<Byte>?>(
+                fun(p: Ptr<Int8>): Ptr<Byte>? {
+                    @Unsafe {
+                        return moduleSymbol(library, p)
+                    }
+                }
+            )
+        if (found == None) throw IllegalArgumentException(Some("missing C export: " + name))
+        val address = found!!
+        return addressOf(address).cast<F>().load()
+    }
+
+    /**
+     * Calls a cdecl factory that transfers one fresh GcHandle<T> to its caller.
+     * @throws ClassCastException If the returned object does not implement T.
+     */
+    @Unsafe
+    public fun <T : ref> create(name: String): T {
+        val factory = function<FunPtr<() -> ULong>>(name)
+        val handle = factory()
+        if (handle == 0uL) throw IllegalStateException(Some("factory returned no handle: " + name))
+        return releaseGcHandle(GcHandle<Any>(handle)) as T
+    }
+}

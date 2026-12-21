@@ -1,0 +1,80 @@
+[
+  {
+    "code": "E1301",
+    "message": "generic and suspend declarations cannot be exported",
+    "notes": [],
+    "origin": {
+      "cone": "660ebb9227bb90923ae30583ecd8f2a025c4e0c5eb9bc93c3216a4f319fa4aec",
+      "end": 34,
+      "kind": "source",
+      "path": "src/invalid.scoop",
+      "start": 27
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1301",
+    "message": "type exports use `@Export` without arguments",
+    "notes": [],
+    "origin": {
+      "cone": "660ebb9227bb90923ae30583ecd8f2a025c4e0c5eb9bc93c3216a4f319fa4aec",
+      "end": 89,
+      "kind": "source",
+      "path": "src/invalid.scoop",
+      "start": 71
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1301",
+    "message": "a native name or calling convention requires `@Export(abi = \"c\")`",
+    "notes": [],
+    "origin": {
+      "cone": "660ebb9227bb90923ae30583ecd8f2a025c4e0c5eb9bc93c3216a4f319fa4aec",
+      "end": 163,
+      "kind": "source",
+      "path": "src/invalid.scoop",
+      "start": 155
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1301",
+    "message": "unsupported export calling convention `unsupported`",
+    "notes": [],
+    "origin": {
+      "cone": "660ebb9227bb90923ae30583ecd8f2a025c4e0c5eb9bc93c3216a4f319fa4aec",
+      "end": 255,
+      "kind": "source",
+      "path": "src/invalid.scoop",
+      "start": 240
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1301",
+    "message": "`@Export` requires a public top-level type or function",
+    "notes": [],
+    "origin": {
+      "cone": "660ebb9227bb90923ae30583ecd8f2a025c4e0c5eb9bc93c3216a4f319fa4aec",
+      "end": 275,
+      "kind": "source",
+      "path": "src/invalid.scoop",
+      "start": 268
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1302",
+    "message": "duplicate C export `alias`",
+    "notes": [],
+    "origin": {
+      "cone": "660ebb9227bb90923ae30583ecd8f2a025c4e0c5eb9bc93c3216a4f319fa4aec",
+      "end": 423,
+      "kind": "source",
+      "path": "src/invalid.scoop",
+      "start": 417
+    },
+    "severity": "error"
+  }
+]

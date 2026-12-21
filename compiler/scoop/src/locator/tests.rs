@@ -6,7 +6,12 @@ const TARGET: CompilationTarget =
     CompilationTarget::Native(scoop_target_data::DARWIN_AARCH64_LLVM_22_1);
 
 fn manifest_artifact(coordinate: ConeCoordinate, producer: &str) -> Vec<u8> {
-    let cone = ConeRecord::new(coordinate, ConeKind::Library, ConeSourceForm::Manifest).unwrap();
+    let cone = ConeRecord::new(
+        coordinate,
+        scoop_slib::ConeKind::Library,
+        ConeSourceForm::Manifest,
+    )
+    .unwrap();
     crate::test_artifacts::manifest_archive(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
         scoop_slib::ArtifactCapabilityProfile::Native,

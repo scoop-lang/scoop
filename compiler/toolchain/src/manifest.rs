@@ -44,7 +44,9 @@ pub fn check_manifest_target(
         return Ok(());
     };
     let config = manifest.semantic();
-    let reason = if config.requested_kind() == scoop_manifest::RequestedConeKind::NativeApp {
+    let reason = if config.requested_kind() == scoop_manifest::RequestedConeKind::DynamicLibrary {
+        "dynamic-library"
+    } else if config.requested_kind() == scoop_manifest::RequestedConeKind::NativeApp {
         "native-app"
     } else if config.native().swift_libraries(profile.id).next().is_some() {
         "Swift libraries"

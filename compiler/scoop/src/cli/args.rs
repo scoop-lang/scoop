@@ -51,9 +51,9 @@ pub(super) enum Command {
         #[arg(value_name = "GROUP:NAME")]
         package: scoop_manifest::DependencyCoordinateKey,
     },
-    /// Create a new Cone with a fixed executable or library template.
+    /// Create a new Cone from an executable, library or dynamic-library template.
     New(super::new::NewArgs),
-    /// Build a library, executable, or native-app from a Cone or one source file.
+    /// Build a library, dynamic-library, executable, or native-app from a Cone or one source file.
     Build(BuildArgs),
     /// Remove the entire target directory, including all profiles and build caches.
     Clean(super::clean::CleanArgs),

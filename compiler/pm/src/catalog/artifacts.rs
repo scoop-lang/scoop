@@ -85,6 +85,7 @@ impl Catalog<'_> {
                 ConeKind::Library => RequestedConeKind::Library,
                 ConeKind::Executable => RequestedConeKind::Executable,
                 ConeKind::NativeApp => RequestedConeKind::NativeApp,
+                ConeKind::DynamicLibrary => RequestedConeKind::DynamicLibrary,
             },
             source,
             dependencies,

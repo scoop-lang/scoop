@@ -55,7 +55,7 @@ fn prepare(
         .graph
         .single_file_source()
         .map(|source| sanitized_stem(source.display_path()));
-    request.final_link.output_kind = if request.graph.root_kind() == RequestedConeKind::NativeApp {
+    request.final_link.output_kind = if request.graph.root_kind().is_shared_root() {
         scoop_toolchain::FinalOutputKind::SharedLibrary
     } else {
         scoop_toolchain::FinalOutputKind::Executable
@@ -78,6 +78,13 @@ fn prepare(
             scoop_source::DiagnosticCode::E2001,
             BuildFailurePhase::Request,
             "run requires an executable Cone; the root is a library",
+        ));
+    }
+    if request.require_executable && graph.root_kind() == RequestedConeKind::DynamicLibrary {
+        return Err(BuildFailure::tool(
+            scoop_source::DiagnosticCode::E2001,
+            BuildFailurePhase::Request,
+            "dynamic-library requires a host; run accepts executable Cones",
         ));
     }
     if request.require_executable && graph.root_kind() == RequestedConeKind::NativeApp {
@@ -202,7 +209,25 @@ fn prepare(
                     .publish(&file.path, Some(&linked.result_key))
                     .map_err(output_error)?;
             }
-            if let Some(library) = &linked.import_library {
+            let summary = graph.root().artifact().summary();
+            if summary.cone().kind() == scoop_slib::ConeKind::DynamicLibrary {
+                let slib = output
+                    .path()
+                    .with_file_name(format!("{}.slib", summary.cone().coordinate().name()));
+                if slib == output.path() {
+                    return Err(output_error(
+                        "dynamic library and .slib output paths coincide",
+                    ));
+                }
+                OutputLocation::new(&slib)
+                    .map_err(output_error)?
+                    .publish(
+                        graph.root().artifact_locator(),
+                        Some(summary.artifact_fingerprint().as_array()),
+                    )
+                    .map_err(output_error)?;
+            }
+            for library in linked.import_library.iter().chain(&linked.shared_files) {
                 let destination = output
                     .path()
                     .parent()
@@ -227,7 +252,10 @@ fn prepare(
                     &request.final_link.web_resources,
                 )
                 .map_err(output_error)?;
-            let executable = if deployed.is_empty() && request.final_link.web_resources.is_empty() {
+            let executable = if deployed.is_empty()
+                && linked.shared_files.is_empty()
+                && request.final_link.web_resources.is_empty()
+            {
                 linked.path
             } else {
                 output.path().to_owned()
@@ -254,13 +282,19 @@ fn prepare(
             profiling,
             profile_use,
         };
-        let native_app = build.graph.root().artifact().summary().cone().kind()
-            == scoop_slib::ConeKind::NativeApp;
+        let shared_root = build
+            .graph
+            .root()
+            .artifact()
+            .summary()
+            .cone()
+            .kind()
+            .is_shared_root();
         Ok(match executable {
             None if request.emit_slib => BuildOutcome::Artifact(build),
             None => BuildOutcome::Library(build),
-            Some((Some(runtime_index), link_plan_fingerprint, library, _)) if native_app => {
-                BuildOutcome::NativeApp {
+            Some((Some(runtime_index), link_plan_fingerprint, library, _)) if shared_root => {
+                BuildOutcome::SharedLibrary {
                     build,
                     library,
                     runtime_index,
@@ -422,7 +456,7 @@ fn output_path(
     if emit_slib || graph.root_kind() == RequestedConeKind::Library {
         name.push_str(".slib");
     } else if let Some(native) = target.native_profile() {
-        if graph.root_kind() == RequestedConeKind::NativeApp {
+        if graph.root_kind().is_shared_root() {
             name = match native.native_object_format() {
                 scoop_lir::NativeObjectFormat::MachO64 => format!("lib{name}.dylib"),
                 scoop_lir::NativeObjectFormat::Wasm => format!("{name}.wasm"),

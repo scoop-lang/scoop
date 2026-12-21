@@ -93,12 +93,16 @@ impl DarwinFinalLinkProfile {
         &self.data.linker
     }
     pub fn linker_args(&self) -> Vec<&'static str> {
+        self.arguments_for(self.data.output.kind())
+    }
+
+    fn arguments_for(&self, kind: FinalOutputKind) -> Vec<&'static str> {
         // LLD 22.1 can move the destination write of AdrpLdrGot ahead of an
         // intervening use of the old register value.
         let architecture = self.target().architecture();
         let hint_option = (architecture == scoop_lir::TargetArchitecture::Aarch64)
             .then_some("-ignore_optimization_hints");
-        let output_options: &[&str] = match self.data.output.kind() {
+        let output_options: &[&str] = match kind {
             FinalOutputKind::Executable => &[
                 "-execute",
                 "-pie",
@@ -171,6 +175,17 @@ impl DarwinFinalLinkProfile {
         scratch: &Path,
         output: &Path,
     ) -> Result<Command, ToolchainError> {
+        self.module_command(sdk_root, scratch, output, None)
+    }
+
+    /// A planned component has its own install name and symbol surface.
+    pub fn module_command(
+        &self,
+        sdk_root: &Path,
+        scratch: &Path,
+        output: &Path,
+        module: Option<&str>,
+    ) -> Result<Command, ToolchainError> {
         let deployment = self
             .startup
             .profile()
@@ -180,7 +195,11 @@ impl DarwinFinalLinkProfile {
         // The link plan supplies the selected SDK and C++ stubs explicitly.
         let mut command = Command::new(&self.data.linker);
         command.env("LC_ALL", "C").env("LANG", "C").env("TZ", "UTC");
-        for argument in self.linker_args() {
+        for argument in self.arguments_for(if module.is_some() {
+            FinalOutputKind::SharedLibrary
+        } else {
+            self.data.output.kind()
+        }) {
             self.linker_argument(&mut command, argument);
         }
         // Unwind boundary aliases refer to input records consumed by LLD. Resolve
@@ -194,7 +213,9 @@ impl DarwinFinalLinkProfile {
         command
             .arg("-non_global_symbols_strip_list")
             .arg(production_symbols);
-        if self.data.output.kind() == FinalOutputKind::SharedLibrary {
+        if let Some(name) = module {
+            command.args(["-install_name", name, "-unexported_symbol", "_scoop$1$bs$*"]);
+        } else if self.data.output.kind() == FinalOutputKind::SharedLibrary {
             let exports = scratch.join("native-app.exports");
             std::fs::write(&exports, format!("_{NATIVE_APP_ENTRY}\n"))
                 .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;

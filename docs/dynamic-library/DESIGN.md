@@ -2,6 +2,8 @@
 
 状态：已完成（2026-11-03）。原生函数指针、浮点边界、native-app 根入口、持久 runtime、共享库链接与 CLI／发布均已实现。Darwin AArch64／x86-64、Linux x86-64 GNU／动态 musl、Windows Microsoft UCRT／LLVM-MinGW UCRT／MSVCRT 均已通过真实宿主、产物重链接与移动 GC 验收；范围和测试限制见第 11 节。调研依据见 [INVESTIGATION.md](INVESTIGATION.md)。设计基线为 `d2058c129e88`，日期为 2026-11-02。
 
+Scoop 宿主或外部宿主需要跨库传递托管对象时，见[动态库与共享 GC](USAGE.md) 和[设计调研](SHARED-RUNTIME.md)。下文记录 `native-app` 的单库模式。
+
 ## 1. 目标与边界
 
 本设计增加一种供非 Scoop host 装载的最终产物：根 Cone、全部 Scoop 依赖、一份 runtime 与 GC 链接成单个 `.dylib`、`.so` 或 `.dll`。host 在正常装载完成后显式调用一个固定 C ABI bootstrap；bootstrap 初始化 Scoop runtime 和应用，返回后 runtime 继续存活，业务调用通过应用自定义的 C 函数表进行。

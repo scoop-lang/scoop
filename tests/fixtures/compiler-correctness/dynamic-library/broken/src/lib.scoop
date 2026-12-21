@@ -1,0 +1,11 @@
+package dev.probe.broken
+
+private fun fail(): Int {
+    gcCollect()
+    throw IllegalArgumentException()
+}
+
+val broken: Int = fail()
+
+@Export(abi = "c")
+public fun unavailable(): Int = broken
