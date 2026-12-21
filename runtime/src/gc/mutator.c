@@ -6,7 +6,7 @@
 #include "../platform/primitives.h"
 #include "mutator_internal.h"
 
-_Thread_local ScoopAllocationContext *scoop_rt_allocation_context;
+SCOOP_THREAD_LOCAL ScoopAllocationContext *scoop_rt_allocation_context;
 static ScoopGcAllocationTotals detached_allocations;
 
 _Noreturn void scoop_gc_mutator_fatal(const char *message) {

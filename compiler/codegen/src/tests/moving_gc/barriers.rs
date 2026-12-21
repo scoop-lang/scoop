@@ -390,7 +390,12 @@ fn array_mapping_identity_does_not_replace_an_ordinary_extern() {
     ));
     let mapping = crate::gc_regions::array_mapping(&llvm, &builder, address).unwrap();
     builder.build_return(Some(&mapping)).unwrap();
-    crate::gc_regions::inline_array_queries(&llvm, &host_target_machine().unwrap()).unwrap();
+    crate::gc_regions::inline_array_queries(
+        &llvm,
+        &host_target_machine().unwrap(),
+        scoop_target_data::DARWIN_AARCH64,
+    )
+    .unwrap();
     llvm.verify().unwrap();
     assert_eq!(ordinary.count_basic_blocks(), 0);
     assert!(ordinary.as_global_value().get_first_use().is_some());

@@ -10,7 +10,7 @@
 #error "the Windows OS component requires 64-bit Windows"
 #endif
 
-static bool windows_stack_bounds(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error) {
+bool scoop_platform_query_stack_bounds(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error) {
     if (bounds == NULL || error == NULL)
         return false;
     ULONG_PTR low, high;
@@ -98,7 +98,7 @@ static bool windows_discard_pages(void *base, size_t size, ScoopPlatformError *e
     return true;
 }
 
-static void windows_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes) {
+void scoop_platform_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes) {
     *current_bytes = *peak_bytes = 0;
     PROCESS_MEMORY_COUNTERS counters = {.cb = sizeof counters};
     if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof counters)) {
@@ -107,13 +107,14 @@ static void windows_resident_memory(uint64_t *current_bytes, uint64_t *peak_byte
     }
 }
 
-const ScoopThreadVmOps scoop_windows_thread_vm_ops = {
-    .stack_bounds = windows_stack_bounds,
+size_t scoop_platform_physical_processor_count(size_t limit) {
+    return windows_physical_processor_count(limit);
+}
+
+const ScoopMappingOps scoop_windows_mapping_ops = {
     .reserve_read_write = windows_reserve_read_write,
     .page_size = windows_page_size,
-    .physical_processor_count = windows_physical_processor_count,
     .protect_none = windows_protect_none,
     .release_mapping = windows_release_mapping,
     .discard_pages = windows_discard_pages,
-    .resident_memory = windows_resident_memory,
 };

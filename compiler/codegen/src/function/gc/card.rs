@@ -26,7 +26,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         &self,
         array: PointerValue<'ctx>,
     ) -> Result<CardRegion<'ctx>, CodegenError> {
-        if !self.direct_array_regions {
+        if self.gc.cards.arrays == crate::target::gc::ArrayLookup::PageMap {
             return self.card_region(array);
         }
         let address = self

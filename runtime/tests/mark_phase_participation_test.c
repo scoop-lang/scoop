@@ -74,7 +74,7 @@ static void check_fixed_counts(void) {
         uint64_t phase = scoop_gc_marker.phase;
         size_t participants = scoop_gc_marker.phase_workers;
         if (counts[index] == 0) {
-            scoop_gc_mark_pool_run(0);
+            scoop_gc_executor_run(0);
             assert(scoop_gc_marker.phase == phase);
             assert(scoop_gc_marker.phase_workers == participants);
         }
@@ -83,7 +83,7 @@ static void check_fixed_counts(void) {
             tasks += scoop_gc_marker.workers[worker].tasks;
         }
         enqueue(counts[index]);
-        scoop_gc_mark_pool_run_fixed();
+        scoop_gc_executor_run_fixed();
         assert(atomic_load(&scoop_gc_marker.pending) == 0);
         if (counts[index] < 2) {
             assert(scoop_gc_marker.phase == phase);
@@ -111,7 +111,7 @@ static void change_participants(void) {
     pthread_mutex_unlock(&gate);
 
     enqueue(2);
-    scoop_gc_mark_pool_run_fixed();
+    scoop_gc_executor_run_fixed();
     assert(scoop_gc_marker.phase_workers == 2);
     pthread_mutex_lock(&gate);
     while (blocked != 2) {
@@ -121,16 +121,16 @@ static void change_participants(void) {
 
     /* Empty and coordinator-only work must not overwrite this published phase. */
     uint64_t phase = scoop_gc_marker.phase;
-    scoop_gc_mark_pool_prepare(true);
+    scoop_gc_executor_prepare(true);
     assert(scoop_gc_marker.active_workers == 1);
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
     enqueue(1);
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
     assert(scoop_gc_marker.phase == phase && scoop_gc_marker.phase_workers == 2);
     assert(atomic_load(&scoop_gc_marker.pending) == 0);
 
     /* Prepare the next collection, but do not publish its first phase yet. */
-    scoop_gc_mark_pool_prepare(false);
+    scoop_gc_executor_prepare(false);
     assert(scoop_gc_marker.active_workers == 4);
     pthread_mutex_lock(&gate);
     release_waiters = true;
@@ -144,26 +144,26 @@ static void change_participants(void) {
     pthread_mutex_unlock(&scoop_gc_marker.lock);
     atomic_store(&delayed_phase, 0);
     enqueue(8);
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
 }
 
 static void check_default_participants(void) {
     assert(unsetenv("SCOOP_GC_WORKERS") == 0);
     size_t expected =
-        scoop_platform_bundle()->thread_vm->physical_processor_count(GC_MARK_DEFAULT_MAX_WORKERS);
+        scoop_platform_physical_processor_count(GC_MARK_DEFAULT_MAX_WORKERS);
     committed_bytes = (size_t)3 << 20;
-    scoop_gc_mark_pool_prepare(false);
+    scoop_gc_executor_prepare(false);
     assert(!scoop_gc_marker.forced && scoop_gc_marker.configured_workers == expected);
     assert(scoop_gc_marker.active_workers == 1);
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
     committed_bytes = (size_t)8 << 20;
     for (size_t iteration = 0; iteration < 3; iteration++) {
-        scoop_gc_mark_pool_prepare(false);
+        scoop_gc_executor_prepare(false);
         assert(scoop_gc_marker.active_workers == expected);
-        scoop_gc_mark_pool_run(0);
-        scoop_gc_mark_pool_prepare(true);
+        scoop_gc_executor_run(0);
+        scoop_gc_executor_prepare(true);
         assert(scoop_gc_marker.active_workers == 1);
-        scoop_gc_mark_pool_run(0);
+        scoop_gc_executor_run(0);
     }
     scoop_gc_shutdown();
 }
@@ -172,10 +172,10 @@ int main(void) {
     alarm(20);
     assert(setenv("SCOOP_GC_WORKERS", "4", 1) == 0);
     committed_bytes = (size_t)8 << 20;
-    scoop_gc_mark_pool_prepare(false);
+    scoop_gc_executor_prepare(false);
     scoop_gc_marker.forced = false;
     enqueue(8);
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
     check_fixed_counts();
     for (size_t iteration = 0; iteration < 3; iteration++) {
         change_participants();

@@ -1,37 +1,13 @@
 /* Reserve all to-space before copying objects or changing any live entry/root. */
 #include <stdlib.h>
-#include <string.h>
 
 #include "../gc_binding/object.h"
 #include "../profiling/gc.h"
-#include "copy_metadata.h"
+#include "evacuation_copy.h"
 #include "gc_internal.h"
 #include "heap_internal.h"
 #include "mark_internal.h"
 #include "old_slots.h"
-
-/* A reserved target is not an object until copying replaces this header. */
-typedef struct PendingMove {
-    struct PendingMove *next;
-    void **entry;
-} PendingMove;
-
-_Static_assert(sizeof(PendingMove) <= sizeof(ScoopObjectHeader) &&
-                   _Alignof(PendingMove) <= _Alignof(ScoopObjectHeader),
-               "pending move must fit in the unpublished target header");
-
-typedef struct CopyTotals {
-    uint64_t bytes;
-    uint64_t objects;
-} CopyTotals;
-
-struct ScoopGcCopyBlock {
-    ScoopGcCopyBlock *next;
-    ScoopGcBlockMeta *block;
-    PendingMove *first;
-    PendingMove *last;
-    CopyTotals totals;
-};
 
 typedef struct ScoopGcMovingPlan {
     _Alignas(128) PendingMove *first;
@@ -306,7 +282,7 @@ void scoop_gc_reserve_run_task(ScoopGcMarkWorker *worker, ScoopGcMovingPlan *pla
 }
 
 static void reserve_serial(MovingPlan *plan) {
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         for (ScoopGcLiveChunk *chunk = scoop_gc_marker.workers[index].live; chunk != NULL;
              chunk = chunk->next) {
             reserve_chunk(plan, chunk);
@@ -320,13 +296,13 @@ static void reserve_serial(MovingPlan *plan) {
 static void reserve_parallel(MovingPlan *plan) {
     ScoopPlatformMutex lock = SCOOP_PLATFORM_MUTEX_INIT;
     MovingPlan plans[GC_MARK_MAX_WORKERS];
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         plans[index] = *plan;
         plans[index].reservation_lock = &lock;
         plans[index].survivors = (ScoopGcSurvivors){0};
     }
     size_t owner = 0;
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         for (ScoopGcLiveChunk *chunk = scoop_gc_marker.workers[index].live; chunk != NULL;
              chunk = chunk->next) {
             scoop_gc_mark_queue_push(&scoop_gc_marker.workers[owner],
@@ -334,13 +310,13 @@ static void reserve_parallel(MovingPlan *plan) {
                                          .kind = SCOOP_RESERVE_CHUNK_TASK,
                                          .data.reserve = {plans, chunk},
                                      });
-            owner = (owner + 1) % scoop_gc_marker.active_workers;
+            owner = (owner + 1) % scoop_gc_worker_count();
         }
     }
-    scoop_gc_mark_pool_run_fixed();
+    scoop_gc_executor_run_fixed();
     scoop_runtime_platform_mutex_destroy(&lock);
     ScoopGcCopyBlock **groups = &plan->copy_groups;
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         plan->reserved &= plans[index].reserved;
         plan->survivors.objects += plans[index].survivors.objects;
         plan->target_regions += plans[index].target_regions;
@@ -351,77 +327,6 @@ static void reserve_parallel(MovingPlan *plan) {
             groups = &(*groups)->next;
         }
     }
-}
-
-static CopyTotals copy_reserved_objects(PendingMove *move, ScoopGcBlockMeta *owned_block) {
-    ScoopGcBlockMeta *target_block = owned_block;
-    uintptr_t target_base = owned_block == NULL ? 0 : (uintptr_t)block_base(owned_block);
-    CopyTotals totals = {0};
-    ScoopGcCopyMetadata metadata = {0};
-    while (move != NULL) {
-        /* Copying destroys the temporary header, so take both fields first. */
-        PendingMove *next = move->next;
-        void **entry = move->entry;
-        ScoopObjectHeader *source = *entry;
-        size_t size = __atomic_load_n(&source->gc_word, __ATOMIC_RELAXED) & GC_SMALL_SIZE_MASK;
-        ScoopGcBlockMeta *block;
-        if (size == 0) {
-            block = owned_block == NULL ? scoop_heap_known_object_block(move, false) : owned_block;
-            size = block->exact_size;
-        } else {
-            if (target_block == NULL || (uintptr_t)move - target_base >= GC_BLOCK_SIZE) {
-                target_block = scoop_heap_known_object_block(move, true);
-                target_base = (uintptr_t)block_base(target_block);
-            }
-            block = target_block;
-        }
-        memcpy(move, source, size);
-        if (size <= GC_REGULAR_MAX) {
-            scoop_gc_copy_record_metadata(&metadata, block, (uintptr_t)move - target_base, size,
-                                          totals.bytes);
-        } else {
-            scoop_gc_copy_finish_metadata(&metadata, totals.bytes);
-            publish_large_object(block, true);
-        }
-        totals.bytes += size;
-        __atomic_store_n(&source->gc_word, (uintptr_t)move | GC_FORWARDED_BIT, __ATOMIC_RELAXED);
-        *entry = move;
-        totals.objects++;
-        move = next;
-    }
-    scoop_gc_copy_finish_metadata(&metadata, totals.bytes);
-    return totals;
-}
-
-void scoop_gc_copy_run_task(ScoopGcCopyBlock *group) {
-    group->totals = copy_reserved_objects(group->first, group->block);
-}
-
-static void copy_plan(MovingPlan *plan) {
-    CopyTotals totals = {0};
-    if (plan->parallel_copy) {
-        size_t owner = 0;
-        for (ScoopGcCopyBlock *group = plan->copy_groups; group != NULL; group = group->next) {
-            scoop_gc_mark_queue_push(&scoop_gc_marker.workers[owner],
-                                     (ScoopGcMarkTask){
-                                         .kind = SCOOP_COPY_BLOCK_TASK,
-                                         .data.copy_group = group,
-                                     });
-            owner = (owner + 1) % scoop_gc_marker.active_workers;
-        }
-        if (plan->copy_groups != NULL) {
-            scoop_gc_mark_pool_run_fixed();
-        }
-        for (ScoopGcCopyBlock *group = plan->copy_groups; group != NULL; group = group->next) {
-            totals.bytes += group->totals.bytes;
-            totals.objects += group->totals.objects;
-        }
-        discard_copy_groups(plan);
-    } else {
-        totals = copy_reserved_objects(plan->first, NULL);
-    }
-    scoop_gc_heap_state.copied_bytes += totals.bytes;
-    moved_objects += totals.objects;
 }
 
 bool scoop_gc_heap_plan_moving_locked(bool minor, ScoopGcSurvivors *survivors) {
@@ -439,7 +344,7 @@ bool scoop_gc_heap_plan_moving_locked(bool minor, ScoopGcSurvivors *survivors) {
         .reuse_runs = ordinary_full,
         .reserved = true,
         .use_old_slots = minor && scoop_heap_uses_old_slots(),
-        .parallel_copy = scoop_gc_marker.active_workers > 1,
+        .parallel_copy = scoop_gc_worker_count() > 1,
     };
     if (minor && scoop_gc_heap_state.survivor_enabled && scoop_heap_adaptive_nursery_enabled()) {
         plan.survivor_capacity_limit = scoop_gc_heap_state.nursery_capacity / 4;
@@ -484,7 +389,8 @@ bool scoop_gc_heap_plan_moving_locked(bool minor, ScoopGcSurvivors *survivors) {
         scoop_gc_heap_state.metrics.last_full_target_regions = plan.target_regions;
     }
     uint64_t copy_started = scoop_gc_monotonic_ns();
-    copy_plan(&plan);
+    scoop_gc_copy_reserved(plan.first, plan.copy_groups);
+    discard_copy_groups(&plan);
     uint64_t copy_ended = scoop_gc_monotonic_ns();
     scoop_gc_heap_state.metrics.copy_ns += copy_ended - copy_started;
     scoop_profile_gc_phase(SCOOP_PROFILE_GC_COPY, copy_started, copy_ended);

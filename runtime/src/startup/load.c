@@ -97,7 +97,7 @@ static void collect_bindings(const ScoopMetadataImageOps *ops, ScoopPlatformMeta
                                         _Alignof(void *)))                                         \
             scoop_startup_fatal("invalid module registration table");                              \
         for (uint64_t i = 0; i < image->length; ++i)                                               \
-            include_module(ops, ranges, image->field[i]);                                          \
+            scoop_startup_include_module(ops, ranges, image->field[i]);                            \
     } while (0)
     INCLUDE_TABLE(static_storages, static_storage_count);
     INCLUDE_TABLE(immortal_objects, immortal_object_count);
@@ -214,7 +214,7 @@ static int32_t load(const char *const *paths, uint64_t count, void **out) {
         }
         const ScoopModuleV1 *module = dlsym(batch[i].handle, "scoop_module_v1");
         if (!module || module->version != 1 ||
-            module->metadata != SCOOP_RUNTIME_METADATA_ABI_VERSION_V1 || module->runtime != 39 ||
+            module->metadata != SCOOP_RUNTIME_METADATA_ABI_VERSION_V1 || module->runtime != SCOOP_RUNTIME_ABI_VERSION ||
             module->binding != scoop_rt_init_library || !module->count || !module->images ||
             !module->exports) {
             status = SCOOP_MODULE_INCOMPATIBLE;

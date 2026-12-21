@@ -17,6 +17,29 @@ pub(crate) fn native_platform_bundle_source() -> &'static str {
         .expect("the native runtime has a platform bundle")
 }
 
+#[cfg(unix)]
+pub(crate) fn native_thread_sources() -> impl Iterator<Item = &'static str> {
+    native_runtime_profile()
+        .runtime_sources(false)
+        .into_iter()
+        .filter(|source| {
+            *source == "runtime/src/thread.c" || source.starts_with("runtime/src/thread/")
+        })
+}
+
+/// The collector harness supplies its own image, frame and platform providers.
+pub(crate) fn native_collector_sources() -> impl Iterator<Item = &'static str> {
+    native_runtime_profile()
+        .runtime_sources(false)
+        .into_iter()
+        .filter(|source| {
+            *source == "runtime/src/thread.c"
+                || source.starts_with("runtime/src/thread/")
+                || source.starts_with("runtime/src/gc/")
+                || source.starts_with("runtime/src/gc_binding/")
+        })
+}
+
 pub(crate) fn native_runtime_c_flags() -> Vec<String> {
     native_runtime_profile().runtime_c_flags()
 }

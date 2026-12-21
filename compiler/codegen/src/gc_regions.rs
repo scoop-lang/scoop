@@ -84,16 +84,13 @@ pub(crate) fn page_mapping<'ctx>(
     let ptr = context.ptr_type(AddressSpace::default());
     let i64_ty = context.i64_type();
     let symbol = scoop_lir::RuntimeAbiSymbolV1::PageMap.logical_symbol();
-    let (entries, shifts): (u32, &[u64]) = if pointer_bytes == 4 {
-        (256, &[24, 16])
-    } else {
-        (4096, &[52, 40, 28, 16])
-    };
+    let map = scoop_lir::gc_layout::PageMapLayout::for_pointer_bytes(pointer_bytes);
+    let entries = 1u32 << map.radix_bits;
     let root = module
         .get_global(symbol)
         .unwrap_or_else(|| module.add_global(ptr.array_type(entries), None, symbol));
     let mut node = root.as_pointer_value();
-    for &shift in shifts {
+    for shift in map.shifts() {
         let shifted = builder
             .build_right_shift(address, i64_ty.const_int(shift, false), false, "page_shift")
             .map_err(error)?;
@@ -122,6 +119,7 @@ pub(crate) fn page_mapping<'ctx>(
 pub(crate) fn inline_array_queries(
     module: &Module<'_>,
     machine: &TargetMachine,
+    target: scoop_lir::LirTargetProfile,
 ) -> Result<(), CodegenError> {
     let helpers = module
         .get_functions()
@@ -135,7 +133,7 @@ pub(crate) fn inline_array_queries(
         return Ok(());
     }
     for helper in helpers {
-        define_query(module, helper)?;
+        define_query(module, helper, target.object_gc_word_offset())?;
     }
     module
         .run_passes("always-inline", machine, PassBuilderOptions::create())
@@ -145,6 +143,7 @@ pub(crate) fn inline_array_queries(
 fn define_query<'ctx>(
     module: &Module<'ctx>,
     helper: FunctionValue<'ctx>,
+    gc_word_offset: u64,
 ) -> Result<(), CodegenError> {
     let context = module.get_context();
     let builder = context.create_builder();
@@ -162,7 +161,11 @@ fn define_query<'ctx>(
         .expect("array query has its owner address")
         .into_int_value();
     let word_address = builder
-        .build_int_add(address, i64_ty.const_int(8, false), "array.gc_address")
+        .build_int_add(
+            address,
+            i64_ty.const_int(gc_word_offset, false),
+            "array.gc_address",
+        )
         .map_err(error)?;
     let word_slot = builder
         .build_int_to_ptr(word_address, ptr, "array.gc_slot")
@@ -177,7 +180,7 @@ fn define_query<'ctx>(
     let size = builder
         .build_and(
             word.into_int_value(),
-            i64_ty.const_int(0x7ff8, false),
+            i64_ty.const_int(scoop_lir::gc_layout::SMALL_SIZE_MASK, false),
             "array.small_size",
         )
         .map_err(error)?;
@@ -192,12 +195,16 @@ fn define_query<'ctx>(
     let small_base = builder
         .build_and(
             address,
-            i64_ty.const_int(!16777215, false),
+            i64_ty.const_int(scoop_lir::gc_layout::REGION_MASK, false),
             "array.small_base",
         )
         .map_err(error)?;
     let large_base = builder
-        .build_int_sub(address, i64_ty.const_int(128, false), "array.large_base")
+        .build_int_sub(
+            address,
+            i64_ty.const_int(scoop_lir::gc_layout::LINE_BYTES, false),
+            "array.large_base",
+        )
         .map_err(error)?;
     // Select the valid address before loading. The other prefix can be
     // outside a mapping, and GC size bits can share a word with pin state.

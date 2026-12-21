@@ -1,0 +1,81 @@
+private class Node(val value: Long)
+private struct Edge(val left: Node, val right: Node)
+
+private var keep: Array<Long>? = None
+
+private fun probe(bytes: Long) {
+    val before = gcNurseryState().nurseryAllocatedBytes
+    val count = (bytes - 24L) / 8L
+    val array = Array<Long>(count) { i -> i + bytes }
+    keep = Some(array)
+    val after = gcNurseryState().nurseryAllocatedBytes
+    if (array[count - 1L] != count - 1L + bytes) throw IllegalStateException()
+    println(after - before)
+}
+
+private fun edges(slots: MutableArray<Node>, pairs: MutableArray<Edge>) {
+    var i = 0L
+    while (i < 9000L) {
+        slots[i] = Node(i)
+        i += 1L
+    }
+    i = 0L
+    while (i < 4200L) {
+        pairs[i] = Edge(slots[i], slots[8999L - i])
+        i += 1L
+    }
+}
+
+private fun churn() {
+    var i = 0L
+    while (i < 512L) {
+        val start = i
+        keep = Some(Array<Long>(800L) { j -> start + j })
+        i += 1L
+    }
+}
+
+@Unsafe fun main() {
+    gcSetNurseryRange(1L, 1L)
+    probe(8056L)
+    probe(8064L)
+    probe(8072L)
+    probe(16248L)
+    probe(16256L)
+    probe(16264L)
+    probe(32632L)
+    probe(32640L)
+    probe(32648L)
+    val seed = Node(-1L)
+    val slots = MutableArray<Node>(9000L) { _ -> seed }
+    val pairs = MutableArray<Edge>(4200L) { _ -> Edge(seed, seed) }
+    val pinned = pin(seed)
+    val held = getGcHandle(Node(321L))
+    gcCollect()
+    val before = gcNurseryState().minorCollections
+    edges(slots, pairs)
+    churn()
+    if (gcNurseryState().minorCollections <= before) throw IllegalStateException()
+    var i = 0L
+    while (i < 9000L) {
+        if (slots[i].value != i) throw IllegalStateException()
+        i += 1L
+    }
+    try {
+        gcCollect()
+        throw IllegalArgumentException()
+    } catch (_: IllegalArgumentException) {
+        gcCollect()
+        if (unpin(pinned).value != -1L || releaseGcHandle(held).value != 321L) {
+            throw IllegalStateException()
+        }
+    }
+    i = 0L
+    while (i < 4200L) {
+        if (pairs[i].left.value != i || pairs[i].right.value != 8999L - i) {
+            throw IllegalStateException()
+        }
+        i += 1L
+    }
+    println(13200)
+}

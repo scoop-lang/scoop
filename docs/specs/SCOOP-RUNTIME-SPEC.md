@@ -4,6 +4,8 @@
 
 ## 1. 职责与目标
 
+原生目标沿实现规范 §1 静态选择平台服务。栈界查询服务于线程登记和机器栈恢复。映射提供方只负责对齐空间的取得、页大小、保护、页归还与整段释放。并行执行器查询可用物理核数，内存统计查询当前及峰值 RSS。四者没有共同的运行期选择开关。平台原生分配、时钟、输出和终止保留各自调用约定。
+
 运行时提供 managed 对象分配、精确移动 GC、类型检查与动态分派所需的数据、异常展开、一次性初始化、Task-local Context 和 FFI 支持。运行时不得重新进行源码名称解析、重载选择或泛型实例化。构建缓存与产物更新属于实现规范 2.6～2.8；移除缓存内容复核不增加运行时补充验证或新 ABI。实际 image 注册、GC 根更新、对象边界和 native 调用契约保持。
 
 M63的workspace、Git/registry依赖与锁文件见[包管理规范](SCOOP-PACKAGE-SPEC.md)，由独立`scoop-pm`在编译前选择精确依赖。每个最终程序仍只含同`group:name`的一个版本；同workspace中不同程序可分别使用不同版本，但不在同一runtime中动态混用。PM和共享源码缓存不新增runtime身份、image注册字段、版本求解或ABI，2.8的完整映像登记与初始化合同保持。
@@ -42,6 +44,8 @@ ARMv7 Linux 和 WASI 的裸指针、元数据指针、托管槽与函数指针�
 
 ### 2.1 Managed 对象
 
+对象头的字段次序固定。GC 字位置和头部大小按目标 metadata 指针与 64 位整数字段的实际对齐计算。起点位图每位表示 8 字节，GC 字的低三位保存标志，位 3～14 表示普通对象大小。缩小 block 不改变这些位的解释。C 用真实结构的字段偏移和大小核对内联访问。
+
 managed reference 是对象起点的直接指针；对象可能移动。对象头固定为 16 bytes，依次包含 TypeDescriptor 指针与偏移 8 的 64 位 GC 状态字。null 仅用于允许空状态的内部存储，不能作为普通非空 Scoop 引用。
 
 普通 interface value 是 `{ object: managed pointer, itab: metadata pointer }`，在 64 位目标 size 16、alignment 8，offset 分别为 0、8；itab 指向对象实际类型对静态 exact interface 的完整 slots 视图。TD 目录的 `ScoopItableEntryV1.slots` 保存一个规范片段；从其他菱形路径投影得到的等价片段可以具有不同地址，但具有相同槽序、最终实现和调用 ABI，不能以 itab 地址判断接口值身份。class、Any、String、Array 和普通函数值仍为单字引用。空接口的合法 slot table 可以为 null，引用有效性只由 object 决定。身份比较、pin 和 handle 只使用 object；值转接口仍按既有语义装箱。
@@ -52,7 +56,7 @@ managed reference 是对象起点的直接指针；对象可能移动。对象�
 
 动态查询按 TD 指针身份逐项比较目录项，不以 diagnostic name、slots 地址或不完整的泛型类型代替。读取任何项前必须保证其下标小于 `itable_count`；空目录不解引用 itables，短目录也不能读取目录外的项。find、lookup 和完整类型关系中的接口查询共用此规则。查询不重排静态目录，也不保存 runtime 缓存；所有 profile 使用同一目录与调用 ABI。编译器可以按实现规范 2.19 对已证明稳定的局部对象值惰性保存查询结果，包含 null 未命中；这仅保存当前函数调用的不可变 metadata，不保存 managed 对象、改变首次查询时机或新增 GC root。
 
-GC 状态字的 pin bit 为 `UINT64_C(2)`（bit 1），release-ready bit 为 `UINT64_C(4)`（bit 2）；操作这些位时必须保留其他位。小对象的 bit 3～14 保存其按 8-byte 对齐后的精确分配字节数，即 `gc_word & 0x7ff8`；最大普通对象为 32 KiB 减去 128 B，完整落在该字段内。bit 15～63 保存显式 pin 的非零登记索引，0 表示无登记；pin 计数仍保存在现有 registry。large mapping 的精确大小仍在 mapping metadata，大小字段为 0；immortal 的初始 GC 字为 0。新分配在 starts 发布前完成大小字段，后续 pin／release 只修改各自字段；native 和构造代码不得覆盖分配器已建立的 GC 私有字。
+GC 状态字的 pin bit 为 `UINT64_C(2)`（bit 1），release-ready bit 为 `UINT64_C(4)`（bit 2）；操作这些位时必须保留其他位。小对象的 bit 3～14 保存其按 8-byte 对齐后的精确分配字节数，即 `gc_word & 0x7ff8`；普通对象上限为一个 block 减去一条 line，默认 32 KiB 减去 128 B，完整落在该字段内。bit 15～63 保存显式 pin 的非零登记索引，0 表示无登记；pin 计数仍保存在现有 registry。large mapping 的精确大小仍在 mapping metadata，大小字段为 0；immortal 的初始 GC 字为 0。新分配在 starts 发布前完成大小字段，后续 pin／release 只修改各自字段；native 和构造代码不得覆盖分配器已建立的 GC 私有字。
 
 bit 0 为 collector 私有的 forwarded 标志，仅在 STW 内、对象已完整复制且旧副本不再供 mutator 使用后设置。此时旧副本 GC 字保存 `destination | 1`，目标按至少 8-byte 对齐；目标副本保留原 GC 字，仍使用正常 pin／release 状态。新分配、未搬迁、pinned、immortal 以及所有 mutator 可见副本的 forwarded 位始终为 0。它不扩充对象头，也不增加生成分配或访问的工作；原副本的 TD 保持，需要原小对象精确大小的 collector／验证路径读取已复制目标的正常大小字段，不再依赖原 GC 字内的大小，具体时序见 3.7。
 
@@ -255,6 +259,8 @@ unit 由 `PersistentInitializationUnitId` 标识；diagnostic path 只用于显�
 
 ### 2.8 多 image 登记与启动 ABI
 
+启动方取得初始边界后，由 image 组件收集并登记记录。WASI 的静态边界来自链接器数据范围和函数表，宿主按已加载模块提供范围。运行中装载只在具有相应装载合同的目标上提供。初始登记和后续扩展共用根、类型与初始化规则，初始边界在使用者退出后释放。
+
 同一原生程序可由多个装载模块组成。启动方在首次托管调用前给出初始依赖图的 image 和参与模块地址，建立统一的可执行区间、返回 PC、类型、根、初始化单元和线程登记。动态库根没有用户入口，完成 eager 初始化即可向外部宿主返回。普通动态库提供 `scoop_library_init(void)`，结果沿用 native-app 的初始化状态码。共享同一堆的调用使用相同运行时和句柄槽。跨库的 object 和 companion 首次非常量访问只初始化一次。所有参与模块必须保持装载。
 
 独立动态库的 `scoop_module_start(paths, count)` 批量启动或新增一组库，`scoop_module_load(path, out)` 获取单个库的常驻句柄，`scoop_module_symbol(handle, name)` 取原生入口。相同坐标和精确产物必须指向相同提供方。预检整个集合后只追加新 image，按依赖顺序初始化。增量登记以不可变段发布，旧段与既有上下文槽保持有效。静态根、类型、代码与栈图在首次进入新代码前同时可见。失败的初始化保留根和代码并禁止发布该批入口。并发或重入加载返回忙。状态码见 [scoop_modules.h](../../runtime/include/scoop_modules.h)。0 表示加载成功或既有实例复用，2 表示忙，3 表示初始化失败，4 表示参数错误，5 表示原生装载失败，6 表示模块描述符或 runtime 不兼容，7 表示提供方或类型身份冲突。详见[独立模块设计](../dynamic-library/MODULES.md)。
@@ -428,11 +434,15 @@ GC 支持多个 mutator，collection 在 stop-the-world 协调下执行，使用
 
 ### 3.1 分配与发布
 
+本节及 §3.6、§3.9 的数值描述默认原生构建。共享布局由实现规范 §1 的构建常量给出。普通对象上限为一个 block 减去首个 line，起点和标记位图按完整 block 的 8 字节字数计算，line 位图按 line 数量计算。可组合的 VM 布局保留 16 MiB region、64 KiB chunk、128 B line，block 取 8、16 或 32 KiB，card 取 256 或 512 B，且每组至多 64 张卡。TLAB 前缀、计数器位置和 GC 字的约定独立于 block 大小。
+
 managed 分配返回直接对象指针，普通小对象分配摊还 O(1)，不要求经 handle 间接访问。runtime 分配入口必须在返回前完成清零、对象头、精确大小与对象起点登记；生成代码的内联快路径可按下述确定初始化规则省去不可观察的重复零写入。可能触发 GC 的入口遵守完整 safepoint 和 root 契约。
 
 generated code 所需的 TLAB 分配视图、对象头状态位和 poll／card 数据布局是明确的共享快路径合同。Immix 的普通对象阈值与 TLAB 资格判断归 GC 分配实现及对应 codegen GC 模块，不能向通用 LIR 泄漏算法策略；当前阈值保持一个 32 KiB block 扣除首个 128-byte line。纯模块整理不改变布局、位值、登记顺序或快路径调用成本；共享视图的布局变更按 2.8 更新 ABI。
 
-`ScoopAllocationContext` 是现有 TLS 指针指向的统一前缀，按顺序保存四个 native pointer：cursor、limit、block base、starts 位图。当前 64-bit 目标的前缀大小为 32 bytes、对齐为 8，字段偏移依次为 0、8、16、24。TLS 始终指向当前线程唯一、稳定的完整 mutator 状态之首；其原计数器位于相对该地址的 offset 128，生成代码直接计算地址，不另存或逐次读取计数器指针。中间空间供 runtime 的 block 所有权与储备使用，不是可由生成代码写入的 padding。计数仍与分配游标分隔在独立的 128-byte 对齐区域；完整状态保持 256 bytes，不增加副本。计数视图是四个对齐到 8 的 atomic u64，依次为 nursery objects、nursery bytes、direct objects、direct bytes，大小 32 bytes。两个域互斥：普通 TLAB 分配只更新 nursery 一对；预晋升、large 及其他非 nursery 分配只更新 direct 一对，GC 的复制与晋升不再次计入分配。统计及收集基线读取各域一次，令总对象数／字节数等于两域之和；跨线程读取仍沿原 atomic 合同，停稳后的计数、detach 累加和 minor 基线保持精确。计数仍由本线程写入，视图指针不增加 GC roots。refill 在使 cursor 可用前填好对应年轻块的元数据视图，实际回收／搬迁前及 detach 时先令分配范围失效；3.9 的只标记片可保留有效分配视图，cursor 不可用时不得解引用块元数据。所有 profile 与 stress runtime 使用同一布局，不按优化开关改变结构。
+单 mutator 构建将 allocation context、task context slot、poll 状态和 pending exception 放在当前实例的唯一存储中。多 mutator 构建使用线程局部存储。只在无外部停世界请求的单 mutator 构建中，已激活段内的纯握手可以省去。入口激活、分配慢边、主动收集、native 转换、回调重入及异常边的发布与恢复仍遵循原协议。
+
+`ScoopAllocationContext` 是当前 mutator 指针指向的统一前缀，按顺序保存四个 native pointer：cursor、limit、block base、starts 位图。当前 64-bit 目标的前缀大小为 32 bytes、对齐为 8，字段偏移依次为 0、8、16、24。TLS 始终指向当前线程唯一、稳定的完整 mutator 状态之首；其原计数器位于相对该地址的 offset 128，生成代码直接计算地址，不另存或逐次读取计数器指针。中间空间供 runtime 的 block 所有权与储备使用，不是可由生成代码写入的 padding。计数仍与分配游标分隔在独立的 128-byte 对齐区域；完整状态保持 256 bytes，不增加副本。计数视图是四个对齐到 8 的 atomic u64，依次为 nursery objects、nursery bytes、direct objects、direct bytes，大小 32 bytes。两个域互斥：普通 TLAB 分配只更新 nursery 一对；预晋升、large 及其他非 nursery 分配只更新 direct 一对，GC 的复制与晋升不再次计入分配。统计及收集基线读取各域一次，令总对象数／字节数等于两域之和；跨线程读取仍沿原 atomic 合同，停稳后的计数、detach 累加和 minor 基线保持精确。计数仍由本线程写入，视图指针不增加 GC roots。refill 在使 cursor 可用前填好对应年轻块的元数据视图，实际回收／搬迁前及 detach 时先令分配范围失效；3.9 的只标记片可保留有效分配视图，cursor 不可用时不得解引用块元数据。所有 profile 与 stress runtime 使用同一布局，不按优化开关改变结构。
 
 allocation context 的地址与所属 mutator 在单次 managed 函数调用期间稳定：GC、refill、native 转换及同步 callback 不替换 attachment；detach 只能发生在全部相关 managed frames 退出后。ARM64 release 在首次实际需要 TLAB 视图时读取一次 TLS 并在本次调用中复用该 AS0 地址，不在未执行分配的路径主动取址。复用只涵盖 context 地址；cursor、limit、块元数据视图和计数内容继续按每次分配的当前状态读取，不能跨 GC／refill 固定。缓存为本次调用的普通非托管局部值，在正常与异常路径上遵守同一调用生命周期，不增加对象字段、TLS 状态、GC roots 或 ABI 字段。x86 与 debug 保留逐次读取，所有目标继续使用相同布局与发布合同。
 
@@ -460,9 +470,9 @@ TLAB 和储备块属于已登记的 mutator。callback 返回时保留尚可分�
 
 nursery 容量和 collection threshold 是收集触发条件，不是堆空间耗尽的证明。收集后被其他 mutator 抢先取得分配区时，分配方重新尝试补充自己的分配区；不能按固定次数的 nursery 竞争报告 OOM。需要 full collection 才能确认的分配失败，不能把加入另一轮 minor collection 等同于已完成自己的 full collection。
 
-普通运行的 nursery 初始容量为 1 MiB，在 1 MiB 与配置上限之间自适应调整，按 32 KiB block 对齐；默认上限 32 MiB。`SCOOP_GC_NURSERY_MAX_MIB` 可设为正的十进制整数以指定 MiB 上限，数值必须能表示为目标 `size_t` 的字节数；1 表示固定 1 MiB 容量，更大上限允许吞吐与峰值内存之间的取舍，非法配置在 runtime 初始化时报错。它是按需分配的触发上限，调整数值不预先映射或触碰全部容量。每轮收尾复用本轮 nursery block 容量与实际年轻存活字节数，不增加对象年龄字段、逐对象统计或额外遍历。full 后以回收后活跃 block／large mapping 容量的一半作为后续容量基准，向上对齐到 block 并限制在配置上下限内；容量不足基准时直接提高。实际 nursery 使用达到当前容量的四分之三且存活至少四分之一时，容量至多扩大一倍。连续四轮低于十六分之一存活时至多缩小一半，不低于最近 full 确定的基准；中间存活率重置该计数。无年轻分配的显式 minor 不构成调整样本；full 仍可用新的存活堆更新基准。收集触发的自适应调整在原 STW／heap lock 内完成，refill 只读取当前目标。
+普通运行的 nursery 初始容量为 1 MiB，在 1 MiB 与配置上限之间自适应调整，按所选 block 对齐；默认上限 32 MiB。`SCOOP_GC_NURSERY_MAX_MIB` 可设为正的十进制整数以指定 MiB 上限，数值必须能表示为目标 `size_t` 的字节数；1 表示固定 1 MiB 容量，更大上限允许吞吐与峰值内存之间的取舍，非法配置在 runtime 初始化时报错。它是按需分配的触发上限，调整数值不预先映射或触碰全部容量。每轮收尾复用本轮 nursery block 容量与实际年轻存活字节数，不增加对象年龄字段、逐对象统计或额外遍历。full 后以回收后活跃 block／large mapping 容量的一半作为后续容量基准，向上对齐到 block 并限制在配置上下限内；容量不足基准时直接提高。实际 nursery 使用达到当前容量的四分之三且存活至少四分之一时，容量至多扩大一倍。连续四轮低于十六分之一存活时至多缩小一半，不低于最近 full 确定的基准；中间存活率重置该计数。无年轻分配的显式 minor 不构成调整样本；full 仍可用新的存活堆更新基准。收集触发的自适应调整在原 STW／heap lock 内完成，refill 只读取当前目标。
 
-语言规范 14.1.1 的 `gcSetNurseryRange` 在 heap lock 内一次发布两个边界。运行时保存最近 full 后活跃容量的一半作为计算依据，按 32 KiB block 向上对齐并夹入当前范围形成有效下限。扩大范围时可重新使用此前被上限截断的基准。普通运行将目标夹入有效下限与配置上限之间，区间内已有的目标继续由原采样策略调整。若正在分片标记，设置只发布请求范围，本周期的 refill、片间余量及晋升规划均继续使用原目标，在完整收尾时采用最后一次设置的范围。已发出的 TLAB、储备与存活块按原生命周期使用，缩小目标后以正常补块慢路径推动收集。设置不预映射内存，成功的分配快路径不增加操作。
+语言规范 14.1.1 的 `gcSetNurseryRange` 在 heap lock 内一次发布两个边界。运行时保存最近 full 后活跃容量的一半作为计算依据，按所选 block 向上对齐并夹入当前范围形成有效下限。扩大范围时可重新使用此前被上限截断的基准。普通运行将目标夹入有效下限与配置上限之间，区间内已有的目标继续由原采样策略调整。若正在分片标记，设置只发布请求范围，本周期的 refill、片间余量及晋升规划均继续使用原目标，在完整收尾时采用最后一次设置的范围。已发出的 TLAB、储备与存活块按原生命周期使用，缩小目标后以正常补块慢路径推动收集。设置不预映射内存，成功的分配快路径不增加操作。
 
 `gcNurseryState` 按 registry/world lock → heap lock 读取范围、目标、有效下限，复用线程分配总账与收集计数。分配字节遵守 3.1 的并发读语义。minor 暂停累加各 minor STW 片内时间，包括未完成周期的片，线程停稳前的等待单独计量。显式诊断模式仍可读写请求范围，实际目标与有效下限反映其固定触发策略。full-only 为 1 MiB，单块 minor stress 为 32 KiB，使用逐对象搬迁压力策略时为 0。
 
@@ -484,13 +494,15 @@ nursery 容量和 collection threshold 是收集触发条件，不是堆空间�
 
 ### 3.2 Safepoint 与机器根
 
+栈界查询、机器帧解码和根来源分别由所选目标提供。机器帧恢复在目标要求时才接入栈图验证与扫描。显式根帧目标直接访问已发布的槽链，不需要帧解码器、栈图解析器或物理栈回溯。
+
 调用槽转发沿用已有 safepoint 协议。由实际持有可扫描槽的帧覆盖其中的引用叶。跨 safepoint 保持部分构造的值时，引用位置须含 null 或有效引用并能恢复搬迁结果。
 
 机器根按 2.8 的紧凑 GC 表发布，LLVM v3 仅在对象生产边界消费。运行时的 frame 访问直接读取已发布 PC 索引与定长根位置；以下 stackmap roots 均指这种实际机器根，静态记录不在每次扫描时重新解码建表。
 
 平台实现按实际职责分开：线程栈／VM／RSS 属于 OS services，ELF／Mach-O／PE 的 segment 与 metadata range 属于 object image parser，当前模块枚举与生命周期属于 OS／loader provider，纯 ISA helper 属于 arch，managed frame decoder／virtual unwind 属于 machine frame recovery，caller anchor／ManagedEntry 与返回值 shim 分别属于 procedure ABI 和对象汇编合同。构建只组合当前 target 已完整实现的组件；red-zone 等参数由实际 ABI／frame component 选择，不由 ISA 名称普遍推导。此职责划分不改变 GC、异常、对象布局或公共 runtime ABI。
 
-平台选择不能以对象格式、native environment 或 canonical triple 字符串替代 typed OS；ELF 不选择 Linux，COFF 不选择 Windows OS services，POSIX 也不是未实现 OS 的 fallback。只有实际 API 与生命周期合同相同且已有调用方时才提取公共 primitive 或 loader helper。runtime builder 为当前完整选择生成静态 `ScoopPlatformBundle` translation unit，引用各组件已有的具名 ops；不使用动态插件、运行时注册或每个 OS＋arch 一份的手写组合 profile。
+平台选择不能以对象格式、native environment 或 canonical triple 字符串替代 typed OS；ELF 不选择 Linux，COFF 不选择 Windows OS services，POSIX 也不是未实现 OS 的 fallback。只有实际 API 与生命周期合同相同且已有调用方时才提取公共 primitive 或 loader helper。同一静态 `ScoopPlatformBundle` 编译单元引用选定的映像、映射和适用的机器帧操作。栈界、核数与 RSS 各用一个直接链接的目标函数。
 
 ThreadVmOps 的读写映射按请求大小和对齐返回完整可用区间，调用者只整体释放该映射；大小为 page 的倍数，对齐为不小于 page 的二次幂。普通 region 保持 16 MiB 对齐，大对象保持 64 KiB 对齐。Darwin／Linux 可过量映射后裁掉两端；Windows 以 VirtualAlloc 保留足够的地址范围，只 commit 对齐后的可用区间，释放时由 AllocationBase 整体 MEM_RELEASE，不模拟部分释放，也不将对齐 padding 计入 managed committed bytes。Windows 栈范围使用系统当前线程 stack limits；保护页、空闲整页归还和 RSS 分别使用 VirtualProtect、DiscardVirtualMemory 与进程 working-set 统计。
 
@@ -540,6 +552,8 @@ Windows/amd64 同样保留 RBP frame pointer、禁用 red zone 与破坏遍历�
 
 ### 3.3 精确根集合
 
+收集器访问根槽的方式与根的来源分开。两种根协议都要覆盖正常边、异常边、跨原生调用和挂起状态，并在恢复执行前写回移动后的指针。
+
 复用实参或结果槽时，按其实际 RefScan 发布、恢复调用期间存活的叶，包含异常后继和 NativeBorrowed 返回握手。在外层结果地址无法覆盖这些叶时，先在本帧结果槽完成发布，再交给调用者。
 
 按值快照中只有部分字段跨某个 safepoint 存活时，编译器可独立保活这些引用，后续读取使用搬迁后的字段。整值跨调用传递时覆盖实际实参的所有引用，invoke 的异常后继使用的字段也须可恢复。
@@ -564,9 +578,11 @@ immortal 对象只读且不含可移动引用。其普通 TD 可以具有引用 
 
 ### 3.4 Pin 与 handle
 
+显式 pin 的 C 入口 `scoop_rt_pin` 和 `scoop_rt_unpin` 均接收并返回目标宽度的指针。Scoop 的 `PinnedPtr.raw` 是 ULong，32 位目标将地址零扩展到 64 位，交还时恢复原指针宽度。GC handle 的 slot 与 generation 编码始终使用完整 64 位。
+
 pin 为摊还 O(1)、unpin 为 O(1) 操作。同一对象的显式 pin 共用一项登记和非零计数；每次 pin 增加计数，每次 unpin 减少计数，计数归零才移除登记、清除固定状态。登记期间对象保活且地址稳定，多线程操作由 heap lock 串行化；collector 在同一锁保护下访问登记。对象头的 GC 私有状态字按 2.1 保存其登记索引，大小与低位状态始终保留；索引超过字段表示范围时在登记前报告溢出，移除时交换末项并修正该对象的索引，不线性搜索 pinned 列表。索引不进入语言可见的 `PinnedPtr.raw`，也不改变对象头大小或 typed ABI。非法地址、没有对应显式 pin 的 unpin 或计数溢出属于 fatal ABI error。pin 不替代线程、root 或写屏障协议，不提供对 payload 的同步。
 
-普通小块的 pin 位图仅在首次显式或临时固定对象时分配，null 表示整块无 pin；对象查询、源选择、清扫和 relocation 验证按同一规则解释，不读取空位图。位图建立、置位和清位均在原 heap lock／停稳根协议内完成；扫描 worker 开始前完成发布，扫描期间不改变位图指针或内容，不新增逐引用原子操作。首次分配失败在发布固定状态之前沿现有 fatal 内存不足出口终止。已分配的 512-byte 位图保留供同块后续 pin 复用，块重新激活时清零，region 退休时释放；没有位图的块不为启用、复用或 pin 清除分配它。line、starts、marks 及显式 pin registry／计数保持独立生命周期，large 继续使用其既有状态；此变更不增加对象、块字段、GC roots、生成代码操作或 ABI。
+普通小块的 pin 位图仅在首次显式或临时固定对象时分配，null 表示整块无 pin；对象查询、源选择、清扫和 relocation 验证按同一规则解释，不读取空位图。位图建立、置位和清位均在原 heap lock／停稳根协议内完成；扫描 worker 开始前完成发布，扫描期间不改变位图指针或内容，不新增逐引用原子操作。首次分配失败在发布固定状态之前沿现有 fatal 内存不足出口终止。已分配的位图（默认布局为 512 bytes）保留供同块后续 pin 复用，块重新激活时清零，region 退休时释放；没有位图的块不为启用、复用或 pin 清除分配它。line、starts、marks 及显式 pin registry／计数保持独立生命周期，large 继续使用其既有状态；此变更不增加对象、块字段、GC roots、生成代码操作或 ABI。
 
 GC handle 是 GC-free opaque 64-bit 值，引用一个当前 live slot 与 generation。slot 复用时 generation 改变；非法、stale 或已释放 handle 是 fatal ABI error。handle 保活对象但不固定地址；解析后跨 safepoint 使用时仍须 root/reload，或显式 pin。
 
@@ -577,6 +593,8 @@ GC handle 是 GC-free opaque 64-bit 值，引用一个当前 live slot 与 gener
 collector 在移动规划之前固定全部活动帧引用的 GC 对象，并把每个对象作为根；immortal 对象本已地址固定，不修改其只读对象头。一次 collection 结束后清除帧带来的临时固定标记，保留显式 pin 的固定标记；下一轮 collection 按仍活动的帧重新固定，因此 pop 不需要访问全局 pin registry。多个帧／线程引用同一对象天然保留到最后一个借用结束，nursery 中固定对象沿既有 `PINNED_PARTIAL` block 处理。帧本身不提供 payload 同步，也不改变显式 pin 的计数。
 
 ### 3.5 线程与握手
+
+当前线程的存储、登记表与生命周期、停世界协调各有独立职责。绑定和解除绑定同步维护当前状态、poll 和 context 槽。多线程目标以 TLS 隔离不同 mutator，WASI 命令模块使用唯一的一组槽。登记与解除登记仍遵守世界状态和外来线程退出规则。单线程执行仍须正确处理同一线程上的 native 回调重入。
 
 每个参与 managed 执行的线程都有已登记的 thread state。原子 mode 明确区分 `MANAGED`、`MANAGED_PENDING`、`NATIVE_SAFE`、`NATIVE_SAFE_RETURNING`、`NATIVE_BORROWED`、`PARKED` 与 `COLLECTOR`；这些是 runtime 内部状态，不新增语言可见状态或改变已有公开状态码。根的发布与恢复具有 release/acquire 同步，NativeSafe 无锁返回与 collector 停顿请求之间还须满足下述 seq_cst 握手，不能丢失 collection 请求。
 
@@ -633,6 +651,8 @@ runtime 私有的 managed 入口检查同时取得当前线程状态，并在确
 
 ### 3.6 写屏障
 
+卡索引由 region 内的字节偏移右移 card 大小的二进制对数得到。每组覆盖一个 block，卡组移位等于 block 移位减去 card 移位。范围、CAS、单槽和批处理使用同一寻址。页表以指针宽度减去 chunk 位数得到有效索引宽度，32 位用两级，64 位用四级。数组所属 region 的对齐掩码和大对象首个 line 的偏移来自同一布局。
+
 向 managed heap 写入 managed reference 后、下一次可能 GC 或发布前，必须执行等价于以下入口的写屏障：
 
 ```c
@@ -651,7 +671,7 @@ ARM64 的 typed ArraySet 单引用写入默认使用已知数组 owner 取得 ma
 
 当前 64-bit targets 以 64 KiB 为索引 chunk，使用四级、每级 12-bit 的 radix（地址位移依次为 52／40／28／16）。根 `scoop_gc_page_map` 为 4096 个原子指针，其余节点按实际地址分配；末级指向所属 region／large mapping。metadata 的 generated-code prefix 为 `{ uintptr_t base; size_t size; unsigned char *cards; ScoopGcCardGroup *card_groups; }`，偏移分别为 0／8／16／24。索引 load 为 acquire，metadata prefix 发布后不变，card index 为 `(address - base) >> 9`。mutator 运行期间每个 card 字节只表示 clean 0 或 dirty 1；mutator 以 relaxed atomic store 写入 1，多个线程对同一卡重复写入 1 不丢失脏状态。初始化在映射发布前清零，收集后的清零仅在所有 mutator 停稳且 collector 已完成相关扫描／更新的 STW 阶段执行。映射起点及长度按 chunk 对齐，额外映射的首尾页立即解除映射；large mapping 只向 chunk 大小取整，不向普通 region 大小取整。撤销后的空 radix 节点在同一 STW 阶段回收。
 
-每个卡组覆盖固定的 64 张卡，即 32 KiB 地址范围；普通 region 与 large mapping 使用同一表示。组节点为两个 native pointer：偏移 0 的 atomic `next` 和偏移 8 的不可变 owner region，大小 16、对齐 8。`next == null` 表示尚未登记；非空表示登记中、已经登记、从上一轮保留的 remembered 组，或 3.9 增量标记队列拥有的待扫描组。置脏后通过 NoGc 入口 `scoop_runtime_record_dirty_card_group(region, card_index)` 完成本组登记；生成代码可先 relaxed 读取 `next`，仅为空时调用该入口。首次线程 CAS 取得节点，再 release 发布到 heap 私有链；自指针结束链，其他写入者只需保留卡字节。登记没有分配、锁、TLS、park 或用户回调，必须在可能 GC／发布前完成。collector 在 STW 后 acquire 取得链，仅枚举这些组；每组内仍按 card 地址扫描。未保留 survivor 的收集在引用更新结束后清零本组 64 字节并重置链接，清空私有链先于 region 撤销。存在 survivor 时，引用更新把仍需记忆的 old→young 槽对应卡暂记为 2；这是只在 STW 内使用的 collector 状态。收尾只保留这些卡并恢复为 1，其他卡清零，按实际保留卡重建组链；后续 mutator 仍仅写 1。full 清空链与增量队列拥有的全部组后才撤销 region。节点只保存 metadata 地址，不成为 managed root；所有 profile、native 范围写入与生成代码必须采用相同合同，不能混用仅置脏卡字节的旧 ABI 产物。
+默认每个卡组覆盖 64 张卡，即 32 KiB 地址范围；普通 region 与 large mapping 使用同一表示。组节点为两个 native pointer：偏移 0 的 atomic `next` 和紧随其后的不可变 owner region，节点大小为两个指针，按指针对齐。`next == null` 表示尚未登记；非空表示登记中、已经登记、从上一轮保留的 remembered 组，或 3.9 增量标记队列拥有的待扫描组。置脏后通过 NoGc 入口 `scoop_runtime_record_dirty_card_group(region, card_index)` 完成本组登记；生成代码可先 relaxed 读取 `next`，仅为空时调用该入口。首次线程 CAS 取得节点，再 release 发布到 heap 私有链；自指针结束链，其他写入者只需保留卡字节。登记没有分配、锁、TLS、park 或用户回调，必须在可能 GC／发布前完成。collector 在 STW 后 acquire 取得链，仅枚举这些组；每组内仍按 card 地址扫描。未保留 survivor 的收集在引用更新结束后清零本组的全部卡字节并重置链接，清空私有链先于 region 撤销。存在 survivor 时，引用更新把仍需记忆的 old→young 槽对应卡暂记为 2；这是只在 STW 内使用的 collector 状态。收尾只保留这些卡并恢复为 1，其他卡清零，按实际保留卡重建组链；后续 mutator 仍仅写 1。full 清空链与增量队列拥有的全部组后才撤销 region。节点只保存 metadata 地址，不成为 managed root；所有 profile、native 范围写入与生成代码必须采用相同合同，不能混用仅置脏卡字节的旧 ABI 产物。
 
 同一对象的全部存储属于同一个 region 或 large mapping。在单 basic block、对象引用不变且没有 safepoint、用户调用、原子访问或同步发布的连续普通字段写入之间，codegen 可复用已取得的 immutable base／cards；不同字段仍按实际地址分别计算 card，不假定相邻字段一定属于同一 card。已标记并登记的同一引用槽再次写入可以省去重复 mark。跨上述边界必须丢弃复用状态；保留首次 acquire 查询、必要的 relaxed card store 和卡组登记。卡组登记入口只操作该组和私有链，不使 mapping 或 managed 引用失效。
 
@@ -732,6 +752,12 @@ hook 在 world 停止期间执行，不得分配 managed 对象、发起 GC、�
 release 是 best effort，不保证触发时间、对象间顺序、执行线程、native 成功或退出时调用；abort、fault 或不返回的调用没有重试保证。shutdown 不补调 live、未收集或 unready 对象的 hook。确定性释放由显式 close/release 与 try/finally 保证。
 
 ### 3.9 分代收集
+
+构建时分别选定空间来源、地址索引、普通块、旧代空闲 line、大对象映射、分配与回收触发、标记工作区、任务执行和周期调度。普通块与大对象共享 region 的登记及释放顺序。分配策略在取得空间前决定本次放置，refill 在锁内决定请求类型，释放锁后再发起收集。回收策略在回写、清扫与必要的映射归还完成后更新容量。预留失败之前不得发布副本或转发关系。完整收集与分片收集共用对象扫描和回写。
+
+GC 任务执行方式与 mutator 数量独立。串行构建只为发起者保留一份私有工作区和队列，无后台 worker、窃取、等待及唤醒。WASI 使用该构建。串行构建仍校验显式 worker 值的有效范围，实际执行者恒为 1。并行构建保留原有自动选择和显式指定行为。多 mutator 目标使用串行收集时仍要停稳其他 mutator。两种执行器共享任务发布与终止规则、分片续扫、标记和更新语义，沿用相同的外部统计布局。
+
+环境设置只由对应组件初始化时读取。堆初始化应用 nursery、survivor、原地晋升、旧槽、增量、full-only 和诊断设置，标记执行器首次准备时读取 worker 设置。容量始终以字节和整块计算，公开接口及环境变量继续使用 MiB。收集器的调度、工作队列、储备和搬迁阈值属于实现私有参数。
 
 minor collection 处理年轻代，依据完整精确根与旧代脏区追踪年轻可达对象；其正常工作不遍历整个旧代图来弥补缺失屏障。full collection 处理两代；显式 `gc.collect()` 请求 full collection。
 
@@ -937,6 +963,8 @@ Cycle 的 path 在复制为 managed String 之前保持稳定，随后调用已�
 
 ## 5. 异常
 
+异常传播按目标异常合同选入。原生展开器与显式异常槽各自负责传递异常，传播过程按 §3.2～3.3 保持根可见并恢复。栈图的存在不能代替对异常合同的选择。
+
 ### 5.1 Exception record 与抛出
 
 异常 ABI 使用 Itanium Level I `_Unwind_*` 接口。每条私有 exception record 含恰好一个满足目标对齐的 `_Unwind_Exception`，并保存被抛出的原 managed Throwable 的可回写引用槽；record 内部布局不属于 generated-code ABI，只能经 runtime 入口转换。Windows 使用 LLVM libunwind 的 SEH 实现及其配套 `unwind.h`（`__SEH__` 配置），私有字段数量与 Unix 不同；不得复制 Unix 的 record 定义或混用头文件和库。
@@ -1082,6 +1110,8 @@ JSON／CLI 保留各自完整 token 语法，随后复用 std 的普通 Scoop �
 显式请求 `webgpu` 时，装载器在编译应用的同时通过浏览器申请本次运行独占的 GPUDevice。原生模块初始化时通过 scoopWindow.webgpuSupported 声明支持。缺少原生支持、画布、适配器或设备时启动失败。进入用户代码前通过 scoopWindow.gpuDevice 传入设备。设备丢失或未捕获的设备错误终止挂载，done 拒绝并报告错误。启动失败、提前退出及正常关闭都释放设备。其他模式不申请设备。
 
 ## 7. 程序启动与退出
+
+启动次序依次为确定入口与初始映像、登记和校验元数据、建立线程与 GC 状态、执行初始化、进入用户代码。映像来源与统计采集分开选择。开启启动统计时保留原有阶段边界。WASI 从线性内存取得对齐空间、以释放分配归还整段，不能收缩的页不计为成功归还，压力测试继续用填充隔离块代替页保护。
 
 profiling 构建使用 `SCOOP_ENABLE_PROFILING=1` 的独立 runtime，普通 runtime 为 0，关闭时不编入采集生命周期、指标文件和计时代码。LLVM InstrProf 的 64 位原子计数由生成机器码直接更新，runtime 不在函数调用热点执行回调，不新增托管对象地址、GC roots 或对象头字段。
 

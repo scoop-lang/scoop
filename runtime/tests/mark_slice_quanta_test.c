@@ -10,7 +10,7 @@ static void check_slice(size_t workers, size_t expected) {
     char setting[8];
     snprintf(setting, sizeof setting, "%zu", workers);
     assert(setenv("SCOOP_GC_WORKERS", setting, 1) == 0);
-    scoop_gc_mark_pool_prepare(false);
+    scoop_gc_executor_prepare(false);
     const size_t total = 16384;
     for (size_t index = 0; index < total; index++) {
         scoop_gc_mark_queue_push(&scoop_gc_marker.workers[index % workers], (ScoopGcMarkTask){0});

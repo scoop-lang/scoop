@@ -19,27 +19,40 @@ pub(super) fn tool(name: &str) -> PathBuf {
 fn windows_runtime_primitives_support_real_parallel_workers() {
     run_windows_runtime_test(
         "tests/platform_primitives_test.c",
-        &[
-            "src/thread.c",
-            "src/thread/foreign.c",
-            "src/gc/mutator.c",
-            "src/gc/mark_pool.c",
-            "src/gc/mark_queue.c",
-            "src/gc/evacuation_plan.c",
-            "src/gc/old_slots.c",
-            "src/thread/collection.c",
-            "src/thread/transitions.c",
-            "src/gc/time.c",
-            "src/gc/heap.c",
-            "src/gc_binding/roots.c",
-            "src/initialization.c",
-            "src/rt.c",
-            "src/image/type_relations.c",
-            "src/callback.c",
-            "src/eh.c",
-            "src/startup.c",
-        ],
+        |profile| {
+            let mut files = vec![
+                "src/gc/mutator.c",
+                "src/gc/mark_queue.c",
+                "src/gc/evacuation_plan.c",
+                "src/gc/old_slots.c",
+                "src/gc/time.c",
+                "src/gc/heap.c",
+                "src/gc_binding/roots.c",
+                "src/initialization.c",
+                "src/rt.c",
+                "src/image/type_relations.c",
+                "src/callback.c",
+                "src/eh.c",
+                "src/startup.c",
+            ];
+            files.extend(
+                profile
+                    .runtime_sources(false)
+                    .into_iter()
+                    .filter_map(|source| {
+                        let path = source.strip_prefix("runtime/")?;
+                        (path.starts_with("src/thread/")
+                            || matches!(
+                                path,
+                                "src/thread.c" | "src/gc/mark_pool.c" | "src/gc/mark_serial.c"
+                            ))
+                        .then_some(path)
+                    }),
+            );
+            files
+        },
         &["src/platform/primitives/windows.c"],
+        &["-O2"],
     );
 }
 
@@ -47,19 +60,20 @@ fn windows_runtime_primitives_support_real_parallel_workers() {
 fn windows_vm_keeps_alignment_reservations_and_reusable_pages() {
     run_windows_runtime_test(
         "tests/windows_vm_test.c",
-        &["src/gc/regions.c", "src/gc/memory_return.c"],
+        |_| vec!["src/gc/regions.c", "src/gc/memory_return.c"],
         &[
             "src/platform/primitives/windows.c",
             "src/platform/os/windows.c",
         ],
+        &["-O2"],
     );
 }
 
 #[test]
 fn windows_seh_frames_relocate_real_roots_through_entry_anchors() {
-    run_windows_runtime_test_with_optimizations(
+    run_windows_runtime_test(
         "tests/windows_frames_test.c",
-        &[],
+        |_| Vec::new(),
         &[
             "src/platform/bundle.c",
             "src/platform/frame/windows_amd64_virtual_unwind.c",
@@ -75,13 +89,9 @@ fn windows_seh_frames_relocate_real_roots_through_entry_anchors() {
     );
 }
 
-fn run_windows_runtime_test(test: &str, compile_sources: &[&str], linked_sources: &[&str]) {
-    run_windows_runtime_test_with_optimizations(test, compile_sources, linked_sources, &["-O2"]);
-}
-
-fn run_windows_runtime_test_with_optimizations(
+fn run_windows_runtime_test(
     test: &str,
-    compile_sources: &[&str],
+    compile_sources: fn(ValidatedRuntimeBuildProfile) -> Vec<&'static str>,
     linked_sources: &[&str],
     optimizations: &[&str],
 ) {
@@ -115,7 +125,7 @@ fn run_windows_runtime_test_with_optimizations(
     {
         let startup = resolve_windows_c_toolchain(target, &clang, prefix).unwrap();
         let runtime_profile = ValidatedRuntimeBuildProfile::for_target(target).unwrap();
-        for (part, source) in compile_sources.iter().enumerate() {
+        for (part, source) in compile_sources(runtime_profile).into_iter().enumerate() {
             checked(
                 startup
                     .object_compilation_command(

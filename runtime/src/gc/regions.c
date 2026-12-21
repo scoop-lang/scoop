@@ -6,7 +6,7 @@
 
 static void release_mapping(void *base, size_t size) {
     ScoopPlatformError error = {0};
-    if (!scoop_platform_bundle()->thread_vm->release_mapping(base, size, &error)) {
+    if (!scoop_platform_bundle()->mapping->release_mapping(base, size, &error)) {
         heap_fatal(scoop_platform_error_message(error.code));
     }
 }
@@ -19,7 +19,7 @@ size_t scoop_heap_large_mapping_size(size_t exact_size) {
 }
 
 static void *map_aligned(size_t size, size_t alignment) {
-    const ScoopThreadVmOps *vm = scoop_platform_bundle()->thread_vm;
+    const ScoopMappingOps *vm = scoop_platform_bundle()->mapping;
     void *mapping = NULL;
     ScoopPlatformError error = {0};
     if (!vm->reserve_read_write(size, alignment, &mapping, &error)) {
@@ -104,4 +104,28 @@ void scoop_heap_region_destroy(ScoopGcRegion *region) {
     free(region->cards);
     free(region->card_groups);
     free(region);
+}
+
+/* A large object owns an entire contiguous mapping. */
+ScoopGcBlockMeta *activate_large_block(size_t exact_size, ScoopGcBlockState state) {
+    ScoopGcRegion *region =
+        scoop_heap_region_create(scoop_heap_large_mapping_size(exact_size), true);
+    if (region == NULL) {
+        return NULL;
+    }
+    ScoopGcBlockMeta *block = region->blocks;
+    block->head->state = state;
+    block->head->kind = SCOOP_BLOCK_KIND_LARGE;
+    block->head->generation = SCOOP_GC_OLD;
+    block->survivor = false;
+    block->retained_young = false;
+    block->exact_size = exact_size;
+    block->head->mark_index = SIZE_MAX;
+    region->next_block = 1;
+    committed_bytes += region->size;
+    active_block_heads++;
+    if (state == SCOOP_BLOCK_EVACUATION_TARGET) {
+        record_evacuation_target(block);
+    }
+    return block;
 }

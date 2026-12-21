@@ -3,8 +3,7 @@
 #include <stdlib.h>
 
 #include "../platform/platform.h"
-#include "mark_internal.h"
-#include "old_slots.h"
+#include "mark_task.h"
 
 ScoopGcMarker scoop_gc_marker = {
     .lock = SCOOP_PLATFORM_MUTEX_INIT,
@@ -32,45 +31,6 @@ void scoop_gc_mark_notify_work(bool complete) {
         }
     }
     scoop_runtime_platform_mutex_unlock(&scoop_gc_marker.lock);
-}
-
-static size_t run_task(ScoopGcMarkWorker *worker, ScoopGcMarkTask task, size_t task_limit) {
-    ScoopGcMarkTask continuation = {0};
-    worker->continuation = &continuation;
-    size_t completed = 0;
-    for (;;) {
-        uint64_t references_before = 0;
-        if (task_limit != 0) {
-            references_before = worker->reference_slots + worker->old_slots;
-        }
-        if (task.kind == SCOOP_RESERVE_CHUNK_TASK) {
-            scoop_gc_reserve_run_task(worker, task.data.reserve.plans, task.data.reserve.chunk);
-        } else if (task.kind == SCOOP_COPY_BLOCK_TASK) {
-            scoop_gc_copy_run_task(task.data.copy_group);
-        } else if (scoop_gc_marker.updating) {
-            scoop_gc_update_run_task(worker, task);
-        } else {
-            scoop_gc_mark_run_task(worker, task);
-            scoop_gc_mark_flush(worker);
-        }
-        if (task_limit != 0) {
-            uint64_t references = worker->reference_slots + worker->old_slots - references_before;
-            /* Arrays and dirty ranges consume the same reference work as object batches. */
-            completed += references == 0 ? 1 : (references - 1) / 128 + 1;
-        }
-        if (continuation.data.batch.scans == 0) {
-            break;
-        }
-        task = continuation;
-        continuation.data.batch.scans = 0;
-        if (task_limit != 0 && completed >= task_limit) {
-            /* Publish before releasing the current outstanding task. */
-            scoop_gc_mark_queue_push(worker, task);
-            break;
-        }
-    }
-    worker->continuation = NULL;
-    return completed;
 }
 
 static void run_worker(ScoopGcMarkWorker *worker, size_t task_limit) {
@@ -146,20 +106,7 @@ static void stop_threads(void) {
 }
 
 static void initialize(void) {
-    size_t count;
-    const char *setting = getenv("SCOOP_GC_WORKERS");
-    if (setting != NULL) {
-        char *end = NULL;
-        unsigned long requested = strtoul(setting, &end, 10);
-        if (setting == end || *end != '\0' || requested == 0 || requested > GC_MARK_MAX_WORKERS) {
-            heap_fatal("SCOOP_GC_WORKERS must be an integer from 1 to 16");
-        }
-        count = (size_t)requested;
-        scoop_gc_marker.forced = true;
-    } else {
-        count = scoop_platform_bundle()->thread_vm->physical_processor_count(
-            GC_MARK_DEFAULT_MAX_WORKERS);
-    }
+    size_t count = scoop_gc_configure_workers(&scoop_gc_marker.forced);
     for (size_t index = 0; index < GC_MARK_MAX_WORKERS; index++) {
         ScoopGcMarkWorker *worker = &scoop_gc_marker.workers[index];
         worker->id = index;
@@ -200,7 +147,7 @@ static bool has_parallel_work(bool minor) {
     return false;
 }
 
-void scoop_gc_mark_pool_prepare(bool minor) {
+void scoop_gc_executor_prepare(bool minor) {
     if (!scoop_gc_marker.initialized) {
         initialize();
     }
@@ -249,13 +196,13 @@ static void run_pool(size_t task_limit, size_t workers) {
     scoop_runtime_platform_mutex_unlock(&scoop_gc_marker.lock);
 }
 
-void scoop_gc_mark_pool_run(size_t task_limit) {
+void scoop_gc_executor_run(size_t task_limit) {
     if (atomic_load_explicit(&scoop_gc_marker.pending, memory_order_acquire) != 0) {
         run_pool(task_limit, scoop_gc_marker.active_workers);
     }
 }
 
-void scoop_gc_mark_pool_run_fixed(void) {
+void scoop_gc_executor_run_fixed(void) {
     /* Reservation and copying publish every task before entering the pool and
      * cannot generate children. All configured queues remain available to steal. */
     size_t workers = atomic_load_explicit(&scoop_gc_marker.pending, memory_order_acquire);
@@ -272,16 +219,9 @@ void scoop_gc_shutdown(void) {
         return;
     }
     stop_threads();
-    scoop_gc_mark_dispose();
-    scoop_heap_clear_old_slots();
     for (size_t index = 0; index < GC_MARK_MAX_WORKERS; index++) {
-        ScoopGcMarkWorker *worker = &scoop_gc_marker.workers[index];
-        scoop_gc_mark_release_spares(worker);
-        free(worker->queue.tasks);
-        free(worker->blocks);
-        worker->queue.tasks = NULL;
-        worker->blocks = NULL;
-        scoop_runtime_platform_mutex_destroy(&worker->queue.lock);
+        scoop_runtime_platform_mutex_destroy(&scoop_gc_marker.workers[index].queue.lock);
     }
+    scoop_gc_mark_release_workspace();
     scoop_gc_marker.initialized = false;
 }

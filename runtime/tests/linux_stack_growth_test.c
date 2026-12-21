@@ -3,12 +3,10 @@
 
 #include "../src/thread.h"
 
-extern const ScoopThreadVmOps scoop_linux_thread_vm_ops;
-
 ScoopPlatformStackBounds scoop_platform_stack_bounds(void) {
     ScoopPlatformStackBounds bounds;
     ScoopPlatformError error = {0};
-    assert(scoop_linux_thread_vm_ops.stack_bounds(&bounds, &error));
+    assert(scoop_platform_query_stack_bounds(&bounds, &error));
     return bounds;
 }
 

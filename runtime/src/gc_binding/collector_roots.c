@@ -5,50 +5,15 @@
 #include "../thread.h"
 #include "internal.h"
 
-static void scan_thread(const ScoopThreadState *thread, ScoopGcRootVisitor visitor) {
-    visitor.visit_slot((void **)&thread->current_task_context, visitor.context);
-    for (ScoopExceptionRecord *record = thread->active_exceptions; record != NULL;
-         record = record->active_next) {
-        visitor.visit_slot(&record->object, visitor.context);
+static inline void visit_region_entries(const ScoopCallerRootFrame *frame,
+                                        ScoopGcRootVisitor visitor) {
+    for (uint64_t index = 0; index < frame->count; index++) {
+        visitor.visit_region(frame->entries[index].base, frame->entries[index].scan,
+                             visitor.context);
     }
-    for (ScoopPinFrame *frame = thread->pin_frames; frame != NULL; frame = frame->previous) {
-        visitor.visit_slot(&frame->object, visitor.context);
-    }
-    ScoopThreadMode mode = atomic_load_explicit(&thread->poll.mode, memory_order_acquire);
-    bool pending = mode == SCOOP_THREAD_MANAGED_PENDING;
-    if (mode == SCOOP_THREAD_PARKED || mode == SCOOP_THREAD_COLLECTOR) {
-        pending = thread->parked_from == SCOOP_THREAD_MANAGED_PENDING;
-        if (thread->parked_from == SCOOP_THREAD_MANAGED) {
-#ifndef SCOOP_EXPLICIT_FRAMES
-            scoop_gc_visit_managed_stack(thread, visitor);
-#else
-            if (thread->managed_anchor == NULL) scoop_gc_roots_fatal("missing managed anchor");
-#endif
-        } else if (!pending && thread->parked_from != SCOOP_THREAD_NATIVE_BORROWED) {
-            scoop_gc_roots_fatal("parked thread has an invalid source mode");
-        }
-    } else if (mode != SCOOP_THREAD_NATIVE_SAFE && mode != SCOOP_THREAD_NATIVE_SAFE_RETURNING &&
-               !pending) {
-        scoop_gc_roots_fatal("collector observed a non-quiescent thread");
-    }
-    if (pending && (thread->managed_anchor != NULL || thread->managed_stack_boundary == NULL)) {
-        scoop_gc_roots_fatal("pending gateway has an invalid empty segment");
-    }
-    for (ScoopCallerRootFrame *frame = thread->caller_roots; frame != NULL;
-         frame = frame->previous) {
-#ifdef SCOOP_EXPLICIT_FRAMES
-        if (frame->entries == NULL) {
-            void **slots = (void **)(frame + 1);
-            for (uint64_t index = 0; index < frame->count; index++)
-                visitor.visit_slot(&slots[index], visitor.context);
-            continue;
-        }
-#endif
-        for (uint64_t index = 0; index < frame->count; index++) {
-            visitor.visit_region(frame->entries[index].base, frame->entries[index].scan,
-                                 visitor.context);
-        }
-    }
+}
+
+static inline void visit_native_frames(const ScoopThreadState *thread, ScoopGcRootVisitor visitor) {
     for (ScoopNativeRegionRootFrame *frame = thread->native_region_roots; frame != NULL;
          frame = frame->previous) {
         for (uint64_t index = 0; index < frame->count; index++) {
@@ -62,19 +27,40 @@ static void scan_thread(const ScoopThreadState *thread, ScoopGcRootVisitor visit
             visitor.visit_slot(frame->slots[index], visitor.context);
         }
     }
-#ifndef SCOOP_EXPLICIT_FRAMES
-    for (const ScoopThreadTransition *transition = thread->current_transition; transition != NULL;
-         transition = transition->previous) {
-        if (transition->caller_roots == NULL || transition->managed_return_pc == 0 ||
-            transition->managed_stack_pointer == 0 || transition->managed_frame_pointer == 0 ||
-            transition->managed_stack_high == 0) {
-            scoop_gc_roots_fatal("native transition has no exact frozen-segment publication");
-        }
-        scoop_gc_visit_managed_segment(
-            thread, transition->managed_return_pc, transition->managed_stack_pointer,
-            transition->managed_frame_pointer, transition->managed_stack_high, visitor);
-    }
+}
+
+#ifdef SCOOP_EXPLICIT_FRAMES
+#include "explicit_frames.h"
+#else
+#include "machine_frames.h"
 #endif
+
+static void scan_thread(const ScoopThreadState *thread, ScoopGcRootVisitor visitor) {
+    visitor.visit_slot((void **)&thread->current_task_context, visitor.context);
+    for (ScoopExceptionRecord *record = thread->active_exceptions; record != NULL;
+         record = record->active_next) {
+        visitor.visit_slot(&record->object, visitor.context);
+    }
+    for (ScoopPinFrame *frame = thread->pin_frames; frame != NULL; frame = frame->previous) {
+        visitor.visit_slot(&frame->object, visitor.context);
+    }
+    bool managed = false;
+    ScoopThreadMode mode = atomic_load_explicit(&thread->poll.mode, memory_order_acquire);
+    bool pending = mode == SCOOP_THREAD_MANAGED_PENDING;
+    if (mode == SCOOP_THREAD_PARKED || mode == SCOOP_THREAD_COLLECTOR) {
+        pending = thread->parked_from == SCOOP_THREAD_MANAGED_PENDING;
+        managed = thread->parked_from == SCOOP_THREAD_MANAGED;
+        if (!managed && !pending && thread->parked_from != SCOOP_THREAD_NATIVE_BORROWED) {
+            scoop_gc_roots_fatal("parked thread has an invalid source mode");
+        }
+    } else if (mode != SCOOP_THREAD_NATIVE_SAFE && mode != SCOOP_THREAD_NATIVE_SAFE_RETURNING &&
+               !pending) {
+        scoop_gc_roots_fatal("collector observed a non-quiescent thread");
+    }
+    if (pending && (thread->managed_anchor != NULL || thread->managed_stack_boundary == NULL)) {
+        scoop_gc_roots_fatal("pending gateway has an invalid empty segment");
+    }
+    visit_thread_frames(thread, managed, visitor);
 }
 
 void scoop_gc_scan_roots(ScoopGcRootVisitor visitor) {

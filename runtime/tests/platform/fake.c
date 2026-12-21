@@ -8,11 +8,11 @@
 #include "../../src/platform/platform.h"
 
 #if defined(__linux__)
-extern const ScoopThreadVmOps scoop_linux_thread_vm_ops;
-#define TEST_THREAD_VM_OPS scoop_linux_thread_vm_ops
+extern const ScoopMappingOps scoop_linux_mapping_ops;
+#define TEST_MAPPING_OPS scoop_linux_mapping_ops
 #else
-extern const ScoopThreadVmOps scoop_darwin_thread_vm_ops;
-#define TEST_THREAD_VM_OPS scoop_darwin_thread_vm_ops
+extern const ScoopMappingOps scoop_darwin_mapping_ops;
+#define TEST_MAPPING_OPS scoop_darwin_mapping_ops
 #endif
 /* The fixture uses synthetic AArch64 frames on every host. Its OS component
  * operates on real host threads and mappings. */
@@ -40,7 +40,7 @@ static const ScoopMetadataImageOps fake_metadata_ops = {
 bool scoop_test_vm_fail_mappings;
 bool scoop_test_vm_fail_discards;
 void (*scoop_test_vm_discard_observer)(void *base, size_t size);
-static ScoopThreadVmOps fake_vm_ops;
+static ScoopMappingOps fake_vm_ops;
 static pthread_once_t fake_vm_once = PTHREAD_ONCE_INIT;
 
 static bool fake_reserve(size_t size, size_t alignment, void **mapping,
@@ -49,7 +49,7 @@ static bool fake_reserve(size_t size, size_t alignment, void **mapping,
         error->code = SCOOP_PLATFORM_VM_OPERATION_FAILED;
         return false;
     }
-    return TEST_THREAD_VM_OPS.reserve_read_write(size, alignment, mapping, error);
+    return TEST_MAPPING_OPS.reserve_read_write(size, alignment, mapping, error);
 }
 
 static bool fake_discard(void *base, size_t size, ScoopPlatformError *error) {
@@ -60,18 +60,18 @@ static bool fake_discard(void *base, size_t size, ScoopPlatformError *error) {
         error->code = SCOOP_PLATFORM_VM_OPERATION_FAILED;
         return false;
     }
-    return TEST_THREAD_VM_OPS.discard_pages(base, size, error);
+    return TEST_MAPPING_OPS.discard_pages(base, size, error);
 }
 
 static void initialize_fake_vm(void) {
-    fake_vm_ops = TEST_THREAD_VM_OPS;
+    fake_vm_ops = TEST_MAPPING_OPS;
     fake_vm_ops.reserve_read_write = fake_reserve;
     fake_vm_ops.discard_pages = fake_discard;
 }
 
 static const ScoopPlatformBundle fake_bundle = {
     .metadata_images = &fake_metadata_ops,
-    .thread_vm = &fake_vm_ops,
+    .mapping = &fake_vm_ops,
     .managed_frames = &scoop_darwin_aarch64_managed_frame_ops,
 };
 
@@ -107,7 +107,7 @@ const char *scoop_platform_error_message(ScoopPlatformErrorCode code) {
 ScoopPlatformStackBounds scoop_platform_stack_bounds(void) {
     ScoopPlatformStackBounds bounds;
     ScoopPlatformError error = {0};
-    if (!scoop_platform_bundle()->thread_vm->stack_bounds(&bounds, &error)) {
+    if (!scoop_platform_query_stack_bounds(&bounds, &error)) {
         fprintf(stderr, "fake platform: %s\n", scoop_platform_error_message(error.code));
         abort();
     }

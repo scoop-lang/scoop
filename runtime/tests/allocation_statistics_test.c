@@ -47,7 +47,7 @@ static NurseryNode *check_collection_baselines(void) {
     (void)nursery_node(3);
     ScoopAllocationContext *allocation = scoop_rt_allocation_context;
     ScoopGcAllocationCounters *inline_counts =
-        (void *)((char *)allocation + SCOOP_ALLOCATION_COUNTERS_OFFSET);
+        (void *)((char *)allocation + SCOOP_GC_ALLOCATION_COUNTERS_OFFSET);
     uint64_t objects_before = atomic_load(&inline_counts->nursery_objects);
     uint64_t bytes_before = atomic_load(&inline_counts->nursery_bytes);
     void *inline_node =

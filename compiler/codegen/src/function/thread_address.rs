@@ -15,7 +15,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let symbol = symbol.logical_symbol();
         let global = self.llvm.get_global(symbol).unwrap_or_else(|| {
             let global = self.llvm.add_global(ptr, None, symbol);
-            global.set_thread_local(true);
+            global.set_thread_local(self.gc.thread.is_tls());
             global
         });
         let load_context = |lazy: bool| {
@@ -33,7 +33,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             }
             Ok(value.into_pointer_value())
         };
-        if !self.reuse_thread_addresses {
+        if self.gc.thread != (crate::target::gc::ThreadAddress::Tls { cache: true }) {
             return Ok((load_context(false)?, None));
         }
         let slot = match cache {

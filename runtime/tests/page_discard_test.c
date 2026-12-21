@@ -184,7 +184,7 @@ static void check_multi_block_pages(const ScoopTypeDescriptor *whole_block_td) {
 }
 
 int main(void) {
-    page_size = scoop_platform_bundle()->thread_vm->page_size();
+    page_size = scoop_platform_bundle()->mapping->page_size();
     ScoopTypeDescriptor filler_td = bytes_td;
     filler_td.type_id = 912;
     size_t within_block = page_size < GC_BLOCK_SIZE ? page_size : GC_BLOCK_SIZE;

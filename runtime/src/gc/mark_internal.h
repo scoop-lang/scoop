@@ -4,7 +4,11 @@
 #include "gc_internal.h"
 #include "heap_internal.h"
 
+#if defined(SCOOP_GC_SERIAL)
+#define GC_MARK_MAX_WORKERS 1
+#else
 #define GC_MARK_MAX_WORKERS SCOOP_GC_MAX_WORKERS
+#endif
 #define GC_MARK_DEFAULT_MAX_WORKERS 8
 #define GC_MARK_BATCH 64
 #define GC_MARK_CHUNK 1024
@@ -82,7 +86,9 @@ typedef struct ScoopGcMarkTask {
 } ScoopGcMarkTask;
 
 typedef struct ScoopGcMarkQueue {
+#if !defined(SCOOP_GC_SERIAL)
     ScoopPlatformMutex lock;
+#endif
     ScoopGcMarkTask *tasks;
     size_t capacity;
     size_t first;
@@ -107,8 +113,10 @@ typedef struct ScoopGcMarkRegion {
 typedef struct ScoopGcMarkWorker {
     _Alignas(128) ScoopGcMarkQueue queue;
     _Alignas(128) size_t id;
+#if !defined(SCOOP_GC_SERIAL)
     ScoopPlatformThread thread;
     uint64_t initial_phase;
+#endif
     bool minor;
     bool slot_layout;
     ScoopGcMarkBlockCount *blocks;
@@ -137,6 +145,9 @@ typedef struct ScoopGcMarkWorker {
 } ScoopGcMarkWorker;
 
 typedef struct ScoopGcMarker {
+#if defined(SCOOP_GC_SERIAL)
+    size_t pending;
+#else
     ScoopPlatformMutex lock;
     ScoopPlatformCondition phase_changed;
     ScoopPlatformCondition work_available;
@@ -150,10 +161,11 @@ typedef struct ScoopGcMarker {
     size_t finished_workers;
     size_t task_limit;
     uint64_t phase;
-    uint64_t marked;
-    bool initialized;
     bool forced;
     bool stopping;
+#endif
+    uint64_t marked;
+    bool initialized;
     bool updating;
     ScoopGcSlotVisitor update_visitor;
     void *update_context;
@@ -174,16 +186,44 @@ typedef struct ScoopGcMarkVisit {
 
 extern ScoopGcMarker scoop_gc_marker;
 
-void scoop_gc_mark_pool_prepare(bool minor);
-void scoop_gc_mark_pool_run(size_t task_limit);
-void scoop_gc_mark_pool_run_fixed(void);
+static inline size_t scoop_gc_worker_count(void) {
+#if defined(SCOOP_GC_SERIAL)
+    return 1;
+#else
+    return scoop_gc_marker.active_workers;
+#endif
+}
+
+/* A slice starts and ends with no workers running. Only publication races. */
+static inline size_t scoop_gc_outstanding(void) {
+#if defined(SCOOP_GC_SERIAL)
+    return scoop_gc_marker.pending;
+#else
+    return atomic_load_explicit(&scoop_gc_marker.pending, memory_order_relaxed);
+#endif
+}
+
+static inline void scoop_gc_set_outstanding(size_t count) {
+#if defined(SCOOP_GC_SERIAL)
+    scoop_gc_marker.pending = count;
+#else
+    atomic_store_explicit(&scoop_gc_marker.pending, count, memory_order_relaxed);
+#endif
+}
+
+size_t scoop_gc_configure_workers(bool *forced);
+void scoop_gc_executor_prepare(bool minor);
+void scoop_gc_executor_run(size_t task_limit);
+void scoop_gc_executor_run_fixed(void);
+#if !defined(SCOOP_GC_SERIAL)
 void scoop_gc_mark_notify_work(bool complete);
+#endif
 void scoop_gc_mark_queue_push(ScoopGcMarkWorker *worker, ScoopGcMarkTask task);
 void scoop_gc_mark_enqueue_remembered(void);
 bool scoop_gc_mark_queue_take(ScoopGcMarkWorker *worker, ScoopGcMarkTask *task);
 void scoop_gc_mark_task_done(void);
 void scoop_gc_mark_flush(ScoopGcMarkWorker *worker);
-void scoop_gc_mark_release_spares(ScoopGcMarkWorker *worker);
+void scoop_gc_mark_release_workspace(void);
 void scoop_gc_mark_slot(void **slot, void *context);
 void scoop_gc_mark_range(void *object, const uint64_t *scan, ScoopGcMarkVisit *visit,
                          uintptr_t begin, uintptr_t end);

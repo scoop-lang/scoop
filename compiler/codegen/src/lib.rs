@@ -50,8 +50,7 @@ use scoop_lir::{
 const SCAN_ARRAY: u64 = u64::MAX;
 const SCAN_SEQUENCE: u64 = u64::MAX - 1;
 
-/// Card granularity of the write barrier: one card per 512 bytes.
-const CARD_SHIFT: u64 = 9;
+const CARD_SHIFT: u64 = scoop_lir::gc_layout::IMMIX.card_shift() as u64;
 
 mod error;
 pub use error::{CodegenError, CodegenErrorKind};

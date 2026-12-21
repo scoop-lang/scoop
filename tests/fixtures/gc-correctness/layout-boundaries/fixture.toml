@@ -1,0 +1,15 @@
+schema = 1
+name = "gc-layout-boundaries"
+root = "program.scoop"
+inputs = ["program.scoop"]
+tools = ["scoop"]
+tags = ["gc-correctness", "gc", "nursery", "abi", "barrier"]
+
+[[steps]]
+name = "run"
+argv = ["${scoop}", "run", {each = "${link_args}"}, "${root}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--release", "--message-format", "json"]
+exit = 0
+stdout = "8056\n8064\n8072\n16248\n16256\n16264\n32632\n32640\n0\n13200\n"
+stderr = ""
+json = "stderr"
+diagnostics = []

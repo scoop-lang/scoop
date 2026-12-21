@@ -24,7 +24,7 @@ ScoopGcAllocationTotals scoop_gc_allocation_totals_locked(void) {
 }
 
 void scoop_gc_resident_memory(uint64_t *current, uint64_t *peak) {
-    scoop_platform_bundle()->thread_vm->resident_memory(current, peak);
+    scoop_platform_resident_memory(current, peak);
 }
 
 #ifdef SCOOP_THREAD_TESTING

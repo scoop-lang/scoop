@@ -1,9 +1,10 @@
 //! Managed TLAB allocation fast path and collecting slow path.
 
 use super::*;
+use crate::target::gc::{Completion, Reservation};
 
 /// One Immix block minus its reserved first line (runtime spec 3.1).
-const REGULAR_MANAGED_OBJECT_MAX_SIZE: u64 = 32768 - 128;
+const REGULAR_MANAGED_OBJECT_MAX_SIZE: u64 = scoop_lir::gc_layout::IMMIX.regular_max();
 
 pub(in crate::function) struct AllocationResult<'ctx> {
     pub object: PointerValue<'ctx>,
@@ -61,7 +62,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let i64_ty = context.i64_type();
 
         let (alignment, nursery_eligible) = self.allocation_parameters(descriptor, layout)?;
-        let layout = layout.filter(|_| self.optimize_allocations);
+        let allocation = self.gc.allocation;
         let alignment_mask = builder
             .build_int_sub(
                 alignment,
@@ -101,19 +102,21 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             .map_err(|error| {
                 CodegenError::backend(format!("allocation size alignment: {error}"), error)
             })?;
-        if self.reuse_thread_addresses
-            && ([nursery_eligible, size_valid]
-                .into_iter()
-                .any(|condition| condition.get_zero_extended_constant() == Some(0))
-                || aligned_size
-                    .get_zero_extended_constant()
-                    .is_some_and(|size| size > REGULAR_MANAGED_OBJECT_MAX_SIZE))
-        {
+        let ineligible = [nursery_eligible, size_valid]
+            .into_iter()
+            .any(|condition| condition.get_zero_extended_constant() == Some(0))
+            || aligned_size
+                .get_zero_extended_constant()
+                .is_some_and(|size| size > REGULAR_MANAGED_OBJECT_MAX_SIZE);
+        let Reservation::Tlab(completion) = allocation.reserve(
+            ineligible,
+            layout.is_some_and(|layout| layout.nursery_eligible),
+        ) else {
             return Ok(AllocationResult {
                 object: self.slow_allocation(descriptor, requested_size, safepoint, live)?,
                 young: None,
             });
-        }
+        };
 
         let allocation_context = self.allocation_context()?;
         let allocation_ty = super::allocation_metadata::allocation_context_type(context);
@@ -145,12 +148,18 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             .map_err(|error| {
                 CodegenError::backend(format!("convert TLAB limit: {error}"), error)
             })?;
-        let direct_bump = self.optimize_allocations
-            && self.optimize_tlab_range
+        let direct_bump = allocation.direct_bump
             && alignment.get_zero_extended_constant() == Some(8)
             && aligned_size
                 .get_zero_extended_constant()
-                .is_some_and(|size| (16..=REGULAR_MANAGED_OBJECT_MAX_SIZE).contains(&size));
+                .is_some_and(|size| {
+                    (self
+                        .profile
+                        .lir_target_profile()
+                        .object_header_layout()
+                        .size()..=REGULAR_MANAGED_OBJECT_MAX_SIZE)
+                        .contains(&size)
+                });
         let object_int = if direct_bump {
             // Every live cursor is already header-aligned.
             cursor_int
@@ -266,12 +275,15 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         builder.build_store(cursor_slot, next).map_err(|error| {
             CodegenError::backend(format!("publish TLAB cursor: {error}"), error)
         })?;
-        if layout.is_some_and(|layout| layout.nursery_eligible) {
+        if let Completion::Inline { clear_limit } = completion {
             let clear_size = if let (Some(out), Some(size)) = (
                 initialization_result,
                 aligned_size.get_zero_extended_constant(),
             ) {
-                i64_ty.const_int(self.initialization_clear_size(out, size)?, false)
+                i64_ty.const_int(
+                    self.initialization_clear_size(out, size, clear_limit)?,
+                    false,
+                )
             } else {
                 aligned_size
             };
@@ -311,7 +323,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         phi.add_incoming(&[(&object, fast_end), (&slow_object, slow_block)]);
         Ok(AllocationResult {
             object: phi.as_basic_value().into_pointer_value(),
-            young: self.optimize_allocations.then_some(fast),
+            young: allocation.track_young.then_some(fast),
         })
     }
 

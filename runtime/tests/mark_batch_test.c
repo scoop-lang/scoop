@@ -109,7 +109,7 @@ static void check_bounded_continuation(size_t workers) {
     scoop_gc_mark_begin(false, blocks);
     scoop_gc_mark_roots();
     scoop_gc_mark_publish();
-    scoop_gc_mark_pool_run(1);
+    scoop_gc_executor_run(1);
     size_t queued = 0;
     for (size_t index = 0; index < workers; index++) {
         const ScoopGcMarkWorker *worker = &scoop_gc_marker.workers[index];

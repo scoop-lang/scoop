@@ -1,7 +1,10 @@
 # runtime
 
 The C runtime implements a generational moving Immix collector and the
-runtime-owned exception ABI:
+runtime-owned exception ABI. The [build profile](../compiler/toolchain/src/runtime.rs)
+selects [source groups](../compiler/toolchain/src/runtime/sources.rs) for each target.
+See the [composition and verification notes](../docs/runtime/PROGRESS.md) for
+alternative builds and their matching compiler and sysroot.
 
 - `src/boxing.c` implements descriptor-checked boxing and unboxing,
   including zero-sized payloads;
@@ -9,11 +12,14 @@ runtime-owned exception ABI:
   to ordinary runtime code, including an inline copy with its range barrier;
 - `src/value_shape.c` computes managed allocation sizes and checks dynamic
   counts, exact object sizes and operation-specific representation bounds;
-- `src/gc/heap.c` owns region-external block/object metadata;
+- `src/gc/heap.c` initializes the heap and exposes its lock. `configuration.c`
+  reads heap options at startup and worker options at executor initialization.
+  `blocks.c` manages ordinary blocks and `free_runs.c` tracks free runs.
 - `src/gc/regions.c` owns 16 MiB ordinary regions and independently sized large
   mappings; `page_map.c` publishes their sparse address index, and `cards.c`
   implements the native range barrier;
-- `src/gc/allocation.c` owns nursery TLABs and pretenured allocation;
+- `src/gc/allocation.c` selects allocation paths. `tlab.h` handles nursery
+  refill and `capacity.c` computes nursery limits and reserves.
 - `src/gc/mutator.c` owns per-thread allocation state and detached accounting;
   its private state embeds the existing generated-code TLAB context as a prefix;
 - `src/gc/evacuation_sources.c` selects sparse unpinned regions for ordinary full
@@ -24,11 +30,14 @@ runtime-owned exception ABI:
   dead objects and rebuilds live lines and reusable holes; `block_release.c`
   retires block metadata and protects stress quarantine; `memory_return.c`
   discards empty pages and removes empty mappings after reference updates;
-- `src/gc/collector.c` coordinates minor/full tracing and relocation;
-  `remembered.c` finds old objects intersecting dirty cards;
-- `src/gc/mark.c` retains the first-marked live set for relocation; `mark_objects.c`
-  owns atomic marking and batched scans, `mark_queue.c` owns task publication and
-  stealing, and `mark_pool.c` coordinates persistent internal marker threads;
+- `src/gc/collector.c` coordinates minor and full collections. `trace.c`
+  advances the tracing cycle, `relocation.c` coordinates the move and update
+  phases, and `evacuation_copy.c` copies marked objects. `remembered.c` finds
+  old objects intersecting dirty cards.
+- `src/gc/mark.c` scans roots and dirty groups. `mark_workspace.c` manages
+  live lists and reusable storage, `mark_objects.c` owns atomic marking and
+  batched scans, and `mark_queue.c` publishes work. `mark_serial.c` and
+  `mark_pool.c` use the same task operations from `mark_task.h`.
 - `src/gc/pressure.c` deliberately ignores external pressure hints; the public
   `gc_binding/pressure.c` facade remains GC-free, including in release hooks;
 - `src/gc/statistics.c` exposes allocation, promotion, scanning, collector phase
@@ -45,9 +54,9 @@ runtime-owned exception ABI:
   to the existing thread registry without maintaining a second directory;
 - `src/gc/handles.c` owns handle roots and pin counts, with scoped thread pin
   slots enumerated by the binding;
-- `src/thread.c` owns thread attachment and registry lifecycle; `src/thread/`
-  separates STW collection, managed/native transitions, root frames, and
-  debug queries. `src/thread/foreign.c` registers native host threads and
+- `src/thread.c` owns thread attachment and registry lifecycle. `src/thread/`
+  separates current-thread storage, world coordination, scoped roots,
+  managed/native transitions and debug queries. `src/thread/foreign.c` registers native host threads and
   detaches POSIX owners on thread exit;
 - `src/eh.c` owns `ScoopExceptionRecord`, per-thread active and caught lists,
   and throw/begin/end/rethrow; the collector visits each active record's
@@ -105,13 +114,16 @@ indexed separately, and region reclamation runs only after full collection.
 Remembered-card scanning and clearing still use the region directory; scanning
 uses `memchr` to skip contiguous clean cards without changing dirty-card order.
 
-Ordinary regions grow on demand and contain 32 KiB blocks with 128-byte lines.
+Ordinary regions grow on demand. The [shared layout](../compiler/lir/src/gc_layout.rs)
+defaults to 32 KiB blocks, 128-byte lines and 512-byte cards. One card group
+covers one block.
 Large objects use independent mappings rounded to 64 KiB, including objects
 larger than the former 1 GiB arena. Alignment padding is unmapped immediately;
 dead large mappings are removed after reference updates. Block and TLAB
-metadata identify their owning region. Generated single-slot barriers perform
-four acquire radix loads and mark the region's 512-byte card; range barriers
-cover the complete destination range without allocation or a heap lock.
+metadata identify their owning region. Generated single-slot barriers mark the destination card. Sparse mapping
+lookup uses four acquire radix loads on 64-bit targets and two on 32-bit
+targets. Eligible arrays can use the owner directly. Range barriers cover
+the complete destination range without allocation or a heap lock.
 Ordinary full collection keeps the densest region and considers other unpinned
 regions with at most one quarter live bytes for evacuation. Targets reuse holes
 in live old blocks before empty blocks; reserved targets must occupy fewer empty
@@ -129,7 +141,12 @@ process current/peak RSS. Advice success is not a promise of immediate RSS chang
 M34 implementation and measurement status is tracked in
 [the parallel marking measurements](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md).
 
-Marking runs after all mutators stop. Collections with less than 4 MiB of
+Marking runs after all mutators stop. WASI uses the serial executor, with one
+workspace and no worker pool. A serial build on a multithreaded host keeps
+the regular mutator handshake. Both validate the worker setting and run on
+the coordinator.
+
+In builds with a worker pool, collections with less than 4 MiB of
 candidate scan ranges use the coordinator alone. Full collection counts active
 heap blocks; minor collection counts young blocks and the coverage of registered
 dirty card groups whose blocks are still active and old. Young groups are not

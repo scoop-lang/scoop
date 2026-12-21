@@ -28,19 +28,25 @@ static void grow_queue(ScoopGcMarkQueue *queue) {
 
 void scoop_gc_mark_queue_push(ScoopGcMarkWorker *worker, ScoopGcMarkTask task) {
     /* The parent remains outstanding until every child has been published. */
-    size_t previous = atomic_fetch_add_explicit(&scoop_gc_marker.pending, 1, memory_order_relaxed);
     ScoopGcMarkQueue *queue = &worker->queue;
+#if defined(SCOOP_GC_SERIAL)
+    scoop_gc_marker.pending++;
+#else
+    size_t previous = atomic_fetch_add_explicit(&scoop_gc_marker.pending, 1, memory_order_relaxed);
     scoop_runtime_platform_mutex_lock(&queue->lock);
+#endif
     if (queue->count == queue->capacity) {
         grow_queue(queue);
     }
     queue->tasks[queue_index(queue, queue->first + queue->count)] = task;
     queue->count++;
+#if !defined(SCOOP_GC_SERIAL)
     scoop_runtime_platform_mutex_unlock(&queue->lock);
     /* A lone successor can be consumed by its active publisher without waking the pool. */
     if (previous >= 2) {
         scoop_gc_mark_notify_work(false);
     }
+#endif
 }
 
 /* The original links and cards remain intact through minor relocation. Workers
@@ -61,12 +67,22 @@ void scoop_gc_mark_enqueue_remembered(void) {
                                                                       .kind = SCOOP_MARK_DIRTY_TASK,
                                                                       .data.dirty.group = group,
                                                                   });
-        if (++owner == scoop_gc_marker.active_workers) {
+        if (++owner == scoop_gc_worker_count()) {
             owner = 0;
         }
     }
 }
 
+#if defined(SCOOP_GC_SERIAL)
+bool scoop_gc_mark_queue_take(ScoopGcMarkWorker *worker, ScoopGcMarkTask *task) {
+    ScoopGcMarkQueue *queue = &worker->queue;
+    if (queue->count == 0) {
+        return false;
+    }
+    *task = queue->tasks[--queue->count];
+    return true;
+}
+#else
 static bool take(ScoopGcMarkQueue *queue, bool steal, ScoopGcMarkTask *task) {
     scoop_runtime_platform_mutex_lock(&queue->lock);
     bool found = queue->count != 0;
@@ -86,10 +102,10 @@ bool scoop_gc_mark_queue_take(ScoopGcMarkWorker *worker, ScoopGcMarkTask *task) 
     if (take(&worker->queue, false, task)) {
         return true;
     }
-    for (size_t distance = 1; distance < scoop_gc_marker.active_workers; distance++) {
+    for (size_t distance = 1; distance < scoop_gc_worker_count(); distance++) {
         size_t index = worker->id + distance;
-        if (index >= scoop_gc_marker.active_workers) {
-            index -= scoop_gc_marker.active_workers;
+        if (index >= scoop_gc_worker_count()) {
+            index -= scoop_gc_worker_count();
         }
         if (take(&scoop_gc_marker.workers[index].queue, true, task)) {
             worker->stolen_tasks++;
@@ -99,12 +115,20 @@ bool scoop_gc_mark_queue_take(ScoopGcMarkWorker *worker, ScoopGcMarkTask *task) 
     return false;
 }
 
+#endif
+
 void scoop_gc_mark_task_done(void) {
+#if defined(SCOOP_GC_SERIAL)
+    size_t previous = scoop_gc_marker.pending--;
+#else
     size_t previous = atomic_fetch_sub_explicit(&scoop_gc_marker.pending, 1, memory_order_acq_rel);
+#endif
     if (previous == 0) {
         heap_fatal("mark task completed without outstanding work");
     }
+#if !defined(SCOOP_GC_SERIAL)
     if (previous == 1) {
         scoop_gc_mark_notify_work(true);
     }
+#endif
 }

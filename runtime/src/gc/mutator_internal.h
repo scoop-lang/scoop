@@ -4,20 +4,22 @@
 #include "../generated_entries.h"
 #include "mutator.h"
 
+#define GC_TLAB_RESERVE_BLOCKS 3
+
 struct ScoopGcMutator {
     ScoopAllocationContext allocation;
     struct ScoopGcBlockMeta *allocation_block;
-    struct ScoopGcBlockMeta *reserved_blocks[3];
+    struct ScoopGcBlockMeta *reserved_blocks[GC_TLAB_RESERVE_BLOCKS];
     size_t reserved_count;
-    _Alignas(128) ScoopGcAllocationCounters counters;
+    _Alignas(SCOOP_GC_ALLOCATION_COUNTERS_OFFSET) ScoopGcAllocationCounters counters;
 };
 
 _Static_assert(offsetof(ScoopGcMutator, allocation) == 0,
                "the generated TLAB context must be the mutator prefix");
-_Static_assert(offsetof(ScoopGcMutator, counters) % 128 == 0 && _Alignof(ScoopGcMutator) == 128,
+_Static_assert(_Alignof(ScoopGcMutator) == SCOOP_GC_ALLOCATION_COUNTERS_OFFSET,
                "allocation counters must occupy a separate cache line");
-_Static_assert(offsetof(ScoopGcMutator, counters) == SCOOP_ALLOCATION_COUNTERS_OFFSET &&
-                   sizeof(ScoopGcMutator) == 256,
+_Static_assert(offsetof(ScoopGcMutator, counters) == SCOOP_GC_ALLOCATION_COUNTERS_OFFSET &&
+                   sizeof(ScoopGcMutator) == 2 * SCOOP_GC_ALLOCATION_COUNTERS_OFFSET,
                "block reserves must fit existing mutator alignment space");
 
 _Noreturn void scoop_gc_mutator_fatal(const char *message);

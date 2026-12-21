@@ -149,8 +149,12 @@ pub(crate) fn optimize(
             finish_managed_optimization(function, machine)?;
         }
     }
-    crate::gc_regions::inline_array_queries(module, machine)?;
-    crate::gc_card_groups::inline_fast_paths(module, machine)?;
+    // The operation itself encodes the owner lookup. Always legalize
+    // any that survived loop optimization, including in imported IR.
+    crate::gc_regions::inline_array_queries(module, machine, profile.lir_target_profile())?;
+    if profile.gc().cards.inline_group_test {
+        crate::gc_card_groups::inline_fast_paths(module, machine)?;
+    }
     aggregate_values::expose(module, profile.managed_address_space_contract())?;
     if profile.optimization() == scoop_lir::OptimizationMode::Release {
         finish_exposed_optimization(module, machine)?;
@@ -214,19 +218,12 @@ pub(crate) fn lower(
     // registration counts. Returning calls retain their call-duration roots.
     lowered::discard_terminal_relocations(module);
     crate::debug::finalize_values(module);
-    if profile
-        .lir_target_selection()
-        .backend()
-        .contract()
-        .stack_roots
-        == scoop_lir::StackRoots::ExplicitFrames
-    {
-        return lowered::explicit_frames(module, profile);
+    match profile.gc().roots {
+        crate::target::gc::Roots::Explicit => lowered::explicit_frames(module, profile),
+        crate::target::gc::Roots::Machine {
+            explicit_call_slots,
+        } => Ok(lowered::finalize(module, explicit_call_slots)),
     }
-    Ok(lowered::finalize(
-        module,
-        profile.tuning().explicit_call_root_slots,
-    ))
 }
 
 #[cfg(test)]

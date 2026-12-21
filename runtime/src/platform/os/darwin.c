@@ -21,7 +21,7 @@
 #error "the Darwin OS component requires macOS or iOS"
 #endif
 
-static bool darwin_stack_bounds(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error) {
+bool scoop_platform_query_stack_bounds(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error) {
     if (bounds == NULL || error == NULL) {
         return false;
     }
@@ -44,7 +44,7 @@ static size_t darwin_page_size(void) {
     return size > 0 ? (size_t)size : 0;
 }
 
-static size_t darwin_physical_processor_count(size_t limit) {
+size_t scoop_platform_physical_processor_count(size_t limit) {
     int cores = 0;
     size_t size = sizeof cores;
     long count = sysctlbyname("hw.physicalcpu", &cores, &size, NULL, 0) == 0 && cores > 0
@@ -106,7 +106,7 @@ static bool darwin_discard_pages(void *base, size_t size, ScoopPlatformError *er
     return true;
 }
 
-static void darwin_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes) {
+void scoop_platform_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes) {
     *current_bytes = *peak_bytes = 0;
     mach_task_basic_info_data_t info;
     mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
@@ -120,13 +120,10 @@ static void darwin_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes
     }
 }
 
-const ScoopThreadVmOps scoop_darwin_thread_vm_ops = {
-    .stack_bounds = darwin_stack_bounds,
+const ScoopMappingOps scoop_darwin_mapping_ops = {
     .reserve_read_write = darwin_reserve_read_write,
     .page_size = darwin_page_size,
-    .physical_processor_count = darwin_physical_processor_count,
     .protect_none = darwin_protect_none,
     .release_mapping = darwin_release_mapping,
     .discard_pages = darwin_discard_pages,
-    .resident_memory = darwin_resident_memory,
 };

@@ -30,7 +30,7 @@ int scoop_test_mark_broadcast(pthread_cond_t *condition) {
 
 static void *run_phase(void *context) {
     (void)context;
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
     return NULL;
 }
 
@@ -46,7 +46,7 @@ int main(void) {
     char setting[16];
     snprintf(setting, sizeof setting, "%d", GC_MARK_MAX_WORKERS);
     assert(setenv("SCOOP_GC_WORKERS", setting, 1) == 0);
-    scoop_gc_mark_pool_prepare(false);
+    scoop_gc_executor_prepare(false);
     assert(scoop_gc_marker.active_workers == GC_MARK_MAX_WORKERS);
 
     /* Publishing roots before a phase has no waiting consumers to notify. */
@@ -55,7 +55,7 @@ int main(void) {
     }
     assert(atomic_load(&work_signals) == 0);
     assert(atomic_load(&work_broadcasts) == 0);
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
     assert(atomic_load(&scoop_gc_marker.pending) == 0);
     assert(atomic_load(&scoop_gc_marker.waiting_workers) == 0);
 

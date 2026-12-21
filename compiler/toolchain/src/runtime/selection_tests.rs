@@ -15,7 +15,7 @@ struct ExpectedComponents {
     managed_entry: &'static str,
 
     metadata_image_ops: &'static str,
-    thread_vm_ops: &'static str,
+    mapping_ops: &'static str,
     managed_frame_ops: &'static str,
     c_long_size: &'static str,
     image_machine: Option<&'static str>,
@@ -65,7 +65,7 @@ fn assert_components(target: LirTargetProfile, expected: ExpectedComponents) {
     assert_eq!(has_flag("-mno-red-zone"), expected.no_red_zone);
     for expected_flag in [
         expected.metadata_image_ops,
-        expected.thread_vm_ops,
+        expected.mapping_ops,
         expected.managed_frame_ops,
         expected.c_long_size,
     ] {
@@ -140,7 +140,7 @@ fn current_targets_compose_runtime_from_independent_facts() {
             managed_entry: "runtime/src/platform/frame/darwin_aarch64_macho.S",
 
             metadata_image_ops: "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_macho_metadata_image_ops",
-            thread_vm_ops: "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_darwin_thread_vm_ops",
+            mapping_ops: "-DSCOOP_PLATFORM_MAPPING_OPS=scoop_darwin_mapping_ops",
             managed_frame_ops: "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_darwin_aarch64_managed_frame_ops",
             c_long_size: "-DSCOOP_TARGET_LONG_SIZE=8",
             image_machine: None,
@@ -161,7 +161,7 @@ fn current_targets_compose_runtime_from_independent_facts() {
             managed_entry: "runtime/src/platform/frame/sysv_amd64_macho.S",
 
             metadata_image_ops: "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_macho_metadata_image_ops",
-            thread_vm_ops: "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_darwin_thread_vm_ops",
+            mapping_ops: "-DSCOOP_PLATFORM_MAPPING_OPS=scoop_darwin_mapping_ops",
             managed_frame_ops: "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_sysv_amd64_managed_frame_ops",
             c_long_size: "-DSCOOP_TARGET_LONG_SIZE=8",
             image_machine: None,
@@ -186,7 +186,7 @@ fn current_targets_compose_runtime_from_independent_facts() {
                 managed_entry: "runtime/src/platform/frame/sysv_amd64_elf.S",
 
                 metadata_image_ops: "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_linux_elf_metadata_image_ops",
-                thread_vm_ops: "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_linux_thread_vm_ops",
+                mapping_ops: "-DSCOOP_PLATFORM_MAPPING_OPS=scoop_linux_mapping_ops",
                 managed_frame_ops: "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_sysv_amd64_managed_frame_ops",
                 c_long_size: "-DSCOOP_TARGET_LONG_SIZE=8",
                 image_machine: None,
@@ -213,7 +213,7 @@ fn current_targets_compose_runtime_from_independent_facts() {
                 managed_entry: "runtime/src/platform/frame/windows_amd64_coff_managed_entry.S",
 
                 metadata_image_ops: "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_pe_metadata_image_ops",
-                thread_vm_ops: "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_windows_thread_vm_ops",
+                mapping_ops: "-DSCOOP_PLATFORM_MAPPING_OPS=scoop_windows_mapping_ops",
                 managed_frame_ops: "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_windows_amd64_managed_frame_ops",
                 c_long_size: "-DSCOOP_TARGET_LONG_SIZE=4",
                 image_machine: Some("-DSCOOP_PE_IMAGE_MACHINE=IMAGE_FILE_MACHINE_AMD64"),
@@ -279,7 +279,13 @@ fn explicit_roots_do_not_link_stack_walkers_or_native_unwinders() {
             || file.contains("libbacktrace")
             || file.contains("lsda")
             || file.ends_with(".S")));
+        let wasi = target == scoop_target_data::WASM32_WASIP1;
+        assert_eq!(files.contains(&"runtime/src/startup/load.c"), !wasi);
+        assert_eq!(files.contains(&"runtime/src/startup/modules.c"), !wasi);
+        assert_eq!(files.contains(&"runtime/src/thread/foreign.c"), !wasi);
+        assert_eq!(files.contains(&"runtime/src/thread/scoped.c"), wasi);
         let flags = profile.runtime_c_flags();
+        assert_eq!(flags.iter().any(|f| f == "-DSCOOP_SINGLE_MUTATOR=1"), wasi);
         for flag in [
             "SCOOP_TARGET_LONG_SIZE=4",
             "SCOOP_TARGET_POINTER_SIZE=4",
@@ -287,6 +293,26 @@ fn explicit_roots_do_not_link_stack_walkers_or_native_unwinders() {
             "SCOOP_EXPLICIT_EH=1",
         ] {
             assert!(flags.contains(&format!("-D{flag}")), "{flag}");
+        }
+    }
+}
+
+#[test]
+fn explicit_frames_select_the_executor_separately_from_the_frame_protocol() {
+    use scoop_target_data::{LINUX_ARMV7_GNU, WASM32_WASIP1};
+    for (target, single) in [(LINUX_ARMV7_GNU, false), (WASM32_WASIP1, true)] {
+        let serial = single || cfg!(feature = "gc-serial");
+        let profile = ValidatedRuntimeBuildProfile::for_target(target).unwrap();
+        let flags = profile.runtime_c_flags();
+        assert_eq!(flags.iter().any(|s| s == "-DSCOOP_GC_SERIAL=1"), serial);
+        assert_eq!(
+            flags.iter().any(|s| s == "-DSCOOP_SINGLE_MUTATOR=1"),
+            single
+        );
+        for profiling in [false, true] {
+            let sources = profile.runtime_sources(profiling);
+            assert_eq!(sources.contains(&"runtime/src/gc/mark_serial.c"), serial);
+            assert_eq!(sources.contains(&"runtime/src/gc/mark_pool.c"), !serial);
         }
     }
 }

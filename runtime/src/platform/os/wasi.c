@@ -7,14 +7,13 @@
 #include <time.h>
 
 extern char __stack_low, __stack_high;
-static bool bounds(ScoopPlatformStackBounds *range, ScoopPlatformError *error) {
+bool scoop_platform_query_stack_bounds(ScoopPlatformStackBounds *range, ScoopPlatformError *error) {
     (void)error;
     *range = (ScoopPlatformStackBounds){&__stack_low, &__stack_high};
     return true;
 }
 
 static size_t page(void) { return 65536; }
-static size_t processors(size_t limit) { return limit != 0; }
 
 void *scoop_runtime_platform_aligned_allocate(size_t a, size_t n) {
     if (!a || n > SIZE_MAX - (a - 1))
@@ -49,18 +48,17 @@ static bool quarantine(void *p, size_t n, ScoopPlatformError *error) {
     memset(p, 0xa5, n);
     return true;
 }
-static void resident(uint64_t *current, uint64_t *peak) {
+void scoop_platform_resident_memory(uint64_t *current, uint64_t *peak) {
     // WASI does not expose the host's resident set.
     *current = *peak = 0;
 }
-const ScoopThreadVmOps scoop_wasi_thread_vm_ops = {.stack_bounds = bounds,
-                                                   .reserve_read_write = reserve,
-                                                   .page_size = page,
-                                                   .physical_processor_count = processors,
-                                                   .protect_none = quarantine,
-                                                   .release_mapping = release,
-                                                   .discard_pages = discard,
-                                                   .resident_memory = resident};
+const ScoopMappingOps scoop_wasi_mapping_ops = {
+    .reserve_read_write = reserve,
+    .page_size = page,
+    .protect_none = quarantine,
+    .release_mapping = release,
+    .discard_pages = discard,
+};
 
 bool scoop_runtime_platform_monotonic_ns(uint64_t *value) {
     struct timespec t;
@@ -125,15 +123,4 @@ int scoop_runtime_platform_once(ScoopPlatformOnce *once, void (*initialize)(void
         *once = 2;
     }
     return 0;
-}
-int scoop_runtime_platform_thread_create(ScoopPlatformThread *thread, void *(*entry)(void *),
-                                         void *arg) {
-    (void)thread;
-    (void)entry;
-    (void)arg;
-    return ENOTSUP;
-}
-int scoop_runtime_platform_thread_join(ScoopPlatformThread thread) {
-    (void)thread;
-    return ENOTSUP;
 }

@@ -84,57 +84,18 @@ pub(super) fn compile_and_run_configuration(
         "runtime/src/callback.c",
         "runtime/src/task_context.c",
         "runtime/src/value_shape.c",
-        "runtime/src/gc/allocation.c",
-        "runtime/src/gc/mutator.c",
-        "runtime/src/gc_binding/threads.c",
-        "runtime/src/gc_binding/values.c",
-        "runtime/src/gc/collector.c",
-        "runtime/src/gc_binding/entries.c",
-        "runtime/src/gc_binding/pressure.c",
-        "runtime/src/gc/pressure.c",
-        "runtime/src/gc/mark.c",
-        "runtime/src/gc/mark_objects.c",
-        "runtime/src/gc/mark_queue.c",
-        "runtime/src/gc/mark_pool.c",
-        "runtime/src/gc/update.c",
-        "runtime/src/gc/time.c",
-        "runtime/src/gc_binding/collector_roots.c",
-        "runtime/src/gc_binding/scan.c",
-        "runtime/src/gc/remembered.c",
-        "runtime/src/gc/evacuation_plan.c",
-        "runtime/src/gc/old_slots.c",
-        "runtime/src/gc/evacuation_sources.c",
-        "runtime/src/gc/statistics.c",
-        "runtime/src/gc/evacuation.c",
-        "runtime/src/gc/reclamation.c",
-        "runtime/src/gc/block_release.c",
-        "runtime/src/gc/block_sweep.c",
-        "runtime/src/gc/memory_return.c",
-        "runtime/src/gc/heap.c",
-        "runtime/src/gc/regions.c",
-        "runtime/src/gc/page_map.c",
-        "runtime/src/gc/cards.c",
-        "runtime/src/gc/heap_objects.c",
-        "runtime/src/gc/handles.c",
-        "runtime/src/gc_binding/root_frames.c",
-        "runtime/src/gc_binding/roots.c",
-        "runtime/src/gc_binding/stackmap.c",
-        "runtime/src/gc_binding/stack_roots.c",
-        "runtime/src/thread.c",
-        "runtime/src/thread/foreign.c",
         "runtime/src/platform/primitives/posix.c",
         native_float_environment_source(),
-        "runtime/src/thread/collection.c",
-        "runtime/src/thread/debug.c",
-        "runtime/src/thread/roots.c",
-        "runtime/src/thread/transitions.c",
         "runtime/src/platform/frame/darwin_aarch64.c",
         native_os_source(),
         "runtime/tests/platform/fake.c",
-        test_source,
-    ] {
+    ]
+    .into_iter()
+    .chain(crate::tests::platform_support::native_collector_sources())
+    {
         compile.arg(workspace.join(source));
     }
+    compile.arg(workspace.join(test_source));
     for source in crate::tests::platform_support::native_trace_module_sources() {
         compile.arg(workspace.join(source));
     }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::target::gc::Barrier;
 
 impl<'ctx> FnEmitter<'_, 'ctx> {
     pub(in crate::function) fn heap_value_barrier(
@@ -21,10 +22,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             return Ok(());
         };
         let address = self.byte_gep(address, first, "barrier_start")?;
-        if offsets.len() == 1 {
+        if let Barrier::Slot(_) = Barrier::for_offsets(offsets) {
             return self.card_mark(address);
         }
-        let bytes = offsets[offsets.len() - 1] - first + 8;
+        let width = u64::from(self.target_data.get_pointer_byte_size(None));
+        let bytes = offsets[offsets.len() - 1] - first + width;
         self.heap_range_barrier(address, self.context.i64_type().const_int(bytes, false))
     }
 

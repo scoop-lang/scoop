@@ -73,19 +73,20 @@ typedef struct ScoopMetadataImageOps {
     bool (*image_at)(const void *anchor, ScoopPlatformMetadataImages *images);
 } ScoopMetadataImageOps;
 
-typedef struct ScoopThreadVmOps {
-    bool (*stack_bounds)(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error);
+bool scoop_platform_query_stack_bounds(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error);
+/* Count available physical cores up to the positive limit. */
+size_t scoop_platform_physical_processor_count(size_t limit);
+void scoop_platform_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes);
+
+typedef struct ScoopMappingOps {
     /* Return an aligned, committed range; release_mapping frees it as a whole. */
     bool (*reserve_read_write)(size_t size, size_t alignment, void **mapping,
                                ScoopPlatformError *error);
     size_t (*page_size)(void);
-    /* Count available physical cores up to the positive limit. */
-    size_t (*physical_processor_count)(size_t limit);
     bool (*protect_none)(void *base, size_t size, ScoopPlatformError *error);
     bool (*release_mapping)(void *base, size_t size, ScoopPlatformError *error);
     bool (*discard_pages)(void *base, size_t size, ScoopPlatformError *error);
-    void (*resident_memory)(uint64_t *current_bytes, uint64_t *peak_bytes);
-} ScoopThreadVmOps;
+} ScoopMappingOps;
 
 typedef struct ScoopManagedFrameOps {
     bool (*validate_record)(const ScoopGcPcEntry *record, ScoopPlatformError *error);
@@ -102,7 +103,7 @@ typedef struct ScoopManagedFrameOps {
 
 typedef struct ScoopPlatformBundle {
     const ScoopMetadataImageOps *metadata_images;
-    const ScoopThreadVmOps *thread_vm;
+    const ScoopMappingOps *mapping;
     const ScoopManagedFrameOps *managed_frames;
 } ScoopPlatformBundle;
 
@@ -111,8 +112,7 @@ typedef struct ScoopPlatformBundle {
 const ScoopPlatformBundle *scoop_platform_bundle(void);
 const char *scoop_platform_error_message(ScoopPlatformErrorCode code);
 
-/* Convenience wrapper retained for thread registration. It still dispatches
- * through the selected bundle and treats an incomplete platform as fatal. */
+/* Thread registration requires valid bounds. */
 ScoopPlatformStackBounds scoop_platform_stack_bounds(void);
 
 #endif /* SCOOP_PLATFORM_H */

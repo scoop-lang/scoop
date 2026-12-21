@@ -1,89 +1,15 @@
 #define _POSIX_C_SOURCE 200809L
 #include "gc/mutator.h"
 #include "thread/internal.h"
-#include <errno.h>
 #include <string.h>
 
-ScoopPlatformMutex scoop_thread_world_lock = SCOOP_PLATFORM_MUTEX_INIT;
-ScoopPlatformCondition scoop_thread_world_changed = SCOOP_PLATFORM_CONDITION_INIT;
-static ScoopPlatformCondition quiescence_changed = SCOOP_PLATFORM_CONDITION_INIT;
 ScoopThreadState *scoop_thread_registry;
 uint64_t scoop_thread_registry_count;
 ScoopRuntimeLifecycle scoop_thread_runtime_lifecycle = SCOOP_RUNTIME_UNINITIALIZED;
-_Atomic(uint32_t) scoop_thread_world_phase = SCOOP_WORLD_RUNNING;
-_Atomic(uint64_t) scoop_thread_gc_epoch;
-_Atomic(uint64_t) scoop_thread_last_gc_parked_count;
-_Atomic(uint64_t) scoop_thread_last_gc_native_safe_count;
-_Thread_local ScoopThreadState *scoop_thread_tls;
-_Thread_local ScoopPollState *scoop_rt_poll_state;
-_Thread_local struct ScoopTaskContext **scoop_rt_context_slot;
+
 _Noreturn void scoop_thread_fatal(const char *message) {
     fprintf(stderr, "scoop runtime: %s\n", message);
     abort();
-}
-void scoop_thread_registry_lock(void) {
-    if (scoop_runtime_platform_mutex_lock(&scoop_thread_world_lock) != 0) {
-        scoop_thread_fatal("failed to lock the world");
-    }
-}
-void scoop_thread_registry_unlock(void) {
-    if (scoop_runtime_platform_mutex_unlock(&scoop_thread_world_lock) != 0) {
-        scoop_thread_fatal("failed to unlock the world");
-    }
-}
-
-void scoop_thread_world_wait(void) {
-    SCOOP_THREAD_TEST_POINT(SCOOP_TEST_WORLD_WAITING);
-    if (scoop_runtime_platform_condition_wait(&scoop_thread_world_changed,
-                                              &scoop_thread_world_lock) != 0) {
-        scoop_thread_fatal("failed to wait for a world-state change");
-    }
-    SCOOP_THREAD_TEST_POINT(SCOOP_TEST_WORLD_WOKEN);
-}
-
-void scoop_thread_world_wait_for_quiescence(void) {
-    /* NativeSafe publication deliberately sends no notification. A bounded
-     * condition wait releases the world lock so other targets can park. */
-    int result = scoop_runtime_platform_condition_wait_for(&quiescence_changed,
-                                                           &scoop_thread_world_lock, 50);
-    if (result != 0 && result != ETIMEDOUT) {
-        scoop_thread_fatal("failed to wait for quiescent threads");
-    }
-}
-
-void scoop_thread_notify_quiescence(void) {
-    if (scoop_runtime_platform_condition_signal(&quiescence_changed) != 0) {
-        scoop_thread_fatal("failed to notify the collector of quiescence");
-    }
-}
-
-void scoop_thread_world_broadcast(void) {
-    if (scoop_runtime_platform_condition_broadcast(&scoop_thread_world_changed) != 0) {
-        scoop_thread_fatal("failed to broadcast a world-state change");
-    }
-}
-
-void scoop_thread_wait_for_running_world(void) {
-    while (atomic_load_explicit(&scoop_thread_world_phase, memory_order_acquire) !=
-           SCOOP_WORLD_RUNNING) {
-        scoop_thread_world_wait();
-    }
-}
-
-void scoop_thread_ensure_stack_range(ScoopThreadState *state, uintptr_t low, uintptr_t high) {
-    if (low <= high && low >= (uintptr_t)state->stack_low && high <= (uintptr_t)state->stack_high) {
-        return;
-    }
-    /* Only the owner queries its stack, while active or after winning the
-     * native-to-managed handshake. Parked snapshots are never rewritten. */
-    ScoopPlatformStackBounds bounds = scoop_platform_stack_bounds();
-    if (low > high || low < (uintptr_t)bounds.low || high > (uintptr_t)bounds.high ||
-        (uintptr_t)bounds.low > (uintptr_t)state->stack_low ||
-        (uintptr_t)bounds.high < (uintptr_t)state->stack_high) {
-        scoop_thread_fatal("published stack range is outside the current OS thread stack");
-    }
-    state->stack_low = bounds.low;
-    state->stack_high = bounds.high;
 }
 
 static ScoopThreadState *new_thread_state(ScoopThreadAttachmentKind kind, ScoopThreadMode mode,
@@ -174,11 +100,7 @@ static void detach_state(ScoopThreadState *state, ScoopThreadAttachmentKind expe
     scoop_gc_mutator_invalidate(state->mutator);
     scoop_gc_mutator_detach(state->mutator);
     registry_remove(state);
-    if (scoop_thread_tls == state) {
-        scoop_thread_tls = NULL;
-        scoop_rt_poll_state = NULL;
-        scoop_rt_context_slot = NULL;
-    }
+    scoop_thread_unbind(state);
     scoop_thread_registry_unlock();
     free(state->initialization_stack);
     free(state->initialization_cycle_path);
@@ -200,15 +122,8 @@ void scoop_thread_runtime_init(void) {
     scoop_thread_registry_unlock();
 }
 
-void scoop_thread_bind(ScoopThreadState *state) {
-    scoop_thread_tls = state;
-    scoop_gc_mutator_bind(state->mutator);
-    scoop_rt_poll_state = &state->poll;
-    scoop_rt_context_slot = &state->current_task_context;
-}
-
 void scoop_thread_attach_main(void) {
-    if (scoop_thread_tls != NULL) {
+    if (scoop_thread_current() != NULL) {
         scoop_thread_fatal("main thread is already attached");
     }
     ScoopThreadState *state = new_thread_state(SCOOP_THREAD_MAIN, SCOOP_THREAD_NATIVE_SAFE, 0);
@@ -271,7 +186,7 @@ uint64_t scoop_thread_prepare_shutdown(void) {
     return attached;
 }
 
-void scoop_thread_detach_main(void) { detach_state(scoop_thread_tls, SCOOP_THREAD_MAIN); }
+void scoop_thread_detach_main(void) { detach_state(scoop_thread_current(), SCOOP_THREAD_MAIN); }
 
 void scoop_thread_runtime_finish_shutdown(void) {
     scoop_thread_registry_lock();
@@ -282,23 +197,4 @@ void scoop_thread_runtime_finish_shutdown(void) {
     }
     scoop_thread_runtime_lifecycle = SCOOP_RUNTIME_STOPPED;
     scoop_thread_registry_unlock();
-}
-
-ScoopThreadState *scoop_thread_current(void) { return scoop_thread_tls; }
-
-ScoopThreadState *scoop_thread_current_required(void) {
-    ScoopThreadState *state = scoop_thread_tls;
-    if (state == NULL) {
-        scoop_thread_fatal("unattached thread entered the Scoop runtime");
-    }
-    return state;
-}
-
-ScoopThreadState *scoop_thread_require_managed(void) {
-    ScoopThreadState *state = scoop_thread_current_required();
-    if (atomic_load_explicit(&state->poll.mode, memory_order_acquire) != SCOOP_THREAD_MANAGED ||
-        state->managed_depth == 0) {
-        scoop_thread_fatal("thread entered managed code from a non-managed state");
-    }
-    return state;
 }

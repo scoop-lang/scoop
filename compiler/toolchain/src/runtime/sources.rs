@@ -1,4 +1,4 @@
-pub(super) const COMMON: &[&str] = &[
+pub(super) const NATIVE_SERVICES: &[&str] = &[
     "runtime/src/rt.c",
     "runtime/src/receiver_profile.c",
     "runtime/src/io.c",
@@ -6,16 +6,25 @@ pub(super) const COMMON: &[&str] = &[
     "vendor/ryu/ryu/f2s.c",
     "vendor/ryu/ryu/d2s.c",
     "runtime/src/strings.c",
+];
+pub(super) const STARTUP: &[&str] = &[
     "runtime/src/startup.c",
+    "runtime/src/startup/images.c",
     "runtime/src/startup/failure.c",
     "runtime/src/startup/gateway.c",
+];
+pub(super) const OBJECTS: &[&str] = &[
     "runtime/src/boxing.c",
     "runtime/src/task_context.c",
     "runtime/src/value_shape.c",
+];
+pub(super) const EXCEPTIONS: &[&str] = &[
     "runtime/src/eh.c",
     "runtime/src/throwable.c",
     "runtime/src/stack_trace/throwable_report.c",
-    "runtime/src/initialization.c",
+];
+pub(super) const INITIALIZATION: &[&str] = &["runtime/src/initialization.c"];
+pub(super) const IMAGES: &[&str] = &[
     "runtime/src/image/ranges.c",
     "runtime/src/image/checks.c",
     "runtime/src/image/dependencies.c",
@@ -31,57 +40,89 @@ pub(super) const COMMON: &[&str] = &[
     "runtime/src/image/immortals.c",
     "runtime/src/image/units.c",
     "runtime/src/image/allocation_ranges.c",
+];
+pub(super) const GC_ENTRIES: &[&str] = &[
     "runtime/src/gc_binding/entries.c",
     "runtime/src/gc_binding/pressure.c",
+];
+pub(super) const ALLOCATION: &[&str] = &[
     "runtime/src/gc/pressure.c",
+    "runtime/src/gc/capacity.c",
     "runtime/src/gc/allocation.c",
     "runtime/src/gc/mutator.c",
+];
+pub(super) const MUTATOR_BINDING: &[&str] = &[
     "runtime/src/gc_binding/threads.c",
     "runtime/src/gc_binding/values.c",
+];
+pub(super) const COLLECTION: &[&str] = &[
     "runtime/src/gc/collector.c",
+    "runtime/src/gc/trace.c",
     "runtime/src/gc/mark.c",
     "runtime/src/gc/mark_objects.c",
     "runtime/src/gc/mark_queue.c",
-    "runtime/src/gc/mark_pool.c",
+    "runtime/src/gc/mark_workspace.c",
+];
+pub(super) const SERIAL_EXECUTION: &[&str] = &["runtime/src/gc/mark_serial.c"];
+pub(super) const POOL_EXECUTION: &[&str] = &["runtime/src/gc/mark_pool.c"];
+pub(super) const UPDATE: &[&str] = &[
+    "runtime/src/gc/relocation.c",
     "runtime/src/gc/update.c",
     "runtime/src/gc/time.c",
+];
+pub(super) const SCANNING: &[&str] = &[
     "runtime/src/gc_binding/collector_roots.c",
     "runtime/src/gc_binding/scan.c",
-    "runtime/src/gc/remembered.c",
+];
+pub(super) const REMEMBERED: &[&str] = &["runtime/src/gc/remembered.c"];
+pub(super) const EVACUATION_PLAN: &[&str] = &[
     "runtime/src/gc/evacuation_plan.c",
+    "runtime/src/gc/evacuation_copy.c",
     "runtime/src/gc/old_slots.c",
     "runtime/src/gc/evacuation_sources.c",
-    "runtime/src/gc/statistics.c",
+];
+pub(super) const GC_STATISTICS: &[&str] = &["runtime/src/gc/statistics.c"];
+pub(super) const RECLAMATION: &[&str] = &[
     "runtime/src/gc/evacuation.c",
     "runtime/src/gc/reclamation.c",
     "runtime/src/gc/block_release.c",
     "runtime/src/gc/block_sweep.c",
     "runtime/src/gc/memory_return.c",
+];
+pub(super) const HEAP: &[&str] = &[
+    "runtime/src/gc/configuration.c",
     "runtime/src/gc/heap.c",
     "runtime/src/gc/regions.c",
+    "runtime/src/gc/blocks.c",
+    "runtime/src/gc/free_runs.c",
     "runtime/src/gc/page_map.c",
     "runtime/src/gc/cards.c",
     "runtime/src/gc/heap_objects.c",
     "runtime/src/gc/handles.c",
+];
+pub(super) const ROOTS: &[&str] = &[
     "runtime/src/gc_binding/root_frames.c",
     "runtime/src/gc_binding/roots.c",
+];
+pub(super) const PTHREAD_ATTACHMENTS: &[&str] = &["runtime/src/thread/foreign.c"];
+pub(super) const SCOPED_ATTACHMENTS: &[&str] = &["runtime/src/thread/scoped.c"];
+pub(super) const THREADS: &[&str] = &[
     "runtime/src/thread.c",
-    "runtime/src/thread/foreign.c",
+    "runtime/src/thread/current.c",
+    "runtime/src/thread/world.c",
     "runtime/src/thread/collection.c",
     "runtime/src/thread/debug.c",
     "runtime/src/thread/roots.c",
     "runtime/src/thread/transitions.c",
-    "runtime/src/callback.c",
-    "runtime/src/platform/common.c",
 ];
+pub(super) const CALLBACKS: &[&str] = &["runtime/src/callback.c"];
+pub(super) const PLATFORM_COMMON: &[&str] = &["runtime/src/platform/common.c"];
 
-pub(super) const PLATFORM_BUNDLE: &str = "runtime/src/platform/bundle.c";
-pub(super) const DARWIN_THREAD_VM_OPS: &str =
-    "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_darwin_thread_vm_ops";
-pub(super) const LINUX_THREAD_VM_OPS: &str =
-    "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_linux_thread_vm_ops";
-pub(super) const WINDOWS_THREAD_VM_OPS: &str =
-    "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_windows_thread_vm_ops";
+pub(super) const PLATFORM_BUNDLE: &[&str] = &["runtime/src/platform/bundle.c"];
+pub(super) const DARWIN_MAPPING_OPS: &str = "-DSCOOP_PLATFORM_MAPPING_OPS=scoop_darwin_mapping_ops";
+pub(super) const LINUX_MAPPING_OPS: &str = "-DSCOOP_PLATFORM_MAPPING_OPS=scoop_linux_mapping_ops";
+pub(super) const WINDOWS_MAPPING_OPS: &str =
+    "-DSCOOP_PLATFORM_MAPPING_OPS=scoop_windows_mapping_ops";
 pub(super) const MACHO_METADATA_IMAGE_OPS: &str =
     "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_macho_metadata_image_ops";
 pub(super) const LINUX_ELF_METADATA_IMAGE_OPS: &str =
@@ -115,15 +156,17 @@ pub(super) const WINDOWS_TRACE: &[&str] = &[
     "runtime/src/stack_trace/windows_symbols.c",
 ];
 
+pub(super) const MODULES: &[&str] = &[
+    "runtime/src/startup/modules.c",
+    "runtime/src/startup/load.c",
+];
 pub(super) const DARWIN_OS: &[&str] = &[
     "runtime/src/platform/os/darwin.c",
     "runtime/src/platform/primitives/posix.c",
-    "runtime/src/startup/load.c",
 ];
 pub(super) const LINUX_OS: &[&str] = &[
     "runtime/src/platform/os/linux.c",
     "runtime/src/platform/primitives/posix.c",
-    "runtime/src/startup/load.c",
 ];
 pub(super) const LINUX_ELF_LOADED_IMAGE: &[&str] = &["runtime/src/platform/loader/linux_elf.c"];
 pub(super) const LINUX_ELF_TRACE_LOADER: &[&str] = &["runtime/src/stack_trace/linux.c"];

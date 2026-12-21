@@ -28,7 +28,7 @@ const char *scoop_platform_error_message(ScoopPlatformErrorCode code) {
 ScoopPlatformStackBounds scoop_platform_stack_bounds(void) {
     ScoopPlatformStackBounds bounds;
     ScoopPlatformError error = {0};
-    if (!scoop_platform_bundle()->thread_vm->stack_bounds(&bounds, &error)) {
+    if (!scoop_platform_query_stack_bounds(&bounds, &error)) {
         fprintf(stderr, "scoop runtime: %s\n",
                 scoop_platform_error_message(error.code));
         abort();

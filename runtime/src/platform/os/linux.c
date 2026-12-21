@@ -16,7 +16,7 @@
 #error "the Linux OS component requires Linux"
 #endif
 
-static bool linux_stack_bounds(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error) {
+bool scoop_platform_query_stack_bounds(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error) {
     if (bounds == NULL || error == NULL) {
         return false;
     }
@@ -46,7 +46,7 @@ static size_t linux_page_size(void) {
     return size > 0 ? (size_t)size : 0;
 }
 
-static size_t linux_physical_processor_count(size_t limit) {
+size_t scoop_platform_physical_processor_count(size_t limit) {
     for (size_t bytes = sizeof(cpu_set_t); bytes <= SIZE_MAX / (2 * CHAR_BIT); bytes *= 2) {
         cpu_set_t *allowed = calloc(1, bytes);
         if (!allowed) break;
@@ -105,7 +105,7 @@ static bool linux_discard_pages(void *base, size_t size, ScoopPlatformError *err
     return true;
 }
 
-static void linux_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes) {
+void scoop_platform_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes) {
     *current_bytes = *peak_bytes = 0;
     FILE *statm = fopen("/proc/self/statm", "r");
     if (statm != NULL) {
@@ -121,13 +121,10 @@ static void linux_resident_memory(uint64_t *current_bytes, uint64_t *peak_bytes)
     }
 }
 
-const ScoopThreadVmOps scoop_linux_thread_vm_ops = {
-    .stack_bounds = linux_stack_bounds,
+const ScoopMappingOps scoop_linux_mapping_ops = {
     .reserve_read_write = linux_reserve_read_write,
     .page_size = linux_page_size,
-    .physical_processor_count = linux_physical_processor_count,
     .protect_none = linux_protect_none,
     .release_mapping = linux_release_mapping,
     .discard_pages = linux_discard_pages,
-    .resident_memory = linux_resident_memory,
 };

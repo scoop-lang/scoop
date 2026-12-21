@@ -11,6 +11,13 @@
  * implementations must include only runtime/include/scoop_rt.h and cannot
  * call any entry declared here directly. */
 
+/* Single-mutator command modules have no TLS base. */
+#ifdef SCOOP_SINGLE_MUTATOR
+#define SCOOP_THREAD_LOCAL
+#else
+#define SCOOP_THREAD_LOCAL _Thread_local
+#endif
+
 /* Per-thread TLAB ABI used only by generated allocation sequences. */
 typedef struct ScoopGcAllocationCounters {
     _Atomic(uint64_t) nursery_objects;
@@ -25,9 +32,6 @@ typedef struct ScoopAllocationContext {
     char *block_start;
     uint64_t *starts;
 } ScoopAllocationContext;
-
-/* The TLS view is the prefix of its owning mutator, including these counters. */
-#define SCOOP_ALLOCATION_COUNTERS_OFFSET 128
 
 _Static_assert(sizeof(ScoopAllocationContext) == 4 * sizeof(void *) && _Alignof(ScoopAllocationContext) == _Alignof(void *),
                "generated allocation context layout drifted");
@@ -44,7 +48,7 @@ _Static_assert(sizeof(ScoopGcAllocationCounters) == 32 &&
                    offsetof(ScoopGcAllocationCounters, direct_bytes) == 24,
                "generated allocation counters layout drifted");
 
-extern _Thread_local ScoopAllocationContext *scoop_rt_allocation_context;
+extern SCOOP_THREAD_LOCAL ScoopAllocationContext *scoop_rt_allocation_context;
 
 /* Only the owning thread writes this state. Generated owner reads may be
  * relaxed; collectors retain acquire/seq_cst reads of other threads. */
@@ -59,10 +63,10 @@ _Static_assert(offsetof(ScoopPollState, mode) == 0 &&
                    offsetof(ScoopPollState, observed_gc_epoch) == 8,
                "generated poll state offsets drifted");
 
-extern _Thread_local ScoopPollState *scoop_rt_poll_state;
+extern SCOOP_THREAD_LOCAL ScoopPollState *scoop_rt_poll_state;
 /* Native address of the existing thread root, not another managed root. */
 struct ScoopTaskContext;
-extern _Thread_local struct ScoopTaskContext **scoop_rt_context_slot;
+extern SCOOP_THREAD_LOCAL struct ScoopTaskContext **scoop_rt_context_slot;
 extern _Atomic(uint32_t) scoop_thread_world_phase;
 extern _Atomic(uint64_t) scoop_thread_gc_epoch;
 
@@ -156,16 +160,8 @@ void scoop_rt_leave_native_safe(ScoopThreadTransition *transition);
 void scoop_rt_enter_native_borrowed(ScoopThreadTransition *transition, uintptr_t managed_stack_low);
 void scoop_rt_leave_native_borrowed(ScoopThreadTransition *transition);
 
-/* Cover all chunk numbers without shifts beyond the address width. */
-#if UINTPTR_MAX == UINT32_MAX
-#define SCOOP_GC_RADIX_BITS 8
-#define SCOOP_GC_RADIX_LEVELS 2
-#else
-#define SCOOP_GC_RADIX_BITS 12
-#define SCOOP_GC_RADIX_LEVELS 4
-#endif
 typedef _Atomic(void *) ScoopGcPageMapEntry;
-extern ScoopGcPageMapEntry scoop_gc_page_map[1u << SCOOP_GC_RADIX_BITS];
+extern ScoopGcPageMapEntry scoop_gc_page_map[];
 
 /* Other compiler/runtime ABI declarations that are not part of the native
  * FFI-author surface. */

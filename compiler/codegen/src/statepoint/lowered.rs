@@ -92,7 +92,11 @@ pub(super) fn explicit_frames(
     profile: ValidatedBackendProfile,
 ) -> Result<LoweredSafepoints, CodegenError> {
     unsafe extern "C" {
-        fn scoop_lower_explicit_frames(module: LLVMModuleRef, wasm: bool) -> *mut std::ffi::c_char;
+        fn scoop_lower_explicit_frames(
+            module: LLVMModuleRef,
+            wasm: bool,
+            use_tls: bool,
+        ) -> *mut std::ffi::c_char;
     }
     // SAFETY: the pass runs synchronously on this owned module and returns
     // either null or a diagnostic allocated with LLVMCreateMessage.
@@ -101,6 +105,7 @@ pub(super) fn explicit_frames(
             module.as_mut_ptr(),
             profile.lir_target_profile().native_object_format()
                 == scoop_lir::NativeObjectFormat::Wasm,
+            profile.gc().thread.is_tls(),
         )
     };
     if !diagnostic.is_null() {
