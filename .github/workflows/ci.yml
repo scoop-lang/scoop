@@ -64,6 +64,80 @@ jobs:
           SCOOP_TEST_CLANG: 'C:\Program Files\LLVM\bin\clang.exe'
         run: cargo test --locked -p scoop-linker --lib native_input::coff_import::tests
 
+  windows-workspace:
+    name: Compiler and CLI (x86_64-pc-windows-gnullvm)
+    runs-on: windows-2025
+    timeout-minutes: 180
+    env:
+      SCOOP_SYSROOT: ${{ github.workspace }}/sysroot
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnullvm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: gnullvm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+      - name: Prepare the compiler SDK, both MinGW CRTs and all three unwind libraries
+        shell: bash
+        run: |
+          python scripts/checkout_libraries.py
+          python - <<'PY'
+          import os, shutil, sys
+          from types import SimpleNamespace
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from download_support import download_directory
+          from package_inputs import prepare_mingw
+          from package_windows import host_environment
+          from prepare_support import prepare
+          from target_catalog import current_host
+          args = SimpleNamespace(
+              host=current_host()['rust_target'], work_dir=Path('tmp/package').resolve(),
+              download_dir=download_directory(), support_dir=None,
+          )
+          env = {}
+          for crt in ('msvcrt', 'ucrt'):
+              prefix = prepare_mingw(args.download_dir, args.work_dir / 'mingw', crt)
+              env['SCOOP_TEST_MINGW_' + crt.upper()] = str(prefix / 'bin/clang.exe')
+              setattr(args, 'mingw_' + crt, prefix)
+          host_environment(args, env)
+          llvm = prepare(args, 'llvm')
+          env['LLVM_SYS_231_PREFIX'] = str(llvm)
+          env['SCOOP_TEST_CLANG'] = str(llvm / 'bin/clang.exe')
+          env['SCOOP_TEST_MSVC_LINK'] = str(Path(os.environ['VCToolsInstallDir']) / 'bin/Hostx64/x64/link.exe')
+          env['SCOOP_TEST_WASM_JS'] = shutil.which('node.exe')
+          dlltool = Path(shutil.which('dlltool.exe') or 'C:/msys64/mingw64/bin/dlltool.exe').resolve(strict=True)
+          env['SCOOP_TEST_GNU_DLLTOOL'] = str(dlltool)
+          for crt, suffix in [('MSVC','pc-windows-msvc-ucrt'), ('UCRT','w64-windows-llvm-mingw-ucrt'), ('MSVCRT','w64-windows-llvm-mingw-msvcrt')]:
+              env['SCOOP_TEST_UNWIND_' + crt] = str(prepare(args, 'target', 'x86_64-' + suffix) / 'unwind')
+          with open(os.environ['GITHUB_PATH'], 'a') as paths:
+              print(dlltool.parent, args.mingw_ucrt / 'bin', llvm / 'bin', sep='\n', file=paths)
+          with open(os.environ['GITHUB_ENV'], 'a') as settings:
+              for key, value in env.items():
+                  if key != 'PATH':
+                      print(f'{key}={value}', file=settings)
+          PY
+      - name: Build paired tools and exercise the Windows Rust workspace
+        run: |
+          cargo build --workspace --bins --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $bin = "target/x86_64-pc-windows-gnullvm/debug"
+          python scripts/prepare_sysroot.py --target x86_64-pc-windows-msvc-ucrt --part system --scoop "$bin/scoop.exe" --cc "$env:LLVM_SYS_231_PREFIX/bin/clang-cl.exe" --unwind-prefix "$env:SCOOP_TEST_UNWIND_MSVC"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --workspace --locked --no-fail-fast
+
   native:
     name: Compiler and CLI (${{ matrix.host }})
     strategy:

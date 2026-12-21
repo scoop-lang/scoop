@@ -30,7 +30,7 @@ from target_catalog import (
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
     NATIVE_TARGETS,
-    WASI_TARGET,
+    WASI_TARGETS,
     ios_sdk,
     native_configuration,
 )
@@ -179,12 +179,12 @@ def prepare(package, args):
     if args.target in CROSS_NATIVE_TARGETS:
         configure_cross_cmake(options, args.target, cc, args.native_sysroot, cxx=name == "zstd")
         tools += [options["CMAKE_AR"], options["CMAKE_RANLIB"]]
-        if name == "zlib-ng" and args.target == WASI_TARGET:
+        if name == "zlib-ng" and args.target in WASI_TARGETS:
             options.update(WITH_RUNTIME_CPU_DETECTION="OFF", WITH_OPTIM="OFF")
         if name == "zstd":
             # Scoop consumes pre-shared dictionaries, not the optional trainer
             # whose Linux qsort_r dependency is absent from the OHOS SDK.
-            if args.target in (HMOS_TARGET, WASI_TARGET):
+            if args.target in (HMOS_TARGET, *WASI_TARGETS):
                 options["ZSTD_BUILD_DICTBUILDER"] = "OFF"
             options["CMAKE_ASM_COMPILER"] = cc
             options["CMAKE_ASM_COMPILER_TARGET"] = options["CMAKE_C_COMPILER_TARGET"]

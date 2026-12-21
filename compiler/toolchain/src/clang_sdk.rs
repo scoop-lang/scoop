@@ -59,7 +59,9 @@ pub(crate) fn resolve(
             r#"
 #if __has_include(<wasi/version.h>)
 #include <wasi/version.h>
-#ifndef __wasi{preview}__
+// Clang also predefines its target preview. A conflicting SDK can therefore
+// leave both the requested macro and a different preview macro defined.
+#if !defined(__wasi{preview}__) || (defined(__wasip1__) + defined(__wasip2__) + defined(__wasip3__)) != 1
 #error wrong WASI headers for {preview}
 #endif
 #endif

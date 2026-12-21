@@ -10,6 +10,8 @@ import tarfile
 import tomllib
 from pathlib import Path, PurePosixPath
 
+import release_backend
+import release_explicit
 from build_support import ROOT
 from release_mingw import MINGW_TARGETS, PROBE_C, check_pe, registry_probe
 from target_catalog import HMOS_TARGET, TARGETS, WASM_GC, current_host, host_definition
@@ -95,6 +97,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, required=True)
     parser.add_argument("--work-dir", type=Path, required=True)
+    parser.add_argument("--debugger-tests", type=Path, help="scoop-vscode-extension/test/debugger")
+    parser.add_argument(
+        "--fragments", type=Path, help="Complete candidate metadata for scoopup installation"
+    )
     parser.add_argument("--host", default=current_host()["rust_target"])
     parser.add_argument("--jobs", default="4")
     parser.add_argument(
@@ -115,6 +121,10 @@ def main():
     info = tomllib.loads((installed / "share/scoop/toolchain.toml").read_text(encoding="utf-8"))
     available = manifest["hosts"][host]["targets"]
     link, execute = smoke_targets(host, available)
+    if any(target in available for target in release_explicit.EXPLICIT_TARGETS):
+        release_explicit.smoke(
+            dist, installed.parent / "explicit", host, args.fragments, check_api_docs
+        )
     ios_targets = [t for t in link if TARGETS[t]["os"] == "ios"]
     hmos_targets = [HMOS_TARGET] if HMOS_TARGET in link else []
     desktop = [t for t in link if TARGETS[t]["os"] not in ("ios", "hmos")]
@@ -285,6 +295,8 @@ def main():
             check_macho(binary, target, release)
         elif TARGETS[target]["os"] == "linux":
             check_elf(installed, binary, target)
+        if target in execute or target == "x86_64-apple-darwin":
+            release_backend.check_native(driver, target, args.debugger_tests)
         if target not in execute:
             continue
         if subprocess.check_output([binary], text=True).strip() != "Scoop release smoke":

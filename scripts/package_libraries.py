@@ -9,6 +9,7 @@ from target_catalog import (
     PROFILING_TARGETS,
     TARGETS,
     UNWIND_TARGETS,
+    WASI_TARGETS,
     WASM_GC,
     linux_compiler_builtins,
 )
@@ -35,6 +36,8 @@ def library_files(sysroot, target):
         names.append("unwind/lib/libunwind.a")
     if builtins := linux_compiler_builtins(target):
         names.append(f"unwind/lib/{builtins}")
+    if target in WASI_TARGETS:
+        names.append("native/sysroot")
     if target == HMOS_TARGET:
         names.append("native")
     if facts["native_environment"].startswith("LlvmMingw"):

@@ -16,7 +16,16 @@ import package_toolchain
 from build_external_command import COMMANDS
 from build_support import RELEASE_CONFIG
 from release_smoke import check_host_archive, smoke_targets
-from target_catalog import IOS_TARGETS, WASM_GC, host_definition, ordered_targets, release_plan
+from target_catalog import (
+    ARMHF_TARGETS,
+    EXPLICIT_TARGETS,
+    IOS_TARGETS,
+    WASI_TARGETS,
+    WASM_GC,
+    host_definition,
+    ordered_targets,
+    release_plan,
+)
 
 MAC = "aarch64-apple-darwin"
 LINUX = "x86_64-unknown-linux-gnu"
@@ -67,7 +76,7 @@ class SharedTargets(unittest.TestCase):
 
     def test_every_host_gets_the_same_release_and_its_own_default(self):
         for hosts in [HOSTS, [*HOSTS, ARM]]:
-            result = package_manifest.merge(self.fragments(hosts), release_hosts=hosts)
+            result = package_manifest.merge(self.fragments(hosts))
             self.assertEqual(set(result["targets"]), set(release_plan(hosts)))
             self.assertEqual(set(result["hosts"]), set(hosts))
             self.assertNotIn("tooling", result)
@@ -113,13 +122,32 @@ class SharedTargets(unittest.TestCase):
         self.assertEqual(licenses, ["ryu"])
 
     def test_explicit_frame_targets_do_not_package_native_unwind(self):
-        for target in ("armv7-unknown-linux-gnueabihf", "wasm32-wasip1"):
+        plan = release_plan([*HOSTS, ARM])
+        self.assertEqual(len(plan), 18)
+        self.assertEqual(
+            [list(plan.values()).count(h) for h in (MAC, LINUX, ARM, WINDOWS)], [6, 7, 2, 3]
+        )
+        self.assertEqual(
+            set(ARMHF_TARGETS), {"armv7-unknown-linux-gnueabihf", "armv7-unknown-linux-musleabihf"}
+        )
+        self.assertEqual(set(WASI_TARGETS), {f"wasm32-wasip{i}" for i in (1, 2, 3)})
+        for target in EXPLICIT_TARGETS:
             with self.subTest(target=target):
                 files = package_component.library_files(self.work, target)
                 self.assertNotIn("libunwind.a", [dest.name for _, dest in files])
+                self.assertEqual(plan[target], LINUX)
+                paths = [dest.name for _, dest in files]
+                self.assertEqual("sysroot" in paths, target in WASI_TARGETS)
+                self.assertEqual(paths.count("runtime.a"), 4)
+                self.assertEqual(paths.count("index.cbor"), 4)
+                self.assertNotIn("profile.a", paths)
+                expected = ["ryu"]
+                if target in WASI_TARGETS:
+                    (self.work / "lib" / target / "native/wasi-libc").mkdir(parents=True)
+                    expected.extend(["compiler-rt", "wasi-libc"])
                 self.assertEqual(
                     [name for name, _ in package_component.target_licenses(self.work, target)],
-                    ["ryu"],
+                    expected,
                 )
 
     def test_incomplete_or_conflicting_release_stops_before_publication(self):

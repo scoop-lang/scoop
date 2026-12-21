@@ -19,7 +19,10 @@ gui_root_cones = ["scoop:scoop.window", "scoop:scoop.graphics"]
 [system_cones]
 # Per-target selections override the OS-wide library set.
 armv7-unknown-linux-gnueabihf = ["scoop.core", "scoop.test"]
+armv7-unknown-linux-musleabihf = ["scoop.core", "scoop.test"]
 wasm32-wasip1 = ["scoop.core", "scoop.test"]
+wasm32-wasip2 = ["scoop.core", "scoop.test"]
+wasm32-wasip3 = ["scoop.core", "scoop.test"]
 wasm32-unknown-wasmgc = ["scoop.core", "scoop.test"]
 hmos = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",
@@ -74,6 +77,31 @@ cpu = "generic"
 minimum_os = "17.0"
 sdk = "27.2"
 build_system = "macOS with Xcode"
+
+[targets.armv7-unknown-linux-gnueabihf]
+cpu = "ARMv7-A VFPv3-D16 hard-float"
+minimum_libc = "2.38"
+build_system = "Clang with an external glibc armhf sysroot"
+
+[targets.armv7-unknown-linux-musleabihf]
+cpu = "ARMv7-A VFPv3-D16 hard-float"
+minimum_libc = "1.2.0"
+build_system = "Clang with an external musl armhf time64 sysroot"
+
+[targets.wasm32-wasip1]
+cpu = "wasm32"
+minimum_os = "WASI Preview 1 (Wasmtime 52)"
+build_system = "Scoop LLVM and bundled wasi-sdk 35 resources"
+
+[targets.wasm32-wasip2]
+cpu = "wasm32"
+minimum_os = "WASI 0.2 (Wasmtime 52)"
+build_system = "Scoop LLVM and bundled wasi-sdk 35 resources"
+
+[targets.wasm32-wasip3]
+cpu = "wasm32"
+minimum_os = "WASI 0.3 (Wasmtime 52 with -S p3 -W component-model-threading)"
+build_system = "Scoop LLVM and bundled wasi-sdk 35 resources"
 
 [linux_desktop]
 minimum_gtk = "4.18"

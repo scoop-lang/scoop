@@ -10,10 +10,26 @@ _Static_assert(sizeof(time_t) == 8, "musl time64 required");
 #endif
 #endif
 
+#ifdef __wasip3__
+extern uintptr_t __wasm_get_stack_pointer(void);
+extern uintptr_t __wasm_get_tls_base(void);
+static _Thread_local volatile int32_t task_value;
+#endif
+
 int32_t probe_read(void) {
     fputs("ready\n", stdout);
     fflush(stdout);
-    return getchar();
+#ifdef __wasip3__
+    task_value = 42;
+    uintptr_t stack = __wasm_get_stack_pointer();
+    uintptr_t tls = __wasm_get_tls_base();
+#endif
+    int32_t byte = getchar();
+#ifdef __wasip3__
+    if (stack != __wasm_get_stack_pointer() || tls != __wasm_get_tls_base() || task_value != 42)
+        abort();
+#endif
+    return byte;
 }
 
 typedef struct {

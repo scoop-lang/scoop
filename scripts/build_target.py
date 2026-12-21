@@ -6,6 +6,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+import explicit_sdk
 import package_windows
 import prepare_hmos
 import prepare_support
@@ -14,11 +15,14 @@ from build_support import RELEASE_CONFIG, ROOT, build_lock
 from library_sources import BUNDLED_CONES
 from prepare_sysroot import cone_plan, publish_files
 from target_catalog import (
+    ARMHF_TARGETS,
     COMPILATION_TARGETS,
+    EXPLICIT_TARGETS,
     HMOS_TARGET,
     LINUX_GNU_TARGETS,
     PROFILING_TARGETS,
     UNWIND_TARGETS,
+    WASI_TARGETS,
     WASM_GC,
 )
 
@@ -61,6 +65,8 @@ def build(args, target, part):
 
 
 def prepare(args, target, part, work, sysroot):
+    if target in EXPLICIT_TARGETS and part not in ("target-native", "system"):
+        raise ValueError(f"{target} provides the system libraries and runtime only")
     if target == WASM_GC and part not in ("system", "vendor-base", "vendor-gui"):
         raise ValueError(f"{target} provides system, vendor-base and vendor-gui only")
     if part == "profiling" and target not in PROFILING_TARGETS:
@@ -83,7 +89,13 @@ def prepare(args, target, part, work, sysroot):
     native = []
     cc = None
     sdk = None
-    if target == HMOS_TARGET:
+    if target in EXPLICIT_TARGETS:
+        cc = llvm / "bin" / ("clang.exe" if os.name == "nt" else "clang")
+        if target in ARMHF_TARGETS:
+            sdk = explicit_sdk.arm_sysroot(args.download_dir, args.work_dir / "armhf", target)
+        elif target in WASI_TARGETS:
+            sdk = explicit_sdk.wasi_sysroot(args.download_dir, lib / "native", target)
+    elif target == HMOS_TARGET:
         cc = llvm / "bin" / ("clang.exe" if os.name == "nt" else "clang")
         sdk = lib / "native/sysroot"
         if part in ("target-native", "vendor-base") and args.hmos_native_sdk:

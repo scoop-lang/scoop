@@ -18,6 +18,7 @@ from target_catalog import (
     PROFILING_TARGETS,
     TARGETS,
     UNWIND_TARGETS,
+    WASI_TARGETS,
     WASM_GC,
     linux_compiler_builtins,
 )
@@ -51,6 +52,12 @@ def target_licenses(sysroot, target):
         return
     if TARGETS[target]["os"] != "windows" and TARGETS[target]["exception_model"] != "Explicit":
         yield "libbacktrace", package_licenses.license_files(source / "libbacktrace")
+    if target in WASI_TARGETS:
+        yield llvm("compiler-rt", "native/compiler-rt")
+        directory = notices / "wasi-libc"
+        if not directory.is_dir():
+            directory = lib / "native/wasi-libc"
+        yield "wasi-libc", package_licenses.license_files(directory)
     if target in UNWIND_TARGETS:
         yield llvm("libunwind", "unwind/share/libunwind")
     if linux_compiler_builtins(target):
