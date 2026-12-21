@@ -135,7 +135,8 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
                             assert_eq!(end.size(), 0, "{end_name}");
                             for marker in [&start, &end] {
                                 assert!(
-                                    matches!(marker.flags(), SymbolFlags::Elf { st_other, .. } if st_other & 3 == elf::STV_HIDDEN),
+                                    matches!(marker.flags(), SymbolFlags::Elf { st_info, st_other }
+                                        if st_other & 3 == elf::STV_HIDDEN && st_info & 15 != elf::STT_NOTYPE),
                                     "{target:?}: {}",
                                     marker.name().unwrap()
                                 );

@@ -792,7 +792,7 @@ Scoop 的 LLVM 对象以拥有所有权的原生字节交接，在内存中完�
 
 独立 callable 可在多个编译 worker 中并行发射。每个 worker 独占 LLVM Context 与 TargetMachine，逐对象独立运行 LLVM passes；LIR、符号规划和 GC effect 表只读共享。TargetMachine 可持有 Context 中的调试 metadata，必须先于所使用的 Context 销毁；callable、元数据和 IR 输出入口的正常返回、错误返回与栈展开均遵守这一生命周期。完成的对象及生产记录按原 canonical 身份顺序合并，worker 数和任务分配顺序不改变产物、诊断选择或 GC／ABI 合同。元数据分区在 callable 生产记录完成后发射，两者共用本次编译的 jobs 上限。
 
-Linux 的 ELF 可重定位成员需要支持在最终链接时跨共享库绑定。Scoop 函数的主符号采用默认可见性，独立的 atom 起止标记保持隐藏。ARMv7 直接使用带长度的 STT_FUNC 主符号界定函数范围，不额外创建起止标记，主符号与 ELF64 函数遵循相同的可见性规则。Scoop 源码的导出资格仍由 §2.8 和语言规范 §13.0 决定。
+Linux 的 ELF 可重定位成员需要支持在最终链接时跨共享库绑定。Scoop 函数的主符号采用默认可见性，独立的 atom 起止标记保持隐藏。已绑定到节的边界别名若由 LLVM 发射为无类型的 STT_NOTYPE，则与直接生成的边界一样写为 STT_OBJECT。保留原有的 TLS、函数或数据类型以及节内偏移。ARMv7 直接使用带长度的 STT_FUNC 主符号界定函数范围，不额外创建起止标记，主符号与 ELF64 函数遵循相同的可见性规则。Scoop 源码的导出资格仍由 §2.8 和语言规范 §13.0 决定。
 
 ELF callable module 在普通优化、statepoint lowering 与实际 safepoint 确定后，先用 LLVM 的全局死引用清理去除无实际使用的声明及其孤立常量使用链，再准备最终 visibility／COMDAT 并发射对象。清理覆盖当前 module 的全部声明，包括不在当前 Cone 定义计划中的外部声明；不能仅凭原始 use-list 非空推断仍有代码或数据引用。真实引用、Strong／ODR 定义、alias owner 和登记数据保持原链接合同；不可达的 TD 不因无重定位的残留 hidden 声明而成为链接根。元数据 module 复用既有分区清理，不增加链接期保留全部声明或 TD 的规则。
 
