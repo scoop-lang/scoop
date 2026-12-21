@@ -1,3 +1,11 @@
+# Scoop 0.1.5
+
+macOS 和 Linux 上的 Scoop 程序与 C 宿主可以在启动时或运行中加载独立构建的动态库。各模块共享同一份 runtime 和 GC，能跨模块传递对象、调用接口和处理异常。已有 Cone 可用 `kind = "dynamic-library"` 和 `@Export` 提供对外接口，详见[动态库与共享 GC](https://github.com/scoop-lang/scoop/blob/v0.1.5/docs/dynamic-library/USAGE.md)。
+
+工具链在构建时组合平台服务、线程管理和 Immix 收集器。编译器与 runtime 使用同一份堆布局参数，默认保留内联分配和写屏障。WASI 只编入串行收集器。修复了 32 位目标固定和解除固定对象时 C 指针与 Scoop 64 位原始地址值之间的转换。
+
+使用 `scoopup toolchain install 0.1.5` 安装。普通项目沿用原有构建命令。自行准备 sysroot 时，应使用本版工具链重建 runtime 与系统库。[验证记录](https://github.com/scoop-lang/scoop/blob/v0.1.5/docs/runtime/PROGRESS.md#5-验收结论)列出了 Linux GCLeaf 和 Windows 宽元素数组写入微基准的性能差异。
+
 # Scoop 0.1.4
 
 新增 `armv7-unknown-linux-gnueabihf` 和 `wasm32-wasip1` 两个 LLVM 交叉编译目标。两者均使用 32 位指针、显式根帧与 Scoop Immix，支持独立重链和调试产物。WASI Preview 1 生成单线程命令模块，可用 Wasmtime 执行。原有 WasmGC 目标继续使用引擎管理的引用。
