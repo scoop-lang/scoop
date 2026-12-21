@@ -26,17 +26,15 @@ typedef enum ScoopWorldPhase {
 
 _Static_assert(SCOOP_WORLD_RUNNING == 0, "generated poll running phase drifted");
 
-extern ScoopPlatformMutex scoop_thread_world_lock;
-extern ScoopPlatformCondition scoop_thread_world_changed;
 extern ScoopThreadState *scoop_thread_registry;
 extern uint64_t scoop_thread_registry_count;
 extern ScoopRuntimeLifecycle scoop_thread_runtime_lifecycle;
 extern _Atomic(uint64_t) scoop_thread_last_gc_parked_count;
 extern _Atomic(uint64_t) scoop_thread_last_gc_native_safe_count;
-extern _Thread_local ScoopThreadState *scoop_thread_tls;
 
 _Noreturn void scoop_thread_fatal(const char *message);
 void scoop_thread_bind(ScoopThreadState *state);
+void scoop_thread_unbind(ScoopThreadState *state);
 ScoopThreadState *scoop_thread_register_foreign(void);
 void scoop_thread_registry_lock(void);
 void scoop_thread_registry_unlock(void);

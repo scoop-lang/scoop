@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern const ScoopThreadVmOps scoop_windows_thread_vm_ops;
-static const ScoopThreadVmOps *const vm = &scoop_windows_thread_vm_ops;
+extern const ScoopMappingOps scoop_windows_mapping_ops;
+static const ScoopMappingOps *const vm = &scoop_windows_mapping_ops;
 
 __attribute__((noinline)) static void grow_stack(unsigned depth) {
     volatile unsigned char storage[8192];
@@ -14,7 +14,7 @@ __attribute__((noinline)) static void grow_stack(unsigned depth) {
     storage[sizeof storage - 1] = 75;
     ScoopPlatformStackBounds bounds;
     ScoopPlatformError error = {0};
-    assert(vm->stack_bounds(&bounds, &error));
+    assert(scoop_platform_query_stack_bounds(&bounds, &error));
     assert((uintptr_t)storage >= (uintptr_t)bounds.low);
     assert((uintptr_t)storage + sizeof storage <= (uintptr_t)bounds.high);
     if (depth != 0)
@@ -62,11 +62,11 @@ static void check_selected_cpu_sets(GROUP_AFFINITY affinity) {
             pair[0] = set->CpuSet.Id;
             first_core = set->CpuSet.CoreIndex;
             assert(SetThreadSelectedCpuSets(thread, pair, 1));
-            assert(vm->physical_processor_count(8) == 1);
+            assert(scoop_platform_physical_processor_count(8) == 1);
         } else {
             pair[1] = set->CpuSet.Id;
             assert(SetThreadSelectedCpuSets(thread, pair, 2));
-            assert(vm->physical_processor_count(8) ==
+            assert(scoop_platform_physical_processor_count(8) ==
                    (set->CpuSet.CoreIndex == first_core ? 1u : 2u));
             if (set->CpuSet.CoreIndex != first_core)
                 break;
@@ -118,14 +118,14 @@ int wmain(int argc, uint16_t **argv) {
     assert(scoop_runtime_platform_thread_create(&thread, worker, NULL) == 0);
     assert(scoop_runtime_platform_thread_join(thread) == 0);
     size_t page = vm->page_size();
-    assert(page >= 4096 && vm->physical_processor_count(8) != 0);
+    assert(page >= 4096 && scoop_platform_physical_processor_count(8) != 0);
     GROUP_AFFINITY allowed;
     assert(GetThreadGroupAffinity(GetCurrentThread(), &allowed) && allowed.Mask);
     check_selected_cpu_sets(allowed);
     DWORD_PTR one = allowed.Mask & (0 - allowed.Mask);
     DWORD_PTR previous = SetThreadAffinityMask(GetCurrentThread(), one);
     assert(previous != 0);
-    assert(vm->physical_processor_count(8) == 1);
+    assert(scoop_platform_physical_processor_count(8) == 1);
     assert(SetThreadAffinityMask(GetCurrentThread(), previous) != 0);
     ScoopPlatformError error = {0};
     void *mapping = NULL;
@@ -138,7 +138,7 @@ int wmain(int argc, uint16_t **argv) {
         mapping_case(16 * 1024 * 1024, 16 * 1024 * 1024, page);
     }
     uint64_t current, peak;
-    vm->resident_memory(&current, &peak);
+    scoop_platform_resident_memory(&current, &peak);
     assert(current != 0 && peak >= current);
     puts("aligned regions, whole reservations, discard/reuse, guards, stacks and RSS passed");
     return 0;

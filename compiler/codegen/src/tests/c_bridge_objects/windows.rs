@@ -38,7 +38,7 @@ fn windows_generated_c_bridges_have_real_boundaries_and_execute() {
                 .unwrap()
                 .with_optimization(optimization);
         let mut module = bridge_module_for_target(2, target);
-        module.output = scoop_lir::LirOutput::Library;
+        module.target.output = scoop_lir::LirOutput::Library;
         let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
         let surface =
             scoop_lir::ObjectSymbolSurfaceV1::from_foundation(input.foundation()).unwrap();

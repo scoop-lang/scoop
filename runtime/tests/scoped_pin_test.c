@@ -9,7 +9,7 @@
 #ifndef TEST_PIN_MINOR
 static void check_quarantined_block(const ScoopGcBlockMeta *source) {
     assert(source->head->state == SCOOP_BLOCK_QUARANTINED);
-    size_t page_size = scoop_platform_bundle()->thread_vm->page_size();
+    size_t page_size = scoop_platform_bundle()->mapping->page_size();
     size_t span = page_size > GC_BLOCK_SIZE ? page_size : GC_BLOCK_SIZE;
     const unsigned char *base = block_base(source);
     /* The kernel copies the byte for write(2); the test process can observe

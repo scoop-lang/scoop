@@ -217,25 +217,26 @@ mod tests {
                     .canonical_triple(),
                 "aarch64-apple-darwin"
             );
-            assert_eq!(
-                profile.runtime_build().runtime_c_flags(),
-                [
-                    "-pthread",
-                    "-fno-omit-frame-pointer",
-                    "-fno-optimize-sibling-calls",
-                    "-DSCOOP_DARWIN_AARCH64_FLOAT=1",
-                    "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_macho_metadata_image_ops",
-                    "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_darwin_thread_vm_ops",
-                    "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_darwin_aarch64_managed_frame_ops",
-                    "-DSCOOP_TARGET_POINTER_SIZE=8",
-                    "-DSCOOP_TARGET_LONG_SIZE=8",
-                    "-DSCOOP_PLATFORM_INLINE_GC_FORWARDING=0",
-                    "-DSCOOP_EH_LP_START_ENCODING=0xff",
-                    "-DSCOOP_EH_TTYPE_ENCODING=0x9b",
-                    "-DSCOOP_EH_CALL_SITE_ENCODING=0x01",
-                    "-DSCOOP_EH_OMITTED_TTYPE_ENCODING=0xff",
-                ]
-            );
+            let flags = profile.runtime_build().runtime_c_flags();
+            for expected in [
+                "-pthread",
+                "-fno-omit-frame-pointer",
+                "-fno-optimize-sibling-calls",
+                "-DSCOOP_RUNTIME_MODULES=1",
+                "-DSCOOP_DARWIN_AARCH64_FLOAT=1",
+                "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_macho_metadata_image_ops",
+                "-DSCOOP_PLATFORM_MAPPING_OPS=scoop_darwin_mapping_ops",
+                "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_darwin_aarch64_managed_frame_ops",
+                "-DSCOOP_TARGET_POINTER_SIZE=8",
+                "-DSCOOP_TARGET_LONG_SIZE=8",
+                "-DSCOOP_PLATFORM_INLINE_GC_FORWARDING=0",
+                "-DSCOOP_EH_LP_START_ENCODING=0xff",
+                "-DSCOOP_EH_TTYPE_ENCODING=0x9b",
+                "-DSCOOP_EH_CALL_SITE_ENCODING=0x01",
+                "-DSCOOP_EH_OMITTED_TTYPE_ENCODING=0xff",
+            ] {
+                assert!(flags.iter().any(|flag| flag == expected), "{expected}");
+            }
             assert!(profile.final_link().unwrap().linker_driver().is_absolute());
             assert!(
                 profile

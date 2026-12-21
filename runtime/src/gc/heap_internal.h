@@ -19,8 +19,8 @@
 #error "target runtime tuning must select the GC forwarding call strategy"
 #endif
 
-#define GC_BLOCK_SIZE ((size_t)32768)
-#define GC_LINE_SIZE ((size_t)128)
+#define GC_BLOCK_SIZE ((size_t)1 << SCOOP_GC_BLOCK_SHIFT)
+#define GC_LINE_SIZE ((size_t)1 << SCOOP_GC_LINE_SHIFT)
 #define GC_LINES_PER_BLOCK (GC_BLOCK_SIZE / GC_LINE_SIZE)
 #define GC_WORDS_PER_BLOCK (GC_BLOCK_SIZE / sizeof(uint64_t))
 #define GC_BITMAP_WORDS (GC_WORDS_PER_BLOCK / 64)
@@ -32,20 +32,26 @@
 #define GC_MIB ((size_t)1 << 20)
 #define GC_NURSERY_MIN_CAPACITY GC_MIB
 #define GC_NURSERY_DEFAULT_MAX_CAPACITY ((size_t)32 << 20)
-#define GC_REGION_SIZE ((size_t)16 << 20)
+#define GC_REGION_SIZE ((size_t)1 << SCOOP_GC_REGION_SHIFT)
 #define GC_REGION_BLOCKS (GC_REGION_SIZE / GC_BLOCK_SIZE)
-#define GC_CHUNK_SHIFT 16
+#define GC_CHUNK_SHIFT SCOOP_GC_CHUNK_SHIFT
 #define GC_CHUNK_SIZE ((size_t)1 << GC_CHUNK_SHIFT)
 #define GC_RADIX_BITS SCOOP_GC_RADIX_BITS
 #define GC_RADIX_ENTRIES ((size_t)1 << GC_RADIX_BITS)
-#define GC_CARD_SHIFT 9
-#define GC_CARD_GROUP_SHIFT 6
+#define GC_CARD_SHIFT SCOOP_GC_CARD_SHIFT
+#define GC_CARD_GROUP_SHIFT (SCOOP_GC_BLOCK_SHIFT - GC_CARD_SHIFT)
 #define GC_CARDS_PER_GROUP ((size_t)1 << GC_CARD_GROUP_SHIFT)
 #define GC_FORWARDED_BIT UINT64_C(1)
 #define GC_PIN_BIT UINT64_C(2)
 #define GC_RELEASE_READY_BIT UINT64_C(4)
-#define GC_SMALL_SIZE_MASK UINT64_C(0x7ff8)
-#define GC_PIN_INDEX_SHIFT 15
+#define GC_PIN_INDEX_SHIFT SCOOP_GC_PIN_INDEX_SHIFT
+#define GC_SMALL_SIZE_MASK ((UINT64_C(1) << GC_PIN_INDEX_SHIFT) - sizeof(uint64_t))
+_Static_assert(sizeof(ScoopObjectHeader) == SCOOP_GC_HEADER_SIZE &&
+                   offsetof(ScoopObjectHeader, gc_word) == SCOOP_GC_WORD_OFFSET,
+               "generated object header layout drifted");
+_Static_assert(GC_LINES_PER_BLOCK % 64 == 0 && GC_WORDS_PER_BLOCK % 64 == 0 &&
+                   GC_CARDS_PER_GROUP <= 64 && GC_CHUNK_SIZE % GC_BLOCK_SIZE == 0,
+               "block geometry must fit the line, object and dirty-group bitmaps");
 _Static_assert((GC_REGULAR_MAX & GC_SMALL_SIZE_MASK) == GC_REGULAR_MAX,
                "small allocation sizes must fit the object GC word");
 #define GC_POISON_BYTE ((unsigned char)0xA5)
@@ -262,6 +268,7 @@ typedef struct ScoopGcHeapState {
 } ScoopGcHeapState;
 
 extern ScoopGcHeapState scoop_gc_heap_state;
+void scoop_gc_configure_heap(void);
 
 static inline uint16_t scoop_heap_block_stride(void) {
 #if SCOOP_ENABLE_GC_STRESS
@@ -360,6 +367,11 @@ bool scoop_heap_bit_test(const uint64_t *bits, size_t index);
 void scoop_heap_bit_set(uint64_t *bits, size_t index);
 void scoop_heap_bit_clear(uint64_t *bits, size_t index);
 ScoopGcBlockMeta *scoop_heap_activate_small_block(ScoopGcBlockState state, bool allow_growth);
+static inline void record_evacuation_target(ScoopGcBlockMeta *block) {
+    block->next_collection = scoop_gc_heap_state.evacuation_targets;
+    scoop_gc_heap_state.evacuation_targets = block;
+}
+
 ScoopGcBlockMeta *scoop_heap_activate_large_block(size_t exact_size, ScoopGcBlockState state);
 bool scoop_heap_object_meta(const void *object, ScoopGcBlockMeta **block, size_t *word_index);
 /* False only outside the heap; invalid heap references fail in every build. */

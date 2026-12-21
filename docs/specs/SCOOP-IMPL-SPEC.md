@@ -6,6 +6,8 @@
 
 ## 1. 范围与目标兼容性
 
+C runtime 与生成代码共用 LIR 数据层的原生 GC 布局。该布局给出 region、chunk、block、line、card、位图、GC 字和内联字段位置，按目标投影对象头和页表。runtime 构建将同一组常量传给 C 编译单元。编译器在生成或优化 IR 时直接使用它们，应用启动、分配与写入均不查询构建配置。
+
 目标的源码条件、数据布局、托管表示、过程 ABI、异常处理与发射方式由同一静态目录组合，按用途投影。下文所列机器栈、对象格式、原生链接、原生调试与机器 SDK 条款只约束原生路径。`wasm32-unknown-wasmgc` 的目标合同为 little-endian、memory32、table32、引擎 GC、typed function references、multi-value 和标准 EH。数据指针与静态函数表索引均为 4 字节、4 对齐，i64 与 f64 为 8 字节、8 对齐。引擎引用没有源码可见的字节宽度。原生环境与 Wasm 宿主接口分别依照[运行时规范](SCOOP-RUNTIME-SPEC.md)。实现进度以[路线图](../ROADMAP.md)为准。
 
 Wasm GC 的 `scoop link` 与 `scoop-link` 和普通应用构建复用同一 Wasm 组装入口。前者按用户提供的依赖、搜索目录和 sysroot 解析目标库。链接结果与 JSON 报告不要求 runtime index。源码构建与检查按语言规范 §12.2 选择输入。允许通过 `--cc`、`--cxx` 指定 Emscripten 驱动。编译与链接拒绝 native-app、机器部署选项、原生链接器替换、非空调试信息、PGO、栈采集与原生运行时选项。未选中的原生配置不参与该次构建。
@@ -137,7 +139,9 @@ Linux GNU GUI 的维护准备按目标架构选择对应的 multiarch 目录，�
 
 runtime 源码组合直接消费目录投影，不再登记重复 OS＋arch 的 runtime profile。结构完备的 build selection 分别选择 OS services、primitive API adapter、object image parser、loaded-image provider、startup/argv adapter、trace/symbolizer adapter、ISA helper、machine frame recovery、ManagedEntry、Scoop ABI shim、unwind provider 与已有实测 runtime tuning；缺少任一当前 target 必需组件时不能形成目录记录。`platform/arch` 只保存纯 ISA helper；frame decoder／virtual unwind 按 machine-frame profile 选择，ManagedEntry 与返回 shim 另外按 procedure ABI、Scoop ABI 和 object target 选择。red-zone 等参数属于实际 ABI／frame component，不由 x86_64 等 ISA 名称普遍推导；GC 私有 helper 的内联策略由目录绑定的 runtime tuning 显式形成编译参数，不在 C 源中从宿主或 target 架构宏推导。PE image parser 的 machine 核对同样由 object target 提供，不能把 AMD64 写成通用 PE 条件。源码路径、编译参数的更新沿既有 runtime 构建记录处理，不添加动态插件、运行时注册或重复平台探测。
 
-ELF image parser 按对象格式选入，只解释 program header、segment、Scoop metadata 与代码范围；枚举当前已加载模块、取得 self image 与维持模块生命周期属于所选 OS／loader provider。共享 ELF 容器不能隐含 Linux loader，POSIX 名称也不能作为 thread stack、VM、RSS、argv 或 loader 的通用 fallback。静态 `ScoopPlatformBundle` 由 runtime builder 根据上述完整选择生成一份小型 translation unit，现有组件继续导出具名 ops；不为每个完整 target 复制手写 bundle 源文件。
+ELF image parser 按对象格式选入，只解释 program header、segment、Scoop metadata 与代码范围。枚举当前已加载模块、取得 self image 与维持模块生命周期属于所选 OS／loader provider。共享 ELF 容器不能隐含 Linux loader，POSIX 名称也不能作为 thread stack、VM、RSS、argv 或 loader 的通用 fallback。静态 `ScoopPlatformBundle` 由同一个编译单元根据选定的具名 ops 形成。
+
+原生 runtime 的选源单位是有序的编译单元组。原生服务、启动、对象操作、异常、映像登记、GC 绑定、分配与收集、根和线程各自组织。目标相关的机器栈图、展开、诊断、平台适配和可选采集独立选入。每个实际需要的符号由一个实现提供，选组本身不增加运行期分派。WasmGC 不参与这套组合。
 
 Darwin 的 metadata image 组件按运行时规范 2.8 定位承载 runtime 的实际模块。普通 executable 与 native host 加载的 dylib 使用同一 parser；地址范围、代码区间与普通 metadata 均来自该模块，GC 表由 callable 登记引用，不依赖专用 stackmap 段。runtime 源码变化沿原更新记录重建，不增加目标 profile、产物版本或独立镜像登记机制。
 
@@ -588,7 +592,15 @@ tagged enum 按具体字段的大小、对齐和递归 GC 扫描偏移计算每�
 
 LIR 以完整操作表达托管分配、字段／数组写入、值复制、原子引用访问、`ManagedPoll` 与 `PublishReleaseReady`，携带实际类型、布局、GC effect 和 live set。Immix 普通对象上限、TLAB 资格及 card/page-map 算法属于 codegen 的 GC 实现，不作为通用 LIR 策略常量；实际 runtime 符号、共享布局和兼容性摘要仍由现有 ABI 数据目录保存。
 
-codegen 的 release 小型常量分配按运行时规范 3.1 直接完成 TLAB 登记，使用统一的四指针 context 前缀与四项 atomic u64 计数视图：依次为 nursery 对象数、nursery 字节数、直接旧代对象数、直接旧代字节数。内联成功分配只更新前两项，runtime 在读取时合成总量；不对同一次分配同时维护子集与总量。成功 bump 后，在对象 GC 字写入已对齐的精确大小，再按原规则发布 starts；不再生成大小数组的地址计算或 u16 登记。GC 字大小／pin 位域保持；context 是当前线程稳定 mutator 的 32-byte 前缀，计数器直接从该地址的 offset 128 寻址，不逐次加载计数器指针。完整线程状态仍为 256 bytes，计数原子操作和 nursery／direct 域含义保持；此布局由 runtime contract 26 规定，所有 profile、目标和预编译机器正文必须配套重建；不改变 16-byte 对象头、scan 或通用 LIR 操作。复用输入的完整本地 TD／typed array layout，跨物理对象分区保留已确定的 alignment 与 release-policy；外部 TD 缺少事实时保留原加载与完成入口，不扩充跨 Cone 格式。内联只在大小合格、布局已知、确定无 release hook 的成功分配分支内发射，不增加 LIR 操作、持久证明、managed 引用或根。不再生成 line 位图的地址计算、读写或跨字分支；line 占用由 collector 的完整标记／复制与收尾产生。分配结果按实际快路径出口与原慢路径出口构造 phi，慢路径 safepoint／relocation 保持。debug 与未命中的分配使用相同 ABI 下的既有完成入口。
+codegen 在目标与优化模式确定后分别选择以下操作，按调用点已有的布局和类型事实收窄。选择仅影响发射，生成代码中没有配置查询或间接派发。
+
+- 分配先选 managed 慢边或内联 TLAB。保留成功后选内联完成或 NoGC 完成入口。切换完成方式保留推进、慢边以及合流处年轻条件的语义。
+- 引用写按槽数选择单槽写卡或 NoGC 范围屏障。单槽写卡分别选择稀疏页表查询（可用数组所属区捷径）和脏组登记（直接调用或先判断已登记）。循环合并和后期 IR 优化遵守同一选择。范围末端按目标引用宽度计算。
+- 当前线程取址、停世界轮询和根恢复分别按目标线程存储、是否存在其他停世界请求者和后端根协议选择。WASI 的唯一状态保留入口激活，省去活动 managed 段内的纯握手。ARMv7 Linux 和 WASI 均使用显式根帧，前者仍需 TLS 和多线程握手。异常状态取址遵循同一线程存储选择。
+
+显式 pin 和 unpin 保留 LIR 中 ULong 对应的 i64 逻辑值。在发射 NoGC 调用时，codegen 按运行时规范 §3.4 在普通地址空间指针与 i64 之间转换，C 入口形状遵循机器 ABI。get／release handle 的 i64 直接传递。
+
+默认 codegen 的 release 小型常量分配按运行时规范 3.1 直接完成 TLAB 登记，使用统一的四指针 context 前缀与四项 atomic u64 计数视图：依次为 nursery 对象数、nursery 字节数、直接旧代对象数、直接旧代字节数。内联成功分配只更新前两项，runtime 在读取时合成总量；不对同一次分配同时维护子集与总量。成功 bump 后，在对象 GC 字写入已对齐的精确大小，再按原规则发布 starts；不再生成大小数组的地址计算或 u16 登记。GC 字大小／pin 位域保持；context 是当前线程稳定 mutator 的四指针前缀（64 位目标为 32 bytes），计数器直接从该地址的 offset 128 寻址，不逐次加载计数器指针。完整线程状态仍为 256 bytes，计数原子操作和 nursery／direct 域含义保持；此布局由 runtime contract 26 规定，所有 profile、目标和预编译机器正文必须配套重建；不改变 16-byte 对象头、scan 或通用 LIR 操作。复用输入的完整本地 TD／typed array layout，跨物理对象分区保留已确定的 alignment 与 release-policy；外部 TD 缺少事实时保留原加载与完成入口，不扩充跨 Cone 格式。内联只在大小合格、布局已知、确定无 release hook 的成功分配分支内发射，不增加 LIR 操作、持久证明、managed 引用或根。不再生成 line 位图的地址计算、读写或跨字分支；line 占用由 collector 的完整标记／复制与收尾产生。分配结果按实际快路径出口与原慢路径出口构造 phi，慢路径 safepoint／relocation 保持。debug 与未命中的分配使用相同 ABI 下的既有完成入口。
 
 codegen 对上述小型普通对象分配可分析结果之后的确定初始化路径，按运行时规范 3.1 缩短清零范围；ARM64 的对象上限为 128 bytes，x86 为 64 bytes。x86 更大对象的试验出现寄存器分配变化与不稳定收益，暂保留完整清零，不扩大默认范围。分析只消费当前 LIR 的 typed store、局部副本、无条件 CFG 边与既有值布局：只将实际存储完整覆盖、无 padding 的字段计入已覆盖字节，取其连续尾部，清零前缀至少保留 16-byte 对象头。局部被重新赋值时更新别名，取址局部不参与；有界对象范围之外的写入不提供覆盖事实。未知操作、可观察操作及循环回边结束分析，未证明部分按原样清零。原字段写入与快／慢分配合流保持，不增加持久 LIR／`.slib` 字段、runtime 分支、对象字段或 GC roots；跨 Cone 内联后按同一规则消费完整正文，未内联调用结束分析。
 
@@ -822,15 +834,19 @@ release 的 codegen 分配结果可携带实际 TLAB 成功的布尔 SSA 事实�
 
 TLAB bump 由 codegen GC 层消费同一布局常量与运行时规范 3.1 的当前范围合同。ARM64 release 已知 8-byte 对齐且规格化尺寸为正的正规对象常量使用剩余字节比较，省去游标重复对齐和空值判断；资格及尺寸合法性仍来自现有 typed 布局与检查，其他目标和未知情形继续使用通用分支。目标选择属于现有 codegen 配置，不按函数名，不向 MIR／LIR 添加策略字段，不跨 GC 缓存游标或 limit，也不改变初始化、位图发布和 collecting slow path 的顺序。
 
-已知 nursery 布局的 release 成功分支统一生成对象完成操作，常量大尺寸与动态大小复用同一 memset、对象头、精确大小、starts 和计数正文；不先因 128-byte 阈值调用共享 C 完成入口。清零仍由 LLVM 按目标及长度决定内联或使用共享内存实现，常量小对象的确定初始化分析保留原范围限制，动态／较大对象完整清零。debug、未知 TD 与 collecting slow path 保持，root plan 和重定位职责不变；该选择不增加 IR 策略字段、分析框架或产物／runtime ABI。
+默认构建中，已知 nursery 布局的 release 成功分支统一生成对象完成操作，常量大尺寸与动态大小复用同一 memset、对象头、精确大小、starts 和计数正文；不先因 128-byte 阈值调用共享 C 完成入口。清零仍由 LLVM 按目标及长度决定内联或使用共享内存实现，常量小对象的确定初始化分析保留原范围限制，动态／较大对象完整清零。debug、未知 TD 与 collecting slow path 保持，root plan 和重定位职责不变；该选择不增加 IR 策略字段、分析框架或产物／runtime ABI。
 
-单槽和 runtime 范围屏障对实际覆盖的每个 card 字节使用 relaxed atomic store 1，并按运行时规范 3.6 登记其 64-card 组。新增 NoGc runtime 入口 `RecordDirtyCardGroup`（tag 33），完整 C 签名为 `(region metadata pointer, UInt64 card index) -> void`；只操作组链接和 heap 私有链，不读写 managed storage、不分配、不取 TLS 或 park。生成代码先表达完整登记调用，release 的既有有界循环变换将与每个 card store 对应的登记一起移到正常出口；只有这项 compiler-owned 屏障调用可通过该变换，不推广到一般 NoGc／native 调用。完成普通优化后，使用临时内部 LLVM helper 与标准 always-inliner 展开登记状态的 relaxed 读取，已登记时跳过真实 runtime 调用；临时 helper 不成为 Scoop callable 或最终机器入口。所有 profile 都生成完整卡组登记与快速检查，原精确 roots、poll 和用户内存序保持。
+单槽和 runtime 范围屏障对实际覆盖的每个 card 字节使用 relaxed atomic store 1，并按运行时规范 3.6 登记所在的组。一组覆盖一个 block，默认 64 张 card。NoGc runtime 入口 `RecordDirtyCardGroup`（tag 33），完整 C 签名为 `(region metadata pointer, UInt64 card index) -> void`；只操作组链接和 heap 私有链，不读写 managed storage、不分配、不取 TLS 或 park。生成代码先表达完整登记调用，release 的既有有界循环变换将与每个 card store 对应的登记一起移到正常出口；只有这项 compiler-owned 屏障调用可通过该变换，不推广到一般 NoGc／native 调用。完成普通优化后，使用临时内部 LLVM helper 与标准 always-inliner 展开登记状态的 relaxed 读取，已登记时跳过真实 runtime 调用；临时 helper 不成为 Scoop callable 或最终机器入口。默认组合的所有 profile 都生成完整卡组登记与快速检查，原精确 roots、poll 和用户内存序保持。
 
 core 以普通 NativeSafe C extern 实现语言规范 14.1.1 的两个函数，范围为有符号 64 位 MiB，快照按声明的 C 布局返回。新 core 与提供这两个 C 符号的 runtime 配套链接。成功 TLAB 分配仍只读取原有分配视图。
 
+非默认组合的验收入口只在构建工具链时使用 Cargo feature。共享布局通过 `scoop-lir` 的 `gc-max-block-16k`、`gc-max-block-8k` 和 `gc-card-256` 选择，多个 block 上限同时存在时取较小者。256 字节 card 必须配合不大于 16 KiB 的 block，保证一个组的快照可放入 64 位字。代码生成可通过 `scoop-codegen` 的 `gc-call-finish` 或 `gc-call-groups` 分别外调完成和登记。执行方式可通过 `scoop-toolchain` 的 `gc-serial` 限定为串行。普通构建不选上述 feature。各工具在同一次 Cargo 构建中选定，使用配套的 sysroot 与缓存。同版本本地工具链切换代码生成策略或重新构建编译器时，使用独立缓存目录或不同的 `SCOOP_TOOLCHAIN_ID`，沿用工具链级缓存选择。Scoop 命令行和应用运行时不读取这些选项。
+
+runtime 构建按收集器执行方式选择串行执行源或并行池源，并据此确定私有工作区大小。两者使用同一组扫描、任务与搬迁操作。该选择不改变目标的线程存储、根协议、现有预编译代码 ABI 和用户构建入口。私有源码或编译选项变化按原有构建输入更新 runtime 和最终链接。
+
 nursery 自适应算法、full 压力、可选 survivor 与 minor／full 分片标记归 runtime 私有实现（运行时规范 3.1、3.9），不作为 LIR 常量、构建 profile 或 `.slib` 字段导出；现有生成代码继续只消费稳定的 allocation context 与分配慢入口。调整这些策略不重编依赖或改变精确 roots；generated card store 在 mutator 阶段仍只写 1，collector 私有的保留卡状态不进入生成代码。分片之间不移动对象、不并发扫描普通字段，复用已有引用写入屏障记录已发布 owner 的改写；minor 清除扫描卡前保留最终 remembered 回写所需位图，年轻初始化屏障省略的既有证明仍成立。各片继续通过原 safepoint 与根计划停稳／恢复，普通 ABI 消费者无需感知某次暂停是否完成整个周期。
 
-该共享快路径沿用 runtime ABI contract 17 引入的卡组登记，当前统一 contract 为 30，metadata ABI 9 和 `.slib` 容器格式保持。旧 ABI 产物必须按现有 runtime contract 兼容性边界重建；不添加混合布局或运行时全堆扫描的兼容模式。region prefix 和卡组布局由 codegen GC 模块与 runtime 共同实现，LIR 仍只承载完整托管写入及实际 runtime 符号合同。
+该共享快路径沿用 runtime ABI contract 17 引入的卡组登记，默认组合按运行时规范 §2.8 使用 contract 39 和 metadata ABI 12。不同共享布局按 §1 的 ABI 规则区分。共享合同变化时重建相关产物。region prefix 和卡组布局由 codegen GC 模块与 runtime 共同实现，LIR 仍只承载完整托管写入及实际 runtime 符号合同。
 
 ARM64 默认对 ArraySet 的单引用槽屏障使用已有数组对象基址查询 mapping；按运行时规范 3.1 的 mapping 合同读取 GC 字大小位，选择 small 的 16 MiB 对齐地址或 large 的首行前缀地址，再读取 owner region。只选择地址而不预读两条路径，共用原 region prefix 与登记；实际 card 地址仍取被写入的元素引用槽；一个对象的全部存储属于同一 mapping。多引用值继续使用原范围屏障，不按元素大小推定相邻槽属于同一卡。release 可以按 2.19 提升有界内层中的不变查询；其他 profile 与未命中路径保持原位置的完整操作。x86_64 的直接查询在大数组随机写入中回退，默认保留已有页表生成路径；没有按函数名称选择优化或新增策略开关。
 
@@ -1191,6 +1207,8 @@ Wasm 按目标 ID 选择 C/C++ 源、include、flags 与库，复用对象工作
 **IR template 导出。** 源码构建接受 `--export-ir off|default|full`，默认 `default`，同一构建图中实际生产的源码 Cone 使用选定模式；预编译依赖保持其已有正文。该配置与 build profile、优化模式和 debug info 独立，进入编译请求、正常构建更新输入和产物生产配置，不改变 Cone/实体身份、源码可见性或目标 ABI。`off` 不额外导出普通优化正文，但保留泛型单态化、默认实参及其所需局部 callable/初始化模板；因此不承诺禁止所有跨 Cone 展开。`default` 沿用当前完整可移植普通正文及 helper 依赖闭包，不按尺寸预先裁剪。`full` 导出本 Cone 所有具有 Scoop 正文的函数、方法、构造器和访问器，以及其所需 private/internal 支持声明、局部函数、闭包、Context、协程和异常结构；无正文的 extern/抽象声明不制造模板。导出及完整导入不以当前内联器的处理能力筛掉 full 正文，实际使用处仍由 MIR 的合法性、递归及 cost 规则决定是否展开。未使用模板不强制具体化，不复制 provider 的普通 Strong 定义，也不增加运行时 roots 或使未使用机器成员保活。cross-cone-interface/97 的 field 15 保存实际 IrTemplateExport（off=1、default=2、full=3）。初始化模板的 owner 使用 SourceNominalId 区分 Concrete 与 GenericTemplate；full 的非泛型构造器与泛型构造器共用完整初始化结构，普通 Strong 仍归 provider。compiler protocol 38 的 build request field 14 传递相同导出模式。完整设计与实施状态见 [Profiling / PGO 设计](../profiling/DESIGN.md)及[实施记录](../profiling/PROGRESS.md)。
 
 `scoop` 负责精确依赖图的构建顺序、全局构建缓存、runtime 构建和程序链接；`scoopc` 一次只编译指定的一个 Cone，不跟随上游 manifest locator 或读取上游源码。
+
+预编译资源准备与显式 runtime 源码构建共用 §1 的目标选择、源文件顺序、编译参数和 include 目录。直接编译收集器的测试从相同选择取得被测组件，可以单独提供测试所需的映像、栈和平台入口。
 
 准备完成的源码节点直接保存该节点必需的 direct／support 依赖投影；manifest source 和 single-file 分支均完整，预编译节点不携带源码投影。缓存键与 child request 复用节点内的同一投影，不从独立旁表恢复。依赖完成顺序和实际产物查找仍由普通调度处理，不新增缓存内容复核或状态证明。
 
@@ -1589,6 +1607,10 @@ SwiftPM scratch 按 package／实际编译配置保持以复用其内部增量�
 源码 library build 和 `--emit-slib` 同样生产 Swift 配套库，`.slib` 与 `<slib-stem>.native/` 成为本次交付；配套目录保存实际库、同次生成的配套原生文件和资源，不是新的语言归档格式。只改变 Swift 实现时可以单独更新配套结果而不重写 `.slib`。构建 JSON 返回 `native_outputs`，包含逻辑库名、产物种类、linkage、实际二进制／framework／配套原生文件／资源路径，命中返回同一已存描述。配套目录的 `native-outputs.json` 使用同一描述与目录内相对路径，支持独立链接及整体搬迁；字段服务工具交接，不写入语言实体身份。
 
 ### 2.8 程序链接与最终结果复用
+
+影响内联的布局进入现有 `RuntimeAbiContract`。默认布局保持原 ABI 版本 39 和原编码，替代布局在该 32 位版本值的高两个字节依次编码 block 和 card 的移位数。低 16 位仍表示基础版本。固定字段布局若再次演进，按普通 ABI 变更处理。消费 `.slib` 和 runtime 索引时使用原相容性比较，构建记录沿用原更新判断。执行器、收集调度和同一语义的内联选择不改变布局版本。WasmGC 继续使用独立合同。
+
+最终链接按目标、runtime ABI 和请求的变体消费已选归档。源文件分组只影响构建输入的组织，不另行选择实现，也不改变系统库依赖、启动入口或归档成员的可达性。
 
 `dynamic-library` 在 Cone kind 中编码为 4，HIR、MIR 和 LIR 复用无入口的库输出。导出边界在 HIR 确定，动态库导出的源码接口只包含语言规范 §13.0 允许的声明。最终链接先统一选择物理定义，再按模块放置代码和随附的注册记录。runtime 和 core 只有一个提供方。最终根负责启动，依赖库不重复启动。动态产物和依赖库须随构建结果发布，更新判断涵盖这些文件。动态库根兼有类型检查产物和原生共享库，普通 executable 和 native-app 可依赖动态库。
 
@@ -2133,6 +2155,8 @@ OdrMemberKey 为 `{1=group, 2=role, 3=typed discriminator}`，`OdrMemberId = H("
 类型描述符、装箱、closure、协程与其他实际 helper 的依赖必须闭合。ordinary nominal 的有限跨 Cone shape support 由定义方提供，generic/structural helper 按原 application ODR 归属；未用模板、纯语义 identity 或查询本身不产生空机器定义。
 
 ### 2.14 Runtime image 与初始化
+
+动态模块入口记录中的 runtime 版本与构建 runtime 时传给 C 的版本取自同一个原生合同。装载方在接入模块的映像、根或初始化单元前沿用现有的版本比较。布局不一致沿用 `SCOOP_MODULE_INCOMPATIBLE`。
 
 链接器从已保存的初始化语义投影识别 eager／lazy 调度与单元的存储、调用和依赖。eager 启动单元保留；各 image 的五张登记表由同一最终成员集合产生。真实可达的 lazy 失败根和结果根在初始化之前登记。
 
@@ -2907,7 +2931,7 @@ Throwable 准备在 MIR 的具体正文与协程转换、内联完成后展开�
 
 跨 Cone 模板的现有局部表增加必填 field 5，保存声明时的局部名称；selector、类型、可变性与定义来源仍占原 field 1–4。该字段在 `cross-cone-interface/82` 引入；包含 2.21 栈诊断 intrinsic 的当前完整编码为 2.6 列出的 `/84`，旧模板产物沿版本机制重建。MIR／LIR 不新增调试 wire 快照。模板实例化、默认表达式及构造片段直接保留该名称，生成项仍由原定义分支区分。源码局部声明复用 PersistentLocalValueId，名称与声明记录共享；内联副本保留原声明，只更新声明所在位置的内联链。词法父子关系从 HIR 已绑定的结构化正文与声明投影，MIR CFG 化前建立公共作用域记录；不为同一正文另存一份作用域树快照。源码参数序号和具体类型沿实际参数／局部关系传给 LIR，不从机器参数名反推。调试类型显示名复用具体化 MIR 的可读类型名称和实参，类型引用及 DWARF 唯一标识仍由 exact type id 确定。全局与 TLS 的调试绑定沿原 property／singleton 定义来源关联到实际静态存储，只在定义该存储的对象中发射；托管全局观察 GC 原本更新的静态根，TLS 使用目标原生定位。生成的失败根和 delegate 协议存储显式无源码变量，不执行 getter 或初始化函数来提供变量值。
 
-非引用局部使用真实存储的 declare 记录，SSA 参数及分片使用 value／fragment 记录，并在实际读取时更新其位置。含 managed 引用的变量只观察程序已实际产生的值，不为调试新增读取、栈槽或 root；safepoint 后使未确认的位置 unavailable，已按该边 live set 回写的 canonical root storage 可立即提供新位置，其余变量等后续真实读取／赋值再更新。normal／unwind 边分别使用该边实际恢复的根，调用结果在旧观察失效之后建立位置。被复制、拆分或消除的聚合不能继续显示旧叶子地址。
+非引用局部使用真实存储的 declare 记录，SSA 参数及分片使用 value／fragment 记录。单个物理参数覆盖整个逻辑值时使用完整 value，只为真子区间指定 fragment，并在实际读取时更新其位置。含 managed 引用的变量只观察程序已实际产生的值，不为调试新增读取、栈槽或 root；safepoint 后使未确认的位置 unavailable，已按该边 live set 回写的 canonical root storage 可立即提供新位置，其余变量等后续真实读取／赋值再更新。normal／unwind 边分别使用该边实际恢复的根，调用结果在旧观察失效之后建立位置。被复制、拆分或消除的聚合不能继续显示旧叶子地址。
 
 变量观察与失效记录按已有的有类型存储身份及同一存储中的声明顺序确定性发射，不依赖随机容器的遍历顺序。顺序稳定不改变变量可用范围、真实存储或 GC 根集合。
 

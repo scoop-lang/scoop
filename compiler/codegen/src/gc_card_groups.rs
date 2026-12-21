@@ -105,10 +105,15 @@ pub(crate) fn inline_fast_paths(
         .map_err(error)?
         .into_pointer_value();
     let index = builder
-        .build_right_shift(card, word.const_int(6, false), false, "card.group_index")
+        .build_right_shift(
+            card,
+            word.const_int(u64::from(scoop_lir::gc_layout::IMMIX.group_shift()), false),
+            false,
+            "card.group_index",
+        )
         .map_err(error)?;
     let group_type = context.struct_type(&[ptr.into(), ptr.into()], false);
-    // SAFETY: one two-pointer node exists for each 64-card group of the mapping.
+    // SAFETY: one two-pointer node exists for each card group of the mapping.
     let group =
         unsafe { builder.build_gep(group_type, groups, &[index], "card.group") }.map_err(error)?;
     let next = builder

@@ -93,7 +93,7 @@ static void check_automatic_minor_work(bool force_serial) {
         assert(unsetenv("SCOOP_GC_WORKERS") == 0);
     }
     size_t workers =
-        scoop_platform_bundle()->thread_vm->physical_processor_count(GC_MARK_DEFAULT_MAX_WORKERS);
+        scoop_platform_physical_processor_count(GC_MARK_DEFAULT_MAX_WORKERS);
     if (force_serial) {
         workers = 1;
     }

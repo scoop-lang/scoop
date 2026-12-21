@@ -65,13 +65,14 @@ impl FnEmitter<'_, '_> {
         &mut self,
         out: TempId,
         size: u64,
+        clear_limit: u64,
     ) -> Result<u64, CodegenError> {
         let header = self
             .profile
             .lir_target_profile()
             .object_header_layout()
             .size();
-        if size <= header || size > self.allocation_initialization_limit {
+        if size <= header || size > clear_limit {
             return Ok(size);
         }
         self.prepare_initialization_aliases();

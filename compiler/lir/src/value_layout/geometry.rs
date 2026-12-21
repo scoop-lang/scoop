@@ -199,12 +199,19 @@ impl crate::LirTargetProfile {
             .expect("a code pointer occupies a slot")
     }
 
-    pub fn object_header_layout(self) -> StorageGeometryV1 {
+    fn object_header_fields(self) -> (StorageGeometryV1, u64) {
         self.scalar_pair(
             self.metadata_pointer_layout(),
             self.scalar_layout(crate::BackendScalarKind::I64),
         )
-        .0
+    }
+
+    pub fn object_header_layout(self) -> StorageGeometryV1 {
+        self.object_header_fields().0
+    }
+
+    pub fn object_gc_word_offset(self) -> u64 {
+        self.object_header_fields().1
     }
 
     fn scalar_pair(

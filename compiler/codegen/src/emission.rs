@@ -311,13 +311,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
         profiling: !module.target.meta.profile_bodies.is_empty(),
         reuse_interface_values: profile.optimization() == scoop_lir::OptimizationMode::Release
             && profile.tuning().reuse_interface_values,
-        optimize_allocations: profile.optimization() == scoop_lir::OptimizationMode::Release,
-        optimize_reference_writes: profile.optimization() == scoop_lir::OptimizationMode::Release,
-        direct_array_regions: profile.tuning().direct_array_regions,
-        allocation_initialization_limit: profile.tuning().allocation_initialization_limit,
-        optimize_tlab_range: profile.tuning().optimize_tlab_range,
-        reuse_thread_addresses: profile.optimization() == scoop_lir::OptimizationMode::Release
-            && profile.tuning().reuse_thread_addresses,
+        gc: profile.gc(),
         managed_address_space,
         functions: &module.functions,
         structs: &module.target.structs,

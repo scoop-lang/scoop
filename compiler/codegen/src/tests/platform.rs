@@ -375,49 +375,6 @@ fn generic_runtime_has_no_target_specific_vm_dependency() {
         .parent()
         .and_then(std::path::Path::parent)
         .expect("codegen crate is nested below the workspace root");
-    let generic_sources = [
-        "runtime/src/gc/allocation.c",
-        "runtime/src/gc/mutator.c",
-        "runtime/src/gc_binding/threads.c",
-        "runtime/src/gc_binding/values.c",
-        "runtime/src/gc/collector.c",
-        "runtime/src/gc_binding/entries.c",
-        "runtime/src/gc_binding/pressure.c",
-        "runtime/src/gc/pressure.c",
-        "runtime/src/gc/mark.c",
-        "runtime/src/gc/mark_objects.c",
-        "runtime/src/gc/mark_queue.c",
-        "runtime/src/gc/mark_pool.c",
-        "runtime/src/gc/update.c",
-        "runtime/src/gc/time.c",
-        "runtime/src/gc_binding/collector_roots.c",
-        "runtime/src/gc_binding/scan.c",
-        "runtime/src/gc/remembered.c",
-        "runtime/src/gc/evacuation_plan.c",
-        "runtime/src/gc/old_slots.c",
-        "runtime/src/gc/evacuation_sources.c",
-        "runtime/src/gc/statistics.c",
-        "runtime/src/gc/evacuation.c",
-        "runtime/src/gc/reclamation.c",
-        "runtime/src/gc/block_release.c",
-        "runtime/src/gc/block_sweep.c",
-        "runtime/src/gc/memory_return.c",
-        "runtime/src/gc/heap.c",
-        "runtime/src/gc/regions.c",
-        "runtime/src/gc/page_map.c",
-        "runtime/src/gc/cards.c",
-        "runtime/src/gc/heap_objects.c",
-        "runtime/src/gc/handles.c",
-        "runtime/src/gc_binding/root_frames.c",
-        "runtime/src/gc_binding/roots.c",
-        "runtime/src/gc_binding/stackmap.c",
-        "runtime/src/gc_binding/stack_roots.c",
-        "runtime/src/thread.c",
-        "runtime/src/thread/collection.c",
-        "runtime/src/thread/debug.c",
-        "runtime/src/thread/roots.c",
-        "runtime/src/thread/transitions.c",
-    ];
     let forbidden = [
         "<mach-o/",
         "<sys/mman.h>",
@@ -428,7 +385,7 @@ fn generic_runtime_has_no_target_specific_vm_dependency() {
         "mmap(",
         "mprotect(",
     ];
-    for source in generic_sources {
+    for source in super::platform_support::native_collector_sources() {
         let contents = std::fs::read_to_string(workspace.join(source))
             .unwrap_or_else(|error| panic!("read {source}: {error}"));
         for token in forbidden {

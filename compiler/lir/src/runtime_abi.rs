@@ -77,7 +77,7 @@ impl fmt::Display for RuntimeAbiFingerprint {
     }
 }
 
-pub const RUNTIME_ABI_VERSION: u64 = 39;
+pub const RUNTIME_ABI_VERSION: u64 = crate::gc_layout::IMMIX.abi_version(39) as u64;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct RuntimeAbiContract;

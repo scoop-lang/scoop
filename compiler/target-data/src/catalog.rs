@@ -119,7 +119,25 @@ pub struct TargetDefinition {
     pub runtime_tuning: RuntimeTuning,
 }
 
+/// Location of the mutator state accessed by both C and generated code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MutatorStorage {
+    ThreadLocal,
+    Single,
+}
+
 impl TargetDefinition {
+    pub const fn mutator_storage(self) -> MutatorStorage {
+        match self.os {
+            TargetOs::Wasi => MutatorStorage::Single,
+            TargetOs::Darwin
+            | TargetOs::Ios
+            | TargetOs::Linux
+            | TargetOs::Hmos
+            | TargetOs::Windows => MutatorStorage::ThreadLocal,
+        }
+    }
+
     pub const fn canonical(self) -> &'static str {
         self.selection.target().contract().canonical_triple()
     }

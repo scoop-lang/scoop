@@ -1,0 +1,30 @@
+@Extern(lib = "m34_allocation_bench", name = "m13_run_many")
+fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
+
+private class Item(val value: Int)
+
+private fun churn(slot: MutableArray<Item>, seed: Int): Int {
+    var sum = 0
+    var index = 0
+    while (index < 200000) {
+        val item = Item(seed)
+        slot[0L] = item
+        sum += item.value
+        index += 1
+    }
+    return sum
+}
+
+@Unsafe fun main() {
+    val slots = Array<MutableArray<Item>>(4L) { _ -> MutableArray<Item>(1L) { _ -> Item(0) } }
+    val action: (Int) -> Int = { seed -> churn(slots[seed.toLong() - 1L], seed) }
+    val callback = foreignCallback<(Int, Ptr<Unit>) -> Int>(action, 1, ForeignCallbackMode.Reusable)
+    try { println(workers(callback.function, callback.context, 1, 4)) }
+    finally { releaseForeignCallback(callback) }
+    gcCollect()
+    var i = 0L
+    while (i < 4L) {
+        if (slots[i][0L].value.toLong() != i + 1L) throw IllegalStateException()
+        i += 1L
+    }
+}

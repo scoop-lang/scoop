@@ -8,9 +8,9 @@
 #include "gc_internal.h"
 #include "heap_internal.h"
 #include "allocation_metadata.h"
-#include "old_slots.h"
+#include "tlab.h"
 
-_Static_assert(GC_BLOCK_SIZE == 32768 && GC_LINE_SIZE == 128 && sizeof(uint64_t) == 8,
+_Static_assert(GC_WORDS_PER_BLOCK * 8 == GC_BLOCK_SIZE,
                "generated TLAB metadata geometry drifted");
 _Static_assert(GC_LINE_SIZE % SCOOP_MAXIMUM_MANAGED_ALIGNMENT == 0,
                "GC line starts must satisfy every managed alignment");
@@ -27,171 +27,6 @@ void *scoop_heap_bump(char **cursor, char *limit, size_t size, size_t alignment)
     }
     *cursor = object + size;
     return object;
-}
-
-ScoopGcBlockMeta *scoop_heap_take_free_run(ScoopGcFreeRun **runs, size_t size,
-                                         char **cursor, char **limit) {
-    ScoopGcFreeRun **available = runs;
-    while (*available != NULL && ((*available)->block->region->evacuation_source ||
-                                  (size_t)(*available)->line_count * GC_LINE_SIZE < size)) {
-        available = &(*available)->next;
-    }
-    ScoopGcFreeRun *run = *available;
-    if (run == NULL) {
-        return NULL;
-    }
-    *available = run->next;
-    *cursor = (char *)block_base(run->block) + (size_t)run->first_line * GC_LINE_SIZE;
-    *limit = *cursor + (size_t)run->line_count * GC_LINE_SIZE;
-    ScoopGcBlockMeta *block = run->block;
-    block->discard_pending = true;
-    free(run);
-    return block;
-}
-
-/* Full target preparation emits each block's runs together. Claim the whole
- * group so reservation and copying keep one writer for the target metadata. */
-ScoopGcFreeRun *scoop_heap_take_free_run_group(size_t size) {
-    ScoopGcFreeRun **group = &free_runs;
-    while (*group != NULL) {
-        ScoopGcBlockMeta *block = (*group)->block;
-        ScoopGcFreeRun **end = group;
-        bool fits = false;
-        do {
-            fits |= (size_t)(*end)->line_count * GC_LINE_SIZE >= size;
-            end = &(*end)->next;
-        } while (*end != NULL && (*end)->block == block);
-        if (fits && !block->region->evacuation_source) {
-            ScoopGcFreeRun *claimed = *group;
-            *group = *end;
-            *end = NULL;
-            return claimed;
-        }
-        group = end;
-    }
-    return NULL;
-}
-
-typedef enum RefillResult {
-    REFILL_READY,
-    REFILL_MINOR,
-    REFILL_FULL,
-    REFILL_INCREMENT,
-    REFILL_MINOR_INCREMENT,
-} RefillResult;
-
-static bool exceeds_old_threshold(size_t bytes) {
-    size_t occupied = committed_bytes;
-    if (scoop_heap_uses_old_slots()) {
-        occupied = scoop_gc_heap_state.old_pressure_bytes;
-    } else if (scoop_heap_adaptive_nursery_enabled()) {
-        occupied -= scoop_gc_heap_state.nursery_bytes;
-    }
-    return occupied > collection_threshold || bytes > collection_threshold - occupied;
-}
-
-static void record_nursery_block(ScoopGcBlockMeta *block) {
-    block->head->generation = SCOOP_GC_YOUNG;
-    block->next_collection = scoop_gc_heap_state.young_blocks;
-    scoop_gc_heap_state.young_blocks = block;
-    scoop_gc_heap_state.nursery_bytes += GC_BLOCK_SIZE;
-}
-
-static void publish_tlab(ScoopGcMutator *mutator, ScoopGcBlockMeta *block) {
-    mutator->allocation_block = block;
-    ScoopAllocationContext *allocation = &mutator->allocation;
-    allocation->block_start = block_base(block);
-    allocation->starts = block->starts;
-    allocation->limit = allocation->block_start + GC_BLOCK_SIZE;
-    allocation->cursor = allocation->block_start + GC_LINE_SIZE;
-}
-
-static RefillResult refill_nursery(ScoopGcMutator *mutator, bool after_full, bool after_step) {
-    if (mutator->reserved_count != 0) {
-        publish_tlab(mutator, mutator->reserved_blocks[--mutator->reserved_count]);
-        return REFILL_READY;
-    }
-    lock_heap();
-    size_t capacity = scoop_gc_heap_state.nursery_capacity;
-    size_t limit = capacity;
-    if (scoop_gc_heap_state.incremental_active && scoop_gc_heap_state.incremental_minor) {
-        size_t extra = (capacity / 8) & ~(GC_BLOCK_SIZE - 1);
-        limit = capacity <= SIZE_MAX - extra ? capacity + extra : SIZE_MAX & ~(GC_BLOCK_SIZE - 1);
-    }
-    size_t old_request = scoop_heap_adaptive_nursery_enabled() ? 0 : GC_BLOCK_SIZE;
-    if (!scoop_gc_heap_state.incremental_active && !after_full &&
-        exceeds_old_threshold(old_request)) {
-        bool incremental = scoop_gc_heap_state.incremental_enabled &&
-                           scoop_heap_adaptive_nursery_enabled() &&
-                           scoop_gc_heap_state.nursery_bytes < capacity;
-        unlock_heap();
-        return incremental ? REFILL_INCREMENT : REFILL_FULL;
-    }
-    if (scoop_gc_heap_state.nursery_bytes >= capacity) {
-        if (!scoop_gc_heap_state.incremental_active ||
-            scoop_gc_heap_state.nursery_bytes >= limit) {
-            bool start_minor = !scoop_gc_heap_state.incremental_active &&
-                               scoop_gc_heap_state.incremental_minor_enabled &&
-                               scoop_heap_adaptive_nursery_enabled();
-            unlock_heap();
-            return start_minor ? REFILL_MINOR_INCREMENT : REFILL_MINOR;
-        }
-    }
-    if (scoop_gc_heap_state.incremental_active && !after_step) {
-        unlock_heap();
-        return REFILL_INCREMENT;
-    }
-    ScoopGcBlockMeta *block = activate_small_block(SCOOP_BLOCK_MUTATOR, true);
-    if (block == NULL) {
-        unlock_heap();
-        return REFILL_FULL;
-    }
-    record_nursery_block(block);
-    if (scoop_heap_adaptive_nursery_enabled()) {
-        while (mutator->reserved_count < 3 &&
-               scoop_gc_heap_state.nursery_bytes < limit) {
-            ScoopGcBlockMeta *reserve = activate_small_block(SCOOP_BLOCK_MUTATOR, true);
-            if (reserve == NULL) {
-                break;
-            }
-            record_nursery_block(reserve);
-            mutator->reserved_blocks[mutator->reserved_count++] = reserve;
-        }
-    }
-    unlock_heap();
-    publish_tlab(mutator, block);
-    return REFILL_READY;
-}
-
-static void *allocate_small(ScoopGcMutator *mutator, size_t size, size_t alignment) {
-    bool full_attempted = false;
-    bool step_attempted = false;
-    for (;;) {
-        void *object = scoop_heap_bump(&mutator->allocation.cursor, mutator->allocation.limit, size,
-                                       alignment);
-        if (object != NULL) {
-            return object;
-        }
-        scoop_gc_reset_current_allocation(mutator);
-        RefillResult refill = refill_nursery(mutator, full_attempted, step_attempted);
-        if (refill == REFILL_READY) {
-            continue;
-        }
-        if (refill == REFILL_INCREMENT || refill == REFILL_MINOR_INCREMENT) {
-            scoop_gc_collect_incremental_internal(refill == REFILL_MINOR_INCREMENT);
-            step_attempted = true;
-        } else if (refill == REFILL_MINOR) {
-            /* Another mutator can claim the newly emptied nursery before
-             * this mutator resumes. Capacity contention is not heap OOM. */
-            scoop_gc_collect_minor_internal();
-            full_attempted = false;
-        } else if (!full_attempted) {
-            full_attempted = scoop_gc_collect_internal();
-        } else {
-            heap_fatal("GC heap exhausted allocating a regular object");
-        }
-        scoop_gc_nursery_retry_test_point();
-    }
 }
 
 static void *allocate_old(size_t size, size_t alignment) {
@@ -367,7 +202,7 @@ void *scoop_gc_alloc_internal(const ScoopTypeDescriptor *td, size_t size) {
 #endif
                          scoop_gc_type_has_release(td)
                            ? allocate_old(size, scoop_gc_type_alignment(td))
-                           : allocate_small(mutator, size, scoop_gc_type_alignment(td));
+                           : allocate_nursery(mutator, size, scoop_gc_type_alignment(td));
         finish_small_allocation(mutator, object, td, size);
         return object;
     }

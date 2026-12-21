@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
+[features]
+gc-call-finish = []
+gc-call-groups = []
+
 [dependencies]
 dunce.workspace = true
 scoop-target-data.workspace = true

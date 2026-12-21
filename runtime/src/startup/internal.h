@@ -4,6 +4,15 @@
 #include "../startup.h"
 #include "../image/registry.h"
 
+typedef struct ScoopStartupImages {
+    ScoopPlatformMetadataImages ranges;
+    bool shared_runtime;
+} ScoopStartupImages;
+
+const ScoopStartupImages *scoop_startup_open_images(const ScoopImageDescriptorV1 *const *images,
+                                                    uint64_t count);
+void scoop_startup_close_images(ScoopImageRegistry *registry);
+
 void scoop_startup_begin(bool host, uint32_t enable_stack_trace);
 void scoop_startup_runtime(const ScoopImageRegistry *registry);
 int32_t scoop_startup_claim_modules(bool *first);

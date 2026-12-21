@@ -7,7 +7,7 @@
 #include "../src/platform/platform.h"
 
 extern const ScoopManagedFrameOps SCOOP_PLATFORM_MANAGED_FRAME_OPS;
-extern const ScoopThreadVmOps scoop_linux_thread_vm_ops;
+extern const ScoopMappingOps scoop_linux_mapping_ops;
 extern void *probe0(void *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                     uint64_t, uint64_t);
 extern void *probe1(void *), *probe2(void *), *probe3(void *);
@@ -24,7 +24,7 @@ static void relocate(uintptr_t pc, uintptr_t sp, uintptr_t fp) {
     const ScoopManagedFrameOps *ops = &SCOOP_PLATFORM_MANAGED_FRAME_OPS;
     ScoopPlatformStackBounds bounds;
     ScoopPlatformError error = {0};
-    assert(scoop_linux_thread_vm_ops.stack_bounds(&bounds, &error));
+    assert(scoop_platform_query_stack_bounds(&bounds, &error));
     unsigned depth = 0;
     for (;;) {
         const ScoopGcPcEntry *record = scoop_stackmap_lookup(&stackmaps, pc);
@@ -109,7 +109,7 @@ static void *thread_bounds(void *unused) {
     (void)unused;
     ScoopPlatformStackBounds bounds;
     ScoopPlatformError error = {0};
-    assert(scoop_linux_thread_vm_ops.stack_bounds(&bounds, &error));
+    assert(scoop_platform_query_stack_bounds(&bounds, &error));
     assert((uintptr_t)&bounds >= (uintptr_t)bounds.low);
     assert((uintptr_t)&bounds + sizeof bounds <= (uintptr_t)bounds.high);
     return NULL;
@@ -139,14 +139,14 @@ int main(void) {
     pthread_t thread;
     assert(pthread_create(&thread, NULL, thread_bounds, NULL) == 0);
     assert(pthread_join(thread, NULL) == 0);
-    size_t page = scoop_linux_thread_vm_ops.page_size();
+    size_t page = scoop_linux_mapping_ops.page_size();
     void *mapping;
     assert(page != 0);
-    assert(scoop_linux_thread_vm_ops.reserve_read_write(page, page, &mapping, &error));
+    assert(scoop_linux_mapping_ops.reserve_read_write(page, page, &mapping, &error));
     *(volatile char *)mapping = 42;
-    assert(!scoop_linux_thread_vm_ops.protect_none((char *)mapping + 1, page, &error));
-    assert(scoop_linux_thread_vm_ops.protect_none(mapping, page, &error));
-    assert(scoop_linux_thread_vm_ops.release_mapping(mapping, page, &error));
+    assert(!scoop_linux_mapping_ops.protect_none((char *)mapping + 1, page, &error));
+    assert(scoop_linux_mapping_ops.protect_none(mapping, page, &error));
+    assert(scoop_linux_mapping_ops.release_mapping(mapping, page, &error));
     scoop_stackmap_dispose_index(&stackmaps);
     puts("Nested anchors, relocated roots and Linux VM passed");
 }

@@ -5,8 +5,8 @@
 #ifndef SCOOP_PLATFORM_METADATA_IMAGE_OPS
 #error "the runtime build must select metadata image operations"
 #endif
-#ifndef SCOOP_PLATFORM_THREAD_VM_OPS
-#error "the runtime build must select thread and VM operations"
+#ifndef SCOOP_PLATFORM_MAPPING_OPS
+#error "the runtime build must select mapping operations"
 #endif
 #if !defined(SCOOP_PLATFORM_MANAGED_FRAME_OPS) && !defined(SCOOP_EXPLICIT_FRAMES)
 #error "the runtime build must select managed frame operations"
@@ -30,14 +30,14 @@ _Static_assert(_Alignof(ScoopTargetFunctionPointer) == sizeof(void *),
                "Scoop function pointer alignment");
 
 extern const ScoopMetadataImageOps SCOOP_PLATFORM_METADATA_IMAGE_OPS;
-extern const ScoopThreadVmOps SCOOP_PLATFORM_THREAD_VM_OPS;
+extern const ScoopMappingOps SCOOP_PLATFORM_MAPPING_OPS;
 #ifndef SCOOP_EXPLICIT_FRAMES
 extern const ScoopManagedFrameOps SCOOP_PLATFORM_MANAGED_FRAME_OPS;
 #endif
 
 static const ScoopPlatformBundle platform_bundle = {
     .metadata_images = &SCOOP_PLATFORM_METADATA_IMAGE_OPS,
-    .thread_vm = &SCOOP_PLATFORM_THREAD_VM_OPS,
+    .mapping = &SCOOP_PLATFORM_MAPPING_OPS,
 #ifndef SCOOP_EXPLICIT_FRAMES
     .managed_frames = &SCOOP_PLATFORM_MANAGED_FRAME_OPS,
 #endif

@@ -41,6 +41,7 @@ pub use debug::*;
 mod backend;
 pub use backend::*;
 
+pub mod gc_layout;
 mod runtime_abi;
 pub use runtime_abi::*;
 

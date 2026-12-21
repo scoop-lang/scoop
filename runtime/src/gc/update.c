@@ -33,7 +33,7 @@ static bool remembered_is_complete(bool minor) {
     if (!minor) {
         return false;
     }
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         if (!scoop_gc_marker.workers[index].remembered_complete) {
             return false;
         }
@@ -74,7 +74,7 @@ static void enqueue_update_array(ScoopGcMarkWorker *owner, void *object, const u
 void scoop_gc_update_live(bool minor, ScoopGcSlotVisitor visitor,
                           ScoopGcLiveEntryVisitor serial_visitor, void *context) {
     bool recorded = remembered_is_complete(minor);
-    if (scoop_gc_marker.active_workers == 1) {
+    if (scoop_gc_worker_count() == 1) {
         if (recorded) {
             for (ScoopGcRememberedGroup *group = scoop_gc_marker.workers[0].remembered_slots;
                  group != NULL; group = group->next) {
@@ -94,7 +94,7 @@ void scoop_gc_update_live(bool minor, ScoopGcSlotVisitor visitor,
     if (minor && !recorded) {
         scoop_gc_mark_enqueue_remembered();
     }
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         ScoopGcMarkWorker *owner = &scoop_gc_marker.workers[index];
         if (recorded) {
             for (ScoopGcRememberedGroup *group = owner->remembered_slots; group != NULL;
@@ -112,7 +112,7 @@ void scoop_gc_update_live(bool minor, ScoopGcSlotVisitor visitor,
             });
         }
     }
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
     scoop_gc_marker.updating = false;
     scoop_gc_marker.update_visitor = NULL;
     scoop_gc_marker.update_context = NULL;

@@ -21,6 +21,9 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             ))
             .with_code(scoop_source::DiagnosticCode::ICE1101));
         }
+        if !self.gc.poll.required(site.kind) {
+            return Ok(());
+        }
         let context = self.context;
         let builder = self.builder;
         let fast = self.poll_condition(site.kind)?;
@@ -167,7 +170,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             .unwrap_or_else(|| {
                 let global = self.llvm.add_global(ty, None, symbol.logical_symbol());
                 if symbol == Symbol::PollState {
-                    global.set_thread_local(true);
+                    global.set_thread_local(self.gc.thread.is_tls());
                 }
                 global
             })

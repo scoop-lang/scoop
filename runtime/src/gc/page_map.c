@@ -81,3 +81,13 @@ static bool prune_node(PageMapEntry *node, unsigned depth) {
 }
 
 void scoop_heap_page_map_prune(void) { (void)prune_node(scoop_gc_page_map, SCOOP_GC_RADIX_LEVELS - 1); }
+
+ScoopGcBlockMeta *pointer_block(const void *pointer) {
+    uintptr_t address = (uintptr_t)pointer;
+    ScoopGcRegion *region = scoop_heap_region_for_address(address);
+    if (region == NULL) {
+        return NULL;
+    }
+    size_t index = region->large ? 0 : (address - region->base) / GC_BLOCK_SIZE;
+    return &region->blocks[index];
+}

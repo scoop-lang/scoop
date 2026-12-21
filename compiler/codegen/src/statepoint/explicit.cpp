@@ -21,7 +21,9 @@ struct ExplicitCalls {
   StructType *Frame, *Regions;
   GlobalVariable *Pending = nullptr;
   AllocaInst *Storage = nullptr;
-  explicit ExplicitCalls(Module &Mod) : M(Mod), C(Mod.getContext()), B(C) {
+  const bool UseTLS;
+  ExplicitCalls(Module &Mod, bool UseTLS)
+      : M(Mod), C(Mod.getContext()), B(C), UseTLS(UseTLS) {
     Ptr = B.getPtrTy();
     Ref = B.getPtrTy(1);
     Frame = StructType::get(C, {Ptr, Ptr, B.getInt64Ty()});
@@ -32,7 +34,7 @@ struct ExplicitCalls {
     if (!Pending) {
       Pending = new GlobalVariable(M, Ptr, false, GlobalValue::ExternalLinkage,
                                    nullptr, "scoop_eh_pending");
-      Pending->setThreadLocal(true);
+      Pending->setThreadLocal(UseTLS);
     }
     return Pending;
   }
@@ -386,9 +388,10 @@ void scoop_lower_metadata_addresses(llvm::Module &M) {
     lowerData(M, M.getTargetTriple().isWasm());
 }
 
-extern "C" char *scoop_lower_explicit_frames(LLVMModuleRef module, bool wasm) {
+extern "C" char *scoop_lower_explicit_frames(LLVMModuleRef module, bool wasm,
+                                               bool useTLS) {
   auto &M = *unwrap(module);
-  ExplicitCalls Lower(M);
+  ExplicitCalls Lower(M, useTLS);
   for (auto &F : M) {
     if (F.isDeclaration()) {
       if (F.getName() == "scoop_rt_throw" || F.getName() == "scoop_rt_rethrow")

@@ -114,7 +114,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             return Ok(());
         }
 
-        if self.optimize_allocations
+        if self.profile.optimization() == scoop_lir::OptimizationMode::Release
             && invoke.is_none()
             && let (
                 scoop_lir::CallDestination::Runtime(scoop_lir::RuntimeFunction::NoGc(
@@ -128,6 +128,21 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             )?
         {
             self.temps.insert(*out, value.into());
+            return Ok(());
+        }
+
+        if let (
+            scoop_lir::CallDestination::Runtime(
+                function @ scoop_lir::RuntimeFunction::NoGc(
+                    scoop_lir::NoGcRuntimeFunction::Pin | scoop_lir::NoGcRuntimeFunction::Unpin,
+                ),
+            ),
+            TypedCallResult::Direct { out, .. },
+        ) = (destination, &result)
+        {
+            let arg = self.value(call.args()[0].logical_value())?;
+            let value = self.pin_call(function, arg)?;
+            self.temps.insert(*out, value);
             return Ok(());
         }
 
@@ -368,5 +383,49 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             TypedCallResult::Void => {}
         }
         Ok(())
+    }
+
+    // PinnedPtr.raw is a ULong on every target, while both C entries use pointers.
+    fn pin_call(
+        &self,
+        function: scoop_lir::RuntimeFunction,
+        arg: BasicValueEnum<'ctx>,
+    ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
+        let raw = ptr_ty(self.context);
+        let managed = managed_ptr_ty(self.context, self.managed_address_space);
+        let pin = function == scoop_lir::RuntimeFunction::NoGc(scoop_lir::NoGcRuntimeFunction::Pin);
+        let (argument, result) = if pin {
+            (arg.into_pointer_value(), raw)
+        } else {
+            let address = self
+                .builder
+                .build_int_to_ptr(arg.into_int_value(), raw, "pin.address")
+                .map_err(|error| {
+                    CodegenError::backend(format!("recover pin address: {error}"), error)
+                })?;
+            (address, managed)
+        };
+        let entry = self.gc_leaf_fn(
+            function.symbol(),
+            result.fn_type(&[argument.get_type().into()], false),
+        );
+        let pointer = self
+            .builder
+            .build_call(entry, &[argument.into()], "pin.pointer")
+            .map_err(|error| CodegenError::backend(format!("call pin entry: {error}"), error))?
+            .try_as_basic_value()
+            .basic()
+            .expect("pin entries return pointers")
+            .into_pointer_value();
+        if pin {
+            self.builder
+                .build_ptr_to_int(pointer, self.context.i64_type(), "pin.raw")
+                .map(Into::into)
+                .map_err(|error| {
+                    CodegenError::backend(format!("encode pin address: {error}"), error)
+                })
+        } else {
+            Ok(pointer.into())
+        }
     }
 }

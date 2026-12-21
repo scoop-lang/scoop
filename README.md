@@ -4,7 +4,7 @@
 
 Scoop 是一门静态类型的编程语言，以 Kotlin 核心语法为基础，支持值类型和单态化泛型。原生目标使用 LLVM 与分代 Immix GC。WebAssembly GC 目标直接生成模块，由引擎回收托管对象。
 
-项目仍处于未发布阶段，语言、库 API、ABI 和编译产物格式会随实现直接演进。当前进度和待完成能力见[实现路线图](docs/ROADMAP.md)。
+Scoop 目前处于 0.x 开发阶段，语言、库 API、ABI 和编译产物格式会随实现直接演进。已发布的工具链见[发行版本](https://github.com/scoop-lang/scoop/releases)，当前进度和待完成能力见[实现路线图](docs/ROADMAP.md)。
 
 ## 主要特性
 

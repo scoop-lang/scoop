@@ -24,7 +24,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         builder
             .build_store(object, descriptor)
             .map_err(allocation_error)?;
-        let gc_word = self.allocation_word(object, constant(1))?;
+        let gc_word = self.byte_gep(
+            object,
+            self.profile.lir_target_profile().object_gc_word_offset(),
+            "tlab_gc_word",
+        )?;
         builder
             .build_store(gc_word, size)
             .map_err(allocation_error)?;
@@ -40,11 +44,21 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             .build_int_sub(address, base, "tlab_offset")
             .map_err(allocation_error)?;
         let word = builder
-            .build_right_shift(offset, constant(3), false, "tlab_object_word")
+            .build_right_shift(
+                offset,
+                constant(u64::from(scoop_lir::gc_layout::WORD_SHIFT)),
+                false,
+                "tlab_object_word",
+            )
             .map_err(allocation_error)?;
         let starts = self.allocation_pointer(allocation, 3, "tlab_starts")?;
         let start_word = builder
-            .build_right_shift(word, constant(6), false, "tlab_start_word")
+            .build_right_shift(
+                word,
+                constant(u64::from(scoop_lir::gc_layout::BITMAP_SHIFT)),
+                false,
+                "tlab_start_word",
+            )
             .map_err(allocation_error)?;
         self.publish_allocation_bits(
             starts,
@@ -95,7 +109,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let i64_ty = self.context.i64_type();
         let shift = self
             .builder
-            .build_and(index, i64_ty.const_int(63, false), "tlab_bit_index")
+            .build_and(
+                index,
+                i64_ty.const_int(u64::from(u64::BITS - 1), false),
+                "tlab_bit_index",
+            )
             .map_err(allocation_error)?;
         self.builder
             .build_left_shift(i64_ty.const_int(1, false), shift, "tlab_bit")

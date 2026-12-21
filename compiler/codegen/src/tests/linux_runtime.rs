@@ -176,16 +176,15 @@ fn linux_thread_publications_refresh_growing_main_stack_bounds() {
                 "runtime/tests/linux_stack_growth_test.c",
                 "runtime/src/platform/os/linux.c",
                 native_float_environment_source(),
-                "runtime/src/thread.c",
-                "runtime/src/thread/foreign.c",
                 "runtime/src/platform/primitives/posix.c",
                 "runtime/src/gc/mutator.c",
-                "runtime/src/thread/collection.c",
-                "runtime/src/thread/transitions.c",
-                "runtime/src/thread/roots.c",
             ] {
                 command.arg(workspace.join(source));
             }
+            command.args(
+                crate::tests::platform_support::native_thread_sources()
+                    .map(|file| workspace.join(file)),
+            );
             command.args(["-Wl,--gc-sections", "-nodefaultlibs"]);
             link.append_system_libraries(&mut command);
             checked(command.arg("-o").arg(&binary));

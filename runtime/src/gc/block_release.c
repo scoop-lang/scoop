@@ -35,7 +35,7 @@ void scoop_heap_release_block(ScoopGcBlockMeta *block) {
 
 #if SCOOP_ENABLE_GC_STRESS
 void scoop_heap_quarantine_block(ScoopGcBlockMeta *block) {
-    const ScoopThreadVmOps *vm = scoop_platform_bundle()->thread_vm;
+    const ScoopMappingOps *vm = scoop_platform_bundle()->mapping;
     size_t page_size = scoop_gc_heap_state.page_size;
     void *base = block_base(block);
     size_t size = scoop_heap_block_bytes(block);

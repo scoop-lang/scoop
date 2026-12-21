@@ -15,6 +15,7 @@ use crate::CodegenError;
 
 mod architecture;
 mod deployment;
+pub(crate) mod gc;
 mod machine;
 mod qualification;
 mod tuning;
@@ -146,6 +147,7 @@ pub struct ValidatedBackendProfile {
     canonical_triple: &'static str,
     llvm_triple: &'static str,
     tuning: TargetTuning,
+    mutator_storage: scoop_target_data::MutatorStorage,
     deployment: deployment::ObjectDeployment,
     cpu: &'static str,
     features: &'static str,
@@ -190,6 +192,7 @@ impl ValidatedBackendProfile {
             canonical_triple: definition.canonical(),
             llvm_triple: definition.llvm_triple,
             tuning: TargetTuning::for_target(definition),
+            mutator_storage: definition.mutator_storage(),
             deployment,
             cpu: selection.backend().contract().cpu,
             features: selection.backend().contract().features,

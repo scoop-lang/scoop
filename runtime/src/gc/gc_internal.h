@@ -55,6 +55,16 @@ void scoop_gc_collect_minor_internal(void);
 void scoop_gc_collect_incremental_internal(bool minor);
 
 /* One parameterized marker, with a retained live set until reference update ends. */
+typedef enum ScoopGcSliceResult {
+    SCOOP_GC_TRACE_PENDING,
+    SCOOP_GC_TRACE_COMPLETE,
+    SCOOP_GC_RESTART_FULL,
+} ScoopGcSliceResult;
+
+uint64_t scoop_gc_trace_complete(bool minor);
+ScoopGcSliceResult scoop_gc_trace_slice(bool minor, bool finish);
+void scoop_gc_relocate(bool minor, bool has_survivors);
+
 void scoop_gc_mark_begin(bool minor, size_t block_count);
 void scoop_gc_mark_roots(void);
 void scoop_gc_mark_remembered(void);

@@ -25,7 +25,7 @@ int main(void) {
     alarm(20);
     /* A non-power-of-two worker count exercises wrapping across the worker set. */
     assert(setenv("SCOOP_GC_WORKERS", "5", 1) == 0);
-    scoop_gc_mark_pool_prepare(false);
+    scoop_gc_executor_prepare(false);
     for (size_t index = 0; index < 5; index++) {
         ScoopGcMarkWorker *owner = &scoop_gc_marker.workers[index];
         ScoopGcMarkWorker *thief = &scoop_gc_marker.workers[(index + 1) % 5];

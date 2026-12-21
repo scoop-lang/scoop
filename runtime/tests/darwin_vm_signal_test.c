@@ -15,8 +15,8 @@
 #include <unistd.h>
 #include <util.h>
 
-extern const ScoopThreadVmOps scoop_darwin_thread_vm_ops;
-static const ScoopThreadVmOps *const vm = &scoop_darwin_thread_vm_ops;
+extern const ScoopMappingOps scoop_darwin_mapping_ops;
+static const ScoopMappingOps *const vm = &scoop_darwin_mapping_ops;
 // Process-directed signals may run on a worker while the main thread observes them.
 _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "signal observations require lock-free atomics");
 static atomic_int calls, signal_ok, mask_ok;
@@ -106,7 +106,7 @@ int main(void) {
     int cores;
     size_t size = sizeof cores;
     assert(sysctlbyname("hw.physicalcpu", &cores, &size, NULL, 0) == 0 && cores > 0);
-    assert(vm->physical_processor_count(8) == (cores < 8 ? (size_t)cores : 8));
+    assert(scoop_platform_physical_processor_count(8) == (cores < 8 ? (size_t)cores : 8));
 
     alarm(25);
     int ready[2], master;

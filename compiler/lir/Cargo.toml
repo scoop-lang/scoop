@@ -4,6 +4,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
+[features]
+gc-max-block-16k = []
+gc-max-block-8k = []
+gc-card-256 = []
+
 [dependencies]
 la-arena.workspace = true
 scoop-identity.workspace = true

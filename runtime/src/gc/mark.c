@@ -31,11 +31,11 @@ static void reset_work(ScoopGcMarkWorker *worker) {
 }
 
 void scoop_gc_mark_begin(bool minor, size_t block_count) {
-    scoop_gc_mark_pool_prepare(minor);
-    if (atomic_load_explicit(&scoop_gc_marker.pending, memory_order_relaxed) != 0) {
+    scoop_gc_executor_prepare(minor);
+    if (scoop_gc_outstanding() != 0) {
         heap_fatal("mark work survived the prior collection");
     }
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         ScoopGcMarkWorker *worker = &scoop_gc_marker.workers[index];
         if (worker->live != NULL || worker->remembered_slots != NULL ||
             worker->queue.count != 0 || worker->pending_count != 0) {
@@ -50,7 +50,7 @@ void scoop_gc_mark_begin(bool minor, size_t block_count) {
     }
     scoop_gc_marker.marked = 0;
     /* Root publication holds one outstanding producer until its partial batch is flushed. */
-    atomic_store_explicit(&scoop_gc_marker.pending, 1, memory_order_relaxed);
+    scoop_gc_set_outstanding(1);
 }
 
 static void scan_region(void *base, const uint64_t *scan, void *context) {
@@ -82,10 +82,10 @@ static void scan_dirty(void *object, uintptr_t begin, uintptr_t end, void *conte
 }
 
 void scoop_gc_mark_remembered(void) {
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         scoop_gc_marker.workers[index].remembered_complete = true;
     }
-    if (scoop_gc_marker.active_workers > 1) {
+    if (scoop_gc_worker_count() > 1) {
         scoop_gc_mark_enqueue_remembered();
         return;
     }
@@ -234,8 +234,8 @@ void scoop_gc_mark_publish(void) {
 
 static void record_work(void) {
     ScoopGcMetrics *metrics = &scoop_gc_heap_state.metrics;
-    metrics->last_mark_workers = scoop_gc_marker.active_workers;
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    metrics->last_mark_workers = scoop_gc_worker_count();
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         ScoopGcMarkWorker *worker = &scoop_gc_marker.workers[index];
         scoop_gc_marker.marked += worker->marked;
         metrics->traced_objects += worker->traced;
@@ -254,41 +254,41 @@ static void record_work(void) {
 
 bool scoop_gc_mark_step(bool finish) {
     /* More participants share the slice's work instead of enlarging its pause. */
-    size_t task_limit = 4096 / scoop_gc_marker.active_workers;
+    size_t task_limit = 4096 / scoop_gc_worker_count();
     if (task_limit > 1024) {
         task_limit = 1024;
     }
-    scoop_gc_mark_pool_run(finish ? 0 : task_limit);
+    scoop_gc_executor_run(finish ? 0 : task_limit);
     record_work();
-    return atomic_load_explicit(&scoop_gc_marker.pending, memory_order_relaxed) == 0;
+    return scoop_gc_outstanding() == 0;
 }
 
 void scoop_gc_mark_resume(size_t retained_blocks, size_t total_blocks) {
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+    for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
         ScoopGcMarkWorker *worker = &scoop_gc_marker.workers[index];
         resize_blocks(worker, retained_blocks, total_blocks);
         memset(worker->regions, 0, sizeof worker->regions);
     }
     /* The new root/dirty-card producer joins any work left by a bounded slice. */
-    atomic_fetch_add_explicit(&scoop_gc_marker.pending, 1, memory_order_relaxed);
+    scoop_gc_set_outstanding(scoop_gc_outstanding() + 1);
 }
 
 uint64_t scoop_gc_mark_finish(bool minor) {
     scoop_gc_mark_publish();
-    scoop_gc_mark_pool_run(0);
+    scoop_gc_executor_run(0);
     record_work();
     return scoop_gc_mark_complete(minor);
 }
 
 uint64_t scoop_gc_mark_complete(bool minor) {
-    scoop_gc_heap_state.metrics.parallel_collections += scoop_gc_marker.active_workers > 1;
+    scoop_gc_heap_state.metrics.parallel_collections += scoop_gc_worker_count() > 1;
     bool slot_layout = scoop_gc_marker.workers[0].slot_layout;
     for (ScoopGcBlockMeta *block = scoop_heap_first_collection_block(minor); block != NULL;
          block = scoop_heap_next_collection_block(block, minor)) {
         if (!active_head(block)) {
             continue;
         }
-        for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
+        for (size_t index = 0; index < scoop_gc_worker_count(); index++) {
             const ScoopGcMarkBlockCount *counts =
                 &scoop_gc_marker.workers[index].blocks[block->head->mark_index];
             block->live_bytes += counts->live_bytes;
@@ -310,58 +310,4 @@ uint64_t scoop_gc_mark_complete(bool minor) {
         }
     }
     return scoop_gc_marker.marked;
-}
-
-void scoop_gc_mark_visit_live(ScoopGcLiveEntryVisitor visitor, void *context) {
-    for (size_t index = 0; index < scoop_gc_marker.active_workers; index++) {
-        for (ScoopGcLiveChunk *chunk = scoop_gc_marker.workers[index].live; chunk != NULL;
-             chunk = chunk->next) {
-            for (size_t entry = 0; entry < chunk->used; entry++) {
-                visitor(&chunk->objects[entry], context);
-            }
-        }
-    }
-}
-
-void scoop_gc_mark_release_spares(ScoopGcMarkWorker *worker) {
-    while (worker->spare_live != NULL) {
-        ScoopGcLiveChunk *next = worker->spare_live->next;
-        free(worker->spare_live);
-        worker->spare_live = next;
-    }
-}
-
-void scoop_gc_mark_dispose(void) {
-    for (size_t index = 0; index < GC_MARK_MAX_WORKERS; index++) {
-        ScoopGcMarkWorker *worker = &scoop_gc_marker.workers[index];
-        for (size_t offset = 0; offset < worker->queue.count; offset++) {
-            size_t slot = (worker->queue.first + offset) % worker->queue.capacity;
-            ScoopGcMarkTask task = worker->queue.tasks[slot];
-            if (task.kind == SCOOP_MARK_DIRTY_TASK) {
-                scoop_heap_clear_dirty_card_group(task.data.dirty.group);
-            }
-        }
-        /* Keep only this round's capacity; no retired entry remains a live value. */
-        scoop_gc_mark_release_spares(worker);
-        worker->spare_live = worker->live;
-        worker->live = NULL;
-        worker->tail = NULL;
-        while (worker->remembered_slots != NULL) {
-            ScoopGcRememberedGroup *group = worker->remembered_slots;
-            worker->remembered_slots = group->next;
-            free(group);
-        }
-        worker->remembered_current = NULL;
-        worker->remembered_complete = false;
-        worker->queue.first = worker->queue.count = 0;
-        worker->pending_objects = NULL;
-        worker->pending_count = 0;
-        worker->pending_scans = 0;
-    }
-    while (scoop_gc_marker.saved_cards != NULL) {
-        ScoopGcSavedCardChunk *next = scoop_gc_marker.saved_cards->next;
-        free(scoop_gc_marker.saved_cards);
-        scoop_gc_marker.saved_cards = next;
-    }
-    atomic_store_explicit(&scoop_gc_marker.pending, 0, memory_order_relaxed);
 }

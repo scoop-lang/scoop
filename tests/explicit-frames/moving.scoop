@@ -10,14 +10,19 @@ private fun fail(root: Node) {
     gcCollect()
     if (root.value == 256) throw IllegalArgumentException()
 }
-fun main() {
+@Unsafe fun main() {
     val root = tree(8)
+    val pinned = pin(root.left!!)
+    val handle = getGcHandle(root.right!!)
     try {
         fail(root)
         throw IllegalStateException()
     } catch (_: IllegalArgumentException) {
         gcCollect()
         if (root.left!!.right!!.value != 64 || root.right!!.left!!.value != 64) {
+            throw IllegalStateException()
+        }
+        if (unpin(pinned).value != 128 || releaseGcHandle(handle).value != 128) {
             throw IllegalStateException()
         }
         println(root.value)

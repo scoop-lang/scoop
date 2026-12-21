@@ -64,12 +64,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                     .llvm_function
                                     .get_nth_param((first + index) as u32)
                                     .expect("ABI fragments refer to declared physical parameters");
-                                debug.value(
-                                    binding.storage,
-                                    value,
-                                    Some((part.byte_offset(), part.extent())),
-                                    block,
-                                );
+                                // LLVM only accepts a fragment for a strict subrange.
+                                let fragment = (part.extent()
+                                    < parts.value().layout().size().get())
+                                .then_some((part.byte_offset(), part.extent()));
+                                debug.value(binding.storage, value, fragment, block);
                             }
                         }
                         (AbiArgument::Direct(_), AbiArgumentLocation::Parameter(index)) => {

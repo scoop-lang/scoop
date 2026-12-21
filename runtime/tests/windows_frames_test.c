@@ -50,7 +50,7 @@ static void relocate(uintptr_t pc, uintptr_t sp, uintptr_t fp) {
     check_entry_unwind(pc, sp, fp);
     ScoopPlatformStackBounds bounds;
     ScoopPlatformError error = {0};
-    assert(platform->thread_vm->stack_bounds(&bounds, &error));
+    assert(scoop_platform_query_stack_bounds(&bounds, &error));
     unsigned depth = 0;
     for (;;) {
         const ScoopGcPcEntry *record = scoop_stackmap_lookup(&stackmaps, pc);

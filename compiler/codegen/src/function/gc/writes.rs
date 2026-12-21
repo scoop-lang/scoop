@@ -1,4 +1,5 @@
 use super::*;
+use crate::target::gc::Barrier;
 
 impl<'ctx> FnEmitter<'_, 'ctx> {
     /// Store a complete array element and record its reference range.
@@ -16,19 +17,20 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         references.sort_unstable();
         // Single/double-word elements keep the existing bounded-loop card
         // batching. Wide elements with one reference need only one comparison.
-        if self.optimize_reference_writes
+        let barrier = Barrier::for_offsets(&references);
+        if self.gc.cards.guard_wide_stores
             && stride > 16
-            && let [offset] = references.as_slice()
+            && let Barrier::Slot(offset) = barrier
         {
-            return self.store_with_reference_guard(array, address, value, *offset);
+            return self.store_with_reference_guard(array, address, value, offset);
         }
         self.builder
             .build_store(address, value)
             .map_err(|error| CodegenError::backend(format!("heap value store: {error}"), error))?;
-        if let [offset] = references.as_slice() {
+        if let Barrier::Slot(offset) = barrier {
             // An array, including all of its elements, occupies one mapping.
             let region = self.array_card_region(array)?;
-            let slot = self.byte_gep(address, *offset, "barrier_start")?;
+            let slot = self.byte_gep(address, offset, "barrier_start")?;
             self.mark_card_in_region(slot, region)
         } else {
             self.heap_reference_barrier(address, &references)

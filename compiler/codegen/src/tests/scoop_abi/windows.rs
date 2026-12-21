@@ -57,8 +57,8 @@ fn windows_aggregate_values_roundtrip_between_scoop_and_native_c() {
             alignment: std::num::NonZeroU64::new(16).unwrap(),
         };
         let mut module = aggregate_abi_module(passing);
-        module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
-        module.output = scoop_lir::LirOutput::Library;
+        module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+        module.target.output = scoop_lir::LirOutput::Library;
         module.functions.truncate(2);
         module.functions.push(aggregate_identity(
             passing,
@@ -69,7 +69,7 @@ fn windows_aggregate_values_roundtrip_between_scoop_and_native_c() {
         let (locals, argument, result) = aggregate_call_storage();
         caller.locals = locals;
         caller.temps = Arena::new();
-        caller.signature = aggregate_signature(passing);
+        caller.execution.signature = aggregate_signature(passing);
         caller.execution.call_targets = CallTargets::default();
         let site = aggregate_call(
             passing,
@@ -95,7 +95,7 @@ fn windows_aggregate_values_roundtrip_between_scoop_and_native_c() {
         let native_symbol = module.functions[0].symbol().to_string();
         let caller_symbol = module.functions[1].symbol().to_string();
         let identity_symbol = module.functions[2].symbol().to_string();
-        let native_body = module.functions[0].callable_body.id();
+        let native_body = module.functions[0].execution.callable_body.id();
         let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
         let emitted = emit_object_set(
             &input,

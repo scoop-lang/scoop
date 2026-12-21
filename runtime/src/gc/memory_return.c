@@ -12,7 +12,7 @@ bool scoop_heap_region_empty(const ScoopGcRegion *region) {
     return true;
 }
 
-static bool discard_range(const ScoopThreadVmOps *vm, uintptr_t begin, uintptr_t end) {
+static bool discard_range(const ScoopMappingOps *vm, uintptr_t begin, uintptr_t end) {
     if (begin == end) {
         return true;
     }
@@ -58,7 +58,7 @@ static bool empty_page(const ScoopGcRegion *region, size_t offset, size_t page_s
     return true;
 }
 
-static void discard_empty_pages(ScoopGcRegion *region, const ScoopThreadVmOps *vm,
+static void discard_empty_pages(ScoopGcRegion *region, const ScoopMappingOps *vm,
                                 size_t page_size) {
     uintptr_t begin = region->base, end = begin;
     bool succeeded = true;
@@ -83,7 +83,7 @@ static void discard_empty_pages(ScoopGcRegion *region, const ScoopThreadVmOps *v
 }
 
 void scoop_heap_reclaim_regions(bool full) {
-    const ScoopThreadVmOps *vm = scoop_platform_bundle()->thread_vm;
+    const ScoopMappingOps *vm = scoop_platform_bundle()->mapping;
     if (full) {
         scoop_gc_heap_state.free_blocks = NULL;
         scoop_gc_heap_state.available_regions = NULL;

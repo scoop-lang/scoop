@@ -52,7 +52,7 @@ static void run_case(const cpu_set_t *allowed, size_t bytes, unsigned selection,
     }
     if (!known) expected = index;
     assert(sched_setaffinity(0, bytes, selected) == 0);
-    assert(scoop_platform_bundle()->thread_vm->physical_processor_count(8) == expected);
+    assert(scoop_platform_physical_processor_count(8) == expected);
     assert(count_linux_cores("/dev/null", selected, bytes, 8) == index);
     free(selected);
     if (override) {
