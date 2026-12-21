@@ -1774,7 +1774,7 @@ ELF 显式 library root 接受 `.o`、`.a`，动态模式另接受 `.so`；frame
 
 Linux gnu 默认 dynamic PIE，musl 默认 static ET_EXEC；musl 可显式 dynamic PIE，不支持 glibc static。非 C++ 链接明确选择 CRT、LLVM unwind、libc、libm/线程及算术 builtins；GNU C++ 链接使用配套 libstdc++／C++ ABI 运行库，并统一由配套 libgcc_s 提供 Scoop Level I 与 C++ 所需的 unwind，不再额外链接另一套 LLVM unwind provider。musl 不支持 C++ 模式。Linux profile 负责上述 libc／CRT／unwind／系统库、驱动探测及静态／动态缺省策略；选定的输出形态和链接模式再交给不读取 OS、target 或 native environment 的 GNU ELF plan，后者只负责 GNU ELF linker flags、shared／PIE／ET_EXEC 形态、SONAME 以及 metadata section script。动态 metadata 满足实际 RELRO，静态 musl 的不可变记录位于只读 PT_LOAD；最终文件不得有 text relocation。共享该 ELF plan 不表示共享 Linux 的 loader、CRT、系统库或工具发现。
 
-Linux GNU 非 C++ 链接的系统库探测和最终链接都在 LLVM libunwind 所在的归档组中加入 `-ldl`。这样，尚未将 `dladdr`、`dlsym` 合入 libc 的 glibc 也能解析展开器的引用。musl 和 GNU C++ 沿用各自的系统库选择。
+Linux GNU 的系统库探测和最终链接均加入 `-ldl`，使 glibc 2.34 之前的目标能够解析 runtime 加载模块所用的 `dlopen`、`dlsym`、`dlclose` 等接口。使用 LLVM libunwind 时，`-ldl` 位于展开器所在的归档组中，同时满足其 `dladdr` 和 `dlsym` 引用。GNU C++ 模式在普通链接输入之后加入 `-ldl`，保留 C++ 驱动提供的 libstdc++ 和 libgcc_s。musl 继续由 libc 提供这些接口。
 
 Linux AArch64 的 C 或 C++ driver 使用配套 LLVM 22.1.8 的 ELF LLD 完成最终链接。带完整 DWARF 的 TLS 变量通过 DWARF TLS 地址操作（`DW_OP_form_tls_address` 或 GNU 等价操作）描述。LLVM 在非分配的调试段发射 `R_AARCH64_TLS_DTPREL64`，LLD 将它解析为符号在所属模块 TLS 模板中的偏移。发行工具在 `libexec/llvm/bin` 提供该 linker，源码开发可使用对应 LLVM SDK。
 
