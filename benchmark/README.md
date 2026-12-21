@@ -56,7 +56,7 @@ Java 构建使用 `javac -Xlint:all -Werror`；C helper 使用 C11，只有读�
 
 ## 测量口径
 
-- Scoop：release（LLVM 22.1、O2）、普通 runtime；Go：默认优化；Java：本机
+- Scoop：release（LLVM 23.1、O2）、普通 runtime；Go：默认优化；Java：本机
   GraalVM JIT，以及 `native-image --no-fallback -O2 --parallelism=6`。前三轮使用
   GraalVM 21，第四、五轮使用 25，各轮报告记录实际版本。
   Native Image 使用默认 Serial GC，未提供训练 profile；构建器自己的 ML-inferred
@@ -99,12 +99,12 @@ HTTP 服务端另见[HTTP 对照](http/README.md)。语言内核结果只覆盖�
 
 ## 第一轮的 Scoop 工具链
 
-先用 LLVM 22.1.8 执行：
+先用 LLVM 23.1.8 执行：
 
 ```sh
-LLVM_SYS_221_PREFIX=/opt/homebrew/opt/llvm@22 CARGO_INCREMENTAL=0 \
+LLVM_SYS_231_PREFIX=/opt/homebrew/opt/llvm@23 CARGO_INCREMENTAL=0 \
   cargo build --release -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm --bins
-LLVM_SYS_221_PREFIX=/opt/homebrew/opt/llvm@22 \
+LLVM_SYS_231_PREFIX=/opt/homebrew/opt/llvm@23 \
   python3 scripts/prepare_sysroot.py --target aarch64-apple-darwin \
     --scoop target/release/scoop --work-dir benchmark/build/sysroot
 ```

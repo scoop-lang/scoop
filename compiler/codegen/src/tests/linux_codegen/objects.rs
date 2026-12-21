@@ -59,7 +59,7 @@ fn linux_elf_members_materialize_boundaries_tls_and_odr_groups() {
             let mut odr_member = None;
             for member in &emitted.members {
                 let bytes = member.bytes.clone();
-                let envelope = scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
+                let envelope = scoop_slib::validate_scoop_lir_llvm_23_1_object_envelope_v1(
                     input.module().target.meta.target_profile,
                     &bytes,
                 )

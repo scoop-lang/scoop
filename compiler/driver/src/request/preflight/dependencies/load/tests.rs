@@ -7,7 +7,7 @@ fn missing_dependency_keeps_input_location_and_role() {
     let error = LoadedExplicitDependencyInputs::load(
         &[HostArtifactLocator::new(&path).unwrap()],
         &[],
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
     )
     .unwrap_err();
     assert!(

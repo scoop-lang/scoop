@@ -977,7 +977,7 @@ Cycle 的 path 在复制为 managed String 之前保持稳定，随后调用已�
 
 ### 5.2 Personality 与 landing pad
 
-`scoop_eh_personality` 消费 LLVM 22.1 Itanium LSDA，只接受 Scoop catch-all 与 cleanup；源码 catch 类型在 landing pad 后按普通类型关系匹配，不使用 C++ RTTI。
+`scoop_eh_personality` 消费 LLVM 23.1 Itanium LSDA，只接受 Scoop catch-all 与 cleanup；源码 catch 类型在 landing pad 后按普通类型关系匹配，不使用 C++ RTTI。
 
 runtime 构建从所选 backend profile 取得 LPStart、TType、call-site 和省略类型表的编码，并作为普通 C 编译输入传给 personality 和 LSDA reader。当前 profile 的 LPStart 为 `DW_EH_PE_omit (0xff)`，call-site 为 ULEB128。有 catch-all 时，按 backend 的 TType 编码确定唯一全零类型表项的宽度。间接 PC 相对编码 `0x9b` 为 4 字节，LLVM 在 AArch64 ELF 上发出的 `0x9c` 为 8 字节，Windows AMD64 的 `DW_EH_PE_absptr (0x00)` 使用指针宽度。profile 未单列省略类型表的编码时使用 LSDA 的标准 `DW_EH_PE_omit (0xff)`，此时所有 call-site action 为零，有效表在 call-site 表结束。
 

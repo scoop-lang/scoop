@@ -18,14 +18,14 @@ pub(super) struct Region<'ctx> {
 
 pub(super) fn analyze(latch: BasicBlock<'_>) -> Option<Region<'_>> {
     let branch = latch.get_terminator()?;
-    if branch.get_opcode() != InstructionOpcode::Br || branch.get_num_operands() != 3 {
+    if branch.get_opcode() != InstructionOpcode::CondBr {
         return None;
     }
     let condition = integer(branch, 0).and_then(|value| value.as_instruction_value())?;
-    // LLVM's branch operands store the false successor before the true one.
+    // LLVM 23 stores the true successor before the false one.
     let (again, exit) = match condition.get_icmp_predicate() {
-        Some(IntPredicate::NE) => (2, 1),
-        Some(IntPredicate::EQ) => (1, 2),
+        Some(IntPredicate::NE) => (1, 2),
+        Some(IntPredicate::EQ) => (2, 1),
         _ => return None,
     };
     let header = branch.get_operand(again)?.block()?;
@@ -123,7 +123,10 @@ fn acyclic<'ctx>(
             continue;
         }
         let branch = block.get_terminator()?;
-        if branch.get_opcode() != InstructionOpcode::Br {
+        if !matches!(
+            branch.get_opcode(),
+            InstructionOpcode::CondBr | InstructionOpcode::UncondBr
+        ) {
             return None;
         }
         pending.extend(

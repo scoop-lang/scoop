@@ -1,4 +1,4 @@
-"""Read-only Scoop formatters for the bundled LLVM 22 LLDB.
+"""Read-only Scoop formatters for the bundled LLVM 23 LLDB.
 
 Use emitted native debug members for layouts. Never evaluate inferior expressions,
 retain managed addresses across stops, or add runtime calls to display a value.

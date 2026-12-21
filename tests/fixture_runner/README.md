@@ -26,7 +26,7 @@ PM 先查目标工具链中的匹配产物，再用 registry 解析裸依赖。�
 Linux amd64 与 ARM64 的默认应用目标均使用 glibc。用 `--target aarch64-unknown-linux-musl` 或 `--target x86_64-unknown-linux-musl` 选择对应机器的 musl。
 fixture 的 Scoop 命令通过 `${target}` 传递该选择。`${cc}` 默认分别为 GCC / musl-gcc，
 可用 `--cc` 覆盖；Linux 不提供 Darwin 的 `${sdk}` / `${deployment}`。
-显式 `--cc` 保留符号链接的调用路径，避免将 `clang` 展开为 `clang-22` 后误选配套 C++ driver；
+显式 `--cc` 保留符号链接的调用路径，避免将 `clang` 展开为 `clang-23` 后误选配套 C++ driver；
 Scoop 构建和 native companion 使用同一调用名。
 Windows x64 可选择三个完整 Windows target，默认 Microsoft UCRT；命令默认使用 `.exe`。
 Windows 安装包的主驱动为 `sco.exe`，验证安装包时传 `--scoop <安装根>/bin/sco.exe`；
@@ -69,8 +69,8 @@ Apple deployment 采用 macOS 的 `MACOSX_DEPLOYMENT_TARGET`、iOS 的 `IPHONEOS
 `-mtriple=${llvm_target} -filetype=obj -relocation-model=pic` 生成目标对象。
 ELF 的 `${llvm_target}` 与 `${target}` 相同；Apple 平台包含当前 deployment，以产生
 原生对象需要的 `LC_BUILD_VERSION`。Scoop 命令仍使用 canonical `${target}`。
-工具依次使用 `--llc`、`SCOOP_TEST_PAIRED_LLC`、`LLVM_SYS_221_PREFIX/bin/llc`，
-否则查找 `llc-22` / `llc`；实际版本必须为 LLVM 22.1。
+工具依次使用 `--llc`、`SCOOP_TEST_PAIRED_LLC`、`LLVM_SYS_231_PREFIX/bin/llc`，
+否则查找 `llc-22` / `llc`；实际版本必须为 LLVM 23.1。
 只为适用 target 的用例发现工具，目标不适用项仍单列，不计为通过。
 
 普通用例省略目标限制，自动适用于已注册目标。系统或机器专用用例声明
@@ -287,5 +287,5 @@ Profiling 正确性用例使用目标包中的 profiling 系统库或显式准�
 `prepare_sysroot.py --profiling --profile-runtime <目标 compiler-rt archive>` 准备。
 它们声明 `tools = ["llvm-profdata", ...]`，通过 `${llvm-profdata}` 合并计数。
 工具依次取 `--llvm-profdata`、`SCOOP_TEST_PAIRED_LLVM_PROFDATA`、
-`LLVM_SYS_221_PREFIX/bin/llvm-profdata`，否则查找 `llvm-profdata-22` / `llvm-profdata`；
-要求实际版本为 LLVM 22.1。fixture 不自动准备组件或复制系统库。
+`LLVM_SYS_231_PREFIX/bin/llvm-profdata`，否则查找 `llvm-profdata-22` / `llvm-profdata`；
+要求实际版本为 LLVM 23.1。fixture 不自动准备组件或复制系统库。

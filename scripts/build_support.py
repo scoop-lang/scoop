@@ -33,7 +33,7 @@ def apple_architecture(architecture):
 def cross_compiler(explicit=None):
     if explicit:
         return explicit
-    prefix = os.environ.get("LLVM_SYS_221_PREFIX")
+    prefix = os.environ.get("LLVM_SYS_231_PREFIX")
     executable = "clang.exe" if os.name == "nt" else "clang"
     return str(Path(prefix) / "bin" / executable) if prefix else executable
 

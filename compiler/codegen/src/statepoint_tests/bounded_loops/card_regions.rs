@@ -122,9 +122,9 @@ fn assert_queries(function: inkwell::values::FunctionValue<'_>, outside: bool) {
 #[test]
 fn page_queries_move_to_the_taken_entry_edge_and_keep_moving_roots() {
     for selection in [
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_MUSL_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_MUSL_LLVM_23_1,
     ] {
         for (source, reloads) in [(source(), 0), (stack_reads::source(), 2)] {
             let profile = ValidatedBackendProfile::for_selection(selection)
@@ -156,7 +156,7 @@ fn page_queries_move_to_the_taken_entry_edge_and_keep_moving_roots() {
             .unwrap();
             assert_queries(
                 llvm.get_function("f").unwrap(),
-                reloads == 0 || selection == scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+                reloads == 0 || selection == scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
             );
             stack_reads::assert_retained(llvm.get_function("f").unwrap(), reloads);
             let ir = llvm.print_to_string().to_string();

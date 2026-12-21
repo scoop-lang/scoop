@@ -66,7 +66,8 @@ fn supported(instruction: InstructionValue<'_>, retain_stack_reloads: bool) -> b
         InstructionOpcode::Store => {
             operations::ordinary(instruction) || query::card_store(instruction)
         }
-        InstructionOpcode::Br
+        InstructionOpcode::CondBr
+        | InstructionOpcode::UncondBr
         | InstructionOpcode::Phi
         | InstructionOpcode::ExtractValue
         | InstructionOpcode::InsertValue

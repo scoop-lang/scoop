@@ -54,7 +54,7 @@ if "--linker" in native:
     native.remove("--linker")
 else:
     candidates = [Path(sysroot) / "libexec/llvm/bin/lld"]
-    if prefix := os.environ.get("LLVM_SYS_221_PREFIX"):
+    if prefix := os.environ.get("LLVM_SYS_231_PREFIX"):
         candidates.append(Path(prefix) / "bin/lld")
     if command := shutil.which("lld"):
         candidates.append(Path(command))

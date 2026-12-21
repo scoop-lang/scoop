@@ -217,7 +217,7 @@ rc = "app.rc"
 
 ## 调试与栈诊断
 
-工具包包含 Python-enabled LLVM 22 的 `scoop-lldb` 和 `scoop-lldb-dap`，以及 Python 和平台 helper。
+工具包包含 Python-enabled LLVM 23 的 `scoop-lldb` 和 `scoop-lldb-dap`，以及 Python 和平台 helper。
 公开 `bin` 中的 LLVM 工具均加 `scoop-` 前缀：`scoop-dsymutil`、`scoop-llvm-objcopy`、`scoop-llvm-strip`、`scoop-llvm-symbolizer`、`scoop-llvm-nm` 和 `scoop-llvm-readobj`；Windows 附加 `.exe`。该目录不提供无前缀别名，可与其他 LLVM 安装共存于 PATH。
 使用 `scoop build --debug-info full`（Windows 为 `sco build`）后可运行 `scoop-lldb <program>`；调试文件跟随 executable 发布，
 Darwin 使用 `.dSYM`，Linux 使用 `.debug`，Windows 使用 `.pdb`。debug 默认 full，release 默认 none；release 也可显式 full。

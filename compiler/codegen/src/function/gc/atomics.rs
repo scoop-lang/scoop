@@ -38,7 +38,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
         let old = if location.kind == AtomicValueKind::Reference {
             // Inkwell's atomicrmw wrapper only admits integer operands.
-            // LLVM 22 supports pointer xchg without an integer carrier.
+            // LLVM 23 supports pointer xchg without an integer carrier.
             let old = unsafe {
                 llvm_sys::core::LLVMBuildAtomicRMW(
                     self.builder.as_mut_ptr(),

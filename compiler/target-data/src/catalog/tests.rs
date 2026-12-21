@@ -12,7 +12,7 @@ fn hmos_has_independent_identity_and_reuses_the_aapcs64_backend() {
     assert_eq!(target.data_model.c_long_size_bytes(), 8);
     assert_eq!(
         target.selection.backend(),
-        crate::LINUX_AARCH64_GNU_LLVM_22_1.backend()
+        crate::LINUX_AARCH64_GNU_LLVM_23_1.backend()
     );
     assert_ne!(
         target.selection.target().id(),
@@ -24,14 +24,14 @@ fn hmos_has_independent_identity_and_reuses_the_aapcs64_backend() {
 #[test]
 fn backend_machine_policies_are_explicit_catalog_contracts() {
     assert_eq!(
-        crate::LLVM_22_1_DARWIN_AARCH64.contract().red_zone,
+        crate::LLVM_23_1_DARWIN_AARCH64.contract().red_zone,
         scoop_lir::BackendRedZoneV1::Enabled
     );
     for backend in [
-        crate::LLVM_22_1_DARWIN_X86_64,
-        crate::LLVM_22_1_LINUX_AARCH64,
-        crate::LLVM_22_1_LINUX_X86_64,
-        crate::LLVM_22_1_WINDOWS_X86_64,
+        crate::LLVM_23_1_DARWIN_X86_64,
+        crate::LLVM_23_1_LINUX_AARCH64,
+        crate::LLVM_23_1_LINUX_X86_64,
+        crate::LLVM_23_1_WINDOWS_X86_64,
     ] {
         assert_eq!(
             backend.contract().red_zone,
@@ -137,7 +137,7 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
     for alias in ["arm64-apple-darwin25.6.0", "aarch64-apple-macosx14.0.0"] {
         assert_eq!(
             crate::named_target(alias).unwrap().selection,
-            crate::DARWIN_AARCH64_LLVM_22_1
+            crate::DARWIN_AARCH64_LLVM_23_1
         );
     }
     for invalid in [
@@ -181,7 +181,7 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
     for alias in ["x86_64-apple-darwin27.0.1", "x86_64-apple-macosx27.0.1"] {
         assert_eq!(
             crate::named_target(alias).unwrap().selection,
-            crate::DARWIN_X86_64_LLVM_22_1
+            crate::DARWIN_X86_64_LLVM_23_1
         );
     }
     assert_eq!(
@@ -229,7 +229,7 @@ fn windows_environments_keep_distinct_identity_and_seh_frame_recovery() {
     );
     for profile in profiles {
         let selection = crate::selection(profile.id()).unwrap();
-        assert_eq!(selection.backend(), crate::LLVM_22_1_WINDOWS_X86_64);
+        assert_eq!(selection.backend(), crate::LLVM_23_1_WINDOWS_X86_64);
         assert_eq!(
             profile.native_object_format(),
             scoop_lir::NativeObjectFormat::Coff64
@@ -273,11 +273,11 @@ fn linux_libcs_have_distinct_targets_and_share_each_machines_backend() {
         assert_eq!(gnu.backend(), musl.backend());
         assert_ne!(
             gnu.backend().wire_id(),
-            crate::LLVM_22_1_DARWIN_AARCH64.wire_id()
+            crate::LLVM_23_1_DARWIN_AARCH64.wire_id()
         );
         assert_ne!(
             gnu.backend().fingerprint().unwrap(),
-            crate::LLVM_22_1_DARWIN_AARCH64.fingerprint().unwrap()
+            crate::LLVM_23_1_DARWIN_AARCH64.fingerprint().unwrap()
         );
         assert_ne!(gnu.target().wire_id(), musl.target().wire_id());
         assert_ne!(

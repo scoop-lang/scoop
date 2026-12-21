@@ -30,7 +30,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 HMOS 目标包内的 SDK 放在 `lib/<target>/native/`，只带 OHOS 公共 / ARM64 头、ARM64 系统链接库、CRT、compiler-rt builtins、OHOS libc++ 头与 C++ / ABI / unwind 目标库，并包含 SDK 与 LLVM 许可。它不包含 SDK Clang、CMake、Ninja、ArkTS、Node、JRE 或 HDC 等宿主程序；那些工具由应用开发环境提供。资源准备从维护者指定的 native SDK 复制这些 ARM64 资源及原始 SDK 清单，后续应用无需指定 `--native-sysroot` 即可使用安装布局。不同目录的安装必须能够消费同一份预编译 base 和目标资源。
 
-HMOS 第三方库的准备脚本使用宿主的 LLVM 22 工具和同一 OHOS 目标资源，支持显式 `--cc` / `--native-sysroot`；默认 sysroot 位于所选目标 prefix 的 `native/sysroot`。目标 CPU 参数为 `generic`（Armv8-A），C 代码使用 PIC 与原生 ELF TLS。CMake 配置按交叉编译处理，配置阶段不运行目标程序；归档工具来自配套 LLVM。PCRE2 的 8-bit 静态库、头文件与许可由使用它的 registry Cone 交付，HMOS 和 iOS 均在构建时关闭 JIT，保持相同解释器语义。
+HMOS 第三方库的准备脚本使用宿主的 LLVM 23 工具和同一 OHOS 目标资源，支持显式 `--cc` / `--native-sysroot`；默认 sysroot 位于所选目标 prefix 的 `native/sysroot`。目标 CPU 参数为 `generic`（Armv8-A），C 代码使用 PIC 与原生 ELF TLS。CMake 配置按交叉编译处理，配置阶段不运行目标程序；归档工具来自配套 LLVM。PCRE2 的 8-bit 静态库、头文件与许可由使用它的 registry Cone 交付，HMOS 和 iOS 均在构建时关闭 JIT，保持相同解释器语义。
 
 发行按 host 和 canonical target triple 分包。Windows 使用单个 gnullvm Rust 宿主构建命令、扩展和 runtime 准备工具。每个 MinGW 目标在自身的 `lib/<target>/toolchain` 保存完整 C／C++ 头、对应 CRT、启动对象、导入库、编译器 builtins 和许可；MSVC UCRT 使用 Windows SDK 和 Visual Studio Build Tools。
 
@@ -71,7 +71,7 @@ output target、编译器 host 与发行资源是三个独立支持结果。back
 
 缺少所选目标的系统库或 runtime 索引时，诊断包含 canonical triple、实际查找路径和发行安装使用的 `scoopup target add <triple>` 提示。需要原生工具时才解析相应输入。Linux 驱动或 libc 头探测失败、MSVC 缺少外部 SDK 时保留原始错误，说明所需目标环境和适用的 `--cc`、`--native-sysroot` 配置。执行 `run`、`test` 或 PGO 采集程序失败时报告程序目标、当前宿主和系统错误，允许系统已有的兼容执行环境工作。构建完成无需本机能执行产物。
 
-Darwin/amd64 使用 `org.scoop-lang.backend-profile/llvm-22-1-darwin-x86-64/1`，CPU 基线为 x86-64，LLVM data layout 为 `e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128`。Scoop 小值／interface 分量规则复用现有实现；C 固定签名使用 SysV AMD64 分类，包含 narrow integer 扩展、整 aggregate 的寄存器耗尽回退、byval 与 sret。EH 使用 Darwin 系统 unwind 与 Dwarf personality，LSDA 为 LPStart `0xff`、type table `0x9b`、call-site `0x01`，无 type table 时允许 `0xff`。managed frame 明确选择 SysV AMD64 固定帧，配套 Mach-O anchor 使用 Apple 符号命名，保持 frame pointer、禁用 red zone 与尾调用。
+Darwin/amd64 使用 `org.scoop-lang.backend-profile/llvm-23-1-darwin-x86-64/1`，CPU 基线为 x86-64，LLVM data layout 为 `e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128`。Scoop 小值／interface 分量规则复用现有实现；C 固定签名使用 SysV AMD64 分类，包含 narrow integer 扩展、整 aggregate 的寄存器耗尽回退、byval 与 sret。EH 使用 Darwin 系统 unwind 与 Dwarf personality，LSDA 为 LPStart `0xff`、type table `0x9b`、call-site `0x01`，无 type table 时允许 `0xff`。managed frame 明确选择 SysV AMD64 固定帧，配套 Mach-O anchor 使用 Apple 符号命名，保持 frame pointer、禁用 red zone 与尾调用。
 
 Darwin 两个架构分别使用自身 target sysroot。amd64 的 generated-C、native、runtime 和 startup 同样显式选择 x86-64 CPU、目标 SDK 与部署版本。两个架构的发行目标库、runtime 与配套原生库均以 macOS 15.0 为最低部署版本。编译器及 LLVM／LLDB 宿主工具单独采用 macOS 27.0.1 基线。Darwin 宿主默认安装与自身架构匹配的目标。其他目标按发行清单选择，运行能力独立判断。
 
@@ -83,17 +83,17 @@ LIR 目标数据显式保存机器架构、过程 ABI、Scoop ABI classifier 与
 
 backend 的 machine frame 是必需数据，恢复机制为 fixed-frame 或 platform virtual-unwind 等封闭分支，每个 profile 再完整保存实际寄存器、slot、anchor、return-PC 与 next-frame 合同。当前实现明确选择 Darwin AArch64 固定帧、Linux AArch64 固定帧、SysV AMD64 固定帧或 Windows AMD64 virtual-unwind；不以空值代表任一平台，也不从架构／容器推定。Windows profile 中的 RSP／RBP 与 DWARF 编号属于 AMD64 profile 数据，不能藏在看似适用于所有 Windows machine 的分支中。profile 编码包含实际选择，配套目标产物据此重建。LLVM 架构初始化、对象 section 名称、machine triple、CPU／features 和源码调试信息格式分别消费其投影，不继承另一个平台的完整描述；当前 Darwin／Linux backend 显式选择 DWARF 5，Windows backend 显式选择 CodeView。接口复用、数组区域、TLAB 和 card-region 的既有调优由 codegen 内的数据选项提供，目录绑定已有调优组，通用发射与优化流程不比较 LLVM target 名称。此次重构保持当前参数／结果、根槽与运行时机器 ABI 行为。
 
-backend contract 使用 LLVM 22.1、LLVM stackmap v3 和本规范的 GC/EH 约束。Linux/amd64 两个 libc target 共用 `org.scoop-lang.backend-profile/llvm-22-1-linux-x86-64/1`，但 native、runtime 与最终链接输入不能混用 glibc/musl。target、对象格式、调用约定、pointer/storage ABI 及实际 producer 配置必须相容；不支持的组合在生成目标产物前诊断。
+backend contract 使用 LLVM 23.1.8、inkwell 0.11 和 llvm-sys 231、LLVM stackmap v3 和本规范的 GC/EH 约束。Linux/amd64 两个 libc target 共用 `org.scoop-lang.backend-profile/llvm-23-1-linux-x86-64/1`，但 native、runtime 与最终链接输入不能混用 glibc/musl。target、对象格式、调用约定、pointer/storage ABI 及实际 producer 配置必须相容；不支持的组合在生成目标产物前诊断。
 
-Linux/AArch64 选择 `org.scoop-lang.backend-profile/llvm-22-1-linux-aarch64/1`，CPU 为 generic Armv8-A，采用小端 LP64、AAPCS64 和 ELF64 RELA。对象头的 machine 是 `EM_AARCH64`，flags 为零。LLVM 的数据布局为 `e-m:e-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128-Fn32`。函数地址使用 64 位绝对重定位，EH、代码、PIC 数据和 TLS 使用各自的 AArch64 重定位。managed safepoint 处保留固定 SP 和实际 FP，每层按运行时规范 3.2 的帧记录恢复。GNU 宿主的默认输出目标为 `aarch64-unknown-linux-gnu`。显式选择 `aarch64-unknown-linux-musl` 时共用该机器 backend，使用 musl 自己的 target profile、C bridge、runtime、libunwind 和系统库。GNU 默认为动态 PIE。musl 可执行文件默认为静态链接，`--link-mode dynamic` 选择目标 musl loader。
+Linux/AArch64 选择 `org.scoop-lang.backend-profile/llvm-23-1-linux-aarch64/1`，CPU 为 generic Armv8-A，采用小端 LP64、AAPCS64 和 ELF64 RELA。对象头的 machine 是 `EM_AARCH64`，flags 为零。LLVM 的数据布局为 `e-m:e-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128-Fn32`。函数地址使用 64 位绝对重定位，EH、代码、PIC 数据和 TLS 使用各自的 AArch64 重定位。managed safepoint 处保留固定 SP 和实际 FP，每层按运行时规范 3.2 的帧记录恢复。GNU 宿主的默认输出目标为 `aarch64-unknown-linux-gnu`。显式选择 `aarch64-unknown-linux-musl` 时共用该机器 backend，使用 musl 自己的 target profile、C bridge、runtime、libunwind 和系统库。GNU 默认为动态 PIE。musl 可执行文件默认为静态链接，`--link-mode dynamic` 选择目标 musl loader。
 
 LLVM architecture 只负责对应 LLVM target 的初始化、项目自建 LLVM 的 component 名称和 LLVM 接口需要的 machine 标识；完整 backend profile 继续绑定 LLVM 版本、triple、CPU／features、object target、unwind／LSDA、pipeline、frame 与已测 tuning。LLVM component build list 从当前目录实际引用的 architecture 去重取得，不手写完整 target，也不包含未实现 architecture。LLVM command-line options 在进程内只初始化一次：只有对全部当前 backend 均已验证的确定性选项可以进入进程全局集合，target-specific policy 使用 TargetMachine、function attributes、pass pipeline 或对应 backend 实现表达。先后建立不同 target 的 TargetMachine 不能改变任一输出合同。
 
-Windows 后端数据使用三个完整 target profile，机器 triple 分别投影为 MSVC 的 `x86_64-pc-windows-msvc` 或两个 MinGW 环境的 `x86_64-w64-windows-gnu`。三者共享 `org.scoop-lang.backend-profile/llvm-22-1-windows-x86-64/1`、Win64 数据布局与 COFF 机器发射，完整 target identity 仍参与产物相容性和缓存。Scoop ABI classifier 新编码 5 表示 Win64 caller copy／interface 间接结果，native symbol normalization 新编码 3 保留 x64 COFF 原符号字节。backend 的 frame recovery 编码 2 表示当前 Windows AMD64 virtual-unwind profile：通过 SEH 重建 RSP／RBP，寄存器为 LLVM 编号 7／6、root slot 8 bytes，不保存 SysV frame-record 几何；LSDA 为 LPStart `0xff`、type table `0x00`、call-site `0x01`，无 type table 时为 `0xff`。同次构建的生产者与消费者使用一致的数据编码；项目未发布，不为旧编码或 fingerprint 保留兼容路径。
+Windows 后端数据使用三个完整 target profile，机器 triple 分别投影为 MSVC 的 `x86_64-pc-windows-msvc` 或两个 MinGW 环境的 `x86_64-w64-windows-gnu`。三者共享 `org.scoop-lang.backend-profile/llvm-23-1-windows-x86-64/1`、Win64 数据布局与 COFF 机器发射，完整 target identity 仍参与产物相容性和缓存。Scoop ABI classifier 新编码 5 表示 Win64 caller copy／interface 间接结果，native symbol normalization 新编码 3 保留 x64 COFF 原符号字节。backend 的 frame recovery 编码 2 表示当前 Windows AMD64 virtual-unwind profile：通过 SEH 重建 RSP／RBP，寄存器为 LLVM 编号 7／6、root slot 8 bytes，不保存 SysV frame-record 几何；LSDA 为 LPStart `0xff`、type table `0x00`、call-site `0x01`，无 type table 时为 `0xff`。同次构建的生产者与消费者使用一致的数据编码；项目未发布，不为旧编码或 fingerprint 保留兼容路径。
 
 Windows AMD64 的 stackmap frame 规则验证 location kind、寄存器、8-byte slot／对齐和 pair 结构，保留 RSP／RBP 的有符号 offset。系统 SEH 恢复机器帧，运行时扫描时使用实际 SEH context 计算地址，并执行真实线程栈范围检查。
 
-statepoint 的 instruction offset 必须指向 call 的真实返回地址。LLVM 22.1.8 的 AMD64 WinEH emitter 在部分 call／invoke 后插入必要的 NOP。配套 LLVM 对该 emitter 先登记 statepoint 标签，再发射 NOP，保持 EH region 与 epilogue 行为。发射 Windows AMD64 对象的宿主均使用这一修正。runtime 按 backend 的 frame 合同精确匹配 PC。
+statepoint 的 instruction offset 必须指向 call 的真实返回地址。LLVM 23.1.8 的 AMD64 WinEH emitter 在部分 call／invoke 后插入必要的 NOP。配套 LLVM 对该 emitter 先登记 statepoint 标签，再发射 NOP，保持 EH region 与 epilogue 行为。发射 Windows AMD64 对象的宿主均使用这一修正。runtime 按 backend 的 frame 合同精确匹配 PC。
 
 Windows executable 的 `[windows].subsystem` 与 `[windows].rc` 按语言规范 12.2 和 [Windows 设计 3.4](../windows-targets/DESIGN.md#34-windows-executable-配置与资源) 实施。subsystem 默认为 console，可选 gui；工具链提供或发现 RC compiler，使用所选目标 headers／预处理环境编译资源。executable `.slib` 保留最终链接所需的 subsystem 和资源产物，artifact-only linker 不重新读取 RC 源码。RC、实际 include 与引用资源以及工具选择进入普通更新记录；命中不读取资源内容或探测工具。
 
@@ -660,7 +660,7 @@ DirectParts 明确保存每个 carrier 的类型、来源 offset／extent、alig
 
 Boolean 标量的物理类型为 LLVM `i1`，直接参数与直接结果使用 `zeroext`；caller 在传参时、callee 在返回时按目标寄存器规则零扩展，确保 C runtime 的 `_Bool` 入口接收规范的 0／1。函数定义、声明、直接与间接调用、普通 invoke 和 statepoint 中实际调用的参数／结果遵守同一规则。仅低位有效的中间 `i1` 不能原样作为 C `_Bool` 传入；aggregate carrier 不因内部包含 Boolean 而获得标量扩展属性。此约定纳入现有 target fingerprint：Scoop ABI classifier 编码由 3 更新为 4，旧产物与缓存重建，不增加独立登记或验证通道。
 
-LLVM 22.1 不保证 RS4GC 改写 aggregate 内部的 managed leaf。接口及含接口 niche 的实际返回、存储、后续传参必须使用当前 object，与原 AS0 metadata 重组；仅存在 gc.relocate 或恢复标记不能证明实际使用已更新。按 2.5 在普通优化全部完成后拆分含 managed leaf 的 aggregate 数据流，再交给 RS4GC 改写实际标量使用，防止 InstCombine 将拆分与重组折回 safepoint 前的旧 aggregate。外部双字表示、niche 的 null／metadata 规则和既有 ABI 保持。
+LLVM 23.1 不保证 RS4GC 改写 aggregate 内部的 managed leaf。接口及含接口 niche 的实际返回、存储、后续传参必须使用当前 object，与原 AS0 metadata 重组；仅存在 gc.relocate 或恢复标记不能证明实际使用已更新。按 2.5 在普通优化全部完成后拆分含 managed leaf 的 aggregate 数据流，再交给 RS4GC 改写实际标量使用，防止 InstCombine 将拆分与重组折回 safepoint 前的旧 aggregate。外部双字表示、niche 的 null／metadata 规则和既有 ABI 保持。
 
 GC-free 聚合按 exact layout 和 scalar leaves 复用下述目标 aggregate classifier，保留整数／浮点／混合寄存器类别；tagged enum 的固定 tag 和共享 payload 字节区域不随 variant 改变分类。每个 aggregate 作为整体分配寄存器或回退；coercion 不越过 exact storage，padding 确定，浮点按 bits 搬运。callee 按需要建立独立 place，不能把 caller storage 当成按值别名。MaybeUninit 依自身值表示分类，不继承 T 的 nonnull、tag、niche 或专门接口 ABI。
 
@@ -746,7 +746,9 @@ Wasm 发射器只消费完整 LIR，将普通和异常后继一起结构化，�
 
 Tagged enum 的 LLVM 存储使用目标布局规定的无符号 tag 类型。含字段变体保留 i64 tag；非空、全无字段的代数 enum 按最大声明序号选择 i8、i16、i32 或 i64，256 个变体仍用 i8，257 个变体用 i16。取逻辑 tag 时零扩展，比较、静态初值、调试信息、数组步长和调用 ABI 均使用真实存储宽度。托管引用独立存入 AS1 槽。按实际对齐用整数单元表示连续非引用空间，与 MaybeUninit 共用原始存储表示。静态初值按同一布局编码整数和引用重定位，未激活的槽与 padding 保持零。
 
-**Profiling 的 LLVM 边界。** 运行计数沿 [Profiling / PGO 设计](../profiling/DESIGN.md)分批实现；具体可用范围以[实施记录](../profiling/PROGRESS.md)为准。Codegen 将需要直接更新的计数位置发射为 `llvm.instrprof.increment`，每个实际发射的 callable 持有自己的物理记录及计数布局。使用 LLVM 22.1 的 `InstrProfilingLoweringPass`，显式打开 `InstrProfOptions::Atomic`，不使用测试用全局命令行开关，不启用采样或 counter promotion。计数是 64 位原子更新，不创建托管根或 safepoint；记录与正文服从相同的 Strong/ODR 选择及死代码裁剪。布局 hash 只解释对应记录的 counter index，不替代 Scoop 的逻辑位置与正文匹配。反馈读取通过配套 LLVM 的 indexed InstrProf reader 取得 name、hash 和完整计数向量，保留零值；格式错误是输入错误，不解析 `llvm-profdata show` 的人类输出，也不把 Scoop 布局交给 LLVM 的 IR-PGO use pass。LLVM 读取适配仅由已依赖 LLVM 的编译器边界调用，HIR/MIR/LIR 数据 crate 不依赖该 reader。
+LLVM 23 分别表示条件和无条件分支。条件分支的后继按真、假顺序解释，循环回边、插桩与权重使用同一顺序。普通优化中的 GVN 通过 `no-scalar-pre`、`no-load-pre` 和 `no-split-backedge-load-pre` 保持既有的部分冗余消除限制。根地址与卡表地址按目标指针宽度、GEP 源元素大小与索引计算。
+
+**Profiling 的 LLVM 边界。** 运行计数沿 [Profiling / PGO 设计](../profiling/DESIGN.md)分批实现；具体可用范围以[实施记录](../profiling/PROGRESS.md)为准。Codegen 将需要直接更新的计数位置发射为 `llvm.instrprof.increment`，每个实际发射的 callable 持有自己的物理记录及计数布局。使用 LLVM 23.1 的 `InstrProfilingLoweringPass`，显式打开 `InstrProfOptions::Atomic`，不使用测试用全局命令行开关，不启用采样或 counter promotion。计数是 64 位原子更新，不创建托管根或 safepoint；记录与正文服从相同的 Strong/ODR 选择及死代码裁剪。布局 hash 只解释对应记录的 counter index，不替代 Scoop 的逻辑位置与正文匹配。反馈读取通过配套 LLVM 的 indexed InstrProf reader 取得 name、hash 和完整计数向量，保留零值；格式错误是输入错误，不解析 `llvm-profdata show` 的人类输出，也不把 Scoop 布局交给 LLVM 的 IR-PGO use pass。LLVM 读取适配仅由已依赖 LLVM 的编译器边界调用，HIR/MIR/LIR 数据 crate 不依赖该 reader。
 
 **Profiling 的位置通道。** `scoop-profile` 保存各阶段共享的采集配置、逻辑位置、物理计数映射和已解码频次，不依赖 stage 实现或 LLVM。逻辑 callable 使用既有 `CallableBodyKey` 派生的正文身份；正文 fingerprint 覆盖优化前规范化 CFG、操作数、常量和 typed 引用，排除 arena 分配顺序、显示名称及源码坐标。位置按 entry、block、call 和条件分支的真、假后继分类，在同一正文内编号。MIR 以显式无 GC 的计数标记携带位置，内联复制标记并记录来源；它们不计入语言操作成本。首次可选 suspend 内联之前保存并标记原正文，语义变换中新形成的 callable 在进入普通 MIR 优化前补齐自己的计划；编译期临时编号不得直接写入持久映射。未发射或无法维护的位置与已训练零计数分开，不能作为动态零值使用。LIR 接收完整的 typed 位置，Codegen 只决定同一实际机器正文中的物理 counter index，不重建上游逻辑身份。
 
@@ -820,7 +822,7 @@ release 在普通 LLVM 优化之前，将未逃逸入口栈存储上的编译器
 
 全部普通 LLVM 优化和 helper 展开完成后、逻辑根定稿和 RS4GC 之前，codegen 对含 AS1 leaf 的 aggregate SSA 作晚期分解。沿真实定义捕获分量；aggregate PHI／select 拆成对应分量合流，循环回边保留各自 incoming，invoke 结果在正常边取得。没有 managed leaf 的子 aggregate 可以整体保留。原标量 extract 复用同一分量，实际 ret／store／call 等消费点才重建 aggregate，使跨 safepoint 的业务使用成为 RS4GC 可重写的标量使用。分解暴露的等价指针合流按 2.19 在根定稿前归并；此后在 RS4GC 前不再运行会合并 split／rebuild 的普通优化，RS4GC 后再发射机器码。条件 poll 的快／慢路径由标量 PHI 选择原 object 或 relocate 结果，itab 不参与搬迁。该变换不增加 root 身份、发布、对象字段或 `.slib` 数据，不对自产 IR 再建一套完整验证体系。
 
-优化后的 AS1 根若通过 phi／select 合并 immortal 常量与动态对象，仍表示对象起点。codegen 在根准备处为不含派生地址的 managed phi／select 保留对象起点事实，并以 LLVM 22.1 的 `is_base_value` 标记传给 RS4GC。逻辑恢复标记在某条路径折叠为常量时，共享后继仍可能使用原合并值，因此该处理不只依赖恢复标记当前指向的 SSA；不能让常量分支被替换为 null base 而产生不符合当前 runtime 的 base／derived pair。纯常量选择仍不参与 relocation；typed 根恢复、base=derived 与实际 stackmap 数据生成保持。
+优化后的 AS1 根若通过 phi／select 合并 immortal 常量与动态对象，仍表示对象起点。codegen 在根准备处为不含派生地址的 managed phi／select 保留对象起点事实，并以 LLVM 23.1 的 `is_base_value` 标记传给 RS4GC。逻辑恢复标记在某条路径折叠为常量时，共享后继仍可能使用原合并值，因此该处理不只依赖恢复标记当前指向的 SSA；不能让常量分支被替换为 null base 而产生不符合当前 runtime 的 base／derived pair。纯常量选择仍不参与 relocation；typed 根恢复、base=derived 与实际 stackmap 数据生成保持。
 
 可能收集的函数中，AS1 地址转整数在普通 LLVM 优化前保留为 codegen 自有的 NoGC 操作，不能当作跨 safepoint 不变的纯整数表达式进行 CSE 或提升。临时操作以 LLVM inaccessible memory 的读写维持顺序，不读写普通对象或栈内存，允许无关字段和局部存储继续优化。该操作仍持有实际 AS1 operand，根定稿和 RS4GC 按其真正使用位置更新引用；RS4GC 完成后才原位降低为 ptrtoint 并删除临时操作声明，不在最终产物留下调用、符号或诊断代码。识别依代码生成器创建的操作身份，不按普通 extern 名称匹配。已证明无 safepoint 的有界卡表区域可以按原依赖与必经路径规则移动该操作；普通 NoGc 函数不需要此保护。页表索引、卡偏移等派生数值不得复用搬迁前的地址位，不增加备用 roots 或 runtime ABI。
 
@@ -1652,7 +1654,7 @@ Darwin 的 executable、dynamic-library 与 native-app 共享库直接调用宿�
 
 LLD 选择路径、搜索配置及实际工具 metadata 进入既有 final-link 与 executable 更新记录；未变化命中不重新发现或执行工具。Darwin 保留 compact unwind、DWARF EH 与现有系统 unwind provider；切换链接器不消除 compact unwind 最多三个非零 personality 索引的格式限制，也不通过关闭展开数据绕过该限制。
 
-macOS 上使用 `scoop_eh_personality` 的 Scoop 函数保留 LLVM 22.1 对非 canonical personality 的默认 DWARF EH 发射方式，不开启 `emit-compact-unwind-non-canonical`。其 personality 和 LSDA 引用由 `__eh_frame` 描述；最终 `__unwind_info` 可通过 DWARF 模式索引这些 FDE，但 Scoop 自身不占用 compact personality 槽。无 personality 的普通函数仍可使用 compact unwind。外部 `.a`／`.o` 保留原有的 personality、LSDA 和展开表示，不要求控制或重跑其生产过程；三个原生 compact personality 与 Scoop DWARF EH 可以共存。若实际引入的第三方代码本身就需要四个不同的 compact personality，同一 Mach-O 仍会由 LLD 报链接错误。此发射约定只适用于 macOS，其他目标继续使用既有 EH 表示与链接器。
+macOS 上使用 `scoop_eh_personality` 的 Scoop 函数保留 LLVM 23.1 对非 canonical personality 的默认 DWARF EH 发射方式，不开启 `emit-compact-unwind-non-canonical`。其 personality 和 LSDA 引用由 `__eh_frame` 描述；最终 `__unwind_info` 可通过 DWARF 模式索引这些 FDE，但 Scoop 自身不占用 compact personality 槽。无 personality 的普通函数仍可使用 compact unwind。外部 `.a`／`.o` 保留原有的 personality、LSDA 和展开表示，不要求控制或重跑其生产过程；三个原生 compact personality 与 Scoop DWARF EH 可以共存。若实际引入的第三方代码本身就需要四个不同的 compact personality，同一 Mach-O 仍会由 LLD 报链接错误。此发射约定只适用于 macOS，其他目标继续使用既有 EH 表示与链接器。
 
 `NativeEnvironment` 只表示 SDK／CRT／libc／C++ ABI 与链接环境，不用于选择 runtime OS、object machine、ISA 或 frame。native toolchain operation 显式接收 typed OS、toolchain machine、native environment、producer、SDK/sysroot 与 final-link profile；driver triple、CPU flag、SDK machine slice、macro/object probe、resource compiler 与 linker invocation 从对应 toolchain machine 取得，不从 canonical target 字符串拆解，也不回退到宿主或 x86-64。当前 Windows workflow 同样以现有 AMD64 machine profile 为参数，不能在公共路径中散落 AMD64 triple、macro 和目录常量。
 
@@ -1776,7 +1778,7 @@ Linux gnu 默认 dynamic PIE，musl 默认 static ET_EXEC；musl 可显式 dynam
 
 Linux GNU 非 C++ 链接的系统库探测和最终链接都在 LLVM libunwind 所在的归档组中加入 `-ldl`。这样，尚未将 `dladdr`、`dlsym` 合入 libc 的 glibc 也能解析展开器的引用。musl 和 GNU C++ 沿用各自的系统库选择。
 
-Linux AArch64 的 C 或 C++ driver 使用配套 LLVM 22.1.8 的 ELF LLD 完成最终链接。带完整 DWARF 的 TLS 变量通过 DWARF TLS 地址操作（`DW_OP_form_tls_address` 或 GNU 等价操作）描述。LLVM 在非分配的调试段发射 `R_AARCH64_TLS_DTPREL64`，LLD 将它解析为符号在所属模块 TLS 模板中的偏移。发行工具在 `libexec/llvm/bin` 提供该 linker，源码开发可使用对应 LLVM SDK。
+Linux AArch64 的 C 或 C++ driver 使用配套 LLVM 23.1.8 的 ELF LLD 完成最终链接。带完整 DWARF 的 TLS 变量通过 DWARF TLS 地址操作（`DW_OP_form_tls_address` 或 GNU 等价操作）描述。配套后端通过 `-aarch64-emit-debug-tls-location` 启用上游 TLS 位置发射，适用于 Linux 及 OHOS 的 AArch64 ELF。LLVM 在非分配的调试段发射 `R_AARCH64_TLS_DTPREL64`，LLD 将它解析为符号在所属模块 TLS 模板中的偏移。发行工具在 `libexec/llvm/bin` 提供该 linker，源码开发可使用对应 LLVM SDK。
 
 Linux 的普通 release executable 在无需保留符号或独立调试文件时使用 `--gc-sections`，适用于 GNU 和 musl 的可用链接模式。ELF 入口、原生初始化数组与 Scoop 登记数据作为根，其引用的代码与数据沿重定位保留。共享库、保留符号或生成独立调试文件的 ELF 链接保留已选对象的节。
 
@@ -1855,7 +1857,7 @@ Apple Silicon macOS 工具链提供可选组件 `ios`。一个归档同时安装
 
 #### 2.8.3 HarmonyOS ARM64 原生产物
 
-`aarch64-unknown-linux-ohos` 使用独立 target identity、`hmos` 源码 OS、`ohos` native environment、C producer 和 final-link profile，共用现有 ELF64 / AAPCS64、Armv8-A 调优和 LLVM 22 Linux AArch64 机器 backend。OHOS 的 Clang 宏与资源选择不决定 Scoop 源码条件；这些条件只来自目标目录。基础 SDK 为 HarmonyOS Native SDK 26.0.1 / API 26，低于该基线的系统不在本次支持范围。
+`aarch64-unknown-linux-ohos` 使用独立 target identity、`hmos` 源码 OS、`ohos` native environment、C producer 和 final-link profile，共用现有 ELF64 / AAPCS64、Armv8-A 调优和 LLVM 23 Linux AArch64 机器 backend。OHOS 的 Clang 宏与资源选择不决定 Scoop 源码条件；这些条件只来自目标目录。基础 SDK 为 HarmonyOS Native SDK 26.0.1 / API 26，低于该基线的系统不在本次支持范围。
 
 macOS、Linux、Windows 宿主运行自身配套的 LLVM Clang / LLD。`--cc`、`--cxx` 和 `--linker` 可显式选取相应工具，默认依次使用安装包、`LLVM_SYS_221_PREFIX` 和 PATH 中的 LLVM 工具。`--native-sysroot` 指定 OHOS Native SDK 的 `sysroot/` 目录；缺省使用 Scoop target 库目录中的 `native/sysroot/`。其相邻 `llvm/` 目录提供目标 libc++ 头（`include/libcxx-ohos/include/c++/v1`，使用 SDK 的 `__n1` ABI）、C++ / unwind archive 及 compiler-rt，不要求运行 SDK 附带的宿主 compiler。Clang 内建头与实际执行的 Clang 保持配套。正常发现记录与更新判断继续使用已有合同。
 
@@ -1938,7 +1940,7 @@ load、store 与 CAS 分别保存对应操作的合法内存序；CAS 是完整�
 
 每个原子方法的 intrinsic 身份同时包含实际原子族与操作，不能把不同 owner 的源码声明合并为同一函数。HIR 在普通参数推导及默认值物化后，将实际 MemoryOrder variant 转为封闭的操作内存序；只追踪本次调用生成的实参临时值，不把源码局部变量折叠成内存序常量。HIR、默认参数／泛型模板与 MIR 使用完整的原子表达式，分别保存 receiver、所需的值实参及已确定的内存序；后续 stage 不重新解析枚举名或补全缺失的 CAS 失败序。
 
-AtomicRef 的 base、expected/new 引用与读取结果沿用 managed pointer 和 statepoint/relocation 契约。写入后的卡表屏障及无 safepoint 区间遵守运行时规范 3.6；NoGc 或普通优化不能消除必要的原子语义、同步顺序或写屏障。LLVM 22.1 与 RewriteStatepointsForGC 的具体组合按 M33-8 验证，最小 IR 与实际 GC 运行分别验收；遇到后端限制须保持语言原子性与 GC 契约调整实现，不能用普通 load/store 代替。
+AtomicRef 的 base、expected/new 引用与读取结果沿用 managed pointer 和 statepoint/relocation 契约。写入后的卡表屏障及无 safepoint 区间遵守运行时规范 3.6；NoGc 或普通优化不能消除必要的原子语义、同步顺序或写屏障。LLVM 23.1 与 RewriteStatepointsForGC 的具体组合按 M33-8 验证，最小 IR 与实际 GC 运行分别验收；遇到后端限制须保持语言原子性与 GC 契约调整实现，不能用普通 load/store 代替。
 
 AtomicRef<I> 的隐藏槽保持一个 AS1 object；store／CAS 投影 object，load／exchange／compareAndExchange 在 NoGC 区间内查询静态 I 的表并重建双字返回值。槽布局不扩大为接口宽度，不用两个原子访问模拟一个逻辑值。
 
@@ -2364,11 +2366,11 @@ Release/Use 将逻辑位置作为非执行 MIR 数据随原调用、块和分支
 
 debug 使用 Scoop machine O0 与 generated-C O0，release 使用 O2；两者均完成正确代码生成所需的 SSA/GC 转换。runtime build 配置独立，默认 O2。优化模式不改变源码语义、persistent entity identity、shared state 或对外 ABI，兼容的不同优化产物可以共同链接。
 
-SysV AMD64 的 managed 调用保留固定的 outgoing argument area，使运行时规范 3.2 的 `FP = SP + N - 8` 对每个 safepoint 都成立。LLVM 22.1 后端关闭 X86 call-frame size optimization，避免按值参数被改成调用点临时 push/pop；源码参数语义、calling convention 和其余 O2 优化保持。此设置在创建任何 target machine 前由 codegen 统一初始化。
+SysV AMD64 的 managed 调用保留固定的 outgoing argument area，使运行时规范 3.2 的 `FP = SP + N - 8` 对每个 safepoint 都成立。LLVM 23.1 后端关闭 X86 call-frame size optimization，避免按值参数被改成调用点临时 push/pop；源码参数语义、calling convention 和其余 O2 优化保持。此设置在创建任何 target machine 前由 codegen 统一初始化。
 
-LLVM 22.1 关闭寄存器分配后的独立 tail duplication pass 及机器基本块布局中的 tail duplication，避免在 roots 与 site identity 定稿后复制 STATEPOINT。只关闭布局阶段不够：独立 pass 也可能复制共同的终结调用或异常合流后的 Managed 调用。条件 poll 后接不返回的 Managed 调用也必须只保留一个实际调用点及一条对应 stackmap 记录；给 statepoint 添加 LLVM `noduplicate`／`convergent` 调用属性不能阻止该机器优化。此限制沿用统一的 target machine 初始化，保留其余 release O2 优化，不改变 SafepointId、返回地址或对象验证规则。
+LLVM 23.1 关闭寄存器分配后的独立 tail duplication pass 及机器基本块布局中的 tail duplication，避免在 roots 与 site identity 定稿后复制 STATEPOINT。只关闭布局阶段不够：独立 pass 也可能复制共同的终结调用或异常合流后的 Managed 调用。条件 poll 后接不返回的 Managed 调用也必须只保留一个实际调用点及一条对应 stackmap 记录；给 statepoint 添加 LLVM `noduplicate`／`convergent` 调用属性不能阻止该机器优化。此限制沿用统一的 target machine 初始化，保留其余 release O2 优化，不改变 SafepointId、返回地址或对象验证规则。
 
-Linux/amd64 release 的最内层循环采用 LLVM 的 32 字节优先入口对齐（LLVM 22.1 的 `x86-experimental-pref-innermost-loop-alignment=5`），减少周边代码增长使短内层跨越取指块而造成的回退。此选择按真实机器循环生效，不依赖源码名称或 profile 数据，也不扩大到每个基本块和函数。入口填充与最终位置由 LLVM 统一生成，对象分区和链接保留其 section 对齐，stackmap／展开信息仍对应最终机器地址。不通过在热内层中插入条件分支填充解决该问题；优化模式不改变调用 ABI、GC roots 或可观察语义。
+Linux/amd64 release 的最内层循环采用 LLVM 的 32 字节优先入口对齐（LLVM 23.1 的 `x86-experimental-pref-innermost-loop-alignment=5`），减少周边代码增长使短内层跨越取指块而造成的回退。此选择按真实机器循环生效，不依赖源码名称或 profile 数据，也不扩大到每个基本块和函数。入口填充与最终位置由 LLVM 统一生成，对象分区和链接保留其 section 对齐，stackmap／展开信息仍对应最终机器地址。不通过在热内层中插入条件分支填充解决该问题；优化模式不改变调用 ABI、GC roots 或可观察语义。
 
 普通优化可以消除已证明不可达的代码及 site，但保留实际求值、异常、Context、initialization、release-ready 与严格浮点语义。类型错误不能因优化删除代码而消失。
 
@@ -2382,7 +2384,7 @@ Strong 调用者只读取直接调用结果的部分存储字段时，消费 Con
 
 release 的普通 LLVM 优化按 callable 选择。typed LIR effect 为 NoGc 且该 callable 的实际调用／poll 合同不含任何 safepoint 时，可以运行循环规范化、归纳变量化简、LICM 及 loop／SLP vectorization；不能仅凭优化前没有 LLVM statepoint 指令推断资格。其余定义使用不复制 site／恢复标记、不移动握手位置的标量管线，包括表达式重结合、关闭 PRE 和回边加载拆分的 GVN、位级死代码消除。严格浮点不启用 fast-math；正常 Managed 回边 poll、原子顺序、invoke 出口及逻辑根恢复保持。普通优化后保留实际 site 与逻辑根身份，再执行 RS4GC 并从其 relocation 结果记录物理根数；机器层限制继续适用。
 
-codegen 在生成带 SafepointId 的普通调用、显式 statepoint 以及保留逻辑根身份的 llvm.fake.use 时，统一附加 LLVM noduplicate 调用属性，使 LLVM IR 变换直接遵守调用点与恢复标记不可复制的约束。优化仍可消除已证明不可达的完整调用点及对应恢复；普通 ID 值在编译器数据结构中的复制不代表产生新的调用点。GC 根定稿继续核对实际保留的 site，机器层仍遵守前述 LLVM 22.1 限制。
+codegen 在生成带 SafepointId 的普通调用、显式 statepoint 以及保留逻辑根身份的 llvm.fake.use 时，统一附加 LLVM noduplicate 调用属性，使 LLVM IR 变换直接遵守调用点与恢复标记不可复制的约束。优化仍可消除已证明不可达的完整调用点及对应恢复；普通 ID 值在编译器数据结构中的复制不代表产生新的调用点。GC 根定稿继续核对实际保留的 site，机器层仍遵守前述 LLVM 23.1 限制。
 
 两条 release 管线均在 SROA／mem2reg 与初始表达式化简后执行 constraint-elimination、correlated-propagation 和 SCCP，再用 InstCombine、受限 GVN、BDCE、DSE／ADCE、MemorySSA early-CSE 及不可达块清理收尾。范围事实只来自实际支配条件和对应整数语义，不凭无溢出假设删除检查。NoGc 在同一标量阶段之后执行其既有循环／向量优化；不重复运行整个标量管线。Managed 不因此启用一般 SimplifyCFG、循环复制或跳转线程化。机器 O2 不等于 LLVM IR 的 default<O2>；不能用默认 O2／O3 替代这里的管线选择。NoGc／gc-leaf 本身也不提供 readonly、无副作用或内存不相交的事实。
 
@@ -2499,7 +2501,7 @@ String 的字符扫描、字符边界定位及共享长 hash 由普通 core 正�
 
 Managed release 标量优化后，仅对实际 LLVM CFG 为单入口、单 latch 的有界内层请求向量化：去除 latch 返回 header 的边后区域必须无环，其他边不离开区域，所有路径到达 latch；倒计数 phi 位于 header，唯一外来初值是 1～64 常量，来自 latch 的回边恰好减一并在零终止。单块自循环是同一规则的特例，不能只凭终止条件推定其他路径也执行了计数更新。正文只允许整数及严格浮点的标量 SSA 运算、比较和转换，以及从循环外 AS1 基址经 GEP 形成的整数／Boolean／F32／F64 load／store；这些访存不能为 volatile 或 atomic，不读写 managed 引用或 root slot。调用、其他内存操作、指针合流／地址空间转换、原子、EH 和不明确的倒计数均排除；不能只检查 metadata 或名称。合格函数只追加 loop-simplify、LCSSA、仅显式选中循环的 loop-vectorize 和 InstCombine／ADCE，不开放一般循环复制／移动管线；普通 NoGc 管线与函数的 Managed effect 保持。metadata 只传递本次结构分析的选择，不能为外层 poll 或剩余标量块取得优化资格。最终 roots 与 RS4GC 仍在其后执行。
 
-浮点分块与内层向量化不增加 fast-math／reassoc／contract 等假设，保留 subnormal、NaN、Infinity、signed zero、实际精度及每个元素的舍入次数；独立乘加不能融合。LLVM 22.1 的启用向量化 hint 默认还可许可浮点重排，因此 codegen 在统一初始化时设置 `hints-allow-reordering=false`；仅不写 fast-math 标记不足以保证此合同。循环携带的浮点归约保持源程序累加顺序，只有 LLVM 能保持该顺序的有序向量归约才可使用，否则保留标量归约。需要实际 LLVM call 的操作继续不取得内层向量化资格；普通 typed 浮点操作的 NoGC 后备仍按 2.18 处理。此能力复用已有内联范围、边界检查、分块与基址恢复路径，不新增根、数组表示或产物 ABI。
+浮点分块与内层向量化不增加 fast-math／reassoc／contract 等假设，保留 subnormal、NaN、Infinity、signed zero、实际精度及每个元素的舍入次数；独立乘加不能融合。LLVM 23.1 的启用向量化 hint 默认还可许可浮点重排，因此 codegen 在统一初始化时设置 `hints-allow-reordering=false`；仅不写 fast-math 标记不足以保证此合同。循环携带的浮点归约保持源程序累加顺序，只有 LLVM 能保持该顺序的有序向量归约才可使用，否则保留标量归约。需要实际 LLVM call 的操作继续不取得内层向量化资格；普通 typed 浮点操作的 NoGC 后备仍按 2.18 处理。此能力复用已有内联范围、边界检查、分块与基址恢复路径，不新增根、数组表示或产物 ABI。
 
 上述内层选择前可以把其普通 AS1 基址加载移到唯一外来前驱的终结指令之前：来源必须是函数入口的不逃逸 alloca，所有使用均为直接 load／store，内层不写该槽，也不存在取地址、atomic／volatile 加载或其他不合格操作。该位置位于进入内层之前的 poll／恢复之后；只移动普通加载，不移动 volatile 根恢复、逻辑根标记、site 或数组元素访问。提升后的 SSA 基址只供无 safepoint 的内层使用，返回外层后仍沿原 roots 重取，不把根槽操作交给向量化。
 
@@ -2937,9 +2939,9 @@ Throwable 准备在 MIR 的具体正文与协程转换、内联完成后展开�
 
 已经具有终结指令的 LLVM 块，其后补充的变量观察和失效记录插在该终结指令之前，包括 invoke 正常返回的清理块；不得在终结指令之后留下未附着到指令的调试记录。单个对象销毁后，复用 LLVM Context 不能将其调试记录带入其他对象。
 
-已有 canonical root storage 先使用 declare，使 SROA 能按真实布局转移存储分片；GC lowering 后统一转换成带解引用及原 fragment 的 value 记录，避免机器发射将静态 declare 和失效位置混用。byval 参数的 LLVM pointer 表示调用者副本的地址；该地址落在固定栈位置时，机器调试记录不得额外解引用一次而把聚合首字段误作地址。参数声明及其观察位置属于实际函数作用域，内联参数属于对应内联函数，不能使用没有正文的独立文件词法块。RS4GC 更新机器 SSA 后，调试观察同步使用支配观察点的最新真实 relocation；无法确定的合流位置保持 unavailable，不为调试建立额外 phi、读取或 root。转换只修改 LLVM 调试记录，不加入读取、栈槽或保活用途的指令。LLVM C API 未提供的记录替换、表达式拼接及支配查询通过小型 C++ 绑定调用对应 LLVM 22.1 API。聚合拆分删除的旧 SSA 节点不得用零值替代其调试观察；未能迁移的观察保持 unavailable。
+已有 canonical root storage 先使用 declare，使 SROA 能按真实布局转移存储分片；GC lowering 后统一转换成带解引用及原 fragment 的 value 记录，避免机器发射将静态 declare 和失效位置混用。byval 参数的 LLVM pointer 表示调用者副本的地址；该地址落在固定栈位置时，机器调试记录不得额外解引用一次而把聚合首字段误作地址。参数声明及其观察位置属于实际函数作用域，内联参数属于对应内联函数，不能使用没有正文的独立文件词法块。RS4GC 更新机器 SSA 后，调试观察同步使用支配观察点的最新真实 relocation；无法确定的合流位置保持 unavailable，不为调试建立额外 phi、读取或 root。转换只修改 LLVM 调试记录，不加入读取、栈槽或保活用途的指令。LLVM C API 未提供的记录替换、表达式拼接及支配查询通过小型 C++ 绑定调用对应 LLVM 23.1 API。聚合拆分删除的旧 SSA 节点不得用零值替代其调试观察；未能迁移的观察保持 unavailable。
 
-2.5 使用 LLVM 22.1 的标准调试元数据和 debug records，在优化之前 finalize。调试记录不得改变异常入口的执行语义：landing-pad 标签必须位于该入口的调试记录及由 PHI 消除产生的值复制之前，使异常跳转仍执行所有必要复制。当前目标采用 DWARF 5、`DW_LANG_C` 静态类型视图，producer 标明 scoopc；Scoop 基础类型通过 typedef 保留名称。每个实际发射对象保存自身需要的编译单元、文件、函数和类型；函数同时保存源码名称与既有精确 linkageName，包括 line-tables 的最终 DWARF；LLVM 的发射模式不得省略该精确身份。line-tables 只创建函数／位置记录，不创建变量和类型定义。所有字段偏移、大小、对齐与参数分片来自已有目标布局／ABI。引用按真实原生地址描述，不将 LLVM GC address space 当作硬件地址空间。ZST 不因调试增加 payload 存储。
+2.5 使用 LLVM 23.1 的标准调试元数据和 debug records，在优化之前 finalize。调试记录不得改变异常入口的执行语义：landing-pad 标签必须位于该入口的调试记录及由 PHI 消除产生的值复制之前，使异常跳转仍执行所有必要复制。当前目标采用 DWARF 5、`DW_LANG_C` 静态类型视图，producer 标明 scoopc；Scoop 基础类型通过 typedef 保留名称。每个实际发射对象保存自身需要的编译单元、文件、函数和类型；函数同时保存源码名称与既有精确 linkageName，包括 line-tables 的最终 DWARF；LLVM 的发射模式不得省略该精确身份。line-tables 只创建函数／位置记录，不创建变量和类型定义。所有字段偏移、大小、对齐与参数分片来自已有目标布局／ABI。引用按真实原生地址描述，不将 LLVM GC address space 当作硬件地址空间。ZST 不因调试增加 payload 存储。
 
 语言规范 11.12 的 canonical semantic source path 与 debugger 文件路径独立。本地源码使用 driver 已知的实际位置；导入正文沿现有来源记录传递，可定位时关联本地源码根，否则保留可由 sourceMap 映射的逻辑路径。路径配置只影响调试生产，不重写 currentSourceLocation。不得在链接时读取源码以重建行表。
 

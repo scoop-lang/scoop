@@ -151,7 +151,7 @@ fn open_graph(bytes: &[u8]) -> ValidatedGraphArtifact<'_> {
 }
 
 fn selection() -> ValidatedLirTargetSelection {
-    scoop_target_data::DARWIN_AARCH64_LLVM_22_1
+    scoop_target_data::DARWIN_AARCH64_LLVM_23_1
 }
 
 #[test]

@@ -60,7 +60,7 @@ mod tests {
         bytes.extend_from_slice(&u64::MAX.to_le_bytes());
         let mut reader = io::Cursor::new(bytes);
         assert!(matches!(
-            read_manifest(&mut reader, scoop_target_data::DARWIN_AARCH64_LLVM_22_1),
+            read_manifest(&mut reader, scoop_target_data::DARWIN_AARCH64_LLVM_23_1),
             Err(SlibReadError::Container(ArchiveReadError::LengthOverflow))
         ));
         assert_eq!(reader.position(), HEADER_LENGTH);
@@ -75,7 +75,7 @@ mod tests {
         let mut reader = io::Cursor::new(bytes.as_slice());
         let summary = read_artifact_manifest_summary_from_reader(
             &mut reader,
-            scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+            scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
         )
         .unwrap();
         assert_eq!(reader.position(), end as u64);

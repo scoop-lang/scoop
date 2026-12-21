@@ -88,9 +88,9 @@ impl WindowsCEnvironment {
             ]);
             if let Some(llvm) = bundled_llvm {
                 environment.includes =
-                    vec![llvm.join("lib/clang/22/include"), root.join("include")];
+                    vec![llvm.join("lib/clang/23/include"), root.join("include")];
                 let resources = BundledMinGw {
-                    resource_dir: root.join("lib/clang/22"),
+                    resource_dir: root.join("lib/clang/23"),
                     cxx_includes: vec![root.join("include/c++/v1")],
                 };
                 environment.bundled_mingw = Some(resources);

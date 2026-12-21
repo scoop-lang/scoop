@@ -2,7 +2,7 @@ use super::super::symbol_verification::tests::{fixture, object_for_plan_with_bra
 use super::*;
 use crate::{
     PlannedStrongObjectSymbolRoleV1, read_member_object_definitions_v1,
-    validate_scoop_lir_llvm_22_1_object_envelope_v1,
+    validate_scoop_lir_llvm_23_1_object_envelope_v1,
 };
 
 fn branch(target: VerifiedRelocationTargetV1) -> VerifiedObjectRelocationShapeV1 {
@@ -21,7 +21,7 @@ fn assigns_relocations_to_exact_atoms_and_resolves_primary_targets() {
         canonical_value,
         Some((0, primary)),
     );
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &object.bytes,
     )
@@ -73,7 +73,7 @@ fn accepts_owned_start_boundaries_but_rejects_end_boundaries_and_padding() {
         .unwrap();
     let object =
         object_for_plan_with_branch_relocation(&fixture.symbols, canonical_value, Some((0, start)));
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &object.bytes,
     )
@@ -107,7 +107,7 @@ fn accepts_owned_start_boundaries_but_rejects_end_boundaries_and_padding() {
         .unwrap();
     let object =
         object_for_plan_with_branch_relocation(&fixture.symbols, canonical_value, Some((0, end)));
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &object.bytes,
     )
@@ -128,7 +128,7 @@ fn accepts_owned_start_boundaries_but_rejects_end_boundaries_and_padding() {
         canonical_value,
         Some((4, primary_role(&fixture.symbols))),
     );
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &object.bytes,
     )
@@ -155,7 +155,7 @@ fn classifies_actual_undefined_references() {
         Some((0, primary_role(&fixture.symbols))),
     );
     let used_bytes = add_undefined_symbols(object.bytes.clone(), true, &[b"_external"]);
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &used_bytes,
     )
@@ -173,7 +173,7 @@ fn classifies_actual_undefined_references() {
     );
 
     let unused_bytes = add_undefined_symbols(object.bytes, false, &[b"_external"]);
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &unused_bytes,
     )
@@ -193,7 +193,7 @@ fn assigns_local_machine_symbols_to_atom_owners() {
         Some((0, primary_role(&fixture.symbols))),
     );
     let local_bytes = add_local_symbol(object.bytes.clone(), 2);
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &local_bytes,
     )
@@ -214,7 +214,7 @@ fn assigns_local_machine_symbols_to_atom_owners() {
     );
 
     let unowned_bytes = add_local_symbol(object.bytes, 6);
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &unowned_bytes,
     )

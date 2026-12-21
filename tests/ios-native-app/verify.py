@@ -273,7 +273,7 @@ def main():
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
     parser.add_argument("--binaries", type=Path, default=ROOT / "target/release")
-    parser.add_argument("--linker", type=Path, required=True, help="LLVM 22.1 Mach-O LLD")
+    parser.add_argument("--linker", type=Path, required=True, help="LLVM 23.1 Mach-O LLD")
     parser.add_argument(
         "--system-url", help="also download a system-trusted HTTPS URL with --network"
     )

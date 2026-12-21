@@ -33,8 +33,8 @@ attributes #2 = { "statepoint-id"="7" }
 #[test]
 fn address_bits_after_a_call_or_conditional_poll_use_the_relocated_object() {
     for selection in [
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
     ] {
         for mode in [OptimizationMode::Debug, OptimizationMode::Release] {
             for conditional in [false, true] {
@@ -123,7 +123,7 @@ fn uses_relocation(value: BasicValueEnum<'_>) -> bool {
 fn address_bits_do_not_clobber_ordinary_object_loads() {
     let context = Context::create();
     let profile =
-        ValidatedBackendProfile::for_selection(scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
+        ValidatedBackendProfile::for_selection(scoop_target_data::DARWIN_AARCH64_LLVM_23_1)
             .unwrap()
             .with_optimization(OptimizationMode::Release);
     let machine = profile.create_target_machine().unwrap();

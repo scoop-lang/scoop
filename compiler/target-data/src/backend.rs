@@ -11,11 +11,11 @@ const fn id(name: &str) -> BackendProfileId {
     }
 }
 
-pub const LLVM_22_1_DARWIN_AARCH64: BackendProfile = BackendProfile::new(
-    &id("llvm-22-1-darwin-aarch64"),
+pub const LLVM_23_1_DARWIN_AARCH64: BackendProfile = BackendProfile::new(
+    &id("llvm-23-1-darwin-aarch64"),
     &BackendProfileContract {
-        llvm_api_version: [22, 1],
-        inkwell_binding: [0, 10, 1],
+        llvm_api_version: [23, 1],
+        inkwell_binding: [0, 11, 0],
         cpu: "generic",
         features: "",
         llvm_architecture: scoop_lir::LlvmArchitecture::Aarch64,
@@ -33,11 +33,11 @@ pub const LLVM_22_1_DARWIN_AARCH64: BackendProfile = BackendProfile::new(
     },
 );
 
-pub const LLVM_22_1_DARWIN_X86_64: BackendProfile = BackendProfile::new(
-    &id("llvm-22-1-darwin-x86-64"),
+pub const LLVM_23_1_DARWIN_X86_64: BackendProfile = BackendProfile::new(
+    &id("llvm-23-1-darwin-x86-64"),
     &BackendProfileContract {
-        llvm_api_version: [22, 1],
-        inkwell_binding: [0, 10, 1],
+        llvm_api_version: [23, 1],
+        inkwell_binding: [0, 11, 0],
         cpu: "x86-64",
         features: "",
         llvm_architecture: scoop_lir::LlvmArchitecture::X86,
@@ -55,11 +55,11 @@ pub const LLVM_22_1_DARWIN_X86_64: BackendProfile = BackendProfile::new(
     },
 );
 
-pub const LLVM_22_1_LINUX_AARCH64: BackendProfile = BackendProfile::new(
-    &id("llvm-22-1-linux-aarch64"),
+pub const LLVM_23_1_LINUX_AARCH64: BackendProfile = BackendProfile::new(
+    &id("llvm-23-1-linux-aarch64"),
     &BackendProfileContract {
-        llvm_api_version: [22, 1],
-        inkwell_binding: [0, 10, 1],
+        llvm_api_version: [23, 1],
+        inkwell_binding: [0, 11, 0],
         cpu: "generic",
         features: "",
         llvm_architecture: scoop_lir::LlvmArchitecture::Aarch64,
@@ -77,11 +77,11 @@ pub const LLVM_22_1_LINUX_AARCH64: BackendProfile = BackendProfile::new(
     },
 );
 
-pub const LLVM_22_1_LINUX_X86_64: BackendProfile = BackendProfile::new(
-    &id("llvm-22-1-linux-x86-64"),
+pub const LLVM_23_1_LINUX_X86_64: BackendProfile = BackendProfile::new(
+    &id("llvm-23-1-linux-x86-64"),
     &BackendProfileContract {
-        llvm_api_version: [22, 1],
-        inkwell_binding: [0, 10, 1],
+        llvm_api_version: [23, 1],
+        inkwell_binding: [0, 11, 0],
         cpu: "x86-64",
         features: "",
         llvm_architecture: scoop_lir::LlvmArchitecture::X86,
@@ -99,11 +99,11 @@ pub const LLVM_22_1_LINUX_X86_64: BackendProfile = BackendProfile::new(
     },
 );
 
-pub const LLVM_22_1_WINDOWS_X86_64: BackendProfile = BackendProfile::new(
-    &id("llvm-22-1-windows-x86-64"),
+pub const LLVM_23_1_WINDOWS_X86_64: BackendProfile = BackendProfile::new(
+    &id("llvm-23-1-windows-x86-64"),
     &BackendProfileContract {
-        llvm_api_version: [22, 1],
-        inkwell_binding: [0, 10, 1],
+        llvm_api_version: [23, 1],
+        inkwell_binding: [0, 11, 0],
         cpu: "x86-64",
         features: "",
         llvm_architecture: scoop_lir::LlvmArchitecture::X86,
@@ -123,11 +123,11 @@ pub const LLVM_22_1_WINDOWS_X86_64: BackendProfile = BackendProfile::new(
     },
 );
 
-pub const LLVM_22_1_ARMV7: BackendProfile = BackendProfile::new(
-    &id("llvm-22-1-linux-armv7"),
+pub const LLVM_23_1_ARMV7: BackendProfile = BackendProfile::new(
+    &id("llvm-23-1-linux-armv7"),
     &BackendProfileContract {
-        llvm_api_version: [22, 1],
-        inkwell_binding: [0, 10, 1],
+        llvm_api_version: [23, 1],
+        inkwell_binding: [0, 11, 0],
         cpu: "generic",
         features: "+v7,+vfp3d16",
         llvm_architecture: scoop_lir::LlvmArchitecture::Arm,
@@ -140,11 +140,11 @@ pub const LLVM_22_1_ARMV7: BackendProfile = BackendProfile::new(
     },
 );
 
-pub const LLVM_22_1_WASM32: BackendProfile = BackendProfile::new(
-    &id("llvm-22-1-wasip1"),
+pub const LLVM_23_1_WASM32: BackendProfile = BackendProfile::new(
+    &id("llvm-23-1-wasi"),
     &BackendProfileContract {
-        llvm_api_version: [22, 1],
-        inkwell_binding: [0, 10, 1],
+        llvm_api_version: [23, 1],
+        inkwell_binding: [0, 11, 0],
         cpu: "generic",
         features: "",
         llvm_architecture: scoop_lir::LlvmArchitecture::WebAssembly,

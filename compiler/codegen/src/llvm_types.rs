@@ -508,7 +508,7 @@ pub(crate) fn ptr_ty(context: &Context) -> inkwell::types::PointerType<'_> {
 }
 
 /// Moving-GC object-start pointer type. Address space 1 is part of the fixed
-/// LLVM 22.1 backend contract and is the only address space RS4GC traces.
+/// LLVM 23.1 backend contract and is the only address space RS4GC traces.
 pub(crate) fn managed_ptr_ty(
     context: &Context,
     managed_address_space: ManagedAddressSpace,

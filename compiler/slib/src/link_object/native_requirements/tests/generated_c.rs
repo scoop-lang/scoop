@@ -60,6 +60,6 @@ fn runtime_closure(fixture: &SemanticFixture) -> VerifiedRuntimeAndEhRequirement
     let source =
         verify_source_external_requirements_v1(dependencies, fixture.native_requirements.clone())
             .unwrap();
-    verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
+    verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_23_1)
         .unwrap()
 }

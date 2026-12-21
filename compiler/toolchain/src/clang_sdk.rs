@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 pub(crate) fn llvm_tool(name: &str, explicit: Option<&Path>) -> Result<PathBuf, ToolchainError> {
     let executable = crate::host_executable_name(name);
     let bundled = crate::paths::bundled_llvm_tool(name)?;
-    let development = std::env::var_os("LLVM_SYS_221_PREFIX")
+    let development = std::env::var_os("LLVM_SYS_231_PREFIX")
         .map(|prefix| PathBuf::from(prefix).join("bin").join(&executable));
     let default = std::iter::once(bundled)
         .chain(development)

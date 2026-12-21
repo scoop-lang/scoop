@@ -23,7 +23,7 @@ fn fingerprints(seed: u8) -> SemanticFingerprintRecord {
 
 fn compatibility() -> CompatibilityRecord {
     CompatibilityRecord::new(
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
         ArtifactCapabilityProfile::Native,
         crate::test_macos_minimum(),
     )
@@ -363,7 +363,7 @@ fn instrumentation_is_part_of_manifest_identity_and_round_trips() {
         scoop_wire::decode_canonical(&encode(&instrumented).unwrap()).unwrap();
     assert_eq!(
         decoded
-            .validate(scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
+            .validate(scoop_target_data::DARWIN_AARCH64_LLVM_23_1)
             .unwrap()
             .instrumentation(),
         scoop_profile::Instrumentation::Generate

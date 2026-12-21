@@ -203,11 +203,11 @@ mod tests {
             assert_eq!(profile.canonical_triple(), "aarch64-apple-darwin");
             assert_eq!(
                 profile.lir_target_selection(),
-                scoop_target_data::DARWIN_AARCH64_LLVM_22_1
+                scoop_target_data::DARWIN_AARCH64_LLVM_23_1
             );
             assert_eq!(
                 profile.backend(),
-                scoop_target_data::LLVM_22_1_DARWIN_AARCH64
+                scoop_target_data::LLVM_23_1_DARWIN_AARCH64
             );
             assert_eq!(
                 profile
@@ -283,15 +283,15 @@ mod tests {
         for (triple, selection) in [
             (
                 "x86_64-pc-windows-msvc-ucrt",
-                scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_22_1,
+                scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_23_1,
             ),
             (
                 "x86_64-w64-windows-llvm-mingw-msvcrt",
-                scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_22_1,
+                scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_23_1,
             ),
             (
                 "x86_64-w64-windows-llvm-mingw-ucrt",
-                scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_22_1,
+                scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_23_1,
             ),
         ] {
             assert_eq!(select_target(triple).unwrap(), selection);

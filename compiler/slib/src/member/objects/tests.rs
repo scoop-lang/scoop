@@ -175,7 +175,7 @@ fn file_reader_loads_dictionary_on_object_use_and_shares_decoded_buffers() {
     let path = temporary.path().join("dictionary.slib");
     std::fs::write(&path, archive.as_bytes()).unwrap();
     let file =
-        crate::ArtifactFile::open(&path, scoop_target_data::DARWIN_AARCH64_LLVM_22_1).unwrap();
+        crate::ArtifactFile::open(&path, scoop_target_data::DARWIN_AARCH64_LLVM_23_1).unwrap();
     let saved = file.directory().unwrap();
     std::thread::scope(|scope| {
         let jobs = (0..4)
@@ -202,7 +202,7 @@ fn file_reader_loads_dictionary_on_object_use_and_shares_decoded_buffers() {
     let bad_path = temporary.path().join("invalid-dictionary.slib");
     std::fs::write(&bad_path, malformed.as_bytes()).unwrap();
     let bad =
-        crate::ArtifactFile::open(&bad_path, scoop_target_data::DARWIN_AARCH64_LLVM_22_1).unwrap();
+        crate::ArtifactFile::open(&bad_path, scoop_target_data::DARWIN_AARCH64_LLVM_23_1).unwrap();
     let saved = bad.directory().unwrap();
     let metadata = saved
         .manifest

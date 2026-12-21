@@ -19,8 +19,10 @@ pub(super) fn prepare(region: &Region<'_>) -> bool {
         .iter()
         .flat_map(|block| block.get_instructions())
         .all(|instruction| {
-            instruction.get_opcode() == InstructionOpcode::Br
-                || loads.contains(&instruction)
+            matches!(
+                instruction.get_opcode(),
+                InstructionOpcode::CondBr | InstructionOpcode::UncondBr
+            ) || loads.contains(&instruction)
                 || supported(instruction, &region.blocks, &loads)
         })
     {

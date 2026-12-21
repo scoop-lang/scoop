@@ -334,7 +334,7 @@ def build_locked(args, release, work, python):
     ).strip()
     if actual_llvm != release["llvm"]:
         raise ValueError(f"release requires LLVM {release['llvm']}, found {actual_llvm}")
-    environment["LLVM_SYS_221_PREFIX"] = str(args.llvm_prefix)
+    environment["LLVM_SYS_231_PREFIX"] = str(args.llvm_prefix)
     flags = []
     if windows:
         host_target, _ = native_target_for_host(args.host)

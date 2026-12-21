@@ -206,7 +206,7 @@ fn emitted_object_set_owns_complete_members() {
     assert_eq!(emitted.target(), input.module().target.meta.target_profile);
     assert_eq!(
         emitted.target_selection,
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1
     );
     let projected = ScoopLirObjectPartitionV1::from_foundation(
         &input,

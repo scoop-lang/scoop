@@ -102,7 +102,7 @@ jobs:
       - name: Select the prebuilt Scoop LLVM SDK
         run: |
           prefix=$(python scripts/prepare_support.py)
-          echo "LLVM_SYS_221_PREFIX=$prefix" >> "$GITHUB_ENV"
+          echo "LLVM_SYS_231_PREFIX=$prefix" >> "$GITHUB_ENV"
           echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,$prefix/lib" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
       - name: Build paired compiler tools

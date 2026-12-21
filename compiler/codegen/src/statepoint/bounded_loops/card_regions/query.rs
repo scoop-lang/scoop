@@ -64,6 +64,12 @@ fn page_level(pointer: PointerValue<'_>, remaining: u8) -> Option<u8> {
                 BasicTypeEnum::PointerType(_) => {}
                 BasicTypeEnum::ArrayType(array)
                     if array.len() == 4096 && array.get_element_type().is_pointer_type() => {}
+                // LLVM 23 canonicalizes a slot in the four-level map to a byte array.
+                BasicTypeEnum::ArrayType(array)
+                    if gep.get_num_operands() == 2
+                        && array.len() == 8
+                        && matches!(array.get_element_type(), BasicTypeEnum::IntType(i) if i.get_bit_width() == 8) =>
+                    {}
                 _ => return None,
             }
             address(gep, 0)?

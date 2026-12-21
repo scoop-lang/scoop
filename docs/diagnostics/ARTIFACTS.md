@@ -2571,7 +2571,7 @@
 | <a id="a2531"></a>2531 | link_object | 错误类型显示 | ` invalid Mach-O object relocation inventory: {self:?} ` | [slib/src/link_object/macho/relocations/types.rs:165](../../compiler/slib/src/link_object/macho/relocations/types.rs#L165) |
 | <a id="a2532"></a>2532 | link_object | 错误类型显示 | ` invalid Mach-O object symbol inventory: {self:?} ` | [slib/src/link_object/macho/symbols.rs:177](../../compiler/slib/src/link_object/macho/symbols.rs#L177) |
 | <a id="a2533"></a>2533 | link_object | 错误类型显示 | ` invalid source external requirement closure: {self:?} ` | [slib/src/link_object/native_requirements.rs:198](../../compiler/slib/src/link_object/native_requirements.rs#L198) |
-| <a id="a2534"></a>2534 | link_object | 错误类型显示 | ` invalid LLVM 22.1 Scoop LIR object envelope: {self:?} ` | [slib/src/link_object/object_profiles.rs:90](../../compiler/slib/src/link_object/object_profiles.rs#L90) |
+| <a id="a2534"></a>2534 | link_object | 错误类型显示 | ` invalid LLVM 23.1 Scoop LIR object envelope: {self:?} ` | [slib/src/link_object/object_profiles.rs:90](../../compiler/slib/src/link_object/object_profiles.rs#L90) |
 | <a id="a2535"></a>2535 | link_object | 错误类型显示 | ` invalid generated C bridge object envelope: {self:?} ` | [slib/src/link_object/object_profiles.rs:109](../../compiler/slib/src/link_object/object_profiles.rs#L109) |
 | <a id="a2536"></a>2536 | link_object | 错误类型显示 | ` invalid physical ODR member directory: {self:?} ` | [slib/src/link_object/odr_directory.rs:296](../../compiler/slib/src/link_object/odr_directory.rs#L296) |
 | <a id="a2537"></a>2537 | link_object | 错误类型显示 | ` invalid link-object member set plan: {self:?} ` | [slib/src/link_object/planning.rs:261](../../compiler/slib/src/link_object/planning.rs#L261) |

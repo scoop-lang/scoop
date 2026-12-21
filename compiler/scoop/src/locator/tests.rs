@@ -3,7 +3,7 @@ use scoop_lir::CompilationTarget;
 use scoop_slib::ConeRecord;
 
 const TARGET: CompilationTarget =
-    CompilationTarget::Native(scoop_target_data::DARWIN_AARCH64_LLVM_22_1);
+    CompilationTarget::Native(scoop_target_data::DARWIN_AARCH64_LLVM_23_1);
 
 fn manifest_artifact(coordinate: ConeCoordinate, producer: &str) -> Vec<u8> {
     let cone = ConeRecord::new(
@@ -13,7 +13,7 @@ fn manifest_artifact(coordinate: ConeCoordinate, producer: &str) -> Vec<u8> {
     )
     .unwrap();
     crate::test_artifacts::manifest_archive(
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
         scoop_slib::ArtifactCapabilityProfile::Native,
         cone,
         producer,

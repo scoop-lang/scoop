@@ -7,7 +7,7 @@ fn truncated_file_keeps_complete_members_readable_and_reports_the_missing_payloa
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("truncated.slib");
     std::fs::write(&path, &bytes[..bytes.len() - 1]).unwrap();
-    let file = ArtifactFile::open(&path, scoop_target_data::DARWIN_AARCH64_LLVM_22_1).unwrap();
+    let file = ArtifactFile::open(&path, scoop_target_data::DARWIN_AARCH64_LLVM_23_1).unwrap();
     let saved = file.directory().unwrap();
     let first = saved.manifest.members().first().unwrap().id();
     let last = saved.manifest.members().last().unwrap().id();
@@ -22,7 +22,7 @@ fn truncated_file_keeps_complete_members_readable_and_reports_the_missing_payloa
 #[test]
 fn source_declarations_leave_unused_machine_members_unread() {
     let directory = tempfile::tempdir().unwrap();
-    let target = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let target = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let core_bytes = crate::layout_compile_decode::tests::layout_artifact_for(
         crate::ConeRecord::new(
             scoop_identity::ConeCoordinate::reserved_core(),
@@ -96,7 +96,7 @@ fn complete_file_reads_only_requested_members_and_reuses_their_buffers() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("complete.slib");
     std::fs::write(&path, &bytes).unwrap();
-    let target = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let target = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let file = ArtifactFile::open(&path, target).unwrap();
     let shared = file.clone();
     let summary = file.summary().unwrap();
@@ -165,7 +165,7 @@ fn directory_input_reports_the_actual_read_error() {
     let directory = tempfile::tempdir().unwrap();
     let opened = ArtifactFile::open(
         directory.path(),
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
     );
     // Windows rejects a directory at open; Unix rejects the later read.
     if cfg!(windows) {
@@ -184,7 +184,7 @@ fn analysis_threads_share_directory_and_member_buffers() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("shared.slib");
     std::fs::write(&path, bytes).unwrap();
-    let file = ArtifactFile::open(&path, scoop_target_data::DARWIN_AARCH64_LLVM_22_1).unwrap();
+    let file = ArtifactFile::open(&path, scoop_target_data::DARWIN_AARCH64_LLVM_23_1).unwrap();
     std::thread::scope(|scope| {
         let jobs = (0..4)
             .map(|_| {

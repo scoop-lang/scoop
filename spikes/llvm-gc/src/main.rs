@@ -1,4 +1,4 @@
-//! M0 spike: verify the inkwell -> LLVM 22.1 chain for GC statepoints
+//! M0 spike: verify the inkwell -> LLVM 23.1 chain for GC statepoints
 //! (stackmap emission) and landingpad-based exceptions.
 //!
 //! One-off code, intentionally not part of the mainline workspace.

@@ -1,4 +1,4 @@
-//! LLVM 22.1 feasibility check for the M33 managed-reference atomics.
+//! LLVM 23.1 feasibility check for the M33 managed-reference atomics.
 
 use super::*;
 use inkwell::passes::PassBuilderOptions;

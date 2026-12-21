@@ -4,8 +4,8 @@ use inkwell::passes::PassBuilderOptions;
 
 fn profiles() -> [ValidatedBackendProfile; 2] {
     [
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
     ]
     .map(|selection| {
         ValidatedBackendProfile::for_selection(selection)

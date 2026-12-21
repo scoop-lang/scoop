@@ -1,7 +1,7 @@
 use object::macho;
 
 use super::*;
-use crate::link_object::validate_scoop_lir_llvm_22_1_object_envelope_v1;
+use crate::link_object::validate_scoop_lir_llvm_23_1_object_envelope_v1;
 
 #[test]
 fn reads_function_address_relocations() {
@@ -119,7 +119,7 @@ fn binds_parsing_to_exact_object_bytes_and_requires_zero_address_slots() {
 }
 
 fn validated_sections(bytes: &[u8]) -> ValidatedBuiltinObjectSectionInventoryV1 {
-    validate_scoop_lir_llvm_22_1_object_envelope_v1(scoop_target_data::DARWIN_AARCH64, bytes)
+    validate_scoop_lir_llvm_23_1_object_envelope_v1(scoop_target_data::DARWIN_AARCH64, bytes)
         .unwrap()
         .into_sections()
 }

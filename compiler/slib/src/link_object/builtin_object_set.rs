@@ -10,7 +10,7 @@ use super::{
     PlannedMemberStrongObjectSymbolsV1, PlannedStrongObjectSymbolSetV1,
     ScoopLirObjectEnvelopeValidationError, StrongRelocationClosureValidationError,
     VerifiedCurrentConeStrongRelocationClosureV1, VerifiedMemberObjectRelocationIndexV1,
-    read_member_object_definitions_v1, validate_scoop_lir_llvm_22_1_object_envelope_v1,
+    read_member_object_definitions_v1, validate_scoop_lir_llvm_23_1_object_envelope_v1,
     verify_current_cone_strong_relocation_closure_v1, verify_member_object_relocations_v1,
 };
 use crate::SlibMemberId;
@@ -56,7 +56,7 @@ impl VerifiedBuiltinObjectStrongRelocationSetV1 {
             let index = members
                 .binary_search_by_key(&object.member(), |member| member.member())
                 .map_err(|_| BuiltinObjectSetValidationError::MissingSymbolPlan(object.member()))?;
-            let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+            let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
                 self.member_plan.target(),
                 object.bytes(),
             )
@@ -129,7 +129,7 @@ pub fn verify_builtin_object_strong_relocations_v1(
     for object in scoop_objects {
         let symbols = required_symbol_plan(symbol_plan, object.member)?;
         let sections =
-            validate_scoop_lir_llvm_22_1_object_envelope_v1(member_plan.target(), object.bytes)
+            validate_scoop_lir_llvm_23_1_object_envelope_v1(member_plan.target(), object.bytes)
                 .map_err(|source| BuiltinObjectSetValidationError::ScoopEnvelope {
                     member: object.member,
                     source,

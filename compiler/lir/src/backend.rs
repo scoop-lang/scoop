@@ -202,15 +202,15 @@ mod tests {
     #[test]
     fn backend_contract_and_fingerprint_match_the_fixed_vectors() {
         assert_eq!(
-            hex(&encode(&crate::target_fixtures::LLVM_22_1_DARWIN_AARCH64.contract(),).unwrap()),
-            "b81e01a20116020102a30100020a0301036767656e657269630460050106010701080109010a010b030c010d010e010f01100111011201130114011501160217a30118ff02189b0301181801181901181a03181ba401181f02181d03080410181c01181d01181e01"
+            hex(&encode(&crate::target_fixtures::LLVM_23_1_DARWIN_AARCH64.contract(),).unwrap()),
+            "b81e01a20117020102a30100020b0300036767656e657269630460050106010701080109010a010b030c010d010e010f01100111011201130114011501160217a30118ff02189b0301181801181901181a03181ba401181f02181d03080410181c01181d01181e01"
         );
         assert_eq!(
-            crate::target_fixtures::LLVM_22_1_DARWIN_AARCH64
+            crate::target_fixtures::LLVM_23_1_DARWIN_AARCH64
                 .fingerprint()
                 .unwrap()
                 .to_string(),
-            "7e317d89499785788da88f27b57bf5014a2d41b990d34851c6f9c390e5275bbd"
+            "064659ce2cd98820e9b7f215dd321ce6d9277d4449fc3f1845b416372471093c"
         );
     }
 

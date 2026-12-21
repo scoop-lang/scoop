@@ -111,7 +111,7 @@ fn profiling_counters_survive_production_object_emission() {
         .unwrap();
         let mut instrumented = 0;
         for member in &emitted.members {
-            let sections = scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
+            let sections = scoop_slib::validate_scoop_lir_llvm_23_1_object_envelope_v1(
                 emitted.target(),
                 &member.bytes,
             )

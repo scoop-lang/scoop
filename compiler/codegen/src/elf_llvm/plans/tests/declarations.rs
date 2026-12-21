@@ -70,7 +70,7 @@ fn optimized_declarations_do_not_leave_hidden_undefined_elf_symbols() {
                 )
                 .unwrap();
 
-            // LLVM 22 retains these orphan GEP constants after removing the block.
+            // LLVM 23 retains these orphan GEP constants after removing the block.
             // The imported declaration is deliberately absent from symbol_plans().
             for name in ["dead_external", "dead_planned"] {
                 let value = llvm.get_global(name).unwrap();

@@ -31,7 +31,7 @@ def main():
     ndk = args.sdk_root.resolve() / "native"
     logs = work / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    environment = dict(os.environ, LLVM_SYS_221_PREFIX=str(args.llvm_prefix.resolve()))
+    environment = dict(os.environ, LLVM_SYS_231_PREFIX=str(args.llvm_prefix.resolve()))
 
     def run(name, command):
         command = list(map(str, command))

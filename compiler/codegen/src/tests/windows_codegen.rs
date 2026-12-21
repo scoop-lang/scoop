@@ -79,7 +79,7 @@ fn windows_members_preserve_seh_stackmaps_tls_and_definition_boundaries() {
                 let mut saw_seh = false;
                 for member in &emitted.members {
                     let bytes = member.bytes.clone();
-                    let envelope = scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
+                    let envelope = scoop_slib::validate_scoop_lir_llvm_23_1_object_envelope_v1(
                         input.module().target.meta.target_profile,
                         &bytes,
                     )

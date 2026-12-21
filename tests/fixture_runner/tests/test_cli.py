@@ -172,7 +172,7 @@ class EnvironmentTests(unittest.TestCase):
                     "fixture_runner.cli.shutil.which", return_value="/opt/llvm/bin/llc"
                 ) as locate,
                 patch(
-                    "fixture_runner.cli.tool_output", return_value="LLVM version 22.1.2"
+                    "fixture_runner.cli.tool_output", return_value="LLVM version 23.1.2"
                 ) as version,
             ):
                 common = environment(
@@ -183,7 +183,7 @@ class EnvironmentTests(unittest.TestCase):
                 self.assertEqual(common["llc"], "/opt/llvm/bin/llc")
                 self.assertEqual(common["llvm_target"], "x86_64-unknown-linux-gnu")
                 version.return_value = "LLVM version 21.1.8"
-                with self.assertRaisesRegex(EnvironmentError, "require LLVM 22.1"):
+                with self.assertRaisesRegex(EnvironmentError, "require LLVM 23.1"):
                     environment(repo, work, fixtures, arguments(["--llc", "/opt/llvm/bin/llc"]))
 
     @patch("fixture_runner.cli.platform.machine", return_value="x86_64")
@@ -272,9 +272,9 @@ class EnvironmentTests(unittest.TestCase):
     def test_explicit_compiler_preserves_its_paired_driver_name(self):
         with tempfile.TemporaryDirectory() as directory:
             repo, work = self.prepare(directory)
-            (repo / "clang-22").touch()
+            (repo / "clang-23").touch()
             cc = repo / "clang"
-            cc.symlink_to("clang-22")
+            cc.symlink_to("clang-23")
             common = environment(
                 repo,
                 work,
@@ -332,7 +332,7 @@ class EnvironmentTests(unittest.TestCase):
             repo, work = self.prepare(directory)
             with (
                 patch("fixture_runner.cli.shutil.which", return_value="/opt/llvm/bin/llc"),
-                patch("fixture_runner.cli.tool_output", return_value="LLVM version 22.1.8"),
+                patch("fixture_runner.cli.tool_output", return_value="LLVM version 23.1.8"),
                 patch.dict("os.environ", {}, clear=True),
             ):
                 common = environment(
@@ -398,7 +398,7 @@ class EnvironmentTests(unittest.TestCase):
                         encoding="utf-8",
                     )
                     with (
-                        patch.dict(os.environ, {"LLVM_SYS_221_PREFIX": str(repo / "llvm")}),
+                        patch.dict(os.environ, {"LLVM_SYS_231_PREFIX": str(repo / "llvm")}),
                         patch("fixture_runner.cli.shutil.which", side_effect=lambda value: value),
                     ):
                         common = environment(
@@ -458,11 +458,11 @@ class EnvironmentTests(unittest.TestCase):
                             native = sysroot / "lib" / target / "toolchain"
                             self.assertIn("--sysroot=" + str(native), common["cc_args"])
                             self.assertIn(
-                                "-resource-dir=" + str(native / "lib/clang/22"),
+                                "-resource-dir=" + str(native / "lib/clang/23"),
                                 common["cc_args"],
                             )
                             for include in (
                                 native / "include",
-                                llvm / "lib/clang/22/include",
+                                llvm / "lib/clang/23/include",
                             ):
                                 self.assertIn(str(include), common["cc_args"])

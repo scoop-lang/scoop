@@ -114,7 +114,7 @@ fn c_bridge_toolchain_contract_and_fingerprints_match_fixed_vectors() {
 #[test]
 fn windows_c_profiles_separate_environments_and_preserve_seh_flags() {
     let compiler =
-        ClangCompilerIdentityV1::new([22, 1, 8], scoop_wire::sha256(b"selected headers"));
+        ClangCompilerIdentityV1::new([23, 1, 8], scoop_wire::sha256(b"selected headers"));
     let profiles = [
         crate::WINDOWS_X86_64_MSVC_UCRT,
         crate::WINDOWS_X86_64_MINGW_MSVCRT,
@@ -167,7 +167,7 @@ fn profile_fingerprint_commits_deployment_sdk_tool_and_compiler_identity() {
             0x000e_0200,
             0x1000_0200,
             22,
-            "clang-2200.1.1.101",
+            "clang-2300.1.1.101",
         ),
     ] {
         assert_ne!(changed.fingerprint(), baseline);

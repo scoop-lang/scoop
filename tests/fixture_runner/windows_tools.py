@@ -31,7 +31,7 @@ def companions(target, args, sysroot, needed, scoop):
     installed = scoop.resolve().parent.parent
     bundled = installed / "libexec/llvm"
     split = not microsoft and not args.native_sysroot and bundled.is_dir()
-    llvm = os.environ.get("LLVM_SYS_221_PREFIX")
+    llvm = os.environ.get("LLVM_SYS_231_PREFIX")
     tool_root = root
     if microsoft:
         tool_root = bundled if bundled.is_dir() else Path(llvm) if llvm else None
@@ -55,7 +55,7 @@ def companions(target, args, sysroot, needed, scoop):
             "--sysroot=" + str(root),
         ]
         if split:
-            resources = Path("lib/clang/22")
+            resources = Path("lib/clang/23")
             result["cc_link_args"] = ["-fuse-ld=lld", "-rtlib=compiler-rt", "-unwindlib=none"]
             result["cc_args"] += ["-resource-dir=" + str(root / resources), "-nostdinc"]
             for include in (

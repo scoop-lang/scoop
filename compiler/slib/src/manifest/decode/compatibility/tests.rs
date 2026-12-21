@@ -3,7 +3,7 @@ use scoop_wire::{decode_canonical, encode};
 
 #[test]
 fn retired_artifact_profiles_require_rebuilding() {
-    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let current = CompatibilityRecord::new(
         selection,
         ArtifactCapabilityProfile::Native,
@@ -25,7 +25,7 @@ fn retired_artifact_profiles_require_rebuilding() {
 
 #[test]
 fn unknown_or_mismatched_backend_identity_is_rejected_even_with_known_fingerprint() {
-    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let record = CompatibilityRecord::new(
         selection,
         ArtifactCapabilityProfile::Native,
@@ -34,8 +34,8 @@ fn unknown_or_mismatched_backend_identity_is_rejected_even_with_known_fingerprin
     .unwrap();
     for (name, version) in [
         ("future-backend", 1),
-        ("llvm-22-1-darwin-aarch64", 2),
-        ("llvm-22-1-linux-x86-64", 1),
+        ("llvm-23-1-darwin-aarch64", 2),
+        ("llvm-23-1-linux-x86-64", 1),
     ] {
         let mut decoded: DecodedCompatibilityRecord =
             decode_canonical(&encode(&record).unwrap()).unwrap();
@@ -55,7 +55,7 @@ fn unknown_or_mismatched_backend_identity_is_rejected_even_with_known_fingerprin
 
 #[test]
 fn compatibility_reader_selects_the_exact_registered_artifact_profile() {
-    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let profile = ArtifactCapabilityProfile::Native;
 
     let expected =
@@ -69,7 +69,7 @@ fn compatibility_reader_selects_the_exact_registered_artifact_profile() {
 
 #[test]
 fn compatibility_reader_rejects_each_old_outer_schema_and_mixed_generations() {
-    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let current = CompatibilityRecord::new(
         selection,
         ArtifactCapabilityProfile::Native,
@@ -107,7 +107,7 @@ fn canonical_unknown_target_is_rejected_even_with_matching_fingerprints() {
         scoop_lir::LirTargetProfile::new(&UNKNOWN, scoop_target_data::DARWIN_AARCH64.description());
     let selection = scoop_lir::ValidatedLirTargetSelection::new(
         target,
-        scoop_target_data::LLVM_22_1_DARWIN_AARCH64,
+        scoop_target_data::LLVM_23_1_DARWIN_AARCH64,
     );
     let record = CompatibilityRecord::new(
         selection,
@@ -124,7 +124,7 @@ fn canonical_unknown_target_is_rejected_even_with_matching_fingerprints() {
 
 #[test]
 fn target_identity_must_match_the_selected_consumer_profile() {
-    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let record = CompatibilityRecord::new(
         selection,
         ArtifactCapabilityProfile::Native,

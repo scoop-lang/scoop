@@ -109,7 +109,7 @@ fn add_external_alias(
         )
     };
     let alias = unsafe { GlobalValue::new(alias) };
-    // LLVM 22 Mach-O lowers weak aliases to local weak references. Keep the
+    // LLVM 23 Mach-O lowers weak aliases to local weak references. Keep the
     // exact section aliases external here and set their final weak-definition
     // flags alongside the other native atom-boundary materializations.
     alias.set_linkage(Linkage::External);

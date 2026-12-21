@@ -21,7 +21,7 @@ mod qualification;
 mod tuning;
 pub(crate) use tuning::TargetTuning;
 
-const REQUIRED_LLVM_MAJOR: u32 = 22;
+const REQUIRED_LLVM_MAJOR: u32 = 23;
 const REQUIRED_LLVM_MINOR: u32 = 1;
 
 /// The LLVM library linked into this compiler process.
@@ -42,7 +42,7 @@ use scoop_lir::NativeObjectFormat as ObjectFormat;
 
 /// Closed LLVM machine pipeline whose statepoint behavior was qualified for
 /// this compiler.  The ordinary inkwell `Target::create_target_machine` API
-/// selects LLVM 22.1's standard SelectionDAG pipeline; keeping that operation
+/// selects LLVM 23.1's standard SelectionDAG pipeline; keeping that operation
 /// behind this capability prevents callers from silently substituting another
 /// instruction selector or a custom machine-pass pipeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

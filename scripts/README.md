@@ -35,12 +35,12 @@ Windows 安装包将主驱动命名为 `sco.exe`，其版本信息使用 `sco`�
 在 macOS／Linux 开发树中，以下命令取得宿主 SDK 并让 Rust 命令在构建和运行时使用同一套 LLVM。
 
 ```sh
-LLVM_SYS_221_PREFIX=$(python3 scripts/prepare_support.py)
-export LLVM_SYS_221_PREFIX
-export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"
+LLVM_SYS_231_PREFIX=$(python3 scripts/prepare_support.py)
+export LLVM_SYS_231_PREFIX
+export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_231_PREFIX/lib"
 ```
 
-Windows x64 在 PowerShell 中用 `$env:LLVM_SYS_221_PREFIX = python scripts/prepare_support.py`，并将该目录的 `bin` 加入当前会话的 PATH。宿主使用 `x86_64-pc-windows-gnullvm`。Windows SDK 含宿主 DLL、import library、clang-cl、llvm-rc、llvm-windres 和 llvm-cvtres。
+Windows x64 在 PowerShell 中用 `$env:LLVM_SYS_231_PREFIX = python scripts/prepare_support.py`，并将该目录的 `bin` 加入当前会话的 PATH。宿主使用 `x86_64-pc-windows-gnullvm`。Windows SDK 含宿主 DLL、import library、clang-cl、llvm-rc、llvm-windres 和 llvm-cvtres。
 
 | 归档 | 何时使用 |
 | --- | --- |
@@ -52,7 +52,7 @@ Windows x64 在 PowerShell 中用 `$env:LLVM_SYS_221_PREFIX = python scripts/pre
 
 离线或测试本地新包时，将 `--support-dir ../scoop-support/dist` 传给准备、安装或打包入口，也可设置 `SCOOP_SUPPORT_DIR`。该目录直接包含上述归档，缺包即报错。显式 `--llvm-prefix` 和 `--debugger-prefix` 分别选择解包后的完整 SDK，需保留随包许可、公共头及 Python 版本文件。仅修改 Scoop 代码无需重编 LLVM 或 LLDB。
 
-Darwin 的 `scoop` 与 `scoop-link` 最终链接使用已打包的 `libexec/llvm/bin/lld -flavor darwin`，包含 C++ 依赖时同样直接调用 LLD；无需新增 `ld64.lld` 别名。开发树没有随包 LLD 时，依次使用 `LLVM_SYS_221_PREFIX/bin/lld` 或 PATH 中的 `lld`，也可通过 `--linker /path/to/lld` 显式选择。Apple Clang 继续承担 native 编译及 SDK 选择；最终链接不回退到系统 ld。更换链接器不消除 compact unwind 的 personality 数量限制。
+Darwin 的 `scoop` 与 `scoop-link` 最终链接使用已打包的 `libexec/llvm/bin/lld -flavor darwin`，包含 C++ 依赖时同样直接调用 LLD；无需新增 `ld64.lld` 别名。开发树没有随包 LLD 时，依次使用 `LLVM_SYS_231_PREFIX/bin/lld` 或 PATH 中的 `lld`，也可通过 `--linker /path/to/lld` 显式选择。Apple Clang 继续承担 native 编译及 SDK 选择；最终链接不回退到系统 ld。更换链接器不消除 compact unwind 的 personality 数量限制。
 
 Linux／macOS 交叉编译 Microsoft target 使用配套宿主 Clang 和显式 `msvc.toml` 开发资源，布局见 [Windows 设计](../docs/windows-targets/DESIGN.md#22-安装布局与选择)。大小写敏感文件系统需要 SDK 文件可按源码的实际 include 拼写和链接库名定位；可在维护准备时为 `Windows.h`／`windows.h` 等差异补齐符号链接。Windows 上准备的 runtime schema 7 索引及相邻对象可直接传到其他宿主，配套 `.slib` 无需重编。
 
@@ -111,7 +111,7 @@ python3 scripts/build_skia.py --target "$target" \
 
 `--runtime-only` 只准备公开头文件和四种 runtime 配置，不选择或构建系统 Cone，也不要求 `--scoop`。发行打包现在构建并打包系统 `.slib`，不再使用这个选项；它仅用于只需要 runtime 与头文件的开发场景。
 
-HarmonyOS ARM64 使用独立目标 `aarch64-unknown-linux-ohos`，准备 core / std / test、platform / concurrent / asyncio、cli / json / math / regex、log / log.console、text.backend / idna / charset / url / crypto、compression / http 和四种 runtime。宿主使用配套 LLVM 22，目标数据来自维护者选择的 OHOS Native SDK。`--native-sysroot` 指向 SDK 的 `native/sysroot`，相邻的 `native/llvm` 提供 C++ 头、CRT、compiler-rt、libc++ 和 unwind。开发命令可通过 `LLVM_SYS_221_PREFIX` 选择 LLVM；无需为 hmos 构建单独的 Linux unwind。先准备 Native SDK，再用下列依赖脚本准备该目标的 OpenSSL、PCRE2 和压缩后端，最后准备系统库。
+HarmonyOS ARM64 使用独立目标 `aarch64-unknown-linux-ohos`，准备 core / std / test、platform / concurrent / asyncio、cli / json / math / regex、log / log.console、text.backend / idna / charset / url / crypto、compression / http 和四种 runtime。宿主使用配套 LLVM 23，目标数据来自维护者选择的 OHOS Native SDK。`--native-sysroot` 指向 SDK 的 `native/sysroot`，相邻的 `native/llvm` 提供 C++ 头、CRT、compiler-rt、libc++ 和 unwind。开发命令可通过 `LLVM_SYS_231_PREFIX` 选择 LLVM；无需为 hmos 构建单独的 Linux unwind。先准备 Native SDK，再用下列依赖脚本准备该目标的 OpenSSL、PCRE2 和压缩后端，最后准备系统库。
 
 ```sh
 python3 scripts/prepare_sysroot.py \
@@ -131,9 +131,9 @@ python3 scripts/build_compression.py --target aarch64-unknown-linux-ohos --build
 python3 scripts/build_skia.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/skia --gn /path/to/gn
 ```
 
-HMOS 图形库使用固定 Skia、FreeType、HarfBuzz 和内嵌 ICU，以配套 LLVM 22 生成 OHOS ELF 静态资源。`build_skia.py` 同样接受 `--native-sysroot` 和 `--prefix`，在 macOS、Linux、Windows 上均按目标选择 EGL / GLES 与 FreeType，不依赖宿主 GTK / Fontconfig。`scoop.graphics.native.hmos.GLESContext.create()` 提供窗口及离屏目标；系统字体通过 OHOS 的公开目录、别名、字重和语言回退配置加载。图形、文字、SVG、Lucide、窗口、Surface、异步桥、UI / 组件及五套主题共 15 库由 GUI 组件分发，base 仍保持原有的 27 库；完整窗口与 UI 集成见 [UI 移植方案](../docs/harmonyos/UI-PLAN.md)。
+HMOS 图形库使用固定 Skia、FreeType、HarfBuzz 和内嵌 ICU，以配套 LLVM 23 生成 OHOS ELF 静态资源。`build_skia.py` 同样接受 `--native-sysroot` 和 `--prefix`，在 macOS、Linux、Windows 上均按目标选择 EGL / GLES 与 FreeType，不依赖宿主 GTK / Fontconfig。`scoop.graphics.native.hmos.GLESContext.create()` 提供窗口及离屏目标；系统字体通过 OHOS 的公开目录、别名、字重和语言回退配置加载。图形、文字、SVG、Lucide、窗口、Surface、异步桥、UI / 组件及五套主题共 15 库由 GUI 组件分发，base 仍保持原有的 27 库；完整窗口与 UI 集成见 [UI 移植方案](../docs/harmonyos/UI-PLAN.md)。
 
-这些入口均区分目标与实际宿主，可在 macOS、Linux 或 Windows 上准备 HMOS 资源。C 库通过 `--cc` 或 `LLVM_SYS_221_PREFIX` 使用 LLVM Clang，配合 OHOS sysroot、PIC、原生 TLS 和相邻 LLVM archive 工具；Windows 的 CMake 构建使用 Ninja，OpenSSL 使用 MSYS Perl / Make / shell。OpenSSL 的 `linux-aarch64` 是 ELF 构建规则，实际 compiler target 仍为 OHOS；`libcrypto` 可用不代表 TLS 系统信任已接通。Rust 使用 OHOS target 的 `no_std + alloc` 静态库与 PIC，不复用 Linux musl archive。HTTP/1 与 HTTP/2 协议核心使用普通 Scoop；压缩库保留全部五种公开格式、流与预共享字典功能，Zstd 的未公开训练器通过上游选项关闭。验证与限制见[基础库接入记录](../docs/harmonyos/BASE-LIBRARIES.md)。
+这些入口均区分目标与实际宿主，可在 macOS、Linux 或 Windows 上准备 HMOS 资源。C 库通过 `--cc` 或 `LLVM_SYS_231_PREFIX` 使用 LLVM Clang，配合 OHOS sysroot、PIC、原生 TLS 和相邻 LLVM archive 工具；Windows 的 CMake 构建使用 Ninja，OpenSSL 使用 MSYS Perl / Make / shell。OpenSSL 的 `linux-aarch64` 是 ELF 构建规则，实际 compiler target 仍为 OHOS；`libcrypto` 可用不代表 TLS 系统信任已接通。Rust 使用 OHOS target 的 `no_std + alloc` 静态库与 PIC，不复用 Linux musl archive。HTTP/1 与 HTTP/2 协议核心使用普通 Scoop；压缩库保留全部五种公开格式、流与预共享字典功能，Zstd 的未公开训练器通过上游选项关闭。验证与限制见[基础库接入记录](../docs/harmonyos/BASE-LIBRARIES.md)。
 
 普通程序和 `native-app` 使用相同的 `--target`、`--sysroot` 与 `--native-sysroot` 选择。此目标生成动态 PIE 或共享库，系统库由鸿蒙提供；显式 `--link-mode static` 不适用。HMOS asyncio 使用 epoll / eventfd / timerfd；文件和 DNS 复用 managed blocking pool。当前支持压缩、TLS / HTTP transport，GUI 组件提供自绘 UI；process、TTY 和 PTY 保留后续。普通 HAP 网络须声明 `ohos.permission.INTERNET`。设备端验证见 [HMOS 原生验证](../tests/hmos-native-app/README.md)及[asyncio 验证](../docs/harmonyos/ASYNCIO.md)。
 
@@ -148,7 +148,7 @@ HTTP/1／HTTP/2 协议后端使用 Scoop，标准 Huffman 表的再生成见 [HT
 
 `build_compression.py` 使用 CMake 依次准备 Zstandard 1.5.7、zlib-ng 2.3.3 和 Brotli 1.2.0；参数与目录布局同上。只发布静态库和头文件，不构建命令行程序、测试、benchmark 或并行压缩线程池；zlib-ng 保留原生命名前缀和运行时 CPU 检测。内存、同步与异步 API 共用同一个 `scoop.compression` Cone 和同一套后端。Windows 使用目标编译器、Ninja 和动态 CRT，zstd 的 C++ 探测使用同一个编译器 prefix。zlib-ng 补丁在 Windows 通过 Git 应用，Unix 使用 patch。所有后端均先检查更新，命中时不启动工具；同一工作目录的并发准备使用已有文件锁串行协调。
 
-`build_pcre2.py` 从固定 PCRE2 10.49 源码准备 `libpcre2-8.a` 和 `include/pcre2.h`，启用 Unicode，只构建 8-bit 静态引擎；桌面启用 JIT，iOS 与 HMOS 显式关闭 JIT；不构建 POSIX wrapper、工具、上游测试或 benchmark。必须显式指定仓库外 `--build-dir`，目标和 C 编译器参数同上。输入未变化且输出存在时直接复用；PCRE2 和 SLJIT 许可随现有 vendor／发行流程收集。该 C 库独立于 Rust 文本后端。 HMOS 使用 `--target aarch64-unknown-linux-ohos`；通过 `--cc` 或 `LLVM_SYS_221_PREFIX` 选择宿主 LLVM 22，`--native-sysroot` 指向 OHOS SDK 的 `sysroot`，缺省为目标 prefix 内的 `native/sysroot`。macOS、Linux 和 Windows 均可使用这一交叉构建入口；Windows 需要 Ninja。
+`build_pcre2.py` 从固定 PCRE2 10.49 源码准备 `libpcre2-8.a` 和 `include/pcre2.h`，启用 Unicode，只构建 8-bit 静态引擎；桌面启用 JIT，iOS 与 HMOS 显式关闭 JIT；不构建 POSIX wrapper、工具、上游测试或 benchmark。必须显式指定仓库外 `--build-dir`，目标和 C 编译器参数同上。输入未变化且输出存在时直接复用；PCRE2 和 SLJIT 许可随现有 vendor／发行流程收集。该 C 库独立于 Rust 文本后端。 HMOS 使用 `--target aarch64-unknown-linux-ohos`；通过 `--cc` 或 `LLVM_SYS_231_PREFIX` 选择宿主 LLVM 23，`--native-sysroot` 指向 OHOS SDK 的 `sysroot`，缺省为目标 prefix 内的 `native/sysroot`。macOS、Linux 和 Windows 均可使用这一交叉构建入口；Windows 需要 Ninja。
 
 `build_skia.py` 为两个 Darwin 目标准备 `libscoop_skia.a` 和 `include/skia`，使用固定 Skia 及配套 HarfBuzz、Apple Unicode 后端、ICU Bidi 子集与 PNG／JPEG 依赖。需要 GN、Ninja、Xcode 和 Apple Clang；`--gn` 选择已有 GN，`--sdk` 可指定 Xcode SDK 名称，默认 macosx。CPU 与最低部署系统来自发行配置；工作目录和目标资源按其他 native 准备脚本的方式显式选择。发行目标使用 `release.toml` 中的最低部署版本。源码、选项及必要部署补丁见 [vendor 说明](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/README.md)。普通应用通过对应的 registry Cone 消费预编译资源。
 
@@ -175,14 +175,14 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 ## 显式根帧交叉目标
 
-从源码构建时，用 `llvm-config --targets-built` 检查 LLVM 22.1 SDK。ARMv7 需要 `ARM`，普通 wasm32 需要 `WebAssembly`。已发布的部分补丁版 SDK 仅含 `AArch64` 和 `X86`，仍可构建原有目标。下述步骤使用有对应后端的 Clang、LLD 和 llvm-objcopy。要从本地 [scoop-support](https://github.com/scoop-lang/scoop-support) 构建同时包含四个后端的补丁版 SDK，可在 Scoop 根目录执行以下命令。这里使用独立目录解包，保留原有发行 SDK。
+从源码构建时，用 `llvm-config --targets-built` 检查 LLVM 23.1 SDK。ARMv7 需要 `ARM`，普通 wasm32 需要 `WebAssembly`。已发布的部分补丁版 SDK 仅含 `AArch64` 和 `X86`，仍可构建原有目标。下述步骤使用有对应后端的 Clang、LLD 和 llvm-objcopy。要从本地 [scoop-support](https://github.com/scoop-lang/scoop-support) 构建同时包含四个后端的补丁版 SDK，可在 Scoop 根目录执行以下命令。这里使用独立目录解包，保留原有发行 SDK。
 
 ```sh
 (cd ../scoop-support && python3.13 scripts/build_release.py --part llvm)
-LLVM_SYS_221_PREFIX=$(python3 scripts/prepare_support.py --support-dir ../scoop-support/dist --work-dir tmp/explicit-sdk)
-export LLVM_SYS_221_PREFIX
-export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib"
-export PATH="$LLVM_SYS_221_PREFIX/bin:$PATH"
+LLVM_SYS_231_PREFIX=$(python3 scripts/prepare_support.py --support-dir ../scoop-support/dist --work-dir tmp/explicit-sdk)
+export LLVM_SYS_231_PREFIX
+export RUSTFLAGS="-C link-arg=-Wl,-rpath,$LLVM_SYS_231_PREFIX/lib"
+export PATH="$LLVM_SYS_231_PREFIX/bin:$PATH"
 llvm-config --targets-built
 ```
 
@@ -196,7 +196,7 @@ cargo build --locked -p scoop -p scoopc -p scoop-pm -p scoop-linker -p scoop-run
 tools="${CARGO_TARGET_DIR:-target}/debug"
 export PATH="$tools:$PATH"
 export SCOOP_SYSROOT="$PWD/tmp/explicit-sysroot"
-cc="$LLVM_SYS_221_PREFIX/bin/clang"
+cc="$LLVM_SYS_231_PREFIX/bin/clang"
 arm=armv7-unknown-linux-gnueabihf
 wasi=wasm32-wasip1
 
@@ -301,7 +301,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory "$web/apps"
 
 ## 准备可选 profiling 系统库
 
-将目标对应的 LLVM 22.1 compiler-rt profile archive 传给开发 sysroot 准备脚本。
+将目标对应的 LLVM 23.1 compiler-rt profile archive 传给开发 sysroot 准备脚本。
 
 ```sh
 support=$(python3 scripts/prepare_support.py --target aarch64-apple-darwin)
@@ -376,7 +376,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [scoop-api](https://github.com/scoop-lang/scoop-api) 在独立仓库发布。使用 0.1.0 时先运行 `scoop install scoop:scoop-codec-generator`，再用 `scoop install scoop:scoop-api` 安装到用户命令目录。也可以用 `scoop install --path ../scoop-api` 从相邻源码目录安装。目标构建用 `scoop doc` 生成[离线 API 数据](../docs/scoop-doc/API.md)，无需安装阅读器。
 
-`python3 scripts/build_external_command.py scoop-pgo` 使用 workspace lockfile 构建 `scoop-pgo` 并安装到开发 sysroot 的 `libexec/scoop/commands/`，接受 `--sysroot` 与 `--target-dir`。正式入口为 `scoop pgo instrument/optimize`，从当前目标包选择训练或反馈库；训练数据与普通构建缓存分开。开发时可用 `--llvm-profdata` 指向配套 LLVM 22.1，完整发行流程会安装该工具。Linux x86_64 GNU 还可用普通 Release 程序配合 perf 采样，Linux 宿主包内的 `llvm-profgen` 负责转换。使用方式见 [PGO 命令](../tooling/scoop-pgo/README.md)。
+`python3 scripts/build_external_command.py scoop-pgo` 使用 workspace lockfile 构建 `scoop-pgo` 并安装到开发 sysroot 的 `libexec/scoop/commands/`，接受 `--sysroot` 与 `--target-dir`。正式入口为 `scoop pgo instrument/optimize`，从当前目标包选择训练或反馈库；训练数据与普通构建缓存分开。开发时可用 `--llvm-profdata` 指向配套 LLVM 23.1，完整发行流程会安装该工具。Linux x86_64 GNU 还可用普通 Release 程序配合 perf 采样，Linux 宿主包内的 `llvm-profgen` 负责转换。使用方式见 [PGO 命令](../tooling/scoop-pgo/README.md)。
 
 [scoop-example](https://github.com/scoop-lang/scoop-example) 的命令和示例由独立仓库发布。在本仓库根目录运行 `scoop install --path ../scoop-example` 即可从相邻的源码目录安装阅读器。
 
@@ -392,7 +392,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 在 Apple Silicon Mac 上运行 `scoopup component add ios` 安装设备和模拟器目标，再用 `scoop ios new counter --group dev.example` 创建 Xcode 工程。构建需要完整 Xcode。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
 
-使用源码构建的驱动和开发 sysroot 时，先按上文准备对应资源并设置 `LLVM_SYS_221_PREFIX`，再运行 `target/release/scoop --sysroot "$PWD/sysroot" ios new counter --group dev.example` 或对应的 `hmos` 命令。驱动向用户命令传入 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。
+使用源码构建的驱动和开发 sysroot 时，先按上文准备对应资源并设置 `LLVM_SYS_231_PREFIX`，再运行 `target/release/scoop --sysroot "$PWD/sysroot" ios new counter --group dev.example` 或对应的 `hmos` 命令。驱动向用户命令传入 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。
 
 ## 调试器发行资源
 

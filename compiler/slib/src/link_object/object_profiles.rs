@@ -22,7 +22,7 @@ impl ValidatedScoopLirObjectEnvelopeV1 {
     }
 }
 
-pub fn validate_scoop_lir_llvm_22_1_object_envelope_v1(
+pub fn validate_scoop_lir_llvm_23_1_object_envelope_v1(
     target: scoop_lir::LirTargetProfile,
     bytes: &[u8],
 ) -> Result<ValidatedScoopLirObjectEnvelopeV1, ScoopLirObjectEnvelopeValidationError> {
@@ -92,7 +92,7 @@ impl fmt::Display for ScoopLirObjectEnvelopeValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "invalid LLVM 22.1 Scoop LIR object envelope: {self:?}"
+            "invalid LLVM 23.1 Scoop LIR object envelope: {self:?}"
         )
     }
 }

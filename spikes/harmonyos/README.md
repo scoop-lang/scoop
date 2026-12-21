@@ -8,19 +8,19 @@
 
 ## 准备工具
 
-要求 macOS ARM64 宿主、已安装的 HarmonyOS command-line-tools、仓库配套 LLVM 22.1.8，以及 `hdc list targets` 中可连接的 ARM64 设备。本次在 `127.0.0.1:5555` 的模拟器验证；运行前按实际列表选择设备。
+要求 macOS ARM64 宿主、已安装的 HarmonyOS command-line-tools、仓库配套 LLVM 23.1.8，以及 `hdc list targets` 中可连接的 ARM64 设备。本次在 `127.0.0.1:5555` 的模拟器验证；运行前按实际列表选择设备。
 
 在仓库根构建同一 revision 的配套命令。下例采用本次机器上已有的 LLVM SDK 路径；`SCOOP_LLVM_PREFIX` 应指向自己的配套 SDK：
 
 ```sh
 SCOOP_LLVM_PREFIX="$HOME/repos/scoop-dep/build/package-aarch64-apple-darwin/llvm/installed"
-LLVM_SYS_221_PREFIX="$SCOOP_LLVM_PREFIX" \
+LLVM_SYS_231_PREFIX="$SCOOP_LLVM_PREFIX" \
 RUSTFLAGS="-C link-arg=-Wl,-rpath,$SCOOP_LLVM_PREFIX/lib" \
 cargo build --release --locked \
   -p scoop -p scoopc -p scoop-linker -p scoop-pm --bins
 ```
 
-Scoop 的 LLVM 22 与 Rust 自带的 LLVM 版本独立。使用 rpath 配置 Scoop 命令的动态库路径；不要用指向 LLVM 22 的 `DYLD_LIBRARY_PATH` 启动采用另一 LLVM 版本的 rustc。
+Scoop 的 LLVM 23 与 Rust 自带的 LLVM 版本独立。使用 rpath 配置 Scoop 命令的动态库路径；不要用指向 LLVM 23 的 `DYLD_LIBRARY_PATH` 启动采用另一 LLVM 版本的 rustc。
 
 ## 运行
 

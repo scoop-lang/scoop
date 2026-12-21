@@ -25,7 +25,7 @@ pub(super) fn relocation_kind(kind: u32) -> Option<ElfRelocationKind> {
         | R_X86_64_SIZE32
         | R_X86_64_GOTPCRELX
         | R_X86_64_REX_GOTPCRELX => Other(4),
-        // LLVM 22/GCC also emit the instruction-prefix variants absent from
+        // LLVM 23/GCC also emit the instruction-prefix variants absent from
         // object 0.37's named constants; their relocation field is still disp32.
         43..=45 | 50 => Other(4),
         R_X86_64_PC64 | R_X86_64_GOTOFF64 | R_X86_64_GOT64 | R_X86_64_GOTPCREL64

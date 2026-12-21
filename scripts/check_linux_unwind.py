@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
-    parser.add_argument("--llvm-prefix", type=Path, default=os.environ.get("LLVM_SYS_221_PREFIX"))
+    parser.add_argument("--llvm-prefix", type=Path, default=os.environ.get("LLVM_SYS_231_PREFIX"))
     parser.add_argument("--gnu-cc", default="gcc")
     parser.add_argument("--musl-cc", default="musl-gcc")
     linux_targets = [name for name in UNWIND_TARGETS if TARGETS[name]["os"] == "linux"]
@@ -30,7 +30,7 @@ def main():
     args = parser.parse_args()
     series = VERSION.rsplit(".", 1)[0]
     if args.llvm_prefix is None:
-        parser.error(f"set LLVM_SYS_221_PREFIX or --llvm-prefix to LLVM {series}")
+        parser.error(f"set LLVM_SYS_231_PREFIX or --llvm-prefix to LLVM {series}")
     host = current_host()
     if host is None or host["os"] != "linux":
         parser.error("run the unwind probes on a supported Linux host")

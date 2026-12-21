@@ -5,7 +5,7 @@ use super::super::symbol_verification::tests::{
 use super::*;
 use crate::{
     PlannedStrongObjectSymbolRoleV1, VerifiedMachORelocationFormV1,
-    read_member_object_definitions_v1, validate_scoop_lir_llvm_22_1_object_envelope_v1,
+    read_member_object_definitions_v1, validate_scoop_lir_llvm_23_1_object_envelope_v1,
     verify_member_object_relocations_v1,
 };
 
@@ -235,7 +235,7 @@ pub(in crate::link_object) fn replace_only_binding_resolution(
 
 fn verified_member(fixture: &Fixture, bytes: &[u8]) -> VerifiedMemberObjectRelocationIndexV1 {
     let sections =
-        validate_scoop_lir_llvm_22_1_object_envelope_v1(scoop_target_data::DARWIN_AARCH64, bytes)
+        validate_scoop_lir_llvm_23_1_object_envelope_v1(scoop_target_data::DARWIN_AARCH64, bytes)
             .unwrap()
             .into_sections();
     let definitions = read_member_object_definitions_v1(bytes, sections, &fixture.symbols).unwrap();

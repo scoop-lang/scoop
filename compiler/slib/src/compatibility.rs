@@ -323,7 +323,7 @@ mod tests {
     #[test]
     fn compatibility_record_is_derived_from_the_only_registered_contracts() {
         let record = CompatibilityRecord::new(
-            scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+            scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
             ArtifactCapabilityProfile::Native,
             crate::test_macos_minimum(),
         )
@@ -337,7 +337,7 @@ mod tests {
         );
         assert_eq!(
             record.backend_fingerprint().to_string(),
-            "7e317d89499785788da88f27b57bf5014a2d41b990d34851c6f9c390e5275bbd"
+            "064659ce2cd98820e9b7f215dd321ce6d9277d4449fc3f1845b416372471093c"
         );
         assert_eq!(
             record.artifact_profile_fingerprint(),

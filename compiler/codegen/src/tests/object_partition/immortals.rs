@@ -90,7 +90,7 @@ fn immortal_members_define_only_their_own_object_and_registration() {
                         );
                     }
                 }
-                let envelope = scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
+                let envelope = scoop_slib::validate_scoop_lir_llvm_23_1_object_envelope_v1(
                     target.selection.target(),
                     &member.bytes,
                 )

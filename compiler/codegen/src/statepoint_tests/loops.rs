@@ -4,9 +4,9 @@ use scoop_lir::OptimizationMode;
 #[test]
 fn only_typed_no_gc_release_loops_are_vectorized() {
     for selection in [
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_MUSL_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_MUSL_LLVM_23_1,
     ] {
         for mode in [OptimizationMode::Debug, OptimizationMode::Release] {
             for effect in [GcEffect::NoGc, GcEffect::Managed] {

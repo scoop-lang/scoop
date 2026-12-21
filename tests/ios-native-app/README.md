@@ -55,7 +55,7 @@ xcrun devicectl device process launch --device "$DEVICE_ID" --console \
 ```sh
 python3 tests/ios-native-app/verify.py --network --include-device \
   --simulator "$SIMULATOR_UUID" --sysroot "$SCOOP_SYSROOT" \
-  --work-dir target/ios-network-probe --linker "$LLVM_SYS_221_PREFIX/bin/lld"
+  --work-dir target/ios-network-probe --linker "$LLVM_SYS_231_PREFIX/bin/lld"
 ```
 
 宿主在回环临时端口建立 TLS 服务，通过 ALPN 协商 HTTP/2，用显式 CA 读取 gzip JSON、命中磁盘缓存，再用 HTTP/1.1 读取文件。下载请求在途时，脚本把模拟器切到「设置」，收到场景进入后台的通知后再切回应用，核对容器文件的内容。最后关闭仍有 TCP 读操作在等待的场景，核对主线程上的取消收尾和一次关闭通知。控制台依次输出 `scoop-ios-network-ready`、`scoop-ios-network-background` 和 `scoop-ios-network-ok`。容器内的 stat、lstat 与 FIFO 测试另输出 `scoop-ios-fifo-created` 或沙箱拒绝时的原始 errno。

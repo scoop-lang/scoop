@@ -111,5 +111,5 @@ fn classify_with_form(
     let core = dependency_closure(member);
     let native = native_surface(producer, Vec::new(), Vec::new());
     let source = verify_source_external_requirements_v1(core, native).unwrap();
-    verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
+    verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_23_1)
 }

@@ -10,7 +10,7 @@
 
 - macOS ARM64、Python 3.12 或更新版本、Git、curl、ninja、GN。
 - 本机 HarmonyOS command-line-tools，以及其 OHOS SDK、Clang、HDC、Node、JRE、OHPM 和 Hvigor。本次使用 SDK 26.0.1.120 / API 26。
-- 同 revision 的 `target/release/scoop`、`scoopc` 及配套命令，仓库配套 LLVM 22.1.8；构建方式见[基础实验](../README.md)。
+- 同 revision 的 `target/release/scoop`、`scoopc` 及配套命令，仓库配套 LLVM 23.1.8；构建方式见[基础实验](../README.md)。
 - 先运行基础实验的 `validate.py`，得到其工作目录中的 `sysroot`、`ohos-clang` 和 `unwind`。UI 复用这份实际使用 OHOS 原生资源构建的 core / std。
 - Rust 工具链安装 `aarch64-unknown-linux-ohos` 标准库组件。Rust 后端复用仓库锁定的 vendored crates。
 - 已连接的 ARM64 鸿蒙模拟器。本次设备为 `127.0.0.1:5555`；应用安装和交互会替换、重启本实验的 `dev.scoop.harmony.probe`。

@@ -10,7 +10,7 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--llvm", type=Path, required=True)
-    parser.add_argument("--source", type=Path, required=True, help="LLVM 22.1.8 source root")
+    parser.add_argument("--source", type=Path, required=True, help="LLVM 23.1.8 source root")
     parser.add_argument("--build-dir", type=Path, required=True)
     args = parser.parse_args()
     source = args.source.resolve() / "libunwind"
