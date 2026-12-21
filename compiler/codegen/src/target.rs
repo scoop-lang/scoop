@@ -47,7 +47,7 @@ use scoop_lir::NativeObjectFormat as ObjectFormat;
 /// instruction selector or a custom machine-pass pipeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MachinePipeline {
-    Llvm22SelectionDagStandard,
+    Llvm23SelectionDagStandard,
 }
 
 impl MachinePipeline {
@@ -59,7 +59,7 @@ impl MachinePipeline {
         optimization: OptimizationLevel,
     ) -> Option<TargetMachine> {
         match self {
-            Self::Llvm22SelectionDagStandard => target.create_target_machine(
+            Self::Llvm23SelectionDagStandard => target.create_target_machine(
                 triple,
                 profile.cpu,
                 profile.features,
@@ -211,7 +211,7 @@ impl ValidatedBackendProfile {
             c_string_section,
             llvm_architecture: selection.backend().contract().llvm_architecture,
             red_zone: selection.backend().contract().red_zone,
-            machine_pipeline: MachinePipeline::Llvm22SelectionDagStandard,
+            machine_pipeline: MachinePipeline::Llvm23SelectionDagStandard,
             managed_address_space: ManagedAddressSpace {
                 number: 1,
                 profile: selection.target(),
