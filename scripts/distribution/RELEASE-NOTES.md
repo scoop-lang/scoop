@@ -1,3 +1,9 @@
+# Scoop 0.1.6
+
+工具链升级到 LLVM 23.1.8。四个宿主共享 18 个目标包，初装仍只选择一个默认目标。自建工具链请设置 `LLVM_SYS_231_PREFIX` 并重建系统库、runtime 和原生依赖。
+
+使用 `scoopup toolchain install 0.1.6` 安装。用 `scoopup target add wasm32-wasip3` 添加 WASI 0.3 命令组件支持。WASI Preview 1、0.2 和 0.3 的目标包均含 C SDK，运行和测试使用 Wasmtime 52。ARMv7 Linux 支持 glibc 动态 PIE、musl 默认静态与显式动态 PIE，需提供对应 armhf 开发 sysroot。[交叉编译说明](README.md#armv7-linux-和-wasi)
+
 # Scoop 0.1.5
 
 macOS 和 Linux 上的 Scoop 程序与 C 宿主可以在启动时或运行中加载独立构建的动态库。各模块共享同一份 runtime 和 GC，能跨模块传递对象、调用接口和处理异常。已有 Cone 可用 `kind = "dynamic-library"` 和 `@Export` 提供对外接口，详见[动态库与共享 GC](https://github.com/scoop-lang/scoop/blob/v0.1.5/docs/dynamic-library/USAGE.md)。

@@ -24,6 +24,25 @@ scoop api show String --cone scoop.core
 
 每次构建通过 `--target <triple>` 选择已装目标。Windows x64 的一个宿主工具链支持 MSVC UCRT、LLVM-MinGW MSVCRT 与 LLVM-MinGW UCRT。其他 Scoop 库在项目的 `Cone.toml` 中声明，由 PM 按目标从配置的 registry 获取，缺省为 `https://registry.scoop-lang.org/`。
 
+## ARMv7 Linux 和 WASI
+
+下面以 `main.scoop` 为例。安装前可用 `scoopup target list` 查看当前版本提供的包。Windows 将命令中的 `scoop` 换为 `sco.exe`。
+
+```sh
+scoopup target add armv7-unknown-linux-musleabihf
+scoop build main.scoop --release --target armv7-unknown-linux-musleabihf --native-sysroot "$MUSL_ARMHF_SYSROOT" -o hello
+qemu-arm ./hello
+
+scoopup target add wasm32-wasip3
+scoop build main.scoop --release --target wasm32-wasip3 -o hello.wasm
+scoop run main.scoop --release --target wasm32-wasip3 -- hello
+scoopup docs --target wasm32-wasip3
+```
+
+两个 ARMv7 目标均为硬浮点 ELF32。用 `--native-sysroot` 指定相应 armhf SDK，含 C 头、启动对象、链接脚本、libc 和 libgcc。验收环境使用 Bootlin 2026.08-1。上例的 musl 1.2.6 使用 64 位 time_t，默认静态。追加 `--link-mode dynamic` 后，运行需 musl 1.2.0 或更高版本的 `/lib/ld-musl-armhf.so.1`。选择 `armv7-unknown-linux-gnueabihf` 和 glibc 2.44 的 SDK 时生成动态 PIE，实测可在 glibc 2.38 上运行，解释器为 `/lib/ld-linux-armhf.so.3`。在 Linux 上可用 `qemu-arm -L "$ARMHF_SYSROOT" ./hello` 指定对应运行根。
+
+WASI 目标包随附 wasi-sdk 35 的 C 开发文件，构建时无需额外指定 SDK。按需安装 `wasm32-wasip1`、`wasm32-wasip2` 或 `wasm32-wasip3`，分别生成 Preview 1 核心模块、WASI 0.2 或 0.3 命令组件。在 PATH 中准备 Wasmtime 52.0.0 后，`scoop run` 和 `scoop test` 自动选择运行选项。直接运行 P3 用 `wasmtime run -S p3 -W component-model-threading hello.wasm`。每个实例只有一个 Scoop mutator。程序可以使用标准流和命令参数，测试额外映射事件目录。三者都可用 `scoop test . --release --target <triple> --no-run` 只生成测试程序。
+
 ## Wasm GC
 
 当 `scoopup target list` 列出 `wasm32-unknown-wasmgc` 时，可以为当前工具链添加该组件。以下命令假定已有 `main.scoop`，且 PATH 中提供 Node.js 26。
@@ -220,7 +239,7 @@ rc = "app.rc"
 工具包包含 Python-enabled LLVM 23 的 `scoop-lldb` 和 `scoop-lldb-dap`，以及 Python 和平台 helper。
 公开 `bin` 中的 LLVM 工具均加 `scoop-` 前缀：`scoop-dsymutil`、`scoop-llvm-objcopy`、`scoop-llvm-strip`、`scoop-llvm-symbolizer`、`scoop-llvm-nm` 和 `scoop-llvm-readobj`；Windows 附加 `.exe`。该目录不提供无前缀别名，可与其他 LLVM 安装共存于 PATH。
 使用 `scoop build --debug-info full`（Windows 为 `sco build`）后可运行 `scoop-lldb <program>`；调试文件跟随 executable 发布，
-Darwin 使用 `.dSYM`，Linux 使用 `.debug`，Windows 使用 `.pdb`。debug 默认 full，release 默认 none；release 也可显式 full。
+Darwin 使用 `.dSYM`，Linux 和 WASI 使用 `.debug`，Windows 使用 `.pdb`。WASI 调试文件是含 DWARF 的核心模块。debug 默认 full，release 默认 none；release 也可显式 full。
 LLDB 自动导入只读 Scoop formatter，提供 String、数组和当前 enum 变体的展示。
 
 在 VS Code 中按 F5 选择 Scoop，或执行 `Scoop: Debug Current File`，扩展可自动构建并启动调试。

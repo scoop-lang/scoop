@@ -175,7 +175,7 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 ## 显式根帧交叉目标
 
-从源码构建时，用 `llvm-config --targets-built` 检查 LLVM 23.1 SDK。ARMv7 需要 `ARM`，普通 wasm32 需要 `WebAssembly`。已发布的部分补丁版 SDK 仅含 `AArch64` 和 `X86`，仍可构建原有目标。下述步骤使用有对应后端的 Clang、LLD 和 llvm-objcopy。要从本地 [scoop-support](https://github.com/scoop-lang/scoop-support) 构建同时包含四个后端的补丁版 SDK，可在 Scoop 根目录执行以下命令。这里使用独立目录解包，保留原有发行 SDK。
+四个宿主的 [scoop-support v23.1.8-1](https://github.com/scoop-lang/scoop-support) 均含 X86、AArch64、ARM、WebAssembly 后端和配套的 Clang、LLD、llvm-objcopy 与 wasm-component-ld。使用已安装的发行包时，按[安装说明](distribution/README.md#armv7-linux-和-wasi)添加目标即可。若要用相邻仓库的本地候选包联调，在 Scoop 根目录执行以下命令。
 
 ```sh
 (cd ../scoop-support && python3.13 scripts/build_release.py --part llvm)
@@ -186,8 +186,18 @@ export PATH="$LLVM_SYS_231_PREFIX/bin:$PATH"
 llvm-config --targets-built
 ```
 
-- `ARMHF_SYSROOT` 指向 armhf Linux GNU 开发 sysroot，包含 glibc 头文件、`ld-linux-armhf.so.3`、启动对象、libgcc 和链接脚本。Clang 须能通过 `--target=armv7-unknown-linux-gnueabihf --sysroot=...` 找到这些资源。运行可使用带对应动态加载器的 Linux 设备或 `qemu-arm -L`。
-- `WASI_SYSROOT` 指向 WASI Preview 1 C sysroot，包含头文件及 `lib/wasm32-wasip1` 或 `lib/wasm32-wasi` 下的 `crt1-command.o` 和 `libc.a`。`libclang_rt.builtins-wasm32.a` 可与 libc 放在一起，或由对应 Clang 的 `-print-libgcc-file-name` 定位。最终链接使用 `wasm-ld`。`scoop run` 和 `scoop test` 还需要 PATH 中的 `wasmtime`。
+发行脚本用 [explicit_sdk.py](explicit_sdk.py) 固定输入。在运行 `python3 scripts/build_host.py` 后，下面的命令按目标准备 SDK、runtime、系统库及文档。
+
+```sh
+for t in armv7-unknown-linux-gnueabihf armv7-unknown-linux-musleabihf wasm32-wasip1 wasm32-wasip2 wasm32-wasip3; do
+  for part in target-native system; do
+    python3 scripts/build_target.py --target "$t" --part "$part" --sysroot "$PWD/tmp/explicit-sysroot"
+  done
+done
+```
+
+- ARMv7 用 Bootlin 2026.08-1 两种硬浮点 sysroot，分别位于工作目录的 `armhf/armv7-eabihf--glibc--stable-2026.08-1` 和 `armhf/armv7-eabihf--musl--stable-2026.08-1`。将 `ARMHF_SYSROOT` 和 `ARMHF_MUSL_SYSROOT` 指向对应目录。它们含 C 头、启动对象、libgcc、libc、链接脚本与加载器。使用其他 SDK 时也要为硬浮点，musl 需支持 64 位时间。两种 SDK 均通过 `--native-sysroot` 指定，不随目标包分发。
+- WASI 的已准备目标在 `lib/<triple>/native/sysroot` 自带对应的 C 资源。使用外部 SDK 时，将 `WASI_SYSROOT` 指向 wasi-sdk 35 的 `share/wasi-sysroot`。每个预览版从同名目录选择命令 CRT、libc 和 builtins，或从该 SDK 的 Clang 资源目录取 builtins。只有 P1 可用旧目录名 `wasm32-wasi`。P2 和 P3 使用 LLVM 包里的 `wasm-component-ld` 与 `wasm-ld`。在 PATH 放置 Wasmtime 52.0.0，P3 的运行参数由驱动添加。
 
 在仓库根目录执行。`SCOOP_SYSROOT` 存放生成的目标资源，`--native-sysroot` 提供目标 C 开发文件。可只准备其中一个目标。
 
@@ -208,10 +218,13 @@ prepare_cross_system() {
     --runtime-builder "$tools/scoop-runtime-builder"
 }
 prepare_cross_system "$arm" "$ARMHF_SYSROOT"
-prepare_cross_system "$wasi" "$WASI_SYSROOT"
+prepare_cross_system armv7-unknown-linux-musleabihf "$ARMHF_MUSL_SYSROOT"
+for t in "$wasi" wasm32-wasip2 wasm32-wasip3; do
+  prepare_cross_system "$t" "$WASI_SYSROOT"
+done
 ```
 
-基础库的原生依赖也使用同一套 Clang 和目标 C sysroot。两个目标都能构建 PCRE2、zstd、zlib-ng 和 Brotli。OpenSSL 使用 ARMv7 Linux 配置。归档安装在各自的目标目录，发布目标列表由宿主发行计划单独选择。
+基础库的原生依赖也使用同一套 Clang 和目标 C sysroot。ARMv7 glibc 与 WASI P1 可另行构建 PCRE2、zstd、zlib-ng 和 Brotli。OpenSSL 使用 ARMv7 Linux 配置。归档安装在各自的目标目录，发布目标列表由宿主发行计划单独选择。
 
 ```sh
 prepare_cross_libraries() {
@@ -226,14 +239,16 @@ python3 scripts/build_openssl.py --target "$arm" --cc "$cc" --native-sysroot "$A
   --build-dir "$PWD/tmp/cross-$arm/openssl" --prefix "$SCOOP_SYSROOT/lib/$arm/openssl"
 ```
 
-下面的用例在递归过程中触发 GC，在异常捕获后再次回收并读取子树。两次运行都应打印 `256`。
+下面的用例在递归过程中触发 GC，在异常捕获后再次回收并读取子树。各次运行都应打印 `256`。
 
 ```sh
 scoop build tests/explicit-frames/moving.scoop --release --enable-gc-stress \
   --target "$arm" --cc "$cc" --native-sysroot "$ARMHF_SYSROOT" -o "$PWD/tmp/tree-arm"
 qemu-arm -L "$ARMHF_SYSROOT" -E SCOOP_GC_STRESS_MOVE=1 "$PWD/tmp/tree-arm"
-SCOOP_GC_STRESS_MOVE=1 scoop run tests/explicit-frames/moving.scoop --release --enable-gc-stress \
-  --target "$wasi" --cc "$cc" --native-sysroot "$WASI_SYSROOT"
+for t in wasm32-wasip1 wasm32-wasip2 wasm32-wasip3; do
+  SCOOP_GC_STRESS_MOVE=1 scoop run tests/explicit-frames/moving.scoop --release --enable-gc-stress \
+    --target "$t" --cc "$cc" --native-sysroot "$WASI_SYSROOT"
+done
 ```
 
 独立的 [fixture](../tests/explicit-frames) 覆盖 release 构建、消费 .slib 重链、产物逐字节比较和 debug 文件。WASI 同时执行强制搬迁，ARMv7 的运行步骤如上。跨库用例还会检查参数、泛型、回调、异常和协程取消，预期依次输出 `共享`、`46`、`42`、`9`。
@@ -249,7 +264,7 @@ scoop test tests/fixtures/driver/wasm-gc-test/program --target "$wasi" --release
   --cc "$cc" --native-sysroot "$WASI_SYSROOT" --filter standalone
 ```
 
-两个目标均使用 Scoop 的 C runtime、scoop.core 和 scoop.test，无需 LLVM 栈图与 libunwind。物理栈回溯不可用，调试构建仍产生独立 .debug 文件。WASI 使用单线程、非共享线性内存和静态命令模块，支持 C 调用。测试时只映射临时报告目录，输出按实例捕获。普通程序没有预先打开的宿主目录。发布包和完整外部基础库的目标列表独立维护。
+这五个目标使用 Scoop 的 C runtime、scoop.core 和 scoop.test，无需 LLVM 栈图与 libunwind。物理栈回溯不可用，调试构建仍产生独立 `.debug` 文件。WASI 使用非共享线性内存，支持 C 调用。P1 输出核心模块，P2、P3 输出命令组件，独立调试文件均为带 DWARF 的核心模块。P3 的协作式挂起保持单个 Scoop 命令的栈与 TLS 上下文。测试时只映射临时报告目录，输出按实例捕获。普通程序没有预先打开的宿主目录。发布包和完整外部基础库的目标列表独立维护。
 
 ## Wasm GC 开发环境
 
@@ -317,7 +332,7 @@ python3 scripts/prepare_sysroot.py --part system \
 ```sh
 python3 scripts/checkout_libraries.py
 python3 scripts/package_toolchain.py --target aarch64-apple-darwin
-python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.1 --work-dir tmp/release-smoke
+python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.6 --work-dir tmp/release-smoke
 ```
 
 `--scope host` 构建当前 host 的二进制、扩展命令、公共头及示例，然后为负责的每个 triple 生产一个完整的 `target-<triple>`。示例模板取自固定的库仓库。各目标的日常与 profiling 库构建只使用 Scoop 仓库的两个系统 Cone。维护者准备其他库时仍可显式使用 `build_target.py --part vendor-base/base/vendor-gui/gui` 对应的单个步骤。
@@ -326,10 +341,10 @@ python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.1 --work-dir tmp/rele
 
 各入口共享 `--version`、`--revision`、`--work-dir`、`--output-dir`。支持包与 SDK 的选择见[预编译原生依赖](#预编译原生依赖)。用 `--prepared-sysroot` 时目标目录须已有全部必需变体；打包入口使用所选目标与随附库生成 API 站点。`package_component.py target --target T --prepared-sysroot PATH` 可单独归档已经准备好文档和库的目标。
 
-正式发行的所有生产作业和合并步骤都传入同一组 `--release-host`。每个作业只构建本机负责的组件，宿主包内的目标说明覆盖本次完整计划。三宿主示例可在每台机器上分别执行打包命令，将各自 `packages-<host>.list` 所列文件 收集到 `DIST` 后再合并。
+正式发行的所有生产作业和合并步骤都传入同一组 `--release-host`。每个作业只构建本机负责的组件，宿主包内的目标说明覆盖本次完整计划。四宿主示例可在每台机器上分别执行打包命令，将各自 `packages-<host>.list` 所列文件 收集到 `DIST` 后再合并。
 
 ```sh
-set -- --release-host aarch64-apple-darwin --release-host x86_64-unknown-linux-gnu --release-host x86_64-pc-windows-gnullvm
+set -- --release-host aarch64-apple-darwin --release-host x86_64-unknown-linux-gnu --release-host aarch64-unknown-linux-gnu --release-host x86_64-pc-windows-gnullvm
 python3 scripts/package_toolchain.py --scope host "$@"
 python3 scripts/package_manifest.py "$@" --output DIST/manifest.toml DIST/manifest-*.toml
 ```
@@ -353,7 +368,9 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 ## GitHub Actions
 
-[CI](../.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时运行。它检查工作流、Rust 格式和 Python 脚本，运行维护脚本与 fixture runner 单测。Windows x64 运行编译器前端、各层 lowering 和 fixture runner 测试。macOS ARM64、Linux x86_64 和 Linux ARM64 在原生宿主上准备补丁版 LLVM、两个系统库和 runtime，运行 Clippy、Rust 工作区测试、core 测试及选定的 CLI fixture。Linux 另准备 GNU 和 musl 的展开库，ARM64 还运行 AAPCS64 参数传递用例。完整 fixture 验收仍按 [runner 说明](../tests/fixture_runner/README.md)单独执行。
+[CI](../.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时运行。它检查工作流、Rust 格式和 Python 脚本，运行维护脚本与 fixture runner 单测。Windows x64 分别运行 MSVC 前端和 fixture runner 检查，以及使用 LLVM-MinGW UCRT 的完整工作区测试，后者为三种 Windows 环境准备各自的展开库。macOS ARM64、Linux x86_64 和 Linux ARM64 在原生宿主上准备补丁版 LLVM、两个系统库和 runtime，运行 Clippy、Rust 工作区测试、core 测试及选定的 CLI fixture。Linux 另准备 GNU 和 musl 的展开库，ARM64 还运行 AAPCS64 参数传递用例。完整 fixture 验收仍按 [runner 说明](../tests/fixture_runner/README.md)单独执行。
+
+涉及发行目标和打包的同仓拉取请求将构建候选包。Linux x86_64 作业生产五个显式帧目标，四个宿主通过 `release_smoke.py --fragments` 合并完整清单，用 scoopup 逐项安装、检查、构建及重链。Linux x86_64 还用 QEMU ARM、wasm-tools 1.264.0 和 Wasmtime 52.0.0 执行专项测试。拉取请求不发布归档或更新索引。
 
 [发布工作流](../.github/workflows/release.yml) 在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.1-rc.1` 生成预发布版，`v0.1.1` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
 
@@ -405,7 +422,7 @@ Linux 构建的 LLDB 安装 RUNPATH 同时包含所选 Python 的 `LIBDIR`。复
 `package_debugger.py` 收集匹配的 Python 标准库、原生模块和解释器，排除用户 site-packages、
 测试、Tk／IDLE 与 pip；包中不依赖用户 Python。Python 许可证随包保留，安装中缺失时可用
 `--python-license` 明确提供。所有实际非系统动态依赖统一收集并改为相对加载路径；
-Darwin 对最终文件重新签名，保留 debugserver 的 entitlements。
+Darwin 对最终文件重新签名，保留 debugserver 的 entitlements。启动时优先选择当前 Xcode 或 Command Line Tools 签名的 debugserver，以便控制被调试进程。
 发行包公开 `bin` 中的 LLVM／LLDB 命令统一带 `scoop-` 前缀，不保留无前缀别名；例如 `scoop-lldb`、`scoop-lldb-dap`、`scoop-dsymutil` 与 `scoop-llvm-symbolizer`。构建 SDK 和安装根内私有 `libexec` 目录保留上游命名。
 `bin/scoop-lldb` 和 `bin/scoop-lldb-dap` 通过相对安装根设置 Python 与 helper 路径，`scoop-lldb` 自动加载 formatter。
 Windows 对应的入口是 `bin/scoop-lldb.exe` 和 `bin/scoop-lldb-dap.exe`，由原生启动程序设置随包 Python 路径，保留 Unicode 参数、标准流与子进程退出码；无需 POSIX shell。Windows LLDB 与宿主 LLVM 使用同一个 LLVM-MinGW UCRT C/C++ 工具链。
@@ -417,10 +434,10 @@ Linux ARM64 glibc 的动态 TLS 查找从当前线程的 TPIDR_EL0 取得 DTV �
 本地调试器专项验证使用启用 Python 的真实 LLDB 构建：将打包目录移动到含空格的路径，
 以仅保留系统 PATH 的环境启动 LLDB，验证 formatter、Python 标准模块和动态库加载。
 未移走或隐藏原工具；通过 dyld 加载记录确认没有引用原 Homebrew／构建目录的私有动态库。
-Linux 的同类检查还包括 ELF loader 记录、GNU／musl 实际 DAP 会话及静态 TLS；可重复入口见[调试器验收说明](https://github.com/scoop-lang/scoop-vscode-extension/blob/main/test/debugger/README.md)，本轮结果见[实施记录](../docs/debugging/IMPLEMENTATION.md)。
+发行烟测用 `--debugger-tests ../scoop-vscode-extension/test/debugger` 运行源码名、链接名与实际 DAP 启动检查。支持 PGO 的原生目标另行采集并应用反馈。Linux 的同类检查还包括 ELF loader 记录、GNU／musl 实际 DAP 会话及静态 TLS。可重复入口见[调试器验收说明](https://github.com/scoop-lang/scoop-vscode-extension/blob/main/test/debugger/README.md)，本轮结果见[实施记录](../docs/debugging/IMPLEMENTATION.md)。
 
 发行完成后输出 `packages-<host>.list`，只列出本次成功生成的组件文件名。Release workflow 据此准备上传目录，避免重复构建时把已退役的旧组件重新发布。
 
 发行 base／GUI 包不复制第三方开发头、源码或完整工具链；runtime 的 index.cbor 和 objects/*.o 必须成组保留，Linux GUI 继续包含实际链接用共享库。最终链接从所选 sysroot 或显式 `--unwind-prefix` 读取 libunwind.a。runtime 源码构建还需要配套头文件。
 
-发行目录同时包含 `manifest.toml`、本宿主 `manifest-<host>.toml` 与 `manifest-shared.toml`。本地 manifest 只选择本次实际生产的目标；非 HMOS 生产者须与同一发行的生产者片段及归档合并，才能安装 HMOS。CI 合并各宿主片段及一份全局片段后，将同一 HMOS base / GUI / native 组件登记到全部已收集宿主；缺少公共目标资源时报错。格式与发布规则见 [发行索引 schema 1](../docs/distribution/MANIFEST.md)。
+发行目录为每份工具链和目标包提供独立的 `manifest-toolchain-<host>.toml` 与 `manifest-target-<triple>.toml` 片段。本地 `manifest.toml` 只选择实际组装的目标。正式清单合并四个宿主和 18 个目标包，缺少目标、重复生产或默认目标错误均会阻止发布。格式与发布规则见 [发行索引 schema 1](../docs/distribution/MANIFEST.md)。

@@ -133,12 +133,15 @@ scoop build api --release
 
 ## 交叉编译 ARMv7 和 WASI
 
-从源码[准备交叉工具链和系统库](scripts/README.md#显式根帧交叉目标)后，可以选择以下目标。两者都在 32 位地址空间中使用 Scoop Immix 和显式根帧。
+用 [scoopup 安装目标包](scripts/distribution/README.md#armv7-linux-和-wasi)，或从源码[准备交叉工具链和系统库](scripts/README.md#显式根帧交叉目标)。五个目标都使用 32 位指针、Scoop Immix 和显式根帧。ARM 构建时通过 `--native-sysroot` 提供对应的 armhf SDK。
 
 | 目标 | 产物 | 运行环境 |
 | --- | --- | --- |
 | `armv7-unknown-linux-gnueabihf` | ELF32 动态 PIE，硬浮点 ABI | ARMv7 Linux glibc 或 QEMU |
-| `wasm32-wasip1` | 普通 Wasm 命令模块 | WASI Preview 1，`scoop run` 调用 Wasmtime |
+| `armv7-unknown-linux-musleabihf` | 默认静态，`--link-mode dynamic` 生成 PIE | ARMv7 Linux 或 QEMU，动态程序需 musl |
+| `wasm32-wasip1` | 导出 `_start` 的核心模块 | Wasmtime，Preview 1 |
+| `wasm32-wasip2` | WASI 0.2 命令组件 | Wasmtime |
+| `wasm32-wasip3` | WASI 0.3 异步命令组件 | Wasmtime 52，`scoop run` 和 `scoop test` 自动选择所需选项 |
 
 ## 在 Wasm GC 上运行
 
@@ -197,7 +200,7 @@ export SCOOP_SYSROOT="$PWD/sysroot"
 
 普通构建和测试消费已准备的系统库与 runtime；首次运行或内置库变更后需重新执行对应准备步骤。开发构建通过 `SCOOP_SYSROOT` 选择仓库资源，安装包则默认使用安装目录中的资源。
 
-目标包括 macOS AArch64／x86_64、iOS arm64 真机与模拟器、Linux AArch64／x86_64（均支持 glibc 和 musl）、Linux ARMv7（glibc 硬浮点）、Windows x86_64 的 MSVC UCRT、LLVM-MinGW MSVCRT／UCRT，以及 wasm32 WASI Preview 1 和 Wasm GC。目标与 ABI 规则见[编译器与产物规范](docs/specs/SCOOP-IMPL-SPEC.md)，构建环境基线见[发行配置](scripts/release.toml)；各目标需要匹配的 SDK 和 native 资源。
+目标包括 macOS AArch64／x86_64、iOS arm64 真机与模拟器、Linux AArch64／x86_64（均支持 glibc 和 musl）、Linux ARMv7（glibc 和 musl 硬浮点）、Windows x86_64 的 MSVC UCRT、LLVM-MinGW MSVCRT／UCRT，以及 wasm32 WASI Preview 1、0.2、0.3 和 Wasm GC。目标与 ABI 规则见[编译器与产物规范](docs/specs/SCOOP-IMPL-SPEC.md)，构建环境基线见[发行配置](scripts/release.toml)；各目标需要匹配的 SDK 和 native 资源。
 
 ## 开发与验证
 

@@ -44,6 +44,7 @@ Scoop 是一门静态类型、编译到原生代码的语言：以 Kotlin 核心
   - `cargo build -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-pgo --bins` — 构建文件 fixture 使用的配套命令；
   - 首次运行正式 CLI fixture 或内置库变更后，按 [准备脚本说明](scripts/README.md) 显式准备开发 sysroot，并设置 `SCOOP_SYSROOT="$PWD/sysroot"`；普通应用默认消费目标预编译资源，测试不自动执行准备或打包。运行生成器 fixture 前，按 [README](README.md#开发与验证) 用刚构建的驱动安装三个生成器；
   - `python3 -m unittest discover -s tests/fixture_runner/tests` + `python3 tests/run_fixtures.py --all` — 公共规则测试与完整文件 fixture 验收；`cargo test` 不能替代这组正式 CLI 覆盖。声明规则与工具位置配置见 [fixture schema 1](tests/fixture_runner/README.md)；
+  - ARMv7 使用 Bootlin armhf glibc 或 musl 的 C sysroot。WASI 三个版本使用 wasi-sdk 35，P2/P3 还需宿主 LLVM 包内的 `wasm-component-ld`。目标准备、QEMU 和 Wasmtime 52 验收见[显式根帧目标](scripts/README.md#显式根帧交叉目标)。LLVM 源码和补丁维护在独立的 `../scoop-support`。
   - `cargo fmt --all` + `cargo clippy --workspace --all-targets` — Rust 格式化 / lint（变更后、测试前先执行，见"编码准则"）；
   - Python 变更先执行 `uv tool run --from ruff==0.16.10 ruff format tests/fixture_runner tests/run_fixtures.py` 与同版本 `ruff check tests/fixture_runner tests/run_fixtures.py`，再运行测试。
 

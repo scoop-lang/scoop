@@ -1,5 +1,35 @@
 # 发行组件与跨宿主验收
 
+## LLVM 23.1.8 与五个显式帧目标
+
+[发行计划](LLVM23-ARMV7-WASI-PLAN.md)以 0.1.5 为基线。0.1.6 候选使用补丁版 LLVM 23.1.8。macOS ARM64 本地候选用 scoopup 0.7.0 默认安装，再逐项添加下表的目标。五项均通过离线文档、`scoop check`、release 构建、`scoop test --no-run` 和从 `.slib` 重链，重链产物与源码直链逐字节相同。各目标的开发 sysroot 独立运行 161 项 core 测试。
+
+| 目标 | C SDK | 执行结果 |
+| --- | --- | --- |
+| armv7-unknown-linux-gnueabihf | Bootlin 2026.08-1，glibc 2.44 | QEMU ARM 动态 PIE、强制搬迁和 core 通过 |
+| armv7-unknown-linux-musleabihf | Bootlin 2026.08-1，musl 1.2.6，64 位时间 | QEMU ARM 静态及动态 PIE、强制搬迁和静态 core 通过 |
+| wasm32-wasip1 | wasi-sdk 35，P1 | Wasmtime 52.0.0 核心模块、core 和隔离测试通过 |
+| wasm32-wasip2 | wasi-sdk 35，P2 | Wasmtime 52.0.0 命令组件 0.2.12、core 和隔离测试通过 |
+| wasm32-wasip3 | wasi-sdk 35，P3 | Wasmtime 52.0.0 命令组件 0.3.2、core 和隔离测试通过 |
+
+两套 ARM SDK 均由外部提供。glibc 动态 PIE 的最高符号版本为 GLIBC_2.38。使用 Ubuntu 23.10 的 glibc 2.38 和从源码构建的 musl 1.2.0 加载器分别复跑动态应用及各 161 项 core，事件记录完整且无失败。静态 musl 不依赖目标机的动态加载器。三套 WASI C 资源随相应目标安装。wasm-tools 1.264.0 校验核心模块及组件，P3 使用 `-f cm-threading`。驱动对 P3 运行器传入 `-S p3 -W component-model-threading`。跨 Cone 命令在输出就绪标记后等待输入，恢复时触发搬迁、读取保留的引用并捕获异常。P3 实测挂起前后的线性栈指针、TLS 基址和线程局部变量均保持一致。测试另检查退出码 7、测试事件及独立进程。
+
+### 后端与调试
+
+在 macOS ARM64 上对照 LLVM 23.1.8 原版与补丁版，复现并消除了 Windows 返回 PC、异常入口复制、byval 地址、dSYM TLS 偏移和 LLD 只读段问题。上游 LLDB 不能按 `inspectValues` 定位函数，DAP 缺少全局变量。安装包使用配套 LLDB，通过[编辑器的验收程序](https://github.com/scoop-lang/scoop-vscode-extension/tree/6aa3d385b3274528c2ab59109648fdbea50177de/test/debugger)检查源码名、链接名、断点、TLS 和搬迁前后的变量。x86_64 在 Rosetta 下复现了 O0 首个断点看不到 byval 枚举参数的问题，禁用 FastISel 后 ARM64 和 x86_64 两组 DAP 检查均通过。两者的 debug 异常程序、PGO 训练和反馈优化程序都输出 `256`。
+
+Linux ARM64 上用有、无展开信息的函数分别查询同一 ELF 索引，原版 libunwind 对未命中的地址继续扫描整段，补丁版在索引处结束。原版的 Windows MSVC 交叉配置直接拒绝 libunwind，静态 SEH 补丁版通过 clang-cl 配置并保留 `/MD` 和展开表。AArch64 的 Linux 和 OHOS 对象用上游 TLS 选项验证重定位。用 0.1.5 生成的 `.slib` 在原工具链重链成功，0.1.6 以 E2404 拒绝 LLVM 22 的后端标识。
+
+### 与 0.1.5 的本机对照
+
+macOS ARM64 上用公开的 0.1.5 和本地 0.1.6 候选交替构建 [release 基准](../../tests/benchmarks/README.md)。每项预热一次，随后三次使用独立的空缓存与输出目录。程序再预热两次，用 `compare.py` 交替运行 11 轮。下表列中位数，运行时间包含进程启动。同期有其他测试运行，毫秒级差异只作为本次样本记录。
+
+| 程序 | 两版输出 | 0.1.5 构建 | 候选构建 | 0.1.5 运行 | 候选运行 |
+| --- | --- | --- | --- | --- | --- |
+| aggregate | 2000000 | 932 ms | 924 ms | 5.33 ms | 5.14 ms |
+| arrays | 393216 | 972 ms | 962 ms | 4.97 ms | 5.23 ms |
+| allocation | 1599960000 | 933 ms | 949 ms | 3.95 ms | 4.01 ms |
+
 ## 2026-12-10 共享目标候选
 
 本次按[跨宿主设计](SHARED-TARGETS.md)构建三份宿主工具链、十个目标和一份 tooling。候选沿用工作区版本号 `0.1.0-alpha.1`，通过本地 HTTP 服务分发工具链，安装在独立目录。已发布版本及 `latest` 保持原样。官网生成器重放既有三宿主清单后，归档地址、大小和摘要与原发布索引相同。

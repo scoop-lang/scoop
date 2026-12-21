@@ -29,10 +29,10 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 
 ### 构建任务
 
-[GitHub 发布工作流](../../.github/workflows/release.yml) 根据标签提交的目标表生成四宿主构建矩阵。macOS 作业生产两个 macOS、两个 iOS 和一个鸿蒙目标。两个 Linux 作业分别生产本架构的 GNU 和 musl 目标。Windows 作业生产 MSVC UCRT、MinGW MSVCRT 和 MinGW UCRT 三个目标。每个宿主都能安装这十二个目标。加上四个宿主工具链和一份共享 tooling，共十七份归档。
+[发布工作流](../../.github/workflows/release.yml) 的每个宿主都能安装同一组 18 个目标。Apple Silicon 生产两个 macOS、两个 iOS、鸿蒙和 Wasm GC 包。Linux x86_64 生产本架构的 GNU、musl 包，以及 ARMv7 GNU、musl 和三种 WASI 包。Linux ARM64 生产本架构的 GNU 与 musl 包。Windows x64 生产 MSVC UCRT、MinGW MSVCRT 和 MinGW UCRT 包。正式清单合并四个宿主包、十八个目标包，沿用 schema 3。
 
-- [`targets.toml`](../../compiler/target-data/targets.toml) 中原有的 `distribution_targets` 用于维护构建和原生测试范围。发行编排通过 `produced_targets` 选择本机任务，保留鸿蒙由 Apple Silicon 作业生产一次的安排。扩大可安装集合时，避免把十个目标逐个加入三台机器的生产任务或本机执行测试。
-- [`package_toolchain.py`](../../scripts/package_toolchain.py) 的 `--target` 继续选择本次要生产的组件。CI 和本地三机发布入口把本次发行的完整目标计划传给各宿主的 [`build_host.py`](../../scripts/build_host.py)，在组装阶段写入 `share/scoop/install/targets.list` 和 `share/scoop/toolchain.toml` 的目标说明。计划变化时更新组包输入，复用已有宿主二进制。各目标包之间、目标包与宿主包之间可以并行生产。
+- [`targets.toml`](../../compiler/target-data/targets.toml) 中原有的 `distribution_targets` 用于维护构建和原生测试范围。发行编排通过 `produced_targets` 选择本机任务，保留鸿蒙由 Apple Silicon 作业生产一次的安排。ARMv7 与 WASI 单独传给四个安装作业，不进入桌面原生库或宿主直接执行集合。
+- [`package_toolchain.py`](../../scripts/package_toolchain.py) 的 `--target` 继续选择本次要生产的组件。CI 和本地发布入口把本次发行的完整目标计划传给各宿主的 [`build_host.py`](../../scripts/build_host.py)，在组装阶段写入 `share/scoop/install/targets.list` 和 `share/scoop/toolchain.toml` 的目标说明。计划变化时更新组包输入，复用已有宿主二进制。各目标包之间、目标包与宿主包之间可以并行生产。
 - 宿主包提供可在本机执行的编译器、PM、扩展命令、LLVM 工具及公共 C 头。目标包使用 `lib/<triple>/`、`docs/<triple>/` 和按目标区分的许可目录，包含四种 runtime、两个系统 Cone、链接资源、适用的 SDK 和 profiling 变体。归档内的路径相对安装根，随包 SDK 只提供目标数据。所有宿主共用同一份 `tooling`。详细内容见[组件归属](DESIGN.md#发布物和文件归属)。
 
 ### 清单合并与对象路径
@@ -85,6 +85,8 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 | --- | --- | --- |
 | Windows MinGW UCRT、MSVCRT | 每种 CRT 自带 `lib/<triple>/toolchain/` 下的 C/C++ 头、启动对象、导入库和 builtins。Clang、LLD 和 Clang 内建头来自宿主 | 检查 PE 机器类型和 CRT 导入表。优先验证 macOS 和 Linux 上直接使用随包工具的组合 |
 | Windows MSVC UCRT | Windows 上发现 Visual Studio Build Tools 与 Windows SDK。其他宿主可显式指定带 `msvc.toml` 的 native sysroot | 缺配置时提示 `--native-sysroot` 及 `vc_tools`、`windows_sdk`、`sdk_version`。链接覆盖 MSVC 导入库和 UCRT |
+| ARMv7 Linux | 选择带 CRT、libgcc 和目标头库的外部 armhf sysroot，通过宿主 Clang 和 ld.lld 链接 | [固定输入](../../scripts/explicit_sdk.py)为 Bootlin 2026.08-1 的 glibc 2.44 和 musl 1.2.6。动态程序运行下限分别为 2.38 和 1.2.0，检查硬浮点、PIE 解释器和静态 musl |
+| WASI | 每包在 `native/sysroot` 提供 wasi-sdk 35 的公共头和所选预览版的 C 头、CRT、静态库与 builtins | P1 调用 wasm-ld。P2、P3 通过同包 wasm-component-ld 调用 wasm-ld，执行需要 Wasmtime。与 Wasm GC 独立 |
 | Linux GNU | 由系统或交叉 sysroot 提供目标 glibc 头、启动对象和库。项目使用 GTK 等库时还需目标开发文件 | 需要时指定 `--cc`、`--cxx`、`--linker` 和 `--native-sysroot`。缺少 `features.h` 时报告目标 libc 开发头的来源 |
 | Linux musl | 使用匹配架构的 musl 驱动或等价交叉工具链。编译 liburing 源码还需要 Linux UAPI 头 | 检查静态程序及显式动态链接程序的 ELF 机器类型和解释器。缺失默认驱动时提示 `musl-gcc` 和 `--cc` |
 | macOS、iOS | 使用对应 Apple SDK，分别选择 macOS、iPhoneOS 和 iPhoneSimulator。Swift、Xcode 工程、签名及设备操作需要对应的 Apple 工具 | 检查 Mach-O 架构、平台和最低部署版本。设备与模拟器分别验收 |

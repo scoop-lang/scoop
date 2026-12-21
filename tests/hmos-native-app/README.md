@@ -6,7 +6,7 @@
 python3 tests/hmos-native-app/verify.py \
   --scoop "$PWD/target/debug/scoop" --sysroot "$PWD/sysroot" \
   --sdk /path/to/command-line-tools/sdk/default/openharmony \
-  --llvm /path/to/llvm22/installed --device 127.0.0.1:5555 \
+  --llvm /path/to/llvm23/installed --device 127.0.0.1:5555 \
   --work-dir ../scoop-validation/hmos
 ```
 
