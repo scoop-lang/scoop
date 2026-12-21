@@ -136,7 +136,9 @@ static int32_t prepare(Candidate *candidate, const ScoopImageRegistry *previous)
             return SCOOP_MODULE_CONFLICT;
         }
         scoop_image_validate_storage_and_units(segment);
+#ifndef SCOOP_EXPLICIT_FRAMES
         scoop_image_stackmaps(segment, platform->managed_frames);
+#endif
     }
     free(added);
     return SCOOP_APP_INIT_OK;
