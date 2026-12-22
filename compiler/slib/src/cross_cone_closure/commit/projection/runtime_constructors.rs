@@ -23,11 +23,9 @@ impl MirImports<'_> {
         let mut unwrap_required = false;
         let mut bounds_required = false;
         let mut array_size_required = false;
-        let mut coroutine_required = false;
         let mut context_required = false;
         module
             .visit_executable_expressions(|occurrence| {
-                coroutine_required |= requires_coroutine_state(module, occurrence.expression);
                 context_required |= matches!(
                     occurrence.expression.kind,
                     concrete::ExprKind::ContextLookup { .. }
@@ -87,7 +85,9 @@ impl MirImports<'_> {
                     .illegal_argument_exception_constructor(),
             ),
             (
-                coroutine_required,
+                // Concrete protocols also cover suspend calls made only by
+                // generated dispatch adapters, which have no HIR expression.
+                !module.coroutine_protocols.is_empty(),
                 protocols.exceptions().illegal_state_exception_constructor(),
             ),
             (
@@ -160,39 +160,5 @@ impl MirImports<'_> {
                 .map_err(|_| Error::SignatureMismatch { provider, target })?,
         );
         Ok(())
-    }
-}
-
-fn requires_coroutine_state(module: &concrete::Module, expression: &concrete::Expr) -> bool {
-    let function_type = match expression.kind {
-        concrete::ExprKind::Call { callee, .. } => {
-            return match callee {
-                concrete::CallableTarget::DerivedEquality(_) => false,
-                concrete::CallableTarget::Local(callable) => {
-                    module.functions[module.callable_function(callable)].is_suspend
-                }
-                concrete::CallableTarget::Imported(callable) => {
-                    module.imported_dependency_callables[callable].effect()
-                        == scoop_identity::Effect::Suspend
-                }
-            };
-        }
-        concrete::ExprKind::CallableCall { function_type, .. } => {
-            return module.function_types[function_type].is_suspend;
-        }
-        concrete::ExprKind::MethodCall { callee, .. }
-        | concrete::ExprKind::DirectSuperMethodCall { callee, .. } => {
-            return module.functions[module.callable_function(callee)].is_suspend;
-        }
-        concrete::ExprKind::Lambda(_)
-        | concrete::ExprKind::AnonymousFunction(_)
-        | concrete::ExprKind::CallableReference(_)
-        | concrete::ExprKind::FunctionCoercion { .. } => expression.ty,
-        concrete::ExprKind::Cast { check_ty, .. } => check_ty,
-        _ => return false,
-    };
-    match module.types[function_type].kind {
-        concrete::TypeKind::Function(function) => module.function_types[function].is_suspend,
-        _ => false,
     }
 }

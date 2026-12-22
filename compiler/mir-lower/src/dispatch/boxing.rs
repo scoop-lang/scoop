@@ -196,25 +196,11 @@ impl Lowerer {
             }
             hir::InterfaceImplementationTarget::Imported(callable) => {
                 let target = &self.imported_dependency_callable_map[&callable];
-                let signature = &target.signature;
-                let receiver = signature
-                    .receiver()
-                    .into_option()
-                    .expect("a selected boxed dispatch target has a receiver");
-                let local_type = |exact| {
-                    module
-                        .exact_type_identities
-                        .type_for_identity(exact)
-                        .expect("selected callable signatures retain their exact HIR types")
-                };
-                let params = std::iter::once(receiver)
-                    .chain(signature.parameters().iter().copied())
-                    .map(local_type)
-                    .collect();
+                let (params, result) = imported_method_types(module, target);
                 (
                     mir::Callee::External(target.scoop_entry()),
-                    params,
-                    local_type(signature.result()),
+                    params.collect(),
+                    result,
                 )
             }
             hir::InterfaceImplementationTarget::Abstract { .. }

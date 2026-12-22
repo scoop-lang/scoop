@@ -1,16 +1,41 @@
 package test
+
 import test.suspended.*
 
-fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
+fun check(value: Boolean) {
+    if (!value) {
+        throw IllegalStateException()
+    }
+}
+
 class Task(val source: Source) : SuspendTask<Int> {
     public override suspend fun run(): Int = source.defaulted(17)
 }
+
+private class DelayedSource : Source, SuspendRegistration<Int> {
+    var waiter: Continuation<Int>? = None
+    public override fun register(continuation: Continuation<Int>) {
+        waiter = Some(continuation)
+    }
+    public override suspend fun read(value: Int): Int = value + suspendCoroutine(this)
+}
+
+private struct OffsetSource(val offset: Int) : Source {
+    public override suspend fun read(value: Int): Int = value + offset
+}
+
 class Completion : Continuation<Int> {
     public var result: Int = 0
     public var finished: Boolean = false
-    public override fun resume(value: Int) { result = value; finished = true }
-    public override fun resumeWithException(exception: Throwable) { throw exception }
+    public override fun resume(value: Int) {
+        result = value;
+        finished = true
+    }
+    public override fun resumeWithException(exception: Throwable) {
+        throw exception
+    }
 }
+
 fun main() {
     val ordinary = Completion()
     startCoroutine(Task(source()), ordinary)
@@ -18,4 +43,13 @@ fun main() {
     val virtual = Completion()
     startCoroutine(Task(child()), virtual)
     check(virtual.finished && virtual.result == 23)
+    val delayed = DelayedSource()
+    val resumed = Completion()
+    startCoroutine(Task(delayed), resumed)
+    check(!resumed.finished)
+    delayed.waiter!!.resume(23)
+    check(resumed.finished && resumed.result == 42)
+    val boxed = Completion()
+    startCoroutine(Task(OffsetSource(5)), boxed)
+    check(boxed.finished && boxed.result == 24)
 }
