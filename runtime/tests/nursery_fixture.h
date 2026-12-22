@@ -27,7 +27,9 @@ static const ScoopTypeDescriptor nursery_node_td = {
     .object_scan = nursery_node_scan,
 };
 
-static void *nursery_allocate(const ScoopTypeDescriptor *td, size_t size) {
+/* Keep both synthetic frames below the callback's frame-address boundary.
+ * On AArch64 GCC can place inlined locals above the caller's frame pointer. */
+__attribute__((noinline)) static void *nursery_allocate(const ScoopTypeDescriptor *td, size_t size) {
     _Alignas(16) uintptr_t frame[4] = {0};
     frame[2] = (uintptr_t)scoop_thread_current_required()->managed_stack_boundary;
     ScoopManagedAnchor anchor;
@@ -43,7 +45,7 @@ static NurseryNode *nursery_node(uint64_t value) {
     return node;
 }
 
-static void nursery_collect(bool minor) {
+__attribute__((noinline)) static void nursery_collect(bool minor) {
     _Alignas(16) uintptr_t frame[4] = {0};
     frame[2] = (uintptr_t)scoop_thread_current_required()->managed_stack_boundary;
     ScoopManagedAnchor anchor;

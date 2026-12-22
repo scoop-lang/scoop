@@ -131,11 +131,11 @@ fn compile(
     let version = run(environment.bare_command(&windres).arg("--version"))?;
     if !String::from_utf8_lossy(&version.stdout)
         .lines()
-        .any(|line| line.trim().starts_with("LLVM version 22.1."))
+        .any(|line| line.trim().starts_with("LLVM version 23.1."))
     {
         return Err(error(
             scoop_source::DiagnosticCode::E2303,
-            "resource compilation requires LLVM 22.1 llvm-windres",
+            "resource compilation requires LLVM 23.1 llvm-windres",
         ));
     }
     let input = manifest.real_root().join(source.as_path());

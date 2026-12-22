@@ -120,7 +120,7 @@ pub fn merge(
         .scoop_spawn()?
         .wait_with_output()?;
     std::io::stderr().write_all(&result.stderr)?;
-    // LLVM 22 reports saturated counters on stderr even when the merge exits successfully.
+    // LLVM 23 reports saturated counters on stderr even when the merge exits successfully.
     if String::from_utf8_lossy(&result.stderr)
         .lines()
         .any(|line| line == "counter overflow" || line.ends_with(": counter overflow"))

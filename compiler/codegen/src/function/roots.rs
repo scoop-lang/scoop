@@ -249,7 +249,38 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         Ok(())
     }
 
+    fn new_root_storage(
+        &self,
+        ty: BasicTypeEnum<'ctx>,
+        initial: BasicValueEnum<'ctx>,
+        keep_whole: bool,
+    ) -> Result<RootStorage<'ctx>, CodegenError> {
+        let pointer = self.entry_alloca(ty, "managed_root_storage")?;
+        let store = self
+            .builder
+            .build_store(pointer, initial)
+            .map_err(|error| {
+                CodegenError::backend(format!("initialize managed root storage: {error}"), error)
+            })?;
+        // NativePDB cannot reconstruct aggregate locations from spilled
+        // field fragments. Preserve one home with the actual initial store.
+        if keep_whole
+            && matches!(
+                ty,
+                BasicTypeEnum::StructType(_) | BasicTypeEnum::ArrayType(_)
+            )
+        {
+            store.set_volatile(true).map_err(|error| {
+                CodegenError::backend(format!("keep aggregate parameter intact: {error}"), error)
+            })?;
+        }
+        Ok(RootStorage { pointer, ty })
+    }
+
     pub(super) fn prepare_root_storage(&mut self) -> Result<(), CodegenError> {
+        let win64_debug = self.profile.optimization() == scoop_lir::OptimizationMode::Debug
+            && self.profile.lir_target_profile().native_object_format()
+                == scoop_lir::NativeObjectFormat::Coff64;
         for source in root_storage_sources(self.function) {
             if matches!(source, scoop_lir::CallerRootSource::Local(_)) {
                 continue;
@@ -289,43 +320,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             scoop_lir::AbiArgumentLocation::Parts { first, .. },
                         ) => {
                             let initial = self.incoming_direct_parts(parts, first)?;
-                            let pointer = self.entry_alloca(ty, "managed_root_storage")?;
-                            self.builder.build_store(pointer, initial).map_err(|e| {
-                                CodegenError::backend(format!("initialize interface root: {e}"), e)
-                            })?;
-                            RootStorage { pointer, ty }
+                            self.new_root_storage(ty, initial, win64_debug)?
                         }
                         (
-                            scoop_lir::AbiArgument::Direct(_),
-                            scoop_lir::AbiArgumentLocation::Parameter(physical_index),
-                        ) => {
-                            let physical_index =
-                                u32::try_from(physical_index).map_err(|cause| {
-                                    CodegenError::internal_cause(format!(
-                                    "physical parameter for rooted param {index} exceeds u32::MAX"
-                                ), cause).with_code(scoop_source::DiagnosticCode::ICE1101)
-                                })?;
-                            let initial = self
-                                .llvm_function
-                                .get_nth_param(physical_index)
-                                .ok_or_else(|| {
-                                    CodegenError::internal(format!(
-                                        "physical parameter for rooted param {index} is out of range"
-                                    )).with_code(scoop_source::DiagnosticCode::ICE1101)
-                                })?;
-                            let pointer = self.entry_alloca(ty, "managed_root_storage")?;
-                            self.builder
-                                .build_store(pointer, initial)
-                                .map_err(|error| {
-                                    CodegenError::backend(
-                                        format!("initialize managed root storage: {error}"),
-                                        error,
-                                    )
-                                })?;
-                            RootStorage { pointer, ty }
-                        }
-                        (
-                            scoop_lir::AbiArgument::Indirect(..),
+                            scoop_lir::AbiArgument::Direct(_)
+                            | scoop_lir::AbiArgument::Indirect(..),
                             scoop_lir::AbiArgumentLocation::Parameter(physical_index),
                         ) => {
                             let physical_index =
@@ -342,13 +341,28 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                         "physical parameter for rooted param {index} is out of range"
                                     )).with_code(scoop_source::DiagnosticCode::ICE1101)
                                 })?;
-                            let BasicValueEnum::PointerValue(pointer) = parameter else {
-                                return Err(CodegenError::internal(format!(
-                                    "indirect rooted param {index} does not use pointer storage"
-                                ))
-                                .with_code(scoop_source::DiagnosticCode::ICE1101));
-                            };
-                            RootStorage { pointer, ty }
+                            if let scoop_lir::AbiArgument::Indirect(_, passing) = argument {
+                                let BasicValueEnum::PointerValue(pointer) = parameter else {
+                                    return Err(CodegenError::internal(format!(
+                                        "indirect rooted param {index} does not use pointer storage"
+                                    ))
+                                    .with_code(scoop_source::DiagnosticCode::ICE1101));
+                                };
+                                // At O0 a spilled Win64 caller-copy pointer can lose its
+                                // CodeView location across calls. Keep the actual GC root
+                                // directly frame-relative throughout the callee instead.
+                                if matches!(passing, scoop_lir::IndirectPassing::CallerCopy { .. })
+                                    && win64_debug
+                                {
+                                    let initial =
+                                        self.load_stored_value(&lir_type, pointer, "caller_copy")?;
+                                    self.new_root_storage(ty, initial, win64_debug)?
+                                } else {
+                                    RootStorage { pointer, ty }
+                                }
+                            } else {
+                                self.new_root_storage(ty, parameter, win64_debug)?
+                            }
                         }
                         (
                             scoop_lir::AbiArgument::ElidedZst(_),
@@ -368,16 +382,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     }
                 }
                 scoop_lir::CallerRootSource::Temp(_) => {
-                    let pointer = self.entry_alloca(ty, "managed_root_storage")?;
-                    self.builder
-                        .build_store(pointer, ty.const_zero())
-                        .map_err(|error| {
-                            CodegenError::backend(
-                                format!("initialize managed root storage: {error}"),
-                                error,
-                            )
-                        })?;
-                    RootStorage { pointer, ty }
+                    self.new_root_storage(ty, ty.const_zero(), false)?
                 }
                 scoop_lir::CallerRootSource::Local(_) => {
                     return Err(CodegenError::internal(

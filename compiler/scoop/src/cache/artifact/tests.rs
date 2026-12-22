@@ -3,7 +3,7 @@ use scoop_identity::ConeCoordinate;
 use scoop_slib::{ArtifactCapabilityProfile, ConeKind, ConeRecord, ConeSourceForm};
 use std::time::{Duration, UNIX_EPOCH};
 
-const TARGET: scoop_lir::ValidatedLirTargetSelection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+const TARGET: scoop_lir::ValidatedLirTargetSelection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
 
 fn write_artifact(path: &Path, producer: &str, modified: std::time::SystemTime) {
     let cone = ConeRecord::new(
@@ -93,7 +93,7 @@ fn incompatible_target_and_missing_input_do_not_publish_summary_records() {
     cache.load_artifact(&path, TARGET.into()).unwrap();
     let before = records(&cache);
     assert!(matches!(
-        cache.load_artifact(&path, scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1.into()),
+        cache.load_artifact(&path, scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1.into()),
         Err(DependencyLocatorError::Summary { .. })
     ));
     assert_eq!(records(&cache), before);

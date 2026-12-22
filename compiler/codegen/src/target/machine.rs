@@ -4,6 +4,7 @@ use std::ffi::CStr;
 use std::sync::Once;
 
 const TARGET_INDEPENDENT_OPTIONS: &[&CStr] = &[
+    c"--aarch64-emit-debug-tls-location",
     c"--disable-tail-duplicate",
     c"--tail-dup-placement=false",
     c"--hints-allow-reordering=false",
@@ -26,7 +27,7 @@ pub(super) fn initialize_process_options() {
         // call-site SP includes extra arguments, violating the runtime profile.
         // Both the post-register-allocation tail-duplication pass and block
         // placement can copy a STATEPOINT after the site plan is finalized.
-        // LLVM 22.1 does not preserve noduplicate on that machine instruction,
+        // LLVM 23.1 does not preserve noduplicate on that machine instruction,
         // so keep the shared tail and its single return PC in both passes.
         // A vectorization hint must not implicitly authorize FP reassociation.
         // LLVM otherwise reorders reductions even without fast-math flags.

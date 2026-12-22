@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import prepare_sysroot
 from library_sources import BASE, PLATFORM_HEADERS, SYSROOT, cone_directories, public_headers
 from prepare_sysroot import cone_order, cone_plan, has_target_sources
-from target_catalog import TARGET_FACTS
+from target_catalog import EXPLICIT_TARGETS, TARGET_FACTS
 
 DARWIN = "aarch64-apple-darwin"
 LINUX = "x86_64-unknown-linux-gnu"
@@ -162,8 +162,7 @@ class SysrootSelectionTests(unittest.TestCase):
                 with self.subTest(target=target):
                     plan = cone_plan(SYSROOT, Path(temporary), target)
                     if target in (
-                        "armv7-unknown-linux-gnueabihf",
-                        "wasm32-wasip1",
+                        *EXPLICIT_TARGETS,
                         "wasm32-unknown-wasmgc",
                     ):
                         configured = ("scoop.core", "scoop.test")

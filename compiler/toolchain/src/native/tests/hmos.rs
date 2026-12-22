@@ -2,7 +2,7 @@ use super::*;
 use object::{Object, ObjectSymbol};
 
 #[test]
-#[ignore = "requires SCOOP_HMOS_NATIVE_SYSROOT and host LLVM 22"]
+#[ignore = "requires SCOOP_HMOS_NATIVE_SYSROOT and host LLVM 23"]
 fn preprocessed_cxx_builds_ohos_objects_with_strict_warnings() {
     let target = ResolvedTargetProfile::resolve_with(
         crate::hmos::TARGET,

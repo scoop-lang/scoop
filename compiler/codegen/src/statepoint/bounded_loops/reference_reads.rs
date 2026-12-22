@@ -22,7 +22,7 @@ pub(super) fn selected(region: &Region<'_>) -> bool {
     {
         if !matches!(
             instruction.get_opcode(),
-            InstructionOpcode::Phi | InstructionOpcode::Br
+            InstructionOpcode::Phi | InstructionOpcode::CondBr | InstructionOpcode::UncondBr
         ) {
             size += 1;
             if size > 24 {
@@ -30,7 +30,7 @@ pub(super) fn selected(region: &Region<'_>) -> bool {
             }
         }
         let supported = match instruction.get_opcode() {
-            InstructionOpcode::Br => true,
+            InstructionOpcode::CondBr | InstructionOpcode::UncondBr => true,
             InstructionOpcode::Store => false,
             InstructionOpcode::ICmp
                 if matches!(

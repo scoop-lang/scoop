@@ -99,7 +99,7 @@ impl<'ctx> FunctionDebug<'_, 'ctx> {
         if let Some(variables) = self.variables.get(&storage) {
             for variable in variables {
                 let expression = self.context.builder.create_expression(Vec::new());
-                // LLVM 22 returns a DbgRecord, not an InstructionValue. Keep
+                // LLVM 23 returns a DbgRecord, not an InstructionValue. Keep
                 // the native record API rather than casting its return value.
                 unsafe {
                     if let Some(terminator) = block.get_terminator() {

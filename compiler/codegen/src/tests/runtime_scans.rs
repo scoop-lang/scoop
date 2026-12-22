@@ -83,7 +83,7 @@ fn callable_runtime_scan_trees_are_emitted_as_closed_strong_atoms() {
     assert!(!ir.contains(".invoke."), "{ir}");
 }
 
-fn managed_poll_test_module() -> Module {
+pub(super) fn managed_poll_test_module() -> Module {
     let mut call_targets = CallTargets::default();
     let signature = call_targets.void_signatures.alloc(VoidCallSignature::new(
         Vec::new(),

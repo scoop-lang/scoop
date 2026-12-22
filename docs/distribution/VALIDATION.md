@@ -1,5 +1,56 @@
 # 发行组件与跨宿主验收
 
+## LLVM 23.1.8 与五个显式帧目标
+
+[发行计划](LLVM23-ARMV7-WASI-PLAN.md)以 0.1.5 为基线。0.1.6 候选使用补丁版 LLVM 23.1.8。macOS ARM64 本地候选用 scoopup 0.7.0 默认安装，再逐项添加下表的目标。五项均通过离线文档、`scoop check`、release 构建、`scoop test --no-run` 和从 `.slib` 重链，重链产物与源码直链逐字节相同。各目标的开发 sysroot 独立运行 161 项 core 测试。
+
+| 目标 | C SDK | 执行结果 |
+| --- | --- | --- |
+| armv7-unknown-linux-gnueabihf | Bootlin 2026.08-1，glibc 2.44 | QEMU ARM 动态 PIE、强制搬迁和 core 通过 |
+| armv7-unknown-linux-musleabihf | Bootlin 2026.08-1，musl 1.2.6，64 位时间 | QEMU ARM 静态及动态 PIE、强制搬迁和静态 core 通过 |
+| wasm32-wasip1 | wasi-sdk 35，P1 | Wasmtime 52.0.0 核心模块、core 和隔离测试通过 |
+| wasm32-wasip2 | wasi-sdk 35，P2 | Wasmtime 52.0.0 命令组件 0.2.12、core 和隔离测试通过 |
+| wasm32-wasip3 | wasi-sdk 35，P3 | Wasmtime 52.0.0 命令组件 0.3.2、core 和隔离测试通过 |
+
+两套 ARM SDK 均由外部提供。glibc 动态 PIE 的最高符号版本为 GLIBC_2.38。使用 Ubuntu 23.10 的 glibc 2.38 和从源码构建的 musl 1.2.0 加载器分别复跑动态应用及各 161 项 core，事件记录完整且无失败。静态 musl 不依赖目标机的动态加载器。三套 WASI C 资源随相应目标安装。wasm-tools 1.264.0 校验核心模块及组件，P3 使用 `-f cm-threading`。驱动对 P3 运行器传入 `-S p3 -W component-model-threading`。跨 Cone 命令在输出就绪标记后等待输入，恢复时触发搬迁、读取保留的引用并捕获异常。P3 实测挂起前后的线性栈指针、TLS 基址和线程局部变量均保持一致。测试另检查退出码 7、测试事件及独立进程。
+
+### 安装与链接矩阵
+
+[首轮发行作业](https://github.com/scoop-lang/scoop/actions/runs/50962965660)用 Linux x86-64 生产的同五份目标包逐项安装，四个宿主均通过离线文档、检查、构建、独立重链、调试信息分离和测试链接。ARMv7 均外接上表 SDK，WASI 直接使用已安装资源。下表列出每个作业通过的步骤。只有 Linux x86-64 作业执行了交叉产物，每个目标各通过 161 项 core，三种 WASI 另各通过两项进程隔离测试。
+
+| 宿主 | ARMv7 GNU | ARMv7 musl | WASI P1 | WASI P2 | WASI P3 |
+| --- | --- | --- | --- | --- | --- |
+| [Linux x86-64](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088594) | 安装、链接、执行 | 安装、链接、执行 | 安装、链接、执行 | 安装、链接、执行 | 安装、链接、执行 |
+| [Linux ARM64](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088629) | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 |
+| [macOS ARM64](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088647) | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 |
+| [Windows x86-64](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088572) | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 |
+
+首轮 Windows 和 macOS 在后续桌面调试环节失败。[候选 9991a1c26](https://github.com/scoop-lang/scoop/actions/runs/50977219234) 的四宿主产物按发布规则合成一份 schema 3 清单，4 份宿主包、18 份目标包的长度和 SHA-256 均相符。四组 targets.list、toolchain.toml 和清单的目标顺序与默认项一致。
+
+### 后端与调试
+
+在 macOS ARM64 上对照 LLVM 23.1.8 原版与补丁版，复现并消除了 Windows 返回 PC、异常入口复制、byval 地址、dSYM TLS 偏移和 LLD 只读段问题。上游 LLDB 不能按 `inspectValues` 定位函数，DAP 缺少全局变量。安装包使用配套 LLDB，通过[编辑器的验收程序](https://github.com/scoop-lang/scoop-vscode-extension/tree/6aa3d385b3274528c2ab59109648fdbea50177de/test/debugger)检查源码名、链接名、断点、TLS 和搬迁前后的变量。Rosetta x86_64 在 O0 的首个断点丢失了 byval 参数。全局禁用 FastISel 可以恢复它，却使 Windows 闭包中的两次加法合并，导致中间变量不可见。修复 FastISel 及其切换到 SelectionDAG 时的栈槽定位后，沿用目标默认的指令选择，两种架构均通过 DAP。两者的 debug 异常程序、PGO 训练和反馈优化程序都输出 `256`。
+
+Windows 的 Win64 间接枚举参数在 GC 调用处出现 PDB 位置空档。O0 使用完整的被调方根槽后，用发行版 LLDB 在 GC 前后两行均能定位该枚举和接口参数。第二轮 Windows DAP 暴露了调用者的过期引用。[支持仓修复](https://github.com/scoop-lang/scoop-support/pull/4)改为从同一范围起点计算各空档，已用实际 PDB 验证调用期间的失效和回填后的恢复。闭包中间变量在下一行也可定位。
+
+[macOS 云端运行器](https://github.com/scoop-lang/scoop/actions/runs/50977219234/job/157395536451)上系统 LLDB 启动独立 Rosetta C 程序也超时。云端通过 ARM64 DAP、两种架构的离线 LLDB、dSYM 与 Mach-O TLS 描述符地址核对、程序执行与 PGO。Rosetta x86_64 的进程调试另在本机验证。
+
+Linux ARM64 上用有、无展开信息的函数分别查询同一 ELF 索引，原版 libunwind 对未命中的地址继续扫描整段，补丁版在索引处结束。原版的 Windows MSVC 交叉配置直接拒绝 libunwind，静态 SEH 补丁版通过 clang-cl 配置并保留 `/MD` 和展开表。AArch64 的 Linux 和 OHOS 对象用上游 TLS 选项验证重定位。用 0.1.5 生成的 `.slib` 在原工具链重链成功，0.1.6 以 E2404 拒绝 LLVM 22 的后端标识。
+
+在 Debian ARM64 容器内用[支持仓候选归档](https://github.com/scoop-lang/scoop-support/actions/runs/50868101211/job/157051866481)构建编译器。GNU 动态和 musl 静态程序均通过 161 项 core、完整调试信息下的断点和移动 GC 检查。LLD 链接后，LLDB DAP 在两个程序中均读到 `threadCounter = 12`。另验 GNU 动态、musl 静态和动态三种异常展开。GCC 14 在 `-O2` 下将测试用的模拟栈帧内联到外部回调，导致帧地址越界。保留独立调用帧后原用例通过。
+
+macOS ARM64 使用组合补丁重跑 Rust 工作区，6,745 项通过，4 项忽略。临时 LLVM 开启 zlib 而发行版 llvm-profdata 关闭 zlib 时，10 项 PGO 无法合并。按发行配置统一关闭后，用 release 命令和配套开发 sysroot 在新缓存目录完整运行 CLI fixture，4,305 项通过，31 项不适用，共 4,573 个变体。调试器和 WASI 诊断调整后全量复跑结果一致。
+
+### 与 0.1.5 的本机对照
+
+macOS ARM64 上用公开的 0.1.5 和本地 0.1.6 候选交替构建 [release 基准](../../tests/benchmarks/README.md)。每项预热一次，随后三次使用独立的空缓存与输出目录。程序再预热两次，用 `compare.py` 交替运行 11 轮。下表列中位数，运行时间包含进程启动。同期有其他测试运行，毫秒级差异只作为本次样本记录。
+
+| 程序 | 两版输出 | 0.1.5 构建 | 候选构建 | 0.1.5 运行 | 候选运行 |
+| --- | --- | --- | --- | --- | --- |
+| aggregate | 2000000 | 932 ms | 924 ms | 5.33 ms | 5.14 ms |
+| arrays | 393216 | 972 ms | 962 ms | 4.97 ms | 5.23 ms |
+| allocation | 1599960000 | 933 ms | 949 ms | 3.95 ms | 4.01 ms |
+
 ## 2026-12-10 共享目标候选
 
 本次按[跨宿主设计](SHARED-TARGETS.md)构建三份宿主工具链、十个目标和一份 tooling。候选沿用工作区版本号 `0.1.0-alpha.1`，通过本地 HTTP 服务分发工具链，安装在独立目录。已发布版本及 `latest` 保持原样。官网生成器重放既有三宿主清单后，归档地址、大小和摘要与原发布索引相同。

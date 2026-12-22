@@ -16,6 +16,7 @@ mod elf;
 mod pe;
 mod response;
 mod shared;
+mod wasi;
 
 #[cfg(all(test, target_os = "macos"))]
 mod swift_tests;
@@ -138,8 +139,9 @@ fn link_inputs(
         )
     })?;
     let candidate = directory.path().join(basename);
-    let debug_tools = options
-        .emit_debug_file
+    let mut component_debug = None;
+    let is_component = matches!(profile, ValidatedFinalLinkProfile::Wasi(wasi) if wasi.component_export().is_some());
+    let debug_tools = (options.emit_debug_file && !is_component)
         .then(|| {
             scoop_toolchain::NativeDebugTools::resolve(profile.target()).map_err(LinkError::from)
         })
@@ -204,24 +206,7 @@ fn link_inputs(
             &function_order,
         )?,
         ValidatedFinalLinkProfile::Wasi(wasi) => {
-            let mut command = wasi.command(directory.path(), &candidate)?;
-            if !retain_symbols {
-                command.arg("--strip-all");
-            }
-            command
-                .arg("--whole-archive")
-                .args(&archives)
-                .arg("--no-whole-archive")
-                .args(&wasi.inputs()[1..]);
-            let result = command
-                .scoop_output()
-                .map_err(|err| error(scoop_source::DiagnosticCode::E2202, err))?;
-            if !result.status.success() {
-                return Err(error(
-                    scoop_source::DiagnosticCode::E2304,
-                    String::from_utf8_lossy(&result.stderr),
-                ));
-            }
+            component_debug = wasi::link(wasi, directory.path(), &candidate, &archives, options)?;
         }
         ValidatedFinalLinkProfile::Linux(linux) => {
             let mut command = linux
@@ -267,7 +252,8 @@ fn link_inputs(
     let debug_file = debug_tools
         .as_ref()
         .map(|tools| debug::generate(tools, &candidate, options.keep_symbols))
-        .transpose()?;
+        .transpose()?
+        .or(component_debug);
     let profile_fingerprint = profile
         .fingerprint()
         .map_err(|cause| error(cause.code(), cause))?;

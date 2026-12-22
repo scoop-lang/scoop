@@ -15,7 +15,7 @@ pub(super) fn linker(
         return driver_program(command, "ld");
     }
     let packaged = crate::paths::bundled_llvm_tool("ld.lld")?;
-    let sdk = std::env::var_os("LLVM_SYS_221_PREFIX")
+    let sdk = std::env::var_os("LLVM_SYS_231_PREFIX")
         .map(|prefix| PathBuf::from(prefix).join("bin/ld.lld"));
     if let Some(path) = std::iter::once(packaged)
         .chain(sdk)

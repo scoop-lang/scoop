@@ -323,7 +323,7 @@ struct LinearTypes final : ValueMapTypeRemapper {
   }
 };
 
-void linearMemory(Module &M) {
+bool linearMemory(Module &M) {
   SmallVector<Constant *> Globals;
   for (auto &G : M.globals())
     Globals.push_back(&G);
@@ -346,7 +346,8 @@ void linearMemory(Module &M) {
       continue;
     if (F.isIntrinsic()) {
       SmallVector<Type *> Overloads;
-      Intrinsic::getIntrinsicSignature(&F, Overloads);
+      if (!Intrinsic::isSignatureValid(&F, Overloads))
+        return false;
       for (auto &T : Overloads)
         T = Types.remapType(T);
       Map[&F] =
@@ -380,6 +381,7 @@ void linearMemory(Module &M) {
     Old->replaceAllUsesWith(New);
     Old->eraseFromParent();
   }
+  return true;
 }
 } // namespace
 
@@ -404,8 +406,8 @@ extern "C" char *scoop_lower_explicit_frames(LLVMModuleRef module, bool wasm,
   }
   if (M.getDataLayout().getPointerSize() == 4 || wasm)
     lowerData(M, wasm);
-  if (wasm)
-    linearMemory(M);
+  if (wasm && !linearMemory(M))
+    return LLVMCreateMessage("invalid intrinsic signature in Wasm linear memory lowering");
   std::string Msg;
   raw_string_ostream Out(Msg);
   if (verifyModule(M, &Out))

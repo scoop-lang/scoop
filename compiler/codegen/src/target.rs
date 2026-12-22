@@ -21,7 +21,7 @@ mod qualification;
 mod tuning;
 pub(crate) use tuning::TargetTuning;
 
-const REQUIRED_LLVM_MAJOR: u32 = 22;
+const REQUIRED_LLVM_MAJOR: u32 = 23;
 const REQUIRED_LLVM_MINOR: u32 = 1;
 
 /// The LLVM library linked into this compiler process.
@@ -42,12 +42,12 @@ use scoop_lir::NativeObjectFormat as ObjectFormat;
 
 /// Closed LLVM machine pipeline whose statepoint behavior was qualified for
 /// this compiler.  The ordinary inkwell `Target::create_target_machine` API
-/// selects LLVM 22.1's standard SelectionDAG pipeline; keeping that operation
+/// selects LLVM 23.1's standard SelectionDAG pipeline; keeping that operation
 /// behind this capability prevents callers from silently substituting another
 /// instruction selector or a custom machine-pass pipeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MachinePipeline {
-    Llvm22SelectionDagStandard,
+    Llvm23SelectionDagStandard,
 }
 
 impl MachinePipeline {
@@ -59,7 +59,7 @@ impl MachinePipeline {
         optimization: OptimizationLevel,
     ) -> Option<TargetMachine> {
         match self {
-            Self::Llvm22SelectionDagStandard => target.create_target_machine(
+            Self::Llvm23SelectionDagStandard => target.create_target_machine(
                 triple,
                 profile.cpu,
                 profile.features,
@@ -211,7 +211,7 @@ impl ValidatedBackendProfile {
             c_string_section,
             llvm_architecture: selection.backend().contract().llvm_architecture,
             red_zone: selection.backend().contract().red_zone,
-            machine_pipeline: MachinePipeline::Llvm22SelectionDagStandard,
+            machine_pipeline: MachinePipeline::Llvm23SelectionDagStandard,
             managed_address_space: ManagedAddressSpace {
                 number: 1,
                 profile: selection.target(),

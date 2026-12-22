@@ -23,7 +23,7 @@ from build_support import (
 )
 from library_sources import BASE
 from target_catalog import (
-    ARMHF_TARGET,
+    ARMHF_TARGETS,
     CROSS_NATIVE_TARGETS,
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
@@ -56,7 +56,7 @@ for name, (host, cc) in IOS_NATIVE_TARGETS.items():
     TARGETS[name] = (config, cc, host)
 
 TARGETS[HMOS_TARGET] = ("linux-aarch64", "clang", None)
-TARGETS[ARMHF_TARGET] = ("linux-armv4", "clang", None)
+TARGETS.update(dict.fromkeys(ARMHF_TARGETS, ("linux-armv4", "clang", None)))
 
 OPTIONS = [
     "no-shared",
@@ -71,7 +71,7 @@ OPTIONS = [
 
 
 def compiler_flags(target):
-    if target == ARMHF_TARGET:
+    if target in ARMHF_TARGETS:
         return ["-fPIC"]
     config, _, host = TARGETS[target]
     release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][target]

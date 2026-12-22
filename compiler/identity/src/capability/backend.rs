@@ -62,7 +62,7 @@ mod tests {
     use super::*;
     #[test]
     fn backend_identity_is_format_data_not_a_support_registry() {
-        for (name, version) in [("llvm-22-1", 2), ("future-backend", 7)] {
+        for (name, version) in [("llvm-23-1", 2), ("future-backend", 7)] {
             let capability = CapabilityId::new(NAMESPACE, name, version).unwrap();
             let identity = BackendProfileWireId::refine(capability.clone()).unwrap();
             assert_eq!(identity.capability(), &capability);
@@ -71,7 +71,7 @@ mod tests {
         }
         assert!(
             BackendProfileWireId::refine(
-                CapabilityId::new("org.scoop-lang.target-profile", "llvm-22-1", 1).unwrap()
+                CapabilityId::new("org.scoop-lang.target-profile", "llvm-23-1", 1).unwrap()
             )
             .is_err()
         );

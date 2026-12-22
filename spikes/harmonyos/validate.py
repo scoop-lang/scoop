@@ -22,7 +22,7 @@ class Validation:
         self.sdk = args.sdk_root.resolve()
         self.native = self.sdk / "native"
         self.tools = args.tools_dir.resolve()
-        self.environment = dict(os.environ, LLVM_SYS_221_PREFIX=str(args.llvm_prefix.resolve()))
+        self.environment = dict(os.environ, LLVM_SYS_231_PREFIX=str(args.llvm_prefix.resolve()))
         self.hdc = [self.sdk / "toolchains/hdc", "-t", args.device]
         self.remote = "/data/local/tmp/scoop-harmonyos-validation"
         self.sysroot = self.work / "sysroot"

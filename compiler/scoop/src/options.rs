@@ -53,7 +53,7 @@ pub struct BuildOptions {
     /// only on scoop.core. Declare registry dependencies with //! dep: group:name:version.
     #[serde(with = "paths::optional")]
     pub root_input: Option<PathBuf>,
-    /// Build for a native target, wasm32-wasip1 or wasm32-unknown-wasmgc. WASI commands use .wasm. Wasm GC with C dependencies uses a .web directory.
+    /// Build for a native target, wasm32-wasip1, wasm32-wasip2, wasm32-wasip3 or wasm32-unknown-wasmgc. WASI commands use .wasm. Wasm GC with C dependencies uses a .web directory.
     #[arg(long)]
     pub target: Option<String>,
     #[command(flatten)]
@@ -169,7 +169,7 @@ pub struct NativeOptions {
     #[arg(long)]
     #[serde(with = "paths::optional")]
     pub cxx: Option<PathBuf>,
-    /// Darwin LLD or Windows linker executable (lld-link, link.exe, or MinGW LLD).
+    /// Darwin/HMOS LLD, Windows linker, wasm-ld (P1) or wasm-component-ld (P2/P3).
     #[arg(long)]
     #[serde(with = "paths::optional")]
     pub linker: Option<PathBuf>,

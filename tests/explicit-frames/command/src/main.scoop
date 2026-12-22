@@ -1,0 +1,46 @@
+package dev.probe
+
+import demo.data.*
+
+@CLayout struct Pair(val x: Double, val y: Double)
+
+@Extern(name = "probe_read")
+private fun readByte(): Int
+
+@Extern(name = "probe_pair")
+private fun pair(
+    value: Pair,
+    scale: Double,
+    callback: FunPtr<(Int, Ptr<Unit>) -> Int>,
+    context: Ptr<Unit>
+): Pair
+
+private class Saved(val row: Sample)
+
+private fun resume(saved: Saved, byte: Int) {
+    gcCollect()
+    if (saved.row.amount != 42L || byte != 65) throw IllegalStateException()
+    throw IllegalArgumentException()
+}
+
+@Unsafe fun main(args: Array<String>): Int {
+    val saved = Saved(source(args[1L]).get())
+    val input = readByte()
+    try {
+        resume(saved, input)
+        return 3
+    } catch (_: IllegalArgumentException) {
+        println(saved.row.label)
+    }
+    val callback = foreignCallback<(Int, Ptr<Unit>) -> Int>(
+        { n: Int ->
+            gcCollect()
+            n + saved.row.amount.toInt()
+        }, 1, ForeignCallbackMode.Reusable
+    )
+    val result = pair(Pair(2.5, 0.5), 2.0, callback.function, callback.context)
+    releaseForeignCallback(callback)
+    if (result.x != 47.0 || result.y != 43.0) return 4
+    println("resumed")
+    return if (args.size > 2L) 7 else 0
+}

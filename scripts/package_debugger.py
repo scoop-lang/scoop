@@ -62,12 +62,24 @@ def launcher(name, version, server):
     command = ' "$@"'
     if name == "lldb":
         command = " -o 'command script import scoop_lldb'" + command
+    select_server = f'export LLDB_DEBUGSERVER_PATH="$scoop_debug_root/libexec/lldb/bin/{server}"'
+    if server == "debugserver":
+        # macOS requires a signed debugging service to control the inferior.
+        select_server = """developer=$(xcode-select -p 2>/dev/null || true)
+for server in "$developer/../SharedFrameworks/LLDB.framework/Resources/debugserver" \\
+              "$developer/Library/PrivateFrameworks/LLDB.framework/Resources/debugserver" \\
+              "$scoop_debug_root/libexec/lldb/bin/debugserver"; do
+    if [ -x "$server" ]; then
+        export LLDB_DEBUGSERVER_PATH="$server"
+        break
+    fi
+done"""
     return f'''#!/bin/sh
 scoop_debug_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd) || exit 1
 export PYTHONHOME="$scoop_debug_root/libexec/lldb/python"
 export PYTHONPATH="$PYTHONHOME/lib/python{version}/site-packages:$scoop_debug_root/share/scoop/debugger"
 export PYTHONNOUSERSITE=1
-export LLDB_DEBUGSERVER_PATH="$scoop_debug_root/libexec/lldb/bin/{server}"
+{select_server}
 exec "$scoop_debug_root/libexec/lldb/bin/{name}"{command}
 '''
 
@@ -111,6 +123,8 @@ def stage(
     server = "debugserver" if host_system == "Darwin" else "lldb-server"
     for name in ("lldb", "lldb-dap", "lldb-argdumper", server):
         binary(debugger / "bin" / name, root / "libexec/lldb/bin" / name)
+    # LLDB looks up the shell argument helper relative to liblldb.
+    (root / "libexec/llvm/bin/lldb-argdumper").symlink_to("../../lldb/bin/lldb-argdumper")
     stdlib = Path(paths["stdlib"])
     python_root = root / "libexec/lldb/python"
     destination = python_root / "lib" / ("python" + version)

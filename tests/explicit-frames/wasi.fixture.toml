@@ -6,8 +6,17 @@ tools = ["scoop", "scoopc", "cc"]
 tags = ["gc", "abi", "compiler-correctness"]
 
 [vars]
-toolchain = ["--target", "wasm32-wasip1", "--cc", "${cc}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--message-format", "json"]
+toolchain = ["--target", "${variant}", "--cc", "${cc}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--message-format", "json"]
 build_args = ["--scoopc", "${scoopc}", "--target-dir", "${work}/target"]
+
+[[variants]]
+name = "wasm32-wasip1"
+
+[[variants]]
+name = "wasm32-wasip2"
+
+[[variants]]
+name = "wasm32-wasip3"
 
 [[steps]]
 name = "build"

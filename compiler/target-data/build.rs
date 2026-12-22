@@ -239,7 +239,7 @@ fn main() {
         )
         .unwrap();
         writeln!(output, "pub const {symbol}: LirTargetProfile = LirTargetProfile::new(&{symbol}_ID, &crate::layout::describe({canonical:?}, crate::layout::LayoutFacts {{ data_model: DataModel::{data_model},stack_alignment:{stack_alignment},llvm_data_layout: {llvm_data_layout:?}, object_target: scoop_lir::ObjectTargetProfileV1::{object_target}, architecture: scoop_lir::TargetArchitecture::{architecture} }}, scoop_lir::ProcedureAbi::{procedure_abi}, scoop_lir::ScoopAbiClassifier::{scoop_abi}, scoop_lir::TargetExceptionModelV1::{exception_model}));").unwrap();
-        writeln!(output, "pub const {symbol}_LLVM_22_1: ValidatedLirTargetSelection = ValidatedLirTargetSelection::new({symbol}, crate::{backend});").unwrap();
+        writeln!(output, "pub const {symbol}_LLVM_23_1: ValidatedLirTargetSelection = ValidatedLirTargetSelection::new({symbol}, crate::{backend});").unwrap();
         writeln!(
             source_key,
             "{canonical}\t{profile}\t{version}\t{}\t{}\t{}",
@@ -280,7 +280,7 @@ fn main() {
         let target_os = target_os(os);
         let architecture = target_architecture(arch);
         let (_, deployment) = deployment(deployment_name);
-        writeln!(output, "TargetDefinition {{ data_model:DataModel::{data_model},selection: {symbol}_LLVM_22_1, aliases: &{aliases:?}, versioned_aliases: &{versioned_aliases:?}, os: TargetOs::{target_os}, architecture: scoop_lir::TargetArchitecture::{architecture}, env: {env:?}, llvm_triple: {llvm_triple:?}, deployment: DeploymentProfile::{deployment}, native_environment: NativeEnvironment::{native_environment}, final_link: FinalLinkProfile::{final_link}, c_bridge_profile: {c_bridge_profile:?}, native_rust_target: {native_rust_target:?}, tuning: CodegenTuning::{tuning}, runtime_tuning: RuntimeTuning::{runtime_tuning} }},").unwrap();
+        writeln!(output, "TargetDefinition {{ data_model:DataModel::{data_model},selection: {symbol}_LLVM_23_1, aliases: &{aliases:?}, versioned_aliases: &{versioned_aliases:?}, os: TargetOs::{target_os}, architecture: scoop_lir::TargetArchitecture::{architecture}, env: {env:?}, llvm_triple: {llvm_triple:?}, deployment: DeploymentProfile::{deployment}, native_environment: NativeEnvironment::{native_environment}, final_link: FinalLinkProfile::{final_link}, c_bridge_profile: {c_bridge_profile:?}, native_rust_target: {native_rust_target:?}, tuning: CodegenTuning::{tuning}, runtime_tuning: RuntimeTuning::{runtime_tuning} }},").unwrap();
     }
     output.push_str("];\npub const fn definition(id: TargetProfileId) -> Option<TargetDefinition> { match id {\n");
     for (index, target) in catalog.targets.iter().enumerate() {

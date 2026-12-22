@@ -22,7 +22,7 @@ pub(in crate::final_link) fn candidates(
                 )
             })?;
             paths.push(root.join("libexec/llvm/bin/lld"));
-            if let Some(prefix) = std::env::var_os("LLVM_SYS_221_PREFIX") {
+            if let Some(prefix) = std::env::var_os("LLVM_SYS_231_PREFIX") {
                 paths.push(PathBuf::from(prefix).join("bin/lld"));
             }
             OsStr::new("lld")
@@ -55,7 +55,7 @@ pub(super) fn resolve(candidates: Vec<PathBuf>) -> Result<PathBuf, ToolchainErro
         )
         .with_help(
             scoop_source::DiagnosticCode::H2301,
-            "provide --linker, install the bundled LLVM tools, or set LLVM_SYS_221_PREFIX/PATH",
+            "provide --linker, install the bundled LLVM tools, or set LLVM_SYS_231_PREFIX/PATH",
         ));
     };
     Ok(candidates[index].clone())

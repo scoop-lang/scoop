@@ -1,6 +1,6 @@
 # M34 最终同机对照
 
-这三个脚本保存 M34 最终验收实际使用的固定工作负载、构建步骤与交替测量方法。从仓库根目录运行，先完成构建和清理，再独占该机的测试时段计时。Darwin 使用 LLVM 22.1 的 `llvm-config`／`llvm-objdump`，Linux GNU 使用对应的 LLVM 22.1 工具与 sysroot 中的 unwind；不跨主机计算加速比。
+这三个脚本保存 M34 最终验收实际使用的固定工作负载、构建步骤与交替测量方法。从仓库根目录运行，先完成构建和清理，再独占该机的测试时段计时。Darwin 使用 LLVM 23.1 的 `llvm-config`／`llvm-objdump`，Linux GNU 使用对应的 LLVM 23.1 工具与 sysroot 中的 unwind；不跨主机计算加速比。
 
 脚本沿用验收工作目录 `tmp/m34`，需要以下已有输入：
 

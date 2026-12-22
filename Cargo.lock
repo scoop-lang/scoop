@@ -590,9 +590,9 @@ dependencies = [
 
 [[package]]
 name = "inkwell"
-version = "0.10.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30932a1258d02e3c7344618abcdbb5dca03e0f8d2ad34496067d1f371cfceda6"
+checksum = "a8fa0d01d313de5e4f9eea445cf5f6f3e20206491aca9cf0b1e0eb5108f07cd8"
 dependencies = [
  "bitflags 2.13.1",
  "inkwell_internals",
@@ -603,9 +603,9 @@ dependencies = [
 
 [[package]]
 name = "inkwell_internals"
-version = "0.15.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "04a85f1cf8de4f1df2ebd93b6afe957fa2acd0081c97dabfa41651eeeb44756e"
+checksum = "6cd70b3f0fa226688d0daeb53f4049272c65354d1f29b169ffdfa522146ded74"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -693,9 +693,9 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "llvm-sys"
-version = "221.0.1"
+version = "231.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2abcc34a3b190f03c2a61b555f218f529589ff13657bdd2ff8ac3e85f2abe6bb"
+checksum = "3e7ca9f3fd66ce943f9a2563eb03fcf246f0ac4f4260d8d48326b8009d4938f3"
 dependencies = [
  "anyhow",
  "cc",
@@ -1057,7 +1057,7 @@ dependencies = [
 
 [[package]]
 name = "scoop"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "dunce",
@@ -1088,7 +1088,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-abi-plan"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "scoop-lir",
  "scoop-target-data",
@@ -1096,7 +1096,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-analysis"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "scoop-ast",
  "scoop-doc",
@@ -1119,7 +1119,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-ast"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "scoop-identity",
  "scoop-source",
@@ -1127,7 +1127,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-codegen"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "cc",
  "dunce",
@@ -1150,7 +1150,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-codegen-wasm"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "la-arena",
  "petgraph",
@@ -1161,7 +1161,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-doc"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "minijinja",
  "pathdiff",
@@ -1179,7 +1179,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-fmt"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "pretty",
  "scoop-ast",
@@ -1189,7 +1189,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-generator-protocol"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "scoop-hir",
  "scoop-identity",
@@ -1200,7 +1200,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-hir"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "imbl",
  "la-arena",
@@ -1212,7 +1212,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-hir-lower"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "imbl",
  "la-arena",
@@ -1232,7 +1232,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-identity"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "rustc-hash 2.1.3",
  "scoop-wire",
@@ -1241,7 +1241,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-linker"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "ar_archive_writer",
  "clap",
@@ -1267,7 +1267,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-lir"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "la-arena",
  "scoop-identity",
@@ -1278,7 +1278,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-lir-lower"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "insta",
  "la-arena",
@@ -1295,7 +1295,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-lsp"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "glob",
@@ -1318,7 +1318,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-manifest"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "rustix",
  "scoop-identity",
@@ -1336,7 +1336,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-mir"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "la-arena",
  "scoop-hir",
@@ -1348,7 +1348,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-mir-lower"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "la-arena",
  "scoop-hir",
@@ -1361,7 +1361,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-parser"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "scoop-ast",
  "scoop-identity",
@@ -1372,7 +1372,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-pgo"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "fs4",
@@ -1391,7 +1391,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-pm"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "dunce",
@@ -1423,7 +1423,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-process"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "rustix",
  "signal-hook",
@@ -1433,7 +1433,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-profile"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "scoop-identity",
  "scoop-wire",
@@ -1443,7 +1443,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-protocol"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64",
  "scoop-hir",
@@ -1473,7 +1473,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-slib"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "la-arena",
  "object 0.37.3",
@@ -1492,7 +1492,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-source"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "annotate-snippets",
  "scoop-identity",
@@ -1501,7 +1501,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-syntax"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "rowan",
  "scoop-source",
@@ -1509,7 +1509,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-target-data"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "scoop-identity",
  "scoop-lir",
@@ -1520,7 +1520,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-toolchain"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "dunce",
@@ -1547,7 +1547,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-wire"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "minicbor",
  "sha2",
@@ -1555,7 +1555,7 @@ dependencies = [
 
 [[package]]
 name = "scoopc"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "insta",
@@ -2004,6 +2004,7 @@ checksum = "fef67d509e777f18cd3854c71b8ed194dec928860e306f620077d9b7c9b32224"
 dependencies = [
  "bitflags 2.13.1",
  "indexmap",
+ "semver",
 ]
 
 [[package]]

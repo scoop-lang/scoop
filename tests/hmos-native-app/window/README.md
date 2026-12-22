@@ -14,7 +14,7 @@ python3 tests/hmos-native-app/window/verify.py \
   --work-dir ../scoop-validation/hmos-window
 ```
 
-开发环境沿用 `LLVM_SYS_221_PREFIX`、`SCOOP_TOOLCHAIN_ID`、`SCOOP_SYSROOT`，设置配套的 `SCOOP_EXECUTABLE`、`SCOOP_HMOS_EXECUTABLE` 和 `SCOOP_HMOS_HOME`。测试安装未签名 HAP，要求已连接且允许该安装方式的模拟器。脚本不隐式准备系统库。
+开发环境沿用 `LLVM_SYS_231_PREFIX`、`SCOOP_TOOLCHAIN_ID`、`SCOOP_SYSROOT`，设置配套的 `SCOOP_EXECUTABLE`、`SCOOP_HMOS_EXECUTABLE` 和 `SCOOP_HMOS_HOME`。测试安装未签名 HAP，要求已连接且允许该安装方式的模拟器。脚本不隐式准备系统库。
 
 宿主先用静态回调保留首次 SurfaceCreated 的 OHNativeWindow，XComponent onLoad 中取得 ArkUI context、初始化 Scoop 并绑定实际 Surface。每个长期保存的 native window 都持有自己的引用。Ability 前后台通过 `HarmonyViewState` 更新，onAreaChange 提供实际像素视口以处理零尺寸；XComponent 重建只 unbind / bind，模型与窗口一直存活。
 

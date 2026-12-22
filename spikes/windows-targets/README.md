@@ -12,7 +12,7 @@ entry. `eh.c` checks the exception pointer, selector, cleanup and single deletio
 The program links the production personality and LSDA decoder. The existing
 decoder tests exercise malformed tables and the whole target-sized null entry.
 
-Use LLVM 22.1.8. For the Microsoft environment, from a Build Tools environment
+Use LLVM 23.1.8. For the Microsoft environment, from a Build Tools environment
 or with LLVM's normal installed SDK discovery:
 
 ```powershell

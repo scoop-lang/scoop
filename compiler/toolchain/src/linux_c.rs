@@ -23,9 +23,23 @@ pub fn resolve_linux_c_toolchain(
 ) -> Result<ValidatedCBridgeToolchainInvocation, ToolchainError> {
     let selected = LinuxTarget::select(target.id())?;
     let default_driver = selected.libc.default_c_driver();
-    let bundled = (compiler.is_none() && selected.libc == LinuxLibc::Gnu)
-        .then(|| crate::paths::bundled_llvm_tool("clang"))
-        .transpose()?;
+    let armhf = target.procedure_abi() == scoop_lir::ProcedureAbi::Aapcs32Vfp;
+    if armhf && native_sysroot.is_none() {
+        return Err(error(
+            scoop_source::DiagnosticCode::E2302,
+            format!(
+                "{} requires an armhf development SDK via --native-sysroot",
+                target.contract().canonical_triple()
+            ),
+        ));
+    }
+    let bundled = if armhf && compiler.is_none() {
+        Some(crate::clang_sdk::llvm_tool("clang", None)?)
+    } else {
+        (compiler.is_none() && selected.libc == LinuxLibc::Gnu)
+            .then(|| crate::paths::bundled_llvm_tool("clang"))
+            .transpose()?
+    };
     let selected_driver = compiler
         .or_else(|| bundled.as_deref().filter(|path| path.is_file()))
         .unwrap_or_else(|| Path::new(default_driver));
@@ -43,7 +57,7 @@ pub fn resolve_linux_c_toolchain(
         std::env::var_os("REALGCC").as_deref(),
     )?;
     let sysroot = native_sysroot
-        .map(std::fs::canonicalize)
+        .map(dunce::canonicalize)
         .transpose()
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let directory = tempfile::Builder::new()
@@ -71,14 +85,19 @@ pub fn resolve_linux_c_toolchain(
     let object = directory.path().join("probe.o");
     let libc_check = selected.libc.header_probe();
     let width = target.data_pointer().layout().size_bytes();
-    let abi = if target.procedure_abi() == scoop_lir::ProcedureAbi::Aapcs32Vfp {
+    let abi = if armhf {
         "#ifndef __ARM_PCS_VFP\n#error ARM hard float required\n#endif\n"
+    } else {
+        ""
+    };
+    let time = if armhf && selected.libc == LinuxLibc::Musl {
+        "#include <time.h>\n_Static_assert(sizeof(time_t) == 8, \"ARM musl requires 64-bit time_t\");\n"
     } else {
         ""
     };
     std::fs::write(
         &source,
-        format!("{PROBE_PREFIX}{libc_check}{abi}_Static_assert(sizeof(void *) == {width} && sizeof(long) == {width}, \"wrong Linux data model\");\nint scoop_linux_c_probe(void) {{ return 0; }}\n"),
+        format!("{PROBE_PREFIX}{libc_check}{abi}{time}_Static_assert(sizeof(void *) == {width} && sizeof(long) == {width}, \"wrong Linux data model\");\nint scoop_linux_c_probe(void) {{ return 0; }}\n"),
     )
     .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let macros = run(paths.command().args(["-dM", "-E"]).arg(&source)).map_err(|cause| {

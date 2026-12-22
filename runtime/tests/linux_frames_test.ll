@@ -1,4 +1,4 @@
-; Exercise the actual LLVM 22.1 stack map and Linux managed entry ABI at O0 and O2.
+; Exercise the actual LLVM 23.1 stack map and Linux managed entry ABI at O0 and O2.
 declare void @check_probe_arguments(i64, i64)
 declare void @check_inner(ptr addrspace(1))
 declare void @scoop_rt_safepoint()

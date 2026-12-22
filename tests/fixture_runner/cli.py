@@ -82,8 +82,8 @@ def arguments(argv):
     )
     parser.add_argument("--unwind-prefix", type=Path, help="selected target's LLVM unwind prefix")
     parser.add_argument("--linker", type=Path, help="final executable linker")
-    parser.add_argument("--llc", type=Path, help="LLVM 22.1 compiler for IR companions")
-    parser.add_argument("--llvm-profdata", type=Path, help="paired LLVM 22.1 profile merger")
+    parser.add_argument("--llc", type=Path, help="LLVM 23.1 compiler for IR companions")
+    parser.add_argument("--llvm-profdata", type=Path, help="paired LLVM 23.1 profile merger")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -259,19 +259,19 @@ def environment(repo, work, fixtures, args):
         configured = getattr(args, name.replace("-", "_")) or os.environ.get(
             "SCOOP_TEST_PAIRED_" + name.upper().replace("-", "_")
         )
-        prefix = os.environ.get("LLVM_SYS_221_PREFIX")
+        prefix = os.environ.get("LLVM_SYS_231_PREFIX")
         program = (
             str(configured)
             if configured
             else str(Path(prefix) / "bin" / (name + (".exe" if os.name == "nt" else "")))
             if prefix
-            else shutil.which(name + "-22") or name
+            else shutil.which(name + "-23") or name
         )
         located = shutil.which(program)
         if located is None:
-            raise EnvironmentError(f"required LLVM 22.1 tool is missing: {program}")
-        if not re.search(r"\bversion 22\.1(?:\.|\b)", tool_output([located, "--version"])):
-            raise EnvironmentError(f"LLVM companions require LLVM 22.1: {located}")
+            raise EnvironmentError(f"required LLVM 23.1 tool is missing: {program}")
+        if not re.search(r"\bversion 23\.1(?:\.|\b)", tool_output([located, "--version"])):
+            raise EnvironmentError(f"LLVM companions require LLVM 23.1: {located}")
         common[name] = located
     if needed & {"cc", "ar"} and apple is not None:
         sdk, minimum_variable, minimum_flag, _ = apple

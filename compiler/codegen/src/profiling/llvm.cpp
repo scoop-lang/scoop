@@ -52,7 +52,7 @@ static constexpr llvm::StringLiteral ReferenceUnroll =
 
 extern "C" void scoop_set_reference_unroll(LLVMValueRef value,
                                            uint32_t factor) {
-  auto *branch = llvm::unwrap<llvm::BranchInst>(value);
+  auto *branch = llvm::unwrap<llvm::CondBrInst>(value);
   auto &ctx = branch->getContext();
   auto *number = llvm::ConstantInt::get(llvm::Type::getInt32Ty(ctx), factor);
   auto *option =
@@ -64,7 +64,7 @@ extern "C" void scoop_set_reference_unroll(LLVMValueRef value,
 }
 
 extern "C" uint32_t scoop_get_reference_unroll(LLVMValueRef value) {
-  auto *branch = llvm::unwrap<llvm::BranchInst>(value);
+  auto *branch = llvm::unwrap<llvm::CondBrInst>(value);
   auto *id = branch->getMetadata(llvm::LLVMContext::MD_loop);
   if (!id)
     return 0;

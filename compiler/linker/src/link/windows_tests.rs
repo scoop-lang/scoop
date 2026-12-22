@@ -435,9 +435,20 @@ fn validate_pe(profile: &ValidatedFinalLinkProfile, scratch: &Path) {
             .collect::<Vec<_>>()
     };
     let before = modified();
-    assert_eq!(build_archives().unwrap(), archives);
+    // Publication uses extended paths for the Windows rename API. A cache
+    // hit can retain the caller's short spelling of the temporary directory.
+    let reused = build_archives().unwrap();
+    assert_eq!(reused.len(), archives.len());
+    for (path, original) in reused.iter().zip(&archives) {
+        assert_eq!(path.canonicalize().unwrap(), *original);
+    }
     assert_eq!(modified(), before);
-    assert!(traced.iter().all(|path| !path.starts_with(&cache)));
+    let cache = cache.canonicalize().unwrap();
+    assert!(
+        traced
+            .iter()
+            .all(|path| !path.canonicalize().unwrap().starts_with(&cache))
+    );
     assert!(traced.iter().any(|path| {
         path.file_name()
             .is_some_and(|name| name == "ucrt.lib" || name == "libmsvcrt.a")

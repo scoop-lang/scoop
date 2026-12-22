@@ -5,33 +5,33 @@ mod loop_alignment;
 mod producer_symbols;
 
 #[test]
-fn linked_backend_is_llvm_22_1() {
-    let version = validate_linked_llvm().expect("LLVM 22.1");
-    assert_eq!((version.major, version.minor), (22, 1));
+fn linked_backend_is_llvm_23_1() {
+    let version = validate_linked_llvm().expect("LLVM 23.1");
+    assert_eq!((version.major, version.minor), (23, 1));
 }
 
 #[test]
 fn another_llvm_minor_is_rejected_structurally() {
     let error = validate_llvm_version(LlvmVersion {
-        major: 23,
+        major: 22,
         minor: 1,
         patch: 0,
     })
-    .expect_err("LLVM 23 must be rejected");
+    .expect_err("LLVM 22 must be rejected");
     assert_eq!(
         error.to_string(),
-        "unsupported LLVM backend 23.1.0; Scoop requires LLVM 22.1"
+        "unsupported LLVM backend 22.1.0; Scoop requires LLVM 23.1"
     );
 }
 
 #[test]
 fn selected_profile_creates_the_canonical_aarch64_machine() {
     let backend =
-        ValidatedBackendProfile::for_selection(scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
+        ValidatedBackendProfile::for_selection(scoop_target_data::DARWIN_AARCH64_LLVM_23_1)
             .expect("qualified backend selection");
     assert_eq!(
         backend.backend_profile(),
-        scoop_target_data::LLVM_22_1_DARWIN_AARCH64
+        scoop_target_data::LLVM_23_1_DARWIN_AARCH64
     );
     assert_eq!(backend.managed_address_space(), 1);
     let machine = backend.create_target_machine().expect("target machine");
@@ -48,7 +48,7 @@ fn selected_profile_creates_the_canonical_aarch64_machine() {
 #[test]
 fn darwin_x86_64_machine_matches_the_registered_layout() {
     let backend =
-        ValidatedBackendProfile::for_selection(scoop_target_data::DARWIN_X86_64_LLVM_22_1).unwrap();
+        ValidatedBackendProfile::for_selection(scoop_target_data::DARWIN_X86_64_LLVM_23_1).unwrap();
     let machine = backend.create_target_machine().unwrap();
     assert_eq!(
         machine.get_triple().as_str().to_str().unwrap(),
@@ -86,8 +86,8 @@ fn target_machine_initialization_is_independent_of_target_order() {
         )
     }
 
-    let aarch64 = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
-    let x86 = scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1;
+    let aarch64 = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
+    let x86 = scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1;
     let aarch64_then_x86 = [machine_signature(aarch64), machine_signature(x86)];
     let x86_then_aarch64 = [machine_signature(x86), machine_signature(aarch64)];
     assert_eq!(aarch64_then_x86[0], x86_then_aarch64[1]);
@@ -95,6 +95,7 @@ fn target_machine_initialization_is_independent_of_target_order() {
     assert_eq!(
         machine::process_option_spellings(),
         [
+            "--aarch64-emit-debug-tls-location",
             "--disable-tail-duplicate",
             "--tail-dup-placement=false",
             "--hints-allow-reordering=false",
@@ -165,19 +166,19 @@ fn unregistered_backend_identity_or_machine_configuration_is_rejected() {
         Ok(id) => id,
         Err(_) => panic!("canonical test identity"),
     };
-    const KNOWN_ID: BackendProfileId = match BackendProfileId::new("llvm-22-1-darwin-aarch64", 1) {
+    const KNOWN_ID: BackendProfileId = match BackendProfileId::new("llvm-23-1-darwin-aarch64", 1) {
         Ok(id) => id,
         Err(_) => panic!("canonical test identity"),
     };
     const DIFFERENT_CPU: BackendProfileContract = BackendProfileContract {
         cpu: "other-cpu",
-        ..scoop_target_data::LLVM_22_1_DARWIN_AARCH64.contract()
+        ..scoop_target_data::LLVM_23_1_DARWIN_AARCH64.contract()
     };
     const INCOMPATIBLE_UNWIND_PROVIDER: BackendProfileContract = BackendProfileContract {
         unwind_provider: scoop_lir::UnwindProviderV1::LlvmLibunwindWindowsSeh,
-        ..scoop_target_data::LLVM_22_1_DARWIN_AARCH64.contract()
+        ..scoop_target_data::LLVM_23_1_DARWIN_AARCH64.contract()
     };
-    const ORIGINAL: BackendProfileContract = scoop_target_data::LLVM_22_1_DARWIN_AARCH64.contract();
+    const ORIGINAL: BackendProfileContract = scoop_target_data::LLVM_23_1_DARWIN_AARCH64.contract();
     for backend in [
         BackendProfile::new(&UNKNOWN_ID, &ORIGINAL),
         BackendProfile::new(&KNOWN_ID, &DIFFERENT_CPU),
@@ -195,7 +196,7 @@ fn unregistered_backend_identity_or_machine_configuration_is_rejected() {
         std::panic::catch_unwind(|| {
             ValidatedLirTargetSelection::new(
                 scoop_target_data::DARWIN_AARCH64,
-                scoop_target_data::LLVM_22_1_LINUX_X86_64,
+                scoop_target_data::LLVM_23_1_LINUX_X86_64,
             )
         })
         .is_err(),
@@ -223,7 +224,7 @@ fn canonical_unknown_target_is_not_a_codegen_registration() {
     let target =
         scoop_lir::LirTargetProfile::new(&UNKNOWN, scoop_target_data::DARWIN_AARCH64.description());
     let selection =
-        ValidatedLirTargetSelection::new(target, scoop_target_data::LLVM_22_1_DARWIN_AARCH64);
+        ValidatedLirTargetSelection::new(target, scoop_target_data::LLVM_23_1_DARWIN_AARCH64);
     assert!(
         ValidatedBackendProfile::for_selection(selection)
             .unwrap_err()
@@ -244,13 +245,13 @@ fn catalog_codegen_deployment_rejects_a_different_native_platform() {
                 Vec::new(),
             )
             .unwrap(),
-            compiler: scoop_lir::AppleClangCompilerIdentityV1::new(22, 1, 0, "test-clang").unwrap(),
+            compiler: scoop_lir::AppleClangCompilerIdentityV1::new(23, 1, 0, "test-clang").unwrap(),
         },
         scoop_lir::CanonicalCBridgeFlagContractV1::DarwinAppleClangX86_64,
     )
     .unwrap();
     let error = ValidatedBackendProfile::from_selection(
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
         &native,
     )
     .unwrap_err();

@@ -4,8 +4,8 @@ use inkwell::passes::PassBuilderOptions;
 
 fn profiles() -> [ValidatedBackendProfile; 2] {
     [
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
     ]
     .map(|selection| {
         ValidatedBackendProfile::for_selection(selection)
@@ -118,7 +118,10 @@ fn ilp32_storage_keeps_references_between_wide_payloads_at_lir_offsets() {
     let context = Context::create();
     for target in [
         scoop_target_data::LINUX_ARMV7_GNU,
+        scoop_target_data::LINUX_ARMV7_MUSL,
         scoop_target_data::WASM32_WASIP1,
+        scoop_target_data::WASM32_WASIP2,
+        scoop_target_data::WASM32_WASIP3,
     ] {
         let selection = scoop_target_data::definition(target.id())
             .unwrap()

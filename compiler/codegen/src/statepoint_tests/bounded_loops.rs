@@ -86,8 +86,8 @@ exit:
 }
 "#;
     for (selection, groups) in [
-        (scoop_target_data::DARWIN_AARCH64_LLVM_22_1, 2),
-        (scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1, 1),
+        (scoop_target_data::DARWIN_AARCH64_LLVM_23_1, 2),
+        (scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1, 1),
     ] {
         let profile = ValidatedBackendProfile::for_selection(selection).unwrap();
         let machine = profile.create_target_machine().unwrap();
@@ -168,9 +168,9 @@ fn validate(source: &str, inspect: impl Fn(&str)) {
 
 fn validate_managed(source: &str, inspect: impl Fn(&str)) {
     for selection in [
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_MUSL_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_MUSL_LLVM_23_1,
     ] {
         let profile = ValidatedBackendProfile::for_selection(selection)
             .unwrap()

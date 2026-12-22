@@ -66,7 +66,7 @@ perf.data、采集 stderr 和文本报告一同保留，用于核对事件、样
 python3 tests/benchmarks/symbolize.py \
   --symbols tmp/profile/dumps/ConeIdentity/symbols.json \
   --input tmp/profile/perf.txt --output tmp/profile/perf-named.txt \
-  --binary tmp/profile/program --llvm-tools "$LLVM_SYS_221_PREFIX/bin"
+  --binary tmp/profile/program --llvm-tools "$LLVM_SYS_231_PREFIX/bin"
 ```
 
 `--symbols` 可重复传入，省略 output 时写 stdout。
@@ -87,13 +87,13 @@ Mach-O 程序，让配套 LLVM 工具从报告中的 PC 恢复符号：
 python3 tests/benchmarks/symbolize.py \
   --symbols tmp/profile/dumps/ConeIdentity/symbols.json \
   --input tmp/profile/sample.txt --output tmp/profile/sample-named.txt \
-  --binary tmp/profile/program --llvm-tools "$LLVM_SYS_221_PREFIX/bin"
+  --binary tmp/profile/program --llvm-tools "$LLVM_SYS_231_PREFIX/bin"
 ```
 
 省略 `--llvm-tools` 时从 PATH 使用发行包的 `scoop-llvm-nm`、`scoop-llvm-readobj` 和 `scoop-llvm-symbolizer`。`--llvm-tools` 显式选择外部 LLVM 的 bin 目录，使用其无前缀上游命令名。对 sample
 原始报告，工具自动用主镜像的实际加载范围筛选 PC，以 __TEXT 地址计算 ASLR slide，
 再调用 llvm-symbolizer 读取相邻调试文件（没有时读取 executable）。
-这也避免 LLVM 22 用裁剪后残留的 C 入口符号覆盖 DWARF 函数名。每行仅附加明确列出的地址所对应的
+这也避免 LLVM 23 用裁剪后残留的 C 入口符号覆盖 DWARF 函数名。每行仅附加明确列出的地址所对应的
 函数、有效偏移、文件／行和内联链，原始 `<deduplicated_symbol>`、折叠计数与省略号均保留。
 一个折叠帧可能覆盖多个地址，不能将该行总计数分别算到这些函数，也不能补造省略样本；
 没有地址的汇总行保持原样。分析时需要更精细的分布，应重新选择采集工具或选项。

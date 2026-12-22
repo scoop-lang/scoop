@@ -13,7 +13,7 @@ fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
     let target = scoop_target_data::HMOS_AARCH64;
     let profile = scoop_target_data::clang_sysroot_c_bridge_profile(
         target,
-        ClangCompilerIdentityV1::new([22, 1, 8], scoop_wire::sha256(b"test compiler")),
+        ClangCompilerIdentityV1::new([23, 1, 8], scoop_wire::sha256(b"test compiler")),
     )
     .unwrap();
     let invocation = ValidatedCBridgeToolchainInvocation::new_clang_sysroot(
@@ -26,7 +26,7 @@ fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
     )
     .unwrap();
     let resolved = ResolvedTargetProfile::from_c_toolchain(
-        scoop_target_data::HMOS_AARCH64_LLVM_22_1,
+        scoop_target_data::HMOS_AARCH64_LLVM_23_1,
         invocation.clone(),
     )
     .unwrap();
@@ -50,14 +50,14 @@ fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
     assert!(
         scoop_target_data::clang_sysroot_c_bridge_profile(
             scoop_target_data::LINUX_AARCH64_MUSL,
-            ClangCompilerIdentityV1::new([22, 1, 8], scoop_wire::sha256(b"test compiler")),
+            ClangCompilerIdentityV1::new([23, 1, 8], scoop_wire::sha256(b"test compiler")),
         )
         .is_err()
     );
 }
 
 #[test]
-#[ignore = "requires SCOOP_HMOS_NATIVE_SYSROOT and host LLVM 22"]
+#[ignore = "requires SCOOP_HMOS_NATIVE_SYSROOT and host LLVM 23"]
 fn sdk_clang_builds_cpp_shared_library_with_native_tls_and_ohos_runtime() {
     let sdk = std::env::var_os("SCOOP_HMOS_NATIVE_SYSROOT").expect("OHOS native SDK sysroot");
     let target = ResolvedTargetProfile::resolve_with(

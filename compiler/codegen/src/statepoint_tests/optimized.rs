@@ -133,7 +133,7 @@ attributes #0 = { "gc-leaf-function" }
             [
                 inkwell::values::InstructionOpcode::Add,
                 inkwell::values::InstructionOpcode::Call,
-                inkwell::values::InstructionOpcode::Br,
+                inkwell::values::InstructionOpcode::CondBr,
             ],
             "{target:?}: the source calculation must precede the effect and branch"
         );

@@ -3,6 +3,15 @@ name: Release toolchain
 on:
   push:
     tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - compiler/target-data/targets.toml
+      - scripts/release.toml
+      - scripts/explicit_sdk.py
+      - scripts/package_*.py
+      - scripts/release_*.py
+      - tests/explicit-frames/**
   workflow_dispatch:
     inputs:
       tag:
@@ -23,6 +32,7 @@ env:
 jobs:
   version:
     if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'push' && !github.event.deleted) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && startsWith(inputs.tag, 'v'))
     runs-on: ubuntu-26.04
@@ -46,6 +56,9 @@ jobs:
         id: version
         run: |
           version=${RELEASE_TAG#v}
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            version=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' Cargo.toml | head -1)
+          fi
           : "${version:?Expected a version after v}"
           prerelease=false
           if [[ "${version%%+*}" == *-* ]]; then prerelease=true; fi
@@ -197,11 +210,13 @@ jobs:
       - name: Select the archives and fragments from this build
         run: |
           cd "tmp/dist/scoop-$RELEASE_VERSION"
-          mkdir -p ../../release-host ../../release-hmos ../../release-mingw
+          mkdir -p ../../release-host ../../release-hmos ../../release-mingw ../../release-explicit ../../fragments
+          cp manifest-*.toml ../../fragments/
           while IFS= read -r file; do
             file=${file%$'\r'}
             case "$file" in
               *-aarch64-unknown-linux-ohos.*) mv "$file" ../../release-hmos/ ;;
+              *-armv7-unknown-linux-*|*-wasm32-wasip[123].*) mv "$file" ../../release-explicit/ ;;
               *-windows-llvm-mingw-*) mv "$file" ../../release-mingw/ ;;
               *) mv "$file" ../../release-host/ ;;
             esac
@@ -210,6 +225,18 @@ jobs:
         with:
           name: scoop-release-${{ matrix.host }}
           path: tmp/release-host/*
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scoop-fragments-${{ matrix.host }}
+          path: tmp/fragments/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        with:
+          name: scoop-release-explicit
+          path: tmp/release-explicit/*
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
@@ -263,10 +290,31 @@ jobs:
         with:
           name: scoop-release-mingw
           path: packages
+      - uses: actions/download-artifact@v8
+        with:
+          name: scoop-release-explicit
+          path: packages
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: scoop-fragments-*
+          merge-multiple: true
+          path: fragments
+      - name: Install the ARM emulator for the Linux execution suite
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        run: sudo apt-get install -y qemu-user
+      - name: Check out the Scoop debugger acceptance programs
+        uses: actions/checkout@v7
+        with:
+          repository: scoop-lang/scoop-vscode-extension
+          ref: 6aa3d385b3274528c2ab59109648fdbea50177de
+          path: tmp/extension
+          sparse-checkout: test/debugger
+          persist-credentials: false
       - name: Check bundled commands, exercise native targets and cross-link mobile and Windows probes
         run: |
           python scripts/package_manifest.py --local --output packages/manifest.toml packages/manifest-*.toml
-          python scripts/release_smoke.py --dist packages --work-dir "tmp/release smoke" --regex-version 0.1.0
+          python scripts/release_smoke.py --dist packages --fragments fragments --work-dir "tmp/release smoke" \
+            --debugger-tests tmp/extension/test/debugger --regex-version 0.1.0
       - name: Check the packaged Linux host on Ubuntu 22.04 and deploy to 20.04
         if: runner.os == 'Linux'
         run: bash scripts/check_linux_deployment.sh "tmp/release smoke/install root"
@@ -318,6 +366,7 @@ jobs:
           PY
 
   publish:
+    if: github.event_name != 'pull_request'
     needs: [version, verify-windows]
     runs-on: ubuntu-26.04
     permissions:

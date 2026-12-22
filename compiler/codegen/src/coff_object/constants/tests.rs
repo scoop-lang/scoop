@@ -11,8 +11,8 @@ use super::*;
 fn windows_mingw_address_pointers_join_callable_constants() {
     let directory = tempfile::tempdir().unwrap();
     for target in [
-        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_22_1,
-        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_22_1,
+        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_23_1,
+        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_23_1,
     ] {
         for mixed in [false, true] {
             let source = format!(
@@ -94,8 +94,8 @@ fn check_native(path: &Path, target: scoop_lir::ValidatedLirTargetSelection, mix
 fn mingw_jump_table_and_address_pointer_survive_constant_merging() {
     let directory = tempfile::tempdir().unwrap();
     for target in [
-        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_22_1,
-        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_22_1,
+        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_23_1,
+        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_23_1,
     ] {
         let source = "@first = external global i64\n\
             define i64 @pick(i32 %which) {\n\
@@ -159,7 +159,7 @@ fn mingw_jump_table_and_address_pointer_survive_constant_merging() {
 
 #[cfg(windows)]
 fn link_and_run(path: &Path, target: scoop_lir::ValidatedLirTargetSelection, source: &str) {
-    let variable = if target == scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_22_1 {
+    let variable = if target == scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_23_1 {
         "SCOOP_TEST_MINGW_MSVCRT"
     } else {
         "SCOOP_TEST_MINGW_UCRT"

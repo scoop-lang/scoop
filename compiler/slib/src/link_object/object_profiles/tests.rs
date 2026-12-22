@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn reads_scoop_object_sections() {
-    let qualified = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let qualified = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &object(None),
     )
@@ -112,7 +112,7 @@ fn canonical_unknown_target_is_rejected_before_object_parsing() {
     let target =
         scoop_lir::LirTargetProfile::new(&UNKNOWN, scoop_target_data::DARWIN_AARCH64.description());
     assert!(matches!(
-        validate_scoop_lir_llvm_22_1_object_envelope_v1(target, &[]),
+        validate_scoop_lir_llvm_23_1_object_envelope_v1(target, &[]),
         Err(ScoopLirObjectEnvelopeValidationError::UnsupportedTarget)
     ));
     assert!(crate::ElfArchitecture::for_target(UNKNOWN).is_err());

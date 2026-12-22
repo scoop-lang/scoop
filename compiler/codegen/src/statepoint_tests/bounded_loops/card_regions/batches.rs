@@ -241,9 +241,9 @@ fn uncertain_addresses_and_incomplete_or_synchronizing_loops_keep_each_mark() {
 #[test]
 fn batched_cards_keep_moving_roots_and_actual_stack_reloads_on_each_target() {
     for selection in [
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_MUSL_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_MUSL_LLVM_23_1,
     ] {
         for (source, reloads) in [
             (super::source(), 0),
@@ -278,7 +278,7 @@ fn batched_cards_keep_moving_roots_and_actual_stack_reloads_on_each_target() {
                 PassBuilderOptions::create(),
             )
             .unwrap();
-            let batched = reloads == 0 || selection == scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+            let batched = reloads == 0 || selection == scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
             marks(
                 llvm.get_function("f").unwrap(),
                 if batched { 3 } else { 1 },

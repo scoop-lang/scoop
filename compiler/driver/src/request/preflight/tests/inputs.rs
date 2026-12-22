@@ -46,7 +46,7 @@ fn explicit_artifact_is_read_during_preflight() {
         LoadedExplicitDependencyInputs::load(
             dependencies.direct(),
             dependencies.support(),
-            scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+            scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
         ),
         Err(ExplicitDependencyLoadError::Io {
             input,

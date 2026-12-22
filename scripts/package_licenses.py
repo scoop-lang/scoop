@@ -116,6 +116,11 @@ def collect_llvm(root, llvm, debugger, host, native, python_license=None):
         collector.add(
             "LLVM" if component == "llvm" else component, "Apache-2.0 WITH LLVM-exception", [notice]
         )
+    collector.add(
+        "wasm-component-ld",
+        "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+        license_files(llvm / "share/licenses/wasm-component-ld"),
+    )
     if python_license is not None:
         collector.add("Python", "PSF-2.0 and included notices", [python_license])
     if any(path.name.startswith(("libstdc++", "libgcc_s")) for path in native):

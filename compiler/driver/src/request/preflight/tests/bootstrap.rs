@@ -7,7 +7,7 @@ use super::*;
 fn real_trusted_core_sources_form_the_bootstrap_hir_interface() {
     let slot = crate::trusted_core::resolve_trusted_core_slot_at(
         &crate::workspace_root().join("sysroot"),
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
     )
     .unwrap();
     let manifest = scoop_toolchain::load_cone_manifest(&ManifestRootLocator::cone_directory(

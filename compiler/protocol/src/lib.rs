@@ -203,7 +203,7 @@ pub(crate) fn test_summary() -> scoop_slib::ArtifactManifestSummaryV1 {
         )
         .unwrap(),
         Vec::new(),
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
         scoop_identity::ArtifactCapabilityProfileId::cross_cone_generic(),
         SemanticFingerprintRecord::from_digests(
             HirFingerprint::from_array([3; 32]),

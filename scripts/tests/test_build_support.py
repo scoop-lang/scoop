@@ -28,7 +28,10 @@ class CrossBuildTests(unittest.TestCase):
     def test_c_and_cxx_use_the_target_c_sdk(self):
         for target, system, arch, llvm_triple in (
             ("armv7-unknown-linux-gnueabihf", "Linux", "armv7", "armv7-unknown-linux-gnueabihf"),
+            ("armv7-unknown-linux-musleabihf", "Linux", "armv7", "armv7-unknown-linux-musleabihf"),
             ("wasm32-wasip1", "WASI", "wasm32", "wasm32-unknown-wasip1"),
+            ("wasm32-wasip2", "WASI", "wasm32", "wasm32-unknown-wasip2"),
+            ("wasm32-wasip3", "WASI", "wasm32", "wasm32-unknown-wasip3"),
             ("aarch64-unknown-linux-ohos", "Linux", "aarch64", "aarch64-unknown-linux-ohos"),
         ):
             with self.subTest(target=target):

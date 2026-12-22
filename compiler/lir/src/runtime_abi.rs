@@ -966,7 +966,7 @@ mod tests {
     #[test]
     fn target_eh_registry_normalizes_each_closed_requirement() {
         let registry = TargetEhRequirementRegistryV1::current(
-            crate::target_fixtures::DARWIN_AARCH64_LLVM_22_1,
+            crate::target_fixtures::DARWIN_AARCH64_LLVM_23_1,
         )
         .unwrap();
         assert_eq!(registry.requirements().len(), 2);
@@ -990,7 +990,7 @@ mod tests {
                 .unwrap()
                 .id()
                 .to_string(),
-            "947b11dcf6461ff7978c9df5b70c5ee049ce852089030ca10d3c4e699f899030"
+            "2d57b1622aa07f2b7129c4370a1e107885e53a63645236b9faa7ae6729c3341f"
         );
     }
 

@@ -54,7 +54,7 @@ pub(super) fn protect(
                 AttributeLoc::Function,
                 context.create_enum_attribute(Attribute::get_named_enum_kind_id("nounwind"), 0),
             );
-            // LLVM 22 MemoryEffects encodes ModRef (3) in InaccessibleMem (1),
+            // LLVM 23 MemoryEffects encodes ModRef (3) in InaccessibleMem (1),
             // with two bits per location. Keep ordering across relocating
             // calls without clobbering ordinary object or stack memory.
             helper.add_attribute(

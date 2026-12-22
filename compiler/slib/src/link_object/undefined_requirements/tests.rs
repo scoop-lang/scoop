@@ -180,7 +180,7 @@ fn finalizes_source_external_requirements() {
     );
     let source = verify_source_external_requirements_v1(core, native).unwrap();
     let external =
-        verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
+        verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_23_1)
             .unwrap();
     let final_set = finalize_undefined_symbol_requirements_v1(current, external);
     assert!(matches!(
@@ -218,7 +218,7 @@ pub(in crate::link_object) fn classify_without_source_externals(
         native_surface(producer, Vec::new(), Vec::new()),
     )
     .unwrap();
-    verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
+    verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_23_1)
         .unwrap()
 }
 
@@ -238,7 +238,7 @@ pub(in crate::link_object) fn empty_final_requirements_for_strong(
     )
     .unwrap();
     let external =
-        verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_22_1)
+        verify_runtime_and_eh_requirements_v1(source, scoop_target_data::DARWIN_AARCH64_LLVM_23_1)
             .unwrap();
     finalize_undefined_symbol_requirements_v1(current, external)
 }

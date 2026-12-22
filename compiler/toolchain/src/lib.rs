@@ -59,7 +59,8 @@ mod windows_resource;
 pub use cxx::ValidatedCxxToolchain;
 pub use final_link::{
     ElfLinkInputs, FinalLinkOptions, FinalOutputKind, HmosFinalLinkProfile, LinkMode,
-    LinuxFinalLinkProfile, ValidatedFinalLinkProfile, WindowsFinalLinkProfile,
+    LinuxFinalLinkProfile, ValidatedFinalLinkProfile, WasiFinalLinkProfile,
+    WindowsFinalLinkProfile,
 };
 pub use linux_c::resolve_linux_c_toolchain;
 pub use native::{

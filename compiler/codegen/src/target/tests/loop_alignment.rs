@@ -27,8 +27,8 @@ done:
 }
 "#;
     for selection in [
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_MUSL_LLVM_22_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_MUSL_LLVM_23_1,
     ] {
         let profile = ValidatedBackendProfile::for_selection(selection)
             .unwrap()

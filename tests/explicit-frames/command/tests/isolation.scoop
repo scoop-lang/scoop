@@ -1,0 +1,21 @@
+package dev.probe.tests
+
+import scoop.test.*
+
+private object State {
+    var used = false
+}
+
+@Test
+private class Command {
+    @Test fun shared() {
+        assertFalse(State.used)
+        State.used = true
+    }
+
+    @Test(useProcess = true)
+    fun isolated() {
+        assertFalse(State.used)
+        State.used = true
+    }
+}

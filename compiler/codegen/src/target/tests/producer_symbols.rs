@@ -83,10 +83,10 @@ fn relocations(file: &object::File<'_>) -> Vec<String> {
 #[test]
 fn production_end_cleanup_preserves_native_definitions_sections_and_relocations() {
     for selection in [
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
-        scoop_target_data::DARWIN_X86_64_LLVM_22_1,
-        scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1,
-        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
+        scoop_target_data::DARWIN_X86_64_LLVM_23_1,
+        scoop_target_data::LINUX_X86_64_GNU_LLVM_23_1,
+        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_23_1,
     ] {
         let original = emit(selection, false, false);
         let cleaned = scoop_slib::remove_production_end_symbols(&original).unwrap();
@@ -188,7 +188,7 @@ fn address_significant_names(file: &object::File<'_>) -> Vec<String> {
 #[test]
 fn production_end_cleanup_preserves_big_coff_section_and_symbol_indices() {
     let original = emit(
-        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_22_1,
+        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_23_1,
         false,
         true,
     );

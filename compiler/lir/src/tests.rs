@@ -1174,7 +1174,7 @@ fn target_contract_and_fingerprint_match_the_fixed_vectors() {
         "5ad2ffb045a712f6c0ae179909318a4b2edee244af4e070e01f862d4c36552f6"
     );
     assert_eq!(
-        crate::target_fixtures::DARWIN_AARCH64_LLVM_22_1.target(),
+        crate::target_fixtures::DARWIN_AARCH64_LLVM_23_1.target(),
         profile
     );
 }

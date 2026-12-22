@@ -129,7 +129,7 @@ fn test_purpose_and_source_roles_are_independent_key_inputs() {
 }
 
 fn input(source_modified: u64) -> ConeCompileCacheInputV1 {
-    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let source = SourceIdentity::new(
         ConeIdentity::CORE,
         NormalizedSourcePath::new("src/core.scoop").unwrap(),
@@ -165,9 +165,9 @@ fn input(source_modified: u64) -> ConeCompileCacheInputV1 {
 }
 
 fn dependency_summaries() -> (ArtifactManifestSummaryV1, ArtifactManifestSummaryV1) {
-    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let core = crate::test_artifacts::manifest_archive(
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
         scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(
             ConeCoordinate::reserved_core(),
@@ -181,7 +181,7 @@ fn dependency_summaries() -> (ArtifactManifestSummaryV1, ArtifactManifestSummary
     let core = read_artifact_manifest_summary(core.as_bytes(), selection).unwrap();
     let semantic = core.semantic_fingerprints();
     let dependency = crate::test_artifacts::manifest_archive(
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
         scoop_slib::ArtifactCapabilityProfile::Native,
         ConeRecord::new(
             ConeCoordinate::new("dev.example", "dependency", "1.0.0").unwrap(),
@@ -205,7 +205,7 @@ fn dependency_summaries() -> (ArtifactManifestSummaryV1, ArtifactManifestSummary
 }
 
 fn rich_input() -> ConeCompileCacheInputV1 {
-    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
+    let selection = scoop_target_data::DARWIN_AARCH64_LLVM_23_1;
     let (core, dependency) = dependency_summaries();
     let current_coordinate = ConeCoordinate::new("dev.example", "current", "1.0.0").unwrap();
     let current_identity = current_coordinate.identity().unwrap();

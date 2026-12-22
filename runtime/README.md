@@ -62,7 +62,7 @@ alternative builds and their matching compiler and sysroot.
   and throw/begin/end/rethrow; the collector visits each active record's
   writable object slot through the existing thread root scan;
 - `src/eh_personality.c` owns the Scoop personality; `src/eh/` contains
-  the bounded LLVM 22.1 catch-all/cleanup LSDA lookup, including tables
+  the bounded LLVM 23.1 catch-all/cleanup LSDA lookup, including tables
   that omit TType for cleanup-only functions. Lookup reads an ordered prefix
   and only the selected action without revalidating the entire table;
 - `src/platform/` provides the target-selected image, OS/VM and frame/ABI

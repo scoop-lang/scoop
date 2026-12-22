@@ -52,7 +52,7 @@ fn subsystem_changes_artifact_fingerprint_and_rejects_unknown_wire_values() {
         BootstrapManifest::new(
             ProducerRecord::new("dev").unwrap(),
             CompatibilityRecord::new(
-                scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_22_1,
+                scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_23_1,
                 ArtifactCapabilityProfile::Native,
                 None,
             )

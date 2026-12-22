@@ -81,7 +81,7 @@ fn with_compatibility(
 }
 
 fn selection() -> ValidatedLirTargetSelection {
-    scoop_target_data::DARWIN_AARCH64_LLVM_22_1
+    scoop_target_data::DARWIN_AARCH64_LLVM_23_1
 }
 
 fn validate(

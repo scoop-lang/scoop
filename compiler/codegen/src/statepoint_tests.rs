@@ -160,8 +160,11 @@ fn assert_machine_root_counts(
 fn explicit_frames_publish_only_object_bases_and_restore_interior_addresses() {
     // No machine backend is needed to exercise the post-RS4GC pass.
     for profile in [
-        scoop_target_data::LINUX_ARMV7_GNU_LLVM_22_1,
-        scoop_target_data::WASM32_WASIP1_LLVM_22_1,
+        scoop_target_data::LINUX_ARMV7_GNU_LLVM_23_1,
+        scoop_target_data::LINUX_ARMV7_MUSL_LLVM_23_1,
+        scoop_target_data::WASM32_WASIP1_LLVM_23_1,
+        scoop_target_data::WASM32_WASIP2_LLVM_23_1,
+        scoop_target_data::WASM32_WASIP3_LLVM_23_1,
     ] {
         let profile = ValidatedBackendProfile::for_selection(profile).unwrap();
         let context = Context::create();

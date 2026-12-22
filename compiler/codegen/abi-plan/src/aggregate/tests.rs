@@ -226,7 +226,7 @@ fn sysv_exhaustion_rolls_back_the_entire_aggregate() {
 
 #[test]
 fn win64_aggregates_match_clang_in_both_windows_environments() {
-    // Clang 22.1 MSVC and MinGW use integer carriers even for float structs.
+    // Clang 23.1 MSVC and MinGW use integer carriers even for float structs.
     for size in 1..=32 {
         for position in [AbiValuePosition::Argument, AbiValuePosition::Result] {
             let value = layout(size, 1, &[(0, AbiCarrier::Integer(8))]);

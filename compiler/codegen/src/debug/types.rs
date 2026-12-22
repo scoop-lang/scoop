@@ -171,7 +171,7 @@ impl<'ctx> DebugContext<'_, 'ctx> {
                 let signature =
                     self.builder
                         .create_subroutine_type(file, result, &parameters, DIFlags::PUBLIC);
-                // DISubroutineType is a DIType in LLVM. Inkwell 0.10 omits
+                // DISubroutineType is a DIType in LLVM. Inkwell 0.11 omits
                 // as_type() here; both wrappers are repr(transparent) over
                 // the same non-null metadata pointer and context lifetime.
                 unsafe {

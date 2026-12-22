@@ -28,7 +28,7 @@ struct Cli {
     dependencies: Vec<PathBuf>,
     #[arg(long = "runtime-objects")]
     runtime_index: Option<PathBuf>,
-    /// Native target triple, wasm32-wasip1 or wasm32-unknown-wasmgc.
+    /// Native target triple, wasm32-wasip1, wasm32-wasip2, wasm32-wasip3 or wasm32-unknown-wasmgc.
     #[arg(long)]
     target: String,
     /// Native C compiler driver for the selected target.
@@ -36,7 +36,7 @@ struct Cli {
     cc: Option<PathBuf>,
     #[arg(long)]
     cxx: Option<PathBuf>,
-    /// Darwin/HMOS LLD or Windows linker executable.
+    /// Darwin/HMOS LLD, Windows linker or WASI command linker.
     #[arg(long)]
     linker: Option<PathBuf>,
     #[arg(long)]

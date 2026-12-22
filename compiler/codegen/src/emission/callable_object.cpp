@@ -72,7 +72,7 @@ scoop_emit_callable_object(LLVMTargetMachineRef Target, LLVMModuleRef Module,
   raw_svector_ostream Stream(Bytes);
   legacy::PassManager PM;
 
-  // Use LLVM 22.1's standard target pipeline. Construct its AsmPrinter here
+  // Use LLVM 23.1's standard target pipeline. Construct its AsmPrinter here
   // so the site observer sees exactly the instructions this printer emits.
   auto *Config = TM.createPassConfig(PM);
   Config->setDisableVerify(true);

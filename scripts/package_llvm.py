@@ -14,6 +14,7 @@ TOOLS = (
     "lld-link",
     "ld.lld",
     "wasm-ld",
+    "wasm-component-ld",
     "llvm-ar",
     "llvm-ranlib",
     "llvm-readobj",

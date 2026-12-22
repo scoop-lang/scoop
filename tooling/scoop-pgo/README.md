@@ -56,7 +56,7 @@ perf record -e cycles:u -j any,u --buildid-all -o target/cpu/perf.data -- target
 scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data target/cpu/perf.data -o target/decoder-pgo
 ```
 
-在第一步用 `--rebuild-cone scoop:scoop.json` 可将库的独立正文纳入采集映射。反馈构建沿用相同库范围。转换按 ELF build ID 匹配映像，读取匹配的调试文件及本次编译的符号映射。`samples/profile.json` 记录函数和调用位置的相对样本权重，并列出歧义与未归属的权重。输入未变时可复用 `samples/counts.sampleprof` 和索引。给最后一步添加 `--emit optimizations --dump-dir target/cpu/decisions` 可查看采用 `cpu-sample` 的调用点。开发工具链可用 `--llvm-profgen` 和 `--llvm-profdata` 指定同版 LLVM 22.1 工具。
+在第一步用 `--rebuild-cone scoop:scoop.json` 可将库的独立正文纳入采集映射。反馈构建沿用相同库范围。转换按 ELF build ID 匹配映像，读取匹配的调试文件及本次编译的符号映射。`samples/profile.json` 记录函数和调用位置的相对样本权重，并列出歧义与未归属的权重。输入未变时可复用 `samples/counts.sampleprof` 和索引。给最后一步添加 `--emit optimizations --dump-dir target/cpu/decisions` 可查看采用 `cpu-sample` 的调用点。开发工具链可用 `--llvm-profgen` 和 `--llvm-profdata` 指定同版 LLVM 23.1 工具。
 
 ## 数据与失败处理
 
@@ -87,4 +87,4 @@ cargo build -p scoop -p scoopc -p scoop-pm -p scoop-pgo --bins
 python3 scripts/build_external_command.py scoop-pgo --sysroot /path/to/development/sysroot
 ```
 
-主驱动分发时向子进程传递 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。直接调用独立程序可传 `--scoop`、`--sysroot`；开发目录还可通过 `--llvm-profdata` 指定配套 LLVM 22.1 工具。正式安装从自身 LLVM 工具目录定位，不从任意 PATH 选择另一版本。`--profile`、`--release`、`--profile-use`、`--profile-use-required` 由命令管理，显式传入会报错；`--emit-slib` 和 `--tests` 不属于训练入口。
+主驱动分发时向子进程传递 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。直接调用独立程序可传 `--scoop`、`--sysroot`；开发目录还可通过 `--llvm-profdata` 指定配套 LLVM 23.1 工具。正式安装从自身 LLVM 工具目录定位，不从任意 PATH 选择另一版本。`--profile`、`--release`、`--profile-use`、`--profile-use-required` 由命令管理，显式传入会报错；`--emit-slib` 和 `--tests` 不属于训练入口。

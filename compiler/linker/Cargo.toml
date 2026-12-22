@@ -13,7 +13,7 @@ ar_archive_writer.workspace = true
 fs4.workspace = true
 serde_json.workspace = true
 serde.workspace = true
-wasmparser.workspace = true
+wasmparser = { workspace = true, features = ["component-model"] }
 scoop-identity.workspace = true
 scoop-source.workspace = true
 scoop-lir.workspace = true

@@ -6,9 +6,9 @@ use super::*;
 
 #[test]
 fn indexed_reader_preserves_zero_records_and_rejects_invalid_input() {
-    // LLVM 22.1 llvm-profdata merge, without sparse mode, from two text records:
+    // LLVM 23.1 llvm-profdata merge, without sparse mode, from two text records:
     // live: hash 42, counts [7, 0, 11]; cold: hash 17, counts [0, 0].
-    let bytes = include_str!("llvm22-profile.hex")
+    let bytes = include_str!("llvm23-profile.hex")
         .split_ascii_whitespace()
         .map(|byte| u8::from_str_radix(byte, 16).unwrap())
         .collect::<Vec<_>>();

@@ -41,7 +41,7 @@ def resolve(binary, addresses, names, tools=None, bias=0):
         return {}
     symbolizer = str(tools / "llvm-symbolizer") if tools else "scoop-llvm-symbolizer"
     binary = Path(binary)
-    # LLVM 22 prefers executable symbols over DWARF names. In a stripped Mach-O,
+    # LLVM 23 prefers executable symbols over DWARF names. In a stripped Mach-O,
     # its remaining C entry symbol can incorrectly cover later Scoop functions.
     # Use the matching sidecar directly when present; LLVM still owns all parsing.
     debug_object = next(

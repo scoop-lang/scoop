@@ -38,7 +38,7 @@ fn release_pipelines(fold_exhaustive: bool) -> (&'static str, &'static str) {
                 concat!(
                     "sroa,mem2reg,instcombine<no-verify-fixpoint>,early-cse,reassociate,",
                     "constraint-elimination,correlated-propagation,sccp,instcombine<no-verify-fixpoint>,",
-                    "gvn<no-pre;no-load-pre;no-split-backedge-load-pre>,bdce,memcpyopt,dse,adce,",
+                    "gvn<no-scalar-pre;no-load-pre;no-split-backedge-load-pre>,bdce,memcpyopt,dse,adce,",
                     "early-cse<memssa>,unreachableblockelim,", $cfg,
                     ",loop-simplify,lcssa,loop-mssa(loop-rotate,licm,simple-loop-unswitch<nontrivial;trivial>),",
                     "loop(indvars),loop-load-elim,loop-unroll<O2;full-unroll-max=4;no-partial;no-peeling;no-profile-peeling;no-runtime;no-upperbound>,",
@@ -48,7 +48,7 @@ fn release_pipelines(fold_exhaustive: bool) -> (&'static str, &'static str) {
                 concat!(
                     "sroa,mem2reg,instcombine<no-verify-fixpoint>,early-cse,reassociate,",
                     "constraint-elimination,correlated-propagation,sccp,instcombine<no-verify-fixpoint>,",
-                    "gvn<no-pre;no-load-pre;no-split-backedge-load-pre>,bdce,memcpyopt,dse,adce,",
+                    "gvn<no-scalar-pre;no-load-pre;no-split-backedge-load-pre>,bdce,memcpyopt,dse,adce,",
                     $managed_cfg, ",early-cse<memssa>,unreachableblockelim"
                 ),
             )

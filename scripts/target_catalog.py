@@ -48,9 +48,11 @@ IOS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == 
 IOS_NATIVE_TARGETS = dict.fromkeys(IOS_TARGETS, ("Darwin", "/usr/bin/clang"))
 HMOS_TARGET = "aarch64-unknown-linux-ohos"
 HMOS_PRODUCER = "aarch64-apple-darwin"
-ARMHF_TARGET = "armv7-unknown-linux-gnueabihf"
-WASI_TARGET = "wasm32-wasip1"
-CROSS_NATIVE_TARGETS = dict.fromkeys((HMOS_TARGET, ARMHF_TARGET, WASI_TARGET), (None, "clang"))
+ARMHF_TARGETS = tuple(name for name, target in TARGETS.items() if target["arch"] == "armv7")
+WASI_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "wasi")
+EXPLICIT_TARGETS = ARMHF_TARGETS + WASI_TARGETS
+EXPLICIT_PRODUCER = "x86_64-unknown-linux-gnu"
+CROSS_NATIVE_TARGETS = dict.fromkeys((HMOS_TARGET, *EXPLICIT_TARGETS), (None, "clang"))
 
 
 def produced_targets(host):
@@ -62,6 +64,8 @@ def produced_targets(host):
     ]
     if host == "aarch64-apple-darwin":
         targets.append(WASM_GC)
+    if host == EXPLICIT_PRODUCER:
+        targets.extend(EXPLICIT_TARGETS)
     return targets
 
 

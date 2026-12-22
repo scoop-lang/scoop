@@ -131,7 +131,7 @@ pub(in super::super) fn cone() -> ConeRecord {
 }
 
 pub(super) fn selection() -> ValidatedLirTargetSelection {
-    scoop_target_data::DARWIN_AARCH64_LLVM_22_1
+    scoop_target_data::DARWIN_AARCH64_LLVM_23_1
 }
 
 pub(in super::super) fn c_bridge_profile() -> CBridgeToolchainProfileV1 {

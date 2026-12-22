@@ -14,7 +14,14 @@ from pathlib import Path
 
 from build_support import GUI_ROOT_CONES, ROOT, SYSTEM_CONES, build_lock
 from library_sources import BUNDLED_CONES, cone_directories, public_headers
-from target_catalog import COMPILATION_TARGETS, TARGET_FACTS, UNWIND_TARGETS, WASM_GC
+from target_catalog import (
+    ARMHF_TARGETS,
+    COMPILATION_TARGETS,
+    TARGET_FACTS,
+    UNWIND_TARGETS,
+    WASI_TARGETS,
+    WASM_GC,
+)
 
 
 def host_path(carrier):
@@ -375,6 +382,10 @@ def main():
         parser.error(
             "Wasm GC system libraries use no native runtime, toolchain or profiling inputs"
         )
+    if args.target in ARMHF_TARGETS and not args.native_sysroot:
+        parser.error(f"{args.target} requires --native-sysroot pointing to an armhf SDK")
+    if args.target in WASI_TARGETS and not args.native_sysroot:
+        args.native_sysroot = args.sysroot.resolve() / "lib" / args.target / "native/sysroot"
     if args.profiling != (args.profile_runtime is not None):
         parser.error("--profiling and --profile-runtime must be used together")
     if args.profile_runtime is not None:

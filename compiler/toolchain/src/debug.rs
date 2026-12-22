@@ -93,7 +93,7 @@ impl NativeDebugTools {
 fn llvm_tool(name: &str) -> Result<PathBuf, ToolchainError> {
     let mut candidates = Vec::new();
     let executable = crate::host_executable_name(name);
-    if let Some(prefix) = std::env::var_os("LLVM_SYS_221_PREFIX") {
+    if let Some(prefix) = std::env::var_os("LLVM_SYS_231_PREFIX") {
         candidates.push(PathBuf::from(prefix).join("bin").join(&executable));
     }
     candidates.push(crate::installed_host_tool(&format!("scoop-{name}"))?);
@@ -118,7 +118,7 @@ fn llvm_tool(name: &str) -> Result<PathBuf, ToolchainError> {
     )
     .with_help(
         scoop_source::DiagnosticCode::H2301,
-        "set LLVM_SYS_221_PREFIX to the LLVM 22.1 installation",
+        "set LLVM_SYS_231_PREFIX to the LLVM 23.1 installation",
     ))
 }
 
@@ -128,7 +128,7 @@ mod tests {
     use scoop_process::CommandExt;
 
     #[test]
-    #[ignore = "requires host LLVM 22 debug tools"]
+    #[ignore = "requires host LLVM 23 debug tools"]
     fn host_objcopy_is_executable_for_an_elf_cross_target() {
         let NativeDebugTools::Elf { objcopy } =
             NativeDebugTools::resolve(scoop_target_data::HMOS_AARCH64).unwrap()
@@ -140,6 +140,6 @@ mod tests {
             .scoop_output()
             .unwrap();
         assert!(output.status.success());
-        assert!(String::from_utf8_lossy(&output.stdout).contains("LLVM version 22."));
+        assert!(String::from_utf8_lossy(&output.stdout).contains("LLVM version 23."));
     }
 }

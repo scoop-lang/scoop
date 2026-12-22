@@ -11,7 +11,13 @@ import package_component
 import package_manifest
 import package_windows
 import release_build
-from target_catalog import COMPILATION_TARGETS, PROFILING_TARGETS, WASM_GC, produced_targets
+from target_catalog import (
+    COMPILATION_TARGETS,
+    EXPLICIT_TARGETS,
+    PROFILING_TARGETS,
+    WASM_GC,
+    produced_targets,
+)
 
 
 def argument_parser(description=__doc__, *, include_version=True):
@@ -35,7 +41,9 @@ def selected_targets(parser, args):
     targets = list(dict.fromkeys(args.target or produced))
     allowed = set(produced)
     if args.scope == "all":
-        allowed.update(COMPILATION_TARGETS if args.prepared_sysroot else [WASM_GC])
+        allowed.update(
+            COMPILATION_TARGETS if args.prepared_sysroot else [WASM_GC, *EXPLICIT_TARGETS]
+        )
     if extra := set(targets) - set(allowed):
         parser.error(
             f"{args.host} does not produce {', '.join(sorted(extra))}. "

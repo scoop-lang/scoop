@@ -235,7 +235,7 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
         name.set_initializer(&value);
         let intrinsic = Intrinsic::find("llvm.instrprof.increment.step")
             .and_then(|intrinsic| intrinsic.get_declaration(module, &[]))
-            .expect("LLVM 22.1 provides the non-overloaded instrprof increment");
+            .expect("LLVM 23.1 provides the non-overloaded instrprof increment");
         Ok(Self {
             name,
             intrinsic,

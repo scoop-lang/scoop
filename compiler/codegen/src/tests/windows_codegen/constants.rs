@@ -110,7 +110,7 @@ fn windows_constant_pools_follow_callable_selection_and_preserve_alignment() {
                 .unwrap();
             let bytes = member.bytes.clone();
             let file = object::File::parse(bytes.as_slice()).unwrap();
-            scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(
+            scoop_slib::validate_scoop_lir_llvm_23_1_object_envelope_v1(
                 input.module().target.meta.target_profile,
                 &bytes,
             )

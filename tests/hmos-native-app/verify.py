@@ -24,7 +24,7 @@ class Validation:
         self.suffix = ".exe" if os.name == "nt" else ""
         self.hdc = [self.sdk / "toolchains" / f"hdc{self.suffix}", "-t", args.device]
         self.remote = f"/data/local/tmp/scoop-hmos-native-app-{os.getpid()}"
-        self.environment = dict(os.environ, LLVM_SYS_221_PREFIX=str(args.llvm.resolve()))
+        self.environment = dict(os.environ, LLVM_SYS_231_PREFIX=str(args.llvm.resolve()))
 
     def command(self, name, command, *, timeout=600):
         result = subprocess.run(
@@ -262,7 +262,7 @@ def main():
     parser.add_argument("--scoop", type=Path, required=True)
     parser.add_argument("--sysroot", type=Path, required=True)
     parser.add_argument("--sdk", type=Path, required=True, help="OpenHarmony SDK root")
-    parser.add_argument("--llvm", type=Path, required=True, help="Host LLVM 22 prefix")
+    parser.add_argument("--llvm", type=Path, required=True, help="Host LLVM 23 prefix")
     parser.add_argument("--device", required=True, help="Connected ARM64 HDC target ID")
     parser.add_argument("--work-dir", type=Path, required=True)
     cases = ("smoke", "paths", "aapcs64", "core", "native_app", "gc")

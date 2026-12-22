@@ -48,7 +48,7 @@ Windows target、COFF、调用 ABI、runtime、GC / EH 与链接支持由 [Windo
 
 ## 3. 工具调研与最小实验
 
-LLVM 22.1 的标准调试元数据和 debug records 足以承担底层表示；inkwell 0.10 已提供编译单元、文件、函数、词法块、基础／聚合类型和变量记录接口。复杂类型所需的具体绑定以实际实现为准，优先使用已有 inkwell / llvm-sys，不新建调试格式 writer。[R1]
+LLVM 23.1 的标准调试元数据和 debug records 足以承担底层表示。inkwell 0.11 已提供编译单元、文件、函数、词法块、基础／聚合类型和变量记录接口。复杂类型所需的具体绑定以实际实现为准，优先使用已有 inkwell / llvm-sys，不新建调试格式 writer。[R1]
 
 设计阶段在 macOS/AArch64 做了以下独立工具实验；其结果不能替代后续真实 Scoop 验收：
 
@@ -171,7 +171,7 @@ DIFile 将文件名与目录分开描述，验收实际完整路径，而不只�
 
 正式原生 Scoop 语言支持需要独立登记语言编号、增加 LLDB LanguageType / TypeSystem 等支持。届时替换语言标记和对应 debugger 插件，不改变运行 ABI。[R6]
 
-LLVM 22 的变量描述优先按新 debug records 接口使用；inkwell 部分接口名称仍包含 dbg.declare / dbg.value。应验证其 LLVM 22 分支，不把旧版 intrinsic 的使用方式直接套入新接口。完整调试元数据在执行 LLVM 优化前完成并 finalize。[R1]
+LLVM 23 的变量描述使用 debug records 接口，通过 llvm-sys 插入 declare 和 value 记录。完整调试元数据在执行 LLVM 优化前完成并 finalize。[R1]
 
 ### 6.2 类型描述
 

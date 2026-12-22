@@ -256,7 +256,10 @@ fn libc_environment_does_not_change_runtime_component_selection() {
 fn explicit_roots_do_not_link_stack_walkers_or_native_unwinders() {
     for (target, image, os) in [
         (scoop_target_data::LINUX_ARMV7_GNU, "elf", "linux"),
+        (scoop_target_data::LINUX_ARMV7_MUSL, "elf", "linux"),
         (scoop_target_data::WASM32_WASIP1, "static", "wasi"),
+        (scoop_target_data::WASM32_WASIP2, "static", "wasi"),
+        (scoop_target_data::WASM32_WASIP3, "static", "wasi"),
     ] {
         let profile = ValidatedRuntimeBuildProfile::for_target(target).unwrap();
         let files = profile.runtime_sources(false);
@@ -279,7 +282,7 @@ fn explicit_roots_do_not_link_stack_walkers_or_native_unwinders() {
             || file.contains("libbacktrace")
             || file.contains("lsda")
             || file.ends_with(".S")));
-        let wasi = target == scoop_target_data::WASM32_WASIP1;
+        let wasi = os == "wasi";
         assert_eq!(files.contains(&"runtime/src/startup/load.c"), !wasi);
         assert_eq!(files.contains(&"runtime/src/startup/modules.c"), !wasi);
         assert_eq!(files.contains(&"runtime/src/thread/foreign.c"), !wasi);
@@ -299,8 +302,16 @@ fn explicit_roots_do_not_link_stack_walkers_or_native_unwinders() {
 
 #[test]
 fn explicit_frames_select_the_executor_separately_from_the_frame_protocol() {
-    use scoop_target_data::{LINUX_ARMV7_GNU, WASM32_WASIP1};
-    for (target, single) in [(LINUX_ARMV7_GNU, false), (WASM32_WASIP1, true)] {
+    use scoop_target_data::{
+        LINUX_ARMV7_GNU, LINUX_ARMV7_MUSL, WASM32_WASIP1, WASM32_WASIP2, WASM32_WASIP3,
+    };
+    for (target, single) in [
+        (LINUX_ARMV7_GNU, false),
+        (LINUX_ARMV7_MUSL, false),
+        (WASM32_WASIP1, true),
+        (WASM32_WASIP2, true),
+        (WASM32_WASIP3, true),
+    ] {
         let serial = single || cfg!(feature = "gc-serial");
         let profile = ValidatedRuntimeBuildProfile::for_target(target).unwrap();
         let flags = profile.runtime_c_flags();

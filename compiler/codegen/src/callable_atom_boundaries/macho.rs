@@ -1,4 +1,4 @@
-//! Fail-closed view of the LLVM 22.1 callable Mach-O layout.
+//! Fail-closed view of the LLVM 23.1 callable Mach-O layout.
 
 use object::macho;
 

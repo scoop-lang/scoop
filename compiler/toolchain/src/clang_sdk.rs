@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 pub(crate) fn llvm_tool(name: &str, explicit: Option<&Path>) -> Result<PathBuf, ToolchainError> {
     let executable = crate::host_executable_name(name);
     let bundled = crate::paths::bundled_llvm_tool(name)?;
-    let development = std::env::var_os("LLVM_SYS_221_PREFIX")
+    let development = std::env::var_os("LLVM_SYS_231_PREFIX")
         .map(|prefix| PathBuf::from(prefix).join("bin").join(&executable));
     let default = std::iter::once(bundled)
         .chain(development)
@@ -51,7 +51,26 @@ pub(crate) fn resolve(
     let source = temporary.path().join("probe.c");
     let output = temporary.path().join("probe.o");
     let wasi = is_wasi(target);
-    std::fs::write(&source, if wasi { WASI_PROBE } else { PROBE })
+    let probe = if wasi {
+        let preview = scoop_target_data::definition(target.id())
+            .expect("registered target")
+            .env;
+        format!(
+            r#"
+#if __has_include(<wasi/version.h>)
+#include <wasi/version.h>
+// Clang also predefines its target preview. A conflicting SDK can therefore
+// leave both the requested macro and a different preview macro defined.
+#if !defined(__wasi{preview}__) || (defined(__wasip1__) + defined(__wasip2__) + defined(__wasip3__)) != 1
+#error wrong WASI headers for {preview}
+#endif
+#endif
+{WASI_PROBE}"#
+        )
+    } else {
+        PROBE.to_owned()
+    };
+    std::fs::write(&source, probe)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let mut command = Command::new(&driver);
     command
@@ -73,7 +92,11 @@ pub(crate) fn resolve(
     if !macros.status.success() {
         return Err(error(
             scoop_source::DiagnosticCode::E2303,
-            String::from_utf8_lossy(&macros.stderr).trim(),
+            format!(
+                "C headers for {}: {}",
+                target.contract().canonical_triple(),
+                String::from_utf8_lossy(&macros.stderr).trim()
+            ),
         ));
     }
     let text = std::str::from_utf8(&macros.stdout)

@@ -34,7 +34,7 @@ M42 的平台无关标准基础库按 [标准基础库规范](SCOOP-STDLIB-SPEC.
 
 ### 1.2 显式根帧和 32 位布局
 
-ARMv7 Linux 和 WASI 的裸指针、元数据指针、托管槽与函数指针各为 4 字节，对齐 4。对象头仍占 16 字节，TD 之后补齐至偏移 8，GC 字、数组长度及统计量保持 64 位。接口两个分量占 8 字节。页表按地址空间宽度覆盖块号，分配和数组字节计算先检查范围后缩窄。WASI 使用单线程和非共享线性内存，ARM Linux 使用 POSIX 线程。WASI 的 GC 耗时采用单调时钟，不提供 RSS，已释放区间用填充值隔离，不请求操作系统丢弃物理页。两个显式帧目标均不提供物理栈回溯。
+ARMv7 Linux 和 WASI 的裸指针、元数据指针、托管槽与函数指针各为 4 字节，对齐 4。对象头仍占 16 字节，TD 之后补齐至偏移 8，GC 字、数组长度及统计量保持 64 位。接口两个分量占 8 字节。页表按地址空间宽度覆盖块号，分配和数组字节计算先检查范围后缩窄。WASI 使用单线程和非共享线性内存，ARM Linux 使用 POSIX 线程，两种 libc 都使用硬浮点 ABI，musl 使用 64 位 time_t。WASI 的 GC 耗时采用单调时钟，不提供 RSS，已释放区间用填充值隔离，不请求操作系统丢弃物理页。五个显式帧目标均不提供物理栈回溯。
 
 显式根帧目标不读取返回 PC、寄存器或机器栈图。每个线程维护可写根链，调用前发布活对象槽和带扫描描述的存储区，停稳期间由 §3 的同一收集器扫描与回写。调用后先恢复更新的引用，正常与异常出口均退链。没有活根时沿用父链，原生过渡和重入保持外层链可见。对象内部地址以重定位后的基址重建。栈图目标的机器栈遍历规则保持不变。
 
@@ -594,7 +594,7 @@ collector 在移动规划之前固定全部活动帧引用的 GC 对象，并把
 
 ### 3.5 线程与握手
 
-当前线程的存储、登记表与生命周期、停世界协调各有独立职责。绑定和解除绑定同步维护当前状态、poll 和 context 槽。多线程目标以 TLS 隔离不同 mutator，WASI 命令模块使用唯一的一组槽。登记与解除登记仍遵守世界状态和外来线程退出规则。单线程执行仍须正确处理同一线程上的 native 回调重入。
+当前线程的存储、登记表与生命周期、停世界协调各有独立职责。绑定和解除绑定同步维护当前状态、poll 和 context 槽。多线程目标以 TLS 隔离不同 mutator，WASI 的每个命令实例使用唯一的一组槽。P3 中挂起与恢复由组件 ABI 和 libc 管理，恢复同一任务的线性栈指针和 TLS 基址后继续执行。命令期间只有一个 Scoop mutator，根帧链、活动栈边界和待传播异常随它保留。协作式 pthread 支持不引入并行 GC 或语言线程。登记与解除登记仍遵守世界状态和外来线程退出规则。单线程执行仍须正确处理同一线程上的 native 回调重入。
 
 每个参与 managed 执行的线程都有已登记的 thread state。原子 mode 明确区分 `MANAGED`、`MANAGED_PENDING`、`NATIVE_SAFE`、`NATIVE_SAFE_RETURNING`、`NATIVE_BORROWED`、`PARKED` 与 `COLLECTOR`；这些是 runtime 内部状态，不新增语言可见状态或改变已有公开状态码。根的发布与恢复具有 release/acquire 同步，NativeSafe 无锁返回与 collector 停顿请求之间还须满足下述 seq_cst 握手，不能丢失 collection 请求。
 
@@ -977,7 +977,7 @@ Cycle 的 path 在复制为 managed String 之前保持稳定，随后调用已�
 
 ### 5.2 Personality 与 landing pad
 
-`scoop_eh_personality` 消费 LLVM 22.1 Itanium LSDA，只接受 Scoop catch-all 与 cleanup；源码 catch 类型在 landing pad 后按普通类型关系匹配，不使用 C++ RTTI。
+`scoop_eh_personality` 消费 LLVM 23.1 Itanium LSDA，只接受 Scoop catch-all 与 cleanup；源码 catch 类型在 landing pad 后按普通类型关系匹配，不使用 C++ RTTI。
 
 runtime 构建从所选 backend profile 取得 LPStart、TType、call-site 和省略类型表的编码，并作为普通 C 编译输入传给 personality 和 LSDA reader。当前 profile 的 LPStart 为 `DW_EH_PE_omit (0xff)`，call-site 为 ULEB128。有 catch-all 时，按 backend 的 TType 编码确定唯一全零类型表项的宽度。间接 PC 相对编码 `0x9b` 为 4 字节，LLVM 在 AArch64 ELF 上发出的 `0x9c` 为 8 字节，Windows AMD64 的 `DW_EH_PE_absptr (0x00)` 使用指针宽度。profile 未单列省略类型表的编码时使用 LSDA 的标准 `DW_EH_PE_omit (0xff)`，此时所有 call-site action 为零，有效表在 call-site 表结束。
 

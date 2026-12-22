@@ -11,7 +11,7 @@ Scoop 的 0.x 版本中，语言、库和工具随主线一起演进。开发按
 | 运行时 | 分代 Immix、精确栈根、线程协作、异常与原生栈，以及 runtime image 注册。[运行时规范](specs/SCOOP-RUNTIME-SPEC.md) · [实现入口](../runtime/README.md) · [静态组合与验证](runtime/PROGRESS.md) |
 | 系统库 | 工具链提供 `scoop.core` 与 `scoop.test`。`scoop.std`、`scoop.platform` 及其他基础库、图形库通过 registry 分发。单文件仅隐式依赖 core，通过 `//! dep` 显式声明其余直接依赖。各库规范列出公开合同与平台条件。[系统库源码](../sysroot/src/) · [领域规范](specs/) |
 | 开发工具 | 构建、测试、格式化、文档生成、LSP 和原生调试工具可从安装包使用。编解码、命令行参数和数据库行映射[生成器](https://github.com/scoop-lang/scoop-generators)可在 [`build-dependencies`](specs/SCOOP-PACKAGE-SPEC.md#25-生成器构建依赖) 中声明，或用 `scoop install` 单独安装。API 阅读器 [scoop-api](https://github.com/scoop-lang/scoop-api) 和桌面应用打包工具 [scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 通过 registry 发布。通过 [`scoop pm search` 与 `scoop pm info`](specs/SCOOP-PACKAGE-SPEC.md#84-包发现) 检索静态目录并查看版本详情。可通过 [`scoop pm publish --registry local` 和 `scoop install`](specs/SCOOP-PACKAGE-SPEC.md#92-发布到本机仓库) 在本机发布包、安装命令、子命令与 generator。registry 格式 2 已支持按 Cone 版本限制 triple，按目标发布、锁定和获取随包静态库。[registry 分阶段计划](package-manager/REGISTRY-V1.md#8-实施顺序与验收) · [包管理规范](specs/SCOOP-PACKAGE-SPEC.md) · [编辑器工具](../tooling/README.md) · [调试交付范围](debugging/IMPLEMENTATION.md) |
-| 目标与发行 | 编译器登记了 macOS、iOS、Linux、Windows、鸿蒙 ARM64 和 wasm32 GC 目标。Linux 支持 x86_64、ARM64 和 ARMv7 GNU 硬浮点。普通 wasm32 目标使用 WASI Preview 1。ARM64 的 GNU 宿主可构建 GNU 与 musl 程序，GNU 目标另有桌面库。鸿蒙交付范围与实际宿主验证见[执行方案](harmonyos/EXECUTION-PLAN.md)。[Linux ARM64 验收](linux-arm64/VALIDATION.md) · [目标合同](specs/SCOOP-IMPL-SPEC.md) · [发行配置](../scripts/release.toml) · [构建与验证](../scripts/README.md) |
+| 目标与发行 | 编译器登记了 macOS、iOS、Linux、Windows、鸿蒙 ARM64 和 wasm32 GC 目标。Linux 支持 x86_64、ARM64 和 ARMv7 硬浮点的 GNU 与 musl 环境。普通 wasm32 使用 WASI Preview 1 核心模块或 WASI 0.2、0.3 命令组件。ARM64 的 GNU 宿主可构建 GNU 与 musl 程序，GNU 目标另有桌面库。鸿蒙交付范围与实际宿主验证见[执行方案](harmonyos/EXECUTION-PLAN.md)。[Linux ARM64 验收](linux-arm64/VALIDATION.md) · [目标合同](specs/SCOOP-IMPL-SPEC.md) · [发行配置](../scripts/release.toml) · [构建与验证](../scripts/README.md) |
 
 - 图集支持从精灵表裁图、兼容目标打包和有序精灵批绘。自绘帧与 GIF 共用帧序列，每个视图独立计时。同一 UI 宿主可跨窗口共用控件端态、静态图标和透明度棋盘。[图集设计与实测](graphics/atlas/DESIGN.md)
 - macOS、Linux GNU 和 Windows 的 `scoop.audio` 可预载 WAV 音效并混入带背压的 PCM 流。双人坦克示例分块合成背景音乐，由程序按消费进度重播或换曲。[播放库规范](specs/SCOOP-AUDIO-SPEC.md) · [可运行示例](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/README.md)
@@ -23,7 +23,7 @@ Scoop 的 0.x 版本中，语言、库和工具随主线一起演进。开发按
 ## 后续工作
 
 - wasm32 GC 已用 `scoop.math` 在本地 registry 验证 C 标量调用和增量构建，见[验收记录](wasm/web/VALIDATION.md)。继续用 `scoop.regex` 接入共用线性内存、记录 ABI 与随包 PCRE2。接着以 C++ 和静态函数指针支持 Skia 离屏绘制，再接入托管回调，在浏览器运行 `scoop.ui` 和文本编辑。[调研记录](wasm/web/INVESTIGATION.md) · [设计](wasm/web/DESIGN.md) · [分阶段计划](wasm/web/IMPLEMENTATION-PLAN.md)
-- [ARMv7 Linux 与普通 wasm32](../scripts/README.md#显式根帧交叉目标) 复用 LLVM、显式根帧与 Immix，已覆盖系统库和命令行程序。wasm64 尚未登记。
+- [ARMv7 Linux 与普通 wasm32](../scripts/README.md#显式根帧交叉目标) 复用 LLVM、显式根帧与 Immix，由 LLVM 23.1.8 交叉编译并支持命令行运行和测试。四个宿主共享 [18 个发行目标](distribution/SHARED-TARGETS.md)，[验证范围](distribution/VALIDATION.md)按安装、链接和执行分别记录。wasm64 尚未登记。
 - 编译器性能优先处理真实工程中耗时或内存占用最大的阶段。冷编译、缓存命中和最终链接分别测量。[编译性能记录与后续优先级](compiler-performance/PROGRESS.md)
 - PGO 已保留循环分块、按内联副本评分、使用实测分支与接收者分布，并减少训练原子更新。后续先接入全程序热度、验证热库重编，再做多场景配权、多路分支与值分布、低扰动采集。[原型实测](profiling/VALIDATION.md#2026-12-08-反馈构建的循环分块与调用上下文) · [五项改进的顺序与验收](profiling/DESIGN.md#116-五项缺口的实施顺序与验收)
 - 程序执行性能按工作负载比较，GC、代码生成和内置库的改动分别保留正确性覆盖。[基准入口](../benchmark/README.md) · [已启用的优化](program-performance/ENABLED-OPTIMIZATIONS.md)

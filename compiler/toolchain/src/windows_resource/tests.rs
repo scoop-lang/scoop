@@ -10,13 +10,13 @@ fn windows_resources_compile_real_coff_and_follow_headers_and_assets() {
         .unwrap();
     let clang = PathBuf::from(std::env::var_os("SCOOP_TEST_CLANG").unwrap());
     for (index, (selection, compiler)) in [
-        (scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_22_1, None),
+        (scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_23_1, None),
         (
-            scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_22_1,
+            scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_23_1,
             Some("SCOOP_TEST_MINGW_MSVCRT"),
         ),
         (
-            scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_22_1,
+            scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_23_1,
             Some("SCOOP_TEST_MINGW_UCRT"),
         ),
     ]

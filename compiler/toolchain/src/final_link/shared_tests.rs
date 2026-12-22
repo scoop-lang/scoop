@@ -25,7 +25,7 @@ fn system_libraries(profile: &ValidatedFinalLinkProfile, command: &mut Command, 
         }
         ValidatedFinalLinkProfile::Linux(profile) => profile.append_system_libraries(command),
         ValidatedFinalLinkProfile::Wasi(profile) => {
-            command.args(&profile.inputs()[1..]);
+            command.args(profile.libraries());
         }
         ValidatedFinalLinkProfile::Hmos(profile) => profile.append_system_libraries(command),
         ValidatedFinalLinkProfile::Windows(_) => panic!("Unix test profile"),

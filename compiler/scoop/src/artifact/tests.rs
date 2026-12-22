@@ -37,7 +37,7 @@ fn closure_order_is_a_stable_projection_of_the_graph_order() {
     ];
     let plan = ArtifactClosurePlan::new(
         root,
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1.into(),
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1.into(),
         vec![core, right, left, root],
         nodes,
         edges,
@@ -57,7 +57,7 @@ fn closure_rejects_missing_artifact_before_projecting_purpose_handles() {
     let core = coordinate.identity().unwrap();
     let plan = ArtifactClosurePlan::new(
         core,
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1.into(),
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1.into(),
         vec![core],
         BTreeMap::from([(core, node(coordinate))]),
         [],
@@ -77,7 +77,7 @@ fn dependency_first_invariant_is_rechecked_by_the_closure_gate() {
     let root = root_coordinate.identity().unwrap();
     let plan = ArtifactClosurePlan::new(
         root,
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1.into(),
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1.into(),
         vec![root, core],
         BTreeMap::from([(core, node(core_coordinate)), (root, node(root_coordinate))]),
         [PlannedArtifactEdge::new(root, core, None)],
@@ -101,13 +101,13 @@ fn completed_nodes_share_artifact_data_with_their_closure() {
     let core = coordinate.identity().unwrap();
     let plan = ArtifactClosurePlan::new(
         core,
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1.into(),
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1.into(),
         vec![core],
         BTreeMap::from([(core, node(coordinate.clone()))]),
         [],
     );
     let archive = crate::test_artifacts::manifest_archive(
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
         ArtifactCapabilityProfile::Native,
         ConeRecord::new(coordinate, ConeKind::Library, ConeSourceForm::Manifest).unwrap(),
         "shared-artifact",
@@ -120,7 +120,7 @@ fn completed_nodes_share_artifact_data_with_their_closure() {
     std::fs::copy(&candidate, &cached_path).unwrap();
     let summary = read_artifact_manifest_summary(
         archive.as_bytes(),
-        scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+        scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
     )
     .unwrap();
     let artifact = BuildArtifact::from_result(candidate.clone(), summary);

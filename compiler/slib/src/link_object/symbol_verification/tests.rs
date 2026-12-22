@@ -15,14 +15,14 @@ use scoop_lir::{
 use super::*;
 use crate::{
     CanonicalScoopLirObjectUnitSetV1, PlannedLinkObjectMemberSetV1, PlannedStrongObjectSymbolSetV1,
-    validate_scoop_lir_llvm_22_1_object_envelope_v1,
+    validate_scoop_lir_llvm_23_1_object_envelope_v1,
 };
 
 #[test]
 fn reads_definition_symbols_and_primary_atom_range() {
     let fixture = fixture();
     let object = object_for_plan(&fixture.symbols, canonical_value);
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &object.bytes,
     )
@@ -64,7 +64,7 @@ fn rejects_duplicate_definition_symbols() {
         duplicate.symbol_offset,
         duplicate.string_indexes[1],
     );
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &duplicate.bytes,
     )
@@ -84,7 +84,7 @@ fn rejects_empty_atom_ranges() {
         | PlannedStrongObjectSymbolRoleV1::AtomBoundaryStart { .. }
         | PlannedStrongObjectSymbolRoleV1::AtomBoundaryEnd { .. } => 0,
     });
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &empty.bytes,
     )
@@ -122,7 +122,7 @@ fn rejects_overlapping_atom_ranges_across_one_member() {
         }
         _ => unreachable!("fixture has exactly two planned atoms"),
     });
-    let sections = validate_scoop_lir_llvm_22_1_object_envelope_v1(
+    let sections = validate_scoop_lir_llvm_23_1_object_envelope_v1(
         scoop_target_data::DARWIN_AARCH64,
         &overlapping.bytes,
     )

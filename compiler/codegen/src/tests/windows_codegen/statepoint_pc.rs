@@ -7,9 +7,9 @@ use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
 fn windows_statepoints_record_the_return_pc_before_seh_padding() {
     let directory = tempfile::tempdir().unwrap();
     for target in [
-        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_22_1,
-        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_22_1,
-        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_22_1,
+        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_23_1,
+        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_LLVM_23_1,
+        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_LLVM_23_1,
     ] {
         for invoke in [false, true] {
             let operation = if invoke { "invoke" } else { "call" };

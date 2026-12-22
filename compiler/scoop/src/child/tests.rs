@@ -41,7 +41,7 @@ fn success(id: [u8; 16]) -> ScoopcResponseEnvelopeV1 {
         ScoopcSuccessV1::new(
             scoop_slib::read_artifact_manifest_summary(
                 crate::test_artifacts::manifest_archive(
-                    scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+                    scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
                     scoop_slib::ArtifactCapabilityProfile::Native,
                     scoop_slib::ConeRecord::new(
                         scoop_identity::ConeCoordinate::reserved_core(),
@@ -53,7 +53,7 @@ fn success(id: [u8; 16]) -> ScoopcResponseEnvelopeV1 {
                     Vec::new(),
                 )
                 .as_bytes(),
-                scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
+                scoop_target_data::DARWIN_AARCH64_LLVM_23_1,
             )
             .unwrap(),
             Vec::new(),

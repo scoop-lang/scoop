@@ -166,7 +166,7 @@ pub(super) fn check(
         let bytes = member.bytes.clone();
         let object = object::File::parse(bytes.as_slice()).unwrap();
         let envelope =
-            scoop_slib::validate_scoop_lir_llvm_22_1_object_envelope_v1(emitted.target(), &bytes)
+            scoop_slib::validate_scoop_lir_llvm_23_1_object_envelope_v1(emitted.target(), &bytes)
                 .unwrap();
         let check_linkage = |request: scoop_identity::PersistentSymbolRequest| {
             let name = normalization.compiler_generated_object_symbol(request.symbol().as_str());
