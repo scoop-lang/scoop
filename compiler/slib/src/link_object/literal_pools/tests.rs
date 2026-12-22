@@ -348,3 +348,26 @@ fn table() -> (Vec<u8>, ValidatedBuiltinObjectSectionInventoryV1) {
         },
     )
 }
+
+#[test]
+fn macho_cstring_table_keeps_the_whole_terminated_literal() {
+    let bytes = [b'a', 0, 0, 4, 3, 5, 1, 0, b'z', 0];
+    let section = ObservedObjectSectionV1 {
+        segment_name: b"__TEXT".to_vec(),
+        section_name: b"__cstring".to_vec(),
+        virtual_address: 0x850,
+        file_offset: Some(0),
+        flags: ObjectSectionFlagsV1::MachO(object::macho::S_CSTRING_LITERALS),
+        byte_size: bytes.len() as u64,
+        alignment_power: 0,
+    };
+    let ordinal = NonZeroU32::new(2).unwrap();
+    let unit = literal_width(&section).unwrap();
+    assert_eq!(unit, 1);
+    let pool = read_pool(&bytes, &section, ordinal, 0x850, unit, 10).unwrap();
+    let pools = LiteralPools(vec![pool]);
+    assert_eq!(pools.at(ordinal, 0x853).unwrap().bytes(), &[4, 3, 5, 1, 0]);
+    assert_eq!(pools.at(ordinal, 0x858).unwrap().bytes(), &[b'z', 0]);
+    assert!(pools.at(ordinal, 0x85a).is_none());
+    assert!(read_pool(&bytes, &section, ordinal, 0x850, unit, 7).is_err());
+}

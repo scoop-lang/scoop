@@ -47,11 +47,15 @@ pub(super) fn literal_width(section: &ObservedObjectSectionV1) -> Option<usize> 
         (b"__TEXT", b"__literal8") | (b"", b".rodata.cst8") => Some(8),
         (b"__TEXT", b"__literal16") | (b"", b".rodata.cst16") => Some(16),
         (b"", b".rodata.cst32") => Some(32),
-        _ => elf_string_unit(section),
+        _ => string_unit(section),
     }
 }
 
-fn elf_string_unit(section: &ObservedObjectSectionV1) -> Option<usize> {
+fn string_unit(section: &ObservedObjectSectionV1) -> Option<usize> {
+    if let ObjectSectionFlagsV1::MachO(flags) = section.flags() {
+        return (flags & object::macho::SECTION_TYPE == object::macho::S_CSTRING_LITERALS)
+            .then_some(1);
+    }
     use object::elf::*;
     let ObjectSectionFlagsV1::Elf {
         section_type: SHT_PROGBITS,
@@ -192,7 +196,7 @@ fn read_pool(
     if bytes.len() % width != 0 {
         return Err(invalid());
     }
-    let string_ends = if elf_string_unit(section).is_some() {
+    let string_ends = if string_unit(section).is_some() {
         let ends: Vec<_> = bytes
             .chunks_exact(width)
             .enumerate()
