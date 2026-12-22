@@ -2,7 +2,7 @@
 
 本探针使用正式 `aarch64-unknown-linux-ohos` target 和 `scoop-hmos` 模板，验证 UI 移植方案需要的线程与系统接口。它保留模板的 Scoop native-app 计数器，增加 XComponent、单次 NativeVSync、libuv 观察 epoll、字体配置查询、UIContext 转换和 accessibility provider 查询。无需构建 Skia，也不使用早期实验的 musl 身份。
 
-[调研结果与正式移植方案](../../../../docs/harmonyos/UI-PLAN.md)。2026-11-29 在 macOS ARM64、SDK 26.0.1.120 / API 26、ARM64 模拟器 OpenHarmony 7.0.0.105 验证通过。
+[调研结果与正式移植方案](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PLAN.md)。2026-11-29 在 macOS ARM64、SDK 26.0.1.120 / API 26、ARM64 模拟器 OpenHarmony 7.0.0.105 验证通过。
 
 ## 复现
 

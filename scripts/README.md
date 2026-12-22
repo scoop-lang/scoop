@@ -102,7 +102,7 @@ python3 scripts/build_target.py --part vendor-gui --target "$target" \
 
 独立的 `scoop.tray` 通过 StatusNotifierItem／DBusMenu 提供 Linux 托盘，额外使用发行版维护的 libdbusmenu-glib 0.4 开发包（Debian／Ubuntu：`libdbusmenu-glib-dev`），不依赖 GTK3。单独执行 `python3 scripts/prepare_tray.py --target "$target" --build-dir "../scoop-work/tray/$target"`；`--development-prefix /path/to/usr` 同样支持解压的开发包。它只准备 `include/tray`、libdbusmenu 链接输入和许可，不改变 `scoop.window` 的依赖。完整打包由 `package_toolchain.py --tray-prefix /path/to/usr` 选择来源。消费托盘的程序运行时需要系统 `libdbusmenu-glib.so.4` 和支持该协议的桌面宿主；未使用托盘的 window／UI 应用无需此额外运行库。注册成功不保证宿主显示了图标，Linux 不提供原生托盘矩形查询。
 
-随后按普通 `prepare_sysroot.py` 流程构建 GUI Cones。运行时动态使用以上系统图形库。显示后端由 `SCOOP_WINDOW_BACKEND=wayland`／`x11` 选择，默认优先环境中的 Wayland。测试和运行限制见 [Linux GUI 记录](../docs/linux-gui/PROGRESS.md)。
+随后按普通 `prepare_sysroot.py` 流程构建 GUI Cones。运行时动态使用以上系统图形库。显示后端由 `SCOOP_WINDOW_BACKEND=wayland`／`x11` 选择，默认优先环境中的 Wayland。测试和运行限制见 [Linux GUI 记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/linux-gui/PROGRESS.md)。
 
 `--sysroot` 默认为仓库的 `sysroot`，`--runtime-root` 默认为仓库的 `runtime`；可显式选择 `--cache-dir`、`--scoopc` 和现有 native 工具参数。维护脚本默认将工作目录放在仓库已忽略的 `tmp` 下，避免占用 HOME 所在磁盘；也可显式指定其他磁盘。构建缓存、中间产物和辅助程序的 Rust target 目录保存在工作目录或显式 `CARGO_TARGET_DIR`，不要选择绝对路径 `/tmp`。目标输出为 `sysroot/lib/<triple>`，公开头文件为 `sysroot/include`。
 
@@ -132,7 +132,7 @@ python3 scripts/build_target.py --part vendor-gui --target aarch64-unknown-linux
   --work-dir ../scoop-work --sysroot sysroot --gn /path/to/gn --llvm-prefix "$LLVM_SYS_231_PREFIX"
 ```
 
-HMOS 图形库使用已准备的 OHOS sysroot 和配套 LLVM 23 构建，使用 EGL / GLES 与 FreeType。`scoop.graphics.native.hmos.GLESContext.create()` 提供窗口及离屏目标；系统字体通过 OHOS 的公开目录、别名、字重和语言回退配置加载。图形、文字、SVG、Lucide、窗口、Surface、异步桥、UI / 组件及五套主题共 15 库由 GUI 组件分发，base 仍保持原有的 27 库；完整窗口与 UI 集成见 [UI 移植方案](../docs/harmonyos/UI-PLAN.md)。
+HMOS 图形库使用已准备的 OHOS sysroot 和配套 LLVM 23 构建，使用 EGL / GLES 与 FreeType。`scoop.graphics.native.hmos.GLESContext.create()` 提供窗口及离屏目标；系统字体通过 OHOS 的公开目录、别名、字重和语言回退配置加载。图形、文字、SVG、Lucide、窗口、Surface、异步桥、UI / 组件及五套主题共 15 库由 GUI 组件分发，base 仍保持原有的 27 库；完整窗口与 UI 集成见 [UI 移植方案](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PLAN.md)。
 
 这些入口均区分目标与实际宿主，可在 macOS、Linux 或 Windows 上准备 HMOS 资源。C 库通过 `--cc` 或 `LLVM_SYS_231_PREFIX` 使用 LLVM Clang，配合 OHOS sysroot、PIC、原生 TLS 和相邻 LLVM archive 工具；Windows 的 CMake 构建使用 Ninja，OpenSSL 使用 MSYS Perl / Make / shell。OpenSSL 的 `linux-aarch64` 是 ELF 构建规则，实际 compiler target 仍为 OHOS；`libcrypto` 可用不代表 TLS 系统信任已接通。Rust 使用 OHOS target 的 `no_std + alloc` 静态库与 PIC，不复用 Linux musl archive。HTTP/1 与 HTTP/2 协议核心使用普通 Scoop；压缩库保留全部五种公开格式、流与预共享字典功能，Zstd 的未公开训练器通过上游选项关闭。验证与限制见[基础库接入记录](../docs/harmonyos/BASE-LIBRARIES.md)。
 
@@ -314,7 +314,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory "$web/apps"
 
 可把 `CHROME` 设为已有 Chrome 的可执行文件。浏览器测试仅在回环地址提供测试页面，包含资源加载失败、同页两实例、重绘、焦点、组合编辑、辅助功能与关闭。使用 `--ui-root`、`--base-root` 可以指定候选工作树。Chromium 在两种后端逐一验证 Gallery 全目录，三个引擎都测试主题、任务、输入、丢失恢复和静态部署。可在应用目录参数后加用例名，例如 `galleryGpu`、`galleryTasks`、`redraw`。缺少 WebGL 2 时明确报告，不能算作 GPU 验收通过。最后一条命令提供[编辑器](http://127.0.0.1:8080/)和 [Gallery](http://127.0.0.1:8080/gallery.html) 预览。示例使用的测试字体中文覆盖有限。发布多语言应用时请按实际文本选择字体。页面挂载和退出契约见[部署说明](distribution/README.md#挂载浏览器窗口)。CI 手动运行在 Linux amd64 的 Emscripten 步骤之后执行这套测试。普通 CI 只执行不需要浏览器和 Skia 的部分。
 
-可在启动预览服务器前另行运行 `node "$web/browser.mjs" chromium "$web/apps" measureEditor measureGallery`。该命令输出五轮 JSON 采样，包含新建页面、同页重挂和 Gallery 交互。采样口径及限制见 [Web UI 验收记录](../docs/wasm/web-ui/VALIDATION.md)。
+可在启动预览服务器前另行运行 `node "$web/browser.mjs" chromium "$web/apps" measureEditor measureGallery`。该命令输出五轮 JSON 采样，包含新建页面、同页重挂和 Gallery 交互。采样口径及限制见 [Web UI 验收记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/wasm/web-ui/VALIDATION.md)。
 
 ## 准备可选 profiling 系统库
 

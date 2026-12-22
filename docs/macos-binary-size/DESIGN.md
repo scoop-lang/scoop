@@ -60,7 +60,7 @@ macOS 实测发现，旧产物将同一 Cone 的两个独立 lazy cell、结果�
 
 **选择现成的替换面。** macOS 准备 Skia 时设置 `skia_use_icu=false`、`skia_use_apple_unicode=true`。Darwin 归档列表使用 `skunicode_core`、`skunicode_apple`、`icu_bidi`，保留 SkParagraph 和 HarfBuzz。C++ 桥接按目标选用 `SkUnicode_apple.h` 和 `SkUnicodes::Apple::Make()`，使 graphics、graphics.svg、graphics.text 的 Darwin 编译宏与实际归档一致。限定在原来的目标资源准备与平台源选择上，普通消费者使用预构建结果。[Skia 构建说明](../../scripts/README.md#开发-sysroot) · [上游 Apple 实现与小型 Bidi 工厂](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/modules/skunicode/src/SkUnicode_apple.cpp)
 
-**调用方行为。** macOS 采用 Core Foundation 的分词及断行行为，允许随系统词典或版本变化。继续使用段落现有的 UTF-8 字节位置、字素移动、上／下游 affinity、Bidi 选择几何、行内盒、样式混排与 SkCanvas/Metal 绘制。更新图形文本规范中固定 ICU 的表述和面向使用者的材料。对已知的 CRLF、组合字符、ZWJ、旗帜、前导 BOM、内嵌 NUL 保留结构性断言。复用现有 66 项 Cone 测试及真实排版程序，用现有 SVG 绘制测试覆盖共用同一归档的消费者。以最终 live map 中的 `_icudt78_dat` 和同一程序的磁盘尺寸确认效果。[文本排版设计](../graphics/text/DESIGN.md)
+**调用方行为。** macOS 采用 Core Foundation 的分词及断行行为，允许随系统词典或版本变化。继续使用段落现有的 UTF-8 字节位置、字素移动、上／下游 affinity、Bidi 选择几何、行内盒、样式混排与 SkCanvas/Metal 绘制。更新图形文本规范中固定 ICU 的表述和面向使用者的材料。对已知的 CRLF、组合字符、ZWJ、旗帜、前导 BOM、内嵌 NUL 保留结构性断言。复用现有 66 项 Cone 测试及真实排版程序，用现有 SVG 绘制测试覆盖共用同一归档的消费者。以最终 live map 中的 `_icudt78_dat` 和同一程序的磁盘尺寸确认效果。[文本排版设计](https://github.com/scoop-lang/scoop-ui/blob/main/docs/graphics/text/DESIGN.md)
 
 ## 5. IDNA 与常用 Unicode 操作
 

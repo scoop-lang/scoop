@@ -1,6 +1,6 @@
 # HMOS 非 UI 库移植调研
 
-2026-11-29。初始调研基于 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，初始主线基线 `fcbaf4323`。本文整理库的实际依赖、源码与构建入口、设备证据和实施顺序；当前二十七库集合已登记到 `scripts/release.toml`，实现与验收见[基础库接入记录](BASE-LIBRARIES.md)、[HMOS asyncio](ASYNCIO.md)、[TLS / 网络上层](TLS.md)和[终端 / Unix 文件扩展](TERMINAL-OS.md)。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](UI-PORT.md)。
+2026-11-29。初始调研基于 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，初始主线基线 `fcbaf4323`。本文整理库的实际依赖、源码与构建入口、设备证据和实施顺序；当前二十七库集合已登记到 `scripts/release.toml`，实现与验收见[基础库接入记录](BASE-LIBRARIES.md)、[HMOS asyncio](ASYNCIO.md)、[TLS / 网络上层](TLS.md)和[终端 / Unix 文件扩展](TERMINAL-OS.md)。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md)。
 
 platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log.console 已接通并加入发行集合。PCRE2 的正式 recipe 已完成，math FMA 与 Regex consumer 的验证已闭合，见[基础库接入记录](BASE-LIBRARIES.md)。IDNA / charset / URL / crypto 已接通，原批次的 84 项设备测试和 9 项普通 HAP consumer 通过；文本与 URL 算法现使用普通 Scoop，OpenSSL 保留原生后端；压缩、TLS 系统信任及 HTTP 协议、transport、client / server 均已接通。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
 
@@ -94,7 +94,7 @@ PCRE2、OpenSSL 和 compression 已提供独立的 HMOS recipe；文本与 URL �
 | zstd 1.5.7、zlib-ng 2.3.3、Brotli 1.2.0 | [build_compression.py](../../scripts/build_compression.py) | 已准备 OHOS archive 与完整头文件，保持 CPU 基线 / PIC 与预共享字典；关闭 Scoop 未公开的 Zstd 训练器，同步和异步组合随 Cone / HAP 验收 |
 | public suffix 数据 | HTTP Cone 的 vendored 输入 | 随库原生输入与数据一起编译 / 打包，核对条件与许可证；不另建宿主服务或目标运行时依赖 |
 
-Rust 文本后端的较早 UI 实验已有 OHOS 静态编译依据，见[UI 记录](UI-PORT.md)。实验曾借用 Linux musl 产物目录，正式移植必须改用 HMOS 目标目录；不能把旧实验或热缓存命中当作正式库的消费验收。
+Rust 文本后端的较早 UI 实验已有 OHOS 静态编译依据，见[UI 记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md)。实验曾借用 Linux musl 产物目录，正式移植必须改用 HMOS 目标目录；不能把旧实验或热缓存命中当作正式库的消费验收。
 
 ### 3.3 正则的明确约束
 

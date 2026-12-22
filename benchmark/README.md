@@ -4,6 +4,8 @@
 源码、复跑脚本与各轮汇总保存在此目录；新一轮的原始 JSON 和日志放在仓库外。
 旧的 `build/`、`logs/` 与编译中间产物由 [.gitignore](.gitignore) 排除。
 
+[UI 测量脚本](ui/)的使用方法、Gallery 性能采样与对照报告见 [UI 基准文档](https://github.com/scoop-lang/scoop-ui/blob/main/benchmark/ui/README.md)。
+
 - [第一轮，2026-10-29](results/2026-10-29/REPORT.md)
 - [第二轮，2026-11-07](results/2026-11-07/REPORT.md)
 - [第三轮，2026-11-21](results/2026-11-21/REPORT.md)

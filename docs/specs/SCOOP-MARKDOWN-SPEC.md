@@ -1,6 +1,6 @@
 # Scoop Markdown 文档库规范
 
-日期：2026-12-08。本文定义内置 `scoop.markdown` 的公开合同；结构与所有权见[文档库设计](../markdown/DESIGN.md)，窗口接入见[编辑器设计](../ui/markdown/DESIGN.md)，本机交互与测量见[性能记录](../ui/markdown/PERFORMANCE.md)。
+日期：2026-12-08。本文定义内置 `scoop.markdown` 的公开合同；结构与所有权见[文档库设计](../markdown/DESIGN.md)，窗口接入见[编辑器设计](https://github.com/scoop-lang/scoop-ui/blob/main/docs/ui/markdown/DESIGN.md)，本机交互与测量见[性能记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/ui/markdown/PERFORMANCE.md)。
 
 ## 1. 定位
 

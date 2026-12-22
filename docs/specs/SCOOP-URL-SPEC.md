@@ -119,7 +119,7 @@ userinfo 能解析和显式序列化，但 HTTP client 不把它自动转成 Aut
 
 本 Cone 按现有系统库构建路径发布各目标的普通 `.slib`，不再发布 liburiparser.a 或开发头文件。参考源码与采用的归属／许可沿既有 vendor 和许可流程保存；没有第二套运行后端、选择开关或兼容转发层。
 
-所属 Cone 的 scoop.test 覆盖 RFC 3986 的正常／异常相对解析向量、Unicode host、A-label、IPv4／IPv6、显式默认端口、根点、空组件、有序重复 query、表单加号、百分号双重编码、非法 UTF-8、userinfo 和 CR／LF 注入。验证 parse／url／copy／resolve 的组合结果及与固定参考实现的定向交叉行为，并覆盖默认配置、执行一次、覆盖与追加顺序、异常传播和捕获 builder 后的快照独立性；不要求该 RFC profile 与浏览器容错结果一致。HTTP、client 与 charset 的受影响消费通过各自 scoop.test 验证；外部协议 fixture 按[迁移计划](../ui/DSL-MIGRATION.md#71-普通行为与组合)的已评估边界保留。
+所属 Cone 的 scoop.test 覆盖 RFC 3986 的正常／异常相对解析向量、Unicode host、A-label、IPv4／IPv6、显式默认端口、根点、空组件、有序重复 query、表单加号、百分号双重编码、非法 UTF-8、userinfo 和 CR／LF 注入。验证 parse／url／copy／resolve 的组合结果及与固定参考实现的定向交叉行为，并覆盖默认配置、执行一次、覆盖与追加顺序、异常传播和捕获 builder 后的快照独立性；不要求该 RFC profile 与浏览器容错结果一致。HTTP、client 与 charset 的受影响消费通过各自 scoop.test 验证；外部协议 fixture 按[迁移计划](https://github.com/scoop-lang/scoop-ui/blob/main/docs/ui/DSL-MIGRATION.md#71-普通行为与组合)的已评估边界保留。
 
 ## 6. 依据
 

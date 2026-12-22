@@ -4,7 +4,7 @@
 
 这不是正式 OHOS target。所有 `.slib`、runtime、缓存及日志放在独立实验目录；其中仍带 Linux target identity 的产物只供本实验使用，不能发布到正常 Linux sysroot。编译器、runtime 和系统库的正式实现均未修改。验证结果与移植边界见[验收记录](../../docs/harmonyos/VALIDATION.md)。
 
-普通 HAP 中的 Skia / GLES、中文、触摸及前后台实验见 [UI 复现步骤](ui/README.md)；正式 UI 后端所需工作见 [UI 移植验证](../../docs/harmonyos/UI-PORT.md)。
+普通 HAP 中的 Skia / GLES、中文、触摸及前后台实验见 [UI 复现步骤](ui/README.md)；正式 UI 后端所需工作见 [UI 移植验证](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md)。
 
 ## 准备工具
 

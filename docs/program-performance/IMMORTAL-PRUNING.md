@@ -26,7 +26,7 @@ public val search: SvgAsset get() {
 
 ## 2. 当前行为与证据
 
-[GUI 扩展实施记录](../desktop-ui/GUI-EXTENSIONS-PROGRESS.md)中，真实离屏消费者分别使用一个和全部 31 个 Lucide 图标，两者均保留 31 份 SVG，原始资源合计 12,159 字节。整个程序还包含 Skia 和 runtime，不能将其完整文件大小当作图标开销。
+[GUI 扩展实施记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/desktop-ui/GUI-EXTENSIONS-PROGRESS.md)中，真实离屏消费者分别使用一个和全部 31 个 Lucide 图标，两者均保留 31 份 SVG，原始资源合计 12,159 字节。整个程序还包含 Skia 和 runtime，不能将其完整文件大小当作图标开销。
 
 2026-11-09 的最小复现复制这 31 份 SVG 和 getter，并在独立 Cone 中复现相同的 `SvgAsset` struct，隔离资源与包装的链接行为。实验使用 macOS AArch64、现有 `bd056f602` 工具；其 codegen 和 linker 与源码调研基线相同。此实验不代替真实 graphics.svg／UI 集成测试。
 

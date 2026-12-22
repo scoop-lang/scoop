@@ -298,7 +298,7 @@ Linux 快捷键比较的生产入口本来就在 Scoop。按现有目标源码�
 - [字符集规范 §1、§2、§2.1、§3](../specs/SCOOP-CHARSET-SPEC.md)：标准 profile、名称、Scoop 状态、统一 Unicode 数据和新的测试责任。
 - [IDNA 规范 §1、§3、§5](../specs/SCOOP-IDNA-SPEC.md)：Scoop 算法、macOS 数据政策、typed 错误／结果和构建／许可。
 - [实现规范 §2.8](../specs/SCOOP-IMPL-SPEC.md#28-程序链接与最终结果复用)：文本从目标 Rust native archive 改为普通系统 Cone；现有 `.slib` 和缓存合同不新增格式。
-- [窗口规范](../specs/SCOOP-WINDOW-SPEC.md)及 Linux 说明：仅同步实际改变的字符比较适配和依赖声明。
+- [窗口规范](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-SPEC.md)及 Linux 说明：仅同步实际改变的字符比较适配和依赖声明。
 - [编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)：同步受影响的名称／版本说明、声明注释、库示例、生成文档和维护命令。内部 kernel 的迁移不机械扩展公共 skill。
 
 语言规范、runtime ABI 和编译器 stage 职责没有新增能力需求，保持现有合同。设计阶段不提前把这些计划改写为“已支持”或“已验证”。

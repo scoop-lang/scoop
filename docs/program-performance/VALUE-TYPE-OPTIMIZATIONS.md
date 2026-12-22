@@ -146,7 +146,7 @@ M4 的四 Double 往返 C 用时下降 79.0%。SysV 将同样的 32 B 普通结�
 
 原生回调进入 Scoop 时，每次调用都会创建独立的 TaskContext。先前的实现还会在回调返回时丢弃线程当前的 TLAB 和预留块。现在同一登记上的后续调用可以继续使用剩余空间。每次调用仍单独执行 GC 握手、恢复 Context、处理异常并归还 token 的活动租约。触发 minor 或 full GC 时，收集器在停稳期间统一退役各线程的分配区。[运行时规范 3.1、3.5、4.3](../specs/SCOOP-RUNTIME-SPEC.md)
 
-宿主通过现有的 `scoop_rt_attach_foreign_thread()` 持有线程登记。iOS 的 UIKit 主循环和 HarmonyOS 的 libuv owner 在交付窗口事件、异步 I/O、帧通知及无障碍动作时复用这项登记。未预先登记的外部线程仍由 trampoline 临时挂接，直到本次回调的 token 收尾结束。POSIX 的显式 detach 和线程退出共用同一条退役路径。pthread key 保存实际登记，在 Darwin 的 C TLS 已被清理时，runtime 仍能处理宿主析构函数交付的最后一次回调。[宿主挂接入口](../../runtime/src/thread/foreign.c) · [移动窗口规范](../specs/SCOOP-WINDOW-SPEC.md)
+宿主通过现有的 `scoop_rt_attach_foreign_thread()` 持有线程登记。iOS 的 UIKit 主循环和 HarmonyOS 的 libuv owner 在交付窗口事件、异步 I/O、帧通知及无障碍动作时复用这项登记。未预先登记的外部线程仍由 trampoline 临时挂接，直到本次回调的 token 收尾结束。POSIX 的显式 detach 和线程退出共用同一条退役路径。pthread key 保存实际登记，在 Darwin 的 C TLS 已被清理时，runtime 仍能处理宿主析构函数交付的最后一次回调。[宿主挂接入口](../../runtime/src/thread/foreign.c) · [移动窗口规范](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-SPEC.md)
 
 在 M4 Pro 上将 nursery 上限设为 1 MiB，让每个工作线程完成两个分配对象的回调后保持空闲。1、8、16、32 个空闲线程对应的 nursery 占用分别为 128 KiB、1 MiB、1 MiB、1 MiB。一次 minor GC 后四组均降至 0，随后线程能继续分配并正常退出。仓库回归还覆盖显式 detach 后重新挂接、`pthread_exit`、析构重入和 shutdown 时的登记及累计分配数。[线程寿命回归](../../runtime/tests/foreign_attachment_lifetime_test.c)
 

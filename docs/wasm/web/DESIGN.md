@@ -299,7 +299,7 @@ C API 分别接收函数和上下文。上下文是指向实例内小块的地�
 
 **调用栈。** 组件布局和绘制叠加多层闭包与展开后的值类型。给每个临时值独占一个 Wasm 局部槽会使实际 UI 在 Chrome 上耗尽调用栈。原生根规划与 Wasm 发射共用 [LIR 活跃性](../../../compiler/lir/src/dataflow/liveness.rs)，按控制流和异常边计算块的入口和出口。只有分量序列完全相同、活跃区间不相交的值才能[复用槽](../../../compiler/codegen-wasm/src/body/intervals.rs)。参数、取址后的线性存储和指令发射所需的临时槽独立管理。这项优化不需要在浏览器端做二次编译或修改 WAT。
 
-**常驻入口。** 沿用 [runUiApplication](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/platform/desktop/application.scoop) 的组件工厂和字体参数。桌面入口通过 `UiHost.use` 包住阻塞的 [ApplicationOwner.run](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/owner/application_owner.scoop)，退出时在 finally 中撤销回调。Web 版将安装、事件处理和拆除分开，按[§5.4](#lifecycle)延长持有时间。沿用 [UI 场景合同](../../specs/SCOOP-UI-SPEC.md)中的挂载、反挂载和错误顺序。
+**常驻入口。** 沿用 [runUiApplication](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/platform/desktop/application.scoop) 的组件工厂和字体参数。桌面入口通过 `UiHost.use` 包住阻塞的 [ApplicationOwner.run](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/owner/application_owner.scoop)，退出时在 finally 中撤销回调。Web 版将安装、事件处理和拆除分开，按[§5.4](#lifecycle)延长持有时间。沿用 [UI 场景合同](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-UI-SPEC.md)中的挂载、反挂载和错误顺序。
 
 **事件通路。** 浏览器绑定由 window 的目标适配提供。JS 监听器把事件编码为短期 C 参数，经同一函数表和回调上下文进入 ApplicationHandler，再交给 Surface 和 UiHost。Surface 将按键路由的 `preventDefault` 与 `consume` 结果传回窗口，同步取消浏览器相应的默认动作。指针按下时由应用选择焦点，避免默认操作把焦点从 DOM 编辑器移回画布。其他更新沿用已有排队与重入规则。事件携带的字节在返回前复制，异步结果后续独立投递。需要时恢复原有 continuation 并遵守取消。关闭后完成的异步请求不能触发新帧。
 

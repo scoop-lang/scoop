@@ -24,4 +24,4 @@ MarkdownInlineContent／MarkdownTextContent 映射显示文字、结构原子和
 
 普通行为使用所属 Cone 的 release 测试。覆盖文档差量、Unicode 边界、持久快照、CommonMark／GFM 样例、扩展、源码映射、生成、结构组合和 HTML 转换；无 UI 消费示例使用公开接口。
 
-解析、实体表、HTML 转换和样例的资料来源及许可保存在 [licenses](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.markdown/licenses/README.md)。UI、应用和实际交互验证位于 [UI 设计](../ui/markdown/DESIGN.md)。
+解析、实体表、HTML 转换和样例的资料来源及许可保存在 [licenses](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.markdown/licenses/README.md)。UI、应用和实际交互验证位于 [UI 设计](https://github.com/scoop-lang/scoop-ui/blob/main/docs/ui/markdown/DESIGN.md)。

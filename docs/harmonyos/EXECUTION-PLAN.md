@@ -12,7 +12,7 @@
 
 首批只提供一个默认工程模板：**ArkTS 应用外壳 → NAPI 桥接 → Scoop native-app 动态库**。页面仅用于显示和调用 Scoop 中的简单计数逻辑，不依赖 Scoop UI。Skia、XComponent、Surface、窗口、输入法、无障碍、主题、Gallery 和完整 UI 后端留待后续。
 
-详细 target / 基础库任务继续使用 [TARGET-PLAN.md](TARGET-PLAN.md) 的 T1–T8；本文确定新的工具、模板、实施批次和交付顺序。现有 [CLI 验证](VALIDATION.md) 与 [HAP / 图形实验](UI-PORT.md) 是设计依据，尚不能代替正式 target 或三平台验收。
+详细 target / 基础库任务继续使用 [TARGET-PLAN.md](TARGET-PLAN.md) 的 T1–T8；本文确定新的工具、模板、实施批次和交付顺序。现有 [CLI 验证](VALIDATION.md) 与 [HAP / 图形实验](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md) 是设计依据，尚不能代替正式 target 或三平台验收。
 
 ## 1. 沿用 scoop-ios 的哪些做法
 

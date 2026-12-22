@@ -2,7 +2,7 @@
 
 `scoop-ios` 是面向 macOS 的 Scoop 外部命令。`new` 创建 iOS 应用骨架，`generate` 生成或更新 Xcode 工程。在 Xcode 选择 iPhone 模拟器并按 ⌘R，就能运行由 Scoop 驱动的应用。修改 Scoop 代码后，再按一次 ⌘R 即可看到变化。选择已配对的真机后，同一工程使用开发团队的签名运行。终端的 `build` 与 `run` 复用同一工程。[使用说明](https://github.com/scoop-lang/scoop-ios)
 
-设计沿用 Gallery 已在模拟器和 iPhone 上验证的应用结构。UIKit 宿主管理应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。此前开发者需要从仓库手动制作 XCFramework。生成的工程把所选平台的 framework 接入每一次 Xcode Build，编译器和公开头文件取自用户安装的 Scoop 工具链。[Gallery 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [iOS 移植记录](../ui/IOS-PORT.md)
+设计沿用 Gallery 已在模拟器和 iPhone 上验证的应用结构。UIKit 宿主管理应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。此前开发者需要从仓库手动制作 XCFramework。生成的工程把所选平台的 framework 接入每一次 Xcode Build，编译器和公开头文件取自用户安装的 Scoop 工具链。[Gallery 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [iOS 移植记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/ui/IOS-PORT.md)
 
 ## 1. 命令与首次运行
 

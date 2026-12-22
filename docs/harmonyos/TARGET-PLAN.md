@@ -6,7 +6,7 @@
 
 Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery 留待后续。首批 HAP 只包含最小 ArkTS 外壳、NAPI 桥接和 Scoop `native-app` 共享库，用于验证加载、回调与重新构建；应用商店发布和完整产品模板不在本批范围。小型 C 宿主继续用于独立 ABI 验收。鸿蒙本机运行 Scoop 编译器、其他鸿蒙 CPU 架构不在这一阶段自动增加。
 
-依据：[原生运行验证](VALIDATION.md)、[UI 实验中暴露的工具链差异](UI-PORT.md)、[目标目录](../../compiler/target-data/targets.toml)、[发行配置](../../scripts/release.toml)、[发行组件设计](../distribution/DESIGN.md)。已有实验通过项不等同于正式 target 已交付。
+依据：[原生运行验证](VALIDATION.md)、[UI 实验中暴露的工具链差异](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md)、[目标目录](../../compiler/target-data/targets.toml)、[发行配置](../../scripts/release.toml)、[发行组件设计](../distribution/DESIGN.md)。已有实验通过项不等同于正式 target 已交付。
 
 其余非 UI 库的后续工作见[库移植调研](LIBRARY-PORT.md)：包含生产 / 测试依赖、原生依赖 recipe、普通 HAP 能力探针和实施批次。PCRE2 在 HMOS 与 iOS 均要求构建时关闭 JIT；当前模拟器的 io_uring 不可用；asyncio 已接入 epoll / eventfd / timerfd，并与 platform / concurrent 一起加入 base，见[实现与验证](ASYNCIO.md)。
 
@@ -138,4 +138,4 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 3. **尽早完成所有 host 的可安装交付：T6 与 T7 的 host matrix。** 先用上述基础库验证每个 host 的工具与公共目标资源，及时暴露 Windows、Linux ARM64/musl 和 macOS x86-64 的差异；同时完成 macOS / Linux / Windows 的 HAP 构建和设备运行。
 4. **按依赖补齐非 UI base：T5 → T4 后续各组 → T7/T8。** 平台、异步和 TLS 的实现边界以真实系统能力和测试为准；需要限制的 API 明确反映在目标源码选择和文档中。
 
-第一步运行基线、最小 HAP 工具和完整非 UI base 的完成状态分别报告。Scoop UI 继续留在[后续移植记录](UI-PORT.md)，不会成为本阶段 target/toolchain 或外壳模板的验收前提。
+第一步运行基线、最小 HAP 工具和完整非 UI base 的完成状态分别报告。Scoop UI 继续留在[后续移植记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md)，不会成为本阶段 target/toolchain 或外壳模板的验收前提。

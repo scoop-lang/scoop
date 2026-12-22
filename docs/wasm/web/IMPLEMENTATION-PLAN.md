@@ -128,7 +128,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 ### B5.2　挂载、投递与关闭
 
-1. **挂载。** 先修订 [Window](../../specs/SCOOP-WINDOW-SPEC.md)、Surface 及 [UI](../../specs/SCOOP-UI-SPEC.md) 的 Web 生命周期。按[设计 §5.4](DESIGN.md#lifecycle)拆开一次性启动和常驻投递。由应用实例持有窗口、UiHost、订阅与回调，避免 `scoop_main` 返回时触发桌面阻塞循环结束后的清理。保留 Node 入口正常返回及原退出码。
+1. **挂载。** 先修订 [Window](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-SPEC.md)、Surface 及 [UI](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-UI-SPEC.md) 的 Web 生命周期。按[设计 §5.4](DESIGN.md#lifecycle)拆开一次性启动和常驻投递。由应用实例持有窗口、UiHost、订阅与回调，避免 `scoop_main` 返回时触发桌面阻塞循环结束后的清理。保留 Node 入口正常返回及原退出码。
 2. **窗口与事件。** 在 window Cone 提供针对 Wasm 的 JS/C 适配。共用场景窗口、代理队列、快捷键标签和编辑菜单的实现。将 Surface 的按键消费结果同步传回窗口，验证 `Tab` 不会重复移动焦点。把画布大小、设备像素比、指针、滚轮、键盘、焦点和关闭映射到现有事件。复用代理队列、拥有者检查、失效合并和快捷键，不启动阻塞消息泵。明确浏览器保留快捷键的边界。
 3. **帧。** Surface 复用 `SurfaceHost`、`SurfaceContent.paint` 和完成回调。按需请求帧，处理缩放、隐藏恢复与连续 resize。DPR 只在渲染目标应用一次。同时复用 LIR 活跃性分配局部槽，以真实的计数器与编辑器验证嵌套调用的栈需求。以 Canvas 2D 接收 Raster 帧。测试回调期间再次失效、关闭及异常，不重复提交或继续空转。
 4. **UI。** 按平台选源补齐场景与 `runUiApplication`，保留 `UiHost.attach`、Scope、State、订阅和错误处理。如需字体，实例初始化时提供，不能在同步绘制中阻塞等待网络。装载或字体失败应能清理后重新挂载。
@@ -140,7 +140,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 <a name="b6"></a>
 ## B6　标准组件、文本编辑与发布
 
-1. **组件依赖。** 更新[组件](../../specs/SCOOP-UI-COMPONENT-SPEC.md)、[输入用途](../../specs/SCOOP-WINDOW-TEXT-INPUT-PURPOSE-SPEC.md)和[辅助功能](../../specs/SCOOP-UI-ACCESSIBILITY-SPEC.md)合同。复用 B4 的 graphics.svg，接入 icons.lucide、ui.style、ui.component 与 ui.style.material。用[已有状态示例](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/state)验证新增、删除和重排后计数状态跟随稳定 ID。
+1. **组件依赖。** 更新[组件](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-UI-COMPONENT-SPEC.md)、[输入用途](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-TEXT-INPUT-PURPOSE-SPEC.md)和[辅助功能](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-UI-ACCESSIBILITY-SPEC.md)合同。复用 B4 的 graphics.svg，接入 icons.lucide、ui.style、ui.component 与 ui.style.material。用[已有状态示例](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/state)验证新增、删除和重排后计数状态跟随稳定 ID。
 2. **输入法和文本。** 接入 DOM 编辑控件的组合、提交、取消、选区和剪贴板。用真实编辑器复验 B5 的偏移回调、映射失败和释放。覆盖中文、emoji、组合字符、RTL、选区拖动、光标矩形和失焦。检查 UTF-16 与 UTF-8 的双向转换、重复提交防护以及剪贴板被拒绝的错误通路。自动化可以验证事件转换，另以真实系统输入法验证候选窗和上屏。
 3. **语义与生命周期。** 用既有语义树生成 DOM 名称、角色、状态、焦点顺序和操作。验证鼠标、键盘和辅助技术共用动作。关闭时取消帧、释放注册与图形资源，重点测试粘贴请求尚未返回、视图刚移除、回调抛错或重入关闭。
 4. **交付。** 在安装包、目标组件、库版本、示例与说明中记录所测 SDK 和浏览器。提供静态页面和资源布局示例。检查非根 URL、MIME、字体加载失败、路径迁移和许可清单。接入现有发行与 CI，避免为每个纯 Scoop 构建安装浏览器、C++ 工具和 Skia。
