@@ -83,7 +83,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 - [x] Rust `aarch64-unknown-linux-ohos` 已接入正式 `build_rust_text.py`，生产 job 使用对应 Rust target 和标准库。
 - [x] 保持正常输入更新、失败不发布和已有缓存复用；SDK 与目标参数使用已有更新判定，不新增产物复核层。
 
-主要入口：[target_catalog.py](../../scripts/target_catalog.py)、[build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py)、`scripts/build_openssl.py`、`build_pcre2.py`、`build_compression.py`。
+主要入口：[target_catalog.py](../../scripts/target_catalog.py)、[build_text_backends.py](https://github.com/scoop-lang/scoop/blob/263cbe8f997f33fc643d8755150b4122799778c4/scripts/build_text_backends.py)、[build_rust_text.py](https://github.com/scoop-lang/scoop/blob/263cbe8f997f33fc643d8755150b4122799778c4/scripts/build_rust_text.py)、`scripts/build_openssl.py`、`build_pcre2.py`、`build_compression.py`。
 
 ### T6 · 目标资源包与各 host toolchain
 

@@ -55,7 +55,7 @@
 ### 2.4 建议
 
 1. 将无需扩容的容量检查留在小正文中，真实分配/复制进入单独的增长 helper。检查新的内联决策和追加循环，不直接提高全局内联阈值。
-2. 复用已分配为零的事实，识别无副作用的零 initializer；对条件复制采用路径相关范围证明，或在普通库正文中把有效前缀复制与空尾部分开。当前 [范围事实](../../compiler/mir-lower/src/optimization/poll_chunks/checks/facts.rs) 对整个循环上界产生的 guard 是具体切入点。
+2. 复用已分配为零的事实，识别无副作用的零 initializer；对条件复制采用路径相关范围证明，或在普通库正文中把有效前缀复制与空尾部分开。当前 [范围事实](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/mir-lower/src/optimization/poll_chunks/checks/facts.rs) 对整个循环上界产生的 guard 是具体切入点。
 3. 让稳定 backing、稳定长度和已知 null 写入进入已有范围、分块及屏障优化。连续复制/移动可复用普通数组能力；重叠移动需要 memmove 语义，引用复制需要完整 GC roots 和必要的范围屏障，不能给任意 initializer 或任意 T 直接套 memcpy。
 4. 在本来已知结果数量的生产调用点使用现有 initialCapacity。对一般 Iterable 不提前遍历来估数，也不为预留容量增加用户 getter 的无关副作用。
 

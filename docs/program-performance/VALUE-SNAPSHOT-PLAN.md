@@ -44,7 +44,7 @@
 
 `value-records` 顺序初始化、更新、求和，最后才把数组发布到 `escaped`。先融合后两遍，将刚计算的三个字段写回数组，并用同一组字段累加。第二步再尝试融合纯初始化，按下标直接算出最终值，保留最后可被外界读取的完整数组。按 131,072 个元素、每个 24 B 计算，三种方案的元素有效载荷逻辑读写量依次为 12、9、3 MiB。实际内存流量与耗时由实机测量。[基准源码](../../benchmark/scoop/src/objects.scoop) · [规模](../../benchmark/cases.py) · [已有计时](GO-COMPARISON-2026-12-04.md)
 
-在 MIR 展开分块 poll 之前，证明两个循环范围及下标对应相同，数组在待融合区间内未发布，没有跨迭代依赖或可观察的副作用、异常重排。移动 GC 后重新取得数组基址，保留安全点、必须的初始化和写屏障。用长度 0、63、64、65 和完整规模核对归约与最终数组，另用 `array-transform` 验证多个数组及严格浮点累加顺序。[现有数组分析](../../compiler/mir-lower/src/optimization/array_fields/analysis.rs) · [poll 分块](../../compiler/mir-lower/src/optimization/poll_chunks.rs) · [浮点数组基准](../../benchmark/scoop/src/numeric.scoop)
+在 MIR 展开分块 poll 之前，证明两个循环范围及下标对应相同，数组在待融合区间内未发布，没有跨迭代依赖或可观察的副作用、异常重排。移动 GC 后重新取得数组基址，保留安全点、必须的初始化和写屏障。用长度 0、63、64、65 和完整规模核对归约与最终数组，另用 `array-transform` 验证多个数组及严格浮点累加顺序。[现有数组分析](../../compiler/mir-lower/src/optimization/array_fields/analysis.rs) · [poll 分块](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/mir-lower/src/optimization/poll_chunks.rs) · [浮点数组基准](../../benchmark/scoop/src/numeric.scoop)
 
 ## 协程挂起时按字段保存快照
 

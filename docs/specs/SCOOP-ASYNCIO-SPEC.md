@@ -365,7 +365,7 @@ async raw 作用域使用这两个入口和 useAsync，GC 不承担恢复。
 
 `EventLoop` 提供 I/O 服务与 executor 属性，同步泛型根入口归 `PlatformEventLoop`。Darwin 绑定系统 libdispatch，Linux 绑定 io_uring／固定 liburing，HMOS 绑定 epoll／eventfd／timerfd，Windows 绑定 IOCP。所有端点、文件、目录和操作只依赖同一共享 owner；Job／CoroutineScope／execution 来自 core。native 后端管理原生资源、请求、完成记录，不拥有另一套任务树，也不直接执行 managed I/O continuation。
 
-后端按目标构建选择，不公开后端注册表。`PlatformEventLoop` 取代 `LibuvEventLoop`，不保留 libuv 依赖或兼容别名；不修改语言、runtime ABI、IR 或产物格式。平台能力与依赖版本见[设计第 7～10 节](../asyncio-backends/DESIGN.md#7-macoslibdispatch-后端)。
+后端按目标构建选择，不公开后端注册表。`PlatformEventLoop` 取代 `LibuvEventLoop`，不保留 libuv 依赖或兼容别名；不修改语言、runtime ABI、IR 或产物格式。平台能力与依赖版本见[设计第 7～10 节](../asyncio-backends/DESIGN.md#7-macos-与-ios-的-libdispatch-后端)。
 
 ### 11.2 运行与附着
 

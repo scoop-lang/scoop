@@ -89,7 +89,7 @@ PCRE2、OpenSSL 和 compression 已提供独立的 HMOS recipe；文本与 URL �
 | --- | --- | --- |
 | PCRE2 10.49 | [build_pcre2.py](../../scripts/build_pcre2.py) | 已接通 OHOS 交叉编译，**显式 `PCRE2_SUPPORT_JIT=OFF`**；正式资源与普通 HAP 的配置 / 解释器 / 并发行为通过 |
 | OpenSSL 3.5.9 | [build_openssl.py](../../scripts/build_openssl.py) | 已按 ARM64 ELF 配置接入真正的 OHOS compiler / sysroot / archive 工具；crypto、libssl、显式 Store 与独立对端均已验证；System 另由 net_ssl 适配 |
-| Rust 文本后端 0.1.0 | [build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py) | 已用 `aarch64-unknown-linux-ohos` Rust target、CPU 和 PIC 构建 `no_std + alloc` 后端；静态库和许可证已进入 base，IDNA / charset 的设备及 HAP consumer 通过 |
+| Rust 文本后端 0.1.0 | [build_text_backends.py](https://github.com/scoop-lang/scoop/blob/263cbe8f997f33fc643d8755150b4122799778c4/scripts/build_text_backends.py)、[build_rust_text.py](https://github.com/scoop-lang/scoop/blob/263cbe8f997f33fc643d8755150b4122799778c4/scripts/build_rust_text.py) | 已用 `aarch64-unknown-linux-ohos` Rust target、CPU 和 PIC 构建 `no_std + alloc` 后端；静态库和许可证已进入 base，IDNA / charset 的设备及 HAP consumer 通过 |
 | URI／IRI | `scoop.url` 普通 Scoop 正文 | 解析、IP 校验、相对引用、序列化与 IDNA 快照；uriparser 的准备脚本、静态库与头文件已退役 |
 | zstd 1.5.7、zlib-ng 2.3.3、Brotli 1.2.0 | [build_compression.py](../../scripts/build_compression.py) | 已准备 OHOS archive 与完整头文件，保持 CPU 基线 / PIC 与预共享字典；关闭 Scoop 未公开的 Zstd 训练器，同步和异步组合随 Cone / HAP 验收 |
 | public suffix 数据 | HTTP Cone 的 vendored 输入 | 随库原生输入与数据一起编译 / 打包，核对条件与许可证；不另建宿主服务或目标运行时依赖 |

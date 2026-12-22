@@ -149,7 +149,7 @@ ICE 的细节仍保留 operation、typed ID、原错误变体与发生位置。�
 
 | 原项 | 本轮处置 | 依据 |
 | --- | --- | --- |
-| F0186、F0188：decode variant 失败 | 排除出编译诊断 | [生成运行时 decode failure](../../compiler/hir-lower/src/class/inheritance/decoding/variants.rs#L29) |
+| F0186、F0188：decode variant 失败 | 排除出编译诊断 | [生成运行时 decode failure](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/hir-lower/src/class/inheritance/decoding/variants.rs#L29) |
 | F0211：inspection metadata 不符 | 排除出编译诊断 | [构造 IllegalStateException 并生成 throw](../../compiler/hir-lower/src/class/inheritance/inspection/expressions.rs#L140) |
 | F0141：struct secondary this delegation | 仅为上下文标签 | [传入委托检查的标签](../../compiler/hir-lower/src/class/construction/structs.rs#L63) |
 | D0350：测试报告中的失败位置打印 | 排除出编译诊断 | [运行结果展示](../../compiler/scoop/src/cli/presentation/test_report/human.rs#L84) |

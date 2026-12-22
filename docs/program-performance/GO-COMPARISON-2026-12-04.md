@@ -17,7 +17,7 @@
 
 ## 先改 MIR 对连续循环的识别
 
-`array-transform` 分配三个等长的 Double 数组。两个相邻的 `while` 循环共用 `i`，其间执行 `i = 0L`。当前 MIR 在整个函数内收集对该 local 的写入，只有恰好两处写入才继续证明归纳关系。第二个循环的初始化和递增足以让第一个循环也失去资格。生成的乘加循环每个元素执行一次 poll 快速检查、三次数组上界比较和一组标量浮点乘加。数组初始化已有向量路径。[计数循环识别](../../compiler/mir-lower/src/optimization/poll_chunks/recognize.rs) · [实际内核](../../benchmark/scoop/src/numeric.scoop)
+`array-transform` 分配三个等长的 Double 数组。两个相邻的 `while` 循环共用 `i`，其间执行 `i = 0L`。当前 MIR 在整个函数内收集对该 local 的写入，只有恰好两处写入才继续证明归纳关系。第二个循环的初始化和递增足以让第一个循环也失去资格。生成的乘加循环每个元素执行一次 poll 快速检查、三次数组上界比较和一组标量浮点乘加。数组初始化已有向量路径。[计数循环识别](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/mir-lower/src/optimization/poll_chunks/recognize.rs) · [实际内核](../../benchmark/scoop/src/numeric.scoop)
 
 保持数组、元素运算和归约顺序相同，只让第二个循环使用新 local。现有优化就能生成每 64 次迭代一个完整块，ARM64 乘加正文出现 `fmul.2d` 和 `fadd.2d`，求和按原顺序执行。首组五对运行从 0.790 降至 0.635 ms，实际计时产物中找到了对应的标量或向量指令序列。再做仅改 `arrayTransform` 的独立复测，七对从 **0.806 降至 0.652 ms（−19.0%）**，每对降低 18.1%～19.9%，完整程序的 `__text` 增加 436 B。首组两版单独执行八次的分配量均为 50,332,320 B，均有三次 full GC。[现有数组范围证明](ARRAY-BOUNDS.md) · [LLVM 22 的循环向量化与归约](https://releases.llvm.org/22.1.0/docs/Vectorizers.html)
 
@@ -64,7 +64,7 @@ Unicode 的独立收益仅约 **1.6%**，两版进程范围重叠，分配均为
 
 ## 两项后续定位
 
-- `value-records` 的 Particle 是连续存储的三个 Long。当前分块器的类型选择没有接收普通 struct，改用独立循环变量后，初始化、更新、求和仍逐元素检查 poll。可先扩展到无托管引用、字段操作不抛出的简单聚合，观察真实的 24 字节步长访存、块边界和端到端时间。这项与值类型传参、返回槽优化有不同的命中条件。[分块器操作选择](../../compiler/mir-lower/src/optimization/poll_chunks/operations.rs) · [已交付的值类型优化](VALUE-TYPE-OPTIMIZATIONS.md)
+- `value-records` 的 Particle 是连续存储的三个 Long。当前分块器的类型选择没有接收普通 struct，改用独立循环变量后，初始化、更新、求和仍逐元素检查 poll。可先扩展到无托管引用、字段操作不抛出的简单聚合，观察真实的 24 字节步长访存、块边界和端到端时间。这项与值类型传参、返回槽优化有不同的命中条件。[分块器操作选择](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/mir-lower/src/optimization/poll_chunks/operations.rs) · [已交付的值类型优化](VALUE-TYPE-OPTIMIZATIONS.md)
 - `list-grow` 应先分开量追加、扩容复制和求和。最终追加快路已内联，求和循环仍检查逻辑元素数和后备数组长度。仅拆开索引变量的五对试验中，两组进程范围为 0.351～0.529 和 0.342～0.583 ms，配对方向不一致。保留增长策略和逃逸语义，待分段数据出来再选择编译器或库改动。[ArrayList 实现](../../sysroot/src/scoop.core/src/array_list.scoop)
 
 ## 测量范围

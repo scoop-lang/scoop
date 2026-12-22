@@ -58,7 +58,7 @@ Scoop 层已经跟踪选中成员的物理引用，并用保留的定义重建�
 
 ### 域名、Unicode 与字符集
 
-使用系统自带的 SDK 头和 `libicucore.tbd`，实编、实链、执行 UTF-8 UIDNA、大小写和属性入口。独立双向域名探针由同一个 Scoop 根调用一段原生桥接，输入 `bücher.example`，输出两种名字。加 DCE 后，静态 Rust 为 740,944 字节，动态系统 ICU 为 559,440 字节，差 181,504 字节。它量到的是域名转换路径。上表 975,968 字节的正式 IDNA 示例还包含 Scoop API 和错误处理。当前 Rust 与本机 ICU 均报告 Unicode 17.0.0。[公开 UIDNA 接口](https://unicode-org.github.io/icu-docs/apidoc/dev/icu4c/uidna_8h.html) · [现有域名包装](../../sysroot/native/text_backend/src/domain.rs)
+使用系统自带的 SDK 头和 `libicucore.tbd`，实编、实链、执行 UTF-8 UIDNA、大小写和属性入口。独立双向域名探针由同一个 Scoop 根调用一段原生桥接，输入 `bücher.example`，输出两种名字。加 DCE 后，静态 Rust 为 740,944 字节，动态系统 ICU 为 559,440 字节，差 181,504 字节。它量到的是域名转换路径。上表 975,968 字节的正式 IDNA 示例还包含 Scoop API 和错误处理。当前 Rust 与本机 ICU 均报告 Unicode 17.0.0。[公开 UIDNA 接口](https://unicode-org.github.io/icu-docs/apidoc/dev/icu4c/uidna_8h.html) · [现有域名包装](https://github.com/scoop-lang/scoop/blob/263cbe8f997f33fc643d8755150b4122799778c4/sysroot/native/text_backend/src/domain.rs)
 
 | 实测输入或操作 | 当前后端与 macOS 的结果 | 对设计的影响 |
 | --- | --- | --- |
