@@ -4,7 +4,7 @@
 
 后续测量、方向、公共交互、portal 退出及文本策略的演进见 [控件基础设计](../ui/component-foundations/DESIGN.md)，按[控件基础实施记录](../ui/component-foundations/PROGRESS.md)逐批交付；下文描述对应批次的现行合同。
 
-日期：2026-11-03。状态：原有自绘框架、公共文本适配、独立基础控件／容器、主题展示及宿主／后台下载组合已完成 macOS aarch64 与 x86_64 Rosetta 验证，详见 [UI 实施记录](../ui/PROGRESS.md)。新增场景与基础交互能力按[本期实施记录](../ui/foundations/PROGRESS.md)分批验收。本文件规定框架公开合同；公共文本能力另见 [文本排版规范](SCOOP-GRAPHICS-TEXT-SPEC.md)，基础控件另见 [控件库规范](SCOOP-UI-COMPONENT-SPEC.md)，取舍、内部组织及实施顺序见 [UI 设计](../ui/DESIGN.md)。现有底层库以 `scoop.surface` 命名，已实现的绘图、窗口呈现及输入合同见 [Surface 规范](SCOOP-SURFACE-SPEC.md)。
+日期：2026-11-03。状态：原有自绘框架、公共文本适配、独立基础控件／容器、主题展示及宿主／后台下载组合已完成 macOS aarch64 与 x86_64 Rosetta 验证，详见 [UI 实施记录](../ui/PROGRESS.md)。新增场景与基础交互能力按[本期实施记录](../ui/foundations/PROGRESS.md)分批验收。本文件规定框架公开合同；公共文本能力另见 [文本排版设计](../graphics/text/DESIGN.md)，基础控件另见 [控件库规范](SCOOP-UI-COMPONENT-SPEC.md)，取舍、内部组织及实施顺序见 [UI 设计](../ui/DESIGN.md)。现有底层库以 `scoop.surface` 命名，绘图、窗口呈现及输入机制见 [Surface 设计](../surface/DESIGN.md)。
 
 ## Web 场景挂载
 
@@ -22,7 +22,7 @@ HarmonyOS 同样在 `SceneConnected` 中调用 `UiHost.attach`，使用窗口库
 
 `scoop.ui` 是普通 Scoop Cone，提供声明式组合、可观察状态、组件身份、自绘元素协议、测量／布局接入以及资源生命周期。它依赖实际使用的 core／std／math／platform、`scoop.graphics`、`scoop.graphics.text`、`scoop.surface` 和 `scoop.window`。窗口事件循环、呈现后端、动画求值、文本 shaping 和 GC 仍由对应下层负责。
 
-框架不提供 Label、Button、Row／Column／Stack 等现成控件、布局策略及默认控件样式。它提供实现这些控件所需的公开能力。`scoop.ui.component` 是独立的普通 Cone，使用与第三方控件相同的公开接口构建基础控件；`scoop.ui` 不依赖、转导出或识别该控件库及独立 `scoop.ui.style` 中的类型。公共主题绘图／几何与装饰／效果由[样式库](SCOOP-UI-STYLE-SPEC.md)通过相同公开协议实现，实际滤镜与图层由 [graphics](SCOOP-GRAPHICS-EFFECTS-SPEC.md)负责。只依赖框架的应用可以完成自绘、输入和动画。
+框架不提供 Label、Button、Row／Column／Stack 等现成控件、布局策略及默认控件样式。它提供实现这些控件所需的公开能力。`scoop.ui.component` 是独立的普通 Cone，使用与第三方控件相同的公开接口构建基础控件；`scoop.ui` 不依赖、转导出或识别该控件库及独立 `scoop.ui.style` 中的类型。公共主题绘图／几何与装饰／效果由[样式库](SCOOP-UI-STYLE-SPEC.md)通过相同公开协议实现，实际滤镜与图层由 `scoop.graphics` 负责。只依赖框架的应用可以完成自绘、输入和动画。
 
 macOS aarch64 与 x86_64 已完成原有功能验证。Linux GNU 阶段沿用同一框架、控件、主题、文本和生命周期，通过 Wayland／X11 的 GLES Surface 接入，实施与验证见 [Linux GUI 记录](../linux-gui/PROGRESS.md)。Windows UI 接入与验收留待后续，不因底层已有 Windows renderer 就声明 UI 已支持该平台。不发布空 renderer。
 
@@ -30,7 +30,7 @@ macOS aarch64 与 x86_64 已完成原有功能验证。Linux GNU 阶段沿用同
 
 离屏 UI 根、外部 GPU 图像、UI 与 3D 场景的双向合成及视频展示列为后续增强，调研结论见 [UI 设计第 13 节](../ui/DESIGN.md#13-后续增强gpu-互操作3d-与视频)。这些能力尚未实现，不属于本文件的首期合同；进入相应实施阶段时再补充具体 API、线程与资源交付规则。
 
-组件通过普通 Element 在 SceneContext.draw 中使用[graphics 的 SkSL 和背景滤镜](SCOOP-GRAPHICS-EFFECTS-SPEC.md#5-sksl-着色与背景采样)。Surface Animatable 驱动动态 uniform，静止时遵守 §6.1。
+组件通过普通 Element 在 SceneContext.draw 中使用[SkSL 和背景滤镜](../graphics/sksl/DESIGN.md)。Surface Animatable 驱动动态 uniform，静止时遵守 §6.1。
 
 弹层／模态、滚动及绘制／实例缓存、虚拟子项、键盘导航、快捷键、路由扩展与公共编辑的后续方案见[基础交互能力设计](../ui/foundations/DESIGN.md)。该方案分批实施；场景与纯绘制协议见第 7.2 节，其他能力进入相应批次时再修订当前合同。
 
@@ -338,7 +338,7 @@ UI 采用按需调度。一个根在逻辑工作队列为空、没有尚待呈�
 
 需求按根／窗口维护。一个窗口的动画不能使其他无变化窗口执行 render、布局或提交；没有有效 drawable 时保留失效并等待原生恢复，不通过循环 acquire 或逻辑任务自我投递重试。隐藏窗口的真实 State 更新和卸载仍按需处理，时间轴恢复语义沿 Surface 规范，不需要在隐藏期间持续采样。
 
-未来视频帧到期或 3D 场景的显式持续运动属于外部绘制需求，接入时同样必须能够撤销。暂停视频、静止场景以及外部宿主继续转动物体但 UI 纹理未变，都不能使 UI 自行维持无用帧。首期 Surface 的停帧合同见[第 4.1 节](SCOOP-SURFACE-SPEC.md#41-空闲帧需求与原生等待)。
+未来视频帧到期或 3D 场景的显式持续运动属于外部绘制需求，接入时同样必须能够撤销。暂停视频、静止场景以及外部宿主继续转动物体但 UI 纹理未变，都不能使 UI 自行维持无用帧。Surface 在空闲时停止请求帧，详见[停帧机制](../surface/DESIGN.md#63-停帧机制与验证)。
 
 本要求约束 UI／Surface 引起的周期唤醒和渲染工作。已有 GPU 命令的完成、系统合成与显示扫描、应用独立的音频／网络任务不等同于 UI 持续渲染；不以等待 GPU 空闲来阻塞普通帧，也不以整个进程或桌面的 CPU／GPU 读数绝对为零作为合同。
 
@@ -403,7 +403,7 @@ Element<L>.scene 接收 SceneContext 与最终选中的布局数据 L；context 
 
 `SceneContext.draw(block: (PaintContext) -> Unit)` 提交并同步执行一个直接绘图块；块只负责像素和自身绘制缓存，不登记 InputArea、呈现子项或修改 State。PaintContext 提供 size、time 和隔离借用的 Canvas；块中增加的 transform／clip 仅影响该块的画面，退出后不影响场景中后续区域或子项。场景几何与绘制块的调用分开，省略一个绘图块不会省略已声明的区域。可缓存的有限图层使用第 7.2.1 节的独立入口。
 
-`SceneContext.saveBackdropLayer(opacity: Double = 1.0, backdrop: ImageFilter? = None, bounds: Rect? = None)` 将当前已绘制下层带入一个可继续呈现子项的合成组，复用 [graphics 下层合成合同](SCOOP-GRAPHICS-EFFECTS-SPEC.md#21-与下层共同合成)。进入时可过滤下层，随后绘制前景；restore 在原下层与完整组结果之间插值，避免透明背景被重复叠加。与 saveLayer 一样，它保存变换和裁剪，输入区域仍取实际放置时的状态；opacity 不隐式停用输入。调用方可在 withState 内开启此组，由作用域在正常或异常退出时恢复。保存普通透明隔离组的祖先仍限定可读下层；需要保留下层的动画组显式选择此入口。
+`SceneContext.saveBackdropLayer(opacity: Double = 1.0, backdrop: ImageFilter? = None, bounds: Rect? = None)` 将当前已绘制下层带入一个可继续呈现子项的合成组，复用 `Canvas.saveBackdropLayer` 的合成规则。进入时可过滤下层，随后绘制前景；restore 在原下层与完整组结果之间插值，避免透明背景被重复叠加。与 saveLayer 一样，它保存变换和裁剪，输入区域仍取实际放置时的状态；opacity 不隐式停用输入。调用方可在 withState 内开启此组，由作用域在正常或异常退出时恢复。保存普通透明隔离组的祖先仍限定可读下层；需要保留下层的动画组显式选择此入口。
 
 没有借用 backdrop 滤镜时，场景缓存可以记录 opacity／bounds 并在每帧目标上重放 saveBackdropLayer；不能保存当时的背景图像。传入滤镜时沿既有借用资源规则执行当前 scene。drawLayer 仍是独立隔离绘制，背景效果使用直接 draw 或场景下层合成组，不能靠禁止瓦片缓存改变 drawLayer 的隔离合同。
 
@@ -535,7 +535,7 @@ ComponentScope.isFrameEnabled 是默认 true 的局部帧参与开关，只能�
 
 TextEditHost.measure 返回自有 TextEditMeasurement，保存 metrics、layout、display、scrollSnapshot 及正文／提示文字持有者；scene(context, measurement) 只消费该结果。公开宿主 layout／display／scrollSnapshot 查询对应最近 Accepted 帧，尚无已接受帧时报告状态错误。测量期间的查询使用返回的 measurement；输入在正文变化时仍按既有投影与导航合同取得当前文本，不把试测几何发布为可交互位置。
 
-`scoop.ui.text` 是本 Cone 的公共子包，依赖 [scoop.graphics.text](SCOOP-GRAPHICS-TEXT-SPEC.md)，提供 InlineView、inlineChildren 和 ParagraphHost。它是自绘 Element 的复用能力，不是控件库或新的 View 分支；第三方控件与 Label 使用相同入口。
+`scoop.ui.text` 是本 Cone 的公共子包，依赖 `scoop.graphics.text`，提供 InlineView、inlineChildren 和 ParagraphHost。它是自绘 Element 的复用能力，不是控件库或新的 View 分支；第三方控件与 Label 使用相同入口。
 
 InlineView 是不拥有资源的描述，保存 InlineKey、View、自然或固定 Size 的测量策略，以及对齐选择。默认采用子项 alphabetic baseline；调用方可选择 ideographic baseline，所选基线缺失时使用盒子底边，也可显式给出文本 InlineAlignment。固定尺寸不自动按段落宽度缩小。图片可由普通自绘 Element 包装成 View，沿同一协议接入。
 
@@ -1055,7 +1055,7 @@ SurfaceContent 定义在 scoop.surface，只表达可绘制、需要关闭的内
 
 SurfaceContent 的 close 必须幂等。通过 owner 线程检查后，attach 接收传入的新 content 的所有权；创建或配置失败也由 surface 关闭 content 并回滚已取得的 renderer／lease，调用方不在返回或抛错后再次自行管理它。错误线程的调用在接收所有权前拒绝。一个 content 不交给多个窗口；UiHost 为每个根创建独立对象。
 
-SurfaceContent 的具体合同见 [Surface 规范第 4／7 节](SCOOP-SURFACE-SPEC.md#4-surface-宿主与帧)，aarch64 实施及原生关闭／异常验证见 [UI 实施记录](../ui/PROGRESS.md#34-surface-内容根的所有权)。UI 根作为其 content 管理完整挂载树，逻辑回调内请求关闭同样延迟到回调返回后释放资源。
+SurfaceContent 的生命周期见 [Surface 的对象与所有权](../surface/DESIGN.md#42-主要对象与所有权)，aarch64 实施及原生关闭／异常验证见 [UI 实施记录](../ui/PROGRESS.md#34-surface-内容根的所有权)。UI 根作为其 content 管理完整挂载树，逻辑回调内请求关闭同样延迟到回调返回后释放资源。
 
 参数、重复 key、实例重复挂载、非法测量／放置或错误线程使用现有参数／状态异常。窗口的构造、render、update、measure、scene／draw、输入、作用域 deadline、动画和帧完成回调失败时，只停止失败根的新工作、退休输入与资源并关闭其 Surface；全部同步借用退出、清理完成后向 onRootError 交付一次 WindowId 和 Throwable。其他根的更新队列、共享 State 订阅与有效场景保留。挂载与逻辑队列通过 SurfaceWindow.dispatch 接入同一回调和失败通路，不先触发 SurfaceHost 的整体关闭再尝试隔离。
 

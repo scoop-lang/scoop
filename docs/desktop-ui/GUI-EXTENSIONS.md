@@ -2,7 +2,7 @@
 
 日期：2026-11-08。状态：G1–G8 功能已实现，实际交付与发行验收见[实施进度](GUI-EXTENSIONS-PROGRESS.md)。本文保留需求边界、设计依据、接口结构与验收条件；实施过程遵循 spec 先行，公开接口的精确签名和约束以所属 spec 为准。
 
-专项规范：[SVG](../specs/SCOOP-GRAPHICS-SVG-SPEC.md)、[字体](../specs/SCOOP-GRAPHICS-TEXT-SPEC.md)、[桌面集成](../specs/SCOOP-DESKTOP-SPEC.md)、[系统通知](../specs/SCOOP-DESKTOP-NOTIFICATION-SPEC.md)、[UI 桌面适配](../specs/SCOOP-UI-DESKTOP-INTEGRATION-SPEC.md)。
+专项规范：[桌面集成](../specs/SCOOP-DESKTOP-SPEC.md)、[系统通知](../specs/SCOOP-DESKTOP-NOTIFICATION-SPEC.md)、[UI 桌面适配](../specs/SCOOP-UI-DESKTOP-INTEGRATION-SPEC.md)。
 
 本文接续[原生桌面能力设计](DESIGN.md)，覆盖 Skia SVG／Lucide、系统与临时字体、Taskbar／Dock、桌面通知，以及 Windows native desktop demo 的圆形窗口问题。窗口、菜单、帧提交和 UI 挂载继续遵守既有规范；本轮不增加语言、编译器 IR 或 runtime 专用机制。
 
@@ -23,7 +23,7 @@
 
 | 范围 | 已有事实 | 本轮工作 |
 | --- | --- | --- |
-| SVG | 固定 Skia `f326a1e25fc736704063922b9ce76b527b1c5efe` 含 SVG DOM；[构建脚本](../../scripts/build_skia.py) 关闭 SVG／Expat，未发布 SVG 模块和头文件 | 启用依赖、增加普通图形 Cone、UI 展示和 Lucide 资源 |
+| SVG | 固定 Skia `f326a1e25fc736704063922b9ce76b527b1c5efe` 含 SVG DOM；当时的构建配置关闭 SVG／Expat，未发布 SVG 模块和头文件 | 启用依赖、增加普通图形 Cone、UI 展示和 Lucide 资源 |
 | 图形接入 | [withSkiaCanvas](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/canvas.scoop) 提供受作用域约束的原生画布借用；graphics.text 已使用相同通路 | SVG 直接绘制到现有 CPU／GPU Canvas |
 | 字体装载 | [FontCollection](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/fonts.scoop) 已有 `register(bytes, family, collectionIndex)`，native 复制数据并建立字体；Paragraph 保留快照 | 补目录、元数据、精确选择、复用已打开字面和选择替换 |
 | 字体变体 | [TextStyle](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/style.scoop) 已有 weight／width／slant、FontVariation 与 OpenType feature，已有实际轴绘制测试 | 补可发现的轴／命名实例和有明确范围的选择入口 |

@@ -8,7 +8,7 @@
 
 后续的 Skia SVG／Lucide、系统与临时字体选择、Taskbar／Dock 原生功能、桌面通知，以及 Windows 圆形示例修复见[GUI 扩展设计](GUI-EXTENSIONS.md)。该文为待实施设计，不改变本文已有批次的交付状态。
 
-依据：[Window 规范](../specs/SCOOP-WINDOW-SPEC.md)、[Surface 规范](../specs/SCOOP-SURFACE-SPEC.md)、[UI 规范](../specs/SCOOP-UI-SPEC.md)、[组件规范](../specs/SCOOP-UI-COMPONENT-SPEC.md)、[API 风格](../specs/SCOOP-API-STYLE.md)。UI 的布局、构造、失效和资源归属沿用已经完成的[整改合同](../ui/REMEDIATION-PLAN.md)，尤其是完整布局结果、按需更新和 Accepted 几何发布边界。
+依据：[Window 规范](../specs/SCOOP-WINDOW-SPEC.md)、[Surface 设计](../surface/DESIGN.md)、[UI 规范](../specs/SCOOP-UI-SPEC.md)、[组件规范](../specs/SCOOP-UI-COMPONENT-SPEC.md)、[API 风格](../specs/SCOOP-API-STYLE.md)。UI 的布局、构造、失效和资源归属沿用已经完成的[整改合同](../ui/REMEDIATION-PLAN.md)，尤其是完整布局结果、按需更新和 Accepted 几何发布边界。
 
 ## 1. 目标、范围与现状
 
@@ -549,7 +549,7 @@ Linux 验证区分 X11／XWayland、Wayland、桌面 Shell／托盘宿主、GTK�
 | --- | --- |
 | 菜单、native 使用、应用资源登记、桌面定位、窗框、模态与文件面板 | SCOOP-WINDOW-SPEC、windowing 设计与 WINIT-MAPPING、window／asyncio 测试及示例 |
 | TrayIcon、托盘事件／能力／定位、独立依赖与退出 | 新增 SCOOP-TRAY-SPEC；scoop.tray README、Cone 与准备／打包入口、各平台测试 |
-| alpha、区域转换与 Accepted 发布 | SCOOP-SURFACE-SPEC；实际新增 graphics 转换入口的所属规范；Surface renderer 与测试 |
+| alpha、区域转换与 Accepted 发布 | Surface 的帧提交规则；实际新增 graphics 转换入口的所属规范；Surface renderer 与测试 |
 | 应用根、scope、原生附属协议与错误 | SCOOP-UI-SPEC；UI 设计、生命周期与多窗口／无窗口测试 |
 | NativeMenuContent、窗口／文件面板控制器、独立托盘包装与综合 demo | SCOOP-UI-COMPONENT-SPEC；明确 scoop.ui.component.tray 归属，更新各 Cone README、示例、拥有／借用边界和组合测试 |
 

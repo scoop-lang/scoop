@@ -12,7 +12,7 @@ import prepare_hmos
 import prepare_support
 import release_build
 from build_support import RELEASE_CONFIG, ROOT, build_lock
-from library_sources import BUNDLED_CONES
+from library_sources import BUNDLED_CONES, UI
 from prepare_sysroot import cone_plan, publish_files
 from target_catalog import (
     ARMHF_TARGETS,
@@ -166,7 +166,7 @@ def prepare(args, target, part, work, sysroot):
         flags = native if target == HMOS_TARGET else (["--cc", cc] if cc else [])
         if target in LINUX_GNU_TARGETS:
             flags = ["--cc", llvm / "bin/clang"]
-        dependency("build_skia.py", "skia", lib, [*flags, "--gn", args.gn])
+        dependency(UI / "scripts/build_skia.py", "skia", lib, [*flags, "--gn", args.gn])
         if target in LINUX_GNU_TARGETS:
             for name, prefix in (("gtk", args.gtk_prefix), ("tray", args.tray_prefix)):
                 release_build.script(

@@ -99,10 +99,10 @@ P1／P2 先确定公共平台合同。之后布局、交互、文本可以按依
 | 改动 | 同步规范与消费者 |
 | --- | --- |
 | 键盘、剪贴板、文本连接、deadline 的公共化 | `SCOOP-WINDOW-SPEC.md`；Window／Surface 示例、shortcut／IME 测试与 UI editor |
-| 事件序列归属、shortcut scope、caret 提交 | `SCOOP-SURFACE-SPEC.md`；所有 InputArea 默认行为及失焦／取消测试 |
+| 事件序列归属、shortcut scope、caret 提交 | Surface 输入规则；所有 InputArea 默认行为及失焦／取消测试 |
 | 测量、方向、portal、公共行为和文本宿主 | `SCOOP-UI-SPEC.md`；ParagraphHost、LazyElement、overlay、focus、scroll、editor 和第三方测试 Cone |
 | 布局策略、候选项、图片、阅读位置 | `SCOOP-UI-COMPONENT-SPEC.md`；现有控件／builder、示例和 component tests |
-| 圆角几何、字体 fallback、装饰 | `SCOOP-GRAPHICS-TEXT-SPEC.md`、`SCOOP-UI-STYLE-SPEC.md`、`SCOOP-UI-THEME-SPEC.md`；graphics 公共几何相关规范、三套主题与样式调用方 |
+| 圆角几何、字体 fallback、装饰 | 文本排版、`SCOOP-UI-STYLE-SPEC.md`、`SCOOP-UI-THEME-SPEC.md`；graphics 公共几何相关规范、三套主题与样式调用方 |
 
 每批先把签名、默认值、所有权、异常和生命周期写入所属 spec，再改实现。旧设计中的“每子项恰好测量一次”“Primary 等于 Command”“macOS 专有文本入口”等合同随对应批次直接替换。旧阶段的验收记录保留历史事实，以新记录说明之后的变化，不倒改历史测试结果。
 

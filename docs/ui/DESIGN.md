@@ -2,7 +2,7 @@
 
 后续的原生菜单组件、应用级挂载、WindowChrome，以及工具／模态窗口与系统文件对话框包装见 [原生桌面能力与 UI 组件设计](../desktop-ui/DESIGN.md)，窗口与文件面板控制器详见[配套设计](../desktop-ui/WINDOWS-AND-DIALOGS.md)。托盘底层为独立 scoop.tray，UI 包装为 scoop.ui.component.tray，普通 UI 不带入托盘依赖。设计已纳入 Linux GTK 后端与最后的综合 demo，新增能力尚未实施。
 
-日期：2026-11-02。状态：`scoop.ui` 的独立自绘框架和公共文本适配、公共 `scoop.ui.style`、主题绘图／几何和三套风格、基础控件／容器、主题展示及后台下载组合已完成 macOS aarch64 实施与 x86_64 统一补验，范围见 [UI 实施记录](PROGRESS.md)。x86_64 使用 Apple Silicon 上的 Rosetta，Windows 后续接入。框架公开行为见 [UI 规范](../specs/SCOOP-UI-SPEC.md)，公共文本能力见 [文本排版规范](../specs/SCOOP-GRAPHICS-TEXT-SPEC.md)与[文本排版设计](../graphics/text/DESIGN.md)，基础控件行为见 [控件库规范](../specs/SCOOP-UI-COMPONENT-SPEC.md)。现有 `scoop.gui` 已直接改名为 `scoop.surface`；底层实现与验证沿用 [Surface 规范](../specs/SCOOP-SURFACE-SPEC.md)及[实施记录](../surface/PROGRESS.md)。
+日期：2026-11-02。状态：`scoop.ui` 的独立自绘框架和公共文本适配、公共 `scoop.ui.style`、主题绘图／几何和三套风格、基础控件／容器、主题展示及后台下载组合已完成 macOS aarch64 实施与 x86_64 统一补验，范围见 [UI 实施记录](PROGRESS.md)。x86_64 使用 Apple Silicon 上的 Rosetta，Windows 后续接入。框架公开行为见 [UI 规范](../specs/SCOOP-UI-SPEC.md)，公共文本能力见[文本排版设计](../graphics/text/DESIGN.md)，基础控件行为见 [控件库规范](../specs/SCOOP-UI-COMPONENT-SPEC.md)。现有 `scoop.gui` 已直接改名为 `scoop.surface`；底层实现与验证沿用 [Surface 设计](../surface/DESIGN.md)及[实施记录](../surface/PROGRESS.md)。
 
 弹层／同窗口模态、绝对定位、滚动与两种缓存、焦点导航、快捷键、事件路由及公共文本编辑已按 [基础能力设计](foundations/DESIGN.md) 完成 macOS 实施，交付与验证见 [基础交互实施记录](foundations/PROGRESS.md)。声明入口的接收者 DSL 已按 [迁移计划](DSL-MIGRATION.md) 完成，设计依据见 [DSL builder 设计建议](DSL-BUILDERS.md)。
 
@@ -240,7 +240,7 @@ scope.animation 将所属 SurfaceWindow.animations.value 创建的 Animatable �
 应用通过真实运行入口的 Context 提供稳定 ThemeSource，控件挂载保存来源、render 读取其 State<Theme>，把当前主题传入持久 Element。一次更新切换 macOS／Material／Fluent 和 Light／Dark，保持实例、State、焦点及业务绑定，按新 metrics 重排。局部样式用 StyleOverride／SpanStyle 只覆盖指定属性，其他继续跟随当前主题；局部主题显式通过参数／Props 传递，首期不引入自动子树 Provider。系统跟随使用 window 的 ThemeChanged 通知。
 
 
-公共外观独立为 `scoop.ui.style`，具体合同见[公共样式规范](../specs/SCOOP-UI-STYLE-SPEC.md)和[图像滤镜规范](../specs/SCOOP-GRAPHICS-EFFECTS-SPEC.md)。Style 是经 Props 更新的普通描述；styled 始终保留稳定包装和内容位置，空样式、添加或移除效果不会重建内容 State。StylePainter 是 Element 登记一次的可替换资源缓存，第三方自绘也可直接使用。UI 使用通用 SceneContext.withState 隔离场景，子项呈现次数在同一元素的子作用域间共享；PaintContext.withState 只隔离纯绘图块；不增加专用效果节点。
+公共外观独立为 `scoop.ui.style`，样式合同和效果实现分别见[公共样式规范](../specs/SCOOP-UI-STYLE-SPEC.md)和[滤镜与图层设计](../graphics/sksl/DESIGN.md#2-绘制入口)。Style 是经 Props 更新的普通描述；styled 始终保留稳定包装和内容位置，空样式、添加或移除效果不会重建内容 State。StylePainter 是 Element 登记一次的可替换资源缓存，第三方自绘也可直接使用。UI 使用通用 SceneContext.withState 隔离场景，子项呈现次数在同一元素的子作用域间共享；PaintContext.withState 只隔离纯绘图块；不增加专用效果节点。
 
 顺序为外框阴影、背景、经过有序效果的完整内容、边框。外框阴影使用圆角外框；内容阴影／glow 使用真实 alpha，文字无需转 Path。Glow 是零 offset 的着色 alpha 模糊与原内容 SrcOver 组合。内容效果数组区分先模糊再投影和投影后整体模糊；本节点装饰不进入其自身内容效果，嵌套装饰则属于子树内容。显式 clipContent 裁最终内容输出和子输入，不裁自己的外框阴影。
 
@@ -389,7 +389,6 @@ UiHost 的 onRootError(WindowId, Throwable) 在失败窗口的输入、内容、
 | GuiWindow／GuiWindowState | SurfaceWindow／SurfaceWindowState |
 | `scoop_gui_*` C 符号 | `scoop_surface_*` |
 | `docs/gui` | `docs/surface` |
-| `SCOOP-GUI-SPEC.md` | `SCOOP-SURFACE-SPEC.md` |
 
 示例、测试 Cone、package 和 native helper 已一起迁移，不保留兼容别名。Windows 的 subsystem 值 gui、通用 GUI 概念和历史 Git 分支名不属于库名。准备脚本按普通 Cone manifest 发现系统库；graphics.text、ui 及后续控件库均按普通依赖构建，不增加特殊解析或框架内置加载步骤。文本从 graphics 的独立迁移已完成，见文本设计与实施记录。
 

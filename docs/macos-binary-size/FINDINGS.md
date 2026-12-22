@@ -45,7 +45,7 @@ Scoop 层已经跟踪选中成员的物理引用，并用保留的定义重建�
 
 ### 图形排版
 
-发行版已经用 Core Text 获取系统字体，段落分析显式调用 `SkUnicodes::ICU::Make()`。项目锁定的 Skia 提供 `SkUnicodes::Apple::Make()`，字素与分词使用 Core Foundation，双向文本沿用 Skia 的小型 ICU Bidi 子集。临时重建关闭 `skia_use_icu`、打开 `skia_use_apple_unicode`，把静态归档中的 `skunicode_icu + icu` 换为 `skunicode_apple + icu_bidi`，并将桥接切换到 Apple 工厂。SkParagraph、HarfBuzz、字体和绘制路径都参与正常 Scoop 构建。[当前 Skia 构建](../../scripts/build_skia.py) · [锁定版本的 Apple 实现](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/modules/skunicode/src/SkUnicode_apple.cpp) · [上游构建目标](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/modules/skunicode/BUILD.gn)
+发行版已经用 Core Text 获取系统字体，段落分析显式调用 `SkUnicodes::ICU::Make()`。项目锁定的 Skia 提供 `SkUnicodes::Apple::Make()`，字素与分词使用 Core Foundation，双向文本沿用 Skia 的小型 ICU Bidi 子集。临时重建关闭 `skia_use_icu`、打开 `skia_use_apple_unicode`，把静态归档中的 `skunicode_icu + icu` 换为 `skunicode_apple + icu_bidi`，并将桥接切换到 Apple 工厂。SkParagraph、HarfBuzz、字体和绘制路径都参与正常 Scoop 构建。[Skia 构建说明](../../scripts/README.md#开发-sysroot) · [锁定版本的 Apple 实现](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/modules/skunicode/src/SkUnicode_apple.cpp) · [上游构建目标](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/modules/skunicode/BUILD.gn)
 
 | 同一个段落程序（字节） | Skia ICU | Skia Apple |
 | --- | ---: | ---: |

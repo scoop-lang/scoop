@@ -68,4 +68,4 @@ UiHost 增加 `onApplicationError: (Throwable) -> Unit = { error -> throw error 
 
 `ComponentScope.claimWindowFrame(): Closeable` 为当前 UiWindow 登记一个根窗框配置使用者；同窗口有另一个仍挂载使用者时抛出状态错误。它由 scope 管理，显式 close 或卸载释放登记。WindowChrome 取得此登记后修改 Window 配置并发布自己的根区域；普通拖动／缩放区域不取得登记。释放仅结束配置归属和组件资源，不自动恢复历史 WindowFrame、透明或原生外观。直接调用低层 Window 的应用仍对自己的修改顺序负责。
 
-同批次的 Accepted 窗框区域发布及 ComponentScope／SceneContext 桥接见 [Surface 原生窗口区域规范](SCOOP-SURFACE-FRAME-SPEC.md)；上述应用根不依赖该几何能力。
+同批次的 Accepted 窗框区域发布及 ComponentScope／SceneContext 桥接见 [Surface 区域设计](../desktop-ui/DESIGN.md#73-三种区域)；上述应用根不依赖该几何能力。

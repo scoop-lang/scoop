@@ -228,7 +228,7 @@ jobs:
           gn=$(PYTHONPATH=sysroot/libraries/base/scripts/registry python -c \
             'import os, pathlib, build_native; print(build_native.fetch_gn(pathlib.Path(os.environ["RUNNER_TEMP"])))')
           target=wasm32-unknown-wasmgc
-          python scripts/build_skia.py --target "$target" --webgpu --gn "$gn" \
+          python sysroot/libraries/ui/scripts/build_skia.py --target "$target" --webgpu --gn "$gn" \
             --build-dir "$RUNNER_TEMP/skia" --prefix "$SCOOP_SYSROOT/lib/$target"
           web="$RUNNER_TEMP/browser"
           # The SDK also adds include flags to already preprocessed input.

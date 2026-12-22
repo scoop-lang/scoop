@@ -333,8 +333,8 @@ P3 的订阅复用可以独立实施；P4 的公开基类与 P1 的 Element 布�
 | [UI 规范](../specs/SCOOP-UI-SPEC.md) | §2／§5 的协议与工厂；§3／§4 的依赖和输入跳过；§6／§7 的布局结果、动画、场景、Portal、Lazy；§8 的构造资源；§9 的根错误 |
 | [控件规范](../specs/SCOOP-UI-COMPONENT-SPEC.md) | 字体默认值、布局协议适配、动作与内容槽、受影响控件的行为和构造入口 |
 | [主题规范](../specs/SCOOP-UI-THEME-SPEC.md) | 布局与绘制输入的职责、动态采样、公共绘图宿主的缓存版本；现有主题来源合同的明确边界 |
-| [Surface 规范](../specs/SCOOP-SURFACE-SPEC.md) | 窗口回调失败通路、帧候选与已接受几何、动画用途与帧参与的接入 |
-| [Graphics 文本规范](../specs/SCOOP-GRAPHICS-TEXT-SPEC.md) | 仅在公共文本结果持有或字体变更通知需要变化时同步相应合同 |
+| [Surface 设计](../surface/DESIGN.md) | 窗口回调失败通路、帧候选与已接受几何、动画用途与帧参与的接入 |
+| 图形文本 | 仅在公共文本结果持有或字体变更通知需要变化时同步相应合同 |
 | [库 API 风格](../specs/SCOOP-API-STYLE.md) | 普通 View 组合、显示输入与动作参数、显示默认值、当前 receiver 配置示例 |
 | [语言规范](../specs/SCOOP-SPEC.md) | 保留 8.1.2 的 D0a，不增加外层隐式绑定例外；本方案不要求语言规则改动 |
 | [UI 总体设计](DESIGN.md)、[DSL 设计](DSL-BUILDERS.md)、[基础交互设计](foundations/DESIGN.md)、[shadcn 设计](shadcn/DESIGN.md) | 更新过时形状／测量表述，补目标协议和实际能力范围，引用本计划而非原报告的旧推进顺序 |

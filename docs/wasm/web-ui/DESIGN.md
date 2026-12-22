@@ -22,7 +22,7 @@
 
 ### 1.1 B6 的实现
 
-- [Skia 构建脚本](../../../scripts/build_skia.py)已启用 Ganesh、GL、WebGL，关闭 Graphite、Dawn 和 WebGPU。对本地目标库与[公开的 scoop.graphics 0.1.4 目标归档](https://registry.scoop-lang.org/packages/scoop/scoop.graphics.json)使用 `llvm-nm -C --defined-only`，均能找到 `GrGLInterfaces::MakeWebGL`、`GrDirectContexts::MakeGL`、`GrBackendRenderTargets::MakeGL` 和 `SkSurfaces::WrapBackendRenderTarget`。符号存在只能说明归档提供了入口，实际链接、绘图和硬件执行分别在 W1 验证。
+- 当时的 Skia 构建启用 Ganesh、GL、WebGL，关闭 Graphite、Dawn 和 WebGPU。对本地目标库与[公开的 scoop.graphics 0.1.4 目标归档](https://registry.scoop-lang.org/packages/scoop/scoop.graphics.json)使用 `llvm-nm -C --defined-only`，均能找到 `GrGLInterfaces::MakeWebGL`、`GrDirectContexts::MakeGL`、`GrBackendRenderTargets::MakeGL` 和 `SkSurfaces::WrapBackendRenderTarget`。符号存在只能说明归档提供了入口，实际链接、绘图和硬件执行分别在 W1 验证。
 - [窗口绑定](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/wasm/window.c)提前取得 2D 上下文。[CanvasRenderer](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/platform/wasm/renderer.scoop)按物理尺寸和 DPR 复用 RasterSurface 及额外像素缓冲，每个提交帧回读非预乘 RGBA8，通过 [ImageData 和 putImageData](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/wasm/canvas.c)呈现。1920 × 1080 CSS 像素、DPR 2 时，每帧回读 31.64 MiB，60 帧每秒约 1.85 GiB/s。这是像素量估算，实际耗时和带宽需要测量。
 - [浏览器套件](../../../tests/web/browser.mjs)覆盖生命周期、计数器、状态列表和编辑器。计数器拦截 2D 提交并从 2D 上下文读取像素。既有 B6 记录包含三引擎自动化，系统输入法、真机软键盘和读屏验收仍有缺口。
 - Web 已选入共享 UI、组件、Material、Lucide、图形、文字、SVG。其余四个主题没有 Web 选源。Gallery 还依赖原生异步库，直接给顶层示例添加目标条件无法编过依赖闭包。
@@ -82,7 +82,7 @@
 
 ### 2.3 帧内容和可见性
 
-[Surface 的提交规则](../../specs/SCOOP-SURFACE-FRAME-SPEC.md)允许绘制后放弃一帧。浏览器可能在回调返回后合成默认帧缓冲。为避免绘制抛错、窗口关闭或布局改变时暴露半帧，首版为每个有效尺寸保留一张可复用的 GPU 离屏绘制面。
+Surface 的提交规则允许绘制后放弃一帧。浏览器可能在回调返回后合成默认帧缓冲。为避免绘制抛错、窗口关闭或布局改变时暴露半帧，首版为每个有效尺寸保留一张可复用的 GPU 离屏绘制面。
 
 - 通过 `SkSurfaces::RenderTarget` 创建离屏面。每帧完整清理和重绘，Canvas 保留左上原点的逻辑坐标，DPR 仅在绘制入口应用一次。文字、SVG、图像、裁剪、图层及滤镜继续走共享 Skia 路径。
 - 提交前最后一次复核通过后，使用 `SkSurface::draw` 或等价的设备内绘制，以单位变换、物理尺寸 1∶1 和 `kSrc` 覆盖默认目标，透明区域也覆盖旧像素。复用[目标提交](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/drawing.cpp)的 flush 和 `submit(GrSyncCpu::kNo)`。成功表示命令已提交，浏览器决定实际显示时刻。GL 丢失或提交出错可能使默认缓冲无效，由 W2 处理恢复或终止。
@@ -93,7 +93,7 @@
 
 `RasterPlacement.isGpu` 反映绘制目标是否由 GPU 上下文支撑。[共享图像](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/paint/shared_images.scoop)在 WebGL 帧应能走 GPU 分组路径。它与调用方能否借用原生设备是两个能力。
 
-[canvasGpuDevice](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/gpu_device.scoop)依赖原生后端编号和句柄，已有 GLES 后端还需要 EGL。拟规定 WebGL Canvas 的 `gpuDevice()` 返回 `None`。将[原生设备判断](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/gpu.cpp)与绘制目标类型分开，避免为 WebGL 伪造 EGL 或空设备。验证显式调用此方法也能重链，检查目标选源与 `sg_gpu_*` 依赖。保留共享像素布局等类型。现有 [GPU 规范](../../specs/SCOOP-GRAPHICS-GPU-SPEC.md)以 Web Raster 为基线，并规定 GPU Canvas 返回独立持有的设备。实施前须明确该设备约定适用于可借用原生设备的平台。
+`canvasGpuDevice` 依赖原生后端编号和句柄，已有 GLES 后端还需要 EGL。拟规定 WebGL Canvas 的 `gpuDevice()` 返回 `None`。将原生设备判断与绘制目标类型分开，避免为 WebGL 伪造 EGL 或空设备。验证显式调用此方法也能重链，检查目标选源与 `sg_gpu_*` 依赖。保留共享像素布局等类型。当时的 GPU 规范以 Web Raster 为基线，并规定 GPU Canvas 返回独立持有的设备。实施前须明确该设备约定适用于可借用原生设备的平台。
 
 <a name="mount"></a>
 ## 3. W2　挂载、后端选择与失败语义

@@ -1,6 +1,6 @@
 # 原生 GPU 图像接入
 
-API 位于 `scoop.graphics.native`，完整合同见 [GPU buffer 规范](../../specs/SCOOP-GRAPHICS-GPU-SPEC.md)。现有 UI 继续通过 Canvas 绘制 Image；设备和原生资源管理不进入 Element、布局或输入 API。
+API 位于 `scoop.graphics.native`。现有 UI 继续通过 Canvas 绘制 Image；设备和原生资源管理不进入 Element、布局或输入 API。
 
 ## 选择路径
 

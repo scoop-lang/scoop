@@ -34,7 +34,7 @@
 
 ### W1.2　最小 WebGL 图形路径
 
-- 修订 [Graphics GPU](../../specs/SCOOP-GRAPHICS-GPU-SPEC.md) 和 [Surface](../../specs/SCOOP-SURFACE-SPEC.md) 中 Web 绘制基线和设备借用范围，明确 GPU 绘制、仅原生设备可用的接口和显式读回。核对[文字](../../specs/SCOOP-GRAPHICS-TEXT-SPEC.md)与 [SVG](../../specs/SCOOP-GRAPHICS-SVG-SPEC.md) 的上下文要求。
+- 修订图形库和 Surface 的 Web 绘制基线与设备借用范围，明确 GPU 绘制、仅原生设备可用的接口和显式读回。核对 `scoop.graphics.text` 与 `scoop.graphics.svg` 的上下文要求。
 - 在 `scoop.graphics` 添加 Web 选源、真实画布到 SDK 的桥、上下文类和目标对。先验证 SDK 内部入口在固定版本下可被链接并在优化后保留，随后接入 Ganesh。用真实目标归档排查未定义符号，避免提前重做 Skia 打包。
 - 实现离屏绘制、最终设备内合成、异常清理、资源兼容检查及显式 close。验证 `isGpu` 为真时 Web 的 `gpuDevice()` 仍安全返回 None。检查未使用的原生设备实现能否排除。
 - 在浏览器套件中新增最小 graphics 应用。通过 `run({canvas})` 提供真实元素，直接使用 graphics 接口，绕开当前 window 的 2D 预绑定。绘制上下不对称色块、透明叠加、文字、SVG、裁剪及离屏图像。用[既有 argv](../../../runtime/wasm/host.mjs) 分别运行“提交 A”“提交 A 后绘制并放弃 B”“依次提交 A 和 B”三种场景，按场景在浏览器合成后截图，分别应看到 A、A、B。单次程序在 main 返回前完成绘制和清理，不在退出后回调。跨 RAF 的连续显示留到 W2。
@@ -57,7 +57,7 @@
 
 ### W2.1　选择后端并保持原有行为
 
-- 先修订[实现规范](../../specs/SCOOP-IMPL-SPEC.md)、[Window](../../specs/SCOOP-WINDOW-SPEC.md)、[Surface](../../specs/SCOOP-SURFACE-SPEC.md) 和[帧提交规则](../../specs/SCOOP-SURFACE-FRAME-SPEC.md)。复核[运行时](../../specs/SCOOP-RUNTIME-SPEC.md)回调及退出边界，保留现有 ABI。
+- 先修订[实现规范](../../specs/SCOOP-IMPL-SPEC.md)、[Window](../../specs/SCOOP-WINDOW-SPEC.md)、Surface 和帧提交规则。复核[运行时](../../specs/SCOOP-RUNTIME-SPEC.md)回调及退出边界，保留现有 ABI。
 - `runtime/wasm/app.mjs` 增加实例选项、参数检查和实际后端读取。window 取消 2D 预绑定并保护画布占用。Surface 选择实现，保留默认 Raster。先让现有四个应用不传新参数全部通过。
 - 以计数器验证完整[选择表](DESIGN.md#mount)，覆盖已获取 2D、禁止 WebGL、两者均失败、取得 GL 后创建 Ganesh 失败。分别断言 `run`、`done`、错误步骤、main 执行次数和已绑定画布不被替换。
 - 将 [browser.mjs](../../../tests/web/browser.mjs) 中的 2D 计数与取色限定到 Raster 场景。WebGL 用宿主截图和实际后端断言。双实例同时挂载不同画布，一个关闭后另一个继续输入与刷新。

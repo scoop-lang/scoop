@@ -1,6 +1,6 @@
 # UI 窗框与系统交互组件规范
 
-`scoop.ui.component` 在 [Window 窗框规范](SCOOP-WINDOW-FRAME-SPEC.md)与 [Surface 区域规范](SCOOP-SURFACE-FRAME-SPEC.md)之上提供以下包装。能力以当前 ActiveApplication.desktopCapabilities().frame 和实际 WindowFrameMetrics 为准，组件不检查 OS 名称。
+`scoop.ui.component` 在 [Window 窗框规范](SCOOP-WINDOW-FRAME-SPEC.md)与 [Surface 区域设计](../desktop-ui/DESIGN.md#73-三种区域)之上提供以下包装。能力以当前 ActiveApplication.desktopCapabilities().frame 和实际 WindowFrameMetrics 为准，组件不检查 OS 名称。
 
 ## 1. 根窗框与布局
 

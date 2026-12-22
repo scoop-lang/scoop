@@ -6,7 +6,7 @@
 
 Gallery 的硬件 GPU 路径已经在运行，交互期间的 CPU 占用升高也已复现。当前最大的明确热点是外部回调进入 runtime 时的线程栈范围查询：`pthread_getattr_np` 调用链占约三分之一的采样 CPU 周期。优先研究这项重复成本，同时准备匹配的调试符号，再细分库内 CPU 开销、EGL 切换和帧调度。
 
-现有 [Skia 鸿蒙配方](../../scripts/build_skia_hmos.py)启用了 Ganesh 所需的 EGL / GLES；本地图形产物也包含 GPU 后端。真机采样出现了 Gallery 自己的 GL 上下文和 Maleoon 驱动调用。当前证据支持继续排查 runtime 与 UI 的执行成本，没有发现构建过程遗漏 GPU 后端的问题。
+现有的 Skia 鸿蒙构建配置启用了 Ganesh 所需的 EGL / GLES；本地图形产物也包含 GPU 后端。真机采样出现了 Gallery 自己的 GL 上下文和 Maleoon 驱动调用。当前证据支持继续排查 runtime 与 UI 的执行成本，没有发现构建过程遗漏 GPU 后端的问题。
 
 ## 采样范围与观察结果
 

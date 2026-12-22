@@ -360,7 +360,7 @@ composition 的开始、范围更新、提交、取消和 unmark 归一到现有
 
 ## 11. Surface 基础层所需输入扩展
 
-本节是 [Surface 基础架构](../surface/DESIGN.md)所需的输入合同。共享表示、AppKit 后端及 Cone 测试已实现；已有 Win32 后端同步 ABI 和事件映射，验证范围见 [实施记录](../surface/PROGRESS.md)。绘图、段落布局、动画、区域命中和帧源仍属于 graphics／surface，边界见 [Surface 规范](SCOOP-SURFACE-SPEC.md)。
+本节是 [Surface 基础架构](../surface/DESIGN.md)所需的输入合同。共享表示、AppKit 后端及 Cone 测试已实现；已有 Win32 后端同步 ABI 和事件映射，验证范围见 [实施记录](../surface/PROGRESS.md)。绘图、段落布局、动画、区域命中和帧源仍属于 graphics／surface，边界见 [Surface 设计](../surface/DESIGN.md)。
 
 ### 11.1 鼠标序列取消
 

@@ -1,6 +1,6 @@
 # scoop.graphics 的 SkSL 与组件效果
 
-2026-11-28。形状着色、子树滤镜与背景采样采用同一份 SkSL 程序和 Skia 公共接口。公开合同见 [graphics 效果规范第 5 节](../../specs/SCOOP-GRAPHICS-EFFECTS-SPEC.md#5-sksl-着色与背景采样)。[独立窗口示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/glass/README.md)展示高斯毛玻璃、圆角折射与整体透明度。
+2026-11-28。形状着色、子树滤镜与背景采样采用同一份 SkSL 程序和 Skia 公共接口。独立窗口示例展示高斯毛玻璃、圆角折射与整体透明度。
 
 ## 1. 程序与输入
 
@@ -24,7 +24,7 @@
 
 需要整体透明度时，外层使用 `withState { group -> group.saveBackdropLayer(opacity); ... }`，组内继续用 StylePainter 的 backdrop 和 children。新组继承当前下层 D，退出时把已含背景的结果 R 按预乘 RGBA 插值 `D * (1 - opacity) + R * opacity`；Skia 的 kInitWithPrevious／backdrop 初始化与 Arithmetic blender 完成此操作。没有 CPU 截图或逐帧 GPU 等待。普通 saveLayer 从透明开始，嵌套在其中的背景组只读取该隔离层。
 
-只需统一处理组背景时，可直接传 `saveBackdropLayer(opacity, backdrop = Some(filter))`；滤镜在进入时执行，随后绘制的文字和子项保持清晰。没有入口滤镜的 UI 场景可缓存组命令及其值参数，重放时仍取当前背景。带借用滤镜的 scene 沿原资源规则直接执行。drawLayer 始终隔离内容；关闭瓦片缓存不改变这个边界。bounds、输出 clip 和采样范围见[下层合成规范 §2.1](../../specs/SCOOP-GRAPHICS-EFFECTS-SPEC.md#21-与下层共同合成)。
+只需统一处理组背景时，可直接传 `saveBackdropLayer(opacity, backdrop = Some(filter))`；滤镜在进入时执行，随后绘制的文字和子项保持清晰。没有入口滤镜的 UI 场景可缓存组命令及其值参数，重放时仍取当前背景。带借用滤镜的 scene 沿原资源规则直接执行。drawLayer 始终隔离内容；关闭瓦片缓存不改变这个边界。`bounds` 提示应覆盖组的输出和背景采样范围，恢复时仍按入口的显式裁剪限制输出。
 
 ## 4. 动画示例与停帧
 

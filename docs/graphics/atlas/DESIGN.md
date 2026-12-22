@@ -63,7 +63,7 @@ fun makePulse(canvas: Canvas): FrameSequence {
 
 首版按加入顺序逐行排布，计入每边一个像素，行满换行，页满换页。页面按已用范围分配，条目保留原方向和透明边距。常规页边长是可调整的实现参数，并受实际后端纹理尺寸约束。超出常规页尺寸的单项使用刚好容纳内容的独立页，整图边缘自带钳位。超出后端实际创建能力时报告 `GraphicsException`。空 builder 产生零项、零页的图集。
 
-准备好本页布局后，把内容及边缘写入兼容离屏面，整页只发布一次不可变快照。GPU 上的临时图块、边缘复制和快照留在同一 context，使用结束就释放临时资源。构建失败释放本次页和临时引用，回调异常原样传播。这个流程也适用于从 CPU 图片打包到 GPU 页面。[兼容离屏面与快照合同](../../specs/SCOOP-SURFACE-SPEC.md#21-绘制记录与兼容离屏图像)
+准备好本页布局后，把内容及边缘写入兼容离屏面，整页只发布一次不可变快照。GPU 上的临时图块、边缘复制和快照留在同一 context，使用结束就释放临时资源。构建失败释放本次页和临时引用，回调异常原样传播。这个流程也适用于从 CPU 图片打包到 GPU 页面。
 
 ### 页面与区域的寿命
 
@@ -96,7 +96,7 @@ fun drawAnimation(canvas: Canvas, clip: FrameSequence, elapsed: Duration, bounds
 
 ### GIF 解码
 
-固定 Skia 已经通过 Wuffs 提供 GIF codec。构建时按该 Skia 的 DEPS 引入 `wuffs-mirror-release-c` 的 `e3f919ccfe3ef542cfc983a82146070258fb57f8`，接入现有 Skia vendor、许可和 GUI 目标准备流程。静图入口按现有 PNG／JPEG 合同选择 codec，GIF 入口显式选择 GIF decoder。[当前构建选项](../../../scripts/build_skia.py) · [Skia 固定依赖](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/DEPS) · [GIF 构建开关](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/BUILD.gn)
+固定 Skia 已经通过 Wuffs 提供 GIF codec。构建时按该 Skia 的 DEPS 引入 `wuffs-mirror-release-c` 的 `e3f919ccfe3ef542cfc983a82146070258fb57f8`，接入现有 Skia vendor、许可和 GUI 目标准备流程。静图入口按现有 PNG／JPEG 合同选择 codec，GIF 入口显式选择 GIF decoder。[Skia 构建说明](../../../scripts/README.md#开发-sysroot) · [Skia 固定依赖](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/DEPS) · [GIF 构建开关](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/BUILD.gn)
 
 解码输出为 GIF 逻辑画布上的完整显示帧。让 SkCodec 处理局部矩形偏移、透明索引、前帧依赖和 disposal。按 Skia 的透明画布语义，RestoreBackground 清除相应区域，RestorePrevious 恢复绘制该帧之前的内容。只以 SkCodec 允许的依赖帧填充工作像素并传递 `fPriorFrame`。遇到 RestorePrevious 时，下一帧从被保留的先前画面继续。逐帧成功取得完整像素后写入页并保留元数据，图片格式错误、codec 报告截断或某一帧解码失败时释放本次结果，抛出 `GraphicsException`。[GIF89a 图像与控制扩展](https://giflib.sourceforge.net/gifstandard/GIF89a.html) · [SkCodec 帧依赖与时长](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/include/codec/SkCodec.h) · [Skia 透明画布处置规则](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/include/codec/SkCodecAnimation.h)
 
@@ -115,7 +115,7 @@ fun drawAnimation(canvas: Canvas, clip: FrameSequence, elapsed: Duration, bounds
 | 窗口隐藏、遮挡或条目离屏 | 撤销该实例的换帧需求，保持逻辑起点。再次可见时直接采样当前时间。显式暂停的实例保持冻结 |
 | 播完 | 逻辑时间到达末帧结束点进入 Finished，撤销后续需求。另一窗口的播放器独立计时 |
 
-离散播放器把**到期时间**交给现有窗口 `WindowDeadline`。Surface 在已有动画期限和播放器的有效期限中取最早值，每窗复用一个一次性 deadline。期限先到时，按当前单调时间采样，合并本窗已改变显示索引的重绘请求。真实帧先到时直接在该帧显示采样结果，并从同一起点推算下一边界。完成状态按实际读取登记失效。帧间隔较长时窗口可以休眠，隐藏的无限循环撤销换帧唤醒，有限播放只保留必要的结束期限。离屏时间轴通过已有 `advanceTo` 接收测试或应用给定的时刻。[时间轴与帧需求](../../specs/SCOOP-SURFACE-SPEC.md#5-动画) · [窗口 deadline 接入](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/host/window.scoop)
+离散播放器把**到期时间**交给现有窗口 `WindowDeadline`。Surface 在已有动画期限和播放器的有效期限中取最早值，每窗复用一个一次性 deadline。期限先到时，按当前单调时间采样，合并本窗已改变显示索引的重绘请求。真实帧先到时直接在该帧显示采样结果，并从同一起点推算下一边界。完成状态按实际读取登记失效。帧间隔较长时窗口可以休眠，隐藏的无限循环撤销换帧唤醒，有限播放只保留必要的结束期限。离屏时间轴通过已有 `advanceTo` 接收测试或应用给定的时刻。[帧调度](../../surface/DESIGN.md#6-帧调度与平台协议)
 
 在 `scoop.ui.component` 增加 `imageView(region: ImageRegion, naturalSize: Size, configure: ImageViewBuilder.() -> Unit = {})` 和 `animatedImageView(sequence: FrameSequence, naturalSize: Size, configure: AnimatedImageViewBuilder.() -> Unit = {})`，顶层入口返回 View，同名 ChildrenBuilder 成员追加一个子项并返回 Unit。两者复用现有 fit、alignment、clip、sampling、opacity、key 和图片语义。动画 builder 增加 `playing: Boolean = true`。整段动画只测量一个 naturalSize，各帧映射到同一目标框。素材需要局部偏移时将其画进统一透明画布。换帧只失效绘制，同一序列更新样式不重启，换序列则从首帧按当前 playing 重新开始。展示借用素材，卸载释放自己的播放器。装饰动画可将 playing 绑定到系统减少动画偏好。[已有图片视图](../../specs/SCOOP-UI-COMPONENT-SPEC.md#10-imagepathsvg-与图标展示)
 

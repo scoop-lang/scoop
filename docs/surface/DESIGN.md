@@ -2,7 +2,7 @@
 
 后续控件基础的 [平台合同整理](../ui/component-foundations/PLATFORM.md) 和 [公共交互设计](../ui/component-foundations/INTERACTION.md) 于 2026-11-04 完成，尚未实施。它们继续使用本层的输入路由、帧完成、焦点与动画，整理共享 shortcut／caret 接入并补充按下序列归属；该轮不实施 Windows native。
 
-日期：2026-11-02。状态：第一期共享架构与 macOS 后端已实现。公共合同见 [Surface 基础库规范](../specs/SCOOP-SURFACE-SPEC.md)；window 的输入与生命周期合同见 [窗口库规范](../specs/SCOOP-WINDOW-SPEC.md)。实际交付、验证环境和未测边界见 [实施记录](PROGRESS.md)。
+日期：2026-11-02。状态：第一期共享架构与 macOS 后端已实现。窗口的输入与生命周期合同见 [窗口库规范](../specs/SCOOP-WINDOW-SPEC.md)。实际交付、验证环境和未测边界见 [实施记录](PROGRESS.md)。
 
 当前进入 Windows 阶段，方案与验收见第 13 节；第 1～12 节的“本期／第一期”保留为已交付的共享架构与 macOS 范围。Linux 留待后续。
 
@@ -10,7 +10,7 @@
 
 同日补充的 [GPU／3D／视频调研](../ui/DESIGN.md#13-后续增强gpu-互操作3d-与视频)列为更后续的增强：graphics 接入外部目标与图像，surface 衔接离屏宿主、帧和输入，3D／媒体逻辑由独立库或应用承担。当前 Metal／D3D12 目标包装已有基础，但外部 GPU 图像导入、离屏 UI 根及视频选帧与播放时钟接入尚未实现，不改变本文已交付的窗口呈现合同。
 
-2026-11-02 的 UI 扩展先补 [graphics 图像滤镜／图层](../specs/SCOOP-GRAPHICS-EFFECTS-SPEC.md)，再实施独立 [scoop.ui.style](../specs/SCOOP-UI-STYLE-SPEC.md)，控件复用公共装饰和内容效果，并消费 [Theme／ThemePainter](../specs/SCOOP-UI-THEME-SPEC.md) 的部件几何与绘图；macOS／Material／Fluent 三套主题分别提供明暗模式。它们使用既有 Canvas 借用、DPI、Surface 动画与停帧规则，不以 SkSL 为前置，不改变 Surface 的职责。此 UI 任务已完成 aarch64 实施及最后的 x86_64 Rosetta 补验；Windows 的历史实施记录不等于本批效果已验证。
+2026-11-02 的 UI 扩展先补 graphics 图像滤镜／图层，再实施独立 [scoop.ui.style](../specs/SCOOP-UI-STYLE-SPEC.md)，控件复用公共装饰和内容效果，并消费 [Theme／ThemePainter](../specs/SCOOP-UI-THEME-SPEC.md) 的部件几何与绘图；macOS／Material／Fluent 三套主题分别提供明暗模式。它们使用既有 Canvas 借用、DPI、Surface 动画与停帧规则，不以 SkSL 为前置，不改变 Surface 的职责。此 UI 任务已完成 aarch64 实施及最后的 x86_64 Rosetta 补验；Windows 的历史实施记录不等于本批效果已验证。
 
 ## 1. 本期决定
 
@@ -214,7 +214,7 @@ FrameClock 使用现有 MonotonicTimeSource，在 owner 开始本帧时采样一
 
 ### 6.3 停帧机制与验证
 
-静止时必须停止 Surface 自身的周期唤醒及 GPU 工作，具体合同见[规范第 4.1 节](../specs/SCOOP-SURFACE-SPEC.md#41-空闲帧需求与原生等待)。目标是既没有持续绘制，也没有每次只检查一下就返回的空帧循环；无需为保持静态画面反复 present，不因缓存和 GPU 资源仍被持有就继续运行时钟。
+静止时必须停止 Surface 自身的周期唤醒及 GPU 工作。目标是既没有持续绘制，也没有每次只检查一下就返回的空帧循环；无需为保持静态画面反复 present，不因缓存和 GPU 资源仍被持有就继续运行时钟。
 
 现有源码已有按需基础：[SurfaceWindow.refresh](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/host/window.scoop)结合 dirty、AnimationTimeline.hasWork、尺寸与可见性设置需求；[macOS 适配](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/apple/renderer.m)在需求撤销时暂停 CAMetalDisplayLink，[Windows 适配](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/windows/notifications.cpp)解除 frame-latency 等待并退休排队通知。[动画时间轴](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/animation/timeline.scoop)区分持有的动画与活动集合，[Animatable](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/animation/animatable.scoop)在完成、暂停和取消时退出活动集合。UI 接入必须保留这些行为，并使自己的逻辑队列同样按需运行。
 

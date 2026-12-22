@@ -1,6 +1,6 @@
 # scoop.graphics.text：富文本排版与行内对象设计
 
-日期：2026-11-02。状态：独立字体和段落、StyledText／TextSpan／SpanStyle、行内对象、公共 UI 适配及基础控件组合已完成 macOS aarch64 实施与 x86_64 补验，范围见 [UI 实施记录](../../ui/PROGRESS.md)；x86_64 使用 Apple Silicon 上的 Rosetta。目标合同见 [文本排版规范](../../specs/SCOOP-GRAPHICS-TEXT-SPEC.md)，UI 对接见 [UI 规范第 7.5 节](../../specs/SCOOP-UI-SPEC.md#75-公共文本接入)，整体分层见 [UI 设计](../../ui/DESIGN.md)。
+日期：2026-11-02。状态：独立字体和段落、StyledText／TextSpan／SpanStyle、行内对象、公共 UI 适配及基础控件组合已完成 macOS aarch64 实施与 x86_64 补验，范围见 [UI 实施记录](../../ui/PROGRESS.md)；x86_64 使用 Apple Silicon 上的 Rosetta。UI 对接见 [UI 规范第 7.5 节](../../specs/SCOOP-UI-SPEC.md#75-公共文本接入)，整体分层见 [UI 设计](../../ui/DESIGN.md)。
 
 ## 1. 从现有能力演进
 
@@ -81,7 +81,7 @@ Label 接受纯文本或 StyledText，并把行内 View 作为普通 children �
 
 ParagraphHost 只拥有自己的 Paragraph／TextLayout 和临时缓存，字体来源、子 View 和图片资源按明确借用关系使用。scope 在卸载时关闭宿主；替换布局不会关闭子组件。最外层 host.use 的所有权链保持。
 
-原生宿主在绘制之外读取文字位置时，通过 `scoop.graphics.text.native.withNativeLayout` 保留同一排版的纯 native 查询，不把 UI 或 Scoop handler 带进原生 getter。引用在原公开资源关闭后仍可用，原查询／绘制与原生线程共用排版派生缓存的串行边界；它不创建另一份文档或字符矩形表。宿主负责当前正文、投影与 Accepted 场景的对应，几何变换和精确裁剪复用 graphics 的 NativeGeometry。具体 ABI、单位、错误和寿命见[文本规范 §6.2](../../specs/SCOOP-GRAPHICS-TEXT-SPEC.md#62-原生只读查询)。
+原生宿主在绘制之外读取文字位置时，通过 `scoop.graphics.text.native.withNativeLayout` 保留同一排版的纯 native 查询，不把 UI 或 Scoop handler 带进原生 getter。引用在原公开资源关闭后仍可用，原查询／绘制与原生线程共用排版派生缓存的串行边界；它不创建另一份文档或字符矩形表。宿主负责当前正文、投影与 Accepted 场景的对应，几何变换和精确裁剪复用 graphics 的 NativeGeometry。
 
 ## 6. 源码与 native 迁移
 
