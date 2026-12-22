@@ -1,0 +1,24 @@
+public fun classify(n: Long): Byte {
+    val x: Byte = when (n) {
+        -1L -> 0
+        -2L -> 1
+        -3L -> 5
+        -4L -> 3
+        -5L -> 4
+        -6L -> 19
+        -7L -> 23
+        -8L -> 42
+        -9L -> 51
+        else -> 6
+    }
+    return x
+}
+
+// Keep the lookup dynamic. The last table entry is the only zero byte.
+fun main(args: Array<String>) {
+    for (i in 0L..<10L) {
+        if (i > 0L) print(" ")
+        print(classify(-args.size - i).toInt())
+    }
+    println("")
+}
