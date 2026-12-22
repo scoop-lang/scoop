@@ -153,7 +153,7 @@ taskset -c 8 python3 tests/benchmarks/tcp-echo/run_allocation_probe.py \
 
 探针限定 Linux、一个 runtime worker、一个连接；服务器固定 CPU 0，上例客户端 CPU 8。每次核对 16,000 个 1 KiB echo，排除前 1,000 次后输出分阶段字节与调用次数，并检查各阶段之和等于总量。EOF 对应的未完成迭代不计入。`run_allocation_probe.py` 也可运行未插桩的原服务器，保存其原有启动／收尾分配指标，但该口径不能与探针的稳态区间直接混用。
 
-必须对照边界版本与完整探针的总分配，检查插桩影响；插桩会改变运行速度、唤醒和 pump 次数，即使固定阶段字节接近，也不能推断调度成本完全不变。这里的全局计数只能用于上述单 mutator 负载，不能把分配比例直接套到多 worker／多连接。读写调用外围仍包含普通 API／缓冲检查和编译生成的协程对象，不能把它全部标为 coroutine frame。可复用源码、逐次结果和限制见 B22 报告及 [asyncio 进度](../../../docs/asyncio-backends/PROGRESS.md)。
+必须对照边界版本与完整探针的总分配，检查插桩影响；插桩会改变运行速度、唤醒和 pump 次数，即使固定阶段字节接近，也不能推断调度成本完全不变。这里的全局计数只能用于上述单 mutator 负载，不能把分配比例直接套到多 worker／多连接。读写调用外围仍包含普通 API／缓冲检查和编译生成的协程对象，不能把它全部标为 coroutine frame。可复用源码、逐次结果和限制见 B22 报告及 [asyncio 进度](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md)。
 
 ## 统计口径
 

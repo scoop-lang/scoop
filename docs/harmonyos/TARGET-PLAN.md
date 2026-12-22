@@ -8,7 +8,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 依据：[原生运行验证](VALIDATION.md)、[UI 实验中暴露的工具链差异](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md)、[目标目录](../../compiler/target-data/targets.toml)、[发行配置](../../scripts/release.toml)、[发行组件设计](../distribution/DESIGN.md)。已有实验通过项不等同于正式 target 已交付。
 
-其余非 UI 库的后续工作见[库移植调研](LIBRARY-PORT.md)：包含生产 / 测试依赖、原生依赖 recipe、普通 HAP 能力探针和实施批次。PCRE2 在 HMOS 与 iOS 均要求构建时关闭 JIT；当前模拟器的 io_uring 不可用；asyncio 已接入 epoll / eventfd / timerfd，并与 platform / concurrent 一起加入 base，见[实现与验证](ASYNCIO.md)。
+其余非 UI 库的后续工作见[库移植调研](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/LIBRARY-PORT.md)：包含生产 / 测试依赖、原生依赖 recipe、普通 HAP 能力探针和实施批次。PCRE2 在 HMOS 与 iOS 均要求构建时关闭 JIT；当前模拟器的 io_uring 不可用；asyncio 已接入 epoll / eventfd / timerfd，并与 platform / concurrent 一起加入 base，见[实现与验证](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/ASYNCIO.md)。
 
 ## 1. 初始实验的问题与直接影响
 
@@ -59,7 +59,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 - [x] 从正式 Cone 清单选择 hmos 源码和原生资源，消除实验中的 shadow manifest、手工复制 `.slib` 和外置 wrapper。
 - [x] 在 `release.toml` 确定实际支持的 hmos base 集合，在 `prepare_sysroot.py` 准备其依赖闭包。只有真实实现和验收通过的库进入该集合。
 - [x] 第一批完成 core / std / test 和必需 runtime，得到正常源码编译、产物消费、链接、运行与测试闭环。
-- [x] 已按下表接通本轮二十七库支持集合，分别记录编译、链接和实际运行范围，见[基础库记录](BASE-LIBRARIES.md)、[asyncio](ASYNCIO.md)、[TLS](TLS.md)和[终端 / OS](TERMINAL-OS.md)。process / TTY / PTY 不在当前 HMOS 源集合中，未运行测试不计为通过。
+- [x] 已按下表接通本轮二十七库支持集合，分别记录编译、链接和实际运行范围，见[基础库记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/BASE-LIBRARIES.md)、[asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/ASYNCIO.md)、[TLS](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/TLS.md)和[终端 / OS](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/TERMINAL-OS.md)。process / TTY / PTY 不在当前 HMOS 源集合中，未运行测试不计为通过。
 
 | 分组 | 具体范围 | 实施与验收重点 |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 - [x] 将既有 ABI、GC、EH、TLS、callback、协程及基础库测试切换为正式 hmos target，覆盖 release 和确有必要的 debug / ABI 模式。
 - [ ] 每类 host 从安装后的工具包编译纯 Scoop、带 C 输入、带 C++ 输入以及消费预编译 `.slib` 的程序；检查目标对象、系统链接资源和动态依赖。
 - [x] 三个实测 host 的产物送到同一 ARM64 鸿蒙模拟器执行，分别核对编译、运行退出码和事件。其他三类 host 保留在上项的整包验收矩阵中。
-- [x] 二十七库扩展完成后三个宿主各自消费同一组件构建综合 HAP，97 个入口与包含其中的 10 次独立 TLS 互通分别通过，见[资源消费矩阵](BASE-LIBRARIES.md#二十七库的三宿主消费)。
+- [x] 二十七库扩展完成后三个宿主各自消费同一组件构建综合 HAP，97 个入口与包含其中的 10 次独立 TLS 互通分别通过，见[资源消费矩阵](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/BASE-LIBRARIES.md#二十七库的三宿主消费)。
 - [x] 使用专门的 `tests/hmos-native-app/verify.py` 完成 HDC 运行与结果回收，复用已有 ABI / GC fixture 和 core consumer Cone；不为同一功能复制 fixture，GC stress 仅用于定向用例。
 - [x] 验证动态 PIE、小型 native-app 加载、跨线程回调和共享库存活期；若声明静态支持，单列静态验收。
 - [x] 三平台验证最小 HAP 的初始化与函数表调用，覆盖 `scoop hmos build/run` 和直接 Hvigor；修改 Scoop 源码、manifest 及本地依赖后均更新动态库，构建失败不安装旧产物。

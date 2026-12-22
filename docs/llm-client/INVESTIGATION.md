@@ -2,7 +2,7 @@
 
 调研日期：2026-10-21。状态：调研与设计建议，尚未实施，不替代正式规范。
 
-目标是提供可以支撑 OpenCode 一类应用的 LLM API client。本文只讨论模型请求、响应、流式协议、认证、兼容适配与这些操作的资源寿命。HTTP 的源码评审与缺省值建议见 [HTTP client API 评审](HTTP-CLIENT-REVIEW.md)。
+目标是提供可以支撑 OpenCode 一类应用的 LLM API client。本文只讨论模型请求、响应、流式协议、认证、兼容适配与这些操作的资源寿命。HTTP 的源码评审与缺省值建议见 [HTTP client API 评审](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/llm-client/HTTP-CLIENT-REVIEW.md)。
 
 ## 1. 结论
 
@@ -267,7 +267,7 @@ LLM 若管理重试，应在对应 HTTP 请求上关闭重复的 HTTP 重试，�
 
 `JsonValue` 并非完全不能保留未知内容：现有 codec 可以保存并再次编码它，也能通过 `KeyedDecodingContainer.keys` 自定义读取。缺口是公开、便利的动态操作，不是需要重写 JSON parser。部分工具参数解析若要新增增量 JSON 能力，应放在 JSON 所属层并证明实际收益；最初可先交付原文 delta 与完成后解析。
 
-默认 codec、JSON 值树和 String-key object codec 已由 JSON 库提供。LLM 协议的 Map、enum 和多模态字段仍须采用各自规定的 wire 格式。[JSON 库规范](../specs/SCOOP-JSON-SPEC.md)
+默认 codec、JSON 值树和 String-key object codec 已由 JSON 库提供。LLM 协议的 Map、enum 和多模态字段仍须采用各自规定的 wire 格式。[JSON 库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-JSON-SPEC.md)
 
 初始采用一个 LLM client Cone 内的消息、事件、协议、认证和媒体子模块。按真实依赖需要再拆 Cone，不给每个商业品牌复制一整套 client，也不先搭建通用插件框架。
 

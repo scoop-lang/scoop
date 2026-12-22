@@ -27,17 +27,17 @@ Scoop 的泛型采用**单态化（monomorphization）**，不进行类型擦除
 - Scoop 的核心语法；
 - 支撑核心语法所需的**最小核心库**（见第 11 章）。
 
-除 11.10 为字符串构建及公共容器访问提供的最小集合协议和 11.14 的原子类型外，标准库的其他部分不在本文件展开。M42 的平台无关标准基础库见 [标准基础库规范](SCOOP-STDLIB-SPEC.md)；它是显式依赖的普通 Scoop Cone，不扩展语言语法、编译器角色或 runtime ABI。同步 IO、系统取时及系统熵见[平台库规范](SCOOP-PLATFORM-SPEC.md)，事件循环与异步 IO 见[异步 I/O 库规范](SCOOP-ASYNCIO-SPEC.md)，跨 executor 的 Channel、mutex 与 condition 见[并发库规范](SCOOP-CONCURRENT-SPEC.md)；结构化任务树见 11.9.1～11.9.2。HTTP 协议与普通异步流适配见 [HTTP 库规范](SCOOP-HTTP-SPEC.md)。桌面窗口、输入与窗口宿主接入见[窗口库规范](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-SPEC.md)，窗口层以普通 Cone 提供 macOS／Windows 及 Linux Wayland／X11 后端；各平台的实际范围见窗口库规范。
+除 11.10 为字符串构建及公共容器访问提供的最小集合协议和 11.14 的原子类型外，标准库的其他部分不在本文件展开。M42 的平台无关标准基础库见 [标准基础库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-STDLIB-SPEC.md)；它是显式依赖的普通 Scoop Cone，不扩展语言语法、编译器角色或 runtime ABI。同步 IO、系统取时及系统熵见[平台库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-PLATFORM-SPEC.md)，事件循环与异步 IO 见[异步 I/O 库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-ASYNCIO-SPEC.md)，跨 executor 的 Channel、mutex 与 condition 见[并发库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-CONCURRENT-SPEC.md)；结构化任务树见 11.9.1～11.9.2。HTTP 协议与普通异步流适配见 [HTTP 库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-HTTP-SPEC.md)。桌面窗口、输入与窗口宿主接入见[窗口库规范](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-SPEC.md)，窗口层以普通 Cone 提供 macOS／Windows 及 Linux Wayland／X11 后端；各平台的实际范围见窗口库规范。
 
-Unix 文件与各操作系统专有能力由按目标发布的 `scoop.os.*` Cone 提供，见[操作系统扩展库规范](SCOOP-OS-SPEC.md)。
+Unix 文件与各操作系统专有能力由按目标发布的 `scoop.os.*` Cone 提供，见[操作系统扩展库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-OS-SPEC.md)。
 
-交互行编辑由普通库提供，见 [Readline 库规范](SCOOP-READLINE-SPEC.md)。
+交互行编辑由普通库提供，见 [Readline 库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-READLINE-SPEC.md)。
 
-内存 WAV 的加载、有界 PCM 流的写入与消费、默认设备的混音播放及短音效控制由独立的 `scoop.audio` 提供。见[音频播放库规范](SCOOP-AUDIO-SPEC.md)。
+内存 WAV 的加载、有界 PCM 流的写入与消费、默认设备的混音播放及短音效控制由独立的 `scoop.audio` 提供。见[音频播放库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-AUDIO-SPEC.md)。
 
-日志 facade 与同步 stdout／stderr provider 由普通库提供，见[日志库规范](SCOOP-LOG-SPEC.md)。消息构造异常转为日志记录，provider 失败执行 best-effort stderr fallback，不改变语言异常或 runtime ABI。
+日志 facade 与同步 stdout／stderr provider 由普通库提供，见[日志库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-LOG-SPEC.md)。消息构造异常转为日志记录，provider 失败执行 best-effort stderr fallback，不改变语言异常或 runtime ABI。
 
-独立数学库见 [math 规范](SCOOP-MATH-SPEC.md)，已提供标量数学、不可变 BigInteger/BigDecimal 及显式舍入配置；不扩展核心数值类型或默认导入。
+独立数学库见 [math 规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-MATH-SPEC.md)，已提供标量数学、不可变 BigInteger/BigDecimal 及显式舍入配置；不扩展核心数值类型或默认导入。
 
 ### 1.2 并发安全与数据竞争
 
@@ -2710,7 +2710,7 @@ public interface SingleValueDecodingContainer {
 
 一个 Decoder 代表稳定的输入值及其 path。取得视图、成功读取、形状或数值错误、缺失字段和候选 codec 失败都不消耗或改变该值；保存的子入口仍可复读。keyed/unkeyed 在形状匹配时取得视图，不匹配时抛错且不阻止后续请求；singleValue 对任何合法值都可取得，实际读取再检查类型。isNull 对 null 返回 true，对其他合法值返回 false，不要求随后 readNull，也不改变后续读取；readNull 则要求值为 null。所有标量读取可重复，失败不污染后续读取。
 
-每次 unkeyed 请求建立从 0 开始的独立游标，同一个视图的引用共享游标。hasNext 只观察；element 成功取得当前子入口后恰好推进一位，耗尽时失败且不推进。子 codec 成败不再次推进父游标；重试同一元素使用保存的 child，重试整个序列重新取得视图。end 检查当前视图是否耗尽；失败不推进，之后仍可继续读取，成功可重复。keyed end 只承担本层必要检查，不关闭输入，成功可重复。普通 JSON 后端允许跳过未知字段；具体格式可明确规定未知字段策略，例如 HTTP query 的 Reject／Ignore（见 [HTTP server 规范第 9 节](SCOOP-HTTP-SERVER-SPEC.md#9-query-dto-与静态提取适配器)）。这种字段访问记录不消耗输入或阻止子值复读。复读不回滚 codec、default 或 constructor 已发生的副作用，也不自动选择或重试候选。
+每次 unkeyed 请求建立从 0 开始的独立游标，同一个视图的引用共享游标。hasNext 只观察；element 成功取得当前子入口后恰好推进一位，耗尽时失败且不推进。子 codec 成败不再次推进父游标；重试同一元素使用保存的 child，重试整个序列重新取得视图。end 检查当前视图是否耗尽；失败不推进，之后仍可继续读取，成功可重复。keyed end 只承担本层必要检查，不关闭输入，成功可重复。普通 JSON 后端允许跳过未知字段；具体格式可明确规定未知字段策略，例如 HTTP query 的 Reject／Ignore（见 [HTTP server 规范第 9 节](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-HTTP-SERVER-SPEC.md#9-query-dto-与静态提取适配器)）。这种字段访问记录不消耗输入或阻止子值复读。复读不回滚 codec、default 或 constructor 已发生的副作用，也不自动选择或重试候选。
 
 path表示输入/输出数据位置，采用从空串根开始的JSON Pointer segment形式：字段名中的`~`、`/`分别转义为`~0`、`~1`，序列使用十进制索引。它是普通String，便于核心codec及合成分支构造带位置的错误，不包含运行期类型描述。核心库的EncodingException/DecodingException是Exception子类，构造参数为`path: String, message: String`，公开只读path；message沿既有Exception的`Option<String>`表示。
 
@@ -2755,7 +2755,7 @@ enum解码检查外层恰好一个key，未知variant失败；构造选中的var
 
 普通 JSON 库提供 `Json.encodeToString<T>(value: T, codec: ValueEncoder<T>): String`与`Json.decodeFromString<T>(text: String, codec: ValueDecoder<T>): T`两个入口。调用如`Json.encodeToString(value, User.Companion)`与`Json.decodeFromString(text, User.Companion)`，T按普通实参推断；两个显式 codec 入口保留；另提供 `encodeToString<T>(value: T): String where T.Companion : ValueEncoder<T>` 与 `decodeFromString<T>(text: String): T where T.Companion : ValueDecoder<T>` 普通泛型重载，分别显式转发 `T.Companion`。两个方向独立约束，codec 选择由静态类型与普通重载规则决定，不查询运行时数据类型，也不增加隐式参数。`ValueEncoder<T>`／`ValueDecoder<T>` 表示可复用的值策略，区别于格式侧 `Encoder`／`Decoder`；函数适配器分别命名为 `ValueEncoderFunction`／`ValueDecoderFunction`。JSON 实现先解析完整文档，检查语法、Unicode/转义、重复 key 和尾随内容，包括业务 codec 忽略的子树；解析后的输入节点由视图共享，不因复读重新解析或深拷贝。业务 codec 可以只读部分字段或返回常量，根入口不要求遍历或消费全部值。整数不经过 Double 转换，整数字段不接受带小数部分或指数部分的数字 token。record 已可覆盖对象形式，array 覆盖序列，不增加 Map 协议。格式错误抛带数据路径的 EncodingException/DecodingException；用户 codec、default 和 constructor 抛出的普通异常照常传播，不改写为 default 或空值。
 
-`scoop.json.JsonValue` 是公共不可变 class，只表示已合法解析、受检构造或完整编码的 JSON 值。其构造器及内部节点不可由 Cone 外直接访问；公开严格类型访问、对象／数组查询和快照遍历，以及受检工厂和发布独立快照的builder，不公开底层可变数组或节点修改入口。companion 以普通手写方法实现 ValueEncoder<JsonValue>／ValueDecoder<JsonValue>。Json 提供普通泛型 encodeToValue(value, codec): JsonValue 和 decodeFromValue(value, codec): T，以及分别要求`T.Companion : ValueEncoder<T>`／`ValueDecoder<T>`的无codec重载；前者遵守同一根提交规则，后者以空串路径建立新的根视图，均不经文本中转。`Json.parse(text)`直接返回值树，`Json.stringify(value)`直接渲染已有树。具体API、失败和快照合同见[JSON库规范](SCOOP-JSON-SPEC.md)。
+`scoop.json.JsonValue` 是公共不可变 class，只表示已合法解析、受检构造或完整编码的 JSON 值。其构造器及内部节点不可由 Cone 外直接访问；公开严格类型访问、对象／数组查询和快照遍历，以及受检工厂和发布独立快照的builder，不公开底层可变数组或节点修改入口。companion 以普通手写方法实现 ValueEncoder<JsonValue>／ValueDecoder<JsonValue>。Json 提供普通泛型 encodeToValue(value, codec): JsonValue 和 decodeFromValue(value, codec): T，以及分别要求`T.Companion : ValueEncoder<T>`／`ValueDecoder<T>`的无codec重载；前者遵守同一根提交规则，后者以空串路径建立新的根视图，均不经文本中转。`Json.parse(text)`直接返回值树，`Json.stringify(value)`直接渲染已有树。具体API、失败和快照合同见[JSON库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-JSON-SPEC.md)。
 
 JsonValue 可从任意 JSON child 捕获，保存后仍可从原 child 重复 typed 解码；保存值不持有 decoder 游标。捕获和复读共享不可变节点，精确保留 JSON 类型、对象字段及保存顺序、数组顺序、字符串内容和合法数字 token，包括超出 ULong／Double 范围的数字；不承诺原始空白或字符串转义拼写。按受限数值 codec 读取仍遵守原有范围／精度规则。编码按节点形状使用共享 keyed／unkeyed／single-value 容器，Number 使用 JSON Cone 内部的精确 token 写入，仍服从重复字段、完成和提交检查。该 companion 仅接受 JSON Cone 自身的 encoder／decoder，其他格式入口抛带当前 path 的 EncodingException／DecodingException。原始 token 和树能力不进入 core 协议、IR 或 runtime ABI；已验证且不可变的节点不在出口重新完整解析或校验。
 
@@ -2948,7 +2948,7 @@ use 以 receiver 调用 block 恰好一次，正文正常返回或抛出后调�
 
 挂起重载在正文真实挂起期间保活 receiver，挂起本身不执行 dispose；恢复后的正常或异常退出才清理。dispose 在恢复线程同步执行。普通 lambda 不隐式变成 suspend lambda，挂起重载只能在允许挂起的上下文调用。11.9.1 的取消异常按普通异常执行清理；丢弃且永不恢复 continuation 不承诺自动执行清理。use 是普通调用，不提供非局部 return，不延长裸 pointer 的同步借用期限。
 
-这些声明经普通 core public prelude 和 `.slib` 泛型模板提供，不新增语法、compiler-known 角色、MIR cleanup 节点或 runtime 释放机制。拥有 native 资源的平台库按[平台库规范](SCOOP-PLATFORM-SPEC.md)实现具体所有权合同。
+这些声明经普通 core public prelude 和 `.slib` 泛型模板提供，不新增语法、compiler-known 角色、MIR cleanup 节点或 runtime 释放机制。拥有 native 资源的平台库按[平台库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-PLATFORM-SPEC.md)实现具体所有权合同。
 
 ### 11.19 编译期输入 intrinsic
 

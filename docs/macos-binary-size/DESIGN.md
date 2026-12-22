@@ -64,7 +64,7 @@ macOS 实测发现，旧产物将同一 Cone 的两个独立 lazy cell、结果�
 
 ## 5. IDNA 与常用 Unicode 操作
 
-保留 `scoop.std` 中的 `scoop.text` 源码实现。把 macOS 平台选择放在真正消费原生后端的 `scoop.idna` 与 `scoop.charset`。各功能有独立的原生符号引用，让只用域名的程序能裁掉编码表，只用 ASCII 的程序能裁掉整条依赖。先修订 IDNA、charset 规范里的固定实现与版本描述，并同步其面向用户的声明材料。[IDNA 规范](../specs/SCOOP-IDNA-SPEC.md) · [charset 规范](../specs/SCOOP-CHARSET-SPEC.md)
+保留 `scoop.std` 中的 `scoop.text` 源码实现。把 macOS 平台选择放在真正消费原生后端的 `scoop.idna` 与 `scoop.charset`。各功能有独立的原生符号引用，让只用域名的程序能裁掉编码表，只用 ASCII 的程序能裁掉整条依赖。先修订 IDNA、charset 规范里的固定实现与版本描述，并同步其面向用户的声明材料。[IDNA 规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-IDNA-SPEC.md) · [charset 规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-CHARSET-SPEC.md)
 
 | 操作 | macOS 设计 |
 | --- | --- |

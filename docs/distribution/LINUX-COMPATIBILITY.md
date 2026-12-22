@@ -71,7 +71,7 @@ readelf -W --version-info ./cli-jammy
 | Ubuntu 5.15.0-208 | 通过 | 通过 | 均通过 |
 | Debian 6.1.0-50 | 通过 | 通过 | 均通过 |
 
-在 5.4、5.10、5.15、6.1 上分别复用了同一套 20.04 和同一套 22.04 程序。5.10 是本次通过的最低测试点。下调[异步规范](../specs/SCOOP-ASYNCIO-SPEC.md)前仍要测文件、取消竞态、PTY、压力场景和 ARM64。容器策略也可能禁用 io_uring。普通 GC 使用 [MADV_FREE](../../runtime/src/platform/os/linux.c)，该操作[自 Linux 4.5 提供](https://man7.org/linux/man-pages/man2/madvise.2.html)，没有据此推算整套系统的内核下限。
+在 5.4、5.10、5.15、6.1 上分别复用了同一套 20.04 和同一套 22.04 程序。5.10 是本次通过的最低测试点。下调[异步规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-ASYNCIO-SPEC.md)前仍要测文件、取消竞态、PTY、压力场景和 ARM64。容器策略也可能禁用 io_uring。普通 GC 使用 [MADV_FREE](../../runtime/src/platform/os/linux.c)，该操作[自 Linux 4.5 提供](https://man7.org/linux/man-pages/man2/madvise.2.html)，没有据此推算整套系统的内核下限。
 
 ## 桌面与发行改动
 

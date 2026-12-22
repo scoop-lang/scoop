@@ -270,11 +270,11 @@ C API 分别接收函数和上下文。上下文是指向实例内小块的地�
 
 复用[数学库](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.math)现有外部声明、`native/hypot.c`、纯 Scoop 算法和测试。在清单加入目标，按 `env = "wasmgc"` 选取需要的 libm 和已验证的 fused 测试。当前只按 Darwin、iOS、Linux、HMOS 选择 m。该库由目标 SDK 提供，避免搜索宿主的 libm。编译器不内建 50 个函数名，也不将调用替换为 JS Math。
 
-首个验收程序从命令行参数得到 3 和 4，分别调用 Float 和 Double 重载、带整数指数的函数以及纯 Scoop 运算。打印 `5.0` 并返回 5。再用[数学库规范](../../specs/SCOOP-MATH-SPEC.md)规定的边界测试检验舍入和特殊值。保留原生专用强制回收测试，Wasm 共用数值及对象存活的普通断言。
+首个验收程序从命令行参数得到 3 和 4，分别调用 Float 和 Double 重载、带整数指数的函数以及纯 Scoop 运算。打印 `5.0` 并返回 5。再用[数学库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-MATH-SPEC.md)规定的边界测试检验舍入和特殊值。保留原生专用强制回收测试，Wasm 共用数值及对象存活的普通断言。
 
 ### 6.2 regex
 
-[正则库](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.regex)现有 12 个外部函数、3 个 C 文件和 5 种按值返回的记录覆盖第二阶段。使用 [PCRE2](https://www.pcre.org/current/doc/html/pcre2build.html) 10.49、8 位 Unicode、静态链接、构建时关闭 JIT。保留 PCRE2 语法、UCP、UTF-8、换行、组、模板与错误规则。沿用[正则规范](../../specs/SCOOP-REGEX-SPEC.md)，不切换到浏览器正则引擎。
+[正则库](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.regex)现有 12 个外部函数、3 个 C 文件和 5 种按值返回的记录覆盖第二阶段。使用 [PCRE2](https://www.pcre.org/current/doc/html/pcre2build.html) 10.49、8 位 Unicode、静态链接、构建时关闭 JIT。保留 PCRE2 语法、UCP、UTF-8、换行、组、模板与错误规则。沿用[正则规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-REGEX-SPEC.md)，不切换到浏览器正则引擎。
 
 - 模式、输入和替换串经 `withUtf8Bytes` 传偏移与显式长度。Scoop 索引为 Long Unicode 标量，PCRE2 偏移以字节计。适配层在转为 `PCRE2_SIZE` 前检查非负、位置和表示范围。保留 `PCRE2_UNSET`、`PCRE2_ZERO_TERMINATED` 的特殊含义。扩容和加法同时受 size_t 和返回 Long 的范围约束。
 - 现有 `uint64_t` 模式与 match-data 句柄继续对应 ULong。仅经过 `uintptr_t` 与 C 指针转换。记录中的真实指针和可空结果指针占 4 字节。普通结果复制进 Scoop 后即可释放 C 内存。[实验表](INVESTIGATION.md)列出各字段布局和物理签名。

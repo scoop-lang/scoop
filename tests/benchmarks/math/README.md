@@ -18,4 +18,4 @@ SCOOP_BENCH_KIND=14 SCOOP_BENCH_COUNT=1000 SCOOP_GC_STATS=1 /path/to/work/math-b
 
 `SCOOP_BENCH_COUNT` 必须显式选择合理次数；大数测试不使用时钟 helper 的默认两百万次。输出 checksum，stderr 输出 kernel 墙钟和 CPU 纳秒；可选 GC 统计是整个进程的分配、字节和收集数据。输入与循环内数值随 index 变化，结果被实际消费。
 
-交替运行基线/候选版本并检查 checksum 相同，再比较多次中位数。乘法阈值仅是实现选择，不是合法输入限制。大数类仍允许结果对象分配，不能从一个热路径推断整库零分配。实际目标、工具 revision 和测量结果见 [math 实施记录](../../../docs/math/PROGRESS.md)。
+交替运行基线/候选版本并检查 checksum 相同，再比较多次中位数。乘法阈值仅是实现选择，不是合法输入限制。大数类仍允许结果对象分配，不能从一个热路径推断整库零分配。实际目标、工具 revision 和测量结果见 [math 实施记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/math/PROGRESS.md)。

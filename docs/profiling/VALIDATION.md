@@ -383,7 +383,7 @@ macOS 27.2.1 ARM64，LLVM 22.1.8，同一份真实服务端、Release/full 系�
 
 ## Linux GNU HTTP 服务端的采样与精确 PGO
 
-Intel Core i7-12700H，x86_64 GNU，LLVM 22.1.8。普通 Release/full 使用预编译库，精确和采样两组均从相同源码重编 `scoop.http.server`。三组反馈测量的可执行文件都无 InstrProf 计数段。服务端与独立客户端在同一台机器的 P 核（CPU 0–11）上通过 TCP 回环通信。每个样本启动新进程，预热 1 秒、测量 2 秒，每组交错执行三次。HTTP/1.1 使用 64 条连接，明文 HTTP/2 使用 8 条连接、每连接 8 个并发流。wrk 4.2.0 和 oha 1.17.0 产生负载，独立客户端核对响应、连接复用和多路复用行为。[训练与复现方法](../../benchmark/http/README.md#pgo-训练与留出请求)
+Intel Core i7-12700H，x86_64 GNU，LLVM 22.1.8。普通 Release/full 使用预编译库，精确和采样两组均从相同源码重编 `scoop.http.server`。三组反馈测量的可执行文件都无 InstrProf 计数段。服务端与独立客户端在同一台机器的 P 核（CPU 0–11）上通过 TCP 回环通信。每个样本启动新进程，预热 1 秒、测量 2 秒，每组交错执行三次。HTTP/1.1 使用 64 条连接，明文 HTTP/2 使用 8 条连接、每连接 8 个并发流。wrk 4.2.0 和 oha 1.17.0 产生负载，独立客户端核对响应、连接复用和多路复用行为。[训练与复现方法](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md#pgo-训练与留出请求)
 
 ### 请求路径上的反馈
 

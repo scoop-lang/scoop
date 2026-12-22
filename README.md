@@ -248,7 +248,7 @@ python3 tests/run_fixtures.py --all
 - [运行时规范](docs/specs/SCOOP-RUNTIME-SPEC.md)：对象模型、GC、异常与运行时契约。
 - [编译器与产物规范](docs/specs/SCOOP-IMPL-SPEC.md)：编译阶段、实体身份、目标 ABI、构建、链接与 `.slib`。
 - [实现路线图](docs/ROADMAP.md)：当前交付范围、后续工作和历史里程碑入口。
-- [库 API 风格](docs/specs/SCOOP-API-STYLE.md)与[标准基础库规范](docs/specs/SCOOP-STDLIB-SPEC.md)。
+- [库 API 风格](docs/specs/SCOOP-API-STYLE.md) · [基础库规范与设计](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/README.md) · [图形、窗口与 UI 文档](https://github.com/scoop-lang/scoop-ui/blob/main/docs/README.md)
 - [编辑器工具说明](tooling/README.md)与[独立维护的 VS Code 扩展](https://github.com/scoop-lang/scoop-vscode-extension)。
 - [Scoop 编程 skill](https://github.com/scoop-lang/scoop-programming-skill) 提供面向 AI 助手的开发指导和安装说明。
 

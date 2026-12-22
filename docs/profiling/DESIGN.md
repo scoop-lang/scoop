@@ -658,7 +658,7 @@ LIR 将这份分布和实际发射函数的独立入口次数传给 codegen，�
 
 ### 11.7 最终验收的 HTTP 服务端负载
 
-以 `benchmark/http/scoop/server.scoop` 为单文件入口，在 TCP 回环上用独立客户端请求 `scoop.http.server`。固定源码、工具链和 GC 配置，比较普通 Release/full、仅应用精确 PGO、应用加热库精确 PGO 三组服务端。用服务端 CPU 采样定位要重编的 Cone，后两组的差值衡量热库重编的贡献。在 Linux x86_64 GNU 上另用相同训练流量生成采样 PGO 产物，与相同库范围的精确 PGO 配对。[服务端源码](../../benchmark/http/scoop/server.scoop) · [基准说明](../../benchmark/http/README.md)
+以 `benchmark/http/scoop/server.scoop` 为单文件入口，在 TCP 回环上用独立客户端请求 `scoop.http.server`。固定源码、工具链和 GC 配置，比较普通 Release/full、仅应用精确 PGO、应用加热库精确 PGO 三组服务端。用服务端 CPU 采样定位要重编的 Cone，后两组的差值衡量热库重编的贡献。在 Linux x86_64 GNU 上另用相同训练流量生成采样 PGO 产物，与相同库范围的精确 PGO 配对。[服务端源码](../../benchmark/http/scoop/server.scoop) · [基准说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md)
 
 | 流量 | 路由与协议 | 用途 |
 | --- | --- | --- |

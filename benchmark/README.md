@@ -4,14 +4,14 @@
 源码、复跑脚本与各轮汇总保存在此目录；新一轮的原始 JSON 和日志放在仓库外。
 旧的 `build/`、`logs/` 与编译中间产物由 [.gitignore](.gitignore) 排除。
 
-[UI 测量脚本](ui/)的使用方法、Gallery 性能采样与对照报告见 [UI 基准文档](https://github.com/scoop-lang/scoop-ui/blob/main/benchmark/ui/README.md)。
+[UI 测量脚本](ui/)的运行方法与 Gallery 采样见 [UI 基准文档](https://github.com/scoop-lang/scoop-ui/blob/main/benchmark/ui/README.md)。[HTTP 测量脚本](http/)的用法与服务端对照见 [HTTP 基准文档](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md)。
 
 - [第一轮，2026-10-29](results/2026-10-29/REPORT.md)
 - [第二轮，2026-11-07](results/2026-11-07/REPORT.md)
 - [第三轮，2026-11-21](results/2026-11-21/REPORT.md)
 - [第四轮，2026-12-04](results/2026-12-04/REPORT.md)
 - [第五轮，2026-12-05](results/2026-12-05/REPORT.md)
-- [HTTP 服务端：Scoop / Go net/http / Gin / Axum，2026-12-06](http/README.md)
+- [HTTP 服务端：Scoop / Go net/http / Gin / Axum，2026-12-06](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md)
 - [Scoop / Go 稳态复测与编译优化调研，2026-12-04](../docs/program-performance/GO-COMPARISON-2026-12-04.md)
 
 ## 工具与复跑
@@ -96,7 +96,7 @@ Java 构建使用 `javac -Xlint:all -Werror`；C helper 使用 C11，只有读�
 字符串构建项都显式先生成十进制文本，未使用各自特殊的数字直写优化。
 
 上述语言内核基准没有联网、数据库、真实 HTTP 服务、异步 I/O、磁盘持久化、异常抛出或尾延迟负载；
-HTTP 服务端另见[HTTP 对照](http/README.md)。语言内核结果只覆盖这些确定性程序。桌面背景任务和 macOS 对性能核／能效核的调度
+HTTP 服务端另见[HTTP 对照](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md)。语言内核结果只覆盖这些确定性程序。桌面背景任务和 macOS 对性能核／能效核的调度
 未被隔离，不以小幅差异宣称统计显著性，也不使用一个总分给语言排名。
 
 ## 第一轮的 Scoop 工具链

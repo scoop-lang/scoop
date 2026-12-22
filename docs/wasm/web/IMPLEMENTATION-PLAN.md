@@ -33,7 +33,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 ### B1.1　规范、构建请求和对象生产
 
-1. 修订[语言规范](../../specs/SCOOP-SPEC.md) §12.2～12.5、§13.4、§13.8，[运行时规范](../../specs/SCOOP-RUNTIME-SPEC.md) §1.1，[实现规范](../../specs/SCOOP-IMPL-SPEC.md) §1、§2.2、§2.4～2.8，以及[包管理规范](../../specs/SCOOP-PACKAGE-SPEC.md) §1、§9.1。明确首批 C 标量、工具选择、依赖编译键、双模块输出和启动合同。补充[数学库规范](../../specs/SCOOP-MATH-SPEC.md)的平台和舍入说明。
+1. 修订[语言规范](../../specs/SCOOP-SPEC.md) §12.2～12.5、§13.4、§13.8，[运行时规范](../../specs/SCOOP-RUNTIME-SPEC.md) §1.1，[实现规范](../../specs/SCOOP-IMPL-SPEC.md) §1、§2.2、§2.4～2.8，以及[包管理规范](../../specs/SCOOP-PACKAGE-SPEC.md) §1、§9.1。明确首批 C 标量、工具选择、依赖编译键、双模块输出和启动合同。补充[数学库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-MATH-SPEC.md)的平台和舍入说明。
 2. 在 [target-data](../../../compiler/target-data/targets.toml) 的现有目标上按[设计 §2.2](DESIGN.md#build-inputs)分开后端、对象生产与目标归档。修改 CLI、PM 请求、构建图、单 Cone 和独立链接入口，允许按命令用途获取已选中的目标归档。验证 math 没有待下载的静态库。未选中的原生条目不触发工具准备。对错误平台选项和实际选中但不支持的输入或类型保留诊断。
 3. 用 `GraphTarget::request` 传递目标选择，给需要生产对象的子进程传入 `NativeBuildPathsV1`。显式 `--cc`、`--cxx` 的选择一路送到对应生产者或链接驱动，C++ 实际编译留到 B3。测试根检查、冷源码依赖、预编译依赖和热依赖的工具调用。核对 LSP、check 与构建的声明诊断。
 4. 在 snapshot、toolchain 和 driver 提取目标选源、配置键、依赖文件和对象工作单元。先让无系统库的 C 函数生成可重定位对象，再验证 `hypot.c` 的系统头、flags、并行构建和错误传播。命中时跳过工具探测。
@@ -67,7 +67,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 ### B2.1　先统一混合程序的线性内存
 
-1. 先修订[正则规范](../../specs/SCOOP-REGEX-SPEC.md) §6～7、语言 §9.1、§11.18、§13.5、§13.10～13.11、运行时 §1.1 和实现 §2.4～2.8。明确无 JIT、无回收回调、显式关闭、32 位尺寸、间接结果、归档位置和 registry 交付方式。
+1. 先修订[正则规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-REGEX-SPEC.md) §6～7、语言 §9.1、§11.18、§13.5、§13.10～13.11、运行时 §1.1 和实现 §2.4～2.8。明确无 JIT、无回收回调、显式关闭、32 位尺寸、间接结果、归档位置和 registry 交付方式。
 2. 在[设计 §5.1](DESIGN.md#memory)的边界上修改混合程序。导入 C 的非共享 memory32，向同一分配器申请对齐固定区，统一临时栈、静态数据、初始化路径和诊断偏移。接入 `ReserveLinear / ReleaseLinear`，处理分配失败、增长和 JS 视图失效。纯程序继续用现有分配器。
 3. 对栈顶全局量、静态地址和数据段使用可重定位引用，更新成员格式并重建目标库。用同一份含取址局部、全局初始化和诊断输出的 SLIB 分别链接纯程序与混合程序。开发和发布配置都验证 C 栈与 Scoop 取址栈不会重叠。复跑 B1 的 math 和宿主测试，删除混合程序的双内存过渡路径。
 
@@ -93,11 +93,11 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 **目标**　让图形接口的 C++、按值记录与函数指针在同一条正式链接路径上工作。先解决可由 C 和纯 Scoop 静态函数提供的入口。
 
-1. **规范。** 修订语言 §13.4.1、§13.8、§13.10、运行时 §1.1、§5.5 和实现 §2.3～2.8，明确 C 函数指针的生产与重链边界。同步[平台库](../../specs/SCOOP-PLATFORM-SPEC.md)和[字符集](../../specs/SCOOP-CHARSET-SPEC.md)的目标范围。
+1. **规范。** 修订语言 §13.4.1、§13.8、§13.10、运行时 §1.1、§5.5 和实现 §2.3～2.8，明确 C 函数指针的生产与重链边界。同步[平台库](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-PLATFORM-SPEC.md)和[字符集](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-CHARSET-SPEC.md)的目标范围。
 2. **C++。** 用 em++ 编译 `.cpp`，闭包中有 C++ 需求且确需链接 C 时使用 em++。统一 SDK、异常和 longjmp 选项，更新相关配置键。用只有 Scoop 源的应用消费 C++ 库，验证已提取对象的构造每实例一次、未提取对象不执行构造且不引入宿主导入。覆盖重复定义、缺失符号和 C++ 异常在 C 包装内转换为失败返回。
 3. **生产者 ABI。** 按[设计 §3.3](DESIGN.md#pointer-abi)将静态取址、间接调用、C 返回的指针和嵌套函数指针字段接到共享的 C 整签名请求。需要转换时生成适配入口，保留 `@NoGC`、GCLeaf 和精确签名限制。同步更新 Wasm 成员和目标库。
 4. **表与重链。** 按[设计 §5.2](DESIGN.md#table)统一跨模块槽位，保留已有 C 项和空槽。用同一份 `A.slib` 提供返回多字段记录的静态函数指针，分别让 B 在纯 Scoop 中调用、经 C 中转调用。两者不重编 A，均验收隐藏结果地址及返回字段。再测只接收 C 槽、同签名不同函数、表增长失败和两个独立实例。
-5. **平台与文本。** 用条件选源分出图形资源用到的实例归属检查、Surface 用到的单调时钟。为 charset 选入 `graphemeBoundaries`、`unicodeCasefold` 和 [text.backend](../../specs/SCOOP-TEXT-BACKEND-SPEC.md) 中的直接依赖，验证 Unicode 组合字符及大小写折叠。隔离阻塞 API、流式转码和平台内存实现。用真实图形或文本语义 C++ 签名验证按值记录和嵌套函数指针。
+5. **平台与文本。** 用条件选源分出图形资源用到的实例归属检查、Surface 用到的单调时钟。为 charset 选入 `graphemeBoundaries`、`unicodeCasefold` 和 [text.backend](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-TEXT-BACKEND-SPEC.md) 中的直接依赖，验证 Unicode 组合字符及大小写折叠。隔离阻塞 API、流式转码和平台内存实现。用真实图形或文本语义 C++ 签名验证按值记录和嵌套函数指针。
 
 **通过条件**　[槽号冲突用例](INVESTIGATION.md#table)中保留的 C 入口返回 −38，新加入的 Scoop 入口返回 42。记录跨 Cone 往返一致。现有纯 Scoop 静态指针和原生 FFI 回归通过。此阶段无需注册捕获闭包。
 
