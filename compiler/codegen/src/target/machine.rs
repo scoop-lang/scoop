@@ -4,9 +4,6 @@ use std::ffi::CStr;
 use std::sync::Once;
 
 const TARGET_INDEPENDENT_OPTIONS: &[&CStr] = &[
-    // At O0 FastISel materializes a byval address in a temporary register.
-    // SelectionDAG keeps the stack location live at the first source line.
-    c"--fast-isel=false",
     c"--aarch64-emit-debug-tls-location",
     c"--disable-tail-duplicate",
     c"--tail-dup-placement=false",

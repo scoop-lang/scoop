@@ -41,7 +41,7 @@
 
 - 四个宿主均构建 X86、AArch64、ARM、WebAssembly 后端。保留 `llvm-<host>` 和 `lldb-<host>` 归档、配套 Python 3.13 绑定、现有目标展开库、profile runtime、AArch64 musl builtins、许可和 `SHA256SUMS`。
 - 建议由支持仓库按 [wasi-sdk 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) 固定配套的 `wasm-component-ld`，随四份宿主 LLVM 包提供。验证 Linux glibc 2.35、macOS 和 Windows 上可运行。用 `--wasm-ld-path` 指向同包的 `wasm-ld`，避免依赖开发机 PATH 中的另一套 LLVM。
-- 运行支持仓库的脚本单测、构建和 `scripts/smoke.py`。检查 Clang、LLD、调试器、对象工具和 PGO 工具，实际生成 ARM 硬浮点对象和三种 WASI 命令。主仓经 `SCOOP_SUPPORT_DIR` 消费候选归档验证后，支持仓库发布新 tag，暂定 `v23.1.8-1`。
+- 运行支持仓库的脚本单测、构建和 `scripts/smoke.py`。检查 Clang、LLD、调试器、对象工具和 PGO 工具，实际生成 ARM 硬浮点对象和三种 WASI 命令。主仓经 `SCOOP_SUPPORT_DIR` 消费候选归档验证后，支持仓库发布新 tag。首批 `v23.1.8-1` 完成迁移，主仓使用修复 byval 和 NativePDB 位置的 `v23.1.8-2`。
 
 ## 2. 主仓切到 LLVM 23
 

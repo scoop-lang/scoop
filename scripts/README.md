@@ -175,7 +175,7 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 ## 显式根帧交叉目标
 
-四个宿主的 [scoop-support v23.1.8-1](https://github.com/scoop-lang/scoop-support) 均含 X86、AArch64、ARM、WebAssembly 后端和配套的 Clang、LLD、llvm-objcopy 与 wasm-component-ld。使用已安装的发行包时，按[安装说明](distribution/README.md#armv7-linux-和-wasi)添加目标即可。若要用相邻仓库的本地候选包联调，在 Scoop 根目录执行以下命令。
+四个宿主的 [scoop-support v23.1.8-2](https://github.com/scoop-lang/scoop-support) 均含 X86、AArch64、ARM、WebAssembly 后端和配套的 Clang、LLD、llvm-objcopy 与 wasm-component-ld。使用已安装的发行包时，按[安装说明](distribution/README.md#armv7-linux-和-wasi)添加目标即可。若要用相邻仓库的本地候选包联调，在 Scoop 根目录执行以下命令。
 
 ```sh
 (cd ../scoop-support && python3.13 scripts/build_release.py --part llvm)

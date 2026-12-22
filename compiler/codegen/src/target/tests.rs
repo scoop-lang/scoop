@@ -95,7 +95,6 @@ fn target_machine_initialization_is_independent_of_target_order() {
     assert_eq!(
         machine::process_option_spellings(),
         [
-            "--fast-isel=false",
             "--aarch64-emit-debug-tls-location",
             "--disable-tail-duplicate",
             "--tail-dup-placement=false",

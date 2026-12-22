@@ -14,19 +14,32 @@
 
 两套 ARM SDK 均由外部提供。glibc 动态 PIE 的最高符号版本为 GLIBC_2.38。使用 Ubuntu 23.10 的 glibc 2.38 和从源码构建的 musl 1.2.0 加载器分别复跑动态应用及各 161 项 core，事件记录完整且无失败。静态 musl 不依赖目标机的动态加载器。三套 WASI C 资源随相应目标安装。wasm-tools 1.264.0 校验核心模块及组件，P3 使用 `-f cm-threading`。驱动对 P3 运行器传入 `-S p3 -W component-model-threading`。跨 Cone 命令在输出就绪标记后等待输入，恢复时触发搬迁、读取保留的引用并捕获异常。P3 实测挂起前后的线性栈指针、TLS 基址和线程局部变量均保持一致。测试另检查退出码 7、测试事件及独立进程。
 
-[候选 1b093ffeb 的发行作业](https://github.com/scoop-lang/scoop/actions/runs/50962965660)用 Linux x86-64 生产的同五份目标包，在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x86-64 上逐项安装。20 组均通过离线文档、检查、构建、独立重链、调试信息分离和测试链接。ARMv7 均外接上表 SDK，WASI 直接使用已安装资源。[Linux x86-64 实际执行](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088594)每个目标各通过 161 项 core，三种 WASI 另各通过两项进程隔离测试。首轮 Windows 和 macOS 在后续桌面调试环节失败。
+### 安装与链接矩阵
+
+[首轮发行作业](https://github.com/scoop-lang/scoop/actions/runs/50962965660)用 Linux x86-64 生产的同五份目标包逐项安装，四个宿主均通过离线文档、检查、构建、独立重链、调试信息分离和测试链接。ARMv7 均外接上表 SDK，WASI 直接使用已安装资源。下表列出每个作业通过的步骤。只有 Linux x86-64 作业执行了交叉产物，每个目标各通过 161 项 core，三种 WASI 另各通过两项进程隔离测试。
+
+| 宿主 | ARMv7 GNU | ARMv7 musl | WASI P1 | WASI P2 | WASI P3 |
+| --- | --- | --- | --- | --- | --- |
+| [Linux x86-64](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088594) | 安装、链接、执行 | 安装、链接、执行 | 安装、链接、执行 | 安装、链接、执行 | 安装、链接、执行 |
+| [Linux ARM64](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088629) | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 |
+| [macOS ARM64](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088647) | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 |
+| [Windows x86-64](https://github.com/scoop-lang/scoop/actions/runs/50962965660/job/157368088572) | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 | 安装、链接 |
+
+首轮 Windows 和 macOS 在后续桌面调试环节失败。[候选 9991a1c26](https://github.com/scoop-lang/scoop/actions/runs/50977219234) 的四宿主产物按发布规则合成一份 schema 3 清单，4 份宿主包、18 份目标包的长度和 SHA-256 均相符。四组 targets.list、toolchain.toml 和清单的目标顺序与默认项一致。
 
 ### 后端与调试
 
-在 macOS ARM64 上对照 LLVM 23.1.8 原版与补丁版，复现并消除了 Windows 返回 PC、异常入口复制、byval 地址、dSYM TLS 偏移和 LLD 只读段问题。上游 LLDB 不能按 `inspectValues` 定位函数，DAP 缺少全局变量。安装包使用配套 LLDB，通过[编辑器的验收程序](https://github.com/scoop-lang/scoop-vscode-extension/tree/6aa3d385b3274528c2ab59109648fdbea50177de/test/debugger)检查源码名、链接名、断点、TLS 和搬迁前后的变量。x86_64 在 Rosetta 下复现了 O0 首个断点看不到 byval 枚举参数的问题，禁用 FastISel 后 ARM64 和 x86_64 两组 DAP 检查均通过。两者的 debug 异常程序、PGO 训练和反馈优化程序都输出 `256`。
+在 macOS ARM64 上对照 LLVM 23.1.8 原版与补丁版，复现并消除了 Windows 返回 PC、异常入口复制、byval 地址、dSYM TLS 偏移和 LLD 只读段问题。上游 LLDB 不能按 `inspectValues` 定位函数，DAP 缺少全局变量。安装包使用配套 LLDB，通过[编辑器的验收程序](https://github.com/scoop-lang/scoop-vscode-extension/tree/6aa3d385b3274528c2ab59109648fdbea50177de/test/debugger)检查源码名、链接名、断点、TLS 和搬迁前后的变量。Rosetta x86_64 在 O0 的首个断点丢失了 byval 参数。全局禁用 FastISel 可以恢复它，却使 Windows 闭包中的两次加法合并，导致中间变量不可见。修复 FastISel 及其切换到 SelectionDAG 时的栈槽定位后，沿用目标默认的指令选择，两种架构均通过 DAP。两者的 debug 异常程序、PGO 训练和反馈优化程序都输出 `256`。
 
-Windows 上，GC 调用处的 Win64 间接枚举参数在 PDB 中出现地址范围空档。O0 改用完整的被调方根槽后，用发行版 LLDB 读取 MinGW UCRT 程序的 PDB，在 GC 前后两条源代码行均能定位该枚举和接口参数。macOS 用系统 LLDB 与独立的 C 程序确认 Rosetta 的进程调试能力。两种架构均校对 dSYM 中 threadCounter 的 TLS 地址和 Mach-O 描述符。本地 ARM64 与 Rosetta x86-64 的 DAP 启动、断点、单步、变量和 PGO 再次通过。
+Windows 的 Win64 间接枚举参数在 GC 调用处出现 PDB 位置空档。O0 使用完整的被调方根槽后，用发行版 LLDB 在 GC 前后两行均能定位该枚举和接口参数。第二轮 Windows DAP 暴露了调用者的过期引用。[支持仓修复](https://github.com/scoop-lang/scoop-support/pull/4)改为从同一范围起点计算各空档，已用实际 PDB 验证调用期间的失效和回填后的恢复。闭包中间变量在下一行也可定位。
+
+[macOS 云端运行器](https://github.com/scoop-lang/scoop/actions/runs/50977219234/job/157395536451)上系统 LLDB 启动独立 Rosetta C 程序也超时。云端通过 ARM64 DAP、两种架构的离线 LLDB、dSYM 与 Mach-O TLS 描述符地址核对、程序执行与 PGO。Rosetta x86_64 的进程调试另在本机验证。
 
 Linux ARM64 上用有、无展开信息的函数分别查询同一 ELF 索引，原版 libunwind 对未命中的地址继续扫描整段，补丁版在索引处结束。原版的 Windows MSVC 交叉配置直接拒绝 libunwind，静态 SEH 补丁版通过 clang-cl 配置并保留 `/MD` 和展开表。AArch64 的 Linux 和 OHOS 对象用上游 TLS 选项验证重定位。用 0.1.5 生成的 `.slib` 在原工具链重链成功，0.1.6 以 E2404 拒绝 LLVM 22 的后端标识。
 
 在 Debian ARM64 容器内用[支持仓候选归档](https://github.com/scoop-lang/scoop-support/actions/runs/50868101211/job/157051866481)构建编译器。GNU 动态和 musl 静态程序均通过 161 项 core、完整调试信息下的断点和移动 GC 检查。LLD 链接后，LLDB DAP 在两个程序中均读到 `threadCounter = 12`。另验 GNU 动态、musl 静态和动态三种异常展开。GCC 14 在 `-O2` 下将测试用的模拟栈帧内联到外部回调，导致帧地址越界。保留独立调用帧后原用例通过。
 
-macOS ARM64 用安装包的发行版命令和配套开发 sysroot 完整运行 CLI fixture，4,305 项通过，31 项不适用，共 4,573 个变体。调试器和 WASI 诊断调整后全量复跑结果一致。
+macOS ARM64 使用组合补丁重跑 Rust 工作区，6,745 项通过，4 项忽略。临时 LLVM 开启 zlib 而发行版 llvm-profdata 关闭 zlib 时，10 项 PGO 无法合并。按发行配置统一关闭后，用 release 命令和配套开发 sysroot 在新缓存目录完整运行 CLI fixture，4,305 项通过，31 项不适用，共 4,573 个变体。调试器和 WASI 诊断调整后全量复跑结果一致。
 
 ### 与 0.1.5 的本机对照
 
