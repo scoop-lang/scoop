@@ -243,7 +243,7 @@ impl Lowerer {
             }
             hir::InterfaceImplementationTarget::Imported(id)
             | hir::InterfaceImplementationTarget::ImportedAbstract { declaration: id } => {
-                let imported = self.imported_dependency_callable_map[&id].clone();
+                let imported = &self.imported_dependency_callable_map[&id];
                 let callable = imported.scoop_entry();
                 let source = self.external_callables[callable];
                 let template = match source.reference().implementation() {
@@ -265,12 +265,10 @@ impl Lowerer {
                     struct_map: &self.struct_map,
                     class_map: &self.class_map,
                 };
-                let mut lower = |exact| {
+                let (parameters, result) = imported_method_types(module, imported);
+                let mut lower = |ty| {
                     types.lower(
-                        module
-                            .exact_type_identities
-                            .type_for_identity(exact)
-                            .expect("an imported method retains its signature types"),
+                        ty,
                         &mut self.source_exact_types,
                         &mut self.enums,
                         &mut self.structs,
@@ -278,15 +276,8 @@ impl Lowerer {
                         &mut self.shell,
                     )
                 };
-                let parameters = imported
-                    .signature
-                    .receiver()
-                    .into_option()
-                    .into_iter()
-                    .chain(imported.signature.parameters().iter().copied())
-                    .map(&mut lower)
-                    .collect();
-                let result = lower(imported.signature.result());
+                let parameters = parameters.map(&mut lower).collect();
+                let result = lower(result);
                 Target {
                     callee: mir::Callee::External(callable),
                     materialization: hir::CallableMaterialization::new(
