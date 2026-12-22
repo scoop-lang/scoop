@@ -5,6 +5,7 @@ use std::{fmt, io};
 pub(super) struct QueryError {
     pub code: String,
     pub message: String,
+    pub diagnostics: Vec<lsp_types::PublishDiagnosticsParams>,
 }
 pub(super) type QueryResult<T> = Result<T, QueryError>;
 
@@ -13,6 +14,7 @@ impl QueryError {
         Self {
             code: code.to_string(),
             message: message.to_string(),
+            diagnostics: Vec::new(),
         }
     }
     pub fn response(method: &str, error: lsp_server::ResponseError) -> Self {
@@ -26,6 +28,7 @@ impl QueryError {
         Self {
             code,
             message: format!("{method}: {} ({})", error.message, error.code),
+            diagnostics: Vec::new(),
         }
     }
     pub fn transport(error: io::Error) -> Self {

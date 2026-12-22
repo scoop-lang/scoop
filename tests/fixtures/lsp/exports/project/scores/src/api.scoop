@@ -1,0 +1,19 @@
+package test.scores
+
+public typealias Count = Int
+public class Session
+
+public fun add(a: Count, b: Int = 1): Int = a + b
+public fun pick(value: Int): Int = value
+public fun pick(value: Long): Long = value
+public suspend fun score(name: String, lookup: suspend (String) -> Int): Int = lookup(name)
+public fun maybe(value: Int?, transform: (Int?) -> Int?): Int? = transform(value)
+public fun <T> echo(value: T): T = value
+public fun String.lengthPlus(n: Int): Int = n
+public fun gather(vararg values: Int): Int = 0
+@Unsafe
+public fun raw(value: Int): Int = value
+context(session: Session)
+public fun contextual(): Int = 1
+internal fun hidden(): Int = 0
+private fun secret(): Int = 0

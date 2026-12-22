@@ -44,14 +44,21 @@ fn source_declarations_leave_unused_machine_members_unread() {
     let file = ArtifactFile::open(&path, target).unwrap();
     let identity = file.summary().unwrap().cone().identity();
     let current = crate::strong_compile_decode::tests::cone_named("unused-consumer").identity();
-    let declarations = crate::CompileDependencyClosure::read_hir(
-        current,
-        target,
-        vec![identity],
-        vec![&core, &file],
-    )
-    .unwrap();
+    let mut direct = vec![identity, scoop_identity::ConeIdentity::CORE];
+    direct.sort_unstable_by_key(|id| std::cmp::Reverse(*id));
+    let declarations =
+        crate::CompileDependencyClosure::read_hir(current, target, direct, vec![&core, &file])
+            .unwrap();
     assert_eq!(declarations.provider_count(), 2);
+    {
+        let world = declarations.imported_semantic_world().unwrap();
+        assert!(world.direct_provider(identity).is_some());
+        assert!(
+            world
+                .direct_provider(scoop_identity::ConeIdentity::CORE)
+                .is_some()
+        );
+    }
     let machine = declarations.read_machine_dependencies([]).unwrap();
     assert_eq!(machine.artifact_count(), 0);
     let (providers, identities) = declarations.into_semantic_inputs();

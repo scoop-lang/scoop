@@ -30,6 +30,42 @@ code-actions 查询该位置的 quickfix，返回已展开的普通 LSP Workspac
 
 code-actions 的编辑附带本次 buffer 版本 1；它不是磁盘文件的持久版本号。CLI 返回编辑后就结束会话，不提供后续 resolve，也不应用修改。调用方先确认文件仍与查询正文相同，审阅编辑后按返回的位置编码应用，再执行 `scoop check`。长期 LSP 会话仍支持 codeAction/resolve：源码或分析上下文变化后，旧 import 动作返回 ContentModified。
 
+## 公开函数与重载
+
+生成绑定时，用消费项目的一个源文件确定 Cone 和锁图。文件可以只有包声明。指定直接依赖的精确坐标，使用生产目的和将要构建的目标。
+
+```sh
+scoop-lsp query exports glue/src/bridge.scoop --project glue --purpose production \
+  --target aarch64-apple-darwin --provider dev.acme:scores:0.1.0 \
+  --name dev.acme.scores.add --name dev.acme.scores.score --format json
+```
+
+- 每个 `--name` 是一个完整的公开导入路径，按原顺序返回，包括重复项。仅查值命名空间里的函数和泛型函数。无匹配、非公开或只有其他种类的实体时，该项的 `candidates` 为空。
+- 省略所有 `--name` 时枚举该提供方各包直接公开的函数组，含重导出。可用 `--package dev.acme.scores` 限定一个包，不含子包。枚举不递归遍历类型的静态命名空间。路径的各段使用规范标识符。
+- 服务器能力为 `capabilities.experimental.scoopExports.schema = 1`。请求方法为 `scoop/exports`，参数为 `textDocument: {uri}`、`provider`、可选字符串数组 `names` 或可选字符串 `package`。CLI 沿用外层 schema 2。直接读取 LSP 响应时从下面的 result 层开始。
+
+| result 字段 | 含义 |
+| --- | --- |
+| `schema`、`consumer`、`provider`、`target` | 结果版本 1、消费方与提供方的完整坐标、实际目标 triple |
+| `items[]` | `path` 是公开路径，`candidates[]` 为按实体身份去重的重载组 |
+| 候选的 `kind`、`id`、`name`、`declaringCone` | `function` 或 `genericFunction`、持久 ID、原声明名、原声明方。使用种类与 ID 识别实体 |
+| `owner`、`routes`、`location` | 归属种类为 `topLevel`、`extension` 或带声明身份的 `nominal`。每条路径按从提供方到声明方的顺序列出各跳的 `cone`、绑定 `id`、`package` 和 `name`。无可定位源码时位置为 null |
+| `suspend`、`receiver`、`parameters`、`result` | 源码挂起效果、可空的接收者字段、顺序参数和返回类型。参数有 `name`、`type` 和 `calling`，后者为 `required`、`default` 或 `vararg`。变长参数另有 `elementType` 和 `omission`（emptyArray 或 default） |
+| `typeParameters`、`contextParameters` | 泛型形参的 `name`、零基 `index`、是否属于宿主的 `owner`、表示种类 `kind`。上下文参数含可空名称与类型 |
+| `safety`、`releaseCallability` | safe 或 unsafe。后者表示 Release 调用契约，种类为 unavailable 或 noTransition，noTransition 的 requirements 引用泛型参数序号 |
+
+类型按 `kind` 递归描述。别名展开，`Int?` 体现为 core 的 `Option<Int>`。普通和挂起回调都用 `function`，每一层各自给出挂起效果。
+
+| kind | 额外字段 |
+| --- | --- |
+| `unit`、`any` | 无 |
+| `nominal` | `declaration: {kind, id}`（type 或 genericType）、`cone`、`core`、`category`、可用的源码路径段 `path`、`arguments` |
+| `tuple`、`pointer` | 分别为 `elements`、`pointee` |
+| `function`、`nativeFunctionPointer`、`gcLeafNativeFunctionPointer` | `suspend`、`receiver`、参数类型数组 `parameters`、`result` |
+| `parameter`、`companion` | 所引用形参或宿主形参的 `index` 与 `name` |
+
+全部零候选时 CLI 状态为 `empty`，仍保留显式请求的各组。存在错误诊断的 `partial` 响应不可直接用于生成。提供方未锁为直接依赖、项目不可用或签名无法还原时请求失败，CLI 退出 1，JSON 错误写到 stderr。有项目诊断时 `error.diagnostics` 附带原编号和位置。客户端仍需用普通编译流程检查生成的具体调用。
+
 ## 位置、结果与失败
 
 - `--line` 与 `--column` 从 1 开始，默认列以 Unicode 标量计数（utf-32），不是字节或字素簇；LF、CRLF、CR 的分行沿用 LSP。编辑器提供 UTF-16 位置时显式选择 utf-16 并将其零基行列各加 1。

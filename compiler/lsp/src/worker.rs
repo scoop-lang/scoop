@@ -237,6 +237,14 @@ fn run(work: Work, semantics: &mut SemanticSession) -> Completed {
                         semantics,
                         &cancellation,
                     ),
+                    QueryKind::Exports(params) => queries::exports::query(
+                        &work.snapshot,
+                        source_id,
+                        params,
+                        work.settings,
+                        semantics,
+                        &cancellation,
+                    ),
                     QueryKind::SuperDeclarations(position) => queries::super_declarations(
                         &work.snapshot,
                         source_id,

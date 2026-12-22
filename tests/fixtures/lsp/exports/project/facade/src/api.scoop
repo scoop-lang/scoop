@@ -1,0 +1,3 @@
+package test.facade
+
+public import test.scores.pick as choose

@@ -13,6 +13,7 @@ pub(crate) mod call_hierarchy;
 pub(crate) mod code_actions;
 mod completion;
 mod definition;
+pub(crate) mod exports;
 mod hover;
 mod implementation;
 pub(crate) mod references;
@@ -43,6 +44,7 @@ pub(crate) enum QueryKind {
     TypeDefinition(Position),
     Implementation(Position),
     SuperDeclarations(Position),
+    Exports(exports::Params),
     MemberHierarchy(Position),
     TypeHierarchy(type_hierarchy::HierarchyQuery),
     CallHierarchy(call_hierarchy::CallQuery),
@@ -279,6 +281,13 @@ impl DocumentQuery {
                         data,
                         direction,
                     }),
+                })
+            }
+            "scoop/exports" => {
+                let params: exports::Params = params(request.params.clone())?;
+                Ok(Self {
+                    uri: params.text_document.uri.clone(),
+                    kind: QueryKind::Exports(params),
                 })
             }
             "scoop/superDeclarations" => {

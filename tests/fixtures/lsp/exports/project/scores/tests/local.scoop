@@ -1,0 +1,3 @@
+package test.scores
+
+public fun testOnly(): Int = 1
