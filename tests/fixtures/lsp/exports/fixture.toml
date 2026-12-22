@@ -1,0 +1,19 @@
+schema = 1
+name = "lsp-public-function-exports"
+inputs = ["project", "check.py"]
+tools = ["scoop", "scoopc", "scoop-lsp", "scoop-pm", "python"]
+requires_target_execution = false
+tags = ["lsp", "cli", "artifacts"]
+
+[[steps]]
+name = "prepare"
+files = [
+  {copy = {from = "${fixture}/project", to = "${work}/project"}},
+]
+
+[[steps]]
+name = "query"
+argv = ["${python}", "${fixture}/check.py", "${scoop}", "${scoopc}", "${scoop-lsp}", "${scoop-pm}", "${work}/project", "${sysroot}", "${target}", "${cache}"]
+timeout = 180
+exit = 0
+stdout = "public function exports passed\n"

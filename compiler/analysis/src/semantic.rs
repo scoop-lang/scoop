@@ -122,6 +122,34 @@ impl SemanticSession {
             .map(Some)
     }
 
+    /// Borrow both views of the same source revision without loading the providers again.
+    pub fn export_view(
+        &mut self,
+        snapshot: &AnalysisSnapshot,
+        source: SourceId,
+        is_cancelled: impl Fn() -> bool + 'static,
+    ) -> Result<
+        (
+            scoop_hir::ImportedSemanticWorld<'_>,
+            &mut DeclarationAnalysis,
+        ),
+        ProjectAnalysisError,
+    > {
+        self.declarations(snapshot, source, is_cancelled)
+            .map_err(Clone::clone)?
+            .ok_or(ProjectAnalysisError::ConfigurationUnavailable)?;
+        let project = snapshot
+            .workspace
+            .project_for_source(source)
+            .expect("analyzed project");
+        let (current, _) = project.source_cone(source).expect("analyzed source");
+        self.projects
+            .iter_mut()
+            .find(|cached| cached.input == *project)
+            .expect("analyzed project")
+            .export_view(current)
+    }
+
     fn project_declarations(
         &mut self,
         snapshot: &AnalysisSnapshot,

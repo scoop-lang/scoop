@@ -1,0 +1,13 @@
+schema = 1
+[cone]
+group = "test"
+name = "scores"
+version = "1.0.0"
+kind = "library"
+
+[[sources]]
+path = "src"
+
+[[sources]]
+path = "platform/arm.scoop"
+when = { arch = "aarch64" }

@@ -105,6 +105,20 @@ enum QueryKind {
     Implementation(Position),
     /// Nearest declarations overridden by this method or property.
     SuperDeclarations(Position),
+    /// Query public function signatures in a direct dependency.
+    Exports {
+        #[command(flatten)]
+        document: Document,
+        /// Provider coordinate, including its locked version (group:name:version).
+        #[arg(long)]
+        provider: String,
+        /// Exact import path; repeat to query multiple overload groups in order.
+        #[arg(long = "name", conflicts_with = "package")]
+        names: Vec<String>,
+        /// Enumerate only this package, without subpackages.
+        #[arg(long)]
+        package: Option<String>,
+    },
     /// References, including the declaration.
     References(Position),
     /// Declarations in this document.
@@ -192,10 +206,13 @@ pub fn run() -> i32 {
 fn failure(format: Format, kind: &str, error: QueryError, code: i32) -> i32 {
     match format {
         Format::Text => eprintln!("error[{}]: {error}", error.code),
-        Format::Json => eprintln!(
-            "{}",
-            json!({"schema": 2, "kind": "error", "error": {"kind": kind, "code": error.code, "message": error.message}})
-        ),
+        Format::Json => {
+            let mut body = json!({"schema": 2, "kind": "error", "error": {"kind": kind, "code": error.code, "message": error.message}});
+            if !error.diagnostics.is_empty() {
+                body["error"]["diagnostics"] = json!(error.diagnostics);
+            }
+            eprintln!("{body}");
+        }
     }
     code
 }

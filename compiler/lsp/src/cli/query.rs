@@ -92,7 +92,25 @@ pub(super) fn execute(query: &Query) -> QueryResult<Output> {
                     "uri": uri, "languageId": "scoop", "version": 1, "text": text,
                 }}),
             )?;
-            let value = client.request(method, params)?;
+            let value = match client.request(method, params) {
+                Err(mut error)
+                    if method == "scoop/exports" && error.code == C::E2505.to_string() =>
+                {
+                    // Project loading diagnostics may arrive after the failed request.
+                    if !manifest {
+                        client.wait_diagnostics(&uri, 1)?;
+                    }
+                    client.finish()?;
+                    error.diagnostics = client
+                        .diagnostics
+                        .values()
+                        .filter(|params| !params.diagnostics.is_empty())
+                        .cloned()
+                        .collect();
+                    return Err(error);
+                }
+                result => result?,
+            };
             // Manifest diagnostics are published during project refresh.
             if !manifest {
                 client.wait_diagnostics(&uri, 1)?;
@@ -116,6 +134,12 @@ pub(super) fn execute(query: &Query) -> QueryResult<Output> {
         diagnostics
             .iter()
             .all(|params| params.diagnostics.is_empty())
+    } else if matches!(query.kind, QueryKind::Exports { .. }) {
+        result["items"].as_array().is_some_and(|items| {
+            items
+                .iter()
+                .all(|item| item["candidates"].as_array().is_some_and(Vec::is_empty))
+        })
     } else {
         result.is_null()
             || result.as_array().is_some_and(Vec::is_empty)
@@ -225,6 +249,7 @@ impl QueryKind {
             Self::TypeDefinition(_) => "type-definition",
             Self::Implementation(_) => "implementation",
             Self::SuperDeclarations(_) => "super-declarations",
+            Self::Exports { .. } => "exports",
             Self::References(_) => "references",
             Self::Symbols(_) => "symbols",
             Self::Diagnostics(_) => "diagnostics",
@@ -250,6 +275,16 @@ impl QueryKind {
             Self::TypeDefinition(p) => positioned("textDocument/typeDefinition", p),
             Self::Implementation(p) => positioned("textDocument/implementation", p),
             Self::SuperDeclarations(p) => positioned("scoop/superDeclarations", p),
+            Self::Exports {
+                document,
+                provider,
+                names,
+                package,
+            } => (
+                "scoop/exports",
+                document,
+                json!({"provider":provider,"names":names,"package":package}),
+            ),
             Self::References(p) => {
                 let (method, document, mut params) = positioned("textDocument/references", p);
                 params["context"] = json!({"includeDeclaration": true});
@@ -273,8 +308,8 @@ impl QueryKind {
         };
         let root = project_root(project)?;
         let (uri, text) = read_document(document).map_err(|error| QueryError {
-            code: error.code,
             message: format!("{}: {}", document.file.display(), error.message),
+            ..error
         })?;
         params["textDocument"] = json!({"uri": uri});
         Ok((

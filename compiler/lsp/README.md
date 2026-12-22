@@ -162,3 +162,5 @@ import 语法完整但目标无法解析时，成功的导入项仍保留，同�
 开发验证使用 `cargo test -p scoop-analysis -p scoop-lsp`；LSP 集成测试启动真实 `scoop-lsp` 进程，检查传输、状态变化和查询结果。运行时将 `TMPDIR` 指向仓库外工作目录，测试工作文件遵守同一设置。
 
 预编译 core／标准库的正式进程覆盖位于 `tests/fixtures/lsp`，使用显式准备的 sysroot，按 fixture runner 的 `--scoop-lsp` 参数选择服务器。
+
+`scoop/exports` 从消费 Cone 查询直接依赖的公开函数和重载，保留持久身份、重导出路径和结构化源码签名。用法与能力协商见[公开函数与重载](../../docs/language-service/CLI.md#公开函数与重载)。

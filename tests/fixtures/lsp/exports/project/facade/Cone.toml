@@ -1,0 +1,9 @@
+schema = 1
+[cone]
+group = "test"
+name = "facade"
+version = "1.0.0"
+kind = "library"
+
+[dependencies]
+"test:scores" = { version = "1.0.0", path = "../scores" }

@@ -1,0 +1,9 @@
+schema = 1
+[cone]
+group = "test"
+name = "glue"
+version = "1.0.0"
+kind = "dynamic-library"
+
+[dependencies]
+"test:facade" = { version = "1.0.0", path = "../facade" }

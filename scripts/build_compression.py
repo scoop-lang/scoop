@@ -143,7 +143,7 @@ def prepare(package, args):
         BUILD_SHARED_LIBS="OFF",
         BUILD_TESTING="OFF",
         CMAKE_C_FLAGS=cpu_flag(native_configuration(args.target)["arch"], release["cpu"])
-        if release
+        if release and (args.target not in CROSS_NATIVE_TARGETS or args.target == HMOS_TARGET)
         else "",
     )
     msvc = native_configuration(args.target)["native_environment"] == "MicrosoftUcrt"

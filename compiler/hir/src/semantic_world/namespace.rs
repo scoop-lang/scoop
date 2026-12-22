@@ -365,6 +365,14 @@ impl<'input> ImportedSemanticWorld<'input> {
         self.resolve_direct_exact_filtered(segments, namespace, None)
     }
 
+    /// Resolve an exact binding along a previously selected route, including support providers.
+    pub fn route_binding(
+        &self,
+        hop: crate::ReexportRouteHopV1,
+    ) -> Option<&ImportedPublicBinding<'input>> {
+        self.provider(hop.exporter())?.binding_by_id(hop.binding())
+    }
+
     /// Select one provider before package precedence and follow its actual routes.
     pub fn resolve_provider_export(
         &self,

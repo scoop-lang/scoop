@@ -1,3 +1,9 @@
+# Scoop 0.1.8
+
+新增 `scoop-lsp query exports`，可以从消费项目批量查询源码或预编译依赖的公开函数、重载和结构化类型，包括挂起函数参数。详见[语言服务查询](https://github.com/scoop-lang/scoop/blob/v0.1.8/docs/language-service/CLI.md)。
+
+修复跨 Cone 继承挂起接口默认实现时的编译器崩溃，以及读取预编译库时直接依赖顺序对公开名称查找的影响。安装命令为 `scoopup toolchain install 0.1.8`。
+
 # Scoop 0.1.6
 
 工具链升级到 LLVM 23.1.8。四个宿主共享 18 个目标包，初装仍只选择一个默认目标。自建工具链请设置 `LLVM_SYS_231_PREFIX` 并重建系统库、runtime 和原生依赖。

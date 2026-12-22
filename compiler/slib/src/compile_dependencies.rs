@@ -48,9 +48,11 @@ impl<'input> CompileDependencyClosure<'input> {
     pub fn read_hir(
         current: ConeIdentity,
         target: impl Into<CompilationTarget>,
-        direct: Vec<ConeIdentity>,
+        mut direct: Vec<ConeIdentity>,
         dependency_first: Vec<&'input crate::ArtifactFile>,
     ) -> Result<Self, Error> {
+        // Manifest order is unrelated to the identity order used by binary_search.
+        direct.sort_unstable();
         let target = target.into();
         let mut providers = Vec::with_capacity(dependency_first.len());
         let mut positions = BTreeMap::new();
