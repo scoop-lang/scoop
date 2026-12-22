@@ -2,40 +2,28 @@
 
 import sys
 import unittest
+from argparse import Namespace
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import build_skia_windows
-from build_support import gn_cpu
-from target_catalog import (
-    HOSTS,
-    WINDOWS_TARGETS,
-    native_target_for_host,
-)
+import build_target
+from library_sources import UI
+from target_catalog import HOSTS, WASM_GC, native_target_for_host
 
 
 class TargetRecipeTests(unittest.TestCase):
-    def test_gn_cpu_uses_the_architecture_dimension(self):
-        self.assertEqual(gn_cpu("aarch64"), "arm64")
-        self.assertEqual(gn_cpu("x86_64"), "x64")
-
-    def test_windows_skia_recipe_uses_environment_and_architecture(self):
-        for target_name in WINDOWS_TARGETS:
-            target, microsoft, target_cpu = build_skia_windows.target_recipe(target_name)
-            self.assertEqual(microsoft, target["native_environment"] == "MicrosoftUcrt")
-            self.assertEqual(target_cpu, gn_cpu(target["arch"]))
-
-    def test_windows_skia_driver_flag_uses_the_target_architecture(self):
-        target = {"arch": "aarch64"}
-        self.assertEqual(
-            build_skia_windows.compiler_arch_flag(target, "generic", True),
-            "/clang:-mcpu=generic",
-        )
-        self.assertEqual(
-            build_skia_windows.compiler_arch_flag(target, "generic", False),
-            "-mcpu=generic",
-        )
+    def test_vendor_gui_runs_pinned_skia_recipe_with_target_prefix(self):
+        work, sysroot = Path("work"), Path("sysroot")
+        args = Namespace(work_dir=work, host="host", llvm_prefix=None, jobs=2, gn="gn")
+        with patch("release_build.subprocess.run") as run:
+            build_target.prepare(args, WASM_GC, "vendor-gui", work, sysroot)
+        run.assert_called_once()
+        command = run.call_args.args[0]
+        self.assertEqual(command[1], UI / "scripts/build_skia.py")
+        self.assertEqual(command[command.index("--target") + 1], WASM_GC)
+        self.assertEqual(command[command.index("--prefix") + 1], str(sysroot / "lib" / WASM_GC))
 
     def test_each_host_selects_native_target_facts_without_parsing_its_triple(self):
         for host in HOSTS:

@@ -76,6 +76,6 @@ Scoop 的实验 target identity 仍借用 `aarch64-unknown-linux-musl`；所有�
 
 曾将全局移动 GC stress 用于完整图形初始化。该模式在每次分配前收集并保留旧内存保护区域，读取大字体时耗尽模拟器内存；隔离复现过程中模拟器发生 OOM 并重启。**这一项失败，不计入通过结果。** 模拟器恢复后，已删除 UI 宿主中的 stress 环境设置及 UI 构建的 stress 开关。最终 UI 使用普通 GC，移动 GC 只由独立 core-only callback 用例验证，并限制为 8 次调用。[runtime 的 stress 说明](../../runtime/README.md)
 
-最终执行 `build_skia.py`、`build_probe.py`、`prepare_hap.py`、Hvigor 打包及 `verify_ui.py` 完成构建与设备闭环。Python 已通过 Ruff 0.16.10 格式化与 lint，Scoop 实验源码已格式化，C / C++ 适配与宿主使用 SDK Clang 的 `-Wall -Wextra -Werror` 编译。未运行与本实验无关的完整 fixture 矩阵。
+构建 Skia 后，依次运行 `build_probe.py` 和 `prepare_hap.py`，用 Hvigor 打包，再通过 `verify_ui.py` 在设备上验证。Python 已通过 Ruff 0.16.10 格式化与 lint，Scoop 实验源码已格式化，C / C++ 适配与宿主使用 SDK Clang 的 `-Wall -Wextra -Werror` 编译。未运行与本实验无关的完整 fixture 矩阵。
 
 `--work-dir/logs/ui-verification.json` 保存实际检查结果，`ui-app.log` 保存应用回调日志，`ui-layout.json` 保存系统节点，`ui-probe.png` 保存最终计数为 4 的截图。原始构建日志、失败日志、截图与 HAP 均留在仓库外；仓库只保存源码、复现步骤与本记录。

@@ -121,10 +121,10 @@ spec 更新位置：
 | 文档 | 对应合同 |
 | --- | --- |
 | [UI](../../specs/SCOOP-UI-SPEC.md) §2、§5–8 | scene 协议、按需子项准备、逻辑／显示归属、scope 失效、焦点与缓存生命周期 |
-| [Surface](../../specs/SCOOP-SURFACE-SPEC.md) | 路由、默认动作、焦点和模态输入屏障、成功帧通知、可见性与动画需求 |
+| Surface | 路由、默认动作、焦点和模态输入屏障、成功帧通知、可见性与动画需求 |
 | [Window](../../specs/SCOOP-WINDOW-SPEC.md) §4–5 及循环合同 | GUI 剪贴板、surrounding 快照、语义编辑命令、deadline；独立批次的原生模态 |
-| [文本排版](../../specs/SCOOP-GRAPHICS-TEXT-SPEC.md) | word 边界、视觉 caret／行导航；保留 UTF-8 与 affinity 规则 |
-| [样式](../../specs/SCOOP-UI-STYLE-SPEC.md)、[图形效果](../../specs/SCOOP-GRAPHICS-EFFECTS-SPEC.md) | 场景迁移、缓存绘制边界与效果扩展；缓存图像不隐式裁剪阴影 |
+| `scoop.graphics.text` | word 边界、视觉 caret／行导航；保留 UTF-8 与 affinity 规则 |
+| [样式](../../specs/SCOOP-UI-STYLE-SPEC.md)、图形效果 | 场景迁移、缓存绘制边界与效果扩展；缓存图像不隐式裁剪阴影 |
 | [控件库](../../specs/SCOOP-UI-COMPONENT-SPEC.md) | 容器、弹层、组导航、Input／Textarea 的具体属性和行为 |
 
 graphics 基础 Canvas／图像合同当前由 Surface spec 承载，补充绘制记录与兼容离屏目标时同步该文档。语言、runtime、编译产物规范无须因这些普通库能力而改变。

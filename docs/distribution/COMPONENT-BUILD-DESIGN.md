@@ -49,7 +49,7 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 | `vendor-gui-common` | Skia 及各 GUI 目标共用的上游归档、配套说明和构建补丁 | 提供 GUI 的目标，包括两个 iOS 目标 |
 | `vendor-gui-windows`、`vendor-gui-hmos` | Windows Skia 配方额外使用的 D3D12MemoryAllocator、SPIRV-Cross、zlib，以及鸿蒙配方额外使用的 FreeType，分别随附许可 | Windows GUI 或鸿蒙 GUI |
 
-基础和 UI 配方各自提供实际使用的输入列表，源码组装从该列表选文件。Skia 的公共大归档有唯一归属，平台额外归档按需追加。GTK 和 tray 的开发文件取自系统，留在 Linux GNU 的原生依赖准备步骤。直接编入 Cone 或 runtime 的 liburing、Ryu 等源码沿用原有编译方式。第三方许可随实际分发的二进制组件收集。[Skia 配方](../../scripts/build_skia.py) · [Windows 图形输入](../../scripts/build_skia_windows.py) · [鸿蒙图形输入](../../scripts/build_skia_hmos.py) · [runtime 源码选择](../../compiler/toolchain/src/runtime/sources.rs)
+基础和 UI 配方各自提供实际使用的输入列表，源码组装从该列表选文件。Skia 的公共大归档有唯一归属，平台额外归档按需追加。GTK 和 tray 的开发文件取自系统，留在 Linux GNU 的原生依赖准备步骤。直接编入 Cone 或 runtime 的 liburing、Ryu 等源码沿用原有编译方式。第三方许可随实际分发的二进制组件收集。[Skia 构建说明](../../scripts/README.md#开发-sysroot) · [runtime 源码选择](../../compiler/toolchain/src/runtime/sources.rs)
 
 全局 `sources` 继续交付 Scoop 自己的 `src/`、Cone 清单、native 胶水、示例和公开 FFI 头。制作这份归档时从 `runtime/include` 直接取三份公开头，因而可以在全新 checkout 上独立打包。各组件在安装根下保留现有路径，LSP 源码导航和 post-install 文档生成继续使用相邻的 `src/`。[源码组件设计](PACKAGING-DESIGN.md) · [公开头的现有来源](../../scripts/prepare_sysroot.py)
 

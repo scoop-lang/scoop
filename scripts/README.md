@@ -6,7 +6,7 @@
 python3 scripts/checkout_libraries.py
 ```
 
-[版本清单](../sysroot/libraries/versions.toml)记录随工具链构建的 Cone（按依赖顺序排列），以及两个外部库的远端与完整提交号。Scoop 使用 SHA-1，两个库使用 SHA-256，脚本分别检出到上述目录。已有兄弟仓库时可用 `python3 scripts/checkout_libraries.py --local ..` 从本地取得固定版本。维护者在对应库提交并推送后，更新清单中的提交号，再执行相同命令。源码及 vendor 归属见[基础库](https://github.com/scoop-lang/scoop-base-cones)与[UI 库](https://github.com/scoop-lang/scoop-ui)。现有 `prepare_sysroot.py`、native 配方与组件打包命令直接从对应仓库读取输入，旧 schema 2 的安装包在归档内合并各库的 `src/`、`vendor/`。安装的公共头中，平台接口来自固定版本的 `sysroot/libraries/base/src/scoop.platform/native`。开发请先准备公共头，供跨库 C 源码使用 `#include <scoop/platform/...>`。
+[版本清单](../sysroot/libraries/versions.toml)记录随工具链构建的 Cone（按依赖顺序排列），以及两个外部库的远端与完整提交号。Scoop 使用 SHA-1，两个库使用 SHA-256，脚本分别检出到上述目录。已有兄弟仓库时可用 `python3 scripts/checkout_libraries.py --local ..` 从本地取得固定版本。维护者在对应库提交并推送后，更新清单中的提交号，再执行相同命令。现有 `prepare_sysroot.py`、native 配方与组件打包命令直接从对应仓库读取输入，旧 schema 2 的安装包在归档内合并各库的 `src/`、`vendor/`。安装的公共头中，平台接口来自固定版本的 `sysroot/libraries/base/src/scoop.platform/native`。开发请先准备公共头，供跨库 C 源码使用 `#include <scoop/platform/...>`。
 
 维护脚本与 fixture runner 共用 [`compiler/target-data/targets.toml`](../compiler/target-data/targets.toml) 的目标和宿主事实；目录读取不运行编译器。第三方配置名仍由各自 recipe 按机器／native 环境选择，实际使用的配置进入普通更新记录。
 
@@ -73,8 +73,11 @@ Windows 同样按完整 triple 运行 `build_target.py --part target-native --sy
 
 先构建配套的 `scoop`、`scoopc`、`scoop-link` 和 `scoop-pm`。只准备随工具链交付的系统库时用 `prepare_sysroot.py --part system`。开发基础库和 UI 时按所选 Cone 的需求另外准备原生后端。
 
+图形目标用 `build_target.py --part vendor-gui` 准备 Skia。先运行 `python3 scripts/checkout_libraries.py` 检出固定版本，再用 Python 3.12 或更新版本运行以下命令。脚本把静态库和头文件安装到 `sysroot/lib/<target>`。构建选项见检出后的 `sysroot/libraries/ui/scripts/README.md`，图形与 Surface 规范位于 `sysroot/libraries/ui/docs/specs/`。
+
 ```sh
-python3 scripts/build_skia.py --target aarch64-apple-darwin --build-dir ../scoop-work/skia/aarch64-apple-darwin --gn /path/to/gn
+python3 scripts/build_target.py --part vendor-gui --target aarch64-apple-darwin \
+  --work-dir ../scoop-work --sysroot sysroot --gn /path/to/gn
 python3 scripts/build_compression.py --target aarch64-apple-darwin --build-dir ../scoop-work/compression/aarch64-apple-darwin
 python3 scripts/build_pcre2.py --target aarch64-apple-darwin --build-dir ../scoop-work/regex/pcre2-darwin
 python3 scripts/prepare_sysroot.py \
@@ -85,25 +88,21 @@ python3 scripts/prepare_sysroot.py \
 
 ARM64 Linux 宿主默认编译 `aarch64-unknown-linux-gnu`，显式传入 `--target aarch64-unknown-linux-musl` 可构建 musl 程序。两种目标分别准备 LLVM libunwind、OpenSSL（`linux-aarch64`）、文本与其他非图形库，再用同一 triple 运行 `prepare_sysroot.py`。GNU 使用配套的 C 或 C++ driver。musl 使用 C driver，默认静态链接，`--link-mode dynamic` 使用 musl loader。为 ARM64 GNU 和 musl 链接时，C／C++ driver 调用配套 LLVM 的 `ld.lld`。从其他宿主准备目标资源时，用 `--cc` 与 `--native-sysroot` 选择目标编译器、头文件和启动对象。开发命令与依赖解析所用的 `scoop-pm` 须来自同一次构建。[Linux ARM64 移植设计](../docs/linux-arm64/DESIGN.md)
 
-图形目标的 Skia 构建使用仓库固定的 Wuffs 源码提供 GIF 解码，其源码和许可随 Skia vendor 分发。
+Windows 的 `vendor-gui` 按目标选择编译器。Microsoft UCRT 使用 `--llvm-prefix` 下的 clang-cl 及当前 x64 SDK／MSVC 开发环境。LLVM-MinGW 目标使用 `--mingw-ucrt` 或 `--mingw-msvcrt` 指定目录下的 clang。
 
-Windows graphics／GUI 使用相同的 `build_skia.py` 入口。对 Microsoft UCRT、LLVM-MinGW UCRT 和 LLVM-MinGW MSVCRT 分别指定完整 `--target`、独立 `--build-dir`、`--gn` 与对应 `--cc`；Microsoft 使用 clang-cl 及当前 x64 SDK／MSVC 开发环境，toolset 与 SDK 版本取自该环境的 `VCToolsVersion`／`WindowsSDKVersion`，不在发行配置中固定，MinGW 使用所选 CRT prefix 的 clang。输出为 Ganesh D3D12、DirectWrite、段落和内嵌 ICU 数据的静态资源，不需要应用分发旁置 ICU 数据文件。三种 Skia 资源由使用它们的 UI 库按目标交付。
-
-Linux GNU 的 GUI 使用 GTK 4／libadwaita，支持 Wayland 和 X11；窗口标题栏、圆角和阴影由 GTK／libadwaita 绘制，内容仍使用 Skia Ganesh GLES，字体使用 Fontconfig／FreeType。需要 GTK 4.18 以上、libadwaita 1.4 以上，以及 EGL、GLES、Fontconfig、FreeType、zlib、X11 和 xkbcommon 开发包。Skia 构建还需要已有的 GN、Ninja、Clang／Clang++、llvm-ar 和 pkg-config。先准备 GTK 开发资源，再使用固定 vendor 源码构建 Skia：
+Linux GNU 的 GUI 使用 GTK 4／libadwaita，支持 Wayland 和 X11。需要 GTK 4.18 以上、libadwaita 1.4 以上，以及 EGL、GLES、Fontconfig、FreeType、zlib、X11、xkbcommon 和 libdbusmenu-glib 0.4 开发包。准备好 GN、Ninja、Clang／Clang++、llvm-ar 和 pkg-config 后，以下命令会一起准备 Skia、GTK 和托盘资源。
 
 ```sh
 target="$(uname -m)-unknown-linux-gnu"
-python3 scripts/prepare_gtk.py --target "$target" --build-dir "../scoop-work/gtk/$target"
-python3 scripts/build_skia.py --target "$target" \
-  --build-dir "../scoop-work/skia/$target" --gn /path/to/gn \
-  --cc /path/to/llvm/bin/clang --cxx /path/to/llvm/bin/clang++
+python3 scripts/build_target.py --part vendor-gui --target "$target" \
+  --work-dir ../scoop-work --sysroot sysroot --gn /path/to/gn --llvm-prefix /path/to/llvm
 ```
 
 `prepare_gtk.py --development-prefix /path/to/usr` 可选择单独解压的开发包目录；其 pkg-config 路径优先于系统目录，缺少的系统头文件和运行库仍从本机开发环境取得。脚本将头文件和七个链接输入（包括原生输入区域使用的 Cairo）放入目标 sysroot，输入未变化时直接复用。完整打包使用相同入口，`package_toolchain.py --gtk-prefix /path/to/usr` 传递该选择；GNU GUI 组件包含链接输入及许可，程序运行时使用系统安装的 GTK/libadwaita。musl 目标不包含 GUI。
 
 独立的 `scoop.tray` 通过 StatusNotifierItem／DBusMenu 提供 Linux 托盘，额外使用发行版维护的 libdbusmenu-glib 0.4 开发包（Debian／Ubuntu：`libdbusmenu-glib-dev`），不依赖 GTK3。单独执行 `python3 scripts/prepare_tray.py --target "$target" --build-dir "../scoop-work/tray/$target"`；`--development-prefix /path/to/usr` 同样支持解压的开发包。它只准备 `include/tray`、libdbusmenu 链接输入和许可，不改变 `scoop.window` 的依赖。完整打包由 `package_toolchain.py --tray-prefix /path/to/usr` 选择来源。消费托盘的程序运行时需要系统 `libdbusmenu-glib.so.4` 和支持该协议的桌面宿主；未使用托盘的 window／UI 应用无需此额外运行库。注册成功不保证宿主显示了图标，Linux 不提供原生托盘矩形查询。
 
-随后按普通 `prepare_sysroot.py` 流程构建 GUI Cones。Linux 的 `vendor-gui` 步骤使用 `--llvm-prefix` 的 Clang 准备 GNU Skia，头文件留在维护 sysroot；运行时动态使用以上系统图形库，musl 目标不包含 GUI。显示后端由 `SCOOP_WINDOW_BACKEND=wayland`／`x11` 选择，默认优先环境中的 Wayland。测试和运行限制见 [Linux GUI 记录](../docs/linux-gui/PROGRESS.md)。
+随后按普通 `prepare_sysroot.py` 流程构建 GUI Cones。运行时动态使用以上系统图形库。显示后端由 `SCOOP_WINDOW_BACKEND=wayland`／`x11` 选择，默认优先环境中的 Wayland。测试和运行限制见 [Linux GUI 记录](../docs/linux-gui/PROGRESS.md)。
 
 `--sysroot` 默认为仓库的 `sysroot`，`--runtime-root` 默认为仓库的 `runtime`；可显式选择 `--cache-dir`、`--scoopc` 和现有 native 工具参数。维护脚本默认将工作目录放在仓库已忽略的 `tmp` 下，避免占用 HOME 所在磁盘；也可显式指定其他磁盘。构建缓存、中间产物和辅助程序的 Rust target 目录保存在工作目录或显式 `CARGO_TARGET_DIR`，不要选择绝对路径 `/tmp`。目标输出为 `sysroot/lib/<triple>`，公开头文件为 `sysroot/include`。
 
@@ -125,13 +124,15 @@ python3 scripts/prepare_sysroot.py \
 
 ```sh
 rustup target add aarch64-unknown-linux-ohos
+python3 scripts/prepare_hmos.py --native-sdk /path/to/openharmony/native --sysroot sysroot
 python3 scripts/build_openssl.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/openssl
 python3 scripts/build_pcre2.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/pcre2
 python3 scripts/build_compression.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/compression
-python3 scripts/build_skia.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/skia --gn /path/to/gn
+python3 scripts/build_target.py --part vendor-gui --target aarch64-unknown-linux-ohos \
+  --work-dir ../scoop-work --sysroot sysroot --gn /path/to/gn --llvm-prefix "$LLVM_SYS_231_PREFIX"
 ```
 
-HMOS 图形库使用固定 Skia、FreeType、HarfBuzz 和内嵌 ICU，以配套 LLVM 23 生成 OHOS ELF 静态资源。`build_skia.py` 同样接受 `--native-sysroot` 和 `--prefix`，在 macOS、Linux、Windows 上均按目标选择 EGL / GLES 与 FreeType，不依赖宿主 GTK / Fontconfig。`scoop.graphics.native.hmos.GLESContext.create()` 提供窗口及离屏目标；系统字体通过 OHOS 的公开目录、别名、字重和语言回退配置加载。图形、文字、SVG、Lucide、窗口、Surface、异步桥、UI / 组件及五套主题共 15 库由 GUI 组件分发，base 仍保持原有的 27 库；完整窗口与 UI 集成见 [UI 移植方案](../docs/harmonyos/UI-PLAN.md)。
+HMOS 图形库使用已准备的 OHOS sysroot 和配套 LLVM 23 构建，使用 EGL / GLES 与 FreeType。`scoop.graphics.native.hmos.GLESContext.create()` 提供窗口及离屏目标；系统字体通过 OHOS 的公开目录、别名、字重和语言回退配置加载。图形、文字、SVG、Lucide、窗口、Surface、异步桥、UI / 组件及五套主题共 15 库由 GUI 组件分发，base 仍保持原有的 27 库；完整窗口与 UI 集成见 [UI 移植方案](../docs/harmonyos/UI-PLAN.md)。
 
 这些入口均区分目标与实际宿主，可在 macOS、Linux 或 Windows 上准备 HMOS 资源。C 库通过 `--cc` 或 `LLVM_SYS_231_PREFIX` 使用 LLVM Clang，配合 OHOS sysroot、PIC、原生 TLS 和相邻 LLVM archive 工具；Windows 的 CMake 构建使用 Ninja，OpenSSL 使用 MSYS Perl / Make / shell。OpenSSL 的 `linux-aarch64` 是 ELF 构建规则，实际 compiler target 仍为 OHOS；`libcrypto` 可用不代表 TLS 系统信任已接通。Rust 使用 OHOS target 的 `no_std + alloc` 静态库与 PIC，不复用 Linux musl archive。HTTP/1 与 HTTP/2 协议核心使用普通 Scoop；压缩库保留全部五种公开格式、流与预共享字典功能，Zstd 的未公开训练器通过上游选项关闭。验证与限制见[基础库接入记录](../docs/harmonyos/BASE-LIBRARIES.md)。
 
@@ -150,7 +151,7 @@ HTTP/1／HTTP/2 协议后端使用 Scoop，标准 Huffman 表的再生成见 [HT
 
 `build_pcre2.py` 从固定 PCRE2 10.49 源码准备 `libpcre2-8.a` 和 `include/pcre2.h`，启用 Unicode，只构建 8-bit 静态引擎；桌面启用 JIT，iOS 与 HMOS 显式关闭 JIT；不构建 POSIX wrapper、工具、上游测试或 benchmark。必须显式指定仓库外 `--build-dir`，目标和 C 编译器参数同上。输入未变化且输出存在时直接复用；PCRE2 和 SLJIT 许可随现有 vendor／发行流程收集。该 C 库独立于 Rust 文本后端。 HMOS 使用 `--target aarch64-unknown-linux-ohos`；通过 `--cc` 或 `LLVM_SYS_231_PREFIX` 选择宿主 LLVM 23，`--native-sysroot` 指向 OHOS SDK 的 `sysroot`，缺省为目标 prefix 内的 `native/sysroot`。macOS、Linux 和 Windows 均可使用这一交叉构建入口；Windows 需要 Ninja。
 
-`build_skia.py` 为两个 Darwin 目标准备 `libscoop_skia.a` 和 `include/skia`，使用固定 Skia 及配套 HarfBuzz、Apple Unicode 后端、ICU Bidi 子集与 PNG／JPEG 依赖。需要 GN、Ninja、Xcode 和 Apple Clang；`--gn` 选择已有 GN，`--sdk` 可指定 Xcode SDK 名称，默认 macosx。CPU 与最低部署系统来自发行配置；工作目录和目标资源按其他 native 准备脚本的方式显式选择。发行目标使用 `release.toml` 中的最低部署版本。源码、选项及必要部署补丁见 [vendor 说明](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/README.md)。普通应用通过对应的 registry Cone 消费预编译资源。
+两个 Darwin 目标都需要 GN、Ninja、Xcode 和 Apple Clang。`vendor-gui` 通过 `--gn` 选择 GN，按 `release.toml` 的目标配置传入最低部署版本。普通应用通过对应的 registry Cone 消费预编译资源。
 
 PCRE2 的三个 Windows target 在 Windows 构建，使用原生 Ninja；Microsoft 环境以 `--cc` 选择 clang-cl 或 cl，并在所选 x64 SDK／MSVC 开发环境运行，使用 `/MD`。两个 MinGW target 分别传入对应 CRT 的 LLVM-MinGW `bin/clang.exe`，不能共用另一 CRT 的 prefix。构建目录可放到其他盘，例如 `--build-dir E:/scoop-work/pcre2-msvc`。PCRE2 的生成头和静态 archive 发布到完整 target 的 sysroot 目录，普通 Cone 不执行准备脚本。Windows 构建与脚本测试使用支持 UTF-8 build file 的 Ninja；可用 `ninja -t wincodepage` 确认。
 
@@ -162,11 +163,12 @@ PCRE2 的三个 Windows target 在 Windows 构建，使用原生 Ninja；Microso
 
 Apple Silicon macOS 上执行 `scoopup component add ios`，一次安装 iPhone／iPad 真机和 arm64 模拟器的全部 iOS 系统 Cone、UI、原生后端与 runtime。两种目标分别使用对应的 Xcode SDK。组件还包含前台 HTTP 客户端与服务端使用的 OpenSSL、zstd、zlib-ng 和 Brotli 静态库，以及 Unix 文件、终端编解码和行编辑的预编译 Cone。
 
-本地开发 iOS 图形应用时，可用下列命令准备模拟器专用的原生库。Skia 从仓库的固定归档构建，文字后端使用 vendored Rust 依赖。设备资源将目标改为 `aarch64-apple-ios` 并选择单独的工作目录。下例用 rustup 安装目标标准库，已有该标准库时可直接构建。
+本地开发 iOS 图形应用时，可用下列命令准备模拟器专用的原生库。文字后端使用 vendored Rust 依赖。设备资源将目标改为 `aarch64-apple-ios` 并选择单独的工作目录。下例用 rustup 安装目标标准库，已有该标准库时可直接构建。
 
 ```sh
 rustup target add aarch64-apple-ios-sim
-python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios-skia-sim --gn /path/to/gn
+python3 scripts/build_target.py --part vendor-gui --target aarch64-apple-ios-sim \
+  --work-dir ../scoop-work --sysroot sysroot --gn /path/to/gn
 ```
 
 准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按发行组件的构建顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `gui` 编译 `release.toml` 中 `gui_root_cones` 列出的根库以及按目标选入的所有依赖它们的库，`base` 编译其余库。根库用清单坐标 `group:name` 指定。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
@@ -287,8 +289,8 @@ python3 scripts/prepare_sysroot.py --part system --target "$target" --scoop "$to
 本地准备 Wasm 图形库需在同一 Emscripten 环境中提供 GN、Ninja 和 vendored Skia 源码。构建工具会准备共享的 Skia 静态归档与配套头文件，供 graphics、graphics.text 和 graphics.svg 的发布流程使用。使用已发布的 Cone 时只需要 SDK。
 
 ```sh
-python3 scripts/build_skia.py --target wasm32-unknown-wasmgc \
-  --build-dir /tmp/scoop-web-skia --prefix "$PWD/sysroot/lib/wasm32-unknown-wasmgc"
+python3 scripts/build_target.py --part vendor-gui --target wasm32-unknown-wasmgc \
+  --work-dir ../scoop-work --sysroot sysroot
 ```
 
 发布带 Wasm 目标的库时，用 [base 的共享工作流](https://github.com/scoop-lang/scoop-base-cones/blob/main/.github/workflows/publish-cone.yml)选择同一版 Scoop 命令、目标清单和构建脚本。CI 从官网发行索引读取版本号，经 `scoop-version` 传给共享工作流。原生归档作业的稀疏检出需要 `scripts`、`compiler/target-data` 和 `sysroot/libraries` 下的版本清单。先准备含此支持的工具链发行，再发布相应库。本地验证不要求向远端发版。

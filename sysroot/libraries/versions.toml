@@ -7,4 +7,4 @@ revision = "ae452a46f0dba8ea89ffef0e4fbb6b6daf191c663bbbb0ab5f96e9ccc6aca1f8"
 
 [ui]
 repository = "https://github.com/scoop-lang/scoop-ui.git"
-revision = "2f232c9d171e0bc087b89524156af4f4a2eed1c53d94290f67d1596935753a50"
+revision = "ed53bf4859b90fd4b490e9de780dc10de2e8142741d20d15ff090ca964d9fb49"

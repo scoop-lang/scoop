@@ -1,6 +1,6 @@
 # 平台合同与源码边界
 
-本文属于 [控件基础设计](DESIGN.md)，规定已完成的 P1／P2 合同；实际交付与验证范围见 [实施记录](PROGRESS.md)。对应 [Window](../../specs/SCOOP-WINDOW-SPEC.md)、[Surface](../../specs/SCOOP-SURFACE-SPEC.md) 和 [Graphics.Text](../../specs/SCOOP-GRAPHICS-TEXT-SPEC.md) 规范。
+本文属于 [控件基础设计](DESIGN.md)，规定已完成的 P1／P2 合同；实际交付与验证范围见 [实施记录](PROGRESS.md)。涉及 [Window](../../specs/SCOOP-WINDOW-SPEC.md)、Surface 和 `scoop.graphics.text`。
 
 ## 1. 原始按键与应用语义分开
 

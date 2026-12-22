@@ -23,7 +23,7 @@
 
 ```sh
 target=wasm32-unknown-wasmgc
-python3 scripts/build_skia.py --target "$target" --webgpu --gn "$gn" \
+python3 sysroot/libraries/ui/scripts/build_skia.py --target "$target" --webgpu --gn "$gn" \
   --build-dir "$work/skia" --prefix "$SCOOP_SYSROOT/lib/$target"
 ```
 

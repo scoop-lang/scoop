@@ -80,7 +80,7 @@ flowchart TB
 
 ### 4.1 Skia 构建、GLES 与 Surface
 
-在 [`scripts/build_skia.py`](../../scripts/build_skia.py) 登记 HMOS target 并增加 OHOS recipe；当前 Windows / Linux GNU / Apple 分派不能直接处理它。[旧构建实验](../../spikes/harmonyos/ui/build_skia.py)已有可参考的参数，但正式生产使用配套 LLVM 22 Clang / LLD / llvm-ar、OHOS sysroot 和正常目标资源路径。
+在 [Skia 构建入口](../../scripts/README.md#开发-sysroot)中支持 HMOS 目标。[早期实验](../../spikes/harmonyos/ui/README.md)记录了可参考的参数，正式构建使用配套 LLVM 的 Clang / LLD / llvm-ar、OHOS sysroot 和正常目标资源路径。
 
 - 保持当前 Skia revision `f326a1e25fc736704063922b9ce76b527b1c5efe`，启用 Ganesh GLES / EGL、SkParagraph、HarfBuzz、ICU、SVG 与现有图像解码。Fontconfig、GTK、Metal、D3D 和本阶段不使用的 Vulkan 不进入该目标。
 - GN 的 `target_os = "linux"` 只是上游构建选择；C、C++、汇编和链接都必须使用 OHOS target / sysroot。保留 PIC、ARM64 generic、原生 ELF TLS，以及当前 SDK libc++ 15 所需的 `_LIBCPP_ENABLE_EXPERIMENTAL`。
@@ -91,7 +91,7 @@ flowchart TB
 
 正式 GPU 后端须覆盖上下文线程、像素格式 / 色彩空间 / alpha、上下翻转、离屏目标、图像读回、已有 native GPU 图像接口、提交完成和关闭顺序。当前 Linux 初始化还要求 EGL 1.5，需要核对鸿蒙实际版本与所用扩展。Surface 零尺寸、隐藏或暂不可用时返回现有 `Deferred` 并等待真实恢复；context loss 按既有错误与重建合同处理。
 
-`scoop.surface` 复用共享 `WindowRenderer.configure / setFrameDemand / acquire` 与 frame scheduler，新增 `src/platform/hmos`、`native/hmos` 适配。一次 VSync 只提供一个帧机会；dirty / 动画 / 完成通知清空后不再请求下一帧。`eglSwapBuffers` 等平台提交被接受后才发布本帧的输入、光标和语义几何；目标失效则 `Discarded` 保留旧几何。普通停帧不强制每帧 `glFinish`，真正销毁 context / Surface 时按资源依赖收尾。依据：[Surface §4](../specs/SCOOP-SURFACE-SPEC.md#4-surface-宿主与帧)、[GPU 规范](../specs/SCOOP-GRAPHICS-GPU-SPEC.md)。
+`scoop.surface` 复用共享 `WindowRenderer.configure / setFrameDemand / acquire` 与 frame scheduler，新增 `src/platform/hmos`、`native/hmos` 适配。一次 VSync 只提供一个帧机会；dirty / 动画 / 完成通知清空后不再请求下一帧。`eglSwapBuffers` 等平台提交被接受后才发布本帧的输入、光标和语义几何；目标失效则 `Discarded` 保留旧几何。普通停帧不强制每帧 `glFinish`，真正销毁 context / Surface 时按资源依赖收尾。依据：[帧调度](../surface/DESIGN.md#6-帧调度与平台协议)、[原生 GPU 图像接入](../ui/infrastructure/NATIVE-GPU.md)。
 
 ### 4.2 系统字体与文字
 
@@ -155,7 +155,7 @@ XComponent 的 `OH_NativeXComponent_GetNativeAccessibilityProvider` 和 `OH_ArkU
 
 | 阶段 | 交付与主要入口 | 通过条件 |
 | --- | --- | --- |
-| U1 · 正式图形和字体资源 | `build_skia.py` 的 OHOS recipe、FreeType / 许可、graphics / text / svg / icons 的源码条件与 native 适配 | 使用正式 OHOS target / sysroot 构建；普通 HAP 离屏色块、SVG 图标、中文 / emoji 像素及文字边界正确；使用系统字体集合而非三个实验别名；必要 GLES / GPU 合同通过 |
+| U1 · 正式图形和字体资源 | Skia 的 OHOS 构建配置、FreeType / 许可、graphics / text / svg / icons 的源码条件与 native 适配 | 使用正式 OHOS target / sysroot 构建；普通 HAP 离屏色块、SVG 图标、中文 / emoji 像素及文字边界正确；使用系统字体集合而非三个实验别名；必要 GLES / GPU 合同通过 |
 | U2 · 窗口与帧 | HMOS window 宿主、原生 lease、GLES Surface、owner mailbox、按需 VSync | 真实 SurfaceContent 出帧；静止不继续请求回调；动画可启停；resize / density、前后台、零尺寸、Surface 销毁重建、关闭时在途通知正确；Discarded 不发布新几何 |
 | U3 · 真实 UI 与异步桥 | UiHost、Label / Button / 图标、shadcn、基本语义；`scoop.window.asyncio` 宿主 watch | 点击与辅助激活均恰加一次；旋转后命中对齐；后台恢复保留模型；I/O / timer 能唤醒 UI；关闭 scope 与移除 watch 完成，无已关闭对象回调 |
 | U4 · 触摸、滚动与编辑 | 多指与取消、ScrollArea / Input、TextEditorProxy、剪贴板、编辑菜单与键盘避让 | 真正中文输入法组合 / 选词、emoji 删除和选区正确；拖动与轻点区分，取消不误点；浮动 / 软键盘、硬件快捷键、复制粘贴与失焦通过 |
@@ -171,4 +171,4 @@ U1–U6 已通过本轮本机与模拟器验收。U4 已验证小艺真实选词
 ## 7. 依据与规范入口
 
 - 本地官方 API 26 SDK：`native_vsync/native_vsync.h`、`ace/xcomponent/native_interface_xcomponent.h`、`arkui/native_node_napi.h`、`arkui/native_interface_accessibility.h`、`native_drawing/drawing_text_typography.h`、`native_drawing/drawing_text_font_descriptor.h`、`inputmethod/inputmethod_controller_capi.h`、`inputmethod/inputmethod_text_editor_proxy_capi.h`、`database/pasteboard/oh_pasteboard.h`、`native_window/external_window.h`。本轮实际运行结果见第 1 节，其余接口以头文件存在和待验证方案区分。
-- [native-app / ForeignCallback runtime 契约](../specs/SCOOP-RUNTIME-SPEC.md)、[实现与目标规范](../specs/SCOOP-IMPL-SPEC.md)、[窗口规范](../specs/SCOOP-WINDOW-SPEC.md)、[Surface 规范](../specs/SCOOP-SURFACE-SPEC.md)、[UI 规范](../specs/SCOOP-UI-SPEC.md)、[编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)。
+- [native-app / ForeignCallback runtime 契约](../specs/SCOOP-RUNTIME-SPEC.md)、[实现与目标规范](../specs/SCOOP-IMPL-SPEC.md)、[窗口规范](../specs/SCOOP-WINDOW-SPEC.md)、[Surface 设计](../surface/DESIGN.md)、[UI 规范](../specs/SCOOP-UI-SPEC.md)、[编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)。

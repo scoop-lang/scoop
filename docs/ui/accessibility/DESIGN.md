@@ -402,8 +402,8 @@ AT-SPI 映射区分 VISIBLE 与 SHOWING；大集合只在正确提供 active-des
 | [UI spec](../../specs/SCOOP-UI-SPEC.md) | 语义声明、身份、树结构、提交、只读查询边界、隐藏与虚拟化；更新现有范围声明 |
 | [Component spec](../../specs/SCOOP-UI-COMPONENT-SPEC.md) | 控件默认语义、覆盖值、数据级条目描述、行为与状态对应；菜单和拖放替代入口 |
 | [Window spec](../../specs/SCOOP-WINDOW-SPEC.md) | accessibility 包、native 投影、同步派发例外、线程／返回值／关闭合同；复用公共系统偏好与原生菜单／拖放边界 |
-| [Surface spec](../../specs/SCOOP-SURFACE-SPEC.md) | 仅补实际需要的新场景／命中／显露接入，不重做输入系统 |
-| [文本 spec](../../specs/SCOOP-GRAPHICS-TEXT-SPEC.md)与 UI 文本章节 | 补实际缺少的范围保持及平台文本访问规则；已有布局算法保持复用 |
+| Surface | 仅补实际需要的新场景／命中／显露接入，不重做输入系统 |
+| `scoop.graphics.text` 与 UI 文本章节 | 补实际缺少的范围保持及平台文本访问规则；已有布局算法保持复用 |
 | [Theme spec](../../specs/SCOOP-UI-THEME-SPEC.md)与原生菜单规范 | 系统偏好的实际消费者、减少动画／对比度；ShowContextMenu、文本目标与原生 provider 归属 |
 | `scoop.ui` 的 scope／host／layout／focus／lazy／text | 登记、发布、动作、几何与虚拟条目协调 |
 | `scoop.ui.component` 与各目标 native 后端 | 控件接入及 AppKit／UIA／AT-SPI provider |

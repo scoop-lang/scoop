@@ -1,6 +1,6 @@
 # Surface 基础层实施记录
 
-日期：2026-10-31。分支：`codex/gui-macos`。第一期共享架构与 macOS 部分已交付；其他平台 renderer 留待后续。公共合同见 [Surface 规范](../specs/SCOOP-SURFACE-SPEC.md)，架构与调研依据见 [设计](DESIGN.md)。
+日期：2026-10-31。分支：`codex/gui-macos`。第一期共享架构与 macOS 部分已交付；其他平台 renderer 留待后续。架构与调研依据见 [设计](DESIGN.md)。
 
 2026-11-01：基础字体与段落能力已迁入独立 scoop.graphics.text，并增加公开 Canvas 原生借用。本文下方保留拆分前的验收记录；aarch64 的绘图、文本及必要消费者验证见 [UI 实施记录](../ui/PROGRESS.md#31-独立文本库与画布借用)。2026-11-02 本期 UI 功能及 x86_64 的 Rosetta 统一补验已完成，最新范围见该记录 §3.18，不以历史结果代替新增效果和 UI 的验收。
 
@@ -91,7 +91,7 @@ ARM64 与 Rosetta 示例都已运行，观察到正确的 Skia 路径、旋转�
 
 ## 2026-11-01：文本公共能力设计
 
-新增 [scoop.graphics.text 规范](../specs/SCOOP-GRAPHICS-TEXT-SPEC.md)及[文本排版设计](../graphics/text/DESIGN.md)：独立字体／富文本／段落能力，支持样式继承、行内图片与控件的尺寸／基线／可见位置。UI 设计同步增加 LayoutMetrics、可选子项放置及公共 ParagraphHost，Label 使用相同接口。现有 SkParagraph 已有 placeholder 接口，但 Scoop 接入、native 拆分与控件组合尚未实现；本次仅更新设计，没有新增运行验收结论。
+新增[文本排版设计](../graphics/text/DESIGN.md)：独立字体／富文本／段落能力，支持样式继承、行内图片与控件的尺寸／基线／可见位置。UI 设计同步增加 LayoutMetrics、可选子项放置及公共 ParagraphHost，Label 使用相同接口。现有 SkParagraph 已有 placeholder 接口，但 Scoop 接入、native 拆分与控件组合尚未实现；本次仅更新设计，没有新增运行验收结论。
 
 ## 2026-11-16：原生命中快照
 

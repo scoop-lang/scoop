@@ -106,8 +106,8 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 **目标**　同一个普通 Scoop 程序在 Node 和浏览器内打开 Raster 画布，绘制图形和中文，查询排版结果并读取像素。这个阶段无需窗口或 DOM。
 
-1. 先补[文字规范](../../specs/SCOOP-GRAPHICS-TEXT-SPEC.md)、[SVG 规范](../../specs/SCOOP-GRAPHICS-SVG-SPEC.md)和[GPU 能力边界](../../specs/SCOOP-GRAPHICS-GPU-SPEC.md)。区分 CPU 正确性、字体来源、可选图形能力和未启用的平台 API。
-2. 沿用 [Skia 构建入口](../../../scripts/build_skia.py)、锁定的源码与补丁、头文件选择和许可证。新增 Wasm 构建参数，复用 B3 的 C/C++ 异常配置。GN 与 Ninja 只在库准备和发布端使用。以 Wasm 归档工具将实际需要的对象归入 `libscoop_skia.a`，保留索引并避免同名成员覆盖。复验重复符号和未解系统导入。
+1. 先明确文本、SVG 和 GPU 的能力边界。区分 CPU 正确性、字体来源、可选图形能力和未启用的平台 API。
+2. 沿用 [Skia 构建入口](../../../scripts/README.md#开发-sysroot)、锁定的源码与补丁、头文件选择和许可证。新增 Wasm 构建参数，复用 B3 的 C/C++ 异常配置。GN 与 Ninja 只在库准备和发布端使用。以 Wasm 归档工具将实际需要的对象归入 `libscoop_skia.a`，保留索引并避免同名成员覆盖。复验重复符号和未解系统导入。
 3. 由 graphics 提供一份目标归档，graphics.text 与 graphics.svg 沿用相同逻辑名。针对 Wasm 选入共享 Scoop 目录和公共 C++，隔离平台字体、桌面 GPU、原生路径读取和系统字体监控。按已启用的 Skia 模块统一头文件、宏、RTTI 与依赖配置。
 4. 用现有 graphics API 创建 CPU 表面、画笔、路径并释放。用显式字体字节建立 FontCollection。将文本布局、选择矩形、字形回退、基线补丁和场景命中接到真实 Scoop 调用。验证首次绘制、内存增长后第二帧、重复创建和关闭、初始化中途失败。
 5. 运行 SVG 文档和图标绘制。JS 只向页面提交已画好的像素或读取实验结果。固定测试字体和必要色块，按合理误差检查排版。单独比较目标归档、最终 Wasm、JS 和字体的传输大小。
@@ -128,7 +128,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 ### B5.2　挂载、投递与关闭
 
-1. **挂载。** 先修订 [Window](../../specs/SCOOP-WINDOW-SPEC.md)、[Surface](../../specs/SCOOP-SURFACE-SPEC.md) 及 [UI](../../specs/SCOOP-UI-SPEC.md) 的 Web 生命周期。按[设计 §5.4](DESIGN.md#lifecycle)拆开一次性启动和常驻投递。由应用实例持有窗口、UiHost、订阅与回调，避免 `scoop_main` 返回时触发桌面阻塞循环结束后的清理。保留 Node 入口正常返回及原退出码。
+1. **挂载。** 先修订 [Window](../../specs/SCOOP-WINDOW-SPEC.md)、Surface 及 [UI](../../specs/SCOOP-UI-SPEC.md) 的 Web 生命周期。按[设计 §5.4](DESIGN.md#lifecycle)拆开一次性启动和常驻投递。由应用实例持有窗口、UiHost、订阅与回调，避免 `scoop_main` 返回时触发桌面阻塞循环结束后的清理。保留 Node 入口正常返回及原退出码。
 2. **窗口与事件。** 在 window Cone 提供针对 Wasm 的 JS/C 适配。共用场景窗口、代理队列、快捷键标签和编辑菜单的实现。将 Surface 的按键消费结果同步传回窗口，验证 `Tab` 不会重复移动焦点。把画布大小、设备像素比、指针、滚轮、键盘、焦点和关闭映射到现有事件。复用代理队列、拥有者检查、失效合并和快捷键，不启动阻塞消息泵。明确浏览器保留快捷键的边界。
 3. **帧。** Surface 复用 `SurfaceHost`、`SurfaceContent.paint` 和完成回调。按需请求帧，处理缩放、隐藏恢复与连续 resize。DPR 只在渲染目标应用一次。同时复用 LIR 活跃性分配局部槽，以真实的计数器与编辑器验证嵌套调用的栈需求。以 Canvas 2D 接收 Raster 帧。测试回调期间再次失效、关闭及异常，不重复提交或继续空转。
 4. **UI。** 按平台选源补齐场景与 `runUiApplication`，保留 `UiHost.attach`、Scope、State、订阅和错误处理。如需字体，实例初始化时提供，不能在同步绘制中阻塞等待网络。装载或字体失败应能清理后重新挂载。

@@ -6,7 +6,7 @@
 
 生产 Scoop 源码不限定 Darwin，也不包含 OS native 代码或平台判断；键盘、文本服务、字体和呈现均依赖基础库的公共合同。Web 的 wasmgc 目标与原生宿主共用 shadcn、macOS、Fluent、Material、Liquid Glass 的主题源码。平台专用取色与 AppKit 依赖只在相应平台启用。Web Gallery 使用相同目录、模型、页面与内嵌资源，宿主提供窗口作用域和可取消的定时等待。
 
-`scoop.ui.style` 是独立普通 Cone，依赖实际使用的 ui、graphics、graphics.text、surface 及 core／std／platform。它定义[公共主题绘图与几何协议](SCOOP-UI-THEME-SPEC.md)、视觉状态、语义颜色／字体／尺寸／动画参数，同时提供通用 Style、外框装饰和内容效果的 UI 应用方式。graphics 提供[真正绘图、滤镜与图层](SCOOP-GRAPHICS-EFFECTS-SPEC.md)；ui 只提供挂载、State／Props、布局、输入和作用域，不依赖或识别 style／component。控件库负责交互和 ButtonStyle／CheckboxStyle 的明确局部覆盖，向主题提交类型化视觉状态并消费同一几何与绘图。主题合同不在 component 中定义。
+`scoop.ui.style` 是独立普通 Cone，依赖实际使用的 ui、graphics、graphics.text、surface 及 core／std／platform。它定义[公共主题绘图与几何协议](SCOOP-UI-THEME-SPEC.md)、视觉状态、语义颜色／字体／尺寸／动画参数，同时提供通用 Style、外框装饰和内容效果的 UI 应用方式。graphics 提供绘图、滤镜与图层；ui 只提供挂载、State／Props、布局、输入和作用域，不依赖或识别 style／component。控件库负责交互和 ButtonStyle／CheckboxStyle 的明确局部覆盖，向主题提交类型化视觉状态并消费同一几何与绘图。主题合同不在 component 中定义。
 
 文字继续使用 `scoop.graphics.text` 的 TextStyle／SpanStyle、ParagraphStyle；Theme 的公共 typography 也直接使用这些类型，Style 不定义另一套字体、段落或文本继承模型。第三方完全自绘组件和基础控件使用同一公开适配，没有专用 View 分支、控件节点或效果注册入口。
 
@@ -110,9 +110,9 @@ StylePainter 的一个 scene／paint 回调结束前，不能重入同一 painte
 - Surface 参数动画的真实帧与最终值，完成／暂停／取消／隐藏／卸载后逻辑及底层帧需求停止。
 - 缓存复用、替换、构造／绘制异常、卸载和原生窗口关闭，确认资源及时释放。
 
-背景毛玻璃与自定义折射使用 [Canvas.drawBackdrop](SCOOP-GRAPHICS-EFFECTS-SPEC.md#5-sksl-着色与背景采样)。StylePainter.scene／paint 可通过可选 backdrop 参数借用 ImageFilter，在外框阴影之后、背景填充之前按同一圆角轮廓合成。Style 保存可复用的描述，资源由调用方管理。
+背景毛玻璃与自定义折射使用 `Canvas.drawBackdrop`。StylePainter.scene／paint 可通过可选 backdrop 参数借用 ImageFilter，在外框阴影之后、背景填充之前按同一圆角轮廓合成。Style 保存可复用的描述，资源由调用方管理。
 
-带整体透明度的玻璃组件可在 SceneContext.withState 中先调用 saveBackdropLayer(opacity)，再使用同一个 StylePainter.scene 绘制背景效果与前景子项。该组继承下层并在退出时插值完整结果，不把下层再次 SrcOver；StylePainter 自己不创建隐式跨层采样或动画。只需在组进入时处理一次下层时，也可使用 saveBackdropLayer 的 backdrop 参数，并在随后呈现清晰内容。两种写法复用 [graphics §2.1](SCOOP-GRAPHICS-EFFECTS-SPEC.md#21-与下层共同合成) 的采样边界。
+带整体透明度的玻璃组件可在 SceneContext.withState 中先调用 saveBackdropLayer(opacity)，再使用同一个 StylePainter.scene 绘制背景效果与前景子项。该组继承下层并在退出时插值完整结果，不把下层再次 SrcOver；StylePainter 自己不创建隐式跨层采样或动画。只需在组进入时处理一次下层时，也可使用 saveBackdropLayer 的 backdrop 参数，并在随后呈现清晰内容。两种写法复用 `Canvas.saveBackdropLayer` 的采样边界。
 
 ## 6. 可复用玻璃材质
 

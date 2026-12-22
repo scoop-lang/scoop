@@ -277,12 +277,12 @@ TransformGesture 在 UI 中将双指缩放和旋转组合为同一会话，达�
 | 文档 | 实施前需写入的合同 |
 | --- | --- |
 | [Window spec](../../specs/SCOOP-WINDOW-SPEC.md) | 点击计数、偏好、touch／gesture、数据传输生命周期、线程与同步返回、目标平台范围 |
-| [Surface spec](../../specs/SCOOP-SURFACE-SPEC.md) | 多 contact 路由／取消、原生会话接管、Accepted 命中及必要的同步查询 |
+| Surface | 多 contact 路由／取消、原生会话接管、Accepted 命中及必要的同步查询 |
 | [UI spec](../../specs/SCOOP-UI-SPEC.md) | 公共拖放／手势、文本事务与选择、受保护用途、滚动呈现、生命周期；更新已交付范围声明 |
 | [Component spec](../../specs/SCOOP-UI-COMPONENT-SPEC.md) | 滚动条和文本选项、现有控件接入、行为默认值及键盘替代入口 |
 | [Theme spec](../../specs/SCOOP-UI-THEME-SPEC.md)与[Style spec](../../specs/SCOOP-UI-STYLE-SPEC.md) | 状态几何／配色、系统偏好解析结果、动态效果及对比度 |
 | [Window 菜单 spec](../../specs/SCOOP-WINDOW-MENUS-SPEC.md)与[UI 原生菜单 spec](../../specs/SCOOP-UI-NATIVE-MENUS-SPEC.md) | 文本菜单模式、Delete selection、目标保持、平台服务及回退 |
-| [文本 spec](../../specs/SCOOP-GRAPHICS-TEXT-SPEC.md) | 仅补实际缺少的单位、范围保持或几何合同，既有 Unicode／排版算法继续复用 |
+| `scoop.graphics.text` | 仅补实际缺少的单位、范围保持或几何合同，既有 Unicode／排版算法继续复用 |
 
 应用可用写法变化时按[编程材料更新工作流](../../scoop-programming/UPDATE-WORKFLOW.md)同步声明、builder、现有消费者、示例和 skill。设计阶段不把拟议调用写入可运行示例或生成 API 文档。语言、compiler pipeline 和 runtime 对象模型没有本任务所需的变更，不安排相应重构。
 

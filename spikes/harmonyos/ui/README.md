@@ -8,7 +8,7 @@
 
 ## 前置条件
 
-- macOS ARM64、Python 3.12 或更新版本、Git、curl、ninja、GN。
+- macOS ARM64、Python 3.12 或更新版本、Git、ninja、GN。
 - 本机 HarmonyOS command-line-tools，以及其 OHOS SDK、Clang、HDC、Node、JRE、OHPM 和 Hvigor。本次使用 SDK 26.0.1.120 / API 26。
 - 同 revision 的 `target/release/scoop`、`scoopc` 及配套命令，仓库配套 LLVM 23.1.8；构建方式见[基础实验](../README.md)。
 - 先运行基础实验的 `validate.py`，得到其工作目录中的 `sysroot`、`ohos-clang` 和 `unwind`。UI 复用这份实际使用 OHOS 原生资源构建的 core / std。
@@ -31,7 +31,8 @@ rustup target add aarch64-unknown-linux-ohos
 ## 构建 Skia 与 Scoop 应用
 
 ```sh
-python3 spikes/harmonyos/ui/build_skia.py \
+python3 scripts/checkout_libraries.py
+python3 sysroot/libraries/ui/spikes/harmonyos/ui/build_skia.py \
   --sdk-root "$SCOOP_HARMONY_TOOLS/sdk/default/openharmony" \
   --gn "$HOME/repos/scoop-dep/gn/gn" \
   --work-dir "$SCOOP_HARMONY_UI/skia" \
@@ -45,7 +46,7 @@ python3 spikes/harmonyos/ui/build_probe.py \
   > "$SCOOP_HARMONY_UI/probe-build.log" 2>&1
 ```
 
-Skia 使用仓库固定的源码、依赖和补丁，启用 GLES / EGL，禁用 Fontconfig，并补充其 DEPS 固定的 FreeType commit `264b5fbf5b912b39f98d038bf75d39be0a73f21b`。首次构建从 GitHub 下载该版本。所有 C、C++ 与汇编使用 SDK 的 OHOS triple、sysroot 和原生 ELF TLS。
+实验脚本使用检出版本随附的 Skia、FreeType 和补丁，启用 GLES / EGL 并禁用 Fontconfig。所有 C、C++ 与汇编使用 SDK 的 OHOS triple、sysroot 和原生 ELF TLS。
 
 `build_probe.py` 在工作目录生成实验 Cone 清单，链接仓库中的实际源码；以移动端需要的文件集合构建 platform、math、graphics 和 graphics.text。它调用 `build_text.py`，用真正的 Rust OHOS target 构建 charset 后端。C++ 通过独立 SDK 编译和静态 C ABI 库接入，绕过当前 musl target 对 `native.cxx` 的限制，未改变正式构建规则。
 

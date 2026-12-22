@@ -1,6 +1,6 @@
 # Scoop UI 数据拖放
 
-本文为交互打磨 S6／S8 的 UI 数据拖放合同，复用 [Window 数据拖放](SCOOP-WINDOW-DRAG-DROP-SPEC.md)与 [Surface 命中](SCOOP-SURFACE-SPEC.md#6-区域输入与焦点)。三平台共用 UI source、target 和文本事务；实际系统会话与设备结果仍按[统一计划](../ui/interaction-polish/PLAN.md#s6-三个范围的数据拖放与文本拖放)分别记录。
+本文为交互打磨 S6／S8 的 UI 数据拖放合同，复用 [Window 数据拖放](SCOOP-WINDOW-DRAG-DROP-SPEC.md)与 [Surface 命中](../surface/DESIGN.md#8-area事件路由和焦点)。三平台共用 UI source、target 和文本事务；实际系统会话与设备结果仍按[统一计划](../ui/interaction-polish/PLAN.md#s6-三个范围的数据拖放与文本拖放)分别记录。
 
 ## 1. 接收区域
 
