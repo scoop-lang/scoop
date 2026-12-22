@@ -1,6 +1,69 @@
 use super::*;
 
 #[test]
+fn win64_debug_keeps_the_rooted_caller_copy_in_one_frame_slot() {
+    let target = scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_ID;
+    let profile =
+        ValidatedBackendProfile::for_selection(scoop_target_data::selection(target).unwrap())
+            .unwrap();
+    let mut module = crate::tests::runtime_scans::managed_poll_test_module();
+    module.target.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
+    let function = &mut module.functions[0];
+    let value = managed_aggregate_value();
+    function.execution.signature = scoop_lir::ScoopAbiSignature::new(
+        vec![scoop_lir::AbiArgument::Indirect(
+            value.clone(),
+            scoop_lir::IndirectPassing::CallerCopy {
+                alignment: std::num::NonZeroU64::new(16).unwrap(),
+            },
+        )],
+        scoop_lir::AbiReturn::Indirect(value),
+        scoop_lir::CallingConvention::Cdecl,
+    );
+    let entry = &mut function.blocks[function.entry];
+    let Instruction::ManagedPoll { site } = &mut entry.instructions[0] else {
+        unreachable!()
+    };
+    site.live = statepoint_live(vec![statepoint_value(
+        scoop_lir::CallerRootSource::Param(0),
+        &[0],
+    )]);
+    entry.terminator = Terminator::Return {
+        value: Some(Value::Param(0)),
+    };
+    refresh_module_safepoints(&mut module);
+
+    for mode in [
+        scoop_lir::OptimizationMode::Debug,
+        scoop_lir::OptimizationMode::Release,
+    ] {
+        let profile = profile.with_optimization(mode);
+        let machine = profile.create_target_machine().unwrap();
+        let context = Context::create();
+        let llvm = emit_llvm_module(&context, &module, &machine, profile).unwrap();
+        statepoint::rewrite(
+            &llvm,
+            &machine,
+            &statepoint::expectations(&module).unwrap(),
+            profile,
+        )
+        .unwrap();
+        llvm.verify().unwrap();
+        let ir = llvm.print_to_string().to_string();
+        assert!(!ir.contains("byval("), "{ir}");
+        assert_eq!(
+            ir.matches("alloca { ptr addrspace(1), i64, i64 }").count(),
+            usize::from(mode == scoop_lir::OptimizationMode::Debug),
+            "{ir}"
+        );
+        assert!(ir.contains("gc.relocate"), "{ir}");
+        machine
+            .write_to_memory_buffer(&llvm, FileType::Object)
+            .unwrap();
+    }
+}
+
+#[test]
 fn windows_caller_copies_keep_sret_without_byval_through_statepoints() {
     for target in [
         scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_ID,
