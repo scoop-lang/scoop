@@ -103,6 +103,8 @@ generated-C 对象中由 Clang 产生的 `.pdata`／`.xdata` 按所选 object un
 
 Windows 内部 C 对象（含 generated-C 和最终 startup）以 `-mno-incremental-linker-compatible` 关闭 COFF 当前时间戳，保持重复编译和等价重链接的确定性；最终 PE 本已关闭 incremental linking。该 producer flag 使用新增编码 20，进入 Windows C producer profile，既有平台编码不变。此配置不移除 SEH 表，也不在读取缓存对象时改写或归一化对象内容。
 
+Windows 的 Cone 原生 C／C++ 翻译单元由 Clang 或 clang-cl 编译时同样关闭 COFF 当前时间戳。CodeView 使用稳定的对象名，保留源码位置和类型信息，省略带有临时目录的编译器命令行。同一输入在串行与并行构建中产生相同的对象字节。
+
 runtime index 的补充 deployment 值 0 表示使用完整 target 已规定的 OS 基线，Linux 与 Windows 均使用此值；Darwin 保存所选 Apple 平台的最低部署版本（packed version）。target 相容性仍由已有完整 identity 检查承担，不在补充 deployment 字段重复编码 OS／CRT。
 
 Windows runtime 的普通 COFF 对象可包含 CRT headers 生成的重复可合并 helper（如 inline stdio 配置函数和 MinGW refptr）。runtime index 合并符号目录时允许类型／只读属性一致的 weak 定义重复，实际 COMDAT 选择仍由 PE linker 执行，所有原始对象保留；runtime ABI 入口仍要求 strong 定义，重复 strong 定义仍报错。程序输入汇总复用已合并的 runtime 目录，不再次将合法重复判为冲突；用户 native 对象与 runtime 之间的同类 COFF weak helper 也按相同规则合并。

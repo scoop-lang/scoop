@@ -14,6 +14,13 @@ mod package;
 mod registry;
 mod resolve;
 
+// Compare relative CLI inputs with the canonical workspace member paths.
+// On Windows the process can inherit an 8.3 spelling of its directory.
+fn workspace_cwd() -> PmResult<PathBuf> {
+    let cwd = std::path::Path::new(".");
+    dunce::canonicalize(cwd).map_err(|error| PmError::io(cwd, error))
+}
+
 #[derive(Parser)]
 #[command(name = "scoop-pm", version = scoop_toolchain::VERSION, about = "Manage Scoop workspaces and packages")]
 struct Cli {

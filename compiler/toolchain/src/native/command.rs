@@ -280,6 +280,27 @@ pub(super) fn compile(
     }
     command.current_dir(dunce::simplified(&directory_path));
     remap(&mut command, kind, &directory_path, "/scoop-native");
+    if kind != NativeDriverKind::Msvc
+        && compiler
+            .machine()
+            .is_some_and(crate::windows_native::is_windows_target)
+    {
+        // CodeView embeds the output name and the cc1 command independently
+        // of prefix maps. Neither should contain the per-worker directory.
+        if kind == NativeDriverKind::ClangCl {
+            command.args(["/Brepro", "/clang:-gno-codeview-command-line"]);
+        } else {
+            command.args([
+                "-mno-incremental-linker-compatible",
+                "-gno-codeview-command-line",
+            ]);
+        }
+        if optimization == OptimizationMode::Debug {
+            command
+                .arg("-Xclang")
+                .arg(format!("-object-file-name={}.obj", input.path().as_str()));
+        }
+    }
     match kind {
         NativeDriverKind::Msvc => {
             let source = directory_path.join(match language {

@@ -77,8 +77,7 @@ pub(super) fn remove(args: EditArgs) -> PmResult<()> {
 }
 
 fn discover(args: &EditArgs) -> PmResult<(PathBuf, Workspace)> {
-    let cwd = std::env::current_dir()
-        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
+    let cwd = workspace_cwd()?;
     let workspace = Workspace::discover(&cwd, args.input.as_deref())?;
     Ok((cwd, workspace))
 }

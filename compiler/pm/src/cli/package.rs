@@ -67,7 +67,7 @@ pub(super) fn execute(args: PackageArgs) -> PmResult<()> {
 }
 
 fn run(args: &PackageSelection, action: Action<'_>) -> PmResult<()> {
-    let cwd = std::env::current_dir().map_err(|e| PmError::io(Path::new("."), e))?;
+    let cwd = workspace_cwd()?;
     let workspace = Workspace::discover(&cwd, args.input.as_deref())?;
     let cache = PackageCache::resolve(&cwd, args.package_cache_dir.as_deref())?;
     let lock = Lockfile::read(&workspace.root.join("Cone.lock"))?;

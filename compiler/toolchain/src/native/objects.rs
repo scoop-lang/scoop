@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 mod build;
 mod inputs;
 
-pub(super) const CACHE_DIRECTORY: &str = "native-objects-v5";
+pub(super) const CACHE_DIRECTORY: &str = "native-objects-v6";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PreparedNativeObjects {
