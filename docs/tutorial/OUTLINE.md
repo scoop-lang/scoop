@@ -1,6 +1,6 @@
 # Scoop 教程大纲
 
-本大纲规划 Scoop 教程的章节结构，覆盖语法、常见用法与基础库。内容以 [语言规范](../specs/SCOOP-SPEC.md)、[标准基础库规范](../specs/SCOOP-STDLIB-SPEC.md)、[平台库规范](../specs/SCOOP-PLATFORM-SPEC.md) 等文档为准；教程不另立规则，与规范冲突时以规范为准。
+本大纲规划 Scoop 教程的章节结构，覆盖语法、常见用法与基础库。内容以 [语言规范](../specs/SCOOP-SPEC.md)、[标准基础库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-STDLIB-SPEC.md)、[平台库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-PLATFORM-SPEC.md) 等文档为准；教程不另立规则，与规范冲突时以规范为准。
 
 标记 ★ 的条目是 Scoop 与 Kotlin 差异较大、读者最容易误用的要点，正文应重点讲解。
 

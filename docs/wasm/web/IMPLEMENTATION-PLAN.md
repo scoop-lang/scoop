@@ -33,7 +33,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 ### B1.1　规范、构建请求和对象生产
 
-1. 修订[语言规范](../../specs/SCOOP-SPEC.md) §12.2～12.5、§13.4、§13.8，[运行时规范](../../specs/SCOOP-RUNTIME-SPEC.md) §1.1，[实现规范](../../specs/SCOOP-IMPL-SPEC.md) §1、§2.2、§2.4～2.8，以及[包管理规范](../../specs/SCOOP-PACKAGE-SPEC.md) §1、§9.1。明确首批 C 标量、工具选择、依赖编译键、双模块输出和启动合同。补充[数学库规范](../../specs/SCOOP-MATH-SPEC.md)的平台和舍入说明。
+1. 修订[语言规范](../../specs/SCOOP-SPEC.md) §12.2～12.5、§13.4、§13.8，[运行时规范](../../specs/SCOOP-RUNTIME-SPEC.md) §1.1，[实现规范](../../specs/SCOOP-IMPL-SPEC.md) §1、§2.2、§2.4～2.8，以及[包管理规范](../../specs/SCOOP-PACKAGE-SPEC.md) §1、§9.1。明确首批 C 标量、工具选择、依赖编译键、双模块输出和启动合同。补充[数学库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-MATH-SPEC.md)的平台和舍入说明。
 2. 在 [target-data](../../../compiler/target-data/targets.toml) 的现有目标上按[设计 §2.2](DESIGN.md#build-inputs)分开后端、对象生产与目标归档。修改 CLI、PM 请求、构建图、单 Cone 和独立链接入口，允许按命令用途获取已选中的目标归档。验证 math 没有待下载的静态库。未选中的原生条目不触发工具准备。对错误平台选项和实际选中但不支持的输入或类型保留诊断。
 3. 用 `GraphTarget::request` 传递目标选择，给需要生产对象的子进程传入 `NativeBuildPathsV1`。显式 `--cc`、`--cxx` 的选择一路送到对应生产者或链接驱动，C++ 实际编译留到 B3。测试根检查、冷源码依赖、预编译依赖和热依赖的工具调用。核对 LSP、check 与构建的声明诊断。
 4. 在 snapshot、toolchain 和 driver 提取目标选源、配置键、依赖文件和对象工作单元。先让无系统库的 C 函数生成可重定位对象，再验证 `hypot.c` 的系统头、flags、并行构建和错误传播。命中时跳过工具探测。
@@ -67,7 +67,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 ### B2.1　先统一混合程序的线性内存
 
-1. 先修订[正则规范](../../specs/SCOOP-REGEX-SPEC.md) §6～7、语言 §9.1、§11.18、§13.5、§13.10～13.11、运行时 §1.1 和实现 §2.4～2.8。明确无 JIT、无回收回调、显式关闭、32 位尺寸、间接结果、归档位置和 registry 交付方式。
+1. 先修订[正则规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-REGEX-SPEC.md) §6～7、语言 §9.1、§11.18、§13.5、§13.10～13.11、运行时 §1.1 和实现 §2.4～2.8。明确无 JIT、无回收回调、显式关闭、32 位尺寸、间接结果、归档位置和 registry 交付方式。
 2. 在[设计 §5.1](DESIGN.md#memory)的边界上修改混合程序。导入 C 的非共享 memory32，向同一分配器申请对齐固定区，统一临时栈、静态数据、初始化路径和诊断偏移。接入 `ReserveLinear / ReleaseLinear`，处理分配失败、增长和 JS 视图失效。纯程序继续用现有分配器。
 3. 对栈顶全局量、静态地址和数据段使用可重定位引用，更新成员格式并重建目标库。用同一份含取址局部、全局初始化和诊断输出的 SLIB 分别链接纯程序与混合程序。开发和发布配置都验证 C 栈与 Scoop 取址栈不会重叠。复跑 B1 的 math 和宿主测试，删除混合程序的双内存过渡路径。
 
@@ -93,11 +93,11 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 **目标**　让图形接口的 C++、按值记录与函数指针在同一条正式链接路径上工作。先解决可由 C 和纯 Scoop 静态函数提供的入口。
 
-1. **规范。** 修订语言 §13.4.1、§13.8、§13.10、运行时 §1.1、§5.5 和实现 §2.3～2.8，明确 C 函数指针的生产与重链边界。同步[平台库](../../specs/SCOOP-PLATFORM-SPEC.md)和[字符集](../../specs/SCOOP-CHARSET-SPEC.md)的目标范围。
+1. **规范。** 修订语言 §13.4.1、§13.8、§13.10、运行时 §1.1、§5.5 和实现 §2.3～2.8，明确 C 函数指针的生产与重链边界。同步[平台库](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-PLATFORM-SPEC.md)和[字符集](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-CHARSET-SPEC.md)的目标范围。
 2. **C++。** 用 em++ 编译 `.cpp`，闭包中有 C++ 需求且确需链接 C 时使用 em++。统一 SDK、异常和 longjmp 选项，更新相关配置键。用只有 Scoop 源的应用消费 C++ 库，验证已提取对象的构造每实例一次、未提取对象不执行构造且不引入宿主导入。覆盖重复定义、缺失符号和 C++ 异常在 C 包装内转换为失败返回。
 3. **生产者 ABI。** 按[设计 §3.3](DESIGN.md#pointer-abi)将静态取址、间接调用、C 返回的指针和嵌套函数指针字段接到共享的 C 整签名请求。需要转换时生成适配入口，保留 `@NoGC`、GCLeaf 和精确签名限制。同步更新 Wasm 成员和目标库。
 4. **表与重链。** 按[设计 §5.2](DESIGN.md#table)统一跨模块槽位，保留已有 C 项和空槽。用同一份 `A.slib` 提供返回多字段记录的静态函数指针，分别让 B 在纯 Scoop 中调用、经 C 中转调用。两者不重编 A，均验收隐藏结果地址及返回字段。再测只接收 C 槽、同签名不同函数、表增长失败和两个独立实例。
-5. **平台与文本。** 用条件选源分出图形资源用到的实例归属检查、Surface 用到的单调时钟。为 charset 选入 `graphemeBoundaries`、`unicodeCasefold` 和 [text.backend](../../specs/SCOOP-TEXT-BACKEND-SPEC.md) 中的直接依赖，验证 Unicode 组合字符及大小写折叠。隔离阻塞 API、流式转码和平台内存实现。用真实图形或文本语义 C++ 签名验证按值记录和嵌套函数指针。
+5. **平台与文本。** 用条件选源分出图形资源用到的实例归属检查、Surface 用到的单调时钟。为 charset 选入 `graphemeBoundaries`、`unicodeCasefold` 和 [text.backend](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-TEXT-BACKEND-SPEC.md) 中的直接依赖，验证 Unicode 组合字符及大小写折叠。隔离阻塞 API、流式转码和平台内存实现。用真实图形或文本语义 C++ 签名验证按值记录和嵌套函数指针。
 
 **通过条件**　[槽号冲突用例](INVESTIGATION.md#table)中保留的 C 入口返回 −38，新加入的 Scoop 入口返回 42。记录跨 Cone 往返一致。现有纯 Scoop 静态指针和原生 FFI 回归通过。此阶段无需注册捕获闭包。
 
@@ -128,7 +128,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 
 ### B5.2　挂载、投递与关闭
 
-1. **挂载。** 先修订 [Window](../../specs/SCOOP-WINDOW-SPEC.md)、Surface 及 [UI](../../specs/SCOOP-UI-SPEC.md) 的 Web 生命周期。按[设计 §5.4](DESIGN.md#lifecycle)拆开一次性启动和常驻投递。由应用实例持有窗口、UiHost、订阅与回调，避免 `scoop_main` 返回时触发桌面阻塞循环结束后的清理。保留 Node 入口正常返回及原退出码。
+1. **挂载。** 先修订 [Window](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-SPEC.md)、Surface 及 [UI](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-UI-SPEC.md) 的 Web 生命周期。按[设计 §5.4](DESIGN.md#lifecycle)拆开一次性启动和常驻投递。由应用实例持有窗口、UiHost、订阅与回调，避免 `scoop_main` 返回时触发桌面阻塞循环结束后的清理。保留 Node 入口正常返回及原退出码。
 2. **窗口与事件。** 在 window Cone 提供针对 Wasm 的 JS/C 适配。共用场景窗口、代理队列、快捷键标签和编辑菜单的实现。将 Surface 的按键消费结果同步传回窗口，验证 `Tab` 不会重复移动焦点。把画布大小、设备像素比、指针、滚轮、键盘、焦点和关闭映射到现有事件。复用代理队列、拥有者检查、失效合并和快捷键，不启动阻塞消息泵。明确浏览器保留快捷键的边界。
 3. **帧。** Surface 复用 `SurfaceHost`、`SurfaceContent.paint` 和完成回调。按需请求帧，处理缩放、隐藏恢复与连续 resize。DPR 只在渲染目标应用一次。同时复用 LIR 活跃性分配局部槽，以真实的计数器与编辑器验证嵌套调用的栈需求。以 Canvas 2D 接收 Raster 帧。测试回调期间再次失效、关闭及异常，不重复提交或继续空转。
 4. **UI。** 按平台选源补齐场景与 `runUiApplication`，保留 `UiHost.attach`、Scope、State、订阅和错误处理。如需字体，实例初始化时提供，不能在同步绘制中阻塞等待网络。装载或字体失败应能清理后重新挂载。
@@ -140,7 +140,7 @@ B1 至 B6 已在本地实现。阶段中的“当前”问题描述以 [#407 后
 <a name="b6"></a>
 ## B6　标准组件、文本编辑与发布
 
-1. **组件依赖。** 更新[组件](../../specs/SCOOP-UI-COMPONENT-SPEC.md)、[输入用途](../../specs/SCOOP-WINDOW-TEXT-INPUT-PURPOSE-SPEC.md)和[辅助功能](../../specs/SCOOP-UI-ACCESSIBILITY-SPEC.md)合同。复用 B4 的 graphics.svg，接入 icons.lucide、ui.style、ui.component 与 ui.style.material。用[已有状态示例](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/state)验证新增、删除和重排后计数状态跟随稳定 ID。
+1. **组件依赖。** 更新[组件](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-UI-COMPONENT-SPEC.md)、[输入用途](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-TEXT-INPUT-PURPOSE-SPEC.md)和[辅助功能](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-UI-ACCESSIBILITY-SPEC.md)合同。复用 B4 的 graphics.svg，接入 icons.lucide、ui.style、ui.component 与 ui.style.material。用[已有状态示例](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/state)验证新增、删除和重排后计数状态跟随稳定 ID。
 2. **输入法和文本。** 接入 DOM 编辑控件的组合、提交、取消、选区和剪贴板。用真实编辑器复验 B5 的偏移回调、映射失败和释放。覆盖中文、emoji、组合字符、RTL、选区拖动、光标矩形和失焦。检查 UTF-16 与 UTF-8 的双向转换、重复提交防护以及剪贴板被拒绝的错误通路。自动化可以验证事件转换，另以真实系统输入法验证候选窗和上屏。
 3. **语义与生命周期。** 用既有语义树生成 DOM 名称、角色、状态、焦点顺序和操作。验证鼠标、键盘和辅助技术共用动作。关闭时取消帧、释放注册与图形资源，重点测试粘贴请求尚未返回、视图刚移除、回调抛错或重入关闭。
 4. **交付。** 在安装包、目标组件、库版本、示例与说明中记录所测 SDK 和浏览器。提供静态页面和资源布局示例。检查非根 URL、MIME、字体加载失败、路径迁移和许可清单。接入现有发行与 CI，避免为每个纯 Scoop 构建安装浏览器、C++ 工具和 Skia。

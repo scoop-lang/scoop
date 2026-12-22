@@ -1,6 +1,6 @@
 # Scoop 库 API 风格
 
-本文规定 core、std 和各官方库的公共 API 约定。语言语义与各领域合同仍见 [语言规范](SCOOP-SPEC.md)、[标准基础库规范](SCOOP-STDLIB-SPEC.md)、[平台库规范](SCOOP-PLATFORM-SPEC.md)及对应库规范。本约定用于设计和评审，不新增编译器命名检查或产物验证阶段。
+本文规定 core、std 和各官方库的公共 API 约定。语言语义与各领域合同仍见 [语言规范](SCOOP-SPEC.md)、[标准基础库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-STDLIB-SPEC.md)、[平台库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-PLATFORM-SPEC.md)及对应库规范。本约定用于设计和评审，不新增编译器命名检查或产物验证阶段。
 
 日常调用词汇以 Kotlin 为主，类型与能力边界遵守 Scoop 自身规则。名称应让调用者判断操作、返回形状和必要的所有权责任。
 

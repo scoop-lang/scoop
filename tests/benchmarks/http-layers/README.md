@@ -1,6 +1,6 @@
 # HTTP 逐层替换与解析传输诊断
 
-HTTP/1／HTTP/2 的当前协议比较使用 [公开 API benchmark](../../../benchmark/http/codecs.scoop)，完整网络比较使用 [HTTP 服务 benchmark](../../../benchmark/http/README.md)。迁移与本轮性能结果见 [HTTP 后端报告](../../../docs/http-backend/REPORT.md)。直接调用已退休 C 桥接的旧诊断工具随迁移退出，历史结果可从 Git 查阅。
+HTTP/1／HTTP/2 的当前协议比较使用 [公开 API benchmark](../../../benchmark/http/codecs.scoop)，完整网络比较使用 [HTTP 服务 benchmark](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md)。迁移与本轮性能结果见 [HTTP 后端报告](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/http-backend/REPORT.md)。直接调用已退休 C 桥接的旧诊断工具随迁移退出，历史结果可从 Git 查阅。
 
 本目录保留 `manual_server.scoop` 与 `progressive/`，用于受控无正文 GET 主路径的逐层成本定位。各步骤的语义范围不同，测量差额包含正式实现提供的正文、取消、超时和生命周期行为。
 
@@ -65,7 +65,7 @@ PATH="$bench_cli:$bench_llvm/bin:$PATH" scoop check "$bench_work/server.scoop" \
   --release --sysroot "$bench_sdk" --cache-dir "$bench_work/cache"
 ```
 
-后续补丁按表中顺序应用。九个补丁已通过 `git apply --check`，应用后的源码与各阶段固定源码逐字节一致。原链的固定源码、ELF、脚本和相邻增量见 [B52 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十二轮从最简-tcp-http-server-逐步替换并定位组合边界)；B53 的应用接入、完整 server 回归与新相邻增量见 [B53 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十三轮拆出应用请求执行并量出连接管理的净增量)。
+后续补丁按表中顺序应用。九个补丁已通过 `git apply --check`，应用后的源码与各阶段固定源码逐字节一致。原链的固定源码、ELF、脚本和相邻增量见 [B52 记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md#第五十二轮从最简-tcp-http-server-逐步替换并定位组合边界)；B53 的应用接入、完整 server 回归与新相邻增量见 [B53 记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md#第五十三轮拆出应用请求执行并量出连接管理的净增量)。
 
 ## 继续拆分应用请求执行
 
@@ -118,7 +118,7 @@ PATH="$bench_cli:$bench_llvm/bin:$PATH" scoop build "$bench_work/application-con
 BENCH_TCP_NODELAY=1 taskset -c 0 "$bench_work/bin/application-layers" 1 18081 protocol
 ```
 
-同样先验证每个模式，再按相邻步骤交替测量；使用外部脚本时可以将模式命名为 `local-protocol` 等以区分预编译库程序。三个补充补丁已逐字节重建固定源码，上述同 Cone 重建方式也已与实际测量源码核对。所有原始输出、同 Cone 的源码副本和 ELF 留在仓库外，仓库仅保存诊断入口与必要的差异补丁。结果及其限制见 [B54 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十四轮拆分应用成本并重新选择协议连接层)。
+同样先验证每个模式，再按相邻步骤交替测量；使用外部脚本时可以将模式命名为 `local-protocol` 等以区分预编译库程序。三个补充补丁已逐字节重建固定源码，上述同 Cone 重建方式也已与实际测量源码核对。所有原始输出、同 Cone 的源码副本和 ELF 留在仓库外，仓库仅保存诊断入口与必要的差异补丁。结果及其限制见 [B54 记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md#第五十四轮拆分应用成本并重新选择协议连接层)。
 
 ## 继续拆分协议连接接入
 
@@ -154,7 +154,7 @@ PY
 BENCH_TCP_NODELAY=1 taskset -c 0 "$bench_work/bin/protocol-layers" 1 18081 codec
 ```
 
-先验证各模式的分段、pipeline、并发大小 GET／HEAD 响应，再完成两端校准及三个相邻对照。原程序、诊断程序和生产候选必须分别保存，生产库的改动另用原完整连接／server 源码重建后比较；内部诊断不替代生产回归。传输接口与内部三步的测量、两端校准和事件队列候选的撤回依据见 [B55 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十五轮拆分协议连接成本并撤回事件队列候选)。
+先验证各模式的分段、pipeline、并发大小 GET／HEAD 响应，再完成两端校准及三个相邻对照。原程序、诊断程序和生产候选必须分别保存，生产库的改动另用原完整连接／server 源码重建后比较；内部诊断不替代生产回归。传输接口与内部三步的测量、两端校准和事件队列候选的撤回依据见 [B55 记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md#第五十五轮拆分协议连接成本并撤回事件队列候选)。
 
 ## 继续拆分独立请求作用域
 
@@ -168,7 +168,7 @@ BENCH_TCP_NODELAY=1 taskset -c 0 "$bench_work/bin/protocol-layers" 1 18081 codec
 
 重新绑定同一 Job 仍执行实际 Context push／restore；固定实现不会因对象身份相同跳过 push。该步骤使用每条连接自己的 Job，避免把所有请求的操作监听集中到共同父 Job 上。它保留原操作语义，却不提供独立请求 Job；`detached` 则按已有 API 隔离父取消。两者都是受控无正文请求的成本对照，不能作为完整请求作用域的替代实现。
 
-各步骤保留固定 ELF，先验证分段／pipeline／并发大小 GET／HEAD 响应，再按原 `idle → scope` 总对照和三个相邻步骤交替测量。不同组的短测差额不能精确相加；四 worker 的 CPU 利用率与吞吐可能同时变化，应同时查看每请求 CPU、延迟及全部样本。三份补丁已逐字节重建已测源码；结果、独立计数和跨层采样见 [B56 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十六轮拆分请求作用域并重新检查跨层成本)。
+各步骤保留固定 ELF，先验证分段／pipeline／并发大小 GET／HEAD 响应，再按原 `idle → scope` 总对照和三个相邻步骤交替测量。不同组的短测差额不能精确相加；四 worker 的 CPU 利用率与吞吐可能同时变化，应同时查看每请求 CPU、延迟及全部样本。三份补丁已逐字节重建已测源码；结果、独立计数和跨层采样见 [B56 记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md#第五十六轮拆分请求作用域并重新检查跨层成本)。
 
 ## 在相同分层程序上验证通用优化
 
@@ -185,7 +185,7 @@ bench_llvm=/home/chenxu/benchmarks/http-improvements-20261112-round28/candidate/
 
 B57 runtime 合同为 35、metadata 为 12，CLI 与 SDK 必须配套；同源码 control 的工具及 SDK 分别保存在 `control-tools/bin` 和 `control/sysroot`。固定程序为 `bin/scoop-<control|candidate>-<manual|protocol|server>`，其中 `protocol` 对应渐进链的 `connection`，不是早期原版协议程序。两个版本使用同一份 `inputs/<stage>/server.scoop`；原始结果、逐字节网络验证、独立 CPU 采样及源码归组留在仓库外。
 
-完整 server 的 1 KiB 单／四 worker CPU 下降约 **12.4%／10.8%**，64 KiB 下降约 **7.0%／10.0%**，手写和协议层也均有收益。后续诊断必须在新底座重测所选区间，旧 B54～B56 的相邻差额不能继续作为当前成本。具体数值、覆盖范围与剩余问题见 [B57 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十七轮保留根表闭包展开与挂起调用合并的组合收益)。
+完整 server 的 1 KiB 单／四 worker CPU 下降约 **12.4%／10.8%**，64 KiB 下降约 **7.0%／10.0%**，手写和协议层也均有收益。后续诊断必须在新底座重测所选区间，旧 B54～B56 的相邻差额不能继续作为当前成本。具体数值、覆盖范围与剩余问题见 [B57 记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md#第五十七轮保留根表闭包展开与挂起调用合并的组合收益)。
 
 B58 在 B57 上重新构建 fair、direct、parsed、routed、application，连同手写起点、正式协议连接、完整 server 和 Go 完成同轮比较。手写 → 协议连接总增量为 **3.750／4.970 μs/请求**；应用内部 fair → direct 为 **3.138／3.580 μs**，仍包含请求执行的多个功能。各区间用于定位实际接入成本，不能视作独立函数成本或精确相加。
 
@@ -198,7 +198,7 @@ bench_cli="$bench_round/toolchain/bin"
 bench_llvm=/home/chenxu/benchmarks/http-improvements-20261112-round28/candidate/llvm/installed
 ```
 
-B58 的 `toolchain` 链接 B57，ABI 35／metadata 12 保持。正式对照使用 `bin/scoop-<control|candidate>-<manual|protocol|server>`；不带 variant 的旧链接仅用于开始时的分层诊断。独立单连接 100 GET 减 0 GET 分配追踪与所有计数器精确对齐，完整 server 的闭包对象由 89 降到 54；它与 64 连接压测的分配量分开解释。原始优化报告、计数和新的 source Cone 归组留在仓库外，具体范围、RSS 变化与剩余问题见 [B58 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十八轮缩小同步包装并精简正常请求分派)。
+B58 的 `toolchain` 链接 B57，ABI 35／metadata 12 保持。正式对照使用 `bin/scoop-<control|candidate>-<manual|protocol|server>`；不带 variant 的旧链接仅用于开始时的分层诊断。独立单连接 100 GET 减 0 GET 分配追踪与所有计数器精确对齐，完整 server 的闭包对象由 89 降到 54；它与 64 连接压测的分配量分开解释。原始优化报告、计数和新的 source Cone 归组留在仓库外，具体范围、RSS 变化与剩余问题见 [B58 记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md#第五十八轮缩小同步包装并精简正常请求分派)。
 
 B59 在 B58 上再次重建中间程序，手写 → 协议连接增量为 **3.477／4.387 μs/请求**，fair → direct 为 **3.202／3.033 μs**。实际单连接追踪显示完整 server 每请求 102 次加锁，其中 Job 只读查询及内联调用占 24 次。随后将取消／完成按 release／acquire 发布，并复用 HTTP/1 写入后的剩余字节数，保留真实进度与生命周期合同。完整 server 加锁次数 **102→74**，协议 **74→52**；完整 server 每请求多一个 AtomicInt 及 Job 布局增加的 16 bytes，共 **40 bytes**，协议分配保持。
 
@@ -211,4 +211,4 @@ bench_cli="$bench_round/toolchain/bin"
 bench_llvm=/home/chenxu/benchmarks/http-improvements-20261112-round28/candidate/llvm/installed
 ```
 
-本轮 76 个无仪表样本共 **129,999,833 个请求**，无 wrk 错误；锁与分配追踪、CPU profile 和性能计时分别执行。初版测试的类型约束和 EOF 断言已修正，相关复测及 moving／minor 发布测试通过。原始失败、全部结果、符号、`lock-comparison.json`、`allocation-comparison.json` 与复现脚本位于 B59，详见 [B59 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十九轮发布-job-只读状态并减少-http-输出状态读取)。下一轮从 B59 SDK 重建所选中间程序，再判断最大成本；不把本轮优化前的差额继续当成新底座成本，不覆盖固定资源。
+本轮 76 个无仪表样本共 **129,999,833 个请求**，无 wrk 错误；锁与分配追踪、CPU profile 和性能计时分别执行。初版测试的类型约束和 EOF 断言已修正，相关复测及 moving／minor 发布测试通过。原始失败、全部结果、符号、`lock-comparison.json`、`allocation-comparison.json` 与复现脚本位于 B59，详见 [B59 记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/asyncio-backends/PROGRESS.md#第五十九轮发布-job-只读状态并减少-http-输出状态读取)。下一轮从 B59 SDK 重建所选中间程序，再判断最大成本；不把本轮优化前的差额继续当成新底座成本，不覆盖固定资源。

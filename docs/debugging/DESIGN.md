@@ -40,7 +40,7 @@ Windows target、COFF、调用 ABI、runtime、GC / EH 与链接支持由 [Windo
 | 栈展开基础 | 已设置 frame-pointer；Managed 函数禁用机器尾调用；已有 GC / EH 展开合同。需要复用并实测调用栈连续性 | [policy.rs](../../compiler/codegen/src/statepoint/policy.rs)、[runtime.rs](../../compiler/toolchain/src/runtime.rs) |
 | generated-C | canonical flags 显式选择 NoDebugInformation，实际传入 -g0；另有禁用 unwind tables 的现有设置 | [flags.rs](../../compiler/lir/src/c_bridge_toolchain/flags.rs)、[command.rs](../../compiler/toolchain/src/c_bridge_invocation/command.rs) |
 | map 与 strip | debug 默认保留符号并生成 map；Darwin release 使用 -x -S，ELF 使用 --strip-all | [executable.rs](../../compiler/scoop/src/build/executable.rs)、[darwin.rs](../../compiler/linker/src/link/darwin.rs)、[elf.rs](../../compiler/linker/src/link/elf.rs) |
-| 结果管理 | map 已有缓存键、结果路径与发布通路，但 OutputLocation.publish 通过文件复制发布，不能直接发布 dSYM 目录包 | [key.rs](../../compiler/scoop/src/build/executable/key.rs)、[record.rs](../../compiler/scoop/src/build/executable/record.rs)、[materialize.rs](../../compiler/scoop/src/materialize.rs) |
+| 结果管理 | map 已有缓存键、结果路径与发布通路，但 OutputLocation.publish 通过文件复制发布，不能直接发布 dSYM 目录包 | [key.rs](../../compiler/scoop/src/build/executable/key.rs)、[record.rs](../../compiler/scoop/src/build/executable/record.rs)、[materialize.rs](https://github.com/scoop-lang/scoop/blob/f7b2a5f5599b01880c3fc339ad0c8c30b46d0a61/compiler/scoop/src/materialize.rs) |
 | 编辑器 | VS Code 扩展已有 LSP、语法和格式化贡献，没有 breakpoints / debuggers 贡献或调试启动配置 | [package.json](https://github.com/scoop-lang/scoop-vscode-extension/blob/main/package.json) |
 | 性能消费方 | 原先依赖 map 地址映射；本轮已迁移到 executable、独立 DWARF 与精确 linkage name | [symbolize.py](../../tests/benchmarks/symbolize.py)、[dwarf_symbols.py](../../tests/benchmarks/dwarf_symbols.py)、[PROFILING.md](../../tests/benchmarks/PROFILING.md) |
 

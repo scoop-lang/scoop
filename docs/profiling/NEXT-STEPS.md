@@ -12,7 +12,7 @@
 
 ## 1. 恢复循环分块，区分内联副本的热度
 
-本轮仅用 Long hash 训练。相同 Release/full 条件下，Long hash 的内核墙钟中位数增加 0.90%，留出的 Boolean hash 增加 18.13%。普通构建的标量程序有四个 `poll.chunk` 块，反馈构建为零。反馈模式也会为位置插入 MIR 标记和独立边块，标量循环识别对区域结构和语句种类有约束。先在同一组参数下分别比较普通 release、现有反馈构建、仅清理反馈标记与冗余边块的构建，量化结构差异对耗时的贡献。[位置插入](../../compiler/mir-lower/src/profiling/insert.rs) · [循环分块](../../compiler/mir-lower/src/optimization/poll_chunks.rs) · [标量负载](../../tests/benchmarks/scalars/operations.scoop)
+本轮仅用 Long hash 训练。相同 Release/full 条件下，Long hash 的内核墙钟中位数增加 0.90%，留出的 Boolean hash 增加 18.13%。普通构建的标量程序有四个 `poll.chunk` 块，反馈构建为零。反馈模式也会为位置插入 MIR 标记和独立边块，标量循环识别对区域结构和语句种类有约束。先在同一组参数下分别比较普通 release、现有反馈构建、仅清理反馈标记与冗余边块的构建，量化结构差异对耗时的贡献。[位置插入](../../compiler/mir-lower/src/profiling/insert.rs) · [循环分块](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/mir-lower/src/optimization/poll_chunks.rs) · [标量负载](../../tests/benchmarks/scalars/operations.scoop)
 
 设计选定在 Use 模式将逻辑来源附在原 MIR 块、调用和分支上，保留程序原有控制流。隔离标记和多余边块的对照用于量化这项改动的影响。训练模式仍须在真正经过的边上准确计数。用已训练及留出输入检查结果、LIR 分块和墙钟，并验证既有的最长轮询间隔、异常出口及 GC 行为。[控制流与内联上下文](DESIGN.md#73-反馈构建的控制流与内联上下文) · [循环专测](../../compiler/mir-lower/src/tests/optimization/poll_chunks.rs)
 

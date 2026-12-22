@@ -14,7 +14,7 @@ M63的workspace、Git/registry依赖与锁文件见[包管理规范](SCOOP-PACKA
 
 语言9.1.8的条件interface实现同样在具体HIR前落实。每个exact type的普通接口表仅包含适用关系，接口转换、is/as、装箱和分派共同使用该结果；runtime不执行guard或选择实现块。字段表示、GC扫描、基类前缀及companion的原singleton状态和ensure协议保持，同一完整宿主跨Cone共享原对象。关系查询不执行初始化，不增加TD字段、额外codec参数或新的运行期分派ABI。
 
-M42 的平台无关标准基础库按 [标准基础库规范](SCOOP-STDLIB-SPEC.md) 完全使用普通 Scoop Cone 实现，只通过公开 core API 使用既有运行时能力。集合、排序、文本和字节处理、数值文本转换、RNG、日期／时间运算均不增加 runtime helper、native 后备或专用 ABI；Clock／TimeSource 只有普通库接口，没有系统取时实现。库代码触发的实际 GC、异常或 ABI 缺陷必须先在对应底层修复并建立独立回归，不能将缺陷处理转移成库专用绕行。
+M42 的平台无关标准基础库按 [标准基础库规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-STDLIB-SPEC.md) 完全使用普通 Scoop Cone 实现，只通过公开 core API 使用既有运行时能力。集合、排序、文本和字节处理、数值文本转换、RNG、日期／时间运算均不增加 runtime helper、native 后备或专用 ABI；Clock／TimeSource 只有普通库接口，没有系统取时实现。库代码触发的实际 GC、异常或 ABI 缺陷必须先在对应底层修复并建立独立回归，不能将缺陷处理转移成库专用绕行。
 
 本规范中原生对象头、栈根、Immix、机器展开、FFI 与 image 条款适用于原生目标。Immix 目标为 little-endian，数据、代码、元数据和托管引用分别采用目标布局。64 位布局的具体偏移只约束 64 位目标。所有大小、数量、对齐和地址范围计算必须检查溢出及实际存储边界。引用槽、数组长度、数据地址和表索引分别遵守各自的存储合同。
 
@@ -939,7 +939,7 @@ adapter 在返回 C 前捕获全部 Scoop 异常，结束 native catch 并恢复
 
 ### 4.5 线程状态
 
-[语言规范 12.2.5](SCOOP-SPEC.md#1225-swift-包原生库第一阶段)的 Swift 原生库设计复用以下 C ABI 边界，不增加 runtime ABI。`@c` 导出默认作为 NativeSafe callee；Swift runtime／ARC 自行管理 Swift 对象，不注册为 Scoop managed image 或扫描 Swift 堆。手写 FFI 对 opaque pointer、数据借用和 callback 的所有权负责，继续使用既有 handle、pin 与 callback 入口。Swift 调用、ARC release 或 deinit 不自动满足 GCLeaf／STW release-safe 合同，只有原有完整约束允许选择这些模式。
+[语言规范 12.2.5](SCOOP-SPEC.md#1225-swift-包原生库)的 Swift 原生库设计复用以下 C ABI 边界，不增加 runtime ABI。`@c` 导出默认作为 NativeSafe callee；Swift runtime／ARC 自行管理 Swift 对象，不注册为 Scoop managed image 或扫描 Swift 堆。手写 FFI 对 opaque pointer、数据借用和 callback 的所有权负责，继续使用既有 handle、pin 与 callback 入口。Swift 调用、ARC release 或 deinit 不自动满足 GCLeaf／STW release-safe 合同，只有原有完整约束允许选择这些模式。
 
 普通 C ABI outbound 默认使用 NativeSafe，Scoop ABI outbound 使用 NativeBorrowed；NoGC 声明不取消 caller 的协调与保活义务。NativeSafe 的常见进入/返回使用 3.5 的无锁协议，实际 C 调用期间不持有 world lock。foreign callback attach 后通过独立 boundary 进入 managed；返回 managed 与 callback 进入均不能绕过当前 GC 的协调。
 

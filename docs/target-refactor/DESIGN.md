@@ -8,7 +8,7 @@
 
 复审基线：主线 [`09be3315a85cfa9e50f79e49785bd23e0880f1f0`](https://github.com/scoop-lang/scoop/tree/09be3315a85cfa9e50f79e49785bd23e0880f1f0)。Windows targets 经 `b0de037002`（#70）合入，随后 `2ae2534a1c`（#71）和 `09be3315a8`（#72）加入 macOS／Windows 窗口库及其实际需要的 native 支持。以下代码链接已随重构更新，指向本分支的实现文件。
 
-Windows 的[实施记录][windows-progress]确认 W0～W4 完成，包括高层 HTTP 失败闭合、新版候选归档安装，以及 Linux／macOS 各交叉生成 18 个 Windows 程序、共 36 个程序在真实 Windows 上执行通过。这些结果是重构前的已有证据；[窗口库记录](../windowing/PROGRESS.md)分别说明后续 AppKit／Win32 骨架的验证范围，不扩大为当前主线全量测试已经重新通过。
+Windows 的[实施记录][windows-progress]确认 W0～W4 完成，包括高层 HTTP 失败闭合、新版候选归档安装，以及 Linux／macOS 各交叉生成 18 个 Windows 程序、共 36 个程序在真实 Windows 上执行通过。这些结果是重构前的已有证据；[窗口库记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/windowing/PROGRESS.md)分别说明后续 AppKit／Win32 骨架的验证范围，不扩大为当前主线全量测试已经重新通过。
 
 | 复审时基线项 | 值 | 用途 |
 | --- | --- | --- |
@@ -448,7 +448,7 @@ Windows TTY 测试按 [asyncio 原生测试辅助库](https://github.com/scoop-l
 - native 与 RC 共用的 include 不再枚举 canonical target 路径；准备、打包、文档、fixture 不再各维护一份完整 target 事实；库自己的适用条件继续由其 manifest 表达。
 - 缓存仍只判断更新，不新增内容验真、重放检查、输入隐藏或来源审计；所有新登记的 target 均有完整实现，没有空 handler。
 
-[windows-progress]: https://github.com/scoop-lang/scoop/blob/f93c4b46082def07aa51103567e2d6a2ea0978fc/docs/windows-targets/PROGRESS.md
+[windows-progress]: https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/windows-targets/PROGRESS.md
 [windows-contract]: ../../compiler/lir/src/target/contract.rs
 [windows-machine-abi]: ../../compiler/lir/src/runtime_abi/machine.rs
 [windows-driver]: ../../compiler/toolchain/src/native_driver.rs

@@ -56,7 +56,7 @@ VS Code 扩展 0.3.0 注册 Scoop debug type 和源码断点。构建／launch �
 
 Windows 的 CodeView／PDB 可以表示源码位置、参数、全局、TLS 和可定位的聚合成员；部分纯计算值与聚合分片显示 unavailable，断点顺序随真实指令布局变化。调试观察使用程序已有存储和 GC 位置，不额外延长对象生命期。
 
-协议、静态值和进程内调试的维护入口见[调试验收说明](https://github.com/scoop-lang/scoop-vscode-extension/blob/main/test/debugger/README.md)，栈诊断用例位于 `tests/fixtures/compiler-correctness/debugging/`。历史验收中的平台范围、macOS 主机 launch 限制、栈快照性能测量和逐轮回归已移到相邻归档 `../scoop-doc-archive/docs/debugging/IMPLEMENTATION.md`，也可从 [Git 历史](https://github.com/scoop-lang/scoop/blob/f93c4b46082def07aa51103567e2d6a2ea0978fc/docs/debugging/IMPLEMENTATION.md)查阅。
+协议、静态值和进程内调试的维护入口见[调试验收说明](https://github.com/scoop-lang/scoop-vscode-extension/blob/main/test/debugger/README.md)，栈诊断用例位于 `tests/fixtures/compiler-correctness/debugging/`。历史验收中的平台范围、macOS 主机 launch 限制、栈快照性能测量和逐轮回归已移到相邻归档 `../scoop-doc-archive/docs/debugging/IMPLEMENTATION.md`，也可从 [Git 历史](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/debugging/IMPLEMENTATION.md)查阅。
 
 ## 后续范围
 

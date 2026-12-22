@@ -2,7 +2,7 @@
 
 ## 实验口径
 
-精确训练沿用 4 个 worker、8 条 HTTP/1.1 长连接，完成 8,000 次 `GET /small` 和 2,000 次 `GET /json`。1 KiB `POST /echo` 和所有 HTTP/2 请求留作验收。普通 Release/full、仅应用反馈、应用与 `scoop.http.server` 一起反馈使用相同网络程序、输入和默认 GC。修复前后分别构建配套库和反馈程序。每个样本启动新进程，预热 1 秒，测量 2 秒，逐项核验响应和协议行为。[负载与命令](../../benchmark/http/README.md#pgo-训练与留出请求)
+精确训练沿用 4 个 worker、8 条 HTTP/1.1 长连接，完成 8,000 次 `GET /small` 和 2,000 次 `GET /json`。1 KiB `POST /echo` 和所有 HTTP/2 请求留作验收。普通 Release/full、仅应用反馈、应用与 `scoop.http.server` 一起反馈使用相同网络程序、输入和默认 GC。修复前后分别构建配套库和反馈程序。每个样本启动新进程，预热 1 秒，测量 2 秒，逐项核验响应和协议行为。[负载与命令](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md#pgo-训练与留出请求)
 
 常态延迟报告每轮全部成功请求的算术平均值、P50 和 P80，跨轮取中位数。固定速率的延迟从计划发送计到响应完成。P80 取逐请求耗时的第 80 百分位。TTFB 从客户端实际开始请求计到首字节。进程 CPU 增量除以成功请求数，单位为 µs/请求。系统 CPU、分配和指令数用于解释变化。从同一程序的两个标签和重复范围判断波动，P99 单列检查尾部。[oha 请求时长](https://github.com/hatoo/oha/blob/v1.17.0/src/client.rs#L48-L78) · [oha 首字节计时](https://github.com/hatoo/oha/blob/v1.17.0/src/result_data.rs#L126-L131)
 

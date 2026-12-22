@@ -1,6 +1,6 @@
 # HMOS 窗口与 Surface 验证
 
-普通 HAP 连接正式 `HarmonyApplication`、`SurfaceHost` 和 `SurfaceContent`，验证窗口与绘制生命周期。ArkTS 只提供 XComponent 和测试控制按钮。此阶段没有运行 `UiHost` 或现有 UI 控件；后续组件、输入法与无障碍验证见[实施方案](../../../docs/harmonyos/UI-PLAN.md)。
+普通 HAP 连接正式 `HarmonyApplication`、`SurfaceHost` 和 `SurfaceContent`，验证窗口与绘制生命周期。ArkTS 只提供 XComponent 和测试控制按钮。此阶段没有运行 `UiHost` 或现有 UI 控件；后续组件、输入法与无障碍验证见[实施方案](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PLAN.md)。
 
 先按[准备说明](../../../scripts/README.md)构建 OHOS runtime、graphics、window、surface 及其依赖，并选用同一套 Scoop 工具。脚本需要 Python 3 和 Pillow，工作目录放在仓库外。
 

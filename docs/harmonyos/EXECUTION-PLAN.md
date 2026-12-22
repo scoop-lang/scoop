@@ -6,13 +6,13 @@
 
 公共发行资源已接入：六类 host 的目标清单包含 HMOS，Apple Silicon macOS 单次生产 base / native，最终 manifest 为其他 host 引用同一组件。SDK 准备只复制目标数据，发行 CI 通过仓库变量 `SCOOP_HMOS_NATIVE_SDK` 选择生产节点的 Native SDK。macOS 已将真实归档解压并搬迁到含空格目录，省略 `--native-sysroot` 编译 C++ native-app 与 PIE；Linux / Windows 使用同一份 base / native 归档和各自 LLVM 22.1.8 编译，三个宿主的产物均在鸿蒙模拟器运行通过。现有 `scoop-install` 在隔离安装目录完成 target 添加、移除、重新添加及版本更新后保留 base / native；此安装器验证复用既有宿主归档，由当前 checkout 的配套命令编译已安装的 HMOS 资源，未把旧宿主包记为新版工具链验收。17 项发行脚本测试和 12 项 target catalog 测试通过，macOS / Linux / Windows 既有默认 target 回归通过。
 
-本轮未运行新版整包发行 CI，未验证 macOS x86-64、Linux ARM64 GNU 与 Linux x86-64 musl 的完整安装 / HAP 链路，也未操作 DevEco GUI 或完成真机签名验收。E5 已接通二十七库集合，包含平台 / 并发、epoll 异步、文本 / crypto、压缩 / TLS / HTTP，以及宿主驱动的终端数据处理与 Unix 文件扩展，见[基础库接入记录](BASE-LIBRARIES.md)、[HMOS asyncio](ASYNCIO.md)、[TLS](TLS.md)和[终端 / OS](TERMINAL-OS.md)。完整进程与 TTY / PTY、HiLog 和 Scoop UI 保留后续。
+本轮未运行新版整包发行 CI，未验证 macOS x86-64、Linux ARM64 GNU 与 Linux x86-64 musl 的完整安装 / HAP 链路，也未操作 DevEco GUI 或完成真机签名验收。E5 已接通二十七库集合，包含平台 / 并发、epoll 异步、文本 / crypto、压缩 / TLS / HTTP，以及宿主驱动的终端数据处理与 Unix 文件扩展，见[基础库接入记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/BASE-LIBRARIES.md)、[HMOS asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/ASYNCIO.md)、[TLS](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/TLS.md)和[终端 / OS](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/TERMINAL-OS.md)。完整进程与 TTY / PTY、HiLog 和 Scoop UI 保留后续。
 
 第一批交付正式 ARM64 hmos target、运行所需的基础库、各宿主工具链支持，以及 macOS / Linux / Windows 可用的 `scoop-hmos` 外部工具。用户新建项目后，能够构建普通 HarmonyOS HAP，在设备上加载 Scoop 动态库；修改 Scoop 源码后重新构建即可看到结果。
 
 首批只提供一个默认工程模板：**ArkTS 应用外壳 → NAPI 桥接 → Scoop native-app 动态库**。页面仅用于显示和调用 Scoop 中的简单计数逻辑，不依赖 Scoop UI。Skia、XComponent、Surface、窗口、输入法、无障碍、主题、Gallery 和完整 UI 后端留待后续。
 
-详细 target / 基础库任务继续使用 [TARGET-PLAN.md](TARGET-PLAN.md) 的 T1–T8；本文确定新的工具、模板、实施批次和交付顺序。现有 [CLI 验证](VALIDATION.md) 与 [HAP / 图形实验](UI-PORT.md) 是设计依据，尚不能代替正式 target 或三平台验收。
+详细 target / 基础库任务继续使用 [TARGET-PLAN.md](TARGET-PLAN.md) 的 T1–T8；本文确定新的工具、模板、实施批次和交付顺序。现有 [CLI 验证](VALIDATION.md) 与 [HAP / 图形实验](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md) 是设计依据，尚不能代替正式 target 或三平台验收。
 
 ## 1. 沿用 scoop-ios 的哪些做法
 
@@ -165,7 +165,7 @@ DevEco Build / Run             scoop hmos build / run
 
 前三行均在各自宿主编译并使用 HarmonyOS 7 / API 26 ARM64 模拟器运行，Linux / Windows 通过 SSH 转发连接模拟器的 HDC，未把构建转交给 macOS。每次设备验证只保留一个宿主的 HDC 连接，避免相互断连。独立工具的 6 项 Rust / CLI 测试在三个宿主均通过。
 
-上述最小模板与原生产物验收之后，三个宿主又消费同一二十七库归档构建综合 HAP，各自 97 个入口及包含其中的 10 次独立 TLS 互通全部通过，详见[扩展库的三宿主矩阵](BASE-LIBRARIES.md#二十七库的三宿主消费)。该结果仍使用源码配套工具，不扩张为新版整包验收。
+上述最小模板与原生产物验收之后，三个宿主又消费同一二十七库归档构建综合 HAP，各自 97 个入口及包含其中的 10 次独立 TLS 互通全部通过，详见[扩展库的三宿主矩阵](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/BASE-LIBRARIES.md#二十七库的三宿主消费)。该结果仍使用源码配套工具，不扩张为新版整包验收。
 
 其余三类仍保留正式工具链验收项；外部 SDK 的宿主架构、libc 要求和 HAP 状态分别记录。已接入打包配置不代表对应包已经构建或安装成功；当前 release workflow 只有四个宿主 job，本轮未执行新版 release CI。
 
@@ -184,7 +184,7 @@ DevEco Build / Run             scoop hmos build / run
 
 当前 E0–E2 已完成，E2 初始登记 core / std / test，E5 已扩展为二十七个基础库。E3 的 CLI、直接 Hvigor 和三个宿主的完整 HAP 分组已完成，DevEco GUI 的手动操作仍待验收。E4 的实现、公共组件、搬迁、安装器生命周期和三个宿主的源码工具链验证已完成；新版整包发行与其余三类宿主仍待验收。E5 的 L1–L6 支持集合已接通，PCRE2 正式资源在构建时关闭 JIT；TLS 支持 DNS System，IP 使用显式 TrustStore；终端库使用宿主提供的流，process / TTY / PTY 仍排除。使用材料随能力同步。
 
-E5 的[非 UI 库调研](LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生构建脚本改动和实施批次，并记录 cli / json / math / regex 的设备 Cone 测试与普通 HAP 能力探针。HMOS PCRE2 必须在构建时关闭 JIT；当前模拟器的 io_uring 不可用，asyncio 已按实际可用的 epoll / eventfd / timerfd 实现，并与 platform / concurrent 一起加入 base，见[验证记录](ASYNCIO.md)。
+E5 的[非 UI 库调研](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生构建脚本改动和实施批次，并记录 cli / json / math / regex 的设备 Cone 测试与普通 HAP 能力探针。HMOS PCRE2 必须在构建时关闭 JIT；当前模拟器的 io_uring 不可用，asyncio 已按实际可用的 epoll / eventfd / timerfd 实现，并与 platform / concurrent 一起加入 base，见[验证记录](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/harmonyos/ASYNCIO.md)。
 
 安装器的实现由现有发行体系所在仓库维护。本仓库先正确生成 target / native 组件关系，并做真实安装验证；若安装器存在目标或组件白名单，在对应实现中同步修改。不为 hmos 另写安装器，也不把当前未实现的安装命令写成已经可用。
 

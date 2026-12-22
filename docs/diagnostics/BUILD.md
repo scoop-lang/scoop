@@ -29,8 +29,8 @@
 | <a id="d0014"></a>14 | child_protocol | 错误类型显示 | ` cannot write stage dumps: {error} ` | [driver/src/child_protocol.rs:243](../../compiler/driver/src/child_protocol.rs#L243) |
 | <a id="d0015"></a>15 | child_protocol | 错误类型显示 | ` cannot encode response: {source} ` | [driver/src/child_protocol.rs:244](../../compiler/driver/src/child_protocol.rs#L244) |
 | <a id="d0016"></a>16 | child_protocol | 错误类型显示 | ` cannot write response: {source} ` | [driver/src/child_protocol.rs:245](../../compiler/driver/src/child_protocol.rs#L245) |
-| <a id="d0017"></a>17 | child_protocol | 错误构造/上下文 | ` unexpected stage dumps ` | [driver/src/child_protocol/dumps.rs:14](../../compiler/driver/src/child_protocol/dumps.rs#L14) |
-| <a id="d0018"></a>18 | child_protocol | 错误构造/上下文 | ` compiler did not capture the requested stages ` | [driver/src/child_protocol/dumps.rs:22](../../compiler/driver/src/child_protocol/dumps.rs#L22) |
+| <a id="d0017"></a>17 | child_protocol | 错误构造/上下文 | ` unexpected stage dumps ` | [driver/src/child_protocol/dumps.rs:14](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/driver/src/child_protocol/dumps.rs#L14) |
+| <a id="d0018"></a>18 | child_protocol | 错误构造/上下文 | ` compiler did not capture the requested stages ` | [driver/src/child_protocol/dumps.rs:22](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/driver/src/child_protocol/dumps.rs#L22) |
 | <a id="d0019"></a>19 | generated_c | 错误构造/上下文 | ` invalid generated-C toolchain projection: {error} ` | [driver/src/generated_c.rs:16](../../compiler/driver/src/generated_c.rs#L16) |
 | <a id="d0020"></a>20 | generation | 诊断辅助文案 | ` GenerateWith requires String and Array<String> parameters ` | [driver/src/generation/configuration.rs:64](../../compiler/driver/src/generation/configuration.rs#L64) |
 | <a id="d0021"></a>21 | generation | 诊断辅助文案 | ` GenerateWith generator name must not be empty or whitespace ` | [driver/src/generation/configuration.rs:70](../../compiler/driver/src/generation/configuration.rs#L70) |
@@ -444,8 +444,8 @@
 | <a id="d0404"></a>404 | locator | 错误类型显示 | ` artifact {coordinate} was not found in {} checked search roots ` | [scoop/src/locator/error.rs:146](../../compiler/scoop/src/locator/error.rs#L146) |
 | <a id="d0405"></a>405 | locator | 错误类型显示 | ` sysroot artifact {coordinate} for {target} was not found at {} ` | [scoop/src/locator/error.rs:155](../../compiler/scoop/src/locator/error.rs#L155) |
 | <a id="d0406"></a>406 | locator | 错误类型显示 | ` artifact {coordinate} has {} candidates with different fingerprints ` | [scoop/src/locator/error.rs:163](../../compiler/scoop/src/locator/error.rs#L163) |
-| <a id="d0407"></a>407 | materialize | 错误构造/上下文 | ` output has no file name ` | [scoop/src/materialize.rs:18](../../compiler/scoop/src/materialize.rs#L18) |
-| <a id="d0408"></a>408 | materialize | 错误构造/上下文 | ` output has no parent ` | [scoop/src/materialize.rs:21](../../compiler/scoop/src/materialize.rs#L21) |
+| <a id="d0407"></a>407 | materialize | 错误构造/上下文 | ` output has no file name ` | [scoop/src/materialize.rs:18](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/scoop/src/materialize.rs#L18) |
+| <a id="d0408"></a>408 | materialize | 错误构造/上下文 | ` output has no parent ` | [scoop/src/materialize.rs:21](https://github.com/scoop-lang/scoop/blob/01fe6066af05e06aaf9998c20d147f662dcb596c/compiler/scoop/src/materialize.rs#L21) |
 | <a id="d0409"></a>409 | program_link | 错误构造/上下文 | ` build closure is missing root {} ` | [scoop/src/program_link.rs:13](../../compiler/scoop/src/program_link.rs#L13) |
 | <a id="d0410"></a>410 | program_link | 错误构造/上下文 | ` built program Link input: {error} ` | [scoop/src/program_link.rs:28](../../compiler/scoop/src/program_link.rs#L28) |
 | <a id="d0411"></a>411 | request | 错误类型显示 | ` invalid {} {}:  ` | [scoop/src/request.rs:91](../../compiler/scoop/src/request.rs#L91) |

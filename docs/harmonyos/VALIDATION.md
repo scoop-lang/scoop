@@ -66,6 +66,6 @@ SDK 自身的静态 C 程序运行成功，故该结果只说明当前 Scoop 静
 
 现有 AArch64 ELF、AAPCS64、精确 GC、异常和协程实现已表现出可复用性。正式支持应先在规范中定义独立的 OHOS target、source condition、native environment、TLS 与 final-link 配置，再接入实际 SDK 资源；动态链接应以本次通过的组合为起点。静态链接脚本和平台库 process 接口是已经观察到的后续工作，不应把实验 wrapper 固化为普通 Linux target 的行为。
 
-本文件的基础验证限于 ARM64 模拟器上的 hdc shell 原生进程，未运行完整 fixture 矩阵。后续已在同一模拟器的普通 HAP 内验证 native-app 宿主、图形、文字和触摸，范围与结果单列于 [UI 移植验证](UI-PORT.md)；真实设备仍未验收。基础复现脚本同时记录静态链接和平台库的失败状态，不能将脚本正常结束解释为正式 OHOS target 已完成。
+本文件的基础验证限于 ARM64 模拟器上的 hdc shell 原生进程，未运行完整 fixture 矩阵。后续已在同一模拟器的普通 HAP 内验证 native-app 宿主、图形、文字和触摸，范围与结果单列于 [UI 移植验证](https://github.com/scoop-lang/scoop-ui/blob/main/docs/harmonyos/UI-PORT.md)；真实设备仍未验收。基础复现脚本同时记录静态链接和平台库的失败状态，不能将脚本正常结束解释为正式 OHOS target 已完成。
 
 原始构建日志、设备输出、事件文件和 `results.json` 均保留在仓库外的 `--work-dir`。仓库仅保存源码、复现方式与本记录。

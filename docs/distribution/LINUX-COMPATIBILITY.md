@@ -71,10 +71,10 @@ readelf -W --version-info ./cli-jammy
 | Ubuntu 5.15.0-208 | 通过 | 通过 | 均通过 |
 | Debian 6.1.0-50 | 通过 | 通过 | 均通过 |
 
-在 5.4、5.10、5.15、6.1 上分别复用了同一套 20.04 和同一套 22.04 程序。5.10 是本次通过的最低测试点。下调[异步规范](../specs/SCOOP-ASYNCIO-SPEC.md)前仍要测文件、取消竞态、PTY、压力场景和 ARM64。容器策略也可能禁用 io_uring。普通 GC 使用 [MADV_FREE](../../runtime/src/platform/os/linux.c)，该操作[自 Linux 4.5 提供](https://man7.org/linux/man-pages/man2/madvise.2.html)，没有据此推算整套系统的内核下限。
+在 5.4、5.10、5.15、6.1 上分别复用了同一套 20.04 和同一套 22.04 程序。5.10 是本次通过的最低测试点。下调[异步规范](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/specs/SCOOP-ASYNCIO-SPEC.md)前仍要测文件、取消竞态、PTY、压力场景和 ARM64。容器策略也可能禁用 io_uring。普通 GC 使用 [MADV_FREE](../../runtime/src/platform/os/linux.c)，该操作[自 Linux 4.5 提供](https://man7.org/linux/man-pages/man2/madvise.2.html)，没有据此推算整套系统的内核下限。
 
 ## 桌面与发行改动
 
 - [Debian 13 的 GTK](https://packages.debian.org/trixie/libgtk-4-dev) 和 [libadwaita](https://packages.debian.org/trixie/libadwaita-1-dev) 已达到当前门槛。Ubuntu 24.04 实测是 4.14.5 和 1.5.0，22.04 软件源提供 4.6.9 和 1.1.7。暂不建议为 22.04 的系统桌面降级。
-- 在 24.04 amd64 将临时副本的 GDK 版本宏上限改为 4.14 后，窗口、桌面、托盘和 Surface 的 50 个原生源文件中，只有[键盘标签查询](https://github.com/scoop-lang/scoop-ui/blob/7e0042fe9d56703247d8bf30a357b1896bb74429dd2b01fc4caac01db1000d94/src/scoop.window/native/linux/key_labels.c#L17)缺少 [GTK 4.18 引入的接口](https://docs.gtk.org/gdk4/method.Device.get_active_layout_index.html)。临时走已有的按键事件布局分支后，50 个文件都能编成对象。首次按键前或外部切换布局后，缓存值可能过期，仍须满足[快捷键标签语义](../specs/SCOOP-WINDOW-SPEC.md)。未测试完整 Skia、X11、Wayland 和辅助功能。
+- 在 24.04 amd64 将临时副本的 GDK 版本宏上限改为 4.14 后，窗口、桌面、托盘和 Surface 的 50 个原生源文件中，只有[键盘标签查询](https://github.com/scoop-lang/scoop-ui/blob/7e0042fe9d56703247d8bf30a357b1896bb74429dd2b01fc4caac01db1000d94/src/scoop.window/native/linux/key_labels.c#L17)缺少 [GTK 4.18 引入的接口](https://docs.gtk.org/gdk4/method.Device.get_active_layout_index.html)。临时走已有的按键事件布局分支后，50 个文件都能编成对象。首次按键前或外部切换布局后，缓存值可能过期，仍须满足[快捷键标签语义](https://github.com/scoop-lang/scoop-ui/blob/main/docs/specs/SCOOP-WINDOW-SPEC.md)。未测试完整 Skia、X11、Wayland 和辅助功能。
 - registry 中的原生依赖和 Skia 等第三方 C++ 归档仍需按各自的 ABI 与系统依赖验证。工具链和 SDK 在现代 runner 上使用 22.04 容器构建，以避免依赖[即将退役的 Ubuntu 22.04 runner](https://github.com/actions/runner-images/issues/14254)。

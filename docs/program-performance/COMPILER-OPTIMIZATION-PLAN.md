@@ -72,7 +72,7 @@ macOS ARM64 上，嵌套 `Some` 加 guard 的 MIR tag 测试为 4 → 1，payloa
 
 ### 数组元素字段写回的实施结果
 
-release MIR 从刚分配且所有引用都仅用于元素访问或长度读取的数组开始。成功读取的已初始化元素和副本构造都须在相应写回前执行；沿所有前驱检查相同数组、索引及两次求值间的写入。一旦数组外传、索引不同、出现干扰写入或无法确定异常前驱，就执行原整值赋值。可拆分时，各右值先求完，再按实际字段的偏移和对齐存储；写入含托管引用的字段继续发出写屏障。[MIR 实现](../../compiler/mir-lower/src/optimization/array_fields.rs) · [字段存储与屏障](../../compiler/codegen/src/function/instruction/arrays/access.rs)
+release MIR 从刚分配且所有引用都仅用于元素访问或长度读取的数组开始。成功读取的已初始化元素和副本构造都须在相应写回前执行；沿所有前驱检查相同数组、索引及两次求值间的写入。一旦数组外传、索引不同、出现干扰写入或无法确定异常前驱，就执行原整值赋值。可拆分时，各右值先求完，再按实际字段的偏移和对齐存储；写入含托管引用的字段继续发出写屏障。[MIR 实现](../../compiler/mir-lower/src/optimization/array_fields.rs) · [字段存储与屏障](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/codegen/src/function/instruction/arrays/access.rs)
 
 macOS ARM64 的 `Element(Long, String)` 只更新 Long 时，原 release 机器码已省去未变 String 的载入与存储，仍为该槽执行了卡标记。现在写回路径只有一条整数字段 store，卡标记 1 → 0；数组初始化仍有自己的标记。该函数 text 为 920 → 632 B。只改 String 时，写回仍有一次卡标记，函数为 936 → 968 B。数组作为参数、RHS 经别名改写、索引不同三项对照均保持整值语义。RHS 正常完成时恢复旧快照的未变字段，抛出时保留别名写入。旧数组接收动态新字符串后经分配触发 minor 并读回该字段。定向运行实测 19 次 minor、1 张脏卡、2 个老代引用槽。一次冷编译为 8.99 → 9.15 s。[运行反例](../../tests/fixtures/compiler-correctness/optimization/lowering/array-field-writes/program.scoop) · [minor 与脏卡断言](../../tests/fixtures/compiler-correctness/optimization/lowering/array-field-writes/minor.py)
 
@@ -122,13 +122,13 @@ macOS ARM64 release 中，`Left(String, Int)` 和 `Right(Int, String)` 的 paylo
 
 普通 Full poll 的快路径读取 world phase，慢路径才进入 runtime 并产生 statepoint。真正可能停顿的调用由各自返回 PC 定位机器根，同一函数内根位置序列相同的站点已经共享布局。先更新实现规范 §2.4、§2.19，并在改变握手机会或根活跃规则时同步 runtime 规范 §3.2、§3.3、§3.5。[现有 poll 实现与条件](ACTIVE-POLLS.md) · [LIR 放置与根定稿顺序](../../compiler/lir-lower/src/safepoints/mod.rs)
 
-1. **相邻 Full poll 合并。** 从“入口只初始化标量局部，所有路径随即进入带 Full poll 的循环头”开始。在 LIR 建立根计划和分配最终站点身份前，让循环头承担首次检查。提前返回、绕过后一个 poll、可能抛出或调用、再次进入循环的边分别按实际控制流处理。Gateway 的首次激活、native 返回握手和无界循环的回边仍有各自职责。以倒序循环的两次 phase 读取降为一次首次检查验收，并测零次、短循环、长循环和其他线程请求 GC 时的停稳 p99。历史上普遍放宽分支叶函数曾在 ARM64、GNU x86-64 出现回退，此改动独立对照。[poll 放置](../../compiler/lir-lower/src/safepoints/cfg.rs) · [历史实验](LEAF-CALL-EVALUATION.md) · [握手响应基准](../../tests/benchmarks/poll-response/README.md)
+1. **相邻 Full poll 合并。** 从“入口只初始化标量局部，所有路径随即进入带 Full poll 的循环头”开始。在 LIR 建立根计划和分配最终站点身份前，让循环头承担首次检查。提前返回、绕过后一个 poll、可能抛出或调用、再次进入循环的边分别按实际控制流处理。Gateway 的首次激活、native 返回握手和无界循环的回边仍有各自职责。以倒序循环的两次 phase 读取降为一次首次检查验收，并测零次、短循环、长循环和其他线程请求 GC 时的停稳 p99。历史上普遍放宽分支叶函数曾在 ARM64、GNU x86-64 出现回退，此改动独立对照。[poll 放置](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/lir-lower/src/safepoints/cfg.rs) · [历史实验](LEAF-CALL-EVALUATION.md) · [握手响应基准](../../tests/benchmarks/poll-response/README.md)
 2. **已知直接调用省 statepoint。** 先处理本 Cone 内确定最终正文的直调叶函数，再沿可确定的调用链向上传播“执行期间不会到达 safepoint”。按完整正文处理入口与回边 poll、分配慢路径、被调函数、异常和 native 转换。无法确定最终目标、跨 profile 可能选到另一 ODR 正文，或存在未分析递归时使用原 Managed 调用协议。源码 `@NoGC` 继续按语言规则检查，内部事实可以适用于只读 managed 字段的有界函数。用实际保留的非内联直调验证 caller 中少一个机器站点及其 spill/reload，并以同签名的可分配目标和动态调用作对照。[调用协议选择](../../compiler/lir-lower/src/function/call/protocol.rs) · [statepoint 下降](../../compiler/codegen/src/statepoint/policy.rs)
 3. **按字段保留跨点活跃根。** 从不可变、未取址的按值参数开始。如果函数在 `gcCollect()` 后只读 `RootPair` 两个 `String` 字段中的 `first`，可在调用前投影该字段，让既有根分析只跟踪它。检查机器根表及恢复后的真实读取，目标是该内层调用的根数从 2 降到 1。整值被传给 callee 时须覆盖调用期间的实参，整值返回或复制、别名取址、invoke 的正常与异常后继分别按真实用途保活。[现有活跃根展开](../../compiler/lir-lower/src/safepoints/roots.rs) · [接口与重定位 SSA](INTERFACE-SSA.md)
 
 ### 循环 poll 分块的实施结果
 
-基线已能把部分从非负常量开始、步长为 1 的正序循环分块。现在 release MIR 对符合条件的 `Int`／`Long` 计数循环，也支持倒序、运行期起点和方向一致的非零常量步长。外层循环头执行 Full poll，完整内层块执行 64 次，内层回边跳过 poll。尾段按剩余次数执行，提前退出、数组越界前的写入及整数步进回绕仍按源码发生。无法识别唯一归纳更新、循环体含不透明调用或不能证明内层有界时，保留原有握手。[分块实现](../../compiler/mir-lower/src/optimization/poll_chunks.rs) · [边界、回绕和提前退出用例](../../tests/fixtures/gc-correctness/poll/codegen/counting/program.scoop)
+基线已能把部分从非负常量开始、步长为 1 的正序循环分块。现在 release MIR 对符合条件的 `Int`／`Long` 计数循环，也支持倒序、运行期起点和方向一致的非零常量步长。外层循环头执行 Full poll，完整内层块执行 64 次，内层回边跳过 poll。尾段按剩余次数执行，提前退出、数组越界前的写入及整数步进回绕仍按源码发生。无法识别唯一归纳更新、循环体含不透明调用或不能证明内层有界时，保留原有握手。[分块实现](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/mir-lower/src/optimization/poll_chunks.rs) · [边界、回绕和提前退出用例](../../tests/fixtures/gc-correctness/poll/codegen/counting/program.scoop)
 
 在 macOS ARM64 的五亿次倒序求和中，每次迭代从 0.396 降至 0.305 ns。独立 GC 观测中，单 worker 请求至停稳的 p99 为 13 → 12 µs，四 worker 为 43 → 41 µs。入口直接进入已有循环头时另可合并首次检查，该变换在 LIR 根与站点定稿前完成。[分块对照与适用条件](ARRAY-BOUNDS.md#倒序动态起点与常量步长) · [入口与循环头合并实测](ACTIVE-POLLS.md#入口直达循环头)
 
@@ -176,7 +176,7 @@ release 在常规内联之后检查仍保留的 Strong 直调。普通 class 在
 
 | 优化 | 第一步与实现位置 | 验收 |
 | --- | --- | --- |
-| 循环范围与分块 | 在 MIR 先识别倒序单位步长，再覆盖常量步长和运行期已证非负的起点。复用现有有界内层、边界 guard 与原循环后备。对可能溢出的步进使用原整数语义。先对照实现 §2.19 和 runtime §3.2 的分块条件。[循环识别](../../compiler/mir-lower/src/optimization/poll_chunks/recognize.rs) | 正序／倒序都验证零次、短尾和长循环。比较每块 poll、逐元素边界检查和吞吐，保留首次越界前的写入以及提前退出结果。[数组边界基准](ARRAY-BOUNDS.md) |
+| 循环范围与分块 | 在 MIR 先识别倒序单位步长，再覆盖常量步长和运行期已证非负的起点。复用现有有界内层、边界 guard 与原循环后备。对可能溢出的步进使用原整数语义。先对照实现 §2.19 和 runtime §3.2 的分块条件。[循环识别](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/mir-lower/src/optimization/poll_chunks/recognize.rs) | 正序／倒序都验证零次、短尾和长循环。比较每块 poll、逐元素边界检查和吞吐，保留首次越界前的写入以及提前退出结果。[数组边界基准](ARRAY-BOUNDS.md) |
 | `when` 多路分派 | 在 MIR 把同一已求值 subject 的互斥 enum tag 或内建整数常量分组，模式失败和 guard 失败共享后续决策块。将全部后继纳入 CFG 和活跃性分析，经 MIR／LIR 多路分支交由 LLVM 选择比较树或跳转表。以语言 §5 规定的首个匹配和 guard 求值顺序为准。[当前分支 lowering](../../compiler/mir-lower/src/body/when.rs) | 用 `JsonValue.kind` 的六个变体和一个稀疏整数分支比较代码大小、热分派耗时。另验 subject 只求值一次，以及重叠模式与有副作用 guard 的顺序。[JSON 分派实例](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/value.scoop) |
 | 协程 frame 槽复用 | 利用各挂起点已有的活跃集合，为从不同时存活且物理类型与 scan 相同的 local 分配同一字段。保留各自的逻辑 saved value 身份，按状态保存、恢复和清除引用。按实现 §2.3、§2.13 及 runtime §8 确定跨 profile 共享 frame 的布局。[frame 构造](../../compiler/mir-lower/src/coroutine/frame.rs) | 两次真实挂起的程序覆盖互斥与同时存活两组 local，检查恢复值、异常／取消和挂起期间搬迁。比较 frame 字节、分配量及旧引用清除，并验证混合 profile 的共享实例。[协程基准](../../tests/benchmarks/coroutines/README.md) |
 | 反馈指导的去虚拟化与内联（PGO） | 先用现有符号采样定位仍热的间接调用，再在训练构建记录该调用点的接收者频率。编译时为高频目标生成类型检查与直接调用，未命中执行完整动态分派。以实现 §2.9、§2.19 为起点，将实际消费的 profile 作为构建输入。已有 exact receiver 的静态去虚拟化继续优先。[分派实现](../../compiler/mir-lower/src/optimization/dispatch.rs) · [现有 CPU 归因](CPU-PROFILING.md) | 用集合遍历或 UI 分派训练，在独立输入上比较普通 release 与反馈构建，记录命中率、耗时和 text 增量。增加接收者分布变化及缺少匹配记录的对照，检验后备路径。[跨 Cone 成员基准](../../tests/benchmarks/inlining/members/README.md) |

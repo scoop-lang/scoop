@@ -285,7 +285,7 @@ F = clamp(relative_frequency, 1/8, 32)
 
 本轮标量负载中，普通 release 的最终 LIR 有四处 `poll.chunk`，Use 为零，未训练的 Boolean hash 慢 18.13%。第一步用普通 release、现有 Use、仅改变 Use 位置表示的构建作三组对照，区分计数标记与额外跳转块的影响和内联决策的影响。后两组复用同一份训练索引、系统库和输入。在仅改变位置表示的一组保留原有的热度查询规则，并核对实际内联的调用点。随后单独启用按展开栈评分，以同一份数据比较冷热副本的选择。[标量复测](VALIDATION.md#2026-12-08-主线同步与标量复测)
 
-Generate 与 Use 在 §6.1 的同一边界编号。Generate 继续在实际经过的位置计数。Use 把逻辑来源作为非执行 MIR 数据附在原块、调用和条件后继上，既不插入 `ProfileCounter` 语句，也不为入口或条件边拆块。移动操作时保留同一来源，内联时随副本复制并追加调用位置。已有内联、接收者和字符串优化在各自阶段读取所需数据。循环分块分析看到的是程序本来的后继、回边和异常出口，沿用既有 GC poll 上限。[位置插入](../../compiler/mir-lower/src/profiling/insert.rs) · [循环分块](../../compiler/mir-lower/src/optimization/poll_chunks.rs)
+Generate 与 Use 在 §6.1 的同一边界编号。Generate 继续在实际经过的位置计数。Use 把逻辑来源作为非执行 MIR 数据附在原块、调用和条件后继上，既不插入 `ProfileCounter` 语句，也不为入口或条件边拆块。移动操作时保留同一来源，内联时随副本复制并追加调用位置。已有内联、接收者和字符串优化在各自阶段读取所需数据。循环分块分析看到的是程序本来的后继、回边和异常出口，沿用既有 GC poll 上限。[位置插入](../../compiler/mir-lower/src/profiling/insert.rs) · [循环分块](https://github.com/scoop-lang/scoop/blob/6f371d0589eb69da4702cfc6d38d148c297c3dd3/compiler/mir-lower/src/optimization/poll_chunks.rs)
 
 评分使用 `(Location, inlined_at)` 查询。`Location` 包含带正文指纹的 `BodyKey` 和位置序号。展开栈由最外层到最内层的逻辑调用位置组成，空栈表示独立正文。reader 在同一物理记录及副本内配对调用点或块次数与本副本的逻辑入口次数，再分别累加相同完整键的分子、分母。LLVM 已合并的同一记录只解释一次。举例说，同一 helper 的内层调用在两个副本分别测得 `800/100` 和 `0/20`，追加阶段分别按热度 8 和下限 1/8 评分，增长仍记在原 caller 和循环区域上。[现有映射](../../compiler/profile/src/mapping.rs) · [内联热度](../../compiler/mir-lower/src/optimization/inline/policy/heat.rs)
 
@@ -658,7 +658,7 @@ LIR 将这份分布和实际发射函数的独立入口次数传给 codegen，�
 
 ### 11.7 最终验收的 HTTP 服务端负载
 
-以 `benchmark/http/scoop/server.scoop` 为单文件入口，在 TCP 回环上用独立客户端请求 `scoop.http.server`。固定源码、工具链和 GC 配置，比较普通 Release/full、仅应用精确 PGO、应用加热库精确 PGO 三组服务端。用服务端 CPU 采样定位要重编的 Cone，后两组的差值衡量热库重编的贡献。在 Linux x86_64 GNU 上另用相同训练流量生成采样 PGO 产物，与相同库范围的精确 PGO 配对。[服务端源码](../../benchmark/http/scoop/server.scoop) · [基准说明](../../benchmark/http/README.md)
+以 `benchmark/http/scoop/server.scoop` 为单文件入口，在 TCP 回环上用独立客户端请求 `scoop.http.server`。固定源码、工具链和 GC 配置，比较普通 Release/full、仅应用精确 PGO、应用加热库精确 PGO 三组服务端。用服务端 CPU 采样定位要重编的 Cone，后两组的差值衡量热库重编的贡献。在 Linux x86_64 GNU 上另用相同训练流量生成采样 PGO 产物，与相同库范围的精确 PGO 配对。[服务端源码](../../benchmark/http/scoop/server.scoop) · [基准说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md)
 
 | 流量 | 路由与协议 | 用途 |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # 程序性能基准
 
-[HTTP 解析与传输分层诊断](http-layers/README.md)保留响应编码与异步连接的定位入口；已退役的 C 后端探针由[协议与真实服务对比](../../benchmark/http/README.md)替代，覆盖迁移前后的 CPU、分配、并发流和网络尾延迟。
+[HTTP 解析与传输分层诊断](http-layers/README.md)保留响应编码与异步连接的定位入口；已退役的 C 后端探针由[协议与真实服务对比](https://github.com/scoop-lang/scoop-base-cones/blob/main/benchmark/http/README.md)替代，覆盖迁移前后的 CPU、分配、并发流和网络尾延迟。
 
 ## 预构建程序的 A/B 对照
 

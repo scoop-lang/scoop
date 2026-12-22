@@ -2,7 +2,7 @@
 
 `scoop-ios` 是面向 macOS 的 Scoop 外部命令。`new` 创建 iOS 应用骨架，`generate` 生成或更新 Xcode 工程。在 Xcode 选择 iPhone 模拟器并按 ⌘R，就能运行由 Scoop 驱动的应用。修改 Scoop 代码后，再按一次 ⌘R 即可看到变化。选择已配对的真机后，同一工程使用开发团队的签名运行。终端的 `build` 与 `run` 复用同一工程。[使用说明](https://github.com/scoop-lang/scoop-ios)
 
-设计沿用 Gallery 已在模拟器和 iPhone 上验证的应用结构。UIKit 宿主管理应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。此前开发者需要从仓库手动制作 XCFramework。生成的工程把所选平台的 framework 接入每一次 Xcode Build，编译器和公开头文件取自用户安装的 Scoop 工具链。[Gallery 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [iOS 移植记录](../ui/IOS-PORT.md)
+设计沿用 Gallery 已在模拟器和 iPhone 上验证的应用结构。UIKit 宿主管理应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。此前开发者需要从仓库手动制作 XCFramework。生成的工程把所选平台的 framework 接入每一次 Xcode Build，编译器和公开头文件取自用户安装的 Scoop 工具链。[Gallery 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [iOS 移植记录](https://github.com/scoop-lang/scoop-ui/blob/main/docs/ui/IOS-PORT.md)
 
 ## 1. 命令与首次运行
 
@@ -72,7 +72,7 @@ counter/
 两个目标都是 arm64。模板据此设置 `ARCHS`，平台选择以 `PLATFORM_NAME` 为准。每次构建只需所选平台的预编译库和 runtime。目标与配置不同的 framework 落入 Xcode 各自的产品目录。[iOS 目标与动态 framework 合同 §2.8.2](../specs/SCOOP-IMPL-SPEC.md) · [Apple 平台定义](../../compiler/target-data/src/apple.rs)
 
 1. **编译 Scoop。** `Build Scoop` 的 Run Script 通过 `SCOOP_IOS_EXECUTABLE` 或用户命令目录调用内部入口 `scoop-ios xcode-framework <Cone.toml>`。清单路径相对于 `SRCROOT` 生成，SDK、配置及产品目录取自 Xcode 的构建环境。辅助入口以参数数组执行下方等价命令。Scoop 沿用 workspace 或独立 Cone 的 `Cone.lock` 与普通构建缓存，路径依赖也进入同一次构建。
-2. **组装当前平台的 framework。** Scoop 先输出到 `TARGET_TEMP_DIR` 下固定的位置，其发布锁和内部记录留在临时目录。成功后在 `$(BUILT_PRODUCTS_DIR)/ScoopApp.framework` 放入 Mach-O、`Headers/scoop_app.h`（来自配套工具链）、`Headers/AppApi.h`（来自项目 `Bridge/`）、`Modules/module.modulemap` 和 `Info.plist`。模块名固定为 `ScoopApp`，宿主可直接 `import ScoopApp`。framework 的 Bundle ID 取应用 ID 加 `.scoop`，plist 使用本次 SDK 平台和最低部署版本。[现有 framework 组装逻辑](../../scripts/package_ios_xcframework.py) · [Scoop 输出发布逻辑](../../compiler/scoop/src/materialize.rs)
+2. **组装当前平台的 framework。** Scoop 先输出到 `TARGET_TEMP_DIR` 下固定的位置，其发布锁和内部记录留在临时目录。成功后在 `$(BUILT_PRODUCTS_DIR)/ScoopApp.framework` 放入 Mach-O、`Headers/scoop_app.h`（来自配套工具链）、`Headers/AppApi.h`（来自项目 `Bridge/`）、`Modules/module.modulemap` 和 `Info.plist`。模块名固定为 `ScoopApp`，宿主可直接 `import ScoopApp`。framework 的 Bundle ID 取应用 ID 加 `.scoop`，plist 使用本次 SDK 平台和最低部署版本。[现有 framework 组装逻辑](../../scripts/package_ios_xcframework.py) · [Scoop 输出发布逻辑](https://github.com/scoop-lang/scoop/blob/f7b2a5f5599b01880c3fc339ad0c8c30b46d0a61/compiler/scoop/src/materialize.rs)
 3. **编译、嵌入和签名。** Run Script 将 framework 及上述文件声明为输出。`App` 的 framework 搜索路径包含 `$(BUILT_PRODUCTS_DIR)`，运行搜索路径包含 `@executable_path/Frameworks`。组装时从 framework 中的 Mach-O 副本移除链接器生成的临时签名。Xcode 链接该 framework，通过 Embed & Sign 拷入 `App.app/Frameworks`，并以其 `CFBundleIdentifier` 作为签名标识。首次构建时，宿主模块扫描、链接与嵌入各自等到所需文件生成。显式分发模拟器和设备二进制时，现有打包入口仍可用 `xcodebuild -create-xcframework` 合并两个 framework。[Xcode target 依赖](https://developer.apple.com/documentation/xcode/configuring-a-new-target-in-your-project) · [Xcode 构建阶段](https://developer.apple.com/documentation/xcode/customizing-the-build-phases-of-a-target)
 
 ```sh
