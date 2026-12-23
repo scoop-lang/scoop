@@ -41,8 +41,16 @@ impl RuntimeObjectSet {
             }
             error(scoop_source::DiagnosticCode::E2201, message)
         })?;
-        let index: Index = decode_canonical(&bytes)
-            .map_err(|cause| error(scoop_source::DiagnosticCode::E2307, cause))?;
+        let index: Index = decode_canonical(&bytes).map_err(|cause| {
+            error(
+                scoop_source::DiagnosticCode::E2307,
+                format!(
+                    "runtime index {} is invalid or incompatible with schema {SCHEMA}: {cause}",
+                    path.display()
+                ),
+            )
+            .with_help(scoop_source::DiagnosticCode::H2302, "rebuild runtime")
+        })?;
         if index.schema != SCHEMA
             || index.target
                 != encode(&target.wire_id())
