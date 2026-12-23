@@ -1,14 +1,14 @@
 schema = 1
 name = "elf-module-dependencies"
 root = "app"
-inputs = ["app", "widget", "widget.c", "leaf.c", "root.c", "tail.c", "check.py"]
+inputs = ["app", "widget", "widget.c", "leaf.c", "root.c", "tail.c", "offset.c", "check.py"]
 tools = ["scoop", "scoopc", "cc", "python"]
 targets = ["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
 tags = ["dynamic-library", "elf", "driver"]
 
 [[steps]]
 name = "prepare"
-files = [{ mkdir = { path = "${work}/widget-libs/deps" } }, { mkdir = { path = "${work}/root-libs" } }]
+files = [{ mkdir = { path = "${work}/widget-libs/deps" } }, { mkdir = { path = "${work}/root-libs/deps" } }]
 
 [[steps]]
 name = "leaf"
@@ -26,8 +26,13 @@ argv = ["${cc}", {each = "${cc_args}"}, "-shared", "${fixture}/tail.c", "-Wl,-so
 exit = 0
 
 [[steps]]
+name = "offset"
+argv = ["${cc}", {each = "${cc_args}"}, "-shared", "${fixture}/offset.c", "-Wl,-soname,libroot_offset.so", "-o", "${work}/root-libs/deps/libroot_offset.so"]
+exit = 0
+
+[[steps]]
 name = "root-library"
-argv = ["${cc}", {each = "${cc_args}"}, "-shared", "${fixture}/root.c", "-L${work}/root-libs", "-lroot_tail", "-Wl,-soname,libroot_value.so", "-o", "${work}/root-libs/libroot_value.so"]
+argv = ["${cc}", {each = "${cc_args}"}, "-shared", "${fixture}/root.c", "-L${work}/root-libs", "-lroot_tail", "-L${work}/root-libs/deps", "-lroot_offset", "-Wl,-rpath,$$ORIGIN/deps", "-Wl,-soname,libroot_value.so", "-o", "${work}/root-libs/libroot_value.so"]
 exit = 0
 
 [[steps]]
@@ -51,5 +56,5 @@ stderr = ""
 name = "run"
 argv = ["${build.result.output}"]
 exit = 0
-stdout = "42\n"
+stdout = "5\n50\n"
 stderr = ""

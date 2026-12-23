@@ -7,6 +7,8 @@ use scoop_identity::{
 use scoop_process::CommandExt;
 use std::process::Command;
 
+mod visibility;
+
 enum LoadPath {
     Absolute,
     Origin,
@@ -28,6 +30,7 @@ fn elf_load_aliases_preserve_the_actual_provider_and_versioned_imports() {
 #[test]
 fn elf_load_aliases_still_reject_an_incompatible_symbol_version() {
     check_load_alias(LoadPath::Absolute, true, "SCOOP_ALIAS_2");
+    check_load_alias(LoadPath::Name, true, "SCOOP_ALIAS_2");
 }
 
 fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {

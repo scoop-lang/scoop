@@ -7,3 +7,6 @@ kind = "executable"
 
 [dependencies]
 "test:widget" = { version = "0.1.0", path = "../widget" }
+
+[[native.sources]]
+path = "private.c"

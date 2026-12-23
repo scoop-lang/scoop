@@ -15,6 +15,7 @@ libraries = {
     "libz.so.1",
     "libroot_value.so",
     "libroot_tail.so",
+    "libroot_offset.so",
 }
 
 
@@ -33,7 +34,12 @@ def check(image, expected, *paths):
     )
 
 
-# Only root_value needs the loader's help finding a child without a RUNPATH.
+# The root DSO can find the public offset in its own RUNPATH. The program
+# must use its private definition and never expose that copy to the DSO.
+exports = subprocess.check_output(["readelf", "--dyn-syms", "-W", work / "bin/program"], text=True)
+assert "root_offset" not in exports
+
+# The tail is outside the root DSO's RUNPATH and must be promoted.
 check(
     "program",
     {"libscoop_runtime.so", "libwidget.so", "libroot_value.so", "libroot_tail.so"},
