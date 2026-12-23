@@ -1,3 +1,9 @@
+# Scoop 0.1.9
+
+新增 `scoop-lsp query members`。绑定生成器可以从函数签名中的类型继续查询公开声明、成员和泛型实参对应的类型。详见[公开类型与成员](https://github.com/scoop-lang/scoop/blob/v0.1.9/docs/language-service/CLI.md#公开类型与成员)。
+
+项目构建会自动使用预编译 `.slib` 旁的同名 `.native` 目录，链接配套原生库并部署资源。Linux 共享链接按各模块的实际引用生成 ELF 依赖和 RUNPATH，避免把整组原生库及其系统依赖写入每个输出。安装命令为 `scoopup toolchain install 0.1.9`。
+
 # Scoop 0.1.8
 
 新增 `scoop-lsp query exports`，可以从消费项目批量查询源码或预编译依赖的公开函数、重载和结构化类型，包括挂起函数参数。详见[语言服务查询](https://github.com/scoop-lang/scoop/blob/v0.1.8/docs/language-service/CLI.md)。
