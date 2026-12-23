@@ -8,6 +8,7 @@ mod build;
 mod check;
 mod clean;
 mod commands;
+mod completion;
 mod doc;
 mod external;
 mod format;
@@ -25,6 +26,7 @@ use args::{Cli, MessageFormat};
 use presentation::Reporter;
 
 pub(super) fn main() -> ExitCode {
+    scoop_toolchain::completion::serve_with(completion::query);
     let arguments = args::with_single_file_arguments(std::env::args_os().collect());
     let cli = match Cli::try_parse_from(&arguments) {
         Ok(cli) => cli,

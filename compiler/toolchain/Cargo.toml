@@ -9,6 +9,7 @@ gc-serial = []
 
 [dependencies]
 clap.workspace = true
+clap_complete.workspace = true
 scoop-hir.workspace = true
 scoop-identity.workspace = true
 scoop-source.workspace = true

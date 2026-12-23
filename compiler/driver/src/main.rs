@@ -148,6 +148,7 @@ enum Emit {
 }
 
 fn main() -> ExitCode {
+    scoop_toolchain::completion::serve::<Cli>();
     run().unwrap_or_else(|error| {
         // stderr may itself be the stream whose write failed.
         let _ = writeln!(

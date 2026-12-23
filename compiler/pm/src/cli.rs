@@ -110,7 +110,46 @@ struct LocalMembersArgs {
     overlays_stdin: bool,
 }
 
+fn workspace_values(selection: scoop_toolchain::completion::Selection) -> Option<Vec<String>> {
+    let cwd = workspace_cwd().ok()?;
+    let workspace = Workspace::discover(&cwd, selection.input.as_deref()).ok()?;
+    let Some(role) = selection.role else {
+        return Some(
+            workspace
+                .members
+                .keys()
+                .filter(|key| !selection.packages.contains(key))
+                .map(ToString::to_string)
+                .collect(),
+        );
+    };
+    let selected = if selection.workspace {
+        MemberSelection::All
+    } else if selection.packages.is_empty() {
+        MemberSelection::Default
+    } else {
+        MemberSelection::Packages(selection.packages)
+    };
+    Some(
+        workspace
+            .select(&selected)
+            .ok()?
+            .into_iter()
+            .flat_map(|member| &member.document.subprojects)
+            .filter(|project| project.role == role)
+            .map(|project| project.name.clone())
+            .collect(),
+    )
+}
+
 pub fn run() -> Result<(), (PmError, bool)> {
+    scoop_toolchain::completion::serve_with(|request| {
+        request.complete_with_workspace(
+            <Cli as clap::CommandFactory>::command(),
+            &request.before,
+            |_, selection| workspace_values(selection).unwrap_or_default(),
+        )
+    });
     let cli = Cli::parse();
     let machine = match cli.diagnostic_format {
         Some(DiagnosticFormat::Human) => false,

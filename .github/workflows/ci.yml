@@ -247,6 +247,7 @@ jobs:
         run: |
           python tests/run_fixtures.py --target "$HOST_TRIPLE" \
             --filter tool-versions --filter cli-diagnostics-source-snippets --filter test-list \
+            --filter cli-shell-completion --filter cli-external-command \
             --filter cli-library-toolchain --filter cli-program --filter native-dso \
             --filter shared-scoop-modules --filter lsp-public-function-exports \
             --filter linux-aapcs64-arguments --filter 'generator-*' --filter 'check-generator*' \

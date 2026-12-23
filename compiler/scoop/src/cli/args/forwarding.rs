@@ -46,7 +46,7 @@ pub(crate) fn with_single_file_arguments(mut arguments: Vec<OsString>) -> Vec<Os
 // Read option arity from the actual command rather than duplicating its flags.
 // Scoop runner options take either no value or one value. Attached values stay
 // opaque, including non-UTF-8 paths, and are validated by Clap afterward.
-fn option_width(command: &Command, argument: &OsStr) -> Option<usize> {
+pub(in crate::cli) fn option_width(command: &Command, argument: &OsStr) -> Option<usize> {
     let bytes = argument.as_encoded_bytes();
     if let Some(long) = bytes.strip_prefix(b"--") {
         let separator = long.iter().position(|byte| *byte == b'=');

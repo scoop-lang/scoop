@@ -1265,6 +1265,7 @@ M63 在同一 `bin` 布局中分发配套 `scoop-pm`，宿主构建与第三方�
 scoop new <path> --group group [--name name] [--kind executable|library|dynamic-library] [--version version] [--package package] [--no-tests]
 scoop build [root-input]
 scoop build [--workspace | -p group:name] [--lockfile path] [--locked] [--offline]
+scoop completion <bash|zsh|fish|powershell>
 scoop pm <command> [arg...]
 scoop install <group:name[:version]> [--registry <local|url>] [--offline]
 scoop install --path <dir|Cone.toml> [-p group:name] [--offline]
@@ -1288,6 +1289,14 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 `install` 与 `uninstall` 是主驱动内置命令，用户工具安装见[包管理规范 §10.1](SCOOP-PACKAGE-SPEC.md#101-用户工具安装)。PM 提供唯一 executable 根、精确依赖和安装入口。驱动复用普通宿主 release 构建、链接和缓存，将成功的程序安装到 `SCOOP_HOME` 下，与工具链版本目录分开。独立的 `scoopup` 管理工具链，用户包不能占用该命令名。
 
 `scoop` 优先解析内置子命令；其余子命令名称必须是单个文件名，优先执行所选 `<SYSROOT>/libexec/scoop/commands/scoop-<名称>`，不存在时查找 `SCOOP_HOME/commands` 下的同名共享自定义命令（未设置 SCOOP_HOME 时为用户 `~/.scoop/commands`），Windows 使用 `scoop-<名称>.exe`。目标为宿主可直接执行的程序（Unix 包括带解释器声明的脚本），不经过 shell 解释或 PATH 搜索。子命令名称之后的全部参数原样传递，包含选项、`--`、空字符串及宿主原始参数字节；Windows 保留原 UTF-16 参数。`scoop` 自身的选项必须放在外部子命令之前。`--sysroot` 采用本节既有的显式参数、`SCOOP_SYSROOT`、安装根优先顺序，对内置子命令仍可放在子命令前后。外部程序继承 cwd 和标准输入输出。驱动在继承的环境中设置 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`，分别指向当前驱动的可执行文件和本次选定的系统根目录。正常退出码与信号终止状态由 `scoop` 传回；程序缺失、不可执行或启动失败按实际路径报告，不触发编译、链接或工具探测。
+
+主驱动的 `completion` 命令向 stdout 写出所选 Shell 的注册脚本，覆盖主驱动、`scoopc`、`scoop-pm`、`scoop-link`、`scoop-lsp` 和 `scoop-pgo`。加载脚本后，按 Tab 只查询光标处的候选。各工具从自己的公开命令声明、参数、枚举和目标目录生成候选，路径相对于调用者的工作目录。补全工作区成员、示例和独立测试 Cone 时按需查询本地清单，沿用 PM 的工作区选择规则。查询在普通命令解析和业务初始化前分流，不执行构建、依赖解析或被运行的程序。`run` 的显式分隔符和单文件隐式转发边界之后停止提供驱动选项。
+
+补全查询以首个参数 `--_complete` 标识。其后依次为 `v1`、`p前缀`、`s后缀` 和零个或多个 `w完整参数`，每项独立占一个 argv，省略程序名，保留空值。前缀和后缀是当前词在光标两侧的已解码文本。成功响应首行为 `v1`，其后每行一个未转义的完整候选词，可附制表符和单行说明。候选须与前后缀相容，不含控制字符。Shell 负责写回、转义及目录续写。无匹配时只有首行，协议错误时返回非零状态。
+
+主驱动从所选系统根和用户命令目录补充已安装的命令名。只有在用户已经输入完整子命令后才转发查询。`pm` 选择配套包管理器或显式 `--package-manager`，外部命令使用上述查找顺序和环境。去掉驱动选项与子命令名，其余词按同一协议传递。子进程无交互输入，失败、不支持协议或响应格式错误时丢弃整份响应，不把诊断当作候选。外部工具只需支持这个查询入口，无需提供自己的注册脚本。
+
+例如用户在 `scoop demo build --mode=T` 末尾按 Tab，驱动调用 `scoop-demo --_complete v1 p--mode=T s wbuild`。若用户刚输入完 `--mode `，则调用 `scoop-demo --_complete v1 p s wbuild w--mode`。外部工具在常规参数解析前识别查询，按 `build` 选择自己的补全器。使用 [scoop.cli](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.cli) 时，去掉字段标记和已消费的命令词，将剩余参数、前缀和后缀传给 `CliCompletionRequest`。先输出一行 `v1`，再逐行输出 `result.keep + item.text`。前一个例子返回 `--mode=Thorough`，后一个只返回取值。文件和目录提示由外部工具按当前目录展开，目录名保留末尾路径分隔符。
 
 [scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 通过 `scoop install scoop:scoop-bundle` 安装为用户子命令 `scoop bundle`。桌面应用的资源部署、平台包格式和签名由该工具维护。项目模式通过 `scoop pm members --json` 读取含工具配置的 `PackageMembersV1`，通过 `scoop build --result-json` 获取构建结果。该选项与显式 `--message-format` 互斥，保留常规 stderr 进度和诊断，stdout 单独给出各根的 JSON 成功记录，包含实际 canonical `target`、`output`、根坐标和 profile。外部工具应在构建成功退出后使用记录。
 

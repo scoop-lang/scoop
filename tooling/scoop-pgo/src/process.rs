@@ -14,6 +14,37 @@ pub struct Tools {
     llvm_profgen: Option<PathBuf>,
 }
 
+fn driver_path(
+    explicit: Option<PathBuf>,
+    saved: Option<&SavedBuild>,
+    install: &Path,
+) -> Result<PathBuf> {
+    Ok(explicit
+        .or_else(|| std::env::var_os("SCOOP_DRIVER").map(PathBuf::from))
+        .or(saved.map(|saved| saved.driver.to_path_buf()).transpose()?)
+        .unwrap_or_else(|| {
+            install
+                .join("bin")
+                .join(if cfg!(windows) { "sco.exe" } else { "scoop" })
+        }))
+}
+
+pub fn completion_pm(args: &clap::ArgMatches) -> Option<Command> {
+    if let Some(pm) = args.get_one::<PathBuf>("package_manager") {
+        return Some(Command::new(pm));
+    }
+    let exe = std::env::current_exe().ok()?;
+    let driver = driver_path(
+        args.get_one::<PathBuf>("scoop").cloned(),
+        None,
+        exe.ancestors().nth(4)?,
+    )
+    .ok()?;
+    Some(Command::new(driver.with_file_name(
+        scoop_toolchain::host_executable_name("scoop-pm"),
+    )))
+}
+
 impl Tools {
     pub fn resolve(cli: &Cli, saved: Option<&SavedBuild>, cwd: &Path) -> Result<Self> {
         let exe = std::env::current_exe()?;
@@ -21,16 +52,7 @@ impl Tools {
             .ancestors()
             .nth(4)
             .ok_or("cannot locate command installation")?;
-        let driver = cli
-            .scoop
-            .clone()
-            .or_else(|| std::env::var_os("SCOOP_DRIVER").map(PathBuf::from))
-            .or(saved.map(|saved| saved.driver.to_path_buf()).transpose()?)
-            .unwrap_or_else(|| {
-                install
-                    .join("bin")
-                    .join(if cfg!(windows) { "sco.exe" } else { "scoop" })
-            });
+        let driver = driver_path(cli.scoop.clone(), saved, install)?;
         let driver = cwd.join(driver);
         let sysroot = cli
             .sysroot
