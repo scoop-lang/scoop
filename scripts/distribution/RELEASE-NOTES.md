@@ -1,3 +1,11 @@
+# Scoop 0.1.10
+
+修复 Linux 上静态库与共享库使用同名符号时的链接失败。例如，应用可以继续使用 Skia 内置的静态 HarfBuzz，GTK 则通过它自己的依赖使用系统 HarfBuzz。无需在项目中额外声明动态 HarfBuzz。
+
+Scoop 在解析共享库导入时会排除静态对象的隐藏符号。GNU ld 在链接可执行文件时可以查找已解析的间接库。运行时仍按各模块的实际依赖加载，不会把链接临时目录写入程序的 RUNPATH。
+
+使用 `scoopup toolchain install 0.1.10` 安装。自行编译工具链时，请同步重建 runtime。新版的运行时索引记录符号可见性。
+
 # Scoop 0.1.9
 
 新增 [Shell 补全](https://github.com/scoop-lang/scoop/blob/v0.1.9/README.md#shell-补全)。运行 `scoop completion` 并指定 `bash`、`zsh`、`fish` 或 `powershell`，即可生成主命令和配套工具的补全脚本。驱动还能把补全请求转发给已安装的外部子命令。
