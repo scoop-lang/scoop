@@ -3,7 +3,7 @@ use scoop_wire::{Decoder, Encoder, WireDecode, WireEncode, WireError, WireErrorK
 
 impl WireEncode for NativeObjectInfo {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.map(2)?;
+        e.map(3)?;
         self.encode_fields(e, 1)
     }
 }
@@ -31,10 +31,15 @@ impl NativeObjectInfo {
                 NativeSymbolBinding::Common => 2,
             })?;
         }
-        e.field(first + 1)?;
-        e.array(self.requirements.len() as u64)?;
-        for name in &self.requirements {
-            e.text(name)?;
+        for (field, names) in [
+            (first + 1, &self.requirements),
+            (first + 2, &self.elf_hidden),
+        ] {
+            e.field(field)?;
+            e.array(names.len() as u64)?;
+            for name in names {
+                e.text(name)?;
+            }
         }
         Ok(())
     }
@@ -42,7 +47,7 @@ impl NativeObjectInfo {
 
 impl WireDecode for NativeObjectInfo {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        d.expect_map(2)?;
+        d.expect_map(3)?;
         Self::decode_fields(d, 1)
     }
 }
@@ -85,12 +90,14 @@ impl NativeObjectInfo {
                 ))
             })
         })?;
-        let requirements = d.field(first + 1, |d| {
+        let names = |d: &mut Decoder<'_>| {
             d.decode_array(|d, _| Ok(d.text()?.to_owned()))
-        })?;
+                .map(|names| names.into_iter().collect())
+        };
         Ok(Self {
             definitions: definitions.into_iter().collect(),
-            requirements: requirements.into_iter().collect(),
+            requirements: d.field(first + 1, names)?,
+            elf_hidden: d.field(first + 2, names)?,
         })
     }
 }

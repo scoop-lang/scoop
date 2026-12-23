@@ -331,7 +331,10 @@ impl ElfNamespace {
         for id in &self.load_order {
             let provider = &self.providers[id];
             for import in &provider.interface.symbols.imports {
-                if import.version.is_none() && definitions.contains_key(&import.name) {
+                if import.version.is_none()
+                    && definitions.contains_key(&import.name)
+                    && !self.hidden.contains(&import.name)
+                {
                     // The native linker only sees imports of direct inputs.
                     if !direct.contains(id) {
                         self.program_exports.insert(import.name.clone());

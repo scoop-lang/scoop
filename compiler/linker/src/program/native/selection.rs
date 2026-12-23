@@ -15,6 +15,9 @@ pub(super) fn include(
 ) -> Result<(), LinkError> {
     let file = &inputs.native.files[&id.input()];
     let (index, _) = inputs.native.object(id)?;
+    if let crate::namespace::NativeNamespace::Elf(namespace) = &mut inputs.namespace {
+        namespace.include_object(index);
+    }
     let origin = format!("native object {id} selected by {reason}");
     let diagnostic = format!("{origin} ({})", file.locator.display());
     for symbol in index.definitions.keys() {

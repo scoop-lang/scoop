@@ -118,7 +118,7 @@ impl RuntimeObjectSet {
             let digest = sha256(&bytes);
             let id = RuntimeObjectId(
                 domain_separated_cbor_hash(
-                    "scoop-runtime-object-v1",
+                    "scoop-runtime-object-v2",
                     &fingerprint::ObjectKey {
                         digest,
                         info: &info,
@@ -187,6 +187,7 @@ impl RuntimeObjectSet {
         let mut merged = NativeObjectInfo {
             definitions: BTreeMap::new(),
             requirements: BTreeSet::new(),
+            elf_hidden: BTreeSet::new(),
         };
         let definition = scoop_target_data::definition(target.id())
             .filter(|definition| definition.selection.target() == target)
@@ -242,13 +243,16 @@ impl RuntimeObjectSet {
                 }
             }
             merged
+                .elf_hidden
+                .extend(object.info.elf_hidden.iter().cloned());
+            merged
                 .requirements
                 .extend(object.info.requirements.iter().cloned());
         }
         check_exports(target, &merged)?;
         let fingerprint = RuntimeArtifactFingerprint(
             domain_separated_cbor_hash(
-                "scoop-runtime-artifact-v2",
+                "scoop-runtime-artifact-v3",
                 &fingerprint::ArtifactKey {
                     target,
                     toolchain: &toolchain,

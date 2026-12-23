@@ -2,6 +2,8 @@ use super::*;
 
 use scoop_wire::{Decoder, Encoder, WireDecode, WireEncode, WireError, decode_canonical};
 
+const SCHEMA: u64 = 10;
+
 struct Index {
     schema: u64,
     target: Vec<u8>,
@@ -41,7 +43,7 @@ impl RuntimeObjectSet {
         })?;
         let index: Index = decode_canonical(&bytes)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2307, cause))?;
-        if index.schema != 9
+        if index.schema != SCHEMA
             || index.target
                 != encode(&target.wire_id())
                     .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2401, cause))?
@@ -86,7 +88,7 @@ impl RuntimeObjectSet {
 
     pub(super) fn write_index(&self) -> Result<(), LinkError> {
         let index = Index {
-            schema: 9,
+            schema: SCHEMA,
             target: encode(&self.target.wire_id())
                 .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2401, cause))?,
             toolchain: self.toolchain.clone(),
@@ -129,7 +131,7 @@ fn archive_path(locator: &str) -> Result<&Path, LinkError> {
 
 impl WireEncode for Index {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.map(11)?;
+        e.map(12)?;
         e.field(1)?;
         e.unsigned(self.schema)?;
         e.field(2)?;
@@ -148,15 +150,15 @@ impl WireEncode for Index {
             object.encode(e)?;
         }
         self.merged.encode_fields(e, 8)?;
-        e.field(10)?;
-        self.deployment.encode(e)?;
         e.field(11)?;
+        self.deployment.encode(e)?;
+        e.field(12)?;
         e.text(&self.archive)
     }
 }
 impl WireDecode for Index {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        d.expect_map(11)?;
+        d.expect_map(12)?;
         Ok(Self {
             schema: d.field(1, Decoder::unsigned)?,
             target: d.field(2, |d| Ok(d.bytes()?.to_vec()))?,
@@ -166,8 +168,8 @@ impl WireDecode for Index {
             fingerprint: d.field(6, Digest256::decode)?,
             objects: d.field(7, |d| d.decode_array(|d, _| RuntimeObject::decode(d)))?,
             merged: NativeObjectInfo::decode_fields(d, 8)?,
-            deployment: d.field(10, super::deployment::RuntimeDeployment::decode)?,
-            archive: d.field(11, |d| Ok(d.text()?.to_owned()))?,
+            deployment: d.field(11, super::deployment::RuntimeDeployment::decode)?,
+            archive: d.field(12, |d| Ok(d.text()?.to_owned()))?,
         })
     }
 }

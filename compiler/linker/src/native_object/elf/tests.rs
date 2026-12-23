@@ -80,6 +80,33 @@ fn elf_native_objects_keep_tls_visibility_weakness_and_debug_relocations() {
 }
 
 #[test]
+fn elf_local_visibility_survives_the_native_index() {
+    let bytes = compile(
+        r#"__attribute__((visibility("hidden"))) int local(void) { return 11; }
+           __attribute__((visibility("protected"))) int visible(void) { return 22; }
+           __attribute__((visibility("hidden"))) int storage;
+           extern int hidden_ref(void) __attribute__((visibility("hidden")));
+           extern int weak_ref(void) __attribute__((weak,visibility("hidden")));
+           int use(void) { return hidden_ref() + (weak_ref ? weak_ref() : 0); }
+           int other;"#,
+        "c",
+        &["-fcommon"],
+    );
+    let info = read(&bytes, TARGETS[0]).unwrap();
+    assert!(info.elf_hidden.contains("local"));
+    assert!(info.elf_hidden.contains("storage"));
+    assert!(!info.elf_hidden.contains("visible"));
+    assert!(!info.elf_hidden.contains("other"));
+    assert!(info.elf_hidden.contains("hidden_ref"));
+    assert!(info.requirements.contains("hidden_ref"));
+    assert!(info.elf_hidden.contains("weak_ref"));
+    assert!(!info.requirements.contains("weak_ref"));
+    let bytes = scoop_wire::encode(&info).unwrap();
+    let decoded: NativeObjectInfo = scoop_wire::decode_canonical(&bytes).unwrap();
+    assert_eq!(decoded, info);
+}
+
+#[test]
 fn elf_native_inputs_index_common_and_cpp_requirements() {
     let bytes = compile(
         "int tentative; extern void __cxa_throw(void); void f(void) { __cxa_throw(); }",

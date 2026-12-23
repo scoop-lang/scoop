@@ -116,6 +116,7 @@ pub(crate) fn read_with_import_sections(
         NativeObjectInfo {
             definitions,
             requirements,
+            elf_hidden: BTreeSet::new(),
         },
         imports,
     ))

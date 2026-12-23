@@ -54,5 +54,6 @@ pub(super) fn read(
     Ok(NativeObjectInfo {
         definitions,
         requirements,
+        elf_hidden: BTreeSet::new(),
     })
 }

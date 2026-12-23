@@ -53,6 +53,7 @@ pub(crate) struct ElfNamespace {
     pub link_inputs: Vec<NativeInputId>,
     pub load_order: Vec<NativeInputId>,
     pub program_exports: BTreeSet<String>,
+    hidden: BTreeSet<String>,
     extra_imports: BTreeMap<NativeInputId, Vec<String>>,
     pub edges: BTreeMap<NativeInputId, Vec<ElfDependency>>,
     include_library_rpaths: bool,
@@ -83,6 +84,7 @@ impl ElfNamespace {
             link_inputs: Vec::new(),
             load_order: Vec::new(),
             program_exports: BTreeSet::new(),
+            hidden: BTreeSet::new(),
             extra_imports: BTreeMap::new(),
             edges: BTreeMap::new(),
             include_library_rpaths: elf.include_library_rpaths,
@@ -94,6 +96,12 @@ impl ElfNamespace {
         result.read_system(profile, elf.compatibility_providers)?;
         result.read_graph(native, roots, profile, elf.conflicting_unwind_prefixes)?;
         Ok(result)
+    }
+
+    // Visibility is combined across selected inputs, even if a stronger
+    // definition in another object wins the normal symbol selection.
+    pub fn include_object(&mut self, object: &crate::NativeObjectInfo) {
+        self.hidden.extend(object.elf_hidden.iter().cloned());
     }
 
     pub fn shared_library(&self, symbol: &str) -> Option<NativeInputId> {
@@ -143,9 +151,6 @@ impl ElfNamespace {
     }
 
     pub fn system_import(&self, import: &ElfImport) -> bool {
-        if import.version.is_none() {
-            return self.system.contains_key(&import.name);
-        }
         if let Some(library) = &import.library {
             return self.system_interfaces.get(library).is_some_and(|symbols| {
                 symbols
