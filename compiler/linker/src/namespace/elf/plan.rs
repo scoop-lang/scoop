@@ -44,8 +44,9 @@ impl ElfNamespace {
         for symbol in &self.program_exports {
             e.text(symbol)?;
         }
-        e.array(self.rpaths.len() as u64)?;
-        for path in &self.rpaths {
+        let rpaths = self.rpaths(&self.link_inputs);
+        e.array(rpaths.len() as u64)?;
+        for path in rpaths {
             e.bytes(path.as_os_str().as_encoded_bytes())?;
         }
         Ok(())

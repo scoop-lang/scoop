@@ -1,0 +1,55 @@
+schema = 1
+name = "elf-module-dependencies"
+root = "app"
+inputs = ["app", "widget", "widget.c", "leaf.c", "root.c", "tail.c", "check.py"]
+tools = ["scoop", "scoopc", "cc", "python"]
+targets = ["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
+tags = ["dynamic-library", "elf", "driver"]
+
+[[steps]]
+name = "prepare"
+files = [{ mkdir = { path = "${work}/widget-libs/deps" } }, { mkdir = { path = "${work}/root-libs" } }]
+
+[[steps]]
+name = "leaf"
+argv = ["${cc}", {each = "${cc_args}"}, "-shared", "${fixture}/leaf.c", "-l:libz.so.1", "-Wl,-soname,libwidget_leaf.so", "-o", "${work}/widget-libs/deps/libwidget_leaf.so"]
+exit = 0
+
+[[steps]]
+name = "widget-library"
+argv = ["${cc}", {each = "${cc_args}"}, "-shared", "${fixture}/widget.c", "-L${work}/widget-libs/deps", "-lwidget_leaf", "-Wl,-rpath,$$ORIGIN/deps", "-Wl,-soname,libwidget_value.so", "-o", "${work}/widget-libs/libwidget_value.so"]
+exit = 0
+
+[[steps]]
+name = "tail"
+argv = ["${cc}", {each = "${cc_args}"}, "-shared", "${fixture}/tail.c", "-Wl,-soname,libroot_tail.so", "-o", "${work}/root-libs/libroot_tail.so"]
+exit = 0
+
+[[steps]]
+name = "root-library"
+argv = ["${cc}", {each = "${cc_args}"}, "-shared", "${fixture}/root.c", "-L${work}/root-libs", "-lroot_tail", "-Wl,-soname,libroot_value.so", "-o", "${work}/root-libs/libroot_value.so"]
+exit = 0
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "--release", "${root}", {each = "${link_args}"}, "--link-mode", "dynamic", "--library-path", "${work}/root-libs", "--library-path", "${work}/widget-libs", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/bin/program", "--message-format", "json"]
+timeout = 300
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "dynamic-tags"
+argv = ["${python}", "${fixture}/check.py", "${work}"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "run"
+argv = ["${build.result.output}"]
+exit = 0
+stdout = "42\n"
+stderr = ""

@@ -2,6 +2,29 @@ use super::*;
 use crate::native_input::{DependencyProvider, NativeContent, NativeDependency, NativeFileKind};
 use crate::program::DefinitionOwner;
 
+impl ElfProvider {
+    fn expand_origin(&self, value: &str) -> PathBuf {
+        let parent = self
+            .locator
+            .parent()
+            .expect("canonical ELF library path")
+            .to_string_lossy();
+        PathBuf::from(
+            value
+                .replace("${ORIGIN}", &parent)
+                .replace("$ORIGIN", &parent),
+        )
+    }
+
+    fn runpaths(&self) -> impl Iterator<Item = PathBuf> {
+        self.interface
+            .runpaths
+            .iter()
+            .filter(|value| !value.is_empty())
+            .map(|value| self.expand_origin(value))
+    }
+}
+
 impl ElfNamespace {
     pub(super) fn read_graph(
         &mut self,
@@ -75,12 +98,38 @@ impl ElfNamespace {
                 edges.push(ElfDependency {
                     name: name.clone(),
                     provider: child,
+                    needs_runpath: self.needs_runpath(id, name, child),
                 });
                 pending.insert(child);
             }
             self.edges.insert(id, edges);
         }
         Ok(())
+    }
+
+    // DT_RUNPATH applies only to direct dependencies. A private library
+    // without a search path on its parent must be loaded by our image.
+    // Promoting a path or an alias would request a different file.
+    fn needs_runpath(&self, parent: NativeInputId, name: &str, child: NativeInputId) -> bool {
+        let library = &self.providers[&child];
+        if name.contains('/') || name != library.name {
+            return false;
+        }
+        if !self.include_library_rpaths {
+            return true;
+        }
+        let directory = library
+            .locator
+            .parent()
+            .expect("canonical ELF library path");
+        !self.system_dirs.contains(directory)
+            && !self.providers[&parent].runpaths().any(|path| {
+                path == directory
+                    || path
+                        .join(name)
+                        .canonicalize()
+                        .is_ok_and(|p| p == library.locator)
+            })
     }
 
     fn insert(
@@ -146,24 +195,12 @@ impl ElfNamespace {
                 "ELF provider has no parent directory",
             )
         })?;
-        let expand = |value: &str| {
-            value
-                .replace("${ORIGIN}", &parent.to_string_lossy())
-                .replace("$ORIGIN", &parent.to_string_lossy())
-        };
-        let name_path = PathBuf::from(expand(name));
+        let name_path = provider.expand_origin(name);
         let paths: BTreeSet<_> = if name_path.is_absolute() || name.contains('/') {
             BTreeSet::from([(0, name_path)])
         } else {
             std::iter::once(parent.to_owned())
-                .chain(
-                    provider
-                        .interface
-                        .runpaths
-                        .iter()
-                        .filter(|value| !value.is_empty())
-                        .map(|value| PathBuf::from(expand(value))),
-                )
+                .chain(provider.runpaths())
                 .chain(
                     self.paths
                         .iter()
@@ -252,12 +289,10 @@ impl ElfNamespace {
             .copied()
             .filter(|id| direct.contains(id))
             .collect();
-        // A bare dependency with the same load name can use the executable's
-        // RUNPATH. Promoting a path or alias would request a different file.
         let closure = self.dependency_order(&roots);
         for id in &closure {
             for edge in &self.edges[id] {
-                if !edge.name.contains('/') && edge.name == self.providers[&edge.provider].name {
+                if edge.needs_runpath {
                     direct.insert(edge.provider);
                 }
             }
@@ -332,25 +367,20 @@ impl ElfNamespace {
                 ));
             }
         }
-        if !self.include_library_rpaths {
-            return Ok(());
-        }
-        for id in &self.link_inputs {
-            let provider = &self.providers[id];
-            self.rpaths.insert(
-                provider
-                    .locator
-                    .parent()
-                    .ok_or_else(|| {
-                        error(
-                            scoop_source::DiagnosticCode::E2305,
-                            "ELF library has no parent directory",
-                        )
-                    })?
-                    .to_owned(),
-            );
-        }
         Ok(())
+    }
+
+    pub fn rpaths(&self, libraries: &[NativeInputId]) -> BTreeSet<&std::path::Path> {
+        if !self.include_library_rpaths {
+            return BTreeSet::new();
+        }
+        libraries
+            .iter()
+            .map(|id| &self.providers[id])
+            .filter(|provider| !provider.name.contains('/'))
+            .filter_map(|provider| provider.locator.parent())
+            .filter(|directory| !self.system_dirs.contains(*directory))
+            .collect()
     }
 
     pub fn import_requirements(&mut self, binding: &ElfBinding) -> Vec<String> {
@@ -360,9 +390,10 @@ impl ElfNamespace {
         let closure = self.dependency_order(&[*input]);
         let mut requirements = BTreeSet::new();
         for id in &closure {
-            if !self.expanded.insert(*id) {
+            if self.extra_imports.contains_key(id) {
                 continue;
             }
+            let mut imports = Vec::new();
             for import in &self.providers[id].interface.symbols.imports {
                 if import.weak || import.version.is_some() || self.system_import(import) {
                     continue;
@@ -374,11 +405,43 @@ impl ElfNamespace {
                         .find(&import.name, None)
                         .is_some()
                 }) {
+                    imports.push(import.name.clone());
                     requirements.insert(import.name.clone());
                 }
             }
+            self.extra_imports.insert(*id, imports);
         }
         requirements.into_iter().collect()
+    }
+
+    // A DSO may also import symbols from another explicitly supplied library
+    // without naming it in DT_NEEDED. Follow those bindings with the user.
+    pub fn module_libraries(&self, roots: &BTreeSet<NativeInputId>) -> Vec<NativeInputId> {
+        let mut direct = roots.clone();
+        let mut pending: Vec<_> = direct.iter().copied().collect();
+        let mut seen = BTreeSet::new();
+        while let Some(id) = pending.pop() {
+            if !seen.insert(id) {
+                continue;
+            }
+            for edge in &self.edges[&id] {
+                if edge.needs_runpath {
+                    direct.insert(edge.provider);
+                }
+                pending.push(edge.provider);
+            }
+            if let Some(imports) = self.extra_imports.get(&id) {
+                for library in imports.iter().filter_map(|s| self.shared_library(s)) {
+                    direct.insert(library);
+                    pending.push(library);
+                }
+            }
+        }
+        self.link_inputs
+            .iter()
+            .copied()
+            .filter(|id| direct.contains(id))
+            .collect()
     }
 
     fn dependency_order(&self, roots: &[NativeInputId]) -> Vec<NativeInputId> {

@@ -129,13 +129,15 @@ fn prepare(
         }
         let mut finish = || -> BuildResult<_> {
             let native_outputs = bundled::outputs(graph.swift_products(), &bundled)?;
+            let companions = bundled::companions(&graph)?;
             if request.emit_slib || matches!(graph, crate::BuildGraphOutcome::Library { .. }) {
                 let native_outputs = scoop_toolchain::native_output::publish_native_outputs(
                     native_outputs,
+                    &companions,
                     &output.path().with_extension("native"),
                     &cache,
                 )
-                .map_err(output_error)?;
+                .map_err(|e| BuildFailure::tool(e.code(), BuildFailurePhase::Publication, e))?;
                 output
                     .publish(
                         graph.root().artifact_locator(),
@@ -195,7 +197,8 @@ fn prepare(
                 enable_gc_stress: request.enable_gc_stress,
                 enable_startup_stats: request.enable_startup_stats,
                 output: output.path(),
-                native_outputs: &native_outputs,
+                native_outputs,
+                companions,
                 bundled: &bundled,
                 function_order: &function_order,
             })?;

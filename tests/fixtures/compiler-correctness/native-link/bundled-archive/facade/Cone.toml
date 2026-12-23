@@ -1,0 +1,8 @@
+schema = 1
+[cone]
+group = "dev.example"
+name = "facade"
+version = "1.0.0"
+kind = "library"
+[dependencies]
+"dev.example:draw" = { version = "=1.0.0", artifact = "../draw.slib" }

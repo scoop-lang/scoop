@@ -1,6 +1,8 @@
 //! Inputs and flags for an already selected GNU-compatible ELF linker command.
 
 use super::*;
+use crate::native_input::NativeInputId;
+use std::collections::BTreeSet;
 
 mod shared;
 
@@ -42,13 +44,14 @@ pub(super) fn append_inputs(
         inputs.symbol("scoop_td_String"),
         inputs.string_target
     ));
-    append_native(command, inputs, directory)
+    append_native(command, inputs, directory, None)
 }
 
 pub(super) fn append_native(
     command: &mut std::process::Command,
     inputs: &ProgramInputs<'_>,
     directory: &Path,
+    module: Option<&BTreeSet<NativeInputId>>,
 ) -> Result<(), LinkError> {
     if matches!(
         inputs.namespace,
@@ -62,8 +65,13 @@ pub(super) fn append_native(
             "ELF link requires an ELF namespace",
         ));
     };
-    namespace.append_shared_inputs(&inputs.native, directory, command)?;
-    Ok(())
+    let selected = module.map(|roots| namespace.module_libraries(roots));
+    namespace.append_shared_inputs(
+        &inputs.native,
+        directory,
+        command,
+        selected.as_deref().unwrap_or(&namespace.link_inputs),
+    )
 }
 
 pub(super) fn run(command: &mut std::process::Command) -> Result<(), LinkError> {

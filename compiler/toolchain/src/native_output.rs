@@ -12,7 +12,7 @@ mod files;
 mod resources;
 pub use resources::{deploy_native_resources, resource_files};
 mod descriptor;
-pub use descriptor::{NativeOutputsDescriptor, read_native_outputs};
+pub use descriptor::{NativeCompanions, NativeOutputsDescriptor, read_native_outputs};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NativeLibraryOutput {

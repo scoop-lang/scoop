@@ -175,7 +175,7 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
     let mut command = linux.command(&scratch, &program).unwrap();
     command.arg(root.join("main.c"));
     namespace
-        .append_shared_inputs(&native, &scratch, &mut command)
+        .append_shared_inputs(&native, &scratch, &mut command, &namespace.link_inputs)
         .unwrap();
     linux.append_system_libraries(&mut command);
     checked(&mut command);

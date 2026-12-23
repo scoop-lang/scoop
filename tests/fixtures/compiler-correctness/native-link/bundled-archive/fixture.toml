@@ -1,6 +1,6 @@
 schema = 1
 name = "cone-bundled-static-archive"
-inputs = ["app", "draw", "geometry.c"]
+inputs = ["app", "draw", "facade", "geometry.c"]
 tools = ["scoop", "scoopc", "cc", "ar"]
 when = { os = ["darwin", "linux", "windows"] }
 tags = ["native-link", "package-manager", "compiler-correctness"]
@@ -12,6 +12,9 @@ options = ["--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--c
 name = "prepare"
 files = [
     { copy = { from = "${fixture}/app", to = "${work}/app" } },
+    { copy = { from = "${fixture}/app", to = "${work}/consumer" } },
+    { copy = { from = "${fixture}/facade", to = "${work}/facade" } },
+    { replace = { path = "${work}/consumer/Cone.toml", old = 'path = "../draw"', new = 'version = "=1.0.0", artifact = "../draw.slib"' } },
     { copy = { from = "${fixture}/draw", to = "${work}/draw" } },
     { copy = { from = "${fixture}/geometry.c", to = "${work}/geometry.c" } },
     { write = { path = "${work}/draw/Cone.toml", data = """schema = 1
@@ -66,6 +69,51 @@ diagnostics = []
 checks = [{ file = "${work}/draw.native/libraries/libgeometry.a", exists = true }]
 
 [[steps]]
+name = "direct"
+argv = ["${scoop}", "run", "${work}/consumer", {each = "${options}"}, {each = "${link_args}"}]
+exit = 0
+stdout = "42\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{ actual = "${direct.result.native_outputs.length}", equals = 1 }]
+
+[[steps]]
+name = "explicit_companion"
+argv = ["${scoop}", "run", "${work}/consumer", "--library-path", "${work}/draw.native", {each = "${options}"}, {each = "${link_args}"}]
+exit = 0
+stdout = "42\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{ actual = "${explicit_companion.result.native_outputs.length}", equals = 1 }]
+
+[[steps]]
+name = "standalone_requires_explicit_input"
+argv = ["${scoop}", "link", "--root-slib", "${direct.result.root.path}", "--dependency-slib", "${direct.result.dependencies.0.path}", "--dependency-slib", "${direct.result.dependencies.1.path}", "--sysroot", "${sysroot}", {each = "${link_args}"}, "--cache-dir", "${cache}", "--message-format", "json", "-o", "${work}/standalone.exe"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+checks = [
+    { actual = "${standalone_requires_explicit_input.diagnostics.0.code}", equals = "E2302" },
+    { actual = "${standalone_requires_explicit_input.diagnostics.0.message}", contains = "geometry" },
+]
+
+[[steps]]
+name = "forward"
+argv = ["${scoop}", "build", "${work}/facade", "--emit-slib", {each = "${options}"}, {each = "${link_args}"}, "-o", "${work}/facade.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    { actual = "${forward.result.native_outputs.length}", equals = 1 },
+    { file = "${work}/facade.native/libraries/libgeometry.a", same_as = "${work}/draw.native/libraries/libgeometry.a" },
+]
+
+[[steps]]
 name = "change_native"
 files = [{ replace = { path = "${work}/geometry.c", old = "42", new = "123" } }]
 
@@ -94,3 +142,102 @@ argv = ["${relink.result.output}"]
 exit = 0
 stdout = "123\n"
 stderr = ""
+
+[[steps]]
+name = "republish"
+argv = ["${scoop}", "build", "${work}/draw", {each = "${options}"}, {each = "${link_args}"}, "-o", "${work}/draw.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{ actual = "${republish.result.root.artifact_fingerprint}", equals = "${library.result.root.artifact_fingerprint}" }]
+
+[[steps]]
+name = "direct_updated"
+argv = ["${scoop}", "run", "${work}/consumer", {each = "${options}"}, {each = "${link_args}"}]
+exit = 0
+stdout = "123\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{ actual = "${direct_updated.result.root.artifact_fingerprint}", equals = "${direct.result.root.artifact_fingerprint}" }]
+
+[[steps]]
+name = "forward_updated"
+argv = ["${scoop}", "build", "${work}/facade", {each = "${options}"}, {each = "${link_args}"}, "-o", "${work}/facade.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    { actual = "${forward_updated.result.root.artifact_fingerprint}", equals = "${forward.result.root.artifact_fingerprint}" },
+    { file = "${work}/facade.native/libraries/libgeometry.a", same_as = "${work}/draw.native/libraries/libgeometry.a" },
+]
+
+[[steps]]
+name = "use_facade"
+files = [
+    { replace = { path = "${work}/consumer/Cone.toml", old = '"dev.example:draw"', new = '"dev.example:facade"' } },
+    { replace = { path = "${work}/consumer/Cone.toml", old = "../draw.slib", new = "../facade.slib" } },
+    { replace = { path = "${work}/consumer/src/main.scoop", old = "draw.answer", new = "facade.answer" } },
+    { copy = { from = "${work}/draw.slib", to = "${work}/deps/dev.example/draw/1.0.0/cone.slib" } },
+    { copy = { from = "${work}/draw.native", to = "${work}/deps/dev.example/draw/1.0.0/cone.native" } },
+]
+
+[[steps]]
+name = "transitive"
+argv = ["${scoop}", "run", "${work}/consumer", "--cone-path", "${work}/deps", {each = "${options}"}, {each = "${link_args}"}]
+exit = 0
+stdout = "123\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    { actual = "${transitive.result.native_outputs.length}", equals = 1 },
+    { actual = "${transitive.result.native_outputs.0.binary}", equals = "${forward_updated.result.native_outputs.0.binary}" },
+]
+
+[[steps]]
+name = "use_plain_facade"
+files = [
+    { copy = { from = "${work}/facade.slib", to = "${work}/plain.slib" } },
+    { replace = { path = "${work}/consumer/Cone.toml", old = "../facade.slib", new = "../plain.slib" } },
+]
+
+[[steps]]
+name = "transitive_only"
+argv = ["${scoop}", "run", "${work}/consumer", "--cone-path", "${work}/deps", {each = "${options}"}, {each = "${link_args}"}]
+exit = 0
+stdout = "123\n"
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{ actual = "${transitive_only.result.native_outputs.0.binary}", not_equals = "${transitive.result.native_outputs.0.binary}" }]
+
+[[steps]]
+name = "add_conflict"
+files = [
+    { copy = { from = "${work}/draw/supplied.a", to = "${work}/consumer/other.a" } },
+    { replace = { path = "${work}/consumer/Cone.toml", old = "[dependencies]", new = """supported-targets = ["${target}"]
+[[native.libraries]]
+name = "geometry"
+kind = "static"
+[native.libraries.files]
+"${target}" = "other.a"
+[dependencies]""" } },
+]
+
+[[steps]]
+name = "conflicting_binding"
+argv = ["${scoop}", "build", "${work}/consumer", "--cone-path", "${work}/deps", {each = "${options}"}, {each = "${link_args}"}]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+checks = [
+    { actual = "${conflicting_binding.diagnostics.0.code}", equals = "E2306" },
+    { actual = "${conflicting_binding.diagnostics.0.message}", contains = "other.a" },
+    { actual = "${conflicting_binding.diagnostics.0.message}", contains = "libgeometry.a" },
+]

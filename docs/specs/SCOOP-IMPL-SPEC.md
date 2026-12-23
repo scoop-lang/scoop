@@ -1808,7 +1808,9 @@ Linux 的普通 release executable 在无需保留符号或独立调试文件时
 
 DSO 依赖查找使用显式 roots、provider 目录、实际 RPATH/RUNPATH 与所选系统目录；包含路径的 DT_NEEDED 按该路径及实际 $ORIGIN 上下文定位。定位后的 ELF DSO 使用上述统一的 provider 选择规则，SONAME 缺失时保留实际文件名作为加载信息，不以定位名称与 SONAME／文件名不相等拒绝有效输入。版本化导入的库名称沿该依赖者的实际依赖边绑定到 provider，再核对所需符号版本，不因定位别名与 SONAME 不同误报缺失。
 
-ELF 符号解析和版本检查覆盖完整的可达 DSO 图。最终链接传入直接绑定的库，以及按相同裸加载名引入、可由最终 image 的 RUNPATH 定位的库。仅沿路径或其他别名到达的库由父库原有的 DT_NEEDED 和搜索路径装载，不能把它的 SONAME 或物理文件名额外写成最终 image 的直接依赖。程序提供给间接依赖的符号仍须导出。真实 SONAME、DT_NEEDED、直接输入顺序、加载顺序和 RUNPATH 进入 link plan，临时快照路径不写入 executable 的依赖名；同名导出使实际 ELF 顺序无法满足显式库绑定时报告冲突。
+ELF 符号解析和版本检查覆盖完整的可达 DSO 图。Linux 共享链接按对象的最终归属分别计算根、各动态库和 runtime 的原生库依赖。每个输出保留所需的 Scoop 模块依赖和自身直接绑定的原生库。通过父库的 DT_NEEDED 和自身搜索路径或目标系统目录即可加载的间接依赖不提升为直接依赖。RUNPATH 不向下继承。私有间接库缺少这类查找路径时，只能把与其加载名相同的裸名依赖补为直接输入。仅沿路径或其他别名到达的库仍由父库加载。程序提供给间接依赖的符号仍须导出。
+
+Linux 共享库组用 `$ORIGIN` 定位同目录模块。模块和显式原生依赖按上述选择保留，随后由原生链接器按需引入工具链默认的系统共享库。各 ELF 输出只为自身需要的非系统库目录生成额外的 RUNPATH，不写入目标系统库目录。真实 SONAME、DT_NEEDED、直接输入顺序、加载顺序和 RUNPATH 进入 link plan，临时快照路径不写入输出的依赖名。同名导出使实际 ELF 顺序无法满足显式库绑定时报告冲突。
 
 链接生成 `int main(int argc, char **argv)`、最终 image descriptors、五张 producer pointer tables、image pointer array 与唯一 root entry 引用。C main 按运行时规范 2.8 调用 `scoop_rt_run_program(images, image_count, root_entry, (int32_t)argc, (const char *const *)argv, enable_stack_trace)`，末尾常量由 2.21 的链接选项确定。main 原样返回其 C int 结果，不丢弃 argv[0] 或主动截断退出码。这些生成物只引用所选记录，不复制 TD、storage、cell 或 gateway body，也不在 C main 中构造 managed Array/String。`scoop_td_String` 是实际 String TD 的同地址 alias。
 
@@ -1832,6 +1834,10 @@ Darwin 最终链接在默认 native 命名空间缺少实现时，使用当前 C
 framework 对语言规范 12.2.5 中实际产出同名 Swift 模块的 product 提供固定组装：先生产匹配 linkage 的普通库，macOS 使用 `<product>.framework/Versions/A/<product>`、`Resources/Info.plist` 和 `Modules/<product>.swiftmodule/`，建立 Versions/Current 与顶层链接。iOS 采用扁平布局，二进制、Info.plist 与 Modules 位于 framework 根目录。使用实际 compiler module 文件，不为 C ABI 消费强制 library evolution，不生成 Swift wrapper。Info.plist 使用声明的 bundle_id、product 和 FMWK 包类别。静态 framework 的二进制按 archive 读取，动态 framework 按 Mach-O 读取；Framework requirement 表示容器要求，实际二进制决定链接分支。
 
 动态 framework 在发布副本上由平台工具设置与实际布局相符的 install name，macOS 为 `@rpath/<product>.framework/Versions/A/<product>`，iOS 为 `@rpath/<product>.framework/<product>`，并完成实际需要的路径调整与开发 ad-hoc signing。静态 framework 只参与链接。resource bundle 保留 SwiftPM 实际名称，作为独立配套输出。macOS 在 CLI 程序相邻位置或 `.app/Contents/Resources` 部署资源。iOS 应用由 Xcode 宿主将私有动态 framework 嵌入 `.app/Frameworks`，将 SwiftPM 资源 bundle 放入应用资源目录。此流程不接管任意 Xcode project、Universal 或 XCFramework 生产。
+
+**预编译依赖的配套目录。** 普通 `build`、`run`、`test` 按解析选中的预编译 `.slib` 路径查找相邻的 `<slib-stem>.native/native-outputs.json`。存在描述时按逻辑库名绑定其中的原生文件及资源，配套目录不加入通用库搜索路径。源码 library build 和 `--emit-slib` 把这些输入与本次生产的原生输出一并交付。每份配套描述覆盖该产物的依赖闭包，沿依赖关系从上层向下只取首份描述，避免再次绑定被转交的副本。没有描述时继续查找下层预编译依赖，未绑定的库沿用原有查找规则。不同来源绑定同名库到不同文件按 E2306 报错。
+
+配套目录的选择及描述、原生文件的更新参与最终链接与配套发布的更新判断，不改变 Scoop 编译键。命中时复用已记录的描述，未命中时才解析输入描述。
 
 **生产绑定与独立消费。** source 构建中，driver 将逻辑 requirement 直接绑定到本次 Swift 生产结果，不把生成目录加入全局 roots 后重新任选库。其他清单或 extern 声明的未绑定 native requirements 只使用调用方显式提供的库目录、sysroot 和目标平台的查找规则。生产文件所在目录可用于处理已选对象的 autolink 及动态依赖。artifact-only `scoop link`／`scoop-link` 通过既有 `--library-path` 接收 `.slib` 的配套原生目录，不构建 Swift、不回源修复缺库。两个入口接受相同 `--swift-toolchain` 资源选择以定位实际需要的 compatibility library；正常工具信息查询不表示允许 Swift 源码编译。缺失 native 文件、目标不相容和库归属冲突按普通链接错误报告。
 

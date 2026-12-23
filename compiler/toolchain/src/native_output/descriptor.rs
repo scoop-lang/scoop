@@ -5,6 +5,66 @@ use serde::{Deserialize, Serialize};
 use super::NativeLibraryOutput;
 use crate::ToolchainError;
 
+/// Directories delivered with prebuilt dependencies, separate from library search paths.
+#[derive(Default, Serialize)]
+pub struct NativeCompanions {
+    #[serde(with = "crate::build_record::values::paths")]
+    roots: Vec<PathBuf>,
+}
+
+impl NativeCompanions {
+    pub(super) fn is_empty(&self) -> bool {
+        self.roots.is_empty()
+    }
+
+    /// Return whether this artifact already supplies its dependency closure.
+    pub fn include(&mut self, artifact: &Path) -> Result<bool, ToolchainError> {
+        let root = artifact.with_extension("native");
+        let descriptor = root.join("native-outputs.json");
+        if !descriptor
+            .try_exists()
+            .map_err(|cause| error(format!("{}: {cause}", descriptor.display())))?
+        {
+            return Ok(false);
+        }
+        self.roots.push(root);
+        Ok(true)
+    }
+
+    pub fn descriptors(&self) -> impl Iterator<Item = PathBuf> + '_ {
+        self.roots
+            .iter()
+            .map(|root| root.join("native-outputs.json"))
+    }
+
+    /// Read descriptors only on a final link or publication cache miss.
+    pub fn append_to(&self, outputs: &mut Vec<NativeLibraryOutput>) -> Result<(), ToolchainError> {
+        for root in &self.roots {
+            let Some(entries) = read_native_outputs(root)? else {
+                continue;
+            };
+            for entry in entries {
+                if let Some(other) = outputs.iter().find(|other| other.name == entry.name) {
+                    if other.binary != entry.binary || other.kind() != entry.kind() {
+                        return Err(ToolchainError::new(
+                            scoop_source::DiagnosticCode::E2306,
+                            format!(
+                                "conflicting explicit native outputs for {}: {} and {}",
+                                entry.name,
+                                other.binary.display(),
+                                entry.binary.display()
+                            ),
+                        ));
+                    }
+                } else {
+                    outputs.push(entry);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NativeOutputsDescriptor {

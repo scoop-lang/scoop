@@ -1,0 +1,9 @@
+schema = 1
+[cone]
+group = "test"
+name = "app"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"test:widget" = { version = "0.1.0", path = "../widget" }

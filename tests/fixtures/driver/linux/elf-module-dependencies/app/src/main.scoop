@@ -1,0 +1,10 @@
+package test.app
+
+import test.widget.*
+
+@Extern(lib = "root_value", name = "root_value")
+private fun rootValue(): Int
+
+fun main() {
+    @Unsafe { println(rootValue() + widgetValue()) }
+}

@@ -1,0 +1,5 @@
+package dev.example.facade
+
+import dev.example.draw.answer as drawAnswer
+
+public fun answer(): Int = drawAnswer()
