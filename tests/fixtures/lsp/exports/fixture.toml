@@ -16,4 +16,4 @@ name = "query"
 argv = ["${python}", "${fixture}/check.py", "${scoop}", "${scoopc}", "${scoop-lsp}", "${scoop-pm}", "${work}/project", "${sysroot}", "${target}", "${cache}"]
 timeout = 180
 exit = 0
-stdout = "public function exports passed\n"
+stdout = "public function and member exports passed\n"

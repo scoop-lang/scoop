@@ -2592,11 +2592,15 @@ LSP 的导入 code action 将上述路径转换为同版语法头中的普通 im
 
 M63中项目成员、workspace继承和精确依赖绑定统一来自独立PM的本地数据模型，见[包管理规范7](SCOOP-PACKAGE-SPEC.md#7-pm-与构建-driver-的接口)。analysis/LSP不自行解释第二套版本规则；初始化缺失的 lock 时使用既有 PM resolve，之后离线读取 metadata，不在每次编辑或补全时下载依赖。本地缺少锁定源码时提示执行fetch。编辑buffer仍由语言服务覆盖对应source，不能通过重写全局共享源码cache实现编辑态。
 
-**命令行查询。** `scoop-lsp query` 为已有 LSP 提供一次性 CLI 客户端；默认入口及 `--stdio` 继续运行语言服务器。查询通过配套服务器的 LSP 请求/通知复用 analysis 与原前端，不另建语义引擎或符号索引。入口包括 hover、signature、completion、definition、type-definition、implementation、super-declarations、references、symbols、workspace-symbols、exports、diagnostics、code-actions 和 capabilities。项目、目标、production/test purpose、sysroot、直接依赖及编辑正文使用同一语言服务合同；查询不编译产物或准备系统库。命令及输出见[语言服务 CLI](../language-service/CLI.md)。
+**命令行查询。** `scoop-lsp query` 为已有 LSP 提供一次性 CLI 客户端；默认入口及 `--stdio` 继续运行语言服务器。查询通过配套服务器的 LSP 请求/通知复用 analysis 与原前端，不另建语义引擎或符号索引。入口包括 hover、signature、completion、definition、type-definition、implementation、super-declarations、references、symbols、workspace-symbols、exports、members、diagnostics、code-actions 和 capabilities。项目、目标、production/test purpose、sysroot、直接依赖及编辑正文使用同一语言服务合同；查询不编译产物或准备系统库。命令及输出见[语言服务 CLI](../language-service/CLI.md)。
 
 **公开函数查询。** `scoop/exports` 与 `scoop-lsp query exports` 在文件所属的消费 Cone 项目快照中选择一个锁定的直接依赖，适用于源码和产物。按值命名空间的完整公开路径批量查找，保留请求顺序、同一实体的公开路径和不同重载。未给定路径时按提供方枚举公开包的函数，可指定精确 package。查找复用当前依赖接口与语义类型，公开路径与声明身份分开。不同直接依赖的输入顺序不改变其可见性，传递依赖仅用于还原签名与解析公开重导出。无源码附件不妨碍查询。
 
 结果带独立结构版本、消费方、提供方和目标。每个候选提供带种类的实体身份、归属、可用源码位置、接收者、泛型与上下文参数、默认值与变长调用方式、安全性、release 可调用性和递归源码类型。各层函数分别记录挂起效果，不使用协程转换后的运行时签名。未匹配路径保留空候选组。项目、依赖或声明分析失败通过诊断或查询错误报告，不把未确定的类型替换成占位类型。具体参数与字段见[语言服务 CLI](../language-service/CLI.md)。
+
+**公开类型与成员查询。** `scoop/members` 与 `scoop-lsp query members` 使用与公开函数查询相同的消费快照、锁定提供方与结果分组。支持按类型命名空间的公开路径、包或提供方枚举，也能以结构化签名中的具名类型身份及实参继续批量查询。身份查询受公开接口可达性约束，不能以声明 ID 绕过可见性。保留公开路径、重导出链与实际声明的区别。源码与无源码附件产物的语义结果一致。
+
+成员查询复用依赖声明和接收者的成员选择规则，提供公开构造器、可见属性与读写能力、方法重载、枚举变体与关联值、父类型和伴生对象。保留实际成员归属及继承关系，构造器不继承。调用签名沿用公开函数查询的递归类型和调用约束，按实参实例化，区分外层类型参数和方法自己的参数。显式请求时，按接收者适用性单列提供方可导入的公开扩展函数和扩展属性，保留导入路径和声明签名。该列表不假定消费文件已导入扩展。声明注解和可用文档属于补充信息，不能以展示文本推断类型。未知或不可见的类型返回空候选，无效输入、不可还原的接口与取消分别报告错误。
 
 
 CLI 查询位置为一基行列，列默认计 Unicode 标量，也可显式选择 UTF-8/UTF-16；通过原 LSP 编码协商转换，不复制位置算法。换行遵循 LSP 的 LF/CRLF/CR 规则。JSON 保留 LSP 结果中的零基 range，显式报告 positionEncoding 和 rangeBase；人类位置显示为一基。磁盘正文可由显式 stdin buffer 覆盖，仅参与本次会话，不写回源码。输出区分 ok、empty 与携带错误诊断或服务器分析问题的 partial；源程序错误作为数据返回，不冒充完整语义结果，也不丢弃已可确定的事实。协议/输入读取失败退出 1，用法错误退出 2，错误写 stderr；成功查询（包括 empty/partial）退出 0。code-actions 在指定位置读取实际语法修复及导入动作，返回已经展开的编辑；本次打开的 buffer 版本为 1，调用方应用前须按普通编辑流程确认正文未变，CLI 不应用编辑。完成后 shutdown/exit 并回收本次服务器进程。

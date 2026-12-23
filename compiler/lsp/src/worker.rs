@@ -237,10 +237,10 @@ fn run(work: Work, semantics: &mut SemanticSession) -> Completed {
                         semantics,
                         &cancellation,
                     ),
-                    QueryKind::Exports(params) => queries::exports::query(
+                    QueryKind::Exports(request) => queries::exports::query(
                         &work.snapshot,
                         source_id,
-                        params,
+                        *request,
                         work.settings,
                         semantics,
                         &cancellation,

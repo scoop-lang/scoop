@@ -33,7 +33,7 @@ npx skills add scoop-lang/scoop-programming-skill
 
 ## 编辑器工具
 
-终端和 AI Agent 可用 [`scoop-lsp query`](../docs/language-service/CLI.md) 查询当前项目的类型、补全、签名、定义、引用与诊断；`code-actions` 返回可审阅的语法/import 编辑。它们复用同一 LSP 服务器并支持 JSON；编辑应用前须确认查询正文未变。
+终端和 AI Agent 可用 [`scoop-lsp query`](../docs/language-service/CLI.md) 查询当前项目的类型、补全、签名、定义、引用与诊断；`code-actions` 返回可审阅的语法/import 编辑。用 `exports` 获取直接依赖的公开重载，再把返回的具名类型交给 [`members`](../docs/language-service/CLI.md#公开类型与成员) 查询属性、方法及枚举载荷。它们复用同一 LSP 服务器并支持 JSON；编辑应用前须确认查询正文未变。
 
 [Tree-sitter 语法包](tree-sitter-scoop/README.md) 提供 Scoop grammar、高亮、折叠与缩进查询，按[语言规范](../docs/specs/SCOOP-SPEC.md)维护。[VS Code 扩展](https://github.com/scoop-lang/scoop-vscode-extension) 在独立仓库开发、测试和发布。宿主工具链自带 `scoop-lsp`、`scoop-lldb-dap` 和 [LLDB 格式化器](lldb/scoop_lldb.py)。
 

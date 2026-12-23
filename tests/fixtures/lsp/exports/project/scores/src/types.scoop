@@ -1,0 +1,59 @@
+package test.model
+
+public annotation class Label(val title: String, val visible: Boolean = true)
+
+public interface Reader<T> {
+    public fun read(): T
+}
+public interface NamedReader<T> : Reader<T> {
+    public val name: String
+}
+
+public open class Base<T> public constructor(public val original: T) {
+    public open fun read(): T = original
+    public fun inherited(): T = original
+    public fun <R> map(transform: (T) -> R): R = transform(original)
+    protected fun restricted(): Int = 1
+}
+
+public struct Pair<T>(val left: T, val right: T = left) {
+    public companion object Factory {
+        public fun make(value: T): Pair<T> = Pair<T>(value)
+    }
+}
+
+/** Options for a request. */
+@Label("Options")
+public class Options<T> internal constructor(value: T) : Base<Pair<T>>(Pair<T>(value)) {
+    /** The last value. */
+    @Label("Selection") @get:Label("Read")
+    public var selected: T = value
+    public var count: Int = 0
+        private set(next) { field = next }
+    private val cache: Int = 2
+    internal fun reset() {}
+    public override fun read(): Pair<T> = Pair<T>(selected)
+    /** Select by position. */
+    public fun selected(index: Long = 0): T = selected
+    public fun selected(key: String): T = selected
+    @Label("apply")
+    public fun apply(configure: Pair<T>.() -> Unit = {}) {}
+    public fun accept(vararg values: T): Int = 0
+    public suspend fun resolve(f: suspend (T) -> T): T = f(selected)
+}
+
+public typealias Numbers = Options<Int>
+public fun configure(block: Numbers.() -> Unit) {}
+public enum Event<T> {
+    Empty,
+    Point(T, Int),
+    Tagged(val value: T, val count: Int = 2)
+}
+public enum Level: Int16 { Low = -3, High = 64 }
+internal class Hidden
+private class Secret
+
+public fun <T> Options<T>.optionValue(): T = selected
+public val Numbers.extra: Int get() = selected
+public fun Options<String>.textOnly(): String = selected
+internal fun Numbers.invisible(): Int = 0

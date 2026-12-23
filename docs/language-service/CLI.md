@@ -20,7 +20,7 @@ scoop-lsp query code-actions src/main.scoop --line 8 --column 12 --format json
 scoop-lsp query capabilities --format json
 ```
 
-hover 包含当前位置可确定的类型、签名和文档；signature 针对调用参数位置。completion 使用实际接收者、可见性和约束。type-definition、implementation 分别查询类型定义和实现。super-declarations 从方法或属性的声明名称查询最近的上级声明。symbols 与 workspace-symbols 检索当前文档/工作区源码声明，不宣称已经检索全部已安装库；按名字发现尚未使用的库 API 由文档查询负责。
+hover 包含当前位置可确定的类型、签名和文档；signature 针对调用参数位置。completion 使用实际接收者、可见性和约束。type-definition、implementation 分别查询类型定义和实现。super-declarations 从方法或属性的声明名称查询最近的上级声明。symbols 与 workspace-symbols 检索当前文档/工作区源码声明，不宣称已经检索全部已安装库；按公开路径发现依赖 API 可用 exports 和 members，跨库文档检索可用文档查询。
 
 code-actions 查询该位置的 quickfix，返回已展开的普通 LSP WorkspaceEdit。目前包括已有的语法插入，以及诊断给出的 import 候选。导入来源是当前 Cone 和直接依赖的公开命名空间；接收者类型和约束使用前端已有求解器。多个合法路径分别返回，不替调用方选一个。缺少依赖、私有声明、歧义路径或会与已有绑定冲突的路径不生成导入编辑。候选不等于完整的 API 检索结果，也不保证加入 import 后其他类型错误自动消失。
 
@@ -65,6 +65,60 @@ scoop-lsp query exports glue/src/bridge.scoop --project glue --purpose productio
 | `parameter`、`companion` | 所引用形参或宿主形参的 `index` 与 `name` |
 
 全部零候选时 CLI 状态为 `empty`，仍保留显式请求的各组。存在错误诊断的 `partial` 响应不可直接用于生成。提供方未锁为直接依赖、项目不可用或签名无法还原时请求失败，CLI 退出 1，JSON 错误写到 stderr。有项目诊断时 `error.diagnostics` 附带原编号和位置。客户端仍需用普通编译流程检查生成的具体调用。
+
+## 公开类型与成员
+
+`scoop/members` 从消费文件的锁定依赖中查询类型。可用 `--name` 查公开路径，也可将 `exports` 或 `members` 返回的具名类型传给 `--type`，从函数结果、回调接收者、成员参数、属性或枚举载荷继续查询。下面的例子使用[回归项目](../../tests/fixtures/lsp/exports/project)，在它的副本目录下运行。
+
+```sh
+scoop-lsp query members facade/src/api.scoop --project facade --format json \
+  --provider test:scores:1.0.0 --name test.model.Options --name test.model.Event
+
+receiver=$(scoop-lsp query exports facade/src/api.scoop --project facade --format json \
+  --provider test:scores:1.0.0 --name test.model.configure |
+  jq -ce 'select(.status == "ok") | .result.items[0].candidates[0].parameters[0].type.receiver')
+
+scoop-lsp query members facade/src/api.scoop --project facade --format json \
+  --provider test:scores:1.0.0 --type "$receiver" --include-extensions
+```
+
+第二次成员查询的接收者为 `Options<Int>`。`selected` 同时有一个可写属性和两个方法重载。继承的 `map<R>` 的回调参数是 `(Pair<Int>) -> R`，`R` 仍由方法绑定。`count` 具有私有 setter，对消费方只读。`Options` 的内部构造器不会出现在结果中。
+
+### 请求
+
+检查 `capabilities.experimental.scoopMembers.schema` 是否为 1。CLI 外层 schema 为 2。LSP 方法 `scoop/members` 使用下面的参数。
+
+| LSP 参数 | CLI | 含义 |
+| --- | --- | --- |
+| `textDocument`、`provider` | 文件、`--provider` | 与 `exports` 相同的消费文件和锁定直接依赖坐标 |
+| `names` | `--name` | 完整的公开类型路径数组，包括嵌套类型和别名 |
+| `types` | `--type` | 数组元素可用完整的 `nominal` 对象或其 `declaration`。CLI 也接受 `type:ID` 和 `genericType:ID` |
+| `package` | `--package` | 精确枚举一个包。空串代表根包。与 `names` 和 `types` 互斥。三项均省略时枚举提供方公开包下的类型 |
+| `memberNames` | `--member` | 精确筛选成员名称，保留同名异种成员和全部重载。用 `constructor` 选择构造器。筛选无匹配时保留已找到的类型 |
+| `includeExtensions` | `--include-extensions` | 按接收者约束筛选同一提供方的公开扩展，默认关闭 |
+
+数组参数对应的 CLI 选项可重复。`items` 先按 `names` 顺序、再按 `types` 顺序返回。按路径的项有 `path`，按身份的项有 `declaration`。每项包含 `candidates`。未导出、不可见、无关或已过期的身份没有候选。全空时 CLI 返回 `empty`。无效的 ID 格式、实参数量或请求组合会报参数错误。依赖或语义分析失败沿用 `exports` 的诊断和错误约定。
+
+查身份时仅沿选定提供方的公开绑定和公开签名继续，包括重导出和传递类型。类型实参还可引用消费方能直接导入的其他公开类型。只使用 `kind` 和持久 ID 解析声明，展示路径、来源坐标和类型名称不参与查找。仅传 `declaration` 或省略 `arguments` 时查询原声明。传 `arguments` 时，按前述递归类型结构实例化。若实参仍引用外层自由形参，`typeParameters[].inputIndex` 指回输入签名的序号，返回类型中的 `index` 使用本次结果的局部序号。直接传入类型对象无法还原外层作用域的全部约束，生成的调用仍需交给普通编译流程检查。
+
+### 类型候选
+
+| 字段 | 含义 |
+| --- | --- |
+| `type`、`typeParameters`、`declaration` | 展开的类型、当前可用形参与具名声明身份。形参包括种类、上界、排除接口和是否需要伴生对象 |
+| `routes`、`alias` | 按路径查询时保留重导出链。按身份查询不推断导入路径。别名单列身份和来源，函数等非具名别名仍可读取展开类型 |
+| `modality`、`supertypes`、`companion`、`nestedTypes` | 继承属性、直接父类型、公开伴生对象的实际类型、公开嵌套类型名及身份 |
+| `properties` | 类型、`readable`、`writable`、getter 和可见的 setter。不可写时 `setter` 为 null。计算属性与存储属性均可查询 |
+| `methods` | 方法的源码调用签名，沿用 `exports` 的参数、上下文、挂起和安全字段。`releaseCallability.requiredTypes` 在 noTransition 时给出替换后的类型 |
+| `constructors` | 此类型公开的主、次和变体构造器。保留参数调用方式、构造结果及变体身份 |
+| `fields` | 直接声明的数据字段。排除属性背后的存储、委托和编译器合成字段 |
+| `variants`、`integralType` | 变体按声明顺序给出身份、名称、形式、关联字段和整数值。整数值为十进制字符串，避免 JavaScript 丢失精度 |
+| `extensions` | 显式开启时返回可导入的扩展函数和扩展属性。`path` 可用于导入，保留原声明的泛型签名。候选不代表已经导入或最终重载决议 |
+| `declaringCone`、`location`、`documentation`、`annotations` | 原声明方、位置、Markdown 文档和声明注解。无源码时位置和文档可为 null。注解使用接口中保留的静态值，含默认参数 |
+
+方法和属性按正常接收者查找，`owner` 指向实际声明类型，`inherited` 标记继承。被覆盖的实现不会因为遍历父类型再次出现。以声明种类和 ID 区分重载，递归遍历时还要考虑实际类型参数并处理循环引用。不同请求之间可能发生编辑或目标切换，批量查询可共享一次快照。
+
+**生成器建议复用一个 `scoop-lsp --stdio` 进程。** 单次 CLI 会启动新进程并重新分析项目。连续生成时，在同一会话内先请求 `scoop/exports`，再将每一轮新发现的具名类型合并为一个 `scoop/members` 请求。切换目标、锁图或消费源码版本后，重新确认入口签名。
 
 ## 位置、结果与失败
 

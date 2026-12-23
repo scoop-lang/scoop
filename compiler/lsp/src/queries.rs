@@ -44,7 +44,7 @@ pub(crate) enum QueryKind {
     TypeDefinition(Position),
     Implementation(Position),
     SuperDeclarations(Position),
-    Exports(exports::Params),
+    Exports(Box<(exports::Params, Option<exports::Members>)>),
     MemberHierarchy(Position),
     TypeHierarchy(type_hierarchy::HierarchyQuery),
     CallHierarchy(call_hierarchy::CallQuery),
@@ -283,11 +283,18 @@ impl DocumentQuery {
                     }),
                 })
             }
+            "scoop/members" => {
+                let params: exports::MemberParams = params(request.params.clone())?;
+                Ok(Self {
+                    uri: params.common.text_document.uri.clone(),
+                    kind: QueryKind::Exports(Box::new((params.common, Some(params.members)))),
+                })
+            }
             "scoop/exports" => {
                 let params: exports::Params = params(request.params.clone())?;
                 Ok(Self {
                     uri: params.text_document.uri.clone(),
-                    kind: QueryKind::Exports(params),
+                    kind: QueryKind::Exports(Box::new((params, None))),
                 })
             }
             "scoop/superDeclarations" => {
