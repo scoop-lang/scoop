@@ -42,10 +42,15 @@ pub(crate) struct ElfDependency {
     needs_runpath: bool,
 }
 
+pub(crate) struct ElfSystemLibrary {
+    symbols: ElfSymbols,
+    pub bytes: Vec<u8>,
+}
+
 pub(crate) struct ElfNamespace {
     pub system: BTreeMap<String, NativeSymbolDefinition>,
     pub bindings: BTreeMap<String, ElfBinding>,
-    pub system_interfaces: BTreeMap<String, ElfSymbols>,
+    pub system_libraries: BTreeMap<String, ElfSystemLibrary>,
     pub system_inputs: BTreeMap<NativeInputId, BTreeMap<String, NativeSymbolDefinition>>,
     compatibility_inputs: BTreeSet<NativeInputId>,
     pub providers: BTreeMap<NativeInputId, ElfProvider>,
@@ -57,9 +62,9 @@ pub(crate) struct ElfNamespace {
     extra_imports: BTreeMap<NativeInputId, Vec<String>>,
     pub edges: BTreeMap<NativeInputId, Vec<ElfDependency>>,
     include_library_rpaths: bool,
+    pub resolve_indirect: bool,
     pub paths: Vec<PathBuf>,
     system_dirs: BTreeSet<PathBuf>,
-    system_needed: BTreeSet<String>,
 }
 
 impl ElfNamespace {
@@ -76,7 +81,7 @@ impl ElfNamespace {
         })?;
         let mut result = Self {
             system: BTreeMap::new(),
-            system_interfaces: BTreeMap::new(),
+            system_libraries: BTreeMap::new(),
             system_inputs: BTreeMap::new(),
             compatibility_inputs: BTreeSet::new(),
             providers: BTreeMap::new(),
@@ -88,10 +93,10 @@ impl ElfNamespace {
             extra_imports: BTreeMap::new(),
             edges: BTreeMap::new(),
             include_library_rpaths: elf.include_library_rpaths,
+            resolve_indirect: elf.resolve_indirect,
             bindings: BTreeMap::new(),
             paths: elf.system_paths.to_vec(),
             system_dirs: BTreeSet::new(),
-            system_needed: BTreeSet::new(),
         };
         result.read_system(profile, elf.compatibility_providers)?;
         result.read_graph(native, roots, profile, elf.conflicting_unwind_prefixes)?;
@@ -152,14 +157,14 @@ impl ElfNamespace {
 
     pub fn system_import(&self, import: &ElfImport) -> bool {
         if let Some(library) = &import.library {
-            return self.system_interfaces.get(library).is_some_and(|symbols| {
-                symbols
+            return self.system_libraries.get(library).is_some_and(|dso| {
+                dso.symbols
                     .find(&import.name, import.version.as_deref())
                     .is_some()
             });
         }
-        self.system_interfaces.values().any(|symbols| {
-            symbols
+        self.system_libraries.values().any(|dso| {
+            dso.symbols
                 .find(&import.name, import.version.as_deref())
                 .is_some()
         })

@@ -96,6 +96,8 @@ impl LinuxFinalLinkProfile {
             conflicting_unwind_prefixes: &["libgcc_s.so"],
             linker_defined_symbols: GNU_ELF_LINKER_SYMBOLS,
             include_library_rpaths: true,
+            resolve_indirect: !self.uses_paired_lld()
+                && self.data.output.kind() == FinalOutputKind::Executable,
         }
     }
     fn uses_paired_lld(&self) -> bool {

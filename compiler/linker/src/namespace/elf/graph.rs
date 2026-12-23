@@ -55,7 +55,7 @@ impl ElfNamespace {
             let interface = self.providers[&id].interface.clone();
             let mut edges = Vec::new();
             for name in &interface.needed {
-                if self.system_needed.contains(name) {
+                if self.system_libraries.contains_key(name) {
                     continue;
                 }
                 if conflicting_unwind_prefixes
@@ -159,7 +159,7 @@ impl ElfNamespace {
                 })?
                 .to_owned(),
         };
-        if self.system_needed.contains(&name) {
+        if self.system_libraries.contains_key(&name) {
             return Err(error(
                 scoop_source::DiagnosticCode::E2306,
                 format!("native ELF library {name} conflicts with the selected system library"),
@@ -335,10 +335,9 @@ impl ElfNamespace {
                     && definitions.contains_key(&import.name)
                     && !self.hidden.contains(&import.name)
                 {
-                    // The native linker only sees imports of direct inputs.
-                    if !direct.contains(id) {
-                        self.program_exports.insert(import.name.clone());
-                    }
+                    // A direct input of one module can be indirect for the
+                    // executable that actually supplies this definition.
+                    self.program_exports.insert(import.name.clone());
                     continue;
                 }
                 if import.weak || self.system_import(import) {

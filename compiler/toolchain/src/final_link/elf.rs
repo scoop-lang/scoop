@@ -10,6 +10,9 @@ pub struct ElfLinkInputs<'a> {
     pub linker_defined_symbols: &'static [&'static str],
     /// Whether link-time DSO locations are also valid on the runtime host.
     pub include_library_rpaths: bool,
+    /// GNU ld loads the indirect DSO symbol tables while checking executables.
+    /// Paired LLD links rely on the target graph already resolved by Scoop.
+    pub resolve_indirect: bool,
 }
 
 pub(super) const GNU_ELF_LINKER_SYMBOLS: &[&str] = &["__ehdr_start", "_GLOBAL_OFFSET_TABLE_"];

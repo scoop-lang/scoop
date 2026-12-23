@@ -9,14 +9,20 @@ impl ElfNamespace {
         directory: &Path,
         command: &mut std::process::Command,
         libraries: &[NativeInputId],
+        shared: bool,
     ) -> Result<(), LinkError> {
         let scratch = directory.join("shared");
         std::fs::create_dir(&scratch)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
-        if libraries.len() < self.load_order.len() {
-            // project() already resolved all DSO imports and versions in their
-            // original directories. The snapshots have a different $ORIGIN.
-            // Keep --no-undefined for the program's own objects.
+        let stage = self.resolve_indirect && !shared && !self.load_order.is_empty();
+        if stage {
+            // ld.bfd must see the dynamic definition even when the program
+            // provides a private symbol of the same name. Allowing unresolved
+            // shared-library imports disables its DT_NEEDED traversal.
+            self.stage_dependencies(native, &scratch, command)?;
+        } else if libraries.len() < self.load_order.len() {
+            // LLD and shared objects rely on project() for transitive
+            // imports. Keep --no-undefined for the image's own objects.
             command.arg("-Wl,--allow-shlib-undefined");
         }
         for symbol in &self.program_exports {
@@ -29,13 +35,25 @@ impl ElfNamespace {
             let file = &native.files[id];
             let provider = &self.providers[id];
             if provider.interface.soname.is_some() {
-                let path = scratch.join(format!("{id}.so"));
-                write_new(&path, &file.bytes[file.slice.clone()])?;
-                command.arg(&path);
+                if stage {
+                    command.arg(scratch.join("needed").join(self.lookup_name(*id).as_ref()));
+                } else {
+                    let path = scratch.join(format!("{id}.so"));
+                    write_new(&path, &file.bytes[file.slice.clone()])?;
+                    command.arg(path);
+                }
             } else {
                 // -l:filename retains a normal DT_NEEDED name for SONAME-less DSOs.
                 let path = scratch.join(&provider.name);
-                write_new(&path, &file.bytes[file.slice.clone()])?;
+                if stage {
+                    // Keep -L isolated from the indirect lookup directory.
+                    let source = scratch.join("needed").join(self.lookup_name(*id).as_ref());
+                    std::fs::hard_link(&source, &path)
+                        .or_else(|_| std::fs::copy(source, &path).map(|_| ()))
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+                } else {
+                    write_new(&path, &file.bytes[file.slice.clone()])?;
+                }
                 command
                     .arg("-L")
                     .arg(&scratch)
