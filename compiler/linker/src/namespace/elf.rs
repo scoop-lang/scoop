@@ -39,6 +39,7 @@ pub(crate) struct ElfProvider {
 pub(crate) struct ElfDependency {
     pub name: String,
     pub provider: NativeInputId,
+    needs_runpath: bool,
 }
 
 pub(crate) struct ElfNamespace {
@@ -52,11 +53,11 @@ pub(crate) struct ElfNamespace {
     pub link_inputs: Vec<NativeInputId>,
     pub load_order: Vec<NativeInputId>,
     pub program_exports: BTreeSet<String>,
-    pub expanded: BTreeSet<NativeInputId>,
+    extra_imports: BTreeMap<NativeInputId, Vec<String>>,
     pub edges: BTreeMap<NativeInputId, Vec<ElfDependency>>,
-    pub rpaths: BTreeSet<PathBuf>,
     include_library_rpaths: bool,
     pub paths: Vec<PathBuf>,
+    system_dirs: BTreeSet<PathBuf>,
     system_needed: BTreeSet<String>,
 }
 
@@ -82,17 +83,24 @@ impl ElfNamespace {
             link_inputs: Vec::new(),
             load_order: Vec::new(),
             program_exports: BTreeSet::new(),
-            expanded: BTreeSet::new(),
+            extra_imports: BTreeMap::new(),
             edges: BTreeMap::new(),
-            rpaths: BTreeSet::new(),
             include_library_rpaths: elf.include_library_rpaths,
             bindings: BTreeMap::new(),
             paths: elf.system_paths.to_vec(),
+            system_dirs: BTreeSet::new(),
             system_needed: BTreeSet::new(),
         };
         result.read_system(profile, elf.compatibility_providers)?;
         result.read_graph(native, roots, profile, elf.conflicting_unwind_prefixes)?;
         Ok(result)
+    }
+
+    pub fn shared_library(&self, symbol: &str) -> Option<NativeInputId> {
+        match self.bindings.get(symbol)? {
+            ElfBinding::Shared { input, .. } => Some(*input),
+            ElfBinding::System(_) => None,
+        }
     }
 
     pub fn candidates(

@@ -2,6 +2,8 @@
 //! its code, unwind data and GC records, even when ODR selection picked a
 //! definition from a different logical owner.
 use super::*;
+use crate::namespace::NativeNamespace;
+use crate::native_input::NativeInputId;
 use crate::program::{InputObject, ObjectOrigin};
 use scoop_identity::ConeIdentity;
 use scoop_slib::ConeKind;
@@ -12,11 +14,13 @@ struct Component<'a> {
     path: PathBuf,
     objects: Vec<InputObject<'a>>,
     dependencies: BTreeSet<usize>,
+    libraries: BTreeSet<NativeInputId>,
 }
 
 fn components<'a>(
     closure: &ProgramLinkClosure,
     inputs: &ProgramInputs<'a>,
+    runtime: &RuntimeObjectSet,
     candidate: &Path,
     suffix: &str,
 ) -> Result<Vec<Component<'a>>, LinkError> {
@@ -71,14 +75,24 @@ fn components<'a>(
             }
         }
     }
+    let elf = match &inputs.namespace {
+        NativeNamespace::Elf(namespace) => Some(namespace),
+        _ => None,
+    };
+    let mut libraries = Vec::new();
     let mut edges = vec![Vec::new(); placement.len()];
     for (artifact, symbols) in closure.artifacts() {
         for r in symbols.requirements() {
-            if let (Some(&src), Some(&dst)) = (
-                indices.get(&(artifact.identity(), r.member())),
-                owners.get(r.symbol()),
-            ) {
+            let Some(&src) = indices.get(&(artifact.identity(), r.member())) else {
+                continue;
+            };
+            if let Some(&dst) = owners.get(r.symbol()) {
                 edges[src].push(dst);
+            } else if let Some(elf) = elf
+                && let Some(library) = elf
+                    .shared_library(std::str::from_utf8(r.symbol()).expect("validated symbol name"))
+            {
+                libraries.push((src, library));
             }
         }
     }
@@ -99,11 +113,36 @@ fn components<'a>(
             path,
             objects: Vec::new(),
             dependencies: BTreeSet::new(),
+            libraries: BTreeSet::new(),
         })
         .collect();
+    // A moved member takes its native references with it. Native archive
+    // members and the runtime have their own already-selected object indexes.
+    if let Some(elf) = elf {
+        for (src, library) in libraries {
+            result[placement[src]].libraries.insert(library);
+        }
+        result[0].libraries.extend(
+            runtime
+                .objects()
+                .iter()
+                .flat_map(|object| &object.info().requirements)
+                .filter_map(|symbol| elf.shared_library(symbol)),
+        );
+    }
     for (src, obj) in inputs.objects.iter().enumerate() {
         let group = placement[src];
         result[group].objects.push(obj.clone());
+        if let Some(elf) = elf
+            && let ObjectOrigin::Native(id) = obj.origin
+        {
+            let (info, _) = inputs.native.object(id)?;
+            result[group].libraries.extend(
+                info.requirements
+                    .iter()
+                    .filter_map(|symbol| elf.shared_library(symbol)),
+            );
+        }
         for &dst in &edges[src] {
             if placement[dst] != group {
                 result[group].dependencies.insert(placement[dst]);
@@ -139,7 +178,7 @@ pub(super) fn link(
                     "dynamic-library requires --link-mode dynamic",
                 ));
             }
-            let plan = components(closure, inputs, candidate, "so")?;
+            let plan = components(closure, inputs, runtime, candidate, "so")?;
             for (i, component) in plan.iter().enumerate() {
                 let scratch = directory.join(format!("linux-{i}"));
                 let root = i + 1 == plan.len();
@@ -172,7 +211,10 @@ pub(super) fn link(
                     cmd.arg(&plan[dependency].path);
                 }
                 cmd.arg("-Wl,--pop-state");
-                elf::append_native(&mut cmd, inputs, &scratch)?;
+                elf::append_native(&mut cmd, inputs, &scratch, Some(&component.libraries))?;
+                // The driver also supplies default libraries (including C++
+                // libraries) for modules which may not use any of them.
+                cmd.arg("-Wl,--as-needed");
                 linux.append_system_libraries(&mut cmd);
                 elf::run(&mut cmd)?;
             }
@@ -191,7 +233,7 @@ pub(super) fn link(
                 write_new(&path, bytes)?;
                 stubs.push(path);
             }
-            let plan = components(closure, inputs, candidate, "dylib")?;
+            let plan = components(closure, inputs, runtime, candidate, "dylib")?;
             let mut files = Vec::new();
             for (i, component) in plan.iter().enumerate() {
                 let root = i + 1 == plan.len();

@@ -46,6 +46,14 @@ impl ElfNamespace {
                     }
                 }
                 self.system_needed.insert(name.clone());
+                // Use the target's actual runtime directories, not archive,
+                // linker script or compiler search paths.
+                let path = path
+                    .canonicalize()
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+                if let Some(parent) = path.parent() {
+                    self.system_dirs.insert(parent.to_owned());
+                }
                 self.system_interfaces
                     .insert(name.clone(), interface.symbols);
                 (NativeFileKind::SharedObject, name)

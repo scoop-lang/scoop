@@ -36,6 +36,8 @@ kind = "dynamic-library"
 
 本次变更将 runtime ABI 更新到 39。构建使用配套编译器、链接器、core 与 runtime。切换到本分支从源码开发时，先按[准备说明](../../scripts/README.md)重建对应目标的 sysroot。构建时为每个独立根选择单独的输出目录。部署时保留共享依赖各一份，加入所需业务库。
 
+Linux 上每个输出通过 `$ORIGIN` 查找同目录的 Scoop 模块。原生库依赖按实际引用分配到各个输出，目标系统库目录不写入 RUNPATH。部署时请检查每个 `.so` 的 `readelf -d` 输出，并确保目标机已安装用到的系统库。私有原生库可能带有额外搜索路径，RUNPATH 只用于加载该文件的直接依赖。
+
 ## Scoop 导出边界
 
 ```scoop

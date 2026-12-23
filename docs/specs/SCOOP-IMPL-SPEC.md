@@ -1799,7 +1799,9 @@ Linux 的普通 release executable 在无需保留符号或独立调试文件时
 
 DSO 依赖查找使用显式 roots、provider 目录、实际 RPATH/RUNPATH 与所选系统目录；包含路径的 DT_NEEDED 按该路径及实际 $ORIGIN 上下文定位。定位后的 ELF DSO 使用上述统一的 provider 选择规则，SONAME 缺失时保留实际文件名作为加载信息，不以定位名称与 SONAME／文件名不相等拒绝有效输入。版本化导入的库名称沿该依赖者的实际依赖边绑定到 provider，再核对所需符号版本，不因定位别名与 SONAME 不同误报缺失。
 
-ELF 符号解析和版本检查覆盖完整的可达 DSO 图。最终链接传入直接绑定的库，以及按相同裸加载名引入、可由最终 image 的 RUNPATH 定位的库。仅沿路径或其他别名到达的库由父库原有的 DT_NEEDED 和搜索路径装载，不能把它的 SONAME 或物理文件名额外写成最终 image 的直接依赖。程序提供给间接依赖的符号仍须导出。真实 SONAME、DT_NEEDED、直接输入顺序、加载顺序和 RUNPATH 进入 link plan，临时快照路径不写入 executable 的依赖名；同名导出使实际 ELF 顺序无法满足显式库绑定时报告冲突。
+ELF 符号解析和版本检查覆盖完整的可达 DSO 图。Linux 共享链接按对象的最终归属分别计算根、各动态库和 runtime 的原生库依赖。每个输出保留所需的 Scoop 模块依赖和自身直接绑定的原生库。通过父库的 DT_NEEDED 和自身搜索路径或目标系统目录即可加载的间接依赖不提升为直接依赖。RUNPATH 不向下继承。私有间接库缺少这类查找路径时，只能把与其加载名相同的裸名依赖补为直接输入。仅沿路径或其他别名到达的库仍由父库加载。程序提供给间接依赖的符号仍须导出。
+
+Linux 共享库组用 `$ORIGIN` 定位同目录模块。模块和显式原生依赖按上述选择保留，随后由原生链接器按需引入工具链默认的系统共享库。各 ELF 输出只为自身需要的非系统库目录生成额外的 RUNPATH，不写入目标系统库目录。真实 SONAME、DT_NEEDED、直接输入顺序、加载顺序和 RUNPATH 进入 link plan，临时快照路径不写入输出的依赖名。同名导出使实际 ELF 顺序无法满足显式库绑定时报告冲突。
 
 链接生成 `int main(int argc, char **argv)`、最终 image descriptors、五张 producer pointer tables、image pointer array 与唯一 root entry 引用。C main 按运行时规范 2.8 调用 `scoop_rt_run_program(images, image_count, root_entry, (int32_t)argc, (const char *const *)argv, enable_stack_trace)`，末尾常量由 2.21 的链接选项确定。main 原样返回其 C int 结果，不丢弃 argv[0] 或主动截断退出码。这些生成物只引用所选记录，不复制 TD、storage、cell 或 gateway body，也不在 C main 中构造 managed Array/String。`scoop_td_String` 是实际 String TD 的同地址 alias。
 

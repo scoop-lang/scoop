@@ -8,11 +8,12 @@ impl ElfNamespace {
         native: &NativeInputs,
         directory: &Path,
         command: &mut std::process::Command,
+        libraries: &[NativeInputId],
     ) -> Result<(), LinkError> {
         let scratch = directory.join("shared");
         std::fs::create_dir(&scratch)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
-        if self.link_inputs.len() < self.load_order.len() {
+        if libraries.len() < self.load_order.len() {
             // project() already resolved all DSO imports and versions in their
             // original directories. The snapshots have a different $ORIGIN.
             // Keep --no-undefined for the program's own objects.
@@ -24,7 +25,7 @@ impl ElfNamespace {
                 .arg(format!("--export-dynamic-symbol={symbol}"));
         }
         command.arg("-Wl,--push-state,--no-as-needed");
-        for id in &self.link_inputs {
+        for id in libraries {
             let file = &native.files[id];
             let provider = &self.providers[id];
             if provider.interface.soname.is_some() {
@@ -42,7 +43,7 @@ impl ElfNamespace {
             }
         }
         command.arg("-Wl,--pop-state");
-        for path in &self.rpaths {
+        for path in self.rpaths(libraries) {
             command.args(["-Xlinker", "-rpath", "-Xlinker"]).arg(path);
         }
         Ok(())
