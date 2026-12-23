@@ -163,7 +163,7 @@ impl<'a> ProgramInputs<'a> {
                 "instrumented slib requires a profiling runtime; rebuild dependencies without instrumentation for release/PGO use",
             ));
         }
-        let namespace =
+        let mut namespace =
             crate::namespace::NativeNamespace::read(&mut native, library_paths, profile)?;
         // These indexes were already read for native symbol selection. Candidate
         // archive references conservatively retain Scoop entries without pulling
@@ -292,6 +292,9 @@ impl<'a> ProgramInputs<'a> {
                     ));
                 requirements.insert(symbol);
             }
+        }
+        if let crate::namespace::NativeNamespace::Elf(elf) = &mut namespace {
+            elf.include_object(runtime.symbols());
         }
         for object in runtime.objects() {
             for symbol in object.info().definitions.keys() {

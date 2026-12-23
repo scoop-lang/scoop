@@ -12,6 +12,7 @@ fn native_lookup_uses_complete_member_ids_and_preserves_import_ordinals() {
     let info = |symbol: &str| NativeObjectInfo {
         definitions: BTreeMap::from([(symbol.to_owned(), definition)]),
         requirements: Default::default(),
+        elf_hidden: Default::default(),
     };
     let indexes = [
         archive::MemberIndex::Object {

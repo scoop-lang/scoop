@@ -6,6 +6,7 @@ use crate::{NativeSymbolDefinition, NativeSymbolKind};
 
 mod contracts;
 pub(crate) mod declarations;
+mod elf;
 mod selection;
 
 pub(crate) struct Declarations<'a> {
@@ -88,7 +89,14 @@ pub(super) fn resolve(
             )
         })?;
     }
-    selection::resolve(inputs, declarations, runtime, profile, library_paths)?;
+    selection::resolve(
+        inputs,
+        declarations,
+        runtime,
+        profile,
+        library_paths,
+        closure,
+    )?;
     inputs
         .namespace
         .project(&inputs.definitions, library_paths, profile)?;

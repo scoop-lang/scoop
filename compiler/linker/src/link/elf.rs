@@ -4,6 +4,7 @@ use super::*;
 use crate::native_input::NativeInputId;
 use std::collections::BTreeSet;
 
+mod needed;
 mod shared;
 
 #[cfg(all(test, target_os = "linux"))]
@@ -44,7 +45,7 @@ pub(super) fn append_inputs(
         inputs.symbol("scoop_td_String"),
         inputs.string_target
     ));
-    append_native(command, inputs, directory, None)
+    append_native(command, inputs, directory, None, false)
 }
 
 pub(super) fn append_native(
@@ -52,6 +53,7 @@ pub(super) fn append_native(
     inputs: &ProgramInputs<'_>,
     directory: &Path,
     module: Option<&BTreeSet<NativeInputId>>,
+    shared: bool,
 ) -> Result<(), LinkError> {
     if matches!(
         inputs.namespace,
@@ -71,6 +73,7 @@ pub(super) fn append_native(
         directory,
         command,
         selected.as_deref().unwrap_or(&namespace.link_inputs),
+        shared,
     )
 }
 

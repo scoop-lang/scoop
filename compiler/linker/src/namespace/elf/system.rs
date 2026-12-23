@@ -23,7 +23,7 @@ impl ElfNamespace {
             let bytes = std::fs::read(path)
                 .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
             let mut symbols = BTreeMap::new();
-            let (kind, name) = if bytes.starts_with(b"!<arch>\n") {
+            let (kind, name, interface) = if bytes.starts_with(b"!<arch>\n") {
                 let archive = ArchiveFile::parse(bytes.as_slice())
                     .map_err(|cause| error(scoop_source::DiagnosticCode::E2305, cause))?;
                 for member in archive.members() {
@@ -36,7 +36,7 @@ impl ElfNamespace {
                         architecture,
                     )?);
                 }
-                (NativeFileKind::Archive, filename.to_owned())
+                (NativeFileKind::Archive, filename.to_owned(), None)
             } else if bytes.starts_with(b"\x7fELF") {
                 let interface = ElfDynamic::read(&bytes, profile.id())?;
                 let name = interface.soname.as_deref().unwrap_or(filename).to_owned();
@@ -45,7 +45,6 @@ impl ElfNamespace {
                         symbols.insert(symbol.clone(), export.definition);
                     }
                 }
-                self.system_needed.insert(name.clone());
                 // Use the target's actual runtime directories, not archive,
                 // linker script or compiler search paths.
                 let path = path
@@ -54,9 +53,7 @@ impl ElfNamespace {
                 if let Some(parent) = path.parent() {
                     self.system_dirs.insert(parent.to_owned());
                 }
-                self.system_interfaces
-                    .insert(name.clone(), interface.symbols);
-                (NativeFileKind::SharedObject, name)
+                (NativeFileKind::SharedObject, name, Some(interface.symbols))
             } else {
                 // Development .so scripts name concrete ELF files in the same
                 // driver trace; read those files for their exported symbols.
@@ -65,6 +62,24 @@ impl ElfNamespace {
             let id = NativeInputId::from_bytes(&bytes, kind, profile)?;
             if compatibility_providers.contains(&name.as_str()) {
                 self.compatibility_inputs.insert(id);
+            }
+            if let Some(exports) = interface {
+                if let Some(previous) = self.system_libraries.get(&name) {
+                    if previous.bytes != bytes {
+                        return Err(error(
+                            scoop_source::DiagnosticCode::E2306,
+                            format!("conflicting ELF system providers for SONAME {name}"),
+                        ));
+                    }
+                } else {
+                    self.system_libraries.insert(
+                        name,
+                        ElfSystemLibrary {
+                            symbols: exports,
+                            bytes,
+                        },
+                    );
+                }
             }
             self.system.extend(symbols.clone());
             self.system_inputs.insert(id, symbols);

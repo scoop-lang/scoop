@@ -3,8 +3,9 @@ use scoop_wire::WireEncode;
 
 impl ElfNamespace {
     pub fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.array(6)?;
+        e.array(7)?;
         e.unsigned(2)?;
+        e.unsigned(u64::from(self.resolve_indirect))?;
         e.array(self.bindings.len() as u64)?;
         for (symbol, binding) in &self.bindings {
             e.array(2)?;

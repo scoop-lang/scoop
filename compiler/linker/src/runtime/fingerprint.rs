@@ -54,7 +54,7 @@ pub(super) struct ObjectKey<'a> {
 }
 impl WireEncode for ObjectKey<'_> {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.map(3)?;
+        e.map(4)?;
         e.field(1)?;
         self.digest.encode(e)?;
         self.info.encode_fields(e, 2)
@@ -63,7 +63,7 @@ impl WireEncode for ObjectKey<'_> {
 
 impl WireEncode for RuntimeObject {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.map(4)?;
+        e.map(5)?;
         e.field(1)?;
         self.id.0.encode(e)?;
         e.field(2)?;
@@ -74,7 +74,7 @@ impl WireEncode for RuntimeObject {
 
 impl WireDecode for RuntimeObject {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        d.expect_map(4)?;
+        d.expect_map(5)?;
         Ok(Self {
             id: RuntimeObjectId(d.field(1, Digest256::decode)?),
             digest: d.field(2, Digest256::decode)?,
@@ -92,7 +92,7 @@ pub(super) struct ArtifactKey<'a> {
 }
 impl WireEncode for ArtifactKey<'_> {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.map(7)?;
+        e.map(8)?;
         e.field(1)?;
         self.target.wire_id().encode(e)?;
         e.field(2)?;

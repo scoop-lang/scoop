@@ -11,6 +11,7 @@ use crate::{LinkError, error};
 
 pub(crate) mod coff;
 mod elf;
+pub(crate) use elf::is_hidden as elf_hidden;
 mod wasm;
 mod wire;
 
@@ -58,6 +59,9 @@ pub struct NativeSymbolDefinition {
 pub struct NativeObjectInfo {
     pub definitions: BTreeMap<String, NativeSymbolDefinition>,
     pub requirements: BTreeSet<String>,
+    /// A non-default visibility on either a definition or a reference can
+    /// prevent a global ELF symbol from being exported by the final image.
+    pub(crate) elf_hidden: BTreeSet<String>,
 }
 
 impl NativeObjectInfo {
@@ -192,6 +196,7 @@ impl NativeObjectInfo {
         Ok(Self {
             definitions,
             requirements,
+            elf_hidden: BTreeSet::new(),
         })
     }
 }

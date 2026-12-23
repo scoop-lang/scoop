@@ -1734,9 +1734,9 @@ Linux AArch64 musl 的 C 链接使用相同目标的 LLVM compiler-rt builtins�
 
 Linux 和 Windows 的最终链接直接使用所选 Scoop sysroot 的 `lib/<target>/unwind/lib/libunwind.a`，显式 `--unwind-prefix` 选择该 prefix 的 `lib/libunwind.a`；不为最终链接读取 `unwind.h` 或编译探测程序。实际链接需要时才选择 archive，最终程序命中时跳过链接准备。runtime 源码构建仍使用维护 prefix 的头文件与 archive，不要求先组装发行目录，并按普通更新规则跟踪自身实际源码与头文件输入。随包公共 unwind 头继续供实际源码编译使用，不构成工具资格检查。
 
-profiling runtime 的对象 index schema 为 9，生产配置显式保存采集开关。启用时 index 同目录的 `profile.a` 是目标 compiler-rt profile archive，作为普通 native 输入参与符号选择、链接与更新判断；关闭时没有该输入。采集开关及所选 archive 路径进入 runtime 更新输入，实际 archive 更新触发重新生产；不扫描工具文件。最终链接只允许带采集能力的 runtime 消费 Generate `.slib`，普通 Release 及反馈产物不得混入探针。
+runtime 对象 index schema 为 10。每个原生对象及合并索引保存 ELF 隐藏与内部可见性的全局符号集合，涵盖定义和引用。其他格式的集合为空。profiling runtime 的生产配置显式保存采集开关。启用时 index 同目录的 `profile.a` 是目标 compiler-rt profile archive，作为普通 native 输入参与符号选择、链接与更新判断；关闭时没有该输入。采集开关及所选 archive 路径进入 runtime 更新输入，实际 archive 更新触发重新生产；不扫描工具文件。最终链接只允许带采集能力的 runtime 消费 Generate `.slib`，普通 Release 及反馈产物不得混入探针。
 
-runtime 构建使用 `runtime-v12` 普通记录，按实际源码根、选中源码、include／unwind 配置、flags 与目标定位，不将工具或 SDK 状态作为更新输入。命中前只查询上次实际源码、depfile 头文件及 include 候选的路径／mtime／大小；不读取源码、扫描并复制整棵头文件树或重读 compiler 内容。更新时直接从原始源码预处理并编译，观察实际 include 名称；C 编译产生的独立对象只保存在本次临时目录，Darwin 先完成下述空代码标签清理，再读取成员摘要并执行普通对象／ABI 检查，按原排序打成一份 runtime 归档。全部成功后只保留归档、index 与记录，临时对象随构建结束回收。准备脚本复制这两个已知输出，不改写索引或重新提取对象信息。各次结果采用稳定且互不覆盖的位置；所需 index／归档缺失时补产，真实输入缺失照常报错，失败不发布新记录或替换已有结果。本机 metadata 不改变 runtime ABI。
+runtime 构建使用 `runtime-v13` 普通记录，按实际源码根、选中源码、include／unwind 配置、flags 与目标定位，不将工具或 SDK 状态作为更新输入。命中前只查询上次实际源码、depfile 头文件及 include 候选的路径／mtime／大小；不读取源码、扫描并复制整棵头文件树或重读 compiler 内容。更新时直接从原始源码预处理并编译，观察实际 include 名称；C 编译产生的独立对象只保存在本次临时目录，Darwin 先完成下述空代码标签清理，再读取成员摘要并执行普通对象／ABI 检查，按原排序打成一份 runtime 归档。全部成功后只保留归档、index 与记录，临时对象随构建结束回收。准备脚本复制这两个已知输出，不改写索引或重新提取对象信息。各次结果采用稳定且互不覆盖的位置；所需 index／归档缺失时补产，真实输入缺失照常报错，失败不发布新记录或替换已有结果。本机 metadata 不改变 runtime ABI。
 
 Darwin 最终 executable 将 Scoop 保留的持久符号命名空间（`_scoop$1$*`，包含 callable、类型／派发表、注册记录和 bridge）设为 private external，移出动态导出。跨 Cone 的 Strong／ODR 选择与全部引用在静态链接闭包中完成；选中的 weak 定义不再供 dyld 再绑定，直接调用可由 native linker 绑定到同一镜像中的实际入口。对象和 `.slib` 仍保留原定义与 ODR 合并规则，exact 类型／接口身份、别名地址及 GC／EH 元数据引用不变。源码 public 可见性不等于 native 动态导出；普通 native／runtime C 符号、系统库导入和通过地址传递的 callback 保持原合同。该配置对全部 profile 生效，进入既有 final-link 指纹；消费旧的相容预编译对象时同样适用，不按其他宽泛前缀隐藏 native 符号，也不增加产物格式或 runtime ABI 版本。
 
@@ -1809,6 +1809,10 @@ Linux 的普通 release executable 在无需保留符号或独立调试文件时
 DSO 依赖查找使用显式 roots、provider 目录、实际 RPATH/RUNPATH 与所选系统目录；包含路径的 DT_NEEDED 按该路径及实际 $ORIGIN 上下文定位。定位后的 ELF DSO 使用上述统一的 provider 选择规则，SONAME 缺失时保留实际文件名作为加载信息，不以定位名称与 SONAME／文件名不相等拒绝有效输入。版本化导入的库名称沿该依赖者的实际依赖边绑定到 provider，再核对所需符号版本，不因定位别名与 SONAME 不同误报缺失。
 
 ELF 符号解析和版本检查覆盖完整的可达 DSO 图。Linux 共享链接按对象的最终归属分别计算根、各动态库和 runtime 的原生库依赖。每个输出保留所需的 Scoop 模块依赖和自身直接绑定的原生库。通过父库的 DT_NEEDED 和自身搜索路径或目标系统目录即可加载的间接依赖不提升为直接依赖。RUNPATH 不向下继承。私有间接库缺少这类查找路径时，只能把与其加载名相同的裸名依赖补为直接输入。仅沿路径或其他别名到达的库仍由父库加载。程序提供给间接依赖的符号仍须导出。
+
+ELF 可重定位对象的全局定义可参与对象选择。`STV_HIDDEN` 和 `STV_INTERNAL` 出现在已选全局定义或引用上时，均限制该符号只能在输出内部解析。这样的定义不能满足 DSO 导入或加入程序动态导出。未版本化的同名导入仍须由可见的程序定义、可达的共享库或目标系统库提供。共享库的未版本化强导入若缺少自身依赖闭包内的提供方，可以由显式输入的其他共享库按既有强弱和冲突规则补足。程序内部的同名私有绑定不阻断该选择。补库及其依赖跟随导入方，不附加给只使用私有定义的模块。没有合法提供方时在原生符号解析阶段诊断。版本化导入仍按实际依赖边和符号版本校验。
+
+Linux 可执行文件交给 GNU 链接器检查间接依赖时，链接期查找使用已解析的目标 DSO 及其准确的依赖名称。此闭包也包括通过同组共享模块进入程序的库。链接期搜索目录只供原生链接器查找间接库，不改变直接输入、运行时搜索路径或部署文件。私有依赖和别名不能借用宿主同名库。使用配套 LLD 的目标和共享库输出仍由已解析的依赖图检查间接导入，所有输出都必须解析各自普通对象的强引用。
 
 Linux 共享库组用 `$ORIGIN` 定位同目录模块。模块和显式原生依赖按上述选择保留，随后由原生链接器按需引入工具链默认的系统共享库。各 ELF 输出只为自身需要的非系统库目录生成额外的 RUNPATH，不写入目标系统库目录。真实 SONAME、DT_NEEDED、直接输入顺序、加载顺序和 RUNPATH 进入 link plan，临时快照路径不写入输出的依赖名。同名导出使实际 ELF 顺序无法满足显式库绑定时报告冲突。
 

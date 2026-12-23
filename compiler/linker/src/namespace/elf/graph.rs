@@ -55,7 +55,7 @@ impl ElfNamespace {
             let interface = self.providers[&id].interface.clone();
             let mut edges = Vec::new();
             for name in &interface.needed {
-                if self.system_needed.contains(name) {
+                if self.system_libraries.contains_key(name) {
                     continue;
                 }
                 if conflicting_unwind_prefixes
@@ -159,7 +159,7 @@ impl ElfNamespace {
                 })?
                 .to_owned(),
         };
-        if self.system_needed.contains(&name) {
+        if self.system_libraries.contains_key(&name) {
             return Err(error(
                 scoop_source::DiagnosticCode::E2306,
                 format!("native ELF library {name} conflicts with the selected system library"),
@@ -278,10 +278,7 @@ impl ElfNamespace {
         let mut direct: BTreeSet<_> = self
             .bindings
             .values()
-            .filter_map(|binding| match binding {
-                ElfBinding::Shared { input, .. } => Some(*input),
-                ElfBinding::System(_) => None,
-            })
+            .filter_map(ElfBinding::shared_input)
             .collect();
         let roots: Vec<_> = self
             .roots
@@ -331,11 +328,13 @@ impl ElfNamespace {
         for id in &self.load_order {
             let provider = &self.providers[id];
             for import in &provider.interface.symbols.imports {
-                if import.version.is_none() && definitions.contains_key(&import.name) {
-                    // The native linker only sees imports of direct inputs.
-                    if !direct.contains(id) {
-                        self.program_exports.insert(import.name.clone());
-                    }
+                if import.version.is_none()
+                    && definitions.contains_key(&import.name)
+                    && !self.hidden.contains(&import.name)
+                {
+                    // A direct input of one module can be indirect for the
+                    // executable that actually supplies this definition.
+                    self.program_exports.insert(import.name.clone());
                     continue;
                 }
                 if import.weak || self.system_import(import) {
@@ -414,6 +413,37 @@ impl ElfNamespace {
         requirements.into_iter().collect()
     }
 
+    // The ordinary worklist stops at a selected private definition. Only
+    // revisit outstanding imports of DSOs that remain reachable after the
+    // last round of archive selection, including any earlier supplements.
+    pub fn private_imports(
+        &self,
+        definitions: &BTreeMap<String, DefinitionOwner>,
+        supplements: &BTreeMap<String, ElfBinding>,
+    ) -> BTreeSet<String> {
+        let needs_provider = |symbol: &String| {
+            self.hidden.contains(symbol)
+                && definitions.contains_key(symbol)
+                && !supplements.contains_key(symbol)
+        };
+        if !self.extra_imports.values().flatten().any(needs_provider) {
+            return BTreeSet::new();
+        }
+        let roots = self
+            .bindings
+            .values()
+            .chain(supplements.values())
+            .filter_map(ElfBinding::shared_input)
+            .collect::<Vec<_>>();
+        self.dependency_order(&roots)
+            .into_iter()
+            .filter_map(|id| self.extra_imports.get(&id))
+            .flatten()
+            .filter(|s| needs_provider(s))
+            .cloned()
+            .collect()
+    }
+
     // A DSO may also import symbols from another explicitly supplied library
     // without naming it in DT_NEEDED. Follow those bindings with the user.
     pub fn module_libraries(&self, roots: &BTreeSet<NativeInputId>) -> Vec<NativeInputId> {
@@ -431,7 +461,10 @@ impl ElfNamespace {
                 pending.push(edge.provider);
             }
             if let Some(imports) = self.extra_imports.get(&id) {
-                for library in imports.iter().filter_map(|s| self.shared_library(s)) {
+                for library in imports
+                    .iter()
+                    .filter_map(|s| self.bindings.get(s)?.shared_input())
+                {
                     direct.insert(library);
                     pending.push(library);
                 }

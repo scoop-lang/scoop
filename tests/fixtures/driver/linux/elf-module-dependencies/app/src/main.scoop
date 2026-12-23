@@ -5,6 +5,12 @@ import test.widget.*
 @Extern(lib = "root_value", name = "root_value")
 private fun rootValue(): Int
 
+@Extern(name = "private_offset")
+private fun privateOffset(): Int
+
 fun main() {
-    @Unsafe { println(rootValue() + widgetValue()) }
+    @Unsafe {
+        println(privateOffset())
+        println(rootValue() + widgetValue())
+    }
 }

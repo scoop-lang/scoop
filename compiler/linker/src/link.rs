@@ -259,7 +259,7 @@ fn link_inputs(
         .map_err(|cause| error(cause.code(), cause))?;
     let fingerprint = ResolvedLinkPlanFingerprint(
         domain_separated_cbor_hash(
-            "scoop-resolved-link-plan-v13",
+            "scoop-resolved-link-plan-v14",
             &Plan {
                 closure,
                 runtime,

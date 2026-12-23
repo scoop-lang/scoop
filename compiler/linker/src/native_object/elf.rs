@@ -1,6 +1,14 @@
 use super::*;
 use object::elf;
 
+pub(crate) fn is_hidden(
+    flags: object::SymbolFlags<object::SectionIndex, object::SymbolIndex>,
+) -> bool {
+    matches!(flags, object::SymbolFlags::Elf { st_info, st_other }
+        if matches!(st_info >> 4, elf::STB_GLOBAL | elf::STB_WEAK | elf::STB_GNU_UNIQUE)
+            && matches!(st_other & 3, elf::STV_HIDDEN | elf::STV_INTERNAL))
+}
+
 pub(super) fn read(
     bytes: &[u8],
     target: scoop_lir::TargetProfileId,
@@ -21,11 +29,15 @@ pub(super) fn read(
     }
     let mut definitions = BTreeMap::new();
     let mut requirements = BTreeSet::new();
+    let mut elf_hidden = BTreeSet::new();
     for symbol in file.symbols().filter(|symbol| symbol.is_global()) {
         let name = symbol
             .name()
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2305, cause))?
             .to_owned();
+        if is_hidden(symbol.flags()) {
+            elf_hidden.insert(name.clone());
+        }
         if symbol.is_common() {
             definitions.insert(
                 name,
@@ -83,6 +95,7 @@ pub(super) fn read(
     Ok(NativeObjectInfo {
         definitions,
         requirements,
+        elf_hidden,
     })
 }
 

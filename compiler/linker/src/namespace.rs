@@ -22,7 +22,7 @@ pub(crate) struct DarwinNamespace {
 pub(crate) enum NativeNamespace {
     System(std::collections::BTreeSet<String>, Vec<PathBuf>),
     Darwin(DarwinNamespace),
-    Elf(ElfNamespace),
+    Elf(Box<ElfNamespace>),
     Coff(coff::CoffNamespace),
 }
 
@@ -112,7 +112,9 @@ impl NativeNamespace {
                 };
                 Ok(Self::System(Default::default(), paths))
             }
-            NativeObjectFormat::Elf64 => ElfNamespace::read(native, roots, profile).map(Self::Elf),
+            NativeObjectFormat::Elf64 => ElfNamespace::read(native, roots, profile)
+                .map(Box::new)
+                .map(Self::Elf),
             NativeObjectFormat::Coff64 => Ok(Self::Coff(coff::CoffNamespace::default())),
         }
     }

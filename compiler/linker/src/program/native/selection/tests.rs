@@ -50,6 +50,7 @@ fn empty_worklist_extracts_nothing_and_later_work_selects_each_member_once() {
         &fixture.runtime,
         &fixture.profile,
         &fixture.library_paths,
+        &fixture.closure,
     )
     .unwrap();
     assert!(inputs.native.selected.is_empty());
@@ -61,6 +62,7 @@ fn empty_worklist_extracts_nothing_and_later_work_selects_each_member_once() {
         &fixture.runtime,
         &fixture.profile,
         &fixture.library_paths,
+        &fixture.closure,
     )
     .unwrap();
     assert_eq!(inputs.native.selected.len(), 1);
@@ -70,6 +72,7 @@ fn empty_worklist_extracts_nothing_and_later_work_selects_each_member_once() {
         &fixture.runtime,
         &fixture.profile,
         &fixture.library_paths,
+        &fixture.closure,
     )
     .unwrap();
     assert_eq!(inputs.native.selected.len(), 1);

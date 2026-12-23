@@ -211,7 +211,13 @@ pub(super) fn link(
                     cmd.arg(&plan[dependency].path);
                 }
                 cmd.arg("-Wl,--pop-state");
-                elf::append_native(&mut cmd, inputs, &scratch, Some(&component.libraries))?;
+                elf::append_native(
+                    &mut cmd,
+                    inputs,
+                    &scratch,
+                    Some(&component.libraries),
+                    module,
+                )?;
                 // The driver also supplies default libraries (including C++
                 // libraries) for modules which may not use any of them.
                 cmd.arg("-Wl,--as-needed");
