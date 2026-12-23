@@ -58,7 +58,7 @@ pub(crate) struct ElfNamespace {
     pub link_inputs: Vec<NativeInputId>,
     pub load_order: Vec<NativeInputId>,
     pub program_exports: BTreeSet<String>,
-    hidden: BTreeSet<String>,
+    pub hidden: BTreeSet<String>,
     extra_imports: BTreeMap<NativeInputId, Vec<String>>,
     pub edges: BTreeMap<NativeInputId, Vec<ElfDependency>>,
     include_library_rpaths: bool,
@@ -107,6 +107,13 @@ impl ElfNamespace {
     // definition in another object wins the normal symbol selection.
     pub fn include_object(&mut self, object: &crate::NativeObjectInfo) {
         self.hidden.extend(object.elf_hidden.iter().cloned());
+    }
+
+    pub fn selected_imports(&self) -> impl Iterator<Item = &ElfImport> {
+        // import_requirements visits the dependency closure of each binding.
+        self.extra_imports
+            .keys()
+            .flat_map(|id| &self.providers[id].interface.symbols.imports)
     }
 
     pub fn shared_library(&self, symbol: &str) -> Option<NativeInputId> {

@@ -11,6 +11,7 @@ use crate::{LinkError, error};
 
 pub(crate) mod coff;
 mod elf;
+pub(crate) use elf::is_hidden as elf_hidden;
 mod wasm;
 mod wire;
 
