@@ -5,7 +5,7 @@ use super::doc::DocArgs;
 use clap::{Args, Parser, Subcommand};
 
 mod forwarding;
-pub(super) use forwarding::with_single_file_arguments;
+pub(super) use forwarding::{option_width, with_single_file_arguments};
 
 #[cfg(test)]
 mod tests;
@@ -42,6 +42,11 @@ pub(super) struct Cli {
 
 #[derive(Subcommand)]
 pub(super) enum Command {
+    /// Print shell registrations for Scoop, its companion tools and external commands.
+    Completion {
+        #[arg(value_enum)]
+        shell: super::completion::Shell,
+    },
     /// Run the separate Scoop package manager with all following arguments unchanged.
     Pm(super::package_manager::PmArgs),
     /// Install or list user executables, Scoop subcommands and generators.
@@ -164,6 +169,7 @@ impl Command {
     pub fn message_format(&self) -> MessageFormat {
         match self {
             Self::New(_)
+            | Self::Completion { .. }
             | Self::External(_)
             | Self::Pm(_)
             | Self::Install(_)

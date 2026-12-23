@@ -152,6 +152,7 @@ struct Position {
 }
 
 pub fn run() -> i32 {
+    scoop_toolchain::completion::serve::<Cli>();
     let args: Vec<_> = std::env::args_os().collect();
     let cli = match Cli::try_parse_from(&args) {
         Ok(cli) => cli,

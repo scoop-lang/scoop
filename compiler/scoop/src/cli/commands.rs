@@ -20,6 +20,10 @@ pub(super) fn execute(
     reporter: &Reporter,
 ) -> BuildResult<CommandOutcome> {
     match command {
+        Command::Completion { shell } => {
+            super::completion::register(shell).map_err(config)?;
+            Ok(CommandOutcome::Complete(true))
+        }
         Command::Pm(args) => {
             super::package_manager::execute(args, package_manager).map(CommandOutcome::Child)
         }

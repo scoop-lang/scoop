@@ -157,8 +157,29 @@ pub fn overlay(
     Ok(serde_json::from_value(result)?)
 }
 
+const FIXED_MODES: [&str; 4] = ["profile", "release", "profile_use", "profile_use_required"];
+
+pub fn complete(
+    request: &scoop_toolchain::completion::Request,
+) -> Vec<scoop_toolchain::completion::Candidate> {
+    let command = Cli::command().mut_subcommands(|command| {
+        command.mut_args(|arg| {
+            if FIXED_MODES.contains(&arg.get_id().as_str()) {
+                arg.hide(true)
+            } else {
+                arg
+            }
+        })
+    });
+    request.complete_with_workspace(command, &request.before, |args, selection| {
+        crate::process::completion_pm(args)
+            .map(|pm| selection.query_pm(pm))
+            .unwrap_or_default()
+    })
+}
+
 pub fn validate_fixed_modes(common: &Common, provided: &BTreeSet<String>) -> Result<()> {
-    for name in ["profile", "release", "profile_use", "profile_use_required"] {
+    for name in FIXED_MODES {
         if provided.contains(name) {
             return Err(format!(
                 "--{} is managed by scoop-pgo; choose instrument or optimize",

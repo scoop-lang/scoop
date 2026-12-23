@@ -1,4 +1,4 @@
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
@@ -11,31 +11,9 @@ pub(super) fn execute(args: &[OsString], sysroot: Option<PathBuf>) -> BuildResul
     let (name, args) = args
         .split_first()
         .expect("Clap external subcommands include their name");
-    if Path::new(name).file_name() != Some(name.as_os_str()) {
-        return Err(config("external command name must be a single file name"));
-    }
-    let cwd = std::env::current_dir().map_err(config)?;
-    let sysroot = absolute(
-        &cwd,
-        scoop_toolchain::configured_sysroot_root(sysroot)
-            .map_err(crate::cli::commands::toolchain)?,
-    )?;
-    let mut filename = OsString::from("scoop-");
-    filename.push(name);
-    let filename = scoop_toolchain::host_executable_name(filename);
-    let mut executable = sysroot.join("libexec/scoop/commands").join(&filename);
-    if !executable.try_exists().map_err(config)?
-        && let Some(shared) = scoop_toolchain::shared_commands_root()
-    {
-        let shared = absolute(&cwd, shared)?.join(filename);
-        if shared.try_exists().map_err(config)? {
-            executable = shared;
-        }
-    }
-    Command::new(&executable)
+    let mut process = command(name, sysroot)?;
+    process
         .args(args)
-        .env("SCOOP_DRIVER", std::env::current_exe().map_err(config)?)
-        .env("SCOOP_SYSROOT", &sysroot)
         .scoop_spawn()
         .and_then(|mut child| child.wait())
         .map_err(|error| {
@@ -44,10 +22,53 @@ pub(super) fn execute(args: &[OsString], sysroot: Option<PathBuf>) -> BuildResul
                 BuildFailurePhase::Run,
                 format!(
                     "cannot run external command {}: {error}",
-                    executable.display()
+                    Path::new(process.get_program()).display()
                 ),
             )
         })
+}
+
+fn root(sysroot: Option<PathBuf>) -> BuildResult<PathBuf> {
+    let cwd = std::env::current_dir().map_err(config)?;
+    absolute(
+        &cwd,
+        scoop_toolchain::configured_sysroot_root(sysroot)
+            .map_err(crate::cli::commands::toolchain)?,
+    )
+}
+
+const COMMANDS: &str = "libexec/scoop/commands";
+
+pub(super) fn directories(sysroot: Option<PathBuf>) -> impl Iterator<Item = PathBuf> {
+    root(sysroot)
+        .ok()
+        .map(|root| root.join(COMMANDS))
+        .into_iter()
+        .chain(scoop_toolchain::shared_commands_root())
+}
+
+pub(super) fn command(name: &OsStr, sysroot: Option<PathBuf>) -> BuildResult<Command> {
+    if Path::new(name).file_name() != Some(name) {
+        return Err(config("external command name must be a single file name"));
+    }
+    let sysroot = root(sysroot)?;
+    let mut filename = OsString::from("scoop-");
+    filename.push(name);
+    let filename = scoop_toolchain::host_executable_name(filename);
+    let mut executable = sysroot.join(COMMANDS).join(&filename);
+    if !executable.try_exists().map_err(config)?
+        && let Some(shared) = scoop_toolchain::shared_commands_root()
+    {
+        let shared = shared.join(filename);
+        if shared.try_exists().map_err(config)? {
+            executable = shared;
+        }
+    }
+    let mut process = Command::new(executable);
+    process
+        .env("SCOOP_DRIVER", std::env::current_exe().map_err(config)?)
+        .env("SCOOP_SYSROOT", &sysroot);
+    Ok(process)
 }
 
 #[cfg(all(test, unix))]

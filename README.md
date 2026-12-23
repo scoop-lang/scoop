@@ -122,6 +122,21 @@ scoop hmos new hello --group dev.example --template ui
 
 使用仍自带同名命令的工具链时，直接调用已有命令。新建工程无需目标 SDK，构建前按[安装说明](scripts/distribution/README.md)添加所需目标。
 
+## Shell 补全
+
+在当前终端执行对应命令即可试用。要在每次启动时启用，把这一行写进相应的 Shell 配置文件。Zsh 需要先运行 `compinit`。
+
+| Shell | 加载命令 |
+| --- | --- |
+| Bash | `source <(scoop completion bash)` |
+| Zsh | `source <(scoop completion zsh)` |
+| Fish | `scoop completion fish \| source` |
+| PowerShell | `scoop completion powershell \| Out-String \| Invoke-Expression` |
+
+Windows 将上述主命令换成 `sco`。一次加载即可补全主命令、`scoopc`、`scoop-pm`、`scoop-link`、`scoop-lsp` 和 `scoop-pgo`。例如输入 `scoop build --profile=r` 后按 Tab 会补成 `--profile=release`。工作区内还可以补全 `-p` 的成员坐标、`--example` 和 `--test-cone` 的名称。输入 `scoop run . -- ` 后，后续参数交给应用，驱动停止建议选项。Fish 的默认 Tab 补全按整个当前词查询，修改词中内容时可先删去要替换的词尾。
+
+`scoop pm se` 的候选由包管理器提供。已安装的 `scoop-*` 子命令会自动出现在主命令候选中。外部命令实现[补全查询协议](docs/specs/SCOOP-IMPL-SPEC.md#27-scoop-与-single-cone-scoopc)后也能提供自己的参数和说明，例如 `scoop pgo ins` 可补成 `scoop pgo instrument`。安装新命令后无需重新生成脚本。用 Scoop 开发子命令时可参考[可运行的接入示例](docs/distribution/SHELL-COMPLETION.md)。
+
 ## 构建动态库
 
 ```sh
