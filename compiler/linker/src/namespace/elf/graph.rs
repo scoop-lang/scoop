@@ -278,10 +278,7 @@ impl ElfNamespace {
         let mut direct: BTreeSet<_> = self
             .bindings
             .values()
-            .filter_map(|binding| match binding {
-                ElfBinding::Shared { input, .. } => Some(*input),
-                ElfBinding::System(_) => None,
-            })
+            .filter_map(ElfBinding::shared_input)
             .collect();
         let roots: Vec<_> = self
             .roots
@@ -416,6 +413,37 @@ impl ElfNamespace {
         requirements.into_iter().collect()
     }
 
+    // The ordinary worklist stops at a selected private definition. Only
+    // revisit outstanding imports of DSOs that remain reachable after the
+    // last round of archive selection, including any earlier supplements.
+    pub fn private_imports(
+        &self,
+        definitions: &BTreeMap<String, DefinitionOwner>,
+        supplements: &BTreeMap<String, ElfBinding>,
+    ) -> BTreeSet<String> {
+        let needs_provider = |symbol: &String| {
+            self.hidden.contains(symbol)
+                && definitions.contains_key(symbol)
+                && !supplements.contains_key(symbol)
+        };
+        if !self.extra_imports.values().flatten().any(needs_provider) {
+            return BTreeSet::new();
+        }
+        let roots = self
+            .bindings
+            .values()
+            .chain(supplements.values())
+            .filter_map(ElfBinding::shared_input)
+            .collect::<Vec<_>>();
+        self.dependency_order(&roots)
+            .into_iter()
+            .filter_map(|id| self.extra_imports.get(&id))
+            .flatten()
+            .filter(|s| needs_provider(s))
+            .cloned()
+            .collect()
+    }
+
     // A DSO may also import symbols from another explicitly supplied library
     // without naming it in DT_NEEDED. Follow those bindings with the user.
     pub fn module_libraries(&self, roots: &BTreeSet<NativeInputId>) -> Vec<NativeInputId> {
@@ -433,7 +461,10 @@ impl ElfNamespace {
                 pending.push(edge.provider);
             }
             if let Some(imports) = self.extra_imports.get(&id) {
-                for library in imports.iter().filter_map(|s| self.shared_library(s)) {
+                for library in imports
+                    .iter()
+                    .filter_map(|s| self.bindings.get(s)?.shared_input())
+                {
                     direct.insert(library);
                     pending.push(library);
                 }

@@ -117,7 +117,7 @@ fn system_candidate(candidate: &Candidate) -> bool {
     )
 }
 
-fn choose(
+pub(in crate::program::native) fn choose(
     symbol: &str,
     candidates: Vec<(Candidate, NativeSymbolBinding)>,
     format: NativeObjectFormat,

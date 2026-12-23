@@ -89,8 +89,14 @@ pub(super) fn resolve(
             )
         })?;
     }
-    selection::resolve(inputs, declarations, runtime, profile, library_paths)?;
-    elf::include_visibility(inputs, closure)?;
+    selection::resolve(
+        inputs,
+        declarations,
+        runtime,
+        profile,
+        library_paths,
+        closure,
+    )?;
     inputs
         .namespace
         .project(&inputs.definitions, library_paths, profile)?;

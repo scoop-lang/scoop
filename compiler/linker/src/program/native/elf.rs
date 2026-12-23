@@ -1,9 +1,10 @@
 //! Resolve the uncommon case of a native DSO importing a generated symbol.
 //! Link ownership indexes identify the members without opening other objects.
+use super::selection::{Candidate, choose};
 use super::{DefinitionOwner, LinkError, ProgramEntry, ProgramInputs, ProgramLinkClosure, error};
-use crate::namespace::NativeNamespace;
+use crate::namespace::{ElfNamespace, NativeBinding, NativeNamespace, elf::ElfBinding};
 use object::{Object, ObjectSymbol};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn include_visibility(
     inputs: &mut ProgramInputs<'_>,
@@ -72,4 +73,40 @@ pub(super) fn include_visibility(
         }
     }
     Ok(())
+}
+
+impl ElfNamespace {
+    // The definition in the image is private, so only a public export of
+    // an explicitly supplied DSO can supplement the missing binding. Leave
+    // absent providers to project(), which checks the final load graph.
+    pub(crate) fn supplement_private_imports(
+        &mut self,
+        definitions: &BTreeMap<String, DefinitionOwner>,
+        supplements: &mut BTreeMap<String, ElfBinding>,
+        format: scoop_lir::NativeObjectFormat,
+    ) -> Result<BTreeMap<String, Vec<String>>, LinkError> {
+        let mut imports = BTreeMap::new();
+        for symbol in self.private_imports(definitions, supplements) {
+            let candidates = self
+                .candidates(&symbol, None, false)
+                .into_iter()
+                .filter(|binding| matches!(binding, NativeBinding::Elf(ElfBinding::Shared { .. })))
+                .map(|binding| {
+                    let strength = binding.symbol_binding();
+                    (Candidate::Dynamic(binding), strength)
+                })
+                .collect();
+            let Some(Candidate::Dynamic(NativeBinding::Elf(binding))) =
+                choose(&symbol, candidates, format)?
+            else {
+                continue;
+            };
+            let requirements = self.import_requirements(&binding);
+            if !requirements.is_empty() {
+                imports.insert(symbol.clone(), requirements);
+            }
+            supplements.insert(symbol, binding);
+        }
+        Ok(imports)
+    }
 }

@@ -22,6 +22,13 @@ pub(crate) enum ElfBinding {
     },
 }
 impl ElfBinding {
+    pub fn shared_input(&self) -> Option<NativeInputId> {
+        match self {
+            Self::Shared { input, .. } => Some(*input),
+            Self::System(_) => None,
+        }
+    }
+
     pub fn definition(&self) -> NativeSymbolDefinition {
         match self {
             Self::System(definition) => *definition,
@@ -117,10 +124,12 @@ impl ElfNamespace {
     }
 
     pub fn shared_library(&self, symbol: &str) -> Option<NativeInputId> {
-        match self.bindings.get(symbol)? {
-            ElfBinding::Shared { input, .. } => Some(*input),
-            ElfBinding::System(_) => None,
+        // An object with a private definition uses that definition even
+        // when another DSO needs a public provider for the same name.
+        if self.hidden.contains(symbol) {
+            return None;
         }
+        self.bindings.get(symbol)?.shared_input()
     }
 
     pub fn candidates(

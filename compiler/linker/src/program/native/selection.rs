@@ -5,7 +5,7 @@ use crate::NativeSymbolBinding;
 mod tests;
 
 mod candidates;
-pub(super) use candidates::{Candidate, candidate};
+pub(super) use candidates::{Candidate, candidate, choose};
 
 pub(super) fn include(
     inputs: &mut ProgramInputs<'_>,
@@ -89,10 +89,76 @@ pub(super) fn resolve(
     runtime: &RuntimeObjectSet,
     profile: &ValidatedFinalLinkProfile,
     roots: &[std::path::PathBuf],
+    closure: &ProgramLinkClosure,
 ) -> Result<(), LinkError> {
-    let mut processed = std::collections::BTreeSet::new();
+    let mut processed = BTreeSet::new();
     add_autolinks(inputs, &mut processed, profile, roots)?;
     let mut pending = inputs.requirements.clone();
+    let mut supplements = BTreeMap::new();
+    loop {
+        if !pending.is_empty() || supplements.is_empty() {
+            resolve_pending(
+                inputs,
+                declarations,
+                runtime,
+                profile,
+                roots,
+                &mut processed,
+                pending,
+            )?;
+        }
+        elf::include_visibility(inputs, closure)?;
+        let crate::namespace::NativeNamespace::Elf(elf) = &mut inputs.namespace else {
+            return Ok(());
+        };
+        // A supplemental provider can import further symbols. Submit only
+        // requirements from newly visited libraries to the ordinary resolver.
+        let previous = supplements.len();
+        let imports = elf.supplement_private_imports(
+            &inputs.definitions,
+            &mut supplements,
+            inputs.target.native_object_format(),
+        )?;
+        // A newly selected DSO may reach a private generated symbol even
+        // with no new object requirements. Recheck visibility once for each
+        // expansion. Each supplemental symbol can be added only once.
+        if supplements.len() == previous {
+            elf.bindings.extend(supplements);
+            return Ok(());
+        }
+        pending = BTreeSet::new();
+        for (symbol, requirements) in imports {
+            enqueue_imports(inputs, &mut pending, &symbol, requirements);
+        }
+    }
+}
+
+fn enqueue_imports(
+    inputs: &mut ProgramInputs<'_>,
+    pending: &mut BTreeSet<String>,
+    symbol: &str,
+    requirements: Vec<String>,
+) {
+    for requirement in requirements {
+        inputs.requirements.insert(requirement.clone());
+        inputs
+            .requirement_origins
+            .entry(requirement.clone())
+            .or_default()
+            .push(format!("native dynamic input selected by {symbol}"));
+        pending.insert(requirement);
+    }
+}
+
+fn resolve_pending(
+    inputs: &mut ProgramInputs<'_>,
+    declarations: &BTreeMap<String, Declarations<'_>>,
+    runtime: &RuntimeObjectSet,
+    profile: &ValidatedFinalLinkProfile,
+    roots: &[std::path::PathBuf],
+    processed: &mut BTreeSet<NativeObjectId>,
+    mut pending: BTreeSet<String>,
+) -> Result<(), LinkError> {
     let mut unresolved = BTreeMap::new();
     let linker_symbols = profile
         .elf_inputs()
@@ -160,22 +226,15 @@ pub(super) fn resolve(
                     include(inputs, runtime, id, &format!("{symbol} <- {origin}"))?;
                     let (index, _) = inputs.native.object(id)?;
                     pending.extend(index.requirements.iter().cloned());
-                    add_autolinks(inputs, &mut processed, profile, roots)?;
+                    add_autolinks(inputs, processed, profile, roots)?;
                     pending.extend(unresolved.keys().cloned());
                     unresolved.clear();
                 }
             }
             Candidate::Definition => continue,
             Candidate::Dynamic(binding) => {
-                for requirement in inputs.namespace.bind(source_symbol.to_owned(), binding)? {
-                    inputs.requirements.insert(requirement.clone());
-                    inputs
-                        .requirement_origins
-                        .entry(requirement.clone())
-                        .or_default()
-                        .push(format!("native dynamic input selected by {symbol}"));
-                    pending.insert(requirement);
-                }
+                let requirements = inputs.namespace.bind(source_symbol.to_owned(), binding)?;
+                enqueue_imports(inputs, &mut pending, &symbol, requirements);
             }
         }
     }
