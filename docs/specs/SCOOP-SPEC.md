@@ -3205,7 +3205,7 @@ env = ["SWIFTMATH_FEATURE"]
 
 最终需要链接的系统／第三方 framework 和库在所属 Cone 的 `native.libraries` 显式声明；Swift 包内依赖由 SwiftPM 管理，不自动提升为 Cone 链接依赖。Cone 打包配置用 `tool.bundle.files` 单独列出要打包的私有 framework；路径调整和签名在 bundle 阶段完成，系统 framework 不参与。
 
-source Cone 的生产结果沿完整构建闭包交给最终链接，应用不重复配置依赖 Cone 的 Swift 包。同名逻辑库若被绑定到不同生产结果则报告冲突。library 构建及 `--emit-slib` 交付 `.slib` 与相邻 `<slib-stem>.native/`，配套目录包含普通原生文件及 `native-outputs.json` 链接／资源描述；显式 artifact-only 链接通过现有 `--library-path` 接收它们，不自动构建 Swift。具体生产、发布及链接合同见实现规范 2.7.1～2.8.1。
+source Cone 的生产结果沿完整构建闭包交给最终链接，应用不重复配置依赖 Cone 的 Swift 包。同名逻辑库若被绑定到不同生产结果则报告冲突。library 构建及 `--emit-slib` 交付 `.slib` 与相邻 `<slib-stem>.native/`，配套目录包含普通原生文件及 `native-outputs.json` 链接／资源描述；普通项目构建自动消费预编译依赖的相邻配套目录，并在发布库时一并转交。显式 artifact-only 链接通过现有 `--library-path` 接收它们，不自动构建 Swift。具体生产、发布及链接合同见实现规范 2.7.1～2.8.1。
 
 Swift `@c` 使用现有 `@Extern(abi = "c")`：
 

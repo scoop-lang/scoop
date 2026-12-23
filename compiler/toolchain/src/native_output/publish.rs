@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::files::{self, available, error};
-use super::{NativeLibraryOutput, NativeOutputsDescriptor};
+use super::{NativeCompanions, NativeLibraryOutput, NativeOutputsDescriptor};
 use crate::ToolchainError;
 use crate::build_record::{self, Record, values};
 
@@ -20,6 +20,7 @@ struct Publication {
 
 pub fn publish_native_outputs(
     outputs: Vec<NativeLibraryOutput>,
+    companions: &NativeCompanions,
     destination: &Path,
     cache: &Path,
 ) -> Result<Vec<NativeLibraryOutput>, ToolchainError> {
@@ -29,16 +30,17 @@ pub fn publish_native_outputs(
     )?;
     let directory = cache.join("native-publications-v2");
     let record = directory.join(format!("{key}.json"));
-    if outputs.is_empty() && !record.try_exists().map_err(error)? {
+    if outputs.is_empty() && companions.is_empty() && !record.try_exists().map_err(error)? {
         return Ok(outputs);
     }
-    let signature = build_record::fingerprint(&outputs)?;
+    let signature = build_record::fingerprint(&(&outputs, companions))?;
     let result = build_record::cached(
         &directory,
         key,
         |result: &Publication| Ok(result.signature == signature && available(&result.required)?),
         || {
             let mut outputs = outputs;
+            companions.append_to(&mut outputs)?;
             let mut copies = BTreeMap::new();
             for output in &mut outputs {
                 let mut add = |path: &Path,
@@ -95,7 +97,10 @@ pub fn publish_native_outputs(
                 }
             }
             let mut required = Vec::new();
-            let mut inputs = Vec::new();
+            let mut inputs = companions
+                .descriptors()
+                .map(|path| build_record::Input::read(&path))
+                .collect::<Result<Vec<_>, _>>()?;
             for (target, (source, file_only)) in &copies {
                 let (paths, source_inputs) = files::publish(source, target, cache, *file_only)?;
                 required.extend(paths);

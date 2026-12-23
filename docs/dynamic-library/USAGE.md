@@ -65,7 +65,7 @@ Scoop 宿主在 `Cone.toml` 里正常声明直接依赖。源码用 `import dev.
 "dev.example:api" = { version = "0.1.0", path = "../api" }
 ```
 
-使用预编译库时，将这一项改为 `{ version = "=0.1.0", artifact = "../dist/api.slib" }`。最终链接会按当前程序的依赖关系生成这次部署需要的原生库。已经编好的 `.so` 或 `.dylib` 不能替代编译期的 `.slib`。
+使用预编译库时，将这一项改为 `{ version = "=0.1.0", artifact = "../dist/api.slib" }`。如果构建库时还生成了 `api.native/`，请把它与 `api.slib` 放在同一目录。项目构建会自动读取其中的 `native-outputs.json`，链接配套库并部署资源。独立运行 `scoop link` 时需显式传入 `--library-path ../dist/api.native`。已经编好的 `.so` 或 `.dylib` 不能替代编译期的 `.slib`。
 
 ## 独立构建、启动组合与运行中加载
 

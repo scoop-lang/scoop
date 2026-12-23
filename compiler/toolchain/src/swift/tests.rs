@@ -142,6 +142,7 @@ public func resource() -> URL { Bundle.module.bundleURL }
     let publish = |product: &SwiftProduct| {
         crate::native_output::publish_native_outputs(
             vec![product.output.clone()],
+            &Default::default(),
             &companion,
             &temp.path().join("publication-cache"),
         )

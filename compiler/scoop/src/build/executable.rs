@@ -25,7 +25,8 @@ pub(super) struct Request<'a> {
     pub enable_gc_stress: bool,
     pub enable_startup_stats: bool,
     pub output: &'a Path,
-    pub native_outputs: &'a [scoop_toolchain::NativeLibraryOutput],
+    pub native_outputs: Vec<scoop_toolchain::NativeLibraryOutput>,
+    pub companions: scoop_toolchain::native_output::NativeCompanions,
     pub bundled: &'a std::collections::BTreeMap<String, PathBuf>,
 }
 
@@ -70,7 +71,7 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     let namespace = request.cache.join("final-products-v15");
     let entry = namespace.join(format!("{key}.json"));
     if let Some(mut executable) = record::load(&entry)? {
-        refresh_outputs(&mut executable, request.native_outputs);
+        refresh_outputs(&mut executable, &request.native_outputs);
         return Ok(executable);
     }
     std::fs::create_dir_all(&namespace).map_err(link_io_error)?;
@@ -79,7 +80,7 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     FileExt::lock(&lock).map_err(link_io_error)?;
     scoop_process::check_interrupted().map_err(link_io_error)?;
     if let Some(mut executable) = record::load(&entry)? {
-        refresh_outputs(&mut executable, request.native_outputs);
+        refresh_outputs(&mut executable, &request.native_outputs);
         return Ok(executable);
     }
     let progress = request
@@ -108,12 +109,16 @@ fn link_io_error(error: std::io::Error) -> Box<BuildFailure> {
 }
 
 fn link(
-    request: Request<'_>,
+    mut request: Request<'_>,
     namespace: &Path,
     key: scoop_wire::Digest256,
     entry: &Path,
 ) -> BuildResult<Executable> {
     scoop_process::check_interrupted().map_err(link_io_error)?;
+    request
+        .companions
+        .append_to(&mut request.native_outputs)
+        .map_err(|error| failure(error.code(), error))?;
     let directory = tempfile::Builder::new()
         .prefix("program-")
         .tempdir_in(namespace)
@@ -130,7 +135,7 @@ fn link(
                 &request.wasm_tools()?,
                 scoop_linker::WasmInputs {
                     library_paths: request.libraries,
-                    outputs: request.native_outputs,
+                    outputs: &request.native_outputs,
                     resources: &[],
                 },
                 &directory.path().join("program"),
@@ -140,6 +145,7 @@ fn link(
         }
     };
     let mut paths: BTreeSet<_> = linked.input_paths.into_iter().collect();
+    paths.extend(request.companions.descriptors());
     paths.extend(runtime_paths);
     let inputs = paths
         .iter()
@@ -222,7 +228,7 @@ fn link_native(
         &runtime,
         &profile,
         scoop_linker::ProgramLinkOptions {
-            native_outputs: request.native_outputs,
+            native_outputs: &request.native_outputs,
             function_order: request.function_order,
             keep_symbols: request.keep_symbols(),
             emit_debug_file: request.emit_debug_file(),

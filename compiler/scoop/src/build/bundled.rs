@@ -1,10 +1,27 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use scoop_manifest::{SwiftLibraryFormat, SwiftLinkage};
-use scoop_toolchain::{NativeLibraryOutput, swift::SwiftProduct};
+use scoop_toolchain::{NativeLibraryOutput, native_output::NativeCompanions, swift::SwiftProduct};
 
 use super::{BuildFailure, BuildFailurePhase, BuildResult};
+
+pub(super) fn companions(graph: &crate::BuildGraphOutcome) -> BuildResult<NativeCompanions> {
+    let mut companions = NativeCompanions::default();
+    let mut covered = BTreeSet::new();
+    // A published companion already contains the native outputs of its entire closure.
+    for node in graph.artifacts().iter().rev() {
+        if node.origin() == crate::CompletedNodeOrigin::Prebuilt
+            && !covered.contains(&node.cone())
+            && companions
+                .include(node.artifact_locator())
+                .map_err(|e| BuildFailure::tool(e.code(), BuildFailurePhase::FinalLink, e))?
+        {
+            covered.extend(node.closure().dependency_first().iter().copied());
+        }
+    }
+    Ok(companions)
+}
 
 pub(super) fn collect(graph: &crate::ResolvedBuildGraph) -> BuildResult<BTreeMap<String, PathBuf>> {
     let mut files = BTreeMap::new();

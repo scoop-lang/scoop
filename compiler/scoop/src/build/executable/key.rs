@@ -92,6 +92,7 @@ pub(super) fn of(request: &Request<'_>) -> BuildResult<Digest256> {
         options.unwind_prefix.as_deref().map(path).transpose()?,
         (
             options.swift_toolchain.as_deref().map(path).transpose()?,
+            &request.companions,
             request
                 .bundled
                 .iter()

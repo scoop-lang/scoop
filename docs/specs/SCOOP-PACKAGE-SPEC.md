@@ -426,7 +426,7 @@ prepare 的 source 配置增加已展开的 Swift 声明及其诊断位置，保
 
 `scoop` 将选定 Swift product 纳入现有跨根 ready queue；SwiftPM 负责其包内构建顺序，scoopc 不读取 Package.swift／Package.resolved。手写 extern 的 Scoop 编译可与 Swift 生产独立执行。全部实际 Swift 节点完成更新判断后，才能复用最终链接结果；相同配置共享结果，普通锁与 `--jobs` 协调见实现规范 2.7.1。
 
-普通 build/run/test 以及 library build、`--emit-slib` 完成所选 source Cone 闭包内的 Swift 生产；library／emit-slib 交付 `.slib` 及配套 `<slib-stem>.native/`。后者包含实际库、同次生成的配套原生文件与资源，以及使用相对路径的 `native-outputs.json` 链接／部署描述；同一数据作为结构化 `native_outputs` 交给链接／部署工具。完整生产配方及 Swift 内容不进入 `.slib` 或 Scoop 语言编译键。显式 artifact-only link 只消费已交付原生文件及描述，不调用 PM 或 Swift 源码编译。
+普通 build/run/test 以及 library build、`--emit-slib` 完成所选 source Cone 闭包内的 Swift 生产；library／emit-slib 交付 `.slib` 及配套 `<slib-stem>.native/`。后者包含实际库、同次生成的配套原生文件与资源，以及使用相对路径的 `native-outputs.json` 链接／部署描述；同一数据作为结构化 `native_outputs` 交给链接／部署工具。完整生产配方及 Swift 内容不进入 `.slib` 或 Scoop 语言编译键。普通项目构建按选定的预编译依赖路径自动消费相邻配套描述，包括第 9.1 节的随包静态库，并在交付新库时一并转交（实现规范 2.8.1）。显式 artifact-only link 通过 `--library-path` 消费已交付原生文件及描述，不调用 PM 或 Swift 源码编译。
 
 check、doc、fmt、AST 观察和 LSP 只需展开后的语言输入，不启动 Swift 构建；members／metadata／resolve／fetch 只负责 Cone 来源与声明，不代替 SwiftPM 获取依赖。只有实际要求原生产物的 driver 请求才进入 Swift 节点。源码 package 默认也不构建 Swift，显式 `package --check` 通过普通 driver 验收时才使用同一生产流程。
 
