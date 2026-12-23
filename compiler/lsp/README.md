@@ -164,3 +164,5 @@ import 语法完整但目标无法解析时，成功的导入项仍保留，同�
 预编译 core／标准库的正式进程覆盖位于 `tests/fixtures/lsp`，使用显式准备的 sysroot，按 fixture runner 的 `--scoop-lsp` 参数选择服务器。
 
 `scoop/exports` 从消费 Cone 查询直接依赖的公开函数和重载，保留持久身份、重导出路径和结构化源码签名。用法与能力协商见[公开函数与重载](../../docs/language-service/CLI.md#公开函数与重载)。
+
+`scoop/members` 支持按公开类型路径、包或函数签名中的具名类型批量查询属性、方法、继承、构造器和枚举载荷。可额外列出适用的扩展。用法、类型实参与身份边界见[公开类型与成员](../../docs/language-service/CLI.md#公开类型与成员)。

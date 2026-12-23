@@ -159,6 +159,9 @@ mod properties;
 mod release;
 mod scope;
 mod semantic_queries;
+pub use semantic_queries::public_members::{
+    ImportedApi, ImportedExtensionProperty, ImportedMembers, ImportedParameter, ImportedType,
+};
 mod shared;
 mod signatures;
 mod snapshot_arena;

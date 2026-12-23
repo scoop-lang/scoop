@@ -11,6 +11,13 @@ use serde_json::{Value, json};
 
 use super::{Document, Query, QueryKind, client::Client};
 
+pub(super) fn member_type(input: &str) -> Result<Value, String> {
+    if let Some((kind @ ("type" | "genericType"), id)) = input.split_once(':') {
+        return Ok(json!({"kind":kind,"id":id}));
+    }
+    serde_json::from_str(input).map_err(|e| format!("invalid nominal type JSON: {e}"))
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Output {
@@ -94,7 +101,8 @@ pub(super) fn execute(query: &Query) -> QueryResult<Output> {
             )?;
             let value = match client.request(method, params) {
                 Err(mut error)
-                    if method == "scoop/exports" && error.code == C::E2505.to_string() =>
+                    if matches!(method, "scoop/exports" | "scoop/members")
+                        && error.code == C::E2505.to_string() =>
                 {
                     // Project loading diagnostics may arrive after the failed request.
                     if !manifest {
@@ -134,7 +142,10 @@ pub(super) fn execute(query: &Query) -> QueryResult<Output> {
         diagnostics
             .iter()
             .all(|params| params.diagnostics.is_empty())
-    } else if matches!(query.kind, QueryKind::Exports { .. }) {
+    } else if matches!(
+        query.kind,
+        QueryKind::Exports { .. } | QueryKind::Members { .. }
+    ) {
         result["items"].as_array().is_some_and(|items| {
             items
                 .iter()
@@ -250,6 +261,7 @@ impl QueryKind {
             Self::Implementation(_) => "implementation",
             Self::SuperDeclarations(_) => "super-declarations",
             Self::Exports { .. } => "exports",
+            Self::Members { .. } => "members",
             Self::References(_) => "references",
             Self::Symbols(_) => "symbols",
             Self::Diagnostics(_) => "diagnostics",
@@ -275,6 +287,19 @@ impl QueryKind {
             Self::TypeDefinition(p) => positioned("textDocument/typeDefinition", p),
             Self::Implementation(p) => positioned("textDocument/implementation", p),
             Self::SuperDeclarations(p) => positioned("scoop/superDeclarations", p),
+            Self::Members {
+                document,
+                provider,
+                names,
+                package,
+                types,
+                member_names,
+                include_extensions,
+            } => (
+                "scoop/members",
+                document,
+                json!({"provider":provider,"names":names,"package":package,"types":types,"memberNames":member_names,"includeExtensions":include_extensions}),
+            ),
             Self::Exports {
                 document,
                 provider,

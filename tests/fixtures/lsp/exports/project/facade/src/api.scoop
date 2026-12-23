@@ -1,3 +1,5 @@
 package test.facade
 
 public import test.scores.pick as choose
+public import test.model.Options as Settings
+public import test.model.configure as setup

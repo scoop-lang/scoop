@@ -119,6 +119,29 @@ enum QueryKind {
         #[arg(long)]
         package: Option<String>,
     },
+    /// Inspect public types, including inherited members and enum payloads.
+    Members {
+        #[command(flatten)]
+        document: Document,
+        /// Locked direct dependency coordinate (group:name:version).
+        #[arg(long)]
+        provider: String,
+        /// Public type import path. Repeat for a batch in input order.
+        #[arg(long = "name", conflicts_with = "package")]
+        names: Vec<String>,
+        /// Exact package to enumerate, without subpackages.
+        #[arg(long)]
+        package: Option<String>,
+        /// Nominal type JSON from exports/members, or a typed declaration ID (type:ID or genericType:ID).
+        #[arg(long="type", conflicts_with="package",value_parser=query::member_type)]
+        types: Vec<serde_json::Value>,
+        /// Return only these member names. Repeat to select multiple names.
+        #[arg(long = "member")]
+        member_names: Vec<String>,
+        /// List importable extension functions and properties matching each receiver.
+        #[arg(long)]
+        include_extensions: bool,
+    },
     /// References, including the declaration.
     References(Position),
     /// Declarations in this document.

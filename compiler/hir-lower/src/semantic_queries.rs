@@ -17,6 +17,7 @@ mod fields;
 mod methods;
 mod parameters;
 mod properties;
+pub(crate) mod public_members;
 mod signatures;
 mod type_references;
 mod types;
