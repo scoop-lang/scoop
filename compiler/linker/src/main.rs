@@ -86,6 +86,7 @@ enum LinkMode {
 }
 
 fn main() -> ExitCode {
+    scoop_toolchain::completion::serve::<Cli>();
     let status = run().unwrap_or_else(|error| {
         let _ = writeln!(
             io::stderr(),

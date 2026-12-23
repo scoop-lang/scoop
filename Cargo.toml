@@ -52,6 +52,7 @@ rustc_apfloat = "=0.2.3"
 inkwell = { version = "0.11", default-features = false, features = ["llvm23-1-prefer-dynamic", "target-aarch64", "target-x86", "target-arm", "target-webassembly"] }
 llvm-sys = "231"
 clap = { version = "4", features = ["derive"] }
+clap_complete = { version = "=4.6.12", features = ["unstable-dynamic"] }
 annotate-snippets = "=0.12.16"
 insta = { version = "1" }
 petgraph = { version = "0.8.3", default-features = false, features = ["std"] }

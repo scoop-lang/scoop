@@ -54,21 +54,26 @@ pub(super) struct PmArgs {
     pub args: Vec<OsString>,
 }
 
-pub(super) fn execute(args: PmArgs, executable: Option<PathBuf>) -> BuildResult<ExitStatus> {
+pub(super) fn command(executable: Option<PathBuf>) -> BuildResult<Command> {
     let executable = match executable {
         Some(path) => path,
         None => std::env::current_exe()
             .map_err(config)?
             .with_file_name(format!("scoop-pm{}", std::env::consts::EXE_SUFFIX)),
     };
-    Command::new(&executable)
+    Ok(Command::new(executable))
+}
+
+pub(super) fn execute(args: PmArgs, executable: Option<PathBuf>) -> BuildResult<ExitStatus> {
+    let mut process = command(executable)?;
+    process
         .args(args.args)
         .scoop_spawn()
         .and_then(|mut child| child.wait())
         .map_err(|error| {
             config(format!(
                 "cannot run package manager {}: {error}",
-                executable.display()
+                std::path::Path::new(process.get_program()).display()
             ))
         })
 }

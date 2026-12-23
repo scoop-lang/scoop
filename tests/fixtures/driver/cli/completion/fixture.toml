@@ -1,0 +1,12 @@
+schema = 1
+name = "cli-shell-completion"
+inputs = ["check.py"]
+tools = ["scoop", "scoopc", "scoop-link", "scoop-lsp", "scoop-pm", "scoop-pgo", "python"]
+tags = ["cli", "driver", "completion"]
+
+[[steps]]
+name = "complete"
+argv = ["${python}", "${fixture}/check.py", "${scoop}", "${scoopc}", "${scoop-link}", "${scoop-lsp}", "${scoop-pm}", "${scoop-pgo}"]
+exit = 0
+stdout = "command and delegation checks passed\n"
+stderr = ""
