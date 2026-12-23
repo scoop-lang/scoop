@@ -113,6 +113,7 @@ pub(crate) fn initialize(params: InitializeParams) -> (Settings, InitializeResul
             experimental: Some(serde_json::json!({
                 "scoopSuperDeclarations": true,
                 "scoopExports": {"schema": 1},
+                "scoopMembers": {"schema": 1},
                 "scoopRelatedTests": true,
                 "scoopMemberHierarchy": true,
                 "scoopMoveDeclaration": versioned_edits,

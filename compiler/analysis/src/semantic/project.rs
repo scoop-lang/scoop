@@ -35,22 +35,12 @@ impl ProjectSemantics {
             .chain(self.dependencies.values().flat_map(|cached| &cached.inputs))
     }
 
-    pub fn export_view(
-        &mut self,
-        current: ConeIdentity,
-    ) -> Result<
-        (
-            scoop_hir::ImportedSemanticWorld<'_>,
-            &mut DeclarationAnalysis,
-        ),
-        Error,
-    > {
-        let providers = &self.dependencies[&current]
+    pub fn export_view(&mut self, current: ConeIdentity) -> Result<super::ExportView<'_>, Error> {
+        let inputs = self.dependencies[&current]
             .result
             .as_ref()
-            .map_err(Clone::clone)?
-            .providers;
-        let world = dependencies::world(&self.input, current, providers)?;
+            .map_err(Clone::clone)?;
+        let world = dependencies::world(&self.input, current, &inputs.providers)?;
         let analysis = self
             .declarations
             .get_mut(&current)
@@ -58,7 +48,11 @@ impl ProjectSemantics {
             .result
             .as_mut()
             .map_err(|e| e.clone())?;
-        Ok((world, analysis))
+        Ok(super::ExportView {
+            world,
+            analysis,
+            documentation: &inputs.documentation,
+        })
     }
 
     pub fn dependency_documentation(

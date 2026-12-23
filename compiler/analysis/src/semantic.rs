@@ -37,6 +37,16 @@ mod sources;
 mod type_hierarchy;
 pub use type_hierarchy::{TypeHierarchyDirection, TypeHierarchyNode, TypeHierarchyOrigin};
 
+/// A single consumer revision, including optional source-provider documentation.
+pub struct ExportView<'a> {
+    pub world: scoop_hir::ImportedSemanticWorld<'a>,
+    pub analysis: &'a mut DeclarationAnalysis,
+    pub documentation: &'a std::collections::BTreeMap<
+        ConeIdentity,
+        std::sync::Arc<scoop_hir::SemanticDocumentation>,
+    >,
+}
+
 #[derive(Clone, Debug)]
 pub enum ProjectAnalysisError {
     Cancelled,
@@ -128,13 +138,7 @@ impl SemanticSession {
         snapshot: &AnalysisSnapshot,
         source: SourceId,
         is_cancelled: impl Fn() -> bool + 'static,
-    ) -> Result<
-        (
-            scoop_hir::ImportedSemanticWorld<'_>,
-            &mut DeclarationAnalysis,
-        ),
-        ProjectAnalysisError,
-    > {
+    ) -> Result<ExportView<'_>, ProjectAnalysisError> {
         self.declarations(snapshot, source, is_cancelled)
             .map_err(Clone::clone)?
             .ok_or(ProjectAnalysisError::ConfigurationUnavailable)?;
