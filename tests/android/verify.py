@@ -13,7 +13,7 @@ MOBILE = Path(__file__).resolve().parents[1] / "hmos-native-app"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scoop", default="scoop")
+    parser.add_argument("--scoop", default="sco.exe" if os.name == "nt" else "scoop")
     parser.add_argument("--serial")
     parser.add_argument("--sysroot", type=Path, required=True)
     parser.add_argument("--ndk", type=Path, default=os.environ.get("ANDROID_NDK_HOME"))
@@ -23,6 +23,9 @@ def main():
     compiler = "clang.exe" if os.name == "nt" else "clang"
     (clang,) = (args.ndk / "toolchains/llvm/prebuilt").glob(f"*/bin/{compiler}")
     root = args.sysroot.resolve()
+    include = root / "include"
+    if not (include / "scoop_app.h").is_file():
+        include = root / "share/scoop/include"
     adb = ["adb", "-s", args.serial] if args.serial else ["adb"]
 
     def shell(*argv):
@@ -73,7 +76,7 @@ def main():
                 "-Wextra",
                 "-Werror",
                 "-I",
-                root / "include",
+                include,
                 MOBILE / "host.c",
                 "-ldl",
                 "-o",

@@ -21,6 +21,8 @@ scoop build ./app --release --target aarch64-linux-android \
 
 将共享库和依赖它的 JNI 桥放进 Android 工程的 `src/main/jniLibs/arm64-v8a/`。在加载回调以外调用 [scoop_app_init](../../runtime/include/scoop_app.h)，首次成功后保存函数表。Activity 重建时复用已有表。Java VM 附着和 Scoop 外来线程回调各自有生命周期，不能跨线程复用 `JNIEnv`。
 
+JNI 绑定见 [scoop.jni](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.jni)。完整 APK 的构建、签名和启动步骤见 [UI Gallery Android 示例](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/android)。
+
 ## 平台条件和版本
 
 - 源码条件为 `os = "android"`、`arch = "aarch64"` 和 `env = "bionic"`。与 Linux 共用实现时显式选择两个 OS。原生文件可用 `SCOOP_TARGET_OS_ANDROID` 和 `SCOOP_TARGET_ENV_BIONIC`。
@@ -28,6 +30,8 @@ scoop build ./app --release --target aarch64-linux-android \
 - 目标链接使用 Bionic、NDK compiler-rt 与 libunwind。启用 C++ 时附加静态 libc++ 和 libc++abi。动态 PIE 与共享库都按 16 KiB 对齐。打包时仍需检查三方库和 APK 内对齐，见 [Android 页大小要求](https://developer.android.com/guide/practices/page-sizes)。
 
 ## 编译器开发与验收
+
+工具链的 Android 系统库只有 `scoop.core` 和 `scoop.test`。开发 sysroot 也使用 `--part system`。应用从 registry 获取其他基础库和 UI 包，包括配套的 Skia 归档。维护这些库时使用对应仓库的 Android 工作区构建步骤，编译器仓库固定的源码快照只用于已有平台的库开发。
 
 按[脚本说明](../../scripts/README.md)准备 LLVM 和宿主工具，设置 `ANDROID_NDK_HOME` 指向 NDK r30 根目录。可用 `--android-ndk` 替代该环境变量。直接使用完整 NDK 构建原生输入时，`--native-sysroot` 指向其中 `toolchains/llvm/prebuilt/<host>/sysroot`。
 

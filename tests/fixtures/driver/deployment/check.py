@@ -71,13 +71,16 @@ def main():
     assert check_object(Path(sys.argv[3]).read_bytes(), expected)
     index_path = Path(sys.argv[4])
     index = cbor2.loads(index_path.read_bytes())
-    archive = index_path.parent / index[11]
+    # A prebuilt runtime may target an older OS than the application.
+    runtime_minimum = index[11]
+    assert runtime_minimum <= expected
+    archive = index_path.parent / index[12]
     with tempfile.TemporaryDirectory() as temporary:
         subprocess.run([sys.argv[6], "x", str(archive)], cwd=temporary, check=True)
         runtime = list(Path(temporary).glob("*.o"))
         assert len(runtime) == len(index[7]) > 0
         for path in runtime:
-            assert check_object(path.read_bytes(), expected), path
+            assert check_object(path.read_bytes(), runtime_minimum), path
     print("deployment matches")
 
 

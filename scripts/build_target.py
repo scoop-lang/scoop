@@ -175,7 +175,7 @@ def prepare(args, target, part, work, sysroot):
         return
 
     if part == "vendor-gui":
-        flags = native if target in (HMOS_TARGET, ANDROID_TARGET) else (["--cc", cc] if cc else [])
+        flags = native if target == HMOS_TARGET else (["--cc", cc] if cc else [])
         if target in LINUX_GNU_TARGETS:
             flags = ["--cc", llvm / "bin/clang"]
         dependency(UI / "scripts/build_skia.py", "skia", lib, [*flags, "--gn", args.gn])
