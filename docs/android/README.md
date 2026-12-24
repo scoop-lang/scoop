@@ -24,7 +24,7 @@ scoop build ./app --release --target aarch64-linux-android \
 ## 平台条件和版本
 
 - 源码条件为 `os = "android"`、`arch = "aarch64"` 和 `env = "bionic"`。与 Linux 共用实现时显式选择两个 OS。原生文件可用 `SCOOP_TARGET_OS_ANDROID` 和 `SCOOP_TARGET_ENV_BIONIC`。
-- Scoop、C 和 C++ 均以 `aarch64-linux-android30` 编译。应用的 `minSdk` 至少为 30。提升应用的 `targetSdk` 或 `compileSdk` 不会改变预编译库的最低版本。新 API 需要在宿主或平台适配层判断可用性，见[版本选择与帧回调示例](INVESTIGATION.md#1-怎样覆盖不同-android-版本)。
+- Scoop、C 和 C++ 均以 `aarch64-linux-android30` 编译。API 30 及以上共用一个目标和同一套预编译 runtime、基础库。应用的 `minSdk` 至少为 30。提升应用的 `targetSdk` 或 `compileSdk` 不会改变预编译库的最低版本。新 API 需要在宿主或平台适配层判断可用性，见[版本选择与帧回调示例](INVESTIGATION.md#1-怎样覆盖不同-android-版本)。
 - 目标链接使用 Bionic、NDK compiler-rt 与 libunwind。启用 C++ 时附加静态 libc++ 和 libc++abi。动态 PIE 与共享库都按 16 KiB 对齐。打包时仍需检查三方库和 APK 内对齐，见 [Android 页大小要求](https://developer.android.com/guide/practices/page-sizes)。
 
 ## 编译器开发与验收
@@ -44,4 +44,4 @@ python3 tests/android/verify.py --scoop "$PWD/target/debug/scoop" --sysroot "$SC
 
 [设备测试](../../tests/android/verify.py)通过 adb 选择设备，多台设备时指定 `--serial`。复用[移动 ELF 用例](../../tests/hmos-native-app)，测试输入和成功标记保留该用例中的鸿蒙字样。先运行带 UTF-8 参数的 Scoop 程序，覆盖移动 GC、catch 和 finally。再由 NDK C 宿主加载共享库，验证初始化成功与失败、重复初始化、C++ 异常、TLS 及预先存在的工作线程回调。
 
-本次在 Android 16 Google APIs ARM64 模拟器（API 36、4 KiB 页）上用解包后的目标和公共头通过设备测试。仍需在最低版本与 16 KiB 页设备实测。UI Gallery 与 JNI 示例由对应库仓库维护。
+使用解包后的目标和公共头构建一次，同一份可执行文件与共享库在 Google APIs ARM64 的 API 30（4 KiB 页）、API 35（16 KiB 页）、API 36（4 KiB 页）模拟器上均通过设备测试。UI Gallery 与 JNI 示例由对应库仓库维护。

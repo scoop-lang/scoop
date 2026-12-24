@@ -187,9 +187,11 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
     let musl = crate::LINUX_AARCH64_MUSL.contract().canonical_triple();
     assert_eq!(arm_linux.default_target, gnu);
     let hmos = crate::HMOS_AARCH64.contract().canonical_triple();
-    assert_eq!(arm_linux.distribution_targets, &[gnu, musl, hmos]);
+    let android = crate::ANDROID_AARCH64.contract().canonical_triple();
+    assert_eq!(arm_linux.distribution_targets, &[gnu, musl, hmos, android]);
     for host in crate::HOSTS {
         assert!(host.distribution_targets.contains(&hmos));
+        assert!(host.distribution_targets.contains(&android));
     }
     assert_eq!(
         crate::named_target("aarch64-linux-musl")
