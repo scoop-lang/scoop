@@ -110,6 +110,8 @@ scoop example start/hello
 
 桌面应用由 [scoop-bundle](https://github.com/scoop-lang/scoop-bundle) 打包。运行 `scoop install scoop:scoop-bundle` 安装，使用 `scoop bundle --help` 查看支持的格式。若安装的是 0.1.0，请先运行 `scoop install scoop:scoop-cli-generator`。
 
+Android 11 起的 ARM64 真机和模拟器使用 `scoopup target add aarch64-linux-android` 安装目标，支持命令行程序与 `native-app` 共享库。详见 [Android 构建与设备验证](docs/android/README.md)。
+
 移动应用工程工具也可从 Registry 单独安装。macOS 上用 [scoop-ios](https://github.com/scoop-lang/scoop-ios) 生成 Xcode 工程，macOS、Linux x86-64 和 Windows 上用 [scoop-hmos](https://github.com/scoop-lang/scoop-hmos) 生成 HarmonyOS 工程。
 
 ```sh

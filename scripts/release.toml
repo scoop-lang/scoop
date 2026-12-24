@@ -23,6 +23,7 @@ wasm32-wasip1 = ["scoop.core", "scoop.test"]
 wasm32-wasip2 = ["scoop.core", "scoop.test"]
 wasm32-wasip3 = ["scoop.core", "scoop.test"]
 wasm32-unknown-wasmgc = ["scoop.core", "scoop.test"]
+android = ["scoop.core", "scoop.test"]
 hmos = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",
     "scoop.core", "scoop.crypto", "scoop.http", "scoop.http.asyncio", "scoop.http.client",
@@ -52,6 +53,11 @@ ios = [
 [targets.wasm32-unknown-wasmgc]
 memory = "memory32"
 features = "gc,typed-function-references,multi-value,exception-handling"
+
+[targets.aarch64-linux-android]
+cpu = "generic"
+minimum_os = "Android 11 (API 30)"
+build_system = "Scoop LLVM and Android NDK r30"
 
 [targets.aarch64-apple-darwin]
 cpu = "generic"

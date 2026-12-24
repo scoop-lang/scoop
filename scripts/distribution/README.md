@@ -20,7 +20,7 @@ scoop install scoop:scoop-api
 scoop api show String --cone scoop.core
 ```
 
-宿主包包含驱动、编译器、链接器、PM、LSP、扩展命令、LLVM、LLDB、调试 Python、公共头和许可证。Windows 驱动名为 `sco.exe`。每个目标包包含 core、test、四种 runtime 及其链接资源。支持 profiling 的目标还包括训练和反馈变体。MinGW 和鸿蒙目标的 SDK 文件在各自包内。Windows MSVC 目标使用已安装的 Visual Studio C++ 工具和 Windows SDK。
+宿主包包含驱动、编译器、链接器、PM、LSP、扩展命令、LLVM、LLDB、调试 Python、公共头和许可证。Windows 驱动名为 `sco.exe`。每个目标包包含 core、test、四种 runtime 及其链接资源。支持 profiling 的目标还包括训练和反馈变体。MinGW、Android ARM64 和鸿蒙目标的 SDK 文件在各自包内。[Android ARM64](../../docs/android/README.md) 从 API 30 起支持动态 PIE 与 native-app 共享库。Windows MSVC 目标使用已安装的 Visual Studio C++ 工具和 Windows SDK。
 
 每次构建通过 `--target <triple>` 选择已装目标。Windows x64 的一个宿主工具链支持 MSVC UCRT、LLVM-MinGW MSVCRT 与 LLVM-MinGW UCRT。其他 Scoop 库在项目的 `Cone.toml` 中声明，由 PM 按目标从配置的 registry 获取，缺省为 `https://registry.scoop-lang.org/`。
 

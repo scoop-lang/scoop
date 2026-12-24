@@ -12,18 +12,24 @@ impl ElfNamespace {
         let architecture = scoop_slib::ElfArchitecture::for_target(profile.id())
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2301, cause))?;
         for path in &self.paths {
-            // Driver executables and CRT objects are not source extern providers.
             let filename = path
                 .file_name()
                 .and_then(|name| name.to_str())
                 .unwrap_or_default();
-            if !filename.ends_with(".a") && !filename.contains(".so") {
+            // Android supplies atexit and pthread_atfork in the selected CRT
+            // object. They bind inside the output, not through a system DSO.
+            let crt =
+                profile.id() == scoop_target_data::ANDROID_AARCH64.id() && filename.ends_with(".o");
+            if !crt && !filename.ends_with(".a") && !filename.contains(".so") {
                 continue;
             }
             let bytes = std::fs::read(path)
                 .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
             let mut symbols = BTreeMap::new();
-            let (kind, name, interface) = if bytes.starts_with(b"!<arch>\n") {
+            let (kind, name, interface) = if crt {
+                symbols = exports(&bytes, architecture)?;
+                (NativeFileKind::Object, filename.to_owned(), None)
+            } else if bytes.starts_with(b"!<arch>\n") {
                 let archive = ArchiveFile::parse(bytes.as_slice())
                     .map_err(|cause| error(scoop_source::DiagnosticCode::E2305, cause))?;
                 for member in archive.members() {

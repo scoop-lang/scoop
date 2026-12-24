@@ -8,6 +8,7 @@ from pathlib import Path
 
 import explicit_sdk
 import package_windows
+import prepare_android
 import prepare_hmos
 import prepare_support
 import release_build
@@ -15,6 +16,7 @@ from build_support import RELEASE_CONFIG, ROOT, build_lock
 from library_sources import BUNDLED_CONES, UI
 from prepare_sysroot import cone_plan, publish_files
 from target_catalog import (
+    ANDROID_TARGET,
     ARMHF_TARGETS,
     COMPILATION_TARGETS,
     EXPLICIT_TARGETS,
@@ -31,6 +33,9 @@ PARTS = ("target-native", "system", "vendor-base", "base", "vendor-gui", "gui", 
 
 def arguments(parser, *, development=False):
     parser.add_argument("--sysroot", type=Path, help="Destination development sysroot")
+    parser.add_argument(
+        "--android-ndk", type=Path, default=os.environ.get("ANDROID_NDK_HOME") or None
+    )
     parser.add_argument("--gnu-cc")
     parser.add_argument("--musl-cc", default="musl-gcc")
     if development:
@@ -95,6 +100,13 @@ def prepare(args, target, part, work, sysroot):
             sdk = explicit_sdk.arm_sysroot(args.download_dir, args.work_dir / "armhf", target)
         elif target in WASI_TARGETS:
             sdk = explicit_sdk.wasi_sysroot(args.download_dir, lib / "native", target)
+    elif target == ANDROID_TARGET:
+        cc = llvm / "bin" / ("clang.exe" if os.name == "nt" else "clang")
+        sdk = lib / "native/sysroot"
+        if part in ("target-native", "vendor-base") and args.android_ndk:
+            sdk = prepare_android.stage_native_sdk(args.android_ndk, lib / "native")
+        if not sdk.is_dir():
+            raise ValueError(f"{target} requires --android-ndk or prepared {sdk}")
     elif target == HMOS_TARGET:
         cc = llvm / "bin" / ("clang.exe" if os.name == "nt" else "clang")
         sdk = lib / "native/sysroot"
@@ -132,7 +144,7 @@ def prepare(args, target, part, work, sysroot):
         if target == WASM_GC:
             dependency("build_pcre2.py", "pcre2", lib, [])
             return
-        flags = native if target == HMOS_TARGET else compiler
+        flags = native if target in (HMOS_TARGET, ANDROID_TARGET) else compiler
         openssl = (
             package_windows.openssl_arguments(args, target) if facts["os"] == "windows" else []
         )
@@ -163,7 +175,7 @@ def prepare(args, target, part, work, sysroot):
         return
 
     if part == "vendor-gui":
-        flags = native if target == HMOS_TARGET else (["--cc", cc] if cc else [])
+        flags = native if target in (HMOS_TARGET, ANDROID_TARGET) else (["--cc", cc] if cc else [])
         if target in LINUX_GNU_TARGETS:
             flags = ["--cc", llvm / "bin/clang"]
         dependency(UI / "scripts/build_skia.py", "skia", lib, [*flags, "--gn", args.gn])

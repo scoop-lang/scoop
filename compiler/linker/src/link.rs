@@ -157,7 +157,7 @@ fn link_inputs(
     let elf_scratch = if cfg!(windows)
         && matches!(
             profile,
-            ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::Hmos(_)
+            ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::MobileElf(_)
         ) {
         Some(
             tempfile::Builder::new()
@@ -223,8 +223,8 @@ fn link_inputs(
             linux.append_system_libraries(&mut command);
             elf::run(&mut command)?;
         }
-        ValidatedFinalLinkProfile::Hmos(hmos) => {
-            let mut command = hmos
+        ValidatedFinalLinkProfile::MobileElf(mobile) => {
+            let mut command = mobile
                 .command(elf_directory, &candidate)
                 .map_err(|cause| error(cause.code(), cause))?;
             elf::append_inputs(
@@ -235,7 +235,7 @@ fn link_inputs(
                 retain_symbols,
                 dead_strip,
             )?;
-            hmos.append_system_libraries(&mut command);
+            mobile.append_system_libraries(&mut command);
             elf::run(&mut command)?;
         }
         ValidatedFinalLinkProfile::Windows(windows) => {
@@ -460,7 +460,7 @@ fn dump(
     text.push_str(match profile {
         ValidatedFinalLinkProfile::Wasi(_) => "link inputs: WASI command, cone/member order, runtime, libc, builtins\n",
         ValidatedFinalLinkProfile::Darwin(_) => "link inputs: startup, cone/member order, runtime/object order, libSystem\n",
-        ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::Hmos(_) => "link inputs: startup, cone/member order, runtime/object order, native CRT/libc/LLVM unwind\n",
+        ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::MobileElf(_) => "link inputs: startup, cone/member order, runtime/object order, native CRT/libc/LLVM unwind\n",
         ValidatedFinalLinkProfile::Windows(_) => "link inputs: Unicode startup, cone/member order, runtime/object order, COFF/import libraries, selected Windows CRT/LLVM unwind\n",
     });
     text.push_str(&inputs.native.dump());

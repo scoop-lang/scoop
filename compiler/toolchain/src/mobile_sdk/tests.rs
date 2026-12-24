@@ -6,47 +6,62 @@ use scoop_lir::ClangCompilerIdentityV1;
 use scoop_process::CommandExt;
 
 #[test]
-fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
-    let directory = tempfile::tempdir().unwrap();
-    let sysroot = directory.path().join("OHOS SDK/sysroot");
-    std::fs::create_dir_all(&sysroot).unwrap();
-    let target = scoop_target_data::HMOS_AARCH64;
-    let profile = scoop_target_data::clang_sysroot_c_bridge_profile(
-        target,
-        ClangCompilerIdentityV1::new([23, 1, 8], scoop_wire::sha256(b"test compiler")),
-    )
-    .unwrap();
-    let invocation = ValidatedCBridgeToolchainInvocation::new_clang_sysroot(
-        target,
-        profile,
-        directory.path().join(crate::host_executable_name("clang")),
-        sysroot.clone(),
-        OsString::from("test search path"),
-        None,
-    )
-    .unwrap();
-    let resolved = ResolvedTargetProfile::from_c_toolchain(
-        scoop_target_data::HMOS_AARCH64_LLVM_23_1,
-        invocation.clone(),
-    )
-    .unwrap();
-    let record = crate::native_invocation::ResolvedInvocation::from_target(&resolved).unwrap();
-    let encoded = serde_json::to_vec(&record).unwrap();
-    let decoded: crate::native_invocation::ResolvedInvocation =
-        serde_json::from_slice(&encoded).unwrap();
-    assert_eq!(decoded.into_target(TARGET, None).unwrap(), resolved);
-    let command =
-        invocation.object_compilation_command(Path::new("input.c"), Path::new("output.o"));
-    let arguments = command.get_args().collect::<Vec<_>>();
-    assert!(arguments.contains(&std::ffi::OsStr::new(TARGET)));
-    assert!(arguments.contains(&std::ffi::OsStr::new("-fno-emulated-tls")));
-    assert!(arguments.contains(&sysroot.as_os_str()));
-    assert!(arguments.contains(&std::ffi::OsStr::new("-fPIC")));
-    assert_eq!(invocation.target_os(), scoop_target_data::TargetOs::Hmos);
-    assert_eq!(
-        invocation.native_environment(),
-        scoop_target_data::NativeEnvironment::Hmos
-    );
+fn mobile_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
+    use scoop_target_data::{NativeEnvironment, TargetOs};
+    for (selection, triple, os, env) in [
+        (
+            scoop_target_data::HMOS_AARCH64_LLVM_23_1,
+            TARGET,
+            TargetOs::Hmos,
+            NativeEnvironment::Hmos,
+        ),
+        (
+            scoop_target_data::ANDROID_AARCH64_LLVM_23_1,
+            "aarch64-linux-android30",
+            TargetOs::Android,
+            NativeEnvironment::Android,
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let sysroot = directory.path().join("Mobile SDK/sysroot");
+        std::fs::create_dir_all(&sysroot).unwrap();
+        let target = selection.target();
+        let profile = scoop_target_data::clang_sysroot_c_bridge_profile(
+            target,
+            ClangCompilerIdentityV1::new([23, 1, 8], scoop_wire::sha256(b"test compiler")),
+        )
+        .unwrap();
+        let invocation = ValidatedCBridgeToolchainInvocation::new_clang_sysroot(
+            target,
+            profile,
+            directory.path().join(crate::host_executable_name("clang")),
+            sysroot.clone(),
+            OsString::from("test search path"),
+            None,
+        )
+        .unwrap();
+        let resolved =
+            ResolvedTargetProfile::from_c_toolchain(selection, invocation.clone()).unwrap();
+        let record = crate::native_invocation::ResolvedInvocation::from_target(&resolved).unwrap();
+        let encoded = serde_json::to_vec(&record).unwrap();
+        let decoded: crate::native_invocation::ResolvedInvocation =
+            serde_json::from_slice(&encoded).unwrap();
+        assert_eq!(
+            decoded
+                .into_target(target.contract().canonical_triple(), None)
+                .unwrap(),
+            resolved
+        );
+        let command =
+            invocation.object_compilation_command(Path::new("input.c"), Path::new("output.o"));
+        let arguments = command.get_args().collect::<Vec<_>>();
+        assert!(arguments.contains(&std::ffi::OsStr::new(triple)));
+        assert!(arguments.contains(&std::ffi::OsStr::new("-fno-emulated-tls")));
+        assert!(arguments.contains(&sysroot.as_os_str()));
+        assert!(arguments.contains(&std::ffi::OsStr::new("-fPIC")));
+        assert_eq!(invocation.target_os(), os);
+        assert_eq!(invocation.native_environment(), env);
+    }
     assert!(
         scoop_target_data::clang_sysroot_c_bridge_profile(
             scoop_target_data::LINUX_AARCH64_MUSL,
@@ -60,8 +75,19 @@ fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
 #[ignore = "requires SCOOP_HMOS_NATIVE_SYSROOT and host LLVM 23"]
 fn sdk_clang_builds_cpp_shared_library_with_native_tls_and_ohos_runtime() {
     let sdk = std::env::var_os("SCOOP_HMOS_NATIVE_SYSROOT").expect("OHOS native SDK sysroot");
+    sdk_cpp_shared_library(TARGET, sdk);
+}
+
+#[test]
+#[ignore = "requires SCOOP_ANDROID_NATIVE_SYSROOT and host LLVM 23"]
+fn sdk_clang_builds_cpp_shared_library_with_native_tls_and_android_runtime() {
+    let sdk = std::env::var_os("SCOOP_ANDROID_NATIVE_SYSROOT").expect("NDK sysroot");
+    sdk_cpp_shared_library("aarch64-linux-android", sdk);
+}
+
+fn sdk_cpp_shared_library(triple: &str, sdk: OsString) {
     let target = ResolvedTargetProfile::resolve_with(
-        TARGET,
+        triple,
         &CToolchainOptions {
             native_sysroot: Some(sdk.into()),
             ..Default::default()
@@ -72,7 +98,7 @@ fn sdk_clang_builds_cpp_shared_library_with_native_tls_and_ohos_runtime() {
     let source = directory.path().join("library.cpp");
     let object = directory.path().join("library.o");
     let archive = directory.path().join("libscoop_program.a");
-    let library = directory.path().join("libscoop_hmos_test.so");
+    let library = directory.path().join("libscoop_mobile_test.so");
     std::fs::write(
         &source,
         r#"
@@ -112,7 +138,7 @@ extern "C" int scoop_app_init(const void *input, void *, void *) {
             .symbols()
             .any(|symbol| symbol.name().unwrap_or_default().starts_with("__emutls"))
     );
-    let ValidatedFinalLinkProfile::Hmos(profile) = target
+    let ValidatedFinalLinkProfile::MobileElf(profile) = target
         .final_link_with_cxx(
             &FinalLinkOptions {
                 output_kind: FinalOutputKind::SharedLibrary,
@@ -123,7 +149,7 @@ extern "C" int scoop_app_init(const void *input, void *, void *) {
         )
         .unwrap()
     else {
-        panic!("expected HMOS final link")
+        panic!("expected mobile ELF final link")
     };
     let output = Command::new(crate::clang_sdk::llvm_tool("llvm-ar", None).unwrap())
         .arg("rcs")

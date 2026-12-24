@@ -26,6 +26,7 @@ from build_support import (
 )
 from library_sources import BASE
 from target_catalog import (
+    ANDROID_TARGET,
     COMPILATION_TARGETS,
     CROSS_NATIVE_TARGETS,
     HMOS_TARGET,
@@ -119,7 +120,7 @@ def prepare(args):
         configure.insert(0, emcmake)
         options["CMAKE_C_FLAGS"] = "-sSUPPORT_LONGJMP=wasm -sWASM_LEGACY_EXCEPTIONS=0"
         options["PCRE2_SUPPORT_JIT"] = "OFF"
-    elif args.target not in CROSS_NATIVE_TARGETS or args.target == HMOS_TARGET:
+    elif args.target not in CROSS_NATIVE_TARGETS or args.target in (ANDROID_TARGET, HMOS_TARGET):
         release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
         options["CMAKE_C_FLAGS"] = cpu_flag(configuration["arch"], release["cpu"])
     if ninja:

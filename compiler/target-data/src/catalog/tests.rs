@@ -22,6 +22,21 @@ fn hmos_has_independent_identity_and_reuses_the_aapcs64_backend() {
 }
 
 #[test]
+fn android_arm64_uses_one_api_30_backend_for_devices_and_emulators() {
+    let target = crate::named_target("aarch64-linux-android").unwrap();
+    assert_eq!(
+        (target.source_os(), target.source_arch(), target.env),
+        ("android", "aarch64", "bionic")
+    );
+    assert_eq!(target.llvm_triple, "aarch64-linux-android30");
+    assert_eq!(
+        target.selection.backend(),
+        crate::LINUX_AARCH64_GNU_LLVM_23_1.backend()
+    );
+    assert_ne!(target.selection.target().id(), crate::HMOS_AARCH64.id());
+}
+
+#[test]
 fn backend_machine_policies_are_explicit_catalog_contracts() {
     assert_eq!(
         crate::LLVM_23_1_DARWIN_AARCH64.contract().red_zone,
@@ -107,6 +122,10 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
                 crate::DeploymentProfile::Hmos,
                 crate::FinalLinkProfile::Hmos
             ) | (
+                crate::TargetOs::Android,
+                crate::DeploymentProfile::Android,
+                crate::FinalLinkProfile::Android
+            ) | (
                 crate::TargetOs::Windows,
                 crate::DeploymentProfile::Windows,
                 crate::FinalLinkProfile::Windows
@@ -121,6 +140,7 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
             | crate::TargetOs::Ios
             | crate::TargetOs::Linux
             | crate::TargetOs::Wasi
+            | crate::TargetOs::Android
             | crate::TargetOs::Hmos => scoop_lir::BackendDebugInformationFormatV1::Dwarf5,
             crate::TargetOs::Windows => scoop_lir::BackendDebugInformationFormatV1::CodeView,
         };

@@ -32,6 +32,7 @@ class CrossBuildTests(unittest.TestCase):
             ("wasm32-wasip1", "WASI", "wasm32", "wasm32-unknown-wasip1"),
             ("wasm32-wasip2", "WASI", "wasm32", "wasm32-unknown-wasip2"),
             ("wasm32-wasip3", "WASI", "wasm32", "wasm32-unknown-wasip3"),
+            ("aarch64-linux-android", "Linux", "aarch64", "aarch64-linux-android30"),
             ("aarch64-unknown-linux-ohos", "Linux", "aarch64", "aarch64-unknown-linux-ohos"),
         ):
             with self.subTest(target=target):
@@ -44,7 +45,7 @@ class CrossBuildTests(unittest.TestCase):
                     self.assertEqual(options[f"CMAKE_{lang}_COMPILER_TARGET"], llvm_triple)
                     self.assertEqual(
                         "-fno-emulated-tls" in options[f"CMAKE_{lang}_FLAGS"],
-                        target.endswith("-ohos"),
+                        target.endswith(("-ohos", "-android")),
                     )
 
 

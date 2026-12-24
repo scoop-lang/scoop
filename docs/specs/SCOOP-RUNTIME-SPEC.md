@@ -422,6 +422,8 @@ Windows native-app 在进入 managed 代码前关闭进程内 DbgHelp 符号解�
 
 HarmonyOS ARM64 native-app 使用同一初始化、函数表、callback attachment 和进程级存活合同。目标独立选择 OHOS C 工具链，并复用 POSIX OS services、ELF image / loaded-image、AArch64 固定帧和 AAPCS64 入口；所有原生输入使用 ELF TLS，不能混入 emulated TLS。宿主 Ability 或页面销毁不等同于 runtime shutdown，模块不得在进程退出前卸载。目标资源与最终链接见实现规范 2.8.3；不新增 runtime ABI 或 metadata 布局。
 
+Android ARM64 native-app 在 API 30 及以上复用同一进程级入口、ELF TLS、AAPCS64 栈帧、DWARF 展开和 ELF 映像注册。页长由运行环境提供。宿主在加载回调以外初始化并持有应用表，Activity 重建复用已初始化的表。JNI 的 JVM 线程附着与 Scoop callback attachment 各自遵守对应运行时的进出规则。
+
 ## 3. GC 契约
 
 GC stress 支持是显式的构建能力。默认 runtime 在 C 编译时排除 stress 专用实现和环境读取；`SCOOP_GC_STRESS_MOVE` 与 `SCOOP_GC_STRESS_MINOR` 对这种程序无效。`scoop --enable-gc-stress` 选择编入该能力的 runtime；运行时变量值为 `1` 时启用对应模式，为 `0` 或未设置时关闭。构建开关本身不自动开启 stress。

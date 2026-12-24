@@ -57,6 +57,7 @@ Swift 原生库第一阶段见 2.7.1～2.8.1 及 [Swift 设计](../swift-librari
 | `aarch64-unknown-linux-gnu` | `org.scoop-lang.target-profile/linux-aarch64-gnu/1` | AArch64 ELF64 relocatable | Linux/AArch64、glibc |
 | `aarch64-unknown-linux-musl` | `org.scoop-lang.target-profile/linux-aarch64-musl/1` | AArch64 ELF64 relocatable | Linux/AArch64、musl |
 | `aarch64-unknown-linux-ohos` | `org.scoop-lang.target-profile/hmos-aarch64/1` | AArch64 ELF64 relocatable | HarmonyOS/AArch64、OHOS libc |
+| `aarch64-linux-android` | `org.scoop-lang.target-profile/android-aarch64/1` | AArch64 ELF64 relocatable | Android/AArch64、Bionic libc |
 | `x86_64-unknown-linux-gnu` | `org.scoop-lang.target-profile/linux-x86-64-gnu/1` | ELF64 relocatable | Linux/amd64、glibc |
 | `x86_64-unknown-linux-musl` | `org.scoop-lang.target-profile/linux-x86-64-musl/1` | ELF64 relocatable | Linux/amd64、musl |
 | `x86_64-pc-windows-msvc-ucrt` | `org.scoop-lang.target-profile/windows-x86-64-msvc-ucrt/1` | AMD64 COFF | Windows/amd64、Microsoft UCRT |
@@ -1896,6 +1897,12 @@ macOS、Linux、Windows 宿主运行自身配套的 LLVM Clang / LLD。`--cc`、
 C、C++、generated-C、runtime 与 startup 使用同一 OHOS triple、目标 sysroot、Armv8-A 和 `-fno-emulated-tls`；Scoop 机器代码及原生代码均使用 ELF TLS。C++ 系统头搜索参数用于源码预处理与直接源码编译；已预处理 translation unit 的对象编译不再传入头搜索参数，保留用户的严格警告设置。C producer contract 记录独立 HMOS 平台、实际 Clang identity 和原生 TLS flags。runtime 复用 POSIX 线程 / 虚拟内存、ELF loaded-image 和现有 AAPCS64 frame / entry / shim。
 
 最终输出为动态 PIE 或 native-app 共享库，静态模式为无效目标组合。HMOS profile 显式选择 CRT、OHOS libc、compiler-rt 与 LLVM unwind；C++ 模式使用目标 libc++ / libc++abi，和 C 模式共享同一个 unwind 来源。PIE 的解释器为 `/lib/ld-musl-aarch64.so.1`。复用 GNU ELF plan 的 SONAME、导出表、metadata RELRO 和链接选项；native-app 仍仅导出 `scoop_app_init`，生命周期遵守运行时规范 2.8.1。宿主 SDK 的链接查找目录不作为设备运行路径写入 RUNPATH；应用所需动态库由宿主工程一起打包。
+
+#### 2.8.4 Android ARM64 原生产物
+
+`aarch64-linux-android` 对应 APK 的 `arm64-v8a`。目标身份固定为 API 30 基线，LLVM、Clang、C++、runtime 与最终链接统一使用 `aarch64-linux-android30`。采用 LP64、AAPCS64、原生 ELF TLS 和 Itanium/DWARF 展开，保留平台寄存器 x18。可复用该目标的库构建更高 minSdk 的应用。宿主的 compileSdk、targetSdk 不参与 Scoop 目标选择。
+
+宿主使用配套 LLVM 23 的 Clang 与 LLD，目标头、API 30 链接桩、CRT、compiler-rt、libunwind 和 C++ 静态运行库来自同一 Android NDK。默认使用目标包 `native/sysroot`，也可用 `--native-sysroot` 指向 NDK 的 LLVM prebuilt 下的 sysroot。动态 PIE 的解释器为 `/system/bin/linker64`。native-app 生成带 SONAME 的共享库，导出 `scoop_app_init`。两种输出的可加载段均按 16 KiB 对齐。拒绝全静态链接和独立 unwind prefix。
 
 ### 2.9 虚方法与接口分派
 

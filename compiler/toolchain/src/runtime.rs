@@ -73,7 +73,7 @@ impl ValidatedRuntimeBuildProfile {
                 sources::UNIX_TRACE,
                 sources::DARWIN_MAPPING_OPS,
             ),
-            TargetOs::Linux | TargetOs::Hmos => (
+            TargetOs::Linux | TargetOs::Hmos | TargetOs::Android => (
                 sources::LINUX_OS,
                 &["-pthread"],
                 sources::UNIX_TRACE,
@@ -133,7 +133,7 @@ impl ValidatedRuntimeBuildProfile {
                     "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_static_metadata_image_ops",
                 ),
                 (
-                    TargetOs::Linux | TargetOs::Hmos,
+                    TargetOs::Linux | TargetOs::Hmos | TargetOs::Android,
                     NativeObjectFormat::Elf64 | NativeObjectFormat::Elf32,
                 ) => (
                     sources::LINUX_ELF_LOADED_IMAGE,
@@ -227,6 +227,7 @@ impl ValidatedRuntimeBuildProfile {
                 | TargetOs::Ios
                 | TargetOs::Linux
                 | TargetOs::Hmos
+                | TargetOs::Android
                 | TargetOs::Windows => {
                     if cfg!(feature = "gc-serial") {
                         CollectorExecution::Serial
@@ -236,15 +237,19 @@ impl ValidatedRuntimeBuildProfile {
                 }
             },
             foreign_threads: match definition.os {
-                TargetOs::Darwin | TargetOs::Ios | TargetOs::Linux | TargetOs::Hmos => {
-                    sources::PTHREAD_ATTACHMENTS
-                }
+                TargetOs::Darwin
+                | TargetOs::Ios
+                | TargetOs::Linux
+                | TargetOs::Hmos
+                | TargetOs::Android => sources::PTHREAD_ATTACHMENTS,
                 TargetOs::Windows | TargetOs::Wasi => sources::SCOPED_ATTACHMENTS,
             },
             modules: match definition.os {
-                TargetOs::Darwin | TargetOs::Ios | TargetOs::Linux | TargetOs::Hmos => {
-                    sources::MODULES
-                }
+                TargetOs::Darwin
+                | TargetOs::Ios
+                | TargetOs::Linux
+                | TargetOs::Hmos
+                | TargetOs::Android => sources::MODULES,
                 TargetOs::Windows | TargetOs::Wasi => &[],
             },
             arch,

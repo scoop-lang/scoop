@@ -26,6 +26,7 @@ from build_support import (
 from compression_backends import PACKAGES
 from library_sources import BASE
 from target_catalog import (
+    ANDROID_TARGET,
     CROSS_NATIVE_TARGETS,
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
@@ -143,7 +144,10 @@ def prepare(package, args):
         BUILD_SHARED_LIBS="OFF",
         BUILD_TESTING="OFF",
         CMAKE_C_FLAGS=cpu_flag(native_configuration(args.target)["arch"], release["cpu"])
-        if release and (args.target not in CROSS_NATIVE_TARGETS or args.target == HMOS_TARGET)
+        if release
+        and (
+            args.target not in CROSS_NATIVE_TARGETS or args.target in (ANDROID_TARGET, HMOS_TARGET)
+        )
         else "",
     )
     msvc = native_configuration(args.target)["native_environment"] == "MicrosoftUcrt"
@@ -183,8 +187,8 @@ def prepare(package, args):
             options.update(WITH_RUNTIME_CPU_DETECTION="OFF", WITH_OPTIM="OFF")
         if name == "zstd":
             # Scoop consumes pre-shared dictionaries, not the optional trainer
-            # whose Linux qsort_r dependency is absent from the OHOS SDK.
-            if args.target in (HMOS_TARGET, *WASI_TARGETS):
+            # whose qsort_r dependency is absent from several target SDKs.
+            if args.target in (ANDROID_TARGET, HMOS_TARGET, *WASI_TARGETS):
                 options["ZSTD_BUILD_DICTBUILDER"] = "OFF"
             options["CMAKE_ASM_COMPILER"] = cc
             options["CMAKE_ASM_COMPILER_TARGET"] = options["CMAKE_C_COMPILER_TARGET"]

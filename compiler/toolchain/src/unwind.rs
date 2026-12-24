@@ -33,13 +33,16 @@ pub fn runtime_unwind_include(
     if backend.unwind_provider == scoop_lir::UnwindProviderV1::Explicit {
         return Ok(None);
     }
-    if scoop_target_data::definition(target.id())
-        .is_some_and(|definition| definition.os == scoop_target_data::TargetOs::Hmos)
-    {
+    if scoop_target_data::definition(target.id()).is_some_and(|definition| {
+        matches!(
+            definition.os,
+            scoop_target_data::TargetOs::Hmos | scoop_target_data::TargetOs::Android
+        )
+    }) {
         if prefix.is_some() {
             return Err(ToolchainError::new(
                 scoop_source::DiagnosticCode::E2307,
-                "HMOS uses the selected OHOS SDK unwinder and Clang unwind headers".into(),
+                "mobile ELF targets use the selected SDK unwinder and Clang unwind headers".into(),
             ));
         }
         return Ok(None);

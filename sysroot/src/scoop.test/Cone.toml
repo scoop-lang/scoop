@@ -11,7 +11,7 @@ path = "src"
 
 [[sources]]
 path = "platform/native"
-when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
+when = { os = ["darwin", "linux", "ios", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "platform/wasm"
@@ -27,22 +27,22 @@ when = { env = "wasmgc" }
 
 [[native.sources]]
 path = "native/events.c"
-when = { os = ["darwin", "linux", "ios", "hmos", "windows", "wasi"] }
+when = { os = ["darwin", "linux", "ios", "hmos", "android", "windows", "wasi"] }
 [[native.sources]]
 path = "platform/wasi/capture.c"
 when = { os = "wasi" }
 [[native.sources]]
 path = "native/capture.c"
-when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
+when = { os = ["darwin", "linux", "ios", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/process.c"
-when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
+when = { os = ["darwin", "linux", "ios", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/process_result.c"
-when = { os = ["darwin", "linux", "ios", "hmos", "windows"] }
+when = { os = ["darwin", "linux", "ios", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/process_posix.c"
-when = { os = ["darwin", "linux", "ios", "hmos"] }
+when = { os = ["darwin", "linux", "ios", "hmos", "android"] }
 [[native.sources]]
 path = "native/process_windows.c"
 when = { os = "windows" }

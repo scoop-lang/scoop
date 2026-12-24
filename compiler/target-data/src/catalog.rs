@@ -7,6 +7,7 @@ pub enum TargetOs {
     Ios,
     Linux,
     Hmos,
+    Android,
     Windows,
     Wasi,
 }
@@ -18,6 +19,7 @@ impl TargetOs {
             Self::Ios => "ios",
             Self::Linux => "linux",
             Self::Hmos => "hmos",
+            Self::Android => "android",
             Self::Windows => "windows",
             Self::Wasi => "wasi",
         }
@@ -30,6 +32,7 @@ pub enum NativeEnvironment {
     LinuxGnu,
     LinuxMusl,
     Hmos,
+    Android,
     MicrosoftUcrt,
     LlvmMingwMsvcrt,
     LlvmMingwUcrt,
@@ -41,6 +44,7 @@ pub enum FinalLinkProfile {
     Darwin,
     Linux,
     Hmos,
+    Android,
     Windows,
     Wasi,
 }
@@ -50,6 +54,7 @@ pub enum DeploymentProfile {
     Apple(crate::ApplePlatform),
     Linux,
     Hmos,
+    Android,
     Windows,
     Wasi,
 }
@@ -60,6 +65,7 @@ impl FinalLinkProfile {
             Self::Darwin => "darwin",
             Self::Linux => "linux",
             Self::Hmos => "hmos",
+            Self::Android => "android",
             Self::Windows => "windows",
             Self::Wasi => "wasi",
         }
@@ -134,6 +140,7 @@ impl TargetDefinition {
             | TargetOs::Ios
             | TargetOs::Linux
             | TargetOs::Hmos
+            | TargetOs::Android
             | TargetOs::Windows => MutatorStorage::ThreadLocal,
         }
     }
@@ -152,6 +159,7 @@ impl TargetDefinition {
             DeploymentProfile::Wasi
             | DeploymentProfile::Linux
             | DeploymentProfile::Hmos
+            | DeploymentProfile::Android
             | DeploymentProfile::Windows => None,
         }
     }

@@ -15,7 +15,7 @@ pub(in crate::program) fn read(
     }))?;
     for (artifact, symbols) in closure.artifacts() {
         let target = symbols.native_requirements().target();
-        // Windows and HMOS supply their C++ runtime through the selected final-link
+        // Windows, Android and HMOS supply their C++ runtime through the selected final-link
         // profile and native object directives, rather than a Unix library name.
         let definition = scoop_target_data::definition(target.id()).ok_or_else(|| {
             error(
@@ -27,7 +27,9 @@ pub(in crate::program) fn read(
         if symbols.native_requirements().cxx()
             && !matches!(
                 definition.os,
-                scoop_target_data::TargetOs::Windows | scoop_target_data::TargetOs::Hmos
+                scoop_target_data::TargetOs::Windows
+                    | scoop_target_data::TargetOs::Hmos
+                    | scoop_target_data::TargetOs::Android
             )
         {
             use scoop_identity::{

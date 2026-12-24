@@ -14,7 +14,14 @@ import release_backend
 import release_explicit
 from build_support import ROOT
 from release_mingw import MINGW_TARGETS, PROBE_C, check_pe, registry_probe
-from target_catalog import HMOS_TARGET, TARGETS, WASM_GC, current_host, host_definition
+from target_catalog import (
+    ANDROID_TARGET,
+    HMOS_TARGET,
+    TARGETS,
+    WASM_GC,
+    current_host,
+    host_definition,
+)
 
 
 def smoke_targets(host, available):
@@ -26,7 +33,7 @@ def smoke_targets(host, available):
         t
         for t in link
         if t in local
-        and TARGETS[t]["os"] not in ("ios", "hmos")
+        and TARGETS[t]["os"] not in ("ios", "hmos", "android")
         and (definition["system"] != "Darwin" or t == definition["default_target"])
     }
     return link, execute
@@ -126,8 +133,8 @@ def main():
             dist, installed.parent / "explicit", host, args.fragments, check_api_docs
         )
     ios_targets = [t for t in link if TARGETS[t]["os"] == "ios"]
-    hmos_targets = [HMOS_TARGET] if HMOS_TARGET in link else []
-    desktop = [t for t in link if TARGETS[t]["os"] not in ("ios", "hmos")]
+    mobile_targets = [t for t in link if t in (ANDROID_TARGET, HMOS_TARGET)]
+    desktop = [t for t in link if TARGETS[t]["os"] not in ("ios", "hmos", "android")]
     for target in available:
         component = manifest["targets"][target]["target"]
         with tarfile.open(dist / manifest["archives"][component]["path"]) as package:
@@ -211,7 +218,7 @@ def main():
         if module.read_bytes()[:4] != b"\0asm":
             raise ValueError("Missing Wasm module")
         check_api_docs(installed, WASM_GC)
-    for target in hmos_targets:
+    for target in mobile_targets:
         library = installed.parent / "libscoop_app.so"
         subprocess.run(
             [
@@ -225,7 +232,7 @@ def main():
                 "--lockfile",
                 installed.parent / f"{target}.lock",
                 "--target-dir",
-                installed.parent / "hmos-build",
+                installed.parent / f"{target}-build",
                 "--soname",
                 "libscoop_app.so",
                 "-o",
@@ -247,7 +254,7 @@ def main():
             text=True,
         )
         if {line.split()[-1] for line in symbols.splitlines()} != {"scoop_app_init"}:
-            raise SystemExit(f"Unexpected HMOS exports: {symbols}")
+            raise SystemExit(f"Unexpected {target} exports: {symbols}")
         dynamic = subprocess.check_output(
             [
                 llvm / ("llvm-readobj" + suffix),
@@ -257,9 +264,28 @@ def main():
             ],
             text=True,
         )
-        if re.findall(r"\(NEEDED\).*\[(.*)\]", dynamic) != ["libc.so"] or re.findall(
-            r"\(RUNPATH\).*\[(.*)\]", dynamic
-        ) != ["$ORIGIN"]:
+        needed = set(re.findall(r"\(NEEDED\).*\[(.*)\]", dynamic))
+        runpaths = re.findall(r"\(RUNPATH\).*\[(.*)\]", dynamic)
+        if target == ANDROID_TARGET:
+            if "libc.so" not in needed or needed - {"libc.so", "libm.so", "libdl.so"} or runpaths:
+                raise SystemExit(f"Unexpected Android runtime dependencies: {dynamic}")
+            headers = subprocess.check_output(
+                [
+                    llvm / ("llvm-readobj" + suffix),
+                    "--elf-output-style=GNU",
+                    "--program-headers",
+                    library,
+                ],
+                text=True,
+            )
+            loads = [
+                line.split()[-1]
+                for line in headers.splitlines()
+                if line.lstrip().startswith("LOAD ")
+            ]
+            if not loads or any(int(align, 0) < 16384 for align in loads):
+                raise SystemExit(f"Expected 16 KiB aligned Android load segments: {headers}")
+        elif needed != {"libc.so"} or runpaths != ["$ORIGIN"]:
             raise SystemExit(f"Unexpected HMOS runtime dependencies: {dynamic}")
     for target in ios_targets:
         subprocess.run(

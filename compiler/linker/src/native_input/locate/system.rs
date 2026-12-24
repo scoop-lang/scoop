@@ -33,7 +33,9 @@ pub(super) fn find(
             })
         }
         ValidatedFinalLinkProfile::Linux(linux) => linux_library(key, profile, linux),
-        ValidatedFinalLinkProfile::Hmos(hmos) => hmos_library(key, profile, hmos, observed),
+        ValidatedFinalLinkProfile::MobileElf(mobile) => {
+            mobile_library(key, profile, mobile, observed)
+        }
         ValidatedFinalLinkProfile::Windows(windows) => {
             super::windows::system(key, profile, windows, observed)
         }
@@ -247,10 +249,10 @@ fn missing(key: &NativeLinkRequirementKey, profile: &ValidatedFinalLinkProfile) 
     )
 }
 
-fn hmos_library(
+fn mobile_library(
     key: &NativeLinkRequirementKey,
     profile: &ValidatedFinalLinkProfile,
-    hmos: &scoop_toolchain::HmosFinalLinkProfile,
+    mobile: &scoop_toolchain::MobileElfFinalLinkProfile,
     observed: &mut Vec<PathBuf>,
 ) -> Result<LibraryResolution, LinkError> {
     let requested = key.library().as_str();
@@ -258,7 +260,10 @@ fn hmos_library(
         return Err(missing(key, profile));
     }
     let alias = key.kind() != NativeLibraryKind::StaticArchive
-        && matches!(requested, "m" | "pthread" | "dl" | "rt" | "util");
+        && match mobile.startup_toolchain().target_os() {
+            scoop_target_data::TargetOs::Android => matches!(requested, "pthread" | "rt"),
+            _ => matches!(requested, "m" | "pthread" | "dl" | "rt" | "util"),
+        };
     let name = if alias { "c" } else { requested };
     let candidates = match key.kind() {
         NativeLibraryKind::StaticArchive => vec![(format!("lib{name}.a"), NativeFileKind::Archive)],
@@ -270,7 +275,7 @@ fn hmos_library(
         NativeLibraryKind::Framework => unreachable!("framework rejected above"),
     };
     for (file, kind) in candidates {
-        let path = hmos.system_library_directory().join(file);
+        let path = mobile.system_library_directory().join(file);
         observed.push(path.clone());
         if path
             .try_exists()

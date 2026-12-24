@@ -12,6 +12,7 @@ import package_manifest
 import package_windows
 import release_build
 from target_catalog import (
+    ANDROID_TARGET,
     COMPILATION_TARGETS,
     EXPLICIT_TARGETS,
     PROFILING_TARGETS,
@@ -42,7 +43,9 @@ def selected_targets(parser, args):
     allowed = set(produced)
     if args.scope == "all":
         allowed.update(
-            COMPILATION_TARGETS if args.prepared_sysroot else [WASM_GC, *EXPLICIT_TARGETS]
+            COMPILATION_TARGETS
+            if args.prepared_sysroot
+            else [WASM_GC, ANDROID_TARGET, *EXPLICIT_TARGETS]
         )
     if extra := set(targets) - set(allowed):
         parser.error(
