@@ -13,6 +13,7 @@ import release_build
 from build_support import RELEASE_CONFIG, ROOT, build_lock
 from package_libraries import library_files
 from target_catalog import (
+    ANDROID_TARGET,
     COMPILATION_TARGETS,
     HMOS_TARGET,
     PROFILING_TARGETS,
@@ -52,6 +53,8 @@ def target_licenses(sysroot, target):
         return
     if TARGETS[target]["os"] != "windows" and TARGETS[target]["exception_model"] != "Explicit":
         yield "libbacktrace", package_licenses.license_files(source / "libbacktrace")
+    if target == ANDROID_TARGET:
+        yield "Android-NDK", [lib / "native/NOTICE", lib / "native/NOTICE.toolchain"]
     if target in WASI_TARGETS:
         yield llvm("compiler-rt", "native/compiler-rt")
         directory = notices / "wasi-libc"

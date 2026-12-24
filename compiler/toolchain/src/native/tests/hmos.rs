@@ -5,7 +5,7 @@ use object::{Object, ObjectSymbol};
 #[ignore = "requires SCOOP_HMOS_NATIVE_SYSROOT and host LLVM 23"]
 fn preprocessed_cxx_builds_ohos_objects_with_strict_warnings() {
     let target = ResolvedTargetProfile::resolve_with(
-        crate::hmos::TARGET,
+        crate::mobile_sdk::TARGET,
         &crate::CToolchainOptions {
             native_sysroot: Some(
                 std::env::var_os("SCOOP_HMOS_NATIVE_SYSROOT")

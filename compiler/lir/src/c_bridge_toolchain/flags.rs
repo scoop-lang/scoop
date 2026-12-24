@@ -13,7 +13,7 @@ pub enum CanonicalCBridgeFlagContractV1 {
     LinuxClangAarch64,
     LinuxClangX86_64,
     WindowsClangAmd64,
-    HmosClangAarch64,
+    MobileElfClangAarch64,
     LinuxArmv7,
     WasiClang,
 }
@@ -40,7 +40,7 @@ impl CanonicalCBridgeFlagContractV1 {
                 CanonicalCBridgeFlagV1::NoBuiltinSubstitution,
                 CanonicalCBridgeFlagV1::SeparateFunctionAndDataSections,
             ],
-            Self::HmosClangAarch64 => &CanonicalCBridgeFlagV1::HMOS_CLANG_AARCH64,
+            Self::MobileElfClangAarch64 => &CanonicalCBridgeFlagV1::MOBILE_ELF_CLANG_AARCH64,
             Self::WindowsClangAmd64 => &CanonicalCBridgeFlagV1::WINDOWS_CLANG_AMD64,
         }
     }
@@ -127,7 +127,7 @@ impl CanonicalCBridgeFlagV1 {
         Self::Windows10Baseline,
         Self::ReproducibleCoff,
     ];
-    pub const HMOS_CLANG_AARCH64: [Self; 16] = [
+    pub const MOBILE_ELF_CLANG_AARCH64: [Self; 16] = [
         Self::SeparateFunctionAndDataSections,
         Self::ExplicitCanonicalTarget,
         Self::ExplicitResolvedSdkRoot,

@@ -1,3 +1,9 @@
+# Scoop 0.1.11
+
+新增 [Android ARM64](https://github.com/scoop-lang/scoop/blob/v0.1.11/docs/android/README.md) 交叉编译，支持 Android 11（API 30）及以上的 ARM64 设备和模拟器。安装 `scoopup toolchain install 0.1.11` 并选中该工具链后，用 `scoopup target add aarch64-linux-android` 添加目标。
+
+`scoop build --release --target aarch64-linux-android` 可生成命令行程序或 native-app 共享库。目标包带 API 30 的头文件、系统链接桩、C++ 运行库和四种 Scoop runtime。制作 APK 和使用模拟器仍需 Android SDK。
+
 # Scoop 0.1.10
 
 修复 Linux 上静态库与共享库使用同名符号时的链接失败。例如，应用可以继续使用 Skia 内置的静态 HarfBuzz，GTK 则通过它自己的依赖使用系统 HarfBuzz。无需在项目中额外声明动态 HarfBuzz。

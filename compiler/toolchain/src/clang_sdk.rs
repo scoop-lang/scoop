@@ -68,7 +68,15 @@ pub(crate) fn resolve(
 {WASI_PROBE}"#
         )
     } else {
-        PROBE.to_owned()
+        let required = if target == scoop_target_data::ANDROID_AARCH64 {
+            "!defined(__ANDROID__) || __ANDROID_API__ != 30"
+        } else {
+            "!defined(__OHOS__)"
+        };
+        format!(
+            "#if {required}\n#error wrong mobile SDK for {}\n#endif\n{PROBE}",
+            target.contract().canonical_triple()
+        )
     };
     std::fs::write(&source, probe)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
@@ -139,7 +147,7 @@ pub(crate) fn resolve(
         || object.kind() != ObjectKind::Relocatable
         || !object.is_little_endian()
         || !object.is_64()
-        || object.symbol_by_name("scoop_hmos_probe").is_none()
+        || object.symbol_by_name("scoop_mobile_probe").is_none()
     {
         return Err(error(
             scoop_source::DiagnosticCode::E2303,
@@ -150,10 +158,10 @@ pub(crate) fn resolve(
 }
 
 const PROBE: &str = "#include <stdint.h>\n#include <stdlib.h>\n#include <limits.h>\n\
-#if !defined(__OHOS__) || !defined(__aarch64__) || !defined(__clang__)\n\
-#error OHOS ARM64 Clang is required\n#endif\n\
+#if !defined(__aarch64__) || !defined(__clang__)\n\
+#error ARM64 Clang is required\n#endif\n\
 _Static_assert(CHAR_BIT == 8 && sizeof(void *) == 8 && sizeof(long) == 8, \"LP64 required\");\n\
-int scoop_hmos_probe(void) { return 0; }\n";
+int scoop_mobile_probe(void) { return 0; }\n";
 
 const WASI_PROBE: &str = "#include <stdint.h>\n#include <stdlib.h>\n#ifndef __wasi__\n#error WASI required\n#endif\n_Static_assert(sizeof(void*)==4 && sizeof(long)==4, \"ILP32 required\");\nint scoop_wasi_probe(void){return 0;}\n";
 
@@ -172,6 +180,12 @@ pub(crate) fn configure_c(target: LirTargetProfile, command: &mut Command, root:
             .arg("--sysroot")
             .arg(root);
     } else {
-        crate::hmos::configure_c(command, root);
+        let triple = scoop_target_data::definition(target.id())
+            .expect("registered target")
+            .llvm_triple;
+        command
+            .args(["-target", triple, "-march=armv8-a", "-fno-emulated-tls"])
+            .arg("--sysroot")
+            .arg(root);
     }
 }

@@ -66,7 +66,7 @@ impl ValidatedCxxToolchain {
             None => discovery::paired_driver(c)?,
         };
         let mut probe = c.driver_command_for(&driver, NativeCompilerFamily::Gcc);
-        crate::hmos::configure_cxx(&mut probe, c);
+        crate::mobile_sdk::configure_cxx(&mut probe, c);
         let compiler_macros = run(probe
             .args(["-dM", "-E", "-x", "c++", "-"])
             .stdin(Stdio::null()))?;
@@ -75,7 +75,7 @@ impl ValidatedCxxToolchain {
                 .map_err(|cause| error(scoop_source::DiagnosticCode::E2303, cause))?,
         )?;
         let mut probe = c.driver_command_for(&driver, family);
-        crate::hmos::configure_cxx(&mut probe, c);
+        crate::mobile_sdk::configure_cxx(&mut probe, c);
         let macros = run(probe
             .args(["-dM", "-E", "-x", "c++", "-include", "string", "-"])
             .stdin(Stdio::null()))?;

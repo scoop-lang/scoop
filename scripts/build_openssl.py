@@ -23,6 +23,7 @@ from build_support import (
 )
 from library_sources import BASE
 from target_catalog import (
+    ANDROID_TARGET,
     ARMHF_TARGETS,
     CROSS_NATIVE_TARGETS,
     HMOS_TARGET,
@@ -55,7 +56,9 @@ for name, (host, cc) in IOS_NATIVE_TARGETS.items():
     config = "ios64-xcrun" if ios_sdk(name) == "iphoneos" else "iossimulator-arm64-xcrun"
     TARGETS[name] = (config, cc, host)
 
-TARGETS[HMOS_TARGET] = ("linux-aarch64", "clang", None)
+# Both mobile builds use an explicit Clang triple and SDK. The OpenSSL
+# android-arm64 recipe instead probes for a full NDK and its host tools.
+TARGETS.update(dict.fromkeys((ANDROID_TARGET, HMOS_TARGET), ("linux-aarch64", "clang", None)))
 TARGETS.update(dict.fromkeys(ARMHF_TARGETS, ("linux-armv4", "clang", None)))
 
 OPTIONS = [

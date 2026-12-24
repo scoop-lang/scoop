@@ -9,6 +9,7 @@ on:
       - compiler/target-data/targets.toml
       - scripts/release.toml
       - scripts/explicit_sdk.py
+      - scripts/prepare_android.py
       - scripts/package_*.py
       - scripts/release_*.py
       - tests/explicit-frames/**
@@ -44,7 +45,7 @@ jobs:
       hosts: ${{ steps.version.outputs.hosts }}
     steps:
       - name: Check the HarmonyOS SDK setting before starting the builds
-        if: vars.SCOOP_HMOS_NATIVE_SDK == ''
+        if: github.event_name != 'pull_request' && vars.SCOOP_HMOS_NATIVE_SDK == ''
         run: |
           echo "::error::Set SCOOP_HMOS_NATIVE_SDK to the native SDK directory or its HTTPS archive URL"
           exit 1
@@ -68,13 +69,17 @@ jobs:
             echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
+          import json, os
           builders = {
               "aarch64-apple-darwin": "xcode-27",
               "x86_64-pc-windows-gnullvm": "windows-2025",
               "x86_64-unknown-linux-gnu": "ubuntu-26.04",
               "aarch64-unknown-linux-gnu": "ubuntu-26.04-arm",
           }
+          # Native CI already tests Apple on PRs. Reserve the additional
+          # Xcode packaging and installation jobs for full tagged releases.
+          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+              del builders["aarch64-apple-darwin"]
           print("hosts=" + " ".join(builders))
           print("matrix=" + json.dumps({"include": [
               {"runner": runner, "host": host} for host, runner in builders.items()
@@ -105,7 +110,7 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             build-essential ca-certificates clang curl git libffi-dev linux-libc-dev musl-tools \
-            python3 libgdbm-compat4 libncurses6 libncursesw6 libreadline8 libsqlite3-0 xz-utils zstd
+            python3 unzip libgdbm-compat4 libncurses6 libncursesw6 libreadline8 libsqlite3-0 xz-utils zstd
           # Use Jammy's Python build while preserving its compiled-in library prefix.
           mkdir -p /opt/jammy-tools
           ln -s /opt/jammy-tools /opt/hostedtoolcache
@@ -120,6 +125,18 @@ jobs:
           python-version: '3.13'
       - name: Check out platform headers
         run: python scripts/checkout_libraries.py --only base
+      - name: Prepare the Android ARM64 NDK inputs on Linux
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        run: |
+          zip="$RUNNER_TEMP/android-ndk-r30-linux.zip"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o "$zip"
+          echo "5107f898313790e449e87eee2183d9a20602dee9  $zip" | sha1sum -c -
+          llvm=android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64
+          unzip -q "$zip" 'android-ndk-r30/NOTICE*' "$llvm/sysroot/usr/include/*" \
+            "$llvm/sysroot/usr/lib/aarch64-linux-android/*" \
+            "$llvm/lib/clang/*/lib/linux/libclang_rt.builtins-aarch64-android.a" \
+            "$llvm/lib/clang/*/lib/linux/aarch64/libunwind.a" -d "$RUNNER_TEMP"
+          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/android-ndk-r30" >> "$GITHUB_ENV"
       - name: Prepare the HarmonyOS native SDK on its build host
         if: runner.os == 'macOS'
         env:
@@ -210,11 +227,12 @@ jobs:
       - name: Select the archives and fragments from this build
         run: |
           cd "tmp/dist/scoop-$RELEASE_VERSION"
-          mkdir -p ../../release-host ../../release-hmos ../../release-mingw ../../release-explicit ../../fragments
+          mkdir -p ../../release-host ../../release-android ../../release-hmos ../../release-mingw ../../release-explicit ../../fragments
           cp manifest-*.toml ../../fragments/
           while IFS= read -r file; do
             file=${file%$'\r'}
             case "$file" in
+              *-aarch64-linux-android.*) mv "$file" ../../release-android/ ;;
               *-aarch64-unknown-linux-ohos.*) mv "$file" ../../release-hmos/ ;;
               *-armv7-unknown-linux-*|*-wasm32-wasip[123].*) mv "$file" ../../release-explicit/ ;;
               *-windows-llvm-mingw-*) mv "$file" ../../release-mingw/ ;;
@@ -237,6 +255,13 @@ jobs:
         with:
           name: scoop-release-explicit
           path: tmp/release-explicit/*
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        with:
+          name: scoop-release-android-target
+          path: tmp/release-android/*
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
@@ -283,6 +308,11 @@ jobs:
           name: scoop-release-${{ matrix.host }}
           path: packages
       - uses: actions/download-artifact@v8
+        with:
+          name: scoop-release-android-target
+          path: packages
+      - uses: actions/download-artifact@v8
+        if: github.event_name != 'pull_request'
         with:
           name: scoop-release-hmos-target
           path: packages

@@ -5,6 +5,7 @@ from pathlib import Path
 from build_support import ROOT
 from library_sources import BUNDLED_CONES
 from target_catalog import (
+    ANDROID_TARGET,
     HMOS_TARGET,
     PROFILING_TARGETS,
     TARGETS,
@@ -38,7 +39,7 @@ def library_files(sysroot, target):
         names.append(f"unwind/lib/{builtins}")
     if target in WASI_TARGETS:
         names.append("native/sysroot")
-    if target == HMOS_TARGET:
+    if target in (ANDROID_TARGET, HMOS_TARGET):
         names.append("native")
     if facts["native_environment"].startswith("LlvmMingw"):
         names.append("toolchain")

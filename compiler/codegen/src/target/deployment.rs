@@ -7,7 +7,7 @@ pub(super) enum ObjectDeployment {
     Apple(ApplePlatform, DarwinPackedVersionV1),
     Linux,
     Wasi,
-    Hmos,
+    MobileElf,
     Windows,
 }
 
@@ -32,7 +32,7 @@ impl ObjectDeployment {
             }
             DeploymentProfile::Linux => Self::Linux,
             DeploymentProfile::Wasi => Self::Wasi,
-            DeploymentProfile::Hmos => Self::Hmos,
+            DeploymentProfile::Hmos | DeploymentProfile::Android => Self::MobileElf,
             DeploymentProfile::Windows => Self::Windows,
         }
     }
@@ -57,9 +57,10 @@ impl ObjectDeployment {
             (DeploymentProfile::Wasi, CBridgePlatformContractV1::ClangSysroot { .. }) => {
                 Ok(Self::Wasi)
             }
-            (DeploymentProfile::Hmos, CBridgePlatformContractV1::ClangSysroot { .. }) => {
-                Ok(Self::Hmos)
-            }
+            (
+                DeploymentProfile::Hmos | DeploymentProfile::Android,
+                CBridgePlatformContractV1::ClangSysroot { .. },
+            ) => Ok(Self::MobileElf),
             (DeploymentProfile::Windows, CBridgePlatformContractV1::Windows { .. }) => {
                 Ok(Self::Windows)
             }
@@ -77,7 +78,7 @@ impl ObjectDeployment {
     ) -> String {
         match self {
             Self::Apple(platform, version) => platform.llvm_triple(architecture, version),
-            Self::Linux | Self::Wasi | Self::Hmos | Self::Windows => llvm_triple.into(),
+            Self::Linux | Self::Wasi | Self::MobileElf | Self::Windows => llvm_triple.into(),
         }
     }
 }

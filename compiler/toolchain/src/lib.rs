@@ -28,9 +28,9 @@ mod final_link;
 mod generators;
 pub use generators::{GeneratorPrograms, record_generator_input};
 mod clang_sdk;
-mod hmos;
 mod linux_c;
 mod linux_target;
+mod mobile_sdk;
 mod windows_c;
 pub use windows_c::resolve_windows_c_toolchain;
 mod manifest;
@@ -59,8 +59,8 @@ mod windows_resource;
 
 pub use cxx::ValidatedCxxToolchain;
 pub use final_link::{
-    ElfLinkInputs, FinalLinkOptions, FinalOutputKind, HmosFinalLinkProfile, LinkMode,
-    LinuxFinalLinkProfile, ValidatedFinalLinkProfile, WasiFinalLinkProfile,
+    ElfLinkInputs, FinalLinkOptions, FinalOutputKind, LinkMode, LinuxFinalLinkProfile,
+    MobileElfFinalLinkProfile, ValidatedFinalLinkProfile, WasiFinalLinkProfile,
     WindowsFinalLinkProfile,
 };
 pub use linux_c::resolve_linux_c_toolchain;

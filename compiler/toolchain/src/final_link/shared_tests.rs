@@ -27,7 +27,7 @@ fn system_libraries(profile: &ValidatedFinalLinkProfile, command: &mut Command, 
         ValidatedFinalLinkProfile::Wasi(profile) => {
             command.args(profile.libraries());
         }
-        ValidatedFinalLinkProfile::Hmos(profile) => profile.append_system_libraries(command),
+        ValidatedFinalLinkProfile::MobileElf(profile) => profile.append_system_libraries(command),
         ValidatedFinalLinkProfile::Windows(_) => panic!("Unix test profile"),
     }
 }
@@ -146,7 +146,7 @@ fn shared_libraries_load_with_hidden_callbacks_and_existing_thread_tls() {
                 command.args(["-Wl,--export-dynamic", "-ldl", "-lpthread"]);
             }
             ValidatedFinalLinkProfile::Wasi(_) => panic!("WASI is not a shared-library target"),
-            ValidatedFinalLinkProfile::Hmos(_) => {
+            ValidatedFinalLinkProfile::MobileElf(_) => {
                 command.arg("-Wl,--export-dynamic");
             }
             ValidatedFinalLinkProfile::Windows(_) => panic!("Unix test profile"),

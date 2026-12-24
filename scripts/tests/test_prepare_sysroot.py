@@ -28,6 +28,11 @@ class SysrootSelectionTests(unittest.TestCase):
             self.assertTrue(source.is_file(), source)
             self.assertEqual(headers[source], Path("scoop/platform") / name)
 
+    def test_android_selects_bionic_and_shared_posix_sources(self):
+        target = "aarch64-linux-android"
+        self.assertTrue(prepare_sysroot.matches_target({"os": "android", "env": "bionic"}, target))
+        self.assertFalse(prepare_sysroot.matches_target({"os": ["linux", "hmos"]}, target))
+
     def test_hmos_source_conditions_do_not_select_linux(self):
         target = "aarch64-unknown-linux-ohos"
         self.assertTrue(prepare_sysroot.matches_target({"os": "hmos", "env": "ohos"}, target))

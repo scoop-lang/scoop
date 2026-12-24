@@ -139,6 +139,31 @@ c_bridge_profile = "hmos-aarch64-clang"
 native_rust_target = "aarch64-unknown-linux-ohos"
 
 [[targets]]
+symbol = "ANDROID_AARCH64"
+canonical = "aarch64-linux-android"
+profile = "android-aarch64"
+version = 1
+os = "android"
+arch = "aarch64"
+env = "bionic"
+data_model = "Lp64"
+stack_alignment = 16
+llvm_triple = "aarch64-linux-android30"
+llvm_data_layout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128-Fn32"
+object_target = "ElfAarch64"
+procedure_abi = "Aapcs64"
+scoop_abi = "TargetAggregateParts"
+exception_model = "ItaniumDwarf"
+tuning = "LinuxAarch64"
+runtime_tuning = "OutOfLineGcForwarding"
+backend = "LLVM_23_1_LINUX_AARCH64"
+deployment = "Android"
+native_environment = "Android"
+final_link = "Android"
+c_bridge_profile = "android-aarch64-clang"
+native_rust_target = "aarch64-linux-android"
+
+[[targets]]
 symbol = "LINUX_AARCH64_GNU"
 canonical = "aarch64-unknown-linux-gnu"
 profile = "linux-aarch64-gnu"
@@ -451,7 +476,7 @@ system = "Darwin"
 machines = ["arm64", "aarch64"]
 rust_target = "aarch64-apple-darwin"
 default_target = "aarch64-apple-darwin"
-distribution_targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-unknown-linux-ohos"]
+distribution_targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-unknown-linux-ohos", "aarch64-linux-android"]
 
 [[hosts]]
 os = "macos"
@@ -461,7 +486,7 @@ system = "Darwin"
 machines = ["x86_64", "amd64"]
 rust_target = "x86_64-apple-darwin"
 default_target = "x86_64-apple-darwin"
-distribution_targets = ["x86_64-apple-darwin", "aarch64-unknown-linux-ohos"]
+distribution_targets = ["x86_64-apple-darwin", "aarch64-unknown-linux-ohos", "aarch64-linux-android"]
 
 [[hosts]]
 os = "linux"
@@ -471,7 +496,7 @@ system = "Linux"
 machines = ["aarch64", "arm64"]
 rust_target = "aarch64-unknown-linux-gnu"
 default_target = "aarch64-unknown-linux-gnu"
-distribution_targets = ["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-musl", "aarch64-unknown-linux-ohos"]
+distribution_targets = ["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-musl", "aarch64-unknown-linux-ohos", "aarch64-linux-android"]
 
 [[hosts]]
 os = "linux"
@@ -481,7 +506,7 @@ system = "Linux"
 machines = ["x86_64", "amd64"]
 rust_target = "x86_64-unknown-linux-gnu"
 default_target = "x86_64-unknown-linux-gnu"
-distribution_targets = ["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-ohos"]
+distribution_targets = ["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-ohos", "aarch64-linux-android"]
 
 [[hosts]]
 os = "linux"
@@ -491,7 +516,7 @@ system = "Linux"
 machines = ["x86_64", "amd64"]
 rust_target = "x86_64-unknown-linux-musl"
 default_target = "x86_64-unknown-linux-musl"
-distribution_targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-ohos"]
+distribution_targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-ohos", "aarch64-linux-android"]
 
 [[hosts]]
 os = "windows"
@@ -501,4 +526,4 @@ system = "Windows"
 machines = ["amd64", "x86_64"]
 rust_target = "x86_64-pc-windows-gnullvm"
 default_target = "x86_64-pc-windows-msvc-ucrt"
-distribution_targets = ["x86_64-pc-windows-msvc-ucrt", "x86_64-w64-windows-llvm-mingw-msvcrt", "x86_64-w64-windows-llvm-mingw-ucrt", "aarch64-unknown-linux-ohos"]
+distribution_targets = ["x86_64-pc-windows-msvc-ucrt", "x86_64-w64-windows-llvm-mingw-msvcrt", "x86_64-w64-windows-llvm-mingw-ucrt", "aarch64-unknown-linux-ohos", "aarch64-linux-android"]

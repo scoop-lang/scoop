@@ -10,7 +10,7 @@ import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
-from target_catalog import CROSS_NATIVE_TARGETS, HMOS_TARGET, native_configuration
+from target_catalog import ANDROID_TARGET, CROSS_NATIVE_TARGETS, HMOS_TARGET, native_configuration
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_CONFIG = ROOT / "scripts/release.toml"
@@ -40,7 +40,7 @@ def cross_compiler(explicit=None):
 
 def select_cross_compiler(parser, args, prefix):
     if args.target in CROSS_NATIVE_TARGETS:
-        if args.native_sysroot is None and args.target != HMOS_TARGET:
+        if args.native_sysroot is None and args.target not in (HMOS_TARGET, ANDROID_TARGET):
             parser.error(f"--native-sysroot is required for {args.target}")
         args.native_sysroot = (args.native_sysroot or prefix / "native/sysroot").resolve()
         args.cc = cross_compiler(args.cc)
@@ -50,7 +50,7 @@ def select_cross_compiler(parser, args, prefix):
 
 def configure_cross_cmake(options, target, compiler, native_sysroot, *, cxx=False):
     config = native_configuration(target)
-    if target == HMOS_TARGET:
+    if target in (HMOS_TARGET, ANDROID_TARGET):
         options["CMAKE_C_FLAGS"] += " -fPIC -fno-emulated-tls"
     tools = Path(compiler).parent
     suffix = ".exe" if os.name == "nt" else ""

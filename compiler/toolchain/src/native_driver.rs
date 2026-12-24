@@ -146,7 +146,7 @@ impl NativeDriver {
         } else {
             let mut command = c.driver_command_for(&self.path, self.family);
             if !preprocessed && language == scoop_manifest::NativeSourceLanguage::Cxx {
-                crate::hmos::configure_cxx(&mut command, c);
+                crate::mobile_sdk::configure_cxx(&mut command, c);
             }
             command
         }

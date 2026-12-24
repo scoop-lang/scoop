@@ -169,7 +169,7 @@ pub struct NativeOptions {
     #[arg(long)]
     #[serde(with = "paths::optional")]
     pub cxx: Option<PathBuf>,
-    /// Darwin/HMOS LLD, Windows linker, wasm-ld (P1) or wasm-component-ld (P2/P3).
+    /// Darwin/HMOS/Android LLD, Windows linker, wasm-ld (P1) or wasm-component-ld (P2/P3).
     #[arg(long)]
     #[serde(with = "paths::optional")]
     pub linker: Option<PathBuf>,

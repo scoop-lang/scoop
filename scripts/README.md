@@ -110,6 +110,8 @@ python3 scripts/build_target.py --part vendor-gui --target "$target" \
 
 `--runtime-only` 只准备公开头文件和四种 runtime 配置，不选择或构建系统 Cone，也不要求 `--scoop`。发行打包现在构建并打包系统 `.slib`，不再使用这个选项；它仅用于只需要 runtime 与头文件的开发场景。
 
+Android ARM64 目标 `aarch64-linux-android` 使用 API 30。准备目标资源时传入 `--android-ndk` 或设置 `ANDROID_NDK_HOME`。正式发行在 Linux x86-64 上从 NDK r30 选取 ARM64 头、系统桩、CRT 与运行库，所有宿主共用。详见 [Android 构建与设备验证](../docs/android/README.md)。
+
 HarmonyOS ARM64 使用独立目标 `aarch64-unknown-linux-ohos`，准备 core / std / test、platform / concurrent / asyncio、cli / json / math / regex、log / log.console、text.backend / idna / charset / url / crypto、compression / http 和四种 runtime。宿主使用配套 LLVM 23，目标数据来自维护者选择的 OHOS Native SDK。`--native-sysroot` 指向 SDK 的 `native/sysroot`，相邻的 `native/llvm` 提供 C++ 头、CRT、compiler-rt、libc++ 和 unwind。开发命令可通过 `LLVM_SYS_231_PREFIX` 选择 LLVM；无需为 hmos 构建单独的 Linux unwind。先准备 Native SDK，再用下列依赖脚本准备该目标的 OpenSSL、PCRE2 和压缩后端，最后准备系统库。
 
 ```sh

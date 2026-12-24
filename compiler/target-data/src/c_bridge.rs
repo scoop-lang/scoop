@@ -86,7 +86,10 @@ pub fn clang_sysroot_c_bridge_profile(
 ) -> Result<CBridgeToolchainProfileV1, CBridgeToolchainBuildError> {
     if !crate::definition(target.id()).is_some_and(|definition| {
         definition.selection.target() == target
-            && matches!(definition.os, crate::TargetOs::Hmos | crate::TargetOs::Wasi)
+            && matches!(
+                definition.os,
+                crate::TargetOs::Hmos | crate::TargetOs::Android | crate::TargetOs::Wasi
+            )
     }) {
         return Err(CBridgeToolchainBuildError::Platform(
             CBridgePlatformError::ExpectedClangSysroot,
@@ -98,7 +101,7 @@ pub fn clang_sysroot_c_bridge_profile(
         if target.procedure_abi() == ProcedureAbi::WasmBasic {
             CanonicalCBridgeFlagContractV1::WasiClang
         } else {
-            CanonicalCBridgeFlagContractV1::HmosClangAarch64
+            CanonicalCBridgeFlagContractV1::MobileElfClangAarch64
         },
     )
     .map_err(CBridgeToolchainBuildError::Hash)?;

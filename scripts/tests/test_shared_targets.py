@@ -17,6 +17,7 @@ from build_external_command import COMMANDS
 from build_support import RELEASE_CONFIG
 from release_smoke import check_host_archive, smoke_targets
 from target_catalog import (
+    ANDROID_TARGET,
     ARMHF_TARGETS,
     EXPLICIT_TARGETS,
     IOS_TARGETS,
@@ -121,11 +122,18 @@ class SharedTargets(unittest.TestCase):
         licenses = [key for key, _ in package_component.target_licenses(self.work, WASM_GC)]
         self.assertEqual(licenses, ["ryu"])
 
+    def test_android_is_built_once_on_linux_with_a_target_sdk(self):
+        plan = release_plan([*HOSTS, ARM])
+        self.assertEqual(plan[ANDROID_TARGET], LINUX)
+        files = [str(dst) for _, dst in package_component.library_files(self.work, ANDROID_TARGET)]
+        self.assertIn(str(Path("lib") / ANDROID_TARGET / "native"), files)
+        self.assertFalse(any("profiling" in name or "libunwind.a" in name for name in files))
+
     def test_explicit_frame_targets_do_not_package_native_unwind(self):
         plan = release_plan([*HOSTS, ARM])
-        self.assertEqual(len(plan), 18)
+        self.assertEqual(len(plan), 19)
         self.assertEqual(
-            [list(plan.values()).count(h) for h in (MAC, LINUX, ARM, WINDOWS)], [6, 7, 2, 3]
+            [list(plan.values()).count(h) for h in (MAC, LINUX, ARM, WINDOWS)], [6, 8, 2, 3]
         )
         self.assertEqual(
             set(ARMHF_TARGETS), {"armv7-unknown-linux-gnueabihf", "armv7-unknown-linux-musleabihf"}
@@ -228,6 +236,8 @@ class SharedTargets(unittest.TestCase):
             link, execute = smoke_targets(host, all_targets)
             self.assertIn(MINGW, link)
             self.assertIn("aarch64-unknown-linux-ohos", link)
+            self.assertIn(ANDROID_TARGET, link)
+            self.assertNotIn(ANDROID_TARGET, execute)
             self.assertEqual(set(IOS_TARGETS).issubset(link), host == MAC)
             self.assertEqual(MINGW in execute, host == WINDOWS)
             self.assertIn(host_definition(host)["default_target"], execute)
