@@ -21,6 +21,10 @@ class AndroidSdkTests(unittest.TestCase):
             selected = [
                 "sysroot/usr/include/jni.h",
                 "sysroot/usr/include/aarch64-linux-android/asm/unistd.h",
+                "sysroot/usr/include/linux/netfilter/xt_AUDIT.h",
+                "sysroot/usr/include/linux/netfilter/xt_connmark.h",
+                "sysroot/usr/include/linux/netfilter_ipv4/ipt_ttl.h",
+                "sysroot/usr/include/linux/netfilter_ipv6/ip6t_hl.h",
                 f"{lib}/30/libandroid.so",
                 f"{lib}/30/crtbegin_so.o",
                 f"{lib}/libc++_static.a",
@@ -39,6 +43,15 @@ class AndroidSdkTests(unittest.TestCase):
                 path = sdk / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(name)
+            # Reproduce Linux NDK pairs on hosts whose filesystems permit both names.
+            for name in (
+                "netfilter/xt_CONNMARK.h",
+                "netfilter_ipv4/ipt_TTL.h",
+                "netfilter_ipv6/ip6t_HL.h",
+            ):
+                path = sdk / "sysroot/usr/include/linux" / name
+                if not path.exists():
+                    path.write_text(name)
             for name in ("NOTICE", "NOTICE.toolchain"):
                 (ndk / name).write_text(name)
             dest = root / "native"

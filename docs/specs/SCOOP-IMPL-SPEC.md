@@ -1904,6 +1904,8 @@ C、C++、generated-C、runtime 与 startup 使用同一 OHOS triple、目标 sy
 
 宿主使用配套 LLVM 23 的 Clang 与 LLD，目标头、API 30 链接桩、CRT、compiler-rt、libunwind 和 C++ 静态运行库来自同一 Android NDK。默认使用目标包 `native/sysroot`，也可用 `--native-sysroot` 指向 NDK 的 LLVM prebuilt 下的 sysroot。动态 PIE 的解释器为 `/system/bin/linker64`。native-app 生成带 SONAME 的共享库，导出 `scoop_app_init`。两种输出的可加载段均按 16 KiB 对齐。拒绝全静态链接和独立 unwind prefix。
 
+各宿主安装同一个 Android 目标包。Linux 版 NDK 中仅大小写不同的成对 netfilter 头采用 macOS 版 NDK 的小写文件，其他头保留原名，确保能安装在忽略大小写的文件系统上。
+
 ### 2.9 虚方法与接口分派
 
 每个 slot 有原根声明、完整签名、访问域和 Abstract/Concrete/InterfaceDefault 的明确选择。class vtable 保留 base prefix，override 不改变 family 位置；Any 不预留 equals/hash/toString 槽。

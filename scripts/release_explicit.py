@@ -17,6 +17,7 @@ import package_manifest
 from build_support import ROOT
 from download_support import download_directory, obtain
 from target_catalog import (
+    ANDROID_TARGET,
     ARMHF_TARGETS,
     EXPLICIT_PRODUCER,
     EXPLICIT_TARGETS,
@@ -349,5 +350,9 @@ def smoke(dist, work, host, fragments, check_docs):
             warm = result(first)
             if warm["root"] != root_record or warm["observations"]["child_invocations"]:
                 raise ValueError("returning to the original target recompiled unchanged Cones")
-        if listed("--installed") != {targets[0], *set(EXPLICIT_TARGETS).intersection(targets)}:
+        # Use the real installer on case-insensitive hosts as well as tar extraction.
+        if ANDROID_TARGET in targets:
+            subprocess.run([*up, "target", "add", ANDROID_TARGET], check=True)
+        added = {*EXPLICIT_TARGETS, ANDROID_TARGET}.intersection(targets)
+        if listed("--installed") != {targets[0], *added}:
             raise ValueError("unexpected selection after adding targets")
