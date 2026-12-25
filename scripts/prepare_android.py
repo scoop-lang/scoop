@@ -21,8 +21,13 @@ def stage_native_sdk(ndk, destination):
         raise ValueError(f"expected one Android ARM64 compiler-rt under {prebuilt}")
 
     def ignored(directory, names):
-        if Path(directory) == prebuilt / include:
+        directory = Path(directory)
+        if directory == prebuilt / include:
             return [n for n in names if "-linux-android" in n and n != ANDROID_TARGET]
+        # Linux ships eight case-only netfilter pairs. Match the NDK for
+        # case-insensitive hosts while keeping unpaired names like xt_AUDIT.h.
+        if directory.name in ("netfilter", "netfilter_ipv4", "netfilter_ipv6"):
+            return [n for n in names if n != n.lower() and n.lower() in names]
         return []
 
     directories = [include, arm64 / "30"]

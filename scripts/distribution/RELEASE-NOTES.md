@@ -1,3 +1,7 @@
+# Scoop 0.1.12
+
+修复在 macOS 和 Windows 的大小写不敏感文件系统上安装 Android 目标时，`scoopup` 因 NDK 中大小写冲突的 netfilter 头文件中止的问题。选择 0.1.12 工具链后运行 `scoopup target add aarch64-linux-android`。Android 最低版本仍为 API 30。
+
 # Scoop 0.1.11
 
 新增 [Android ARM64](https://github.com/scoop-lang/scoop/blob/v0.1.11/docs/android/README.md) 交叉编译，支持 Android 11（API 30）及以上的 ARM64 设备和模拟器。安装 `scoopup toolchain install 0.1.11` 并选中该工具链后，用 `scoopup target add aarch64-linux-android` 添加目标。
