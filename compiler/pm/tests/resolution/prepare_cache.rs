@@ -18,6 +18,87 @@ pub(super) fn records(root: &Path) -> Vec<(std::path::PathBuf, std::time::System
 }
 
 #[test]
+fn offline_prepare_expands_a_cached_registry_manifest_for_a_new_target() {
+    use super::{registry, server::Server};
+    use scoop_manifest::SourceSelection;
+    use scoop_pm::cache::PackageCache;
+    use scoop_protocol::package::PreparedConeV1;
+    use scoop_toolchain::SOURCE_TARGETS;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let server = Server::new();
+    let text = format!(
+        "{}\n[[sources]]\npath='src'\n[[sources]]\npath='linux'\nwhen={{os='linux'}}\n[native]\ncxx=true\n",
+        cone("portable", "1.0.0")
+    );
+    let version = registry::publish_text(&server, &text);
+    registry::index(&server, "portable", vec![version.clone()]);
+    core(root);
+    app(
+        root,
+        "app",
+        &format!(
+            "'org.example:portable'={{version='1.0.0',registry='{}'}}",
+            server.url
+        ),
+    );
+    let input = root.join("app");
+    success(pm(root, &input, &["resolve"]));
+    let requests = server.total();
+
+    // Write a registry-v6 record as produced before Android entered the catalog.
+    let old: Vec<_> = SOURCE_TARGETS
+        .iter()
+        .copied()
+        .filter(|t| t.os != "android")
+        .collect();
+    let document = scoop_manifest::package::parse_package_manifest(&text, &old).unwrap();
+    let cache = PackageCache::resolve(root, Some(Path::new("cache"))).unwrap();
+    let record = cache
+        .registry(&server.url.parse().unwrap())
+        .join("cache/org.example/portable/1.0.0.json");
+    fs::write(
+        &record,
+        serde_json::to_vec(&serde_json::json!({
+            "metadata": version, "manifest_text": text, "document": document,
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let android = SOURCE_TARGETS.iter().find(|t| t.os == "android").unwrap();
+    let mut request = request(root, &input);
+    request.target = android.triple.into();
+    let first = prepared(root, &request);
+    let node = first.resolutions[0]
+        .nodes
+        .iter()
+        .find(|node| node.cone.coordinate().name() == "portable")
+        .unwrap();
+    let PreparedConeV1::Source { config, .. } = &node.cone else {
+        panic!()
+    };
+    let manifest = config.manifest.semantic();
+    let SourceSelection::Explicit(paths) = manifest.sources() else {
+        panic!()
+    };
+    let selected: Vec<_> = paths
+        .iter()
+        .filter(|source| source.predicate().matches(android.id))
+        .map(|source| source.path().as_str())
+        .collect();
+    assert_eq!(selected, ["src"]);
+    assert!(manifest.native().cxx(android.id));
+
+    let warm = records(root);
+    request.locked = true;
+    assert_eq!(prepared(root, &request), first);
+    assert_eq!(records(root), warm);
+    assert_eq!(server.total(), requests);
+}
+
+#[test]
 fn concurrent_prepares_share_manifest_config_and_artifact_records() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
