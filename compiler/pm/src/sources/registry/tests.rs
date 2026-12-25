@@ -105,6 +105,58 @@ fn two_projects_share_one_download_and_offline_reads_do_not_query_metadata() {
 }
 
 #[test]
+fn metadata_and_locked_reads_share_the_refreshed_registry_record() {
+    use scoop_toolchain::{SOURCE_CATALOG_KEY, SOURCE_TARGETS};
+
+    let server = Server::new();
+    let text = format!("{MANIFEST}\n[native]\ncxx=true\n");
+    let (coordinate, version, registry) =
+        publish(&server, archive(&[("Cone.toml", text.as_bytes())]));
+    let directory = tempfile::tempdir().unwrap();
+    let cache = PackageCache::resolve(directory.path(), Some(Path::new("cache"))).unwrap();
+    let client = client(&cache);
+    let original = fetch(&client, &registry, &coordinate, &version, false).unwrap();
+    let requests = server.total();
+    let path = cache
+        .registry(&registry)
+        .join("cache/org.example/json/1.4.3.json");
+    let (added, previous) = SOURCE_TARGETS.split_first().unwrap();
+    let old = scoop_manifest::package::parse_package_manifest(&text, previous).unwrap();
+    assert!(!old.native.cxx(added.id));
+    write_json(
+        &path,
+        &serde_json::json!({
+            "metadata": version,
+            "manifest_text": text,
+            "source_catalog": "previous",
+            "document": old,
+        }),
+    )
+    .unwrap();
+
+    let metadata = cached(&cache, &registry, &coordinate, &version)
+        .unwrap()
+        .unwrap();
+    assert_eq!(metadata.document, original.document);
+    assert!(metadata.document.native.cxx(added.id));
+    let record = read_json::<serde_json::Value>(&path).unwrap().unwrap();
+    assert_eq!(record["source_catalog"], SOURCE_CATALOG_KEY);
+    let stamp = fs::metadata(&path).unwrap().modified().unwrap();
+    let locked = fetch_locked(
+        &client,
+        &registry,
+        &coordinate,
+        &version.archive,
+        &version.sha256,
+        true,
+    )
+    .unwrap();
+    assert_eq!(locked.document, metadata.document);
+    assert_eq!(fs::metadata(path).unwrap().modified().unwrap(), stamp);
+    assert_eq!(server.total(), requests);
+}
+
+#[test]
 fn concurrent_consumers_publish_one_copy_and_different_registries_do_not_alias() {
     let first = Server::new();
     let second = Server::new();

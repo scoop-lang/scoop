@@ -2,6 +2,8 @@
 
 Scoop 从 0.1.11 起提供 `aarch64-linux-android` 目标，生成 Android 11（API 30）及以上版本的 ARM64 原生产物。macOS、Windows 等使用大小写不敏感文件系统的宿主请安装 0.1.12 或更高版本，避免 NDK 头文件重名。ARM64 模拟器和真机共用同一目标。安装目标包后，Scoop 使用工具链自带的 LLVM 与目标包内的 NDK 头文件、链接桩和运行库。开发 Android 界面、制作 APK 和使用模拟器还需要 Android SDK。
 
+如果在工具链支持 Android 之前就缓存了依赖，建议升级至 0.1.13 或更高版本。此前的版本可能因旧的目标列表漏选包内的源码，报告 E2004。升级后可继续使用原来的缓存。包清单中的 `supported-targets` 和 `when` 仍然生效。
+
 ## 构建
 
 ```sh

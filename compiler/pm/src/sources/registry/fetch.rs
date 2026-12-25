@@ -1,4 +1,5 @@
 use super::*;
+use scoop_toolchain::SOURCE_CATALOG_KEY;
 
 #[derive(Clone, Debug)]
 pub struct CachedPackage {
@@ -12,17 +13,26 @@ pub struct CachedPackage {
 struct PackageRecord {
     metadata: RegistryVersion,
     manifest_text: String,
+    #[serde(default)]
+    source_catalog: String,
     document: PackageDocument,
 }
 
-struct Locations {
+struct Locations<'a> {
+    cache: &'a PackageCache,
+    registry: &'a RegistryUrl,
+    coordinate: &'a ConeCoordinate,
     archive: PathBuf,
     record: PathBuf,
     source: PathBuf,
 }
 
-impl Locations {
-    fn new(cache: &PackageCache, registry: &RegistryUrl, coordinate: &ConeCoordinate) -> Self {
+impl<'a> Locations<'a> {
+    fn new(
+        cache: &'a PackageCache,
+        registry: &'a RegistryUrl,
+        coordinate: &'a ConeCoordinate,
+    ) -> Self {
         let directory = cache.registry(registry);
         let name = Path::new(coordinate.group())
             .join(coordinate.name())
@@ -33,13 +43,36 @@ impl Locations {
             .with_file_name(format!("{}.tar.zst", coordinate.version()));
         let record = archive.with_file_name(format!("{}.json", coordinate.version()));
         Self {
+            cache,
+            registry,
+            coordinate,
             archive,
             record,
             source: directory.join("src").join(name),
         }
     }
 
-    fn cached(&self, sha256: &str) -> PmResult<Option<CachedPackage>> {
+    fn lock(&self) -> PmResult<fs::File> {
+        self.cache.lock(
+            "registry-archive",
+            format!("{}/{}", self.registry, self.coordinate).as_bytes(),
+        )
+    }
+
+    fn read_record(&self) -> PmResult<PackageRecord> {
+        read_json(&self.record)?.ok_or_else(|| {
+            PmError::new(
+                scoop_source::DiagnosticCode::E2101,
+                format!("missing package record {}", self.record.display()),
+            )
+        })
+    }
+
+    fn cached(
+        &self,
+        guard: Option<&fs::File>,
+        check: impl FnOnce(&RegistryVersion) -> PmResult<()>,
+    ) -> PmResult<Option<CachedPackage>> {
         if !self
             .source
             .try_exists()
@@ -47,14 +80,19 @@ impl Locations {
         {
             return Ok(None);
         }
-        let record: PackageRecord = read_json(&self.record)?.ok_or_else(|| {
-            PmError::new(
-                scoop_source::DiagnosticCode::E2101,
-                format!("missing package record {}", self.record.display()),
-            )
-        })?;
-        if record.metadata.sha256 != sha256 {
-            return Err(immutable_error(&self.source));
+        let mut record = self.read_record()?;
+        // Metadata and locked lookups normally need no lock. Another process
+        // may have refreshed the expansion while we waited for the archive lock.
+        let _guard;
+        if guard.is_none() && record.source_catalog != SOURCE_CATALOG_KEY {
+            _guard = self.lock()?;
+            record = self.read_record()?;
+        }
+        check(&record.metadata)?;
+        if record.source_catalog != SOURCE_CATALOG_KEY {
+            record.document = manifest::parse_document(&record.manifest_text)?;
+            record.source_catalog = SOURCE_CATALOG_KEY.to_owned();
+            write_json(&self.record, &record)?;
         }
         Ok(Some(CachedPackage {
             root: self.source.clone(),
@@ -72,11 +110,9 @@ pub(crate) fn cached(
     version: &RegistryVersion,
 ) -> PmResult<Option<CachedPackage>> {
     let locations = Locations::new(cache, registry, coordinate);
-    let package = locations.cached(&version.sha256)?;
-    if let Some(package) = &package {
-        same_publication(&package.metadata, version, &locations.source)?;
-    }
-    Ok(package)
+    locations.cached(None, |metadata| {
+        same_publication(metadata, version, &locations.source)
+    })
 }
 
 pub fn fetch_locked(
@@ -89,10 +125,12 @@ pub fn fetch_locked(
 ) -> PmResult<CachedPackage> {
     let cache = client.cache;
     let locations = Locations::new(cache, registry, coordinate);
-    if let Some(package) = locations.cached(sha256)? {
-        if package.metadata.archive != archive {
+    if let Some(package) = locations.cached(None, |metadata| {
+        if metadata.sha256 != sha256 || metadata.archive != archive {
             return Err(immutable_error(&locations.source));
         }
+        Ok(())
+    })? {
         return Ok(package);
     }
     let index = load_index(
@@ -127,12 +165,10 @@ pub fn fetch(
 ) -> PmResult<CachedPackage> {
     let cache = client.cache;
     let locations = Locations::new(cache, registry, coordinate);
-    let _guard = cache.lock(
-        "registry-archive",
-        format!("{registry}/{coordinate}").as_bytes(),
-    )?;
-    if let Some(package) = locations.cached(&version.sha256)? {
-        same_publication(&package.metadata, version, &locations.source)?;
+    let guard = locations.lock()?;
+    if let Some(package) = locations.cached(Some(&guard), |metadata| {
+        same_publication(metadata, version, &locations.source)
+    })? {
         return Ok(package);
     }
     let archive_parent = locations.archive.parent().expect("archive has a parent");
@@ -215,6 +251,7 @@ pub fn fetch(
     let record = PackageRecord {
         metadata: version.clone(),
         manifest_text: text.clone(),
+        source_catalog: SOURCE_CATALOG_KEY.to_owned(),
         document: document.clone(),
     };
     write_json(&locations.record, &record)?;

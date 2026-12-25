@@ -641,6 +641,7 @@ PM cache 默认根目录为 `~/.scoop/packages/`，与安装根下的 `bin`、`l
     discovery/metadata/<group>/<name>/<version>.json
     index/<group>/<name>.json
     cache/<group>/<name>/<version>.tar.zst
+    cache/<group>/<name>/<version>.json
     cache/<group>/<name>/<version>/<triple>.tar.zst
     src/<group>/<name>/<version>/
     native/<group>/<name>/<version>/<triple>/
@@ -650,7 +651,7 @@ PM cache 默认根目录为 `~/.scoop/packages/`，与安装根下的 `bin`、`l
   records/
 ```
 
-registry-v6 对应带结构化发布元数据的源码记录。升级后先用 `scoop pm fetch --locked` 在新目录准备已有 lock 的包，再离线构建。discovery 下的每个文件包含数据与缓存响应头。
+registry-v6 的版本 JSON 保存发布元数据、清单原文与按工具链目标目录展开的清单。展开结果随源码条件使用的目标目录更新，包括目标标识、规范名称及 os、arch、env。读取缺少目标目录键或键已变化的旧记录时，PM 按当前目录从记录内的清单原文重新解析，在该包版本的归档锁内原子更新记录。此更新也适用于离线使用，不访问网络、不重新读取源码或解包。目录键不变时直接复用已有展开结果。discovery 下的每个文件包含数据与缓存响应头。
 
 registry-id和repository-id是规范化来源URL的SHA-256目录键，只用于避免名称/路径冲突，不是来源认证。registry缓存键为`(registry URL, group, name, exact version)`；不同registry的同名同版本不能共用槽位。Git object库按repository复用，checkout按完整commit复用；subdir只选择其中一个Cone，不再复制仓库。lock中的registry摘要是下载输入，在首次下载时校验，缓存命中不重新hash；同缓存键出现不同声明摘要是不可变版本记录冲突，报告错误，不覆盖已有版本或尝试修复其内容。
 
@@ -668,7 +669,7 @@ PM 的缓存保存 manifest 展开记录、registry metadata、Git objects/check
 
 manifest、用户配置与预编译 artifact 摘要的解析记录按各自输入键加锁；锁覆盖读取已有记录、未命中时的解析及原子发布。不同 prepare 请求或项目同时首次读取同一输入时，后取得锁的请求直接复用已经发布的记录，不再替换其他进程正在读取的同键文件。不同输入键独立并行；该协调不改变更新判断、不读回产物作内容复核，也不增加重试或缓存修复流程。
 
-prepare 的本地记录按规范化请求位置、成员选择、purpose/target、sysroot/search roots、有效 PM cache 和工具版本区分。更新记录保存本次读取的配置、manifest、artifact 和 lock 的 mtime/大小，以及成员发现过程中不存在的候选清单/用户配置；新增 workspace 或配置同样使记录失效。先检查这些更新信息，命中后直接读取并交付已有准备结果，不重读 TOML、不展开继承、不遍历版本约束，不读取 Scoop/native 源码正文。locked/offline 不改变已经成功准备且输入未变的结果；源文件内容变化留给 driver 的构建缓存处理。
+prepare 的本地记录按规范化请求位置、成员选择、purpose/target、sysroot/search roots、有效 PM cache、工具版本和源码条件的目标目录区分。更新记录保存本次读取的配置、manifest、artifact 和 lock 的 mtime/大小，以及成员发现过程中不存在的候选清单/用户配置；新增 workspace 或配置同样使记录失效。先检查这些更新信息，命中后直接读取并交付已有准备结果，不重读 TOML、不展开继承、不遍历版本约束，不读取 Scoop/native 源码正文。locked/offline 不改变已经成功准备且输入未变的结果；源文件内容变化留给 driver 的构建缓存处理。
 
 解析器测试使用内存 metadata 图；Git 测试使用本地仓库；registry 测试使用本地 HTTP 静态服务。绝大多数 PM 测试不需要 LLVM、runtime 或调用 `scoopc`。少量正式 CLI fixture 验证 prepare → driver → 编译/链接和离线消费；普通库行为继续放 Cone tests。不引入包授权、来源防伪、资源计费或通用任务执行框架。
 

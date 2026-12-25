@@ -74,6 +74,7 @@ impl PreparedRecord {
         let local_registry = cache.local_registry().ok().map(host).transpose()?;
         let key = serde_json::to_vec(&(
             scoop_toolchain::VERSION,
+            scoop_toolchain::SOURCE_CATALOG_KEY,
             // An offline metadata graph can omit native inputs needed by host generators.
             scoop_toolchain::host_target_triple().ok(),
             local_sources_only,

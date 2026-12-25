@@ -1,3 +1,9 @@
+# Scoop 0.1.13
+
+修复工具链升级后，包管理器仍按旧目标列表选择源码和原生依赖的问题。使用旧版本已下载的依赖构建 Android 程序时，可能遇到 E2004，提示缺少源码。
+
+包管理器会在工具链的目标列表变化后，用本地已有的清单重新计算平台条件。保留原有包缓存和 `Cone.lock` 即可。离线构建仍需事先安装对应的目标组件并备齐依赖。
+
 # Scoop 0.1.12
 
 修复在 macOS 和 Windows 的大小写不敏感文件系统上安装 Android 目标时，`scoopup` 因 NDK 中大小写冲突的 netfilter 头文件中止的问题。选择 0.1.12 工具链后运行 `scoopup target add aarch64-linux-android`。Android 最低版本仍为 API 30。

@@ -5,6 +5,17 @@ use scoop_manifest::package::{
 
 use super::*;
 
+pub(super) fn parse_document(text: &str) -> PmResult<PackageDocument> {
+    scoop_manifest::package::parse_package_manifest(text, scoop_toolchain::SOURCE_TARGETS).map_err(
+        |error| {
+            PmError::new(
+                scoop_source::DiagnosticCode::E2121,
+                format!("invalid packaged Cone.toml: {error}"),
+            )
+        },
+    )
+}
+
 /// Read a standalone published manifest once and retain its declaration data.
 pub fn published_manifest(
     text: &str,
@@ -14,14 +25,7 @@ pub fn published_manifest(
     Vec<RegistryDependency>,
     PackageDocument,
 )> {
-    let document =
-        scoop_manifest::package::parse_package_manifest(text, scoop_toolchain::SOURCE_TARGETS)
-            .map_err(|error| {
-                PmError::new(
-                    scoop_source::DiagnosticCode::E2121,
-                    format!("invalid packaged Cone.toml: {error}"),
-                )
-            })?;
+    let document = parse_document(text)?;
     if document.workspace.is_some()
         || !document.overrides.is_empty()
         || document.publish != PublishConfig::default()
