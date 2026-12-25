@@ -1,0 +1,31 @@
+struct Frame(val text: String, val value: Int, val revision: Long)
+
+enum Choice {
+    A(Int, Int), B(Int, Int)
+}
+
+// Keep both calls out of line. Only the enum tag and first payload, then
+// only the frame's value, are needed by the two callers.
+fun lookup(n: Int): Choice {
+    if (n < 0) lookup(0)
+    if (n == 1) return A(10, 0)
+    return B(20, 0)
+}
+
+fun pick(frame: Frame, label: String, n: Int): Frame {
+    if (n < 0) return pick(frame, label, 0)
+    val x = when (lookup(n)) {
+        case A(val a, _) -> a
+        case B(val b, _) -> b + 1
+    }
+    if (label == frame.text) return frame.{value: x}
+    return frame
+}
+
+fun main(): Int {
+    val frame = Frame("x", 0, 0L)
+    if (pick(frame, "x", 1).value != 10) return 1
+    if (pick(frame, "x", 2).value != 21) return 2
+    if (pick(frame, "other", 1).value != 0) return 3
+    return 0
+}

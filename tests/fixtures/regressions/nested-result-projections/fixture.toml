@@ -1,0 +1,23 @@
+schema = 1
+name = "nested-result-projections"
+inputs = ["tagged.scoop", "mutual.scoop"]
+tools = ["scoop", "scoopc"]
+when = { os = ["darwin", "linux", "windows"] }
+tags = ["mir", "optimization", "gc", "regressions"]
+variants = [{ name = "tagged" }, { name = "mutual" }]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "${fixture}/${variant}.scoop", {each = "${link_args}"}, "--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "run"
+argv = ["${build.result.output}"]
+exit = 0
+stdout = ""
+stderr = ""

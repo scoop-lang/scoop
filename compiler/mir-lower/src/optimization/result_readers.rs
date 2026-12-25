@@ -131,7 +131,11 @@ pub(super) fn run(
             sites(module, id, &mut groups);
         }
     }
-    let mut replacements: BTreeMap<_, HashMap<_, _>> = BTreeMap::new();
+    // A caller can itself be the template for another projected result.
+    // Clone every worker before redirecting any call: a clone taken between
+    // changing the destination and rewriting its reads would use an
+    // uninitialized local, depending on the order of the groups.
+    let mut workers = Vec::with_capacity(groups.len());
     for (source, sites) in groups {
         // One body per original in this Cone. A tag-only use can share the
         // projected pair used at other sites, without another function clone.
@@ -158,6 +162,11 @@ pub(super) fn run(
         let Some(worker) = private_calls::create(module, body, source, inliner, registry) else {
             continue;
         };
+        workers.push((worker, projection, sites));
+    }
+
+    let mut replacements: BTreeMap<_, HashMap<_, _>> = BTreeMap::new();
+    for (worker, projection, sites) in workers {
         for site in sites
             .into_iter()
             .filter(|s| projection.covers(&s.projection))
