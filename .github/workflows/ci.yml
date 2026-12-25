@@ -136,6 +136,10 @@ jobs:
           $bin = "target/x86_64-pc-windows-gnullvm/debug"
           python scripts/prepare_sysroot.py --target x86_64-pc-windows-msvc-ucrt --part system --scoop "$bin/scoop.exe" --cc "$env:LLVM_SYS_231_PREFIX/bin/clang-cl.exe" --unwind-prefix "$env:SCOOP_TEST_UNWIND_MSVC"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/run_fixtures.py --filter nested-result-projections --target x86_64-pc-windows-msvc-ucrt `
+            --scoop "$bin/scoop.exe" --scoopc "$bin/scoopc.exe" --linker "$env:SCOOP_TEST_MSVC_LINK" `
+            --unwind-prefix "$env:SCOOP_TEST_UNWIND_MSVC"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo test --workspace --locked --no-fail-fast
 
   native:
@@ -252,4 +256,5 @@ jobs:
             --filter shared-scoop-modules --filter cone-bundled-static-archive --filter lsp-public-function-exports \
             --filter linux-aapcs64-arguments --filter 'generator-*' --filter 'check-generator*' \
             --filter pm-local-publish-and-install --filter doc-cli-api-data --filter cli-closed-output \
-            --filter prebuilt-sysroot --filter pm-static-registry-build --filter byte-lookup-table
+            --filter prebuilt-sysroot --filter pm-static-registry-build --filter byte-lookup-table \
+            --filter nested-result-projections

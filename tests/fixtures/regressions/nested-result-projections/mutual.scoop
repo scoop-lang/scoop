@@ -1,0 +1,19 @@
+struct Result(val value: Int, val y: Int, val z: Int)
+
+// Whichever function is specialized first, the other one calls it.
+// Both projected copies must read the result written by their own call.
+fun a(n: Int): Result {
+    if (n == 0) return Result(10, 0, 0)
+    return Result(b(n - 1).value + 1, 0, 0)
+}
+
+fun b(n: Int): Result {
+    if (n == 0) return Result(20, 0, 0)
+    return Result(a(n - 1).value + 1, 0, 0)
+}
+
+fun main(): Int {
+    if (a(1).value != 21) return 1
+    if (b(1).value != 11) return 2
+    return 0
+}

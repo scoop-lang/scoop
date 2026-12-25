@@ -2421,7 +2421,7 @@ release MIR 可在普通 class 的不逃逸返回路径省去分配。若无 rel
 
 对仍保留的普通非泛型直调，若 Strong caller 的新建 class 只有该实参尚未能按字段替换，且可见的 Strong callee 只从首个参数读取声明字段，可在消费 Cone 生成一个接受这些字段的内部 Strong 入口。字段按声明序传入。所有被读取字段须已初始化，release hook、对象身份、存储或返回原引用、来源不唯一及不可见正文继续使用原入口。对同一参数原样转交给自身的递归，内部入口递归传字段；其他调用照常执行。跨 Cone 只利用已随普通产物发布的可移植正文。原函数的参数、符号和外部 ABI 保持原合同。内部入口的 generated callable key 使用 tag 20，由消费 Cone 和原 Strong 函数身份确定。MIR／LIR identity-foundation 版本分别更新为 11／16。
 
-Strong 调用者只读取直接调用结果的部分存储字段时，消费 Cone 可为可见的普通正文生成私有入口。结构或元组可只返回一个字段。对于两个分支的 tagged enum，可返回分支判定和实际读取的同类型字段。保留构造各分量时的求值顺序、异常路径以及完整结果调用点的原 ABI。按值特化入口的 generated callable key 使用 tag 21，包含消费 Cone、原 callable materialization 和特化后的 exact signature；同一 Cone 对同一来源和签名选择一致的投影。MIR／LIR identity-foundation 版本为 12／17。
+Strong 调用者只读取直接调用结果的部分存储字段时，消费 Cone 可为可见的普通正文生成私有入口。结构或元组可只返回一个字段。对于两个分支的 tagged enum，可返回分支判定和实际读取的同类型字段。当调用者自身也要被特化时，复制的正文中，调用结果的写入和读取必须使用同一种表示，不得依赖特化顺序。保留构造各分量时的求值顺序、异常路径以及完整结果调用点的原 ABI。按值特化入口的 generated callable key 使用 tag 21，包含消费 Cone、原 callable materialization 和特化后的 exact signature；同一 Cone 对同一来源和签名选择一致的投影。MIR／LIR identity-foundation 版本为 12／17。
 
 release 的普通 LLVM 优化按 callable 选择。typed LIR effect 为 NoGc 且该 callable 的实际调用／poll 合同不含任何 safepoint 时，可以运行循环规范化、归纳变量化简、LICM 及 loop／SLP vectorization；不能仅凭优化前没有 LLVM statepoint 指令推断资格。其余定义使用不复制 site／恢复标记、不移动握手位置的标量管线，包括表达式重结合、关闭 PRE 和回边加载拆分的 GVN、位级死代码消除。严格浮点不启用 fast-math；正常 Managed 回边 poll、原子顺序、invoke 出口及逻辑根恢复保持。普通优化后保留实际 site 与逻辑根身份，再执行 RS4GC 并从其 relocation 结果记录物理根数；机器层限制继续适用。
 
