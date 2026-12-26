@@ -8,6 +8,8 @@
  * ```scoop
  * val nickname: String? = Some("Ada")
  * val absent: String? = None
+ * println(nickname.isSome)
+ * println(absent.isNone)
  * println(nickname ?: "guest")
  * println(absent ?: "guest")
  * ```
@@ -21,6 +23,20 @@ public enum Option<T> {
      * Represents the absence of a value.
      */
     None
+
+    /**
+     * Whether this option is [Some], including `Some(None)` for a nested option.
+     */
+    public val isSome: Boolean
+        get() = when (this) {
+            case Some(_) -> true
+            case None -> false
+        }
+
+    /**
+     * Whether this option is [None].
+     */
+    public val isNone: Boolean get() = !isSome
 
     /**
      * Inspection and serialization operations for this value type.

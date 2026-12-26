@@ -1,0 +1,36 @@
+package test.core.tests.values.option
+
+import scoop.test.*
+
+@Test
+private class OptionTests {
+    @Test
+    fun zeroIsPresent() {
+        val zero: Int? = Some(0)
+        val missing: Int? = None
+
+        assertTrue(zero.isSome)
+        assertFalse(zero.isNone)
+        assertFalse(missing.isSome)
+        assertTrue(missing.isNone)
+    }
+
+    @Test
+    fun emptyStringIsPresent() {
+        val empty: String? = Some("")
+        val missing: String? = None
+
+        assertTrue(empty.isSome)
+        assertFalse(empty.isNone)
+        assertFalse(missing.isSome)
+        assertTrue(missing.isNone)
+    }
+
+    @Test
+    fun onlyTheOuterVariantDeterminesPresence() {
+        val nested: Int?? = Some(None)
+
+        assertTrue(nested.isSome)
+        assertFalse(nested.isNone)
+    }
+}

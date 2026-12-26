@@ -651,7 +651,7 @@ smart cast 以当前执行路径已经建立的类型事实为依据：
 
 可收窄对象包括不可变局部、参数、subject 的 `val` 绑定（含头部解构得到的叶 binding）、不可变模式绑定，以及满足 2.3 稳定条件的当前 callable 局部 var。叶 binding 以自身经过的类型检查建立事实，不因完整 subject 被收窄而自动推导新的字段类型。delegate、可能重新计算的属性/getter 不直接收窄原表达式；需要稳定视图时使用 `when (val x = expression)`。内部 subject 快照始终稳定，但源 var 被写入后，快照的事实不得再反推该 var；快照的事实也不能反推每次重新读取都可能变化的原属性。
 
-类型检查与成功转换使用现有 exact type、泛型单态化、接口、装箱和拆箱通道，不引入 JVM 式类型擦除规则或新的 runtime 检查协议。同一路径上的多个已成功类型检查应同时保留其约束，访问成员或传参时使用相应的已知类型视图，并沿普通重载规则处理候选。分支内创建的闭包、匿名函数与局部函数可继续使用所捕获不可变 binding 的已知类型事实；捕获的原始存储类型与声明身份不改变。不为此新增用户可书写的 union/intersection type。`Option<T>` 仍不因 `isSome()` 或判空获得 payload smart cast。
+类型检查与成功转换使用现有 exact type、泛型单态化、接口、装箱和拆箱通道，不引入 JVM 式类型擦除规则或新的 runtime 检查协议。同一路径上的多个已成功类型检查应同时保留其约束，访问成员或传参时使用相应的已知类型视图，并沿普通重载规则处理候选。分支内创建的闭包、匿名函数与局部函数可继续使用所捕获不可变 binding 的已知类型事实；捕获的原始存储类型与声明身份不改变。不为此新增用户可书写的 union/intersection type。检查 `isSome` 或 `isNone` 不会将 `Option<T>` 智能转换为 `T`。
 
 ### 5.5 subject、局部声明与作用域
 
@@ -830,7 +830,7 @@ enum Option<T> {
 - 空安全表达式可以出现在`while`条件中；条件脱糖产生的临时绑定与其他条件求值步骤一起在每次条件检查时重新执行，不能提升到循环外。
 - 不支持 `a?.b = c` 形式的赋值：`a?.b` 的结果是临时 `Option`，对其赋值无意义。
 - `null` 字面量不存在；表示"无值"使用 `None`。
-- 取值使用 `when` 解构：`when (s) { case Some(val v) -> ...; case None -> ... }`。对 `Option<T>` 不提供智能转换，`isSome()` 一类判断不会收窄类型。
+- 只判断是否有值时可读取 `s.isSome` 或 `s.isNone`（见 11.5）。这两个属性不会收窄 `s` 的类型。取值可用 `when (s) { case Some(val v) -> ...; case None -> ... }` 解构。
 
 ### 7.4 enum 布局与 `Option` niche 保证
 
@@ -2154,11 +2154,16 @@ pointer 重载要求 `length >= 0`；负长度抛出 `IllegalArgumentException`�
 ### 11.5 `Option<T>`
 
 ```
-enum Option<T> {
+public enum Option<T> {
     Some(T),
     None
+
+    public val isSome: Boolean
+    public val isNone: Boolean
 }
 ```
+
+`isSome` 仅在当前变体为 `Some` 时返回 `true`，`isNone` 仅在当前变体为 `None` 时返回 `true`。两个只读属性只判断最外层变体，因此 `Some(None)` 的 `isSome` 为 `true`，`isNone` 为 `false`。
 
 见第7章。`Option`与全部nominal generic一样保持invariant；niche表示只属于每个exact `Option<T>`。`scoop.core.Option.*`默认引入。
 

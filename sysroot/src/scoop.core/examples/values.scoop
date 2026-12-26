@@ -13,12 +13,14 @@ fun describe(result: Lookup): String = when (result) {
 fun main() {
     val point = Point(3, 4)
     println(describe(Lookup.Found(point)))
-    val (x, _) = point
+    val(x, _) = point
     println(f"x=${x}")
     println(describe(Lookup.Missing))
 
     val nickname: String? = Some("Ada")
     val absent: String? = None
+    println(nickname.isSome)
+    println(absent.isNone)
     println(nickname ?: "guest")
     println(absent ?: "guest")
     println(nickname?.charLength ?: 0L)

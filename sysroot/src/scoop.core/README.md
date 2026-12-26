@@ -36,7 +36,9 @@ fun main() {
 
 ## 使用约定
 
-`T?` 是 `Option<T>` 的简写；空值写作 `None`，有值写作 `Some(value)`。数组和字符串的公开索引使用 `Long`，字符串索引按 Unicode 标量计数。
+`T?` 是 `Option<T>` 的简写，缺失时写作 `None`，有值时写作 `Some(value)`。只需判断是否有值时，直接读取 `name.isSome` 或 `name.isNone`。这两个只读属性只检查最外层，`Some(None)` 仍然有值。
+
+数组和字符串的公开索引使用 `Long`，字符串索引按 Unicode 标量计数。
 
 `struct`、`enum` 和 tuple 按值复制；`class`、字符串和数组保存引用。普通整数算术与需要受检溢出的算术应按各自合同选择，受检数学入口见 `scoop.math`。
 
