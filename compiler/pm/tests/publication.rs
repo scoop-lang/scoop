@@ -30,6 +30,18 @@ fn source(directory: &Path, version: &str, native: bool) -> PathBuf {
 }
 
 #[test]
+fn init_does_not_publish_config_without_the_catalog_lock() {
+    let work = tempdir().unwrap();
+    let root = work.path();
+    // A directory at the lock path prevents opening the lock file on every host.
+    fs::create_dir_all(root.join(".scoop/locks/catalog.lock")).unwrap();
+
+    registry::init(root).unwrap_err();
+    assert!(!root.join("config.json").try_exists().unwrap());
+    assert!(!root.join("packages.json").try_exists().unwrap());
+}
+
+#[test]
 fn add_waits_for_both_targets_and_check_preserves_old_archives() {
     let work = tempdir().unwrap();
     let public = work.path().join("public");

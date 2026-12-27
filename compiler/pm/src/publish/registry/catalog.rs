@@ -143,8 +143,8 @@ fn save(root: &Path, mut directory: Directory) -> PmResult<()> {
     crate::cache::atomic_write(&root.join(CATALOG), &bytes)
 }
 
+/// Called by registry initialization with the catalog lock held.
 pub(super) fn initialize(root: &Path) -> PmResult<()> {
-    let _guard = lock(&root.join(".scoop/locks/catalog.lock"))?;
     if !root
         .join(CATALOG)
         .try_exists()
@@ -167,7 +167,7 @@ pub(super) fn update(
     index: &RegistryIndex,
     changed: bool,
 ) -> PmResult<()> {
-    let _guard = lock(&root.join(".scoop/locks/catalog.lock"))?;
+    let _guard = catalog_lock(root)?;
     let previous = previous(root)?;
     if changed {
         write_json(&index_path(root, key), index)?;
@@ -208,7 +208,7 @@ fn previous(root: &Path) -> PmResult<Option<Previous>> {
 
 pub fn reindex(root: &Path) -> PmResult<()> {
     configured(root)?;
-    let _guard = lock(&root.join(".scoop/locks/catalog.lock"))?;
+    let _guard = catalog_lock(root)?;
     rebuild(root, previous(root)?)
 }
 
