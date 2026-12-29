@@ -269,6 +269,12 @@ jobs:
       - name: Test core
         run: |
           target/debug/scoop test --release sysroot/src/scoop.core/consumer-tests
+      - name: Build the libraries used by generator consumers in CLI fixtures
+        run: |
+          for name in std platform json cli; do
+            target/debug/scoop build --release --offline sysroot/libraries/base -p "scoop:scoop.$name" \
+              -o "$SCOOP_SYSROOT/lib/$HOST_TRIPLE/scoop.$name.slib"
+          done
       - name: Exercise the CLI, diagnostics and native linking
         run: |
           python tests/run_fixtures.py --target "$HOST_TRIPLE" \
