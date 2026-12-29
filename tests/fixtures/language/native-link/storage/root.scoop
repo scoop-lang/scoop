@@ -15,7 +15,7 @@ var tlsInitial: Int
 var tlsZero: Int
 
 @Extern(lib = "m23_storage", name = "m23_increment")
-fun increment(pointer: Ptr<Int>): Int
+fun increment(pointer: Ptr<Int>): Int !{}
 
 fun main() {
     @Unsafe {

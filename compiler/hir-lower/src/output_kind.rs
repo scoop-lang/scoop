@@ -14,6 +14,8 @@ const ENTRY_FORMS: &str = "`fun main(): Unit`, `fun main(): Int`, `fun main(args
 pub fn select_cone_output_kind(
     module: &hir::ExportHir,
     requested: RequestedConeKind,
+    deny_unhandled_throw: bool,
+    warnings: &mut Vec<Diagnostic>,
 ) -> Result<hir::ConeOutputKind, Vec<Diagnostic>> {
     if requested.is_library() {
         return Ok(hir::ConeOutputKind::Library);
@@ -38,6 +40,39 @@ pub fn select_cone_output_kind(
             requested == RequestedConeKind::NativeApp || declaration.rejections.is_empty()
         })
         .collect::<Vec<_>>();
+    if let [declaration] = valid.as_slice()
+        && declaration.rejections.is_empty()
+    {
+        let issue = crate::effect_rows::check_entry(
+            module,
+            declaration.function,
+            requested == RequestedConeKind::NativeApp,
+        );
+        let diagnostic = match issue {
+            Ok(None) => None,
+            Ok(Some(message)) if !deny_unhandled_throw => Some(Diagnostic::warning_at_file(
+                scoop_source::DiagnosticCode::W1130,
+                declaration.file,
+                declaration.span,
+                message,
+            )),
+            Err(message) | Ok(Some(message)) => Some(Diagnostic::at_file(
+                scoop_source::DiagnosticCode::E1134,
+                declaration.file,
+                declaration.span,
+                message,
+            )),
+        };
+        if let Some(mut diagnostic) = diagnostic {
+            if let Some(notes) = module.entry_effect_notes.get(&declaration.function) {
+                diagnostic.notes.extend_from_slice(notes);
+            }
+            if diagnostic.severity == DiagnosticSeverity::Error {
+                return Err(vec![diagnostic]);
+            }
+            warnings.push(diagnostic);
+        }
+    }
     match valid.as_slice() {
         [declaration] if declaration.rejections.is_empty() => match requested {
             RequestedConeKind::Library | RequestedConeKind::DynamicLibrary => {

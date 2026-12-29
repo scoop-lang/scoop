@@ -94,6 +94,9 @@ impl Lowerer {
         self.type_params_in_scope = params.clone();
         self.check_negative_bound_contradictions(&params[owner_count..]);
         self.complete_parameter_bound_checks(outer_checks, &params);
+        if !function_conditions {
+            self.resolve_nominal_upper_values();
+        }
         self.type_params_in_scope.clear();
         params
     }

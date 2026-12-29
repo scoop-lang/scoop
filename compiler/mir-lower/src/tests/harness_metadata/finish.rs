@@ -87,6 +87,7 @@ impl Harness {
             variants
                 .iter()
                 .map(|variant| hir::Variant {
+                    effect_contract: None,
                     name: (*variant).to_string(),
                     style: hir::VariantStyle::Unit,
                     fields: Vec::new(),
@@ -591,6 +592,11 @@ impl Harness {
             .expect("the empty MIR test callback relation is valid");
         let source_parameter_interfaces = self.test_parameter_interfaces();
         let module = hir::Module {
+            supertype_effects: Default::default(),
+            entry_effect_notes: Default::default(),
+            effect_contracts: Default::default(),
+            native_storage_contracts: Default::default(),
+            constructor_effect_contracts: Default::default(),
             platform: scoop_identity::SourcePlatform::Native,
             ir_template_export: hir::IrTemplateExport::Default,
             annotations: hir::SourceAnnotations::default(),

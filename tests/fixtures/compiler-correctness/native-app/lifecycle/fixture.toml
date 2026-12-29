@@ -33,10 +33,10 @@ stdout = "native-app-lifecycle-ok\n"
 stderr = ""
 
 [[steps]]
-name = "failure"
+name = "handled"
 argv = ["${work}/host.exe", "${build.result.output}", "1", "${profile}"]
 exit = 0
-stdout = "native-app-failure-ok\n"
+stdout = "native-app-handled-ok\n"
 stderr = ""
 
 [[steps]]

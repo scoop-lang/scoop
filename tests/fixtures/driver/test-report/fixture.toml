@@ -110,7 +110,7 @@ checks = [
     {actual = "${raw-failure.test_result.containers.0.cases.0.failures.0.actual.text}", equals = "7"},
     {actual = "${raw-failure.test_result.containers.0.cases.0.failures.0.message}", equals = "雪\n\"failure\""},
     {actual = "${raw-failure.test_result.containers.0.cases.0.failures.0.location.file}", equals = "dev.m43:report-tests:0.1.0/tests/cases.scoop"},
-    {actual = "${raw-failure.test_result.containers.0.cases.0.failures.0.location.line}", equals = 29},
+    {actual = "${raw-failure.test_result.containers.0.cases.0.failures.0.location.line}", equals = 43},
     {actual = "${raw-failure.test_result.containers.0.cases.0.output.stdout.hex}", equals = "696e69740a6265666f72650a626f64790a6e61746976650aff61667465720a"},
     {actual = "${raw-failure.test_result.containers.0.cases.0.output.stderr.hex}", equals = "7b226576656e74223a22636f6d706c657465227d0afe"},
     {actual = "${raw-failure.test_result.output.stdout.text}", equals = "startup\nshutdown\n"},

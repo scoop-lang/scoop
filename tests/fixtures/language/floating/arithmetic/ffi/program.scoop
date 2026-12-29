@@ -3,24 +3,24 @@
 @CLayout struct Mixed(val small: Float, val tag: Int, val wide: Double)
 struct Pair(val small: Float, val wide: Double)
 
-@Extern(lib = "fixture_native", name = "float_from_bits") fun fromFloatBits(value: UInt): Float
-@Extern(lib = "fixture_native", name = "double_from_bits") fun fromDoubleBits(value: ULong): Double
-@Extern(lib = "fixture_native", name = "float_bits") fun floatBits(value: Float): UInt
-@Extern(lib = "fixture_native", name = "double_bits") fun doubleBits(value: Double): ULong
-@Extern(lib = "fixture_native", name = "round_singles") fun roundSingles(value: Singles): Singles
-@Extern(lib = "fixture_native", name = "round_doubles") fun roundDoubles(value: Doubles): Doubles
-@Extern(lib = "fixture_native", name = "round_mixed") fun roundMixed(value: Mixed): Mixed
-@Extern(lib = "fixture_native", name = "pointer_single") fun pointerSingle(value: Ptr<Float>): Float
-@Extern(lib = "fixture_native", name = "pointer_wide") fun pointerWide(value: Ptr<Double>): Double
-@Extern(lib = "fixture_native", name = "tls_matches") fun tlsMatches(small: UInt, wide: ULong): Int
-@Extern(lib = "fixture_native", name = "native_single") fun nativeSingle(): FunPtr<(Float) -> Float>
-@Extern(lib = "fixture_native", name = "native_wide") fun nativeWide(): FunPtr<(Double) -> Double>
-@Extern(lib = "fixture_native", name = "invoke_single") fun invokeSingle(callback: FunPtr<(Float) -> Float>, value: Float): Float
-@Extern(lib = "fixture_native", name = "invoke_wide") fun invokeWide(callback: FunPtr<(Double) -> Double>, value: Double): Double
-@Extern(lib = "fixture_native", name = "invoke_managed") fun invokeManaged(callback: FunPtr<(Float, Ptr<Unit>) -> Float>, context: Ptr<Unit>, value: Float): Float
-@NoGC @Extern(lib = "fixture_native", name = "scalar_single", abi = "scoop") fun scoopSingle(value: Float): Float
-@NoGC @Extern(lib = "fixture_native", name = "scalar_wide", abi = "scoop") fun scoopWide(value: Double): Double
-@NoGC @Extern(lib = "fixture_native", name = "scoop_pair", abi = "scoop") fun scoopPair(value: Pair): Pair
+@Extern(lib = "fixture_native", name = "float_from_bits") fun fromFloatBits(value: UInt): Float !{}
+@Extern(lib = "fixture_native", name = "double_from_bits") fun fromDoubleBits(value: ULong): Double !{}
+@Extern(lib = "fixture_native", name = "float_bits") fun floatBits(value: Float): UInt !{}
+@Extern(lib = "fixture_native", name = "double_bits") fun doubleBits(value: Double): ULong !{}
+@Extern(lib = "fixture_native", name = "round_singles") fun roundSingles(value: Singles): Singles !{}
+@Extern(lib = "fixture_native", name = "round_doubles") fun roundDoubles(value: Doubles): Doubles !{}
+@Extern(lib = "fixture_native", name = "round_mixed") fun roundMixed(value: Mixed): Mixed !{}
+@Extern(lib = "fixture_native", name = "pointer_single") fun pointerSingle(value: Ptr<Float>): Float !{}
+@Extern(lib = "fixture_native", name = "pointer_wide") fun pointerWide(value: Ptr<Double>): Double !{}
+@Extern(lib = "fixture_native", name = "tls_matches") fun tlsMatches(small: UInt, wide: ULong): Int !{}
+@Extern(lib = "fixture_native", name = "native_single") fun nativeSingle(): FunPtr<(Float) -> Float !{}> !{}
+@Extern(lib = "fixture_native", name = "native_wide") fun nativeWide(): FunPtr<(Double) -> Double !{}> !{}
+@Extern(lib = "fixture_native", name = "invoke_single") fun invokeSingle(callback: FunPtr<(Float) -> Float !{}>, value: Float): Float !{}
+@Extern(lib = "fixture_native", name = "invoke_wide") fun invokeWide(callback: FunPtr<(Double) -> Double !{}>, value: Double): Double !{}
+@Extern(lib = "fixture_native", name = "invoke_managed") fun invokeManaged(callback: FunPtr<(Float, Ptr<Unit>) -> Float>, context: Ptr<Unit>, value: Float): Float !{}
+@NoGC @Extern(lib = "fixture_native", name = "scalar_single", abi = "scoop") fun scoopSingle(value: Float): Float !{}
+@NoGC @Extern(lib = "fixture_native", name = "scalar_wide", abi = "scoop") fun scoopWide(value: Double): Double !{}
+@NoGC @Extern(lib = "fixture_native", name = "scoop_pair", abi = "scoop") fun scoopPair(value: Pair): Pair !{}
 @Global @Extern(lib = "fixture_native", name = "global_single") var globalSingle: Float
 @Extern(lib = "fixture_native", name = "global_wide") val globalWide: Double
 @ThreadLocal @Extern(lib = "fixture_native", name = "tls_single") var tlsSingle: Float
@@ -47,8 +47,8 @@ struct Pair(val small: Float, val wide: Double)
     tlsSingle = single
     addressOf(tlsWide).store(wide)
     println(tlsMatches(0xff800123U, 0x7ff0000000000123UL) == 1 && floatBits(tlsSingle) == 0xff800123U && doubleBits(tlsWide) == 0x7ff0000000000123UL)
-    val callbackSingle: FunPtr<(Float) -> Float> = ::identitySingle
-    val callbackWide: FunPtr<(Double) -> Double> = ::identityWide
+    val callbackSingle: FunPtr<(Float) -> Float !{}> = ::identitySingle
+    val callbackWide: FunPtr<(Double) -> Double !{}> = ::identityWide
     println(floatBits(invokeSingle(callbackSingle, single)) == 0xff800123U && doubleBits(invokeWide(callbackWide, wide)) == 0x7ff0000000000123UL && floatBits(invokeSingle(nativeSingle(), single)) == 0xff800123U && doubleBits(invokeWide(nativeWide(), wide)) == 0x7ff0000000000123UL)
     val managed = foreignCallback<(Float, Ptr<Unit>) -> Float>({ value: Float -> gcCollect(); value }, 1L, ForeignCallbackMode.Reusable)
     println(floatBits(invokeManaged(managed.function, managed.context, single)) == 0xff800123U)

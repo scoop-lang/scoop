@@ -1,11 +1,11 @@
 class Configuration(val text: String)
-context(configuration: Configuration)
+using(configuration: Context<Configuration>)
 fun active(): String = configuration.text
 fun execute(block: () -> Int): Int = block()
-context(configuration: Configuration)
+using(configuration: Context<Configuration>)
 fun scoped(): Int {
     val result = execute out@ {
-        context(Configuration("inner")) {
+        handle(Context(Configuration("inner"))) {
             try { return@out 7 } finally { gcCollect(); println(active()) }
         }
         0
@@ -14,7 +14,7 @@ fun scoped(): Int {
     return result
 }
 fun main() {
-    context(Configuration("outer")) { println(scoped()) }
+    handle(Context(Configuration("outer"))) { println(scoped()) }
     println(execute out@ { try { return@out 1 } finally { return@out 2 } })
     var count = 0
     do {

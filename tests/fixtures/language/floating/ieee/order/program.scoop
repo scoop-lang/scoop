@@ -1,13 +1,13 @@
 @Extern(lib = "fixture_native", name = "float_from_bits")
-fun floatFromBits(bits: UInt32): Float
+fun floatFromBits(bits: UInt32): Float !{}
 @Extern(lib = "fixture_native", name = "double_from_bits")
-fun doubleFromBits(bits: UInt64): Double
+fun doubleFromBits(bits: UInt64): Double !{}
 @Extern(lib = "fixture_native", name = "float_bits")
-fun floatBits(value: Float): UInt32
+fun floatBits(value: Float): UInt32 !{}
 @Extern(lib = "fixture_native", name = "double_bits")
-fun doubleBits(value: Double): UInt64
+fun doubleBits(value: Double): UInt64 !{}
 
-@Unsafe fun main() {
+@Unsafe private fun verify() {
     val singles = [
         floatFromBits(0xffc00002U), floatFromBits(0xffc00001U), floatFromBits(0xff800002U),
         floatFromBits(0xff800001U), floatFromBits(0xff800000U), floatFromBits(0xff7fffffU),
@@ -63,6 +63,10 @@ fun doubleBits(value: Double): UInt64
         println("comparison mutated bits"); return
     }
     println(42)
+}
+
+@Unsafe fun main() {
+    verify()
 }
 
 @NoGC fun compare(a: Float, b: Float): Long = a.compareTo(b)

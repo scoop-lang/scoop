@@ -1,0 +1,7 @@
+class Fault : Throwable()
+fun abort(): Nothing = throw Fault()
+fun divide(n: Int): Int = 1 / n
+fun main(args: Array<String>) {
+    if (args.size == 1L) abort()
+    println(divide(0))
+}

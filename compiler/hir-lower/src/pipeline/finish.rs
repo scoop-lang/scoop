@@ -359,6 +359,7 @@ impl Lowerer {
             &constructor_identities,
             enum_member_identities,
         );
+        let effect_rows = self.effect_rows.into_owned();
         let module = hir::Module {
             platform: self.source_target.platform,
             ir_template_export: hir::IrTemplateExport::Default,
@@ -418,6 +419,11 @@ impl Lowerer {
             function_coercions: self.function_coercions.into_owned(),
             foreign_callback_registrations: self.foreign_callback_registrations.into_owned(),
             source_parameter_interfaces: self.source_parameter_interfaces.into_owned(),
+            entry_effect_notes: effect_rows.entry_notes,
+            effect_contracts: effect_rows.exports,
+            native_storage_contracts: effect_rows.native_storage_contracts,
+            constructor_effect_contracts: effect_rows.constructors.exports,
+            supertype_effects: effect_rows.supertype_effects,
             export_default_exprs: self.export_default_exprs.into_owned(),
             default_local_value_scopes,
             export_default_sources: self.export_default_sources.into_owned(),

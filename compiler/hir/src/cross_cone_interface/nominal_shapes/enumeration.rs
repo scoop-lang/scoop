@@ -1,6 +1,7 @@
 //! Source enum variants, payload fields and their shared wire constituents.
 
 use super::*;
+use crate::effect_rows::SignatureContract;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum EnumSourceVariantStyleV1 {
@@ -113,6 +114,7 @@ pub struct EnumSourceVariantV1 {
     pub(super) variant: PersistentEnumVariantId,
     pub(super) style: EnumSourceVariantStyleV1,
     pub(super) fields: Vec<EnumSourceFieldV1>,
+    effect_contract: Option<Box<SignatureContract<SignatureTypeKey>>>,
 }
 
 impl EnumSourceVariantV1 {
@@ -126,7 +128,20 @@ impl EnumSourceVariantV1 {
             variant,
             style,
             fields,
+            effect_contract: None,
         })
+    }
+
+    pub(crate) fn with_effect_contract(
+        mut self,
+        contract: Option<SignatureContract<SignatureTypeKey>>,
+    ) -> Self {
+        self.effect_contract = contract.map(Box::new);
+        self
+    }
+
+    pub fn effect_contract(&self) -> Option<&SignatureContract<SignatureTypeKey>> {
+        self.effect_contract.as_deref()
     }
 
     pub const fn variant(&self) -> PersistentEnumVariantId {
@@ -144,13 +159,18 @@ impl EnumSourceVariantV1 {
 
 impl WireEncode for EnumSourceVariantV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(3)?;
+        encoder.map(3 + u64::from(self.effect_contract.is_some()))?;
         encoder.field(1)?;
         self.variant.encode(encoder)?;
         encoder.field(2)?;
         self.style.encode(encoder)?;
         encoder.field(3)?;
-        encode_sequence(encoder, &self.fields)
+        encode_sequence(encoder, &self.fields)?;
+        if let Some(contract) = &self.effect_contract {
+            encoder.field(4)?;
+            contract.encode(encoder)?;
+        }
+        Ok(())
     }
 }
 
@@ -159,6 +179,7 @@ pub struct DecodedEnumSourceVariantV1 {
     pub(super) variant: DecodedPersistentId<PersistentEnumVariantId>,
     pub(super) style: EnumSourceVariantStyleV1,
     pub(super) fields: Vec<DecodedEnumSourceFieldV1>,
+    effect_contract: Option<Box<SignatureContract<DecodedSignatureTypeKey>>>,
 }
 
 impl DecodedEnumSourceVariantV1 {
@@ -191,35 +212,78 @@ impl DecodedEnumSourceVariantV1 {
             }
             fields.push(field);
         }
+        let effect_contract = self
+            .effect_contract
+            .map(|contract| contract.resolve(|label| label.resolve(resolver)))
+            .transpose()
+            .map_err(EnumSourceVariantResolutionError::EffectLabel)?;
         Ok(EnumSourceVariantV1 {
             variant,
             style: self.style,
             fields,
+            effect_contract: effect_contract.map(Box::new),
         })
     }
 }
 
 impl WireEncode for DecodedEnumSourceVariantV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(3)?;
+        encoder.map(3 + u64::from(self.effect_contract.is_some()))?;
         encoder.field(1)?;
         self.variant.encode(encoder)?;
         encoder.field(2)?;
         self.style.encode(encoder)?;
         encoder.field(3)?;
-        encode_sequence(encoder, &self.fields)
+        encode_sequence(encoder, &self.fields)?;
+        if let Some(contract) = &self.effect_contract {
+            encoder.field(4)?;
+            contract.encode(encoder)?;
+        }
+        Ok(())
     }
 }
 
 impl WireDecode for DecodedEnumSourceVariantV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(3)?;
+        let count = decoder.map()?;
+        if !matches!(count, 3 | 4) {
+            return Err(WireError::new(
+                WireErrorKind::InvalidLength {
+                    expected: 3,
+                    actual: count,
+                },
+                decoder.path().clone(),
+                Some(decoder.position()),
+            ));
+        }
+        let variant = decoder.field(1, DecodedPersistentId::decode)?;
+        let style = decoder.field(2, EnumSourceVariantStyleV1::decode)?;
+        let fields = decoder.field(3, |decoder| {
+            decoder.decode_array(|decoder, _| DecodedEnumSourceFieldV1::decode(decoder))
+        })?;
+        let effect_contract = if count == 4 {
+            Some(Box::new(decoder.field(4, |decoder| {
+                let contract = SignatureContract::decode(decoder)?;
+                if contract.parameter_count() != fields.len() {
+                    return Err(WireError::new(
+                        WireErrorKind::InvalidLength {
+                            expected: fields.len() as u64,
+                            actual: contract.parameter_count() as u64,
+                        },
+                        decoder.path().clone(),
+                        Some(decoder.position()),
+                    ));
+                }
+                Ok(contract)
+            })?))
+        } else {
+            None
+        };
         Ok(Self {
-            variant: decoder.field(1, DecodedPersistentId::decode)?,
-            style: decoder.field(2, EnumSourceVariantStyleV1::decode)?,
-            fields: decoder.field(3, |decoder| {
-                decoder.decode_array(|decoder, _| DecodedEnumSourceFieldV1::decode(decoder))
-            })?,
+            variant,
+            style,
+            fields,
+            effect_contract,
         })
     }
 }

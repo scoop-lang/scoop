@@ -1,0 +1,23 @@
+public effect Current<T>(T) { internal handle }
+
+public effect Clock { internal handle }
+
+public required effect Transaction { internal handle }
+
+public effect Blocking { public handle }
+
+public effectalias IO = {Clock, Blocking}
+
+using(user: Current<String>)
+public fun <T, effect E> read(block: () -> T !E): T !(E + {..IO, Current<String>} - {Blocking})
+    forbids {Blocking} where Blocking !in E = handle(Clock, Current<String>(user)) {
+    block()
+}
+
+class Reader(val callback: () -> Int !{}) !{Clock, ..} {
+    constructor() !{Clock} : this({ 1 }) {}
+    val count: Int
+        get() !{} = callback()
+}
+
+fun main() {}

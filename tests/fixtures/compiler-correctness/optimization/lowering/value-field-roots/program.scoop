@@ -1,6 +1,6 @@
 struct RootPair(val first: String, val second: String)
 fun fieldAfterGc(p: RootPair): String { gcCollect(); return p.first }
-interface PairReader { fun read(p: RootPair): String }
+interface PairReader { fun read(p: RootPair): String !{} }
 class Second : PairReader {
     public override fun read(p: RootPair): String { gcCollect(); return p.second }
 }

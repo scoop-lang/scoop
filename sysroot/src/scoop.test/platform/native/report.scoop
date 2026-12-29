@@ -1,16 +1,16 @@
 package scoop.test.execution
 
 @Extern(name = "scoop_test_begin", abi = "c")
-private fun nativeBegin(pointer: Ptr<UInt8>, length: Long): Int
+private fun nativeBegin(pointer: Ptr<UInt8>, length: Long): Int !{}
 
 @Extern(name = "scoop_test_end", abi = "c")
-private fun nativeEnd(): Long
+private fun nativeEnd(): Long !{}
 
 @Extern(name = "scoop_test_event", abi = "c")
-private fun nativeEvent(pointer: Ptr<UInt8>, length: Long): Int
+private fun nativeEvent(pointer: Ptr<UInt8>, length: Long): Int !{}
 
 @Extern(name = "scoop_test_complete", abi = "c")
-private fun nativeComplete(): Int
+private fun nativeComplete(): Int !{}
 
 private fun begin(caseIndex: String): Int {
     @Unsafe {

@@ -35,7 +35,7 @@ fun main(args: Array<String>): Int {
         } catch (_: IllegalArgumentException) {
             gcCollect()
         }
-        val consumer = context(before) {
+        val consumer = handle(Context(before)) {
             val loaded = DynamicLibrary.load("./libconsumer.so")
             gcCollect()
             if (contextOrNone<Packet>()!! !== before) throw IllegalStateException()
@@ -43,7 +43,7 @@ fun main(args: Array<String>): Int {
         }
         gcCollect()
         if (before.count != 11 || !step.recognizes(input)) return 1
-        val use = consumer.function<FunPtr<(GcHandle<Step>, GcHandle<Packet>) -> Int>>("use_packet")
+        val use = consumer.function<FunPtr<(GcHandle<Step>, GcHandle<Packet>) -> Int !{}>>("use_packet")
         if (use(getGcHandle(step), getGcHandle(input)) != 42) return 2
         if (step.checked(input) !== input || input.count != 44) return 3
     }

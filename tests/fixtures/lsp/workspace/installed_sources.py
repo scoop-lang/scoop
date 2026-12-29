@@ -135,7 +135,9 @@ def main():
         initial_lock = lock.read_bytes()
         std_navigation(sysroot)
         signature = query("hover", 3, "toString")
-        assert signature["contents"]["value"] == "fun toString(): String", signature
+        label, effects = signature["contents"]["value"].splitlines()
+        assert label == "fun toString(): String", signature
+        assert effects.startswith("// Published call !"), signature
         symbols = peer.request("workspace/symbol", {"query": "Duration"})
         assert {item["name"] for item in symbols} == {"durationText", "durationSeconds"}, symbols
         assert all(item["location"]["uri"] == source.as_uri() for item in symbols), symbols

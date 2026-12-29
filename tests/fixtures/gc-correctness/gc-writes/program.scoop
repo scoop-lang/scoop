@@ -1,7 +1,7 @@
-@Extern(lib = "m44_writes", name = "m44_minor_count") fun minorCount(): Long
-@Extern(lib = "m44_writes", name = "m44_moving") fun moving(): Boolean
+@Extern(lib = "m44_writes", name = "m44_minor_count") fun minorCount(): Long !{}
+@Extern(lib = "m44_writes", name = "m44_moving") fun moving(): Boolean !{}
 
-interface Reading { fun read(): Long }
+interface Reading { fun read(): Long !{} }
 class Node(val value: Long) : Reading {
     public override fun read(): Long = value
 }

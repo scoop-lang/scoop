@@ -103,7 +103,7 @@ pub(super) fn expand(
                 &mut generated,
                 r#"
 @GCLeaf @Extern(name = "scoop_bind_{symbol}")
-private fun __scoopBind_{symbol}(entry: FunPtr<{callback}>, cookie: Ptr<Unit>)
+private fun __scoopBind_{symbol}(entry: FunPtr<{callback} !{{}}>, cookie: Ptr<Unit>) !{{}}
 private fun __scoopInstall_{symbol}(): Int {{
     @Unsafe {{
         val cb = foreignCallback<{callback}>(

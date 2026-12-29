@@ -1,4 +1,4 @@
-interface Source<T> { fun read(): T; fun echo(value: T): T = value }
+interface Source<T> { fun read(): T !{Throw<Throwable>}; fun echo(value: T): T = value }
 struct Value<T>(val item: T) : Source<T> { override fun read(): T = item }
 typealias Input<T> = Source<T>
 class Host<T>(delegate: Input<T>) : Source<T> by delegate

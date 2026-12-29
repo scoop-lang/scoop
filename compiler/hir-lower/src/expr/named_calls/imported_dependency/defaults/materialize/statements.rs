@@ -40,6 +40,18 @@ impl Lowerer {
                     origin,
                 }))
             }
+            Kind::EffectScope { keys, body } => hir::StatementKind::EffectScope {
+                keys: keys
+                    .iter()
+                    .map(|key| self.materialize_imported_default_type(key, context))
+                    .collect::<Result<_, _>>()?,
+                body: body
+                    .iter()
+                    .map(|statement| {
+                        self.materialize_imported_default_statement(statement, context)
+                    })
+                    .collect::<Result<_, _>>()?,
+            },
             Kind::ContextScope { value, body } => hir::StatementKind::ContextScope {
                 value: self.materialize_imported_default_expression(value, context)?,
                 body: body

@@ -3,18 +3,18 @@ struct Singles(val first: Float, val second: Float)
 struct Three(val first: Byte, val second: Byte, val third: Byte)
 struct Padded(val tag: Byte, val value: Long)
 
-@GCLeaf @Extern(lib = "fixture_native", name = "float_from_bits") fun fromBits(value: UInt): Float
-@GCLeaf @Extern(lib = "fixture_native", name = "float_bits") fun bits(value: Float): UInt
-@GCLeaf @Extern(lib = "fixture_native", name = "double_from_bits") fun fromWideBits(value: ULong): Double
-@GCLeaf @Extern(lib = "fixture_native", name = "double_bits") fun wideBits(value: Double): ULong
-@NoGC @Extern(lib = "fixture_native", name = "small_mixed", abi = "scoop") fun mixed(value: Mixed): Mixed
-@NoGC @Extern(lib = "fixture_native", name = "small_singles", abi = "scoop") fun singles(value: Singles): Singles
-@NoGC @Extern(lib = "fixture_native", name = "small_three", abi = "scoop") fun three(value: Three): Three
-@NoGC @Extern(lib = "fixture_native", name = "small_padded", abi = "scoop") fun padded(value: Padded): Padded
+@GCLeaf @Extern(lib = "fixture_native", name = "float_from_bits") fun fromBits(value: UInt): Float !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "float_bits") fun bits(value: Float): UInt !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "double_from_bits") fun fromWideBits(value: ULong): Double !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "double_bits") fun wideBits(value: Double): ULong !{}
+@NoGC @Extern(lib = "fixture_native", name = "small_mixed", abi = "scoop") fun mixed(value: Mixed): Mixed !{}
+@NoGC @Extern(lib = "fixture_native", name = "small_singles", abi = "scoop") fun singles(value: Singles): Singles !{}
+@NoGC @Extern(lib = "fixture_native", name = "small_three", abi = "scoop") fun three(value: Three): Three !{}
+@NoGC @Extern(lib = "fixture_native", name = "small_padded", abi = "scoop") fun padded(value: Padded): Padded !{}
 @NoGC @Extern(lib = "fixture_native", name = "small_registers", abi = "scoop")
 fun registers(a: Long, b: Long, c: Long, d: Long, e: Long, f: Long,
-              value: Mixed, tail: Double): Mixed
-@Extern(lib = "fixture_native", name = "small_collect", abi = "scoop") fun collect(value: Mixed): Mixed
+              value: Mixed, tail: Double): Mixed !{}
+@Extern(lib = "fixture_native", name = "small_collect", abi = "scoop") fun collect(value: Mixed): Mixed !{}
 
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
 class Payload(val value: Int)

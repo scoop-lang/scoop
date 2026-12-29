@@ -26,7 +26,7 @@ public class Derived public constructor(value: Int) : Base(value) {
     public override fun read(): Int = this.value
 }
 public interface Readable {
-    public fun read(): Int
+    public fun read(): Int !{}
 }
 public class ReadableImpl public constructor() : Readable {
     public override fun read(): Int = 42
@@ -42,10 +42,10 @@ public fun nextReceiver(): Payload {
     return Payload(42)
 }
 
-public class ReaderSlot<T> public constructor(private val read: () -> Int) {
+public class ReaderSlot<T> public constructor(private val read: () -> Int !{}) {
     public operator fun getValue(thisRef: Receiver<T>): Int = this.read()
 }
-public class ArgumentSlot<T> public constructor(private val read: (T) -> Int) {
+public class ArgumentSlot<T> public constructor(private val read: (T) -> Int !{}) {
     public operator fun getValue(thisRef: Receiver<T>): Int = this.read(thisRef.value)
 }
 
@@ -84,7 +84,7 @@ public val <T> Receiver<T>.referenceLocalGeneric: Int by if (true) {
 public val <T> Receiver<T>.referenceMember: Int by if (true) {
     Trace.initializations += 1
     var _current = Payload(42)
-    val read: () -> Int = _current::read
+    val read: () -> Int !{} = _current::read
     _current = Payload(1)
     ReaderSlot<T>(read)
 } else {
@@ -101,7 +101,7 @@ public val <T> Receiver<T>.referenceComputed: Int by if (true) {
 public val <T> Receiver<T>.referenceValueMember: Int by if (true) {
     Trace.initializations += 1
     var _current = ValueReader(42)
-    val read: () -> Int = _current::read
+    val read: () -> Int !{} = _current::read
     _current = ValueReader(1)
     ReaderSlot<T>(read)
 } else {
@@ -160,7 +160,7 @@ public val <T> Receiver<T>.referenceValues: Int by if (true) {
 public val <T> Receiver<T>.referenceNested: Int by if (true) {
     Trace.initializations += 1
     val payload = Payload(42)
-    val make: () -> (() -> Int) = {
+    val make: () -> (() -> Int !{}) !{} = {
         fun read(): Int {
             return payload.value
         }
@@ -174,7 +174,7 @@ public val <T> Receiver<T>.referenceNested: Int by if (true) {
 public val <T> Receiver<T>.referenceLocalFactory: Int by if (true) {
     Trace.initializations += 1
     val payload = Payload(42)
-    fun make(): () -> Int {
+    fun make(): () -> Int !{} {
         fun read(): Int = payload.value
         return ::read
     }

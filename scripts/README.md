@@ -1,6 +1,6 @@
 # 开发 sysroot 与发行准备
 
-开发与发行构建从三个源码根读取 Cone。`scoop.core` 和 `scoop.test` 位于 `sysroot/src`，含 std 和 platform 在内的 38 个基础库位于 `sysroot/libraries/base/src`，20 个图形及 UI 库位于 `sysroot/libraries/ui/src`。首次检出或更新 Scoop 提交后，在仓库根运行以下命令。
+开发与发行构建从三个源码根读取 Cone。`scoop.core` 和 `scoop.test` 位于 `sysroot/src`，含 std 和 platform 在内的基础库位于 `sysroot/libraries/base/src`，图形及 UI 库位于 `sysroot/libraries/ui/src`。开发构建跳过版本清单中各仓库 `exclude` 列出的目录。`scoop.printing` 和 `scoop.printing.ui` 依赖独立的 PDF 工程，需在相应库的工作区构建。首次检出或更新 Scoop 提交后，在仓库根运行以下命令。
 
 ```sh
 python3 scripts/checkout_libraries.py
@@ -355,7 +355,9 @@ python3 scripts/package_manifest.py "$@" --output DIST/manifest.toml DIST/manife
 
 本机只组装部分目标时使用 `--local` 代替整组 `--release-host`。合并局部清单会保留所有实际提供的 triple。从源码安装若继承其他作业的目标，提供包含全部选中资源的 `--prepared-sysroot`。可以使用配套目标的构建目录，也可把各目标归档解压到同一目录，保留库、SDK 及 `share/licenses/`。缺少该目录时在构建前列出无法本地生产的目标，原安装保持不变。组件字段见[发行索引](../docs/distribution/MANIFEST.md)。
 
-`release_smoke.py` 解包当前宿主和清单所列的目标，检查宿主元数据、随附命令和离线 API 文件。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。发布检查还会用解包后的驱动从 registry 安装所需生成器、`scoop-api` 和 `scoop-bundle`，运行 `api show String --cone scoop.core` 和 `bundle --help`，再对 `sysroot/libraries/versions.toml` 指定的基础库源码离线运行行映射测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
+`release_smoke.py` 解包当前宿主和清单所列的目标，检查宿主元数据、随附命令和离线 API 文件。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--registry-probes` 会用固定版本的基础库和已发布的工具源码准备本地 registry，验证 `scoop.regex` 的共享源码、两个目标的 PCRE2 归档、锁定获取以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。发布检查还会用解包后的驱动从这个本地 registry 安装三个生成器和仓库内的 `test.tools:report`，验证子命令输出，再对 `sysroot/libraries/versions.toml` 指定的基础库源码离线运行行映射测试。发行包随附库由这份清单的 `bundled_cones` 选择，安装测试检查工具链清单中声明的目标库能否找到。
+
+效应行改变了旧版基础库中外部函数和回调的契约。CI 用独立的 `SCOOP_HOME` 和 `tomli-w==1.2.0`，先运行 `python scripts/checkout_libraries.py --only base`。普通 CI 通过 `scripts/release_registry.py --scoop target/debug/scoop` 准备生成器，发布检查还准备 MinGW 依赖。基础库按固定提交的发布规则打包，沿用其指定的 PCRE2 原生归档。工具从公开 registry 取用 0.1.0 源码，暂存时把外部依赖指向同一测试仓库。此步骤只验证候选库与工具链的组合，不更新公开 registry。下游包完成迁移后，手动触发 CI 的 `published_tools` 检查，从公开 registry 安装生成器、`scoop-api` 和 `scoop-bundle` 并运行 `api show String --cone scoop.core` 和 `bundle --help`。
 
 ## 从源码更新本地工具链
 

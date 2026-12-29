@@ -1,5 +1,5 @@
 package dev.m37.provider
-public interface Value<T> { public fun get(): T }
+public interface Value<T> { public fun get(): T !{} }
 public fun <T> named(value: T): Value<T> {
     class Local : Value<T> { public override fun get(): T = value }
     return Local()

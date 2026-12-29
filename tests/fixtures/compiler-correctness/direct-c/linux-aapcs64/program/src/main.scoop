@@ -28,7 +28,7 @@ typealias HfaCall = GCLeafFunPtr<
         Long,
         Doubles,
         Long
-    ) -> Doubles
+    ) -> Doubles !{}
 >
 
 @GCLeaf
@@ -53,15 +53,15 @@ private fun hfa(
     prefix: Long,
     value: Doubles,
     suffix: Long
-): Doubles
+): Doubles !{}
 
 @GCLeaf
 @Extern(name = "get_hfa_call")
-private fun indirect(): HfaCall
+private fun indirect(): HfaCall !{}
 
 @GCLeaf
 @Extern(name = "round_trip_aligned")
-private fun aligned(prefix: Long, value: Fifteen, suffix: Long): Fifteen
+private fun aligned(prefix: Long, value: Fifteen, suffix: Long): Fifteen !{}
 
 private fun five(first: Int): Five = Five(
     first.toByte(),

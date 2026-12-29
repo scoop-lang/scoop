@@ -1,5 +1,5 @@
 @Extern(lib = "m34_allocation_threads", name = "m13_run_many")
-fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
+fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int !{}
 
 class Node(val value: Int, val previous: Node?)
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }

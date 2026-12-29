@@ -6,7 +6,7 @@ Scoop 的 0.x 版本中，语言、库和工具随主线一起演进。开发按
 
 | 领域 | 已有能力与维护入口 |
 | --- | --- |
-| 语言与编译 | 类型检查、值类型、模式匹配、泛型单态化、协程、异常、C FFI。编译器支持多 Cone 工程和跨产物链接。[语言规范](specs/SCOOP-SPEC.md) · [编译器与产物规范](specs/SCOOP-IMPL-SPEC.md) |
+| 语言与编译 | 类型检查、值类型、模式匹配、泛型单态化、协程、异常、[静态效应行与任务绑定](effects/DESIGN.md)、C FFI。编译器支持多 Cone 工程和跨产物链接。[语言规范](specs/SCOOP-SPEC.md) · [编译器与产物规范](specs/SCOOP-IMPL-SPEC.md) |
 | 动态库 | macOS 与 Linux 支持 `dynamic-library`、Scoop 和 C ABI 导出，以及同一程序内多个库共享 GC。支持独立构建、启动时组合和运行中加载。库常驻至进程结束。[五阶段设计](dynamic-library/MODULES.md) · [构建与运行示例](dynamic-library/USAGE.md) · [设计调研](dynamic-library/SHARED-RUNTIME.md) |
 | 运行时 | 分代 Immix、精确栈根、线程协作、异常与原生栈，以及 runtime image 注册。[运行时规范](specs/SCOOP-RUNTIME-SPEC.md) · [实现入口](../runtime/README.md) · [静态组合与验证](runtime/PROGRESS.md) |
 | 系统库 | 工具链提供 `scoop.core` 与 `scoop.test`。`scoop.std`、`scoop.platform` 及其他基础库、图形库通过 registry 分发。单文件仅隐式依赖 core，通过 `//! dep` 显式声明其余直接依赖。各库规范列出公开合同与平台条件。[系统库源码](../sysroot/src/) · [基础库文档](https://github.com/scoop-lang/scoop-base-cones/blob/main/docs/README.md) · [UI 文档](https://github.com/scoop-lang/scoop-ui/blob/main/docs/README.md) |

@@ -186,7 +186,7 @@ def check(peer, root):
     hover(
         "healthy: Boolean = constructionPick",
         "constructionPick",
-        "fun <T> pick(input: T): T",
+        "fun <T> pick(input: T): T\n// Published call !{}",
         "Pass through the input.\n\n**@param** input — The supplied value.",
     )
     hover("fun independent()", "independent", "fun independent(): Boolean")

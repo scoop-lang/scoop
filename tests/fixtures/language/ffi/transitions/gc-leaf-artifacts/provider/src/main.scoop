@@ -4,13 +4,13 @@ package dev.m33.m33.leaf
 public struct Pair(val number: Int, val fraction: Double)
 
 @Extern(lib = "fixture_native", name = "m33_observe")
-public fun safeObserve(mode: Int, value: Int): Int
+public fun safeObserve(mode: Int, value: Int): Int !{}
 
 @GCLeaf @Extern(lib = "fixture_native", name = "m33_observe")
-public fun leafObserve(mode: Int, value: Int): Int
+public fun leafObserve(mode: Int, value: Int): Int !{}
 
 @GCLeaf @Extern(lib = "fixture_native", name = "m33_pair")
-public fun leafPair(value: Pair): Pair
+public fun leafPair(value: Pair): Pair !{}
 
 public fun <T> throughGeneric(value: T, number: Int): T {
     @Unsafe {

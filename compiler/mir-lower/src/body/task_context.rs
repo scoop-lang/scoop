@@ -3,7 +3,7 @@
 use super::*;
 
 impl BodyLowerer<'_> {
-    pub(crate) fn lower_context_or_none(&mut self, result: hir::TypeId) -> smir::Expr {
+    pub(crate) fn lower_optional_effect_query(&mut self, result: hir::TypeId) -> smir::Expr {
         let hir::TypeKind::Enum(enumeration) = self.module.types[result].kind else {
             unreachable!("the context query returns the core Option type")
         };
@@ -134,9 +134,11 @@ impl BodyLowerer<'_> {
     pub(super) fn lower_context_lookup(
         &mut self,
         source: &hir::Expr,
-        declaration: &str,
-        label: &scoop_hir::ContextParameterLabel,
-        parameter: scoop_hir::ContextParameterIndex,
+        parameter: Option<(
+            &str,
+            &scoop_hir::ContextParameterLabel,
+            scoop_hir::ContextParameterIndex,
+        )>,
     ) -> smir::Expr {
         let result_ty = self.lower_type(source.ty);
         let binding_ty = self.context_type(mir::ContextStorageRole::Binding);
@@ -149,12 +151,17 @@ impl BodyLowerer<'_> {
                 smir::ExprKind::Context(mir::ContextOperation::TryGet { key }),
             ),
         });
-        let label = match label {
-            scoop_hir::ContextParameterLabel::Named(name) => name.clone(),
-            scoop_hir::ContextParameterLabel::Unnamed => format!("#{}", parameter.0 + 1),
+        let site = if let Some((declaration, label, parameter)) = parameter {
+            let label = match label {
+                scoop_hir::ContextParameterLabel::Named(name) => name.clone(),
+                scoop_hir::ContextParameterLabel::Unnamed => format!("#{}", parameter.0 + 1),
+            };
+            format!("{declaration}.{label}")
+        } else {
+            format!("ask at byte {}", source.span.start)
         };
         let message = format!(
-            "missing context {declaration}.{label}: {}",
+            "missing binding {} at {site}",
             mir::type_name(self.shell, &result_ty)
         );
         let failure = self.missing_context_exception(message, source.span);

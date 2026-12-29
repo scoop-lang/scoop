@@ -1,0 +1,23 @@
+package dev.rows.api
+
+public class A public constructor() : Throwable()
+public class B public constructor() : Throwable()
+
+public fun translate(block: () -> Unit) {
+    try { block() } catch (_: A) { throw B() }
+}
+
+public fun resume(block: () -> Nothing) {
+    try { block() } catch (_: A) { return }
+}
+
+public fun onSuccess(block: () -> Unit = {}) { block() }
+public fun onFailure(block: () -> Unit = { throw A() }) { block() }
+
+public effect Trace
+public effect Blocking
+public class IOException public constructor() : Throwable()
+
+public interface Middleware {
+    public fun <effect E> invoke(next: () -> String !E): String !{Trace, ..E}
+}

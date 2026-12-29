@@ -1,62 +1,101 @@
 package dev.m27.taskcontexts
 
+public typealias Checked = () -> Int !{}
+public typealias Lookup<T> = () -> T !{Tenant}
+
+public effect Tenant(Int)
+public effect PureCallback(() -> Int !{})
+public effect Transform<T>((T) -> T !{})
+public effect TenantLookup(() -> Int !{Tenant})
+public effect Selection<T>(T)
+public effect PrivateSource(Int) { internal handle }
+public effect Scheduled { public handle }
+public effectalias Work = {Tenant, Scheduled}
+public required effect Transaction<T> { internal handle }
+public effectalias TextWrite = {Transaction<String>, Scheduled}
+
+public fun <T> update() !{Transaction<T>, Scheduled} {}
+
+public fun <T> transactional(
+    block: () -> Unit !{Transaction<T>, Scheduled}
+) !{Scheduled} {
+    handle(Transaction<T>) { block() }
+}
+
+using(tenant: Tenant)
+public fun readTenant(): Int = tenant
+
+public fun tenantDefault(value: Int = ask<Tenant>()): Int = value
+
+public fun boundDefault(value: Int = handle(Tenant(11)) { ask<Tenant>() }): Int = value
+
+public fun <T> select(): T = ask<Selection<T>>()
+
+public fun <T> supply(value: T) { handle(Selection(value)) {} }
+
+public fun privateSource(value: Int): Int = handle(PrivateSource(value)) {
+    ask<PrivateSource>()
+}
+
+public fun scheduled(): Int !{Scheduled} = 1
+
 public class Request public constructor(public var value: Int)
 
-context(request: Request)
+using(request: Context<Request>)
 public fun direct(): Int = request.value
 
-context(value: T)
+using(value: Context<T>)
 public fun <T: ref> current(): T = value
 
 public fun <T: ref> nested(value: T): T {
-    context(local: T)
+    using(local: Context<T>)
     fun read(): T = local
-    return context(value) { read() }
+    return handle(Context(value)) { read() }
 }
 
-context(request: Request)
+using(request: Context<Request>)
 public fun fromA(): Int = current<Request>().value
 
-context(request: Request)
+using(request: Context<Request>)
 public fun withDefault(value: Int = direct()): Int = value + request.value
 
-context(request: Request)
+using(request: Context<Request>)
 public var active: Int
     get() = request.value
     set(next) { request.value = next }
 
 public interface Reader<T: ref> {
-    context(value: T)
-    public fun read(): T
+    using(value: Context<T>)
+    public fun read(): T !{Context<T>}
 
-    context(value: T)
-    public val current: T
+    using(value: Context<T>)
+    public val current: T get() !{Context<T>}
 }
 
 public interface PairContract<A: ref, B: ref> {
-    context(a: A, b: B)
-    public fun read(): Int
+    using(a: Context<A>, b: Context<B>)
+    public fun read(): Int !{Context<A>, Context<B>}
 }
 
 public abstract class AbstractPair<A: ref, B: ref> {
-    context(a: A, b: B)
-    public abstract fun read(): Int
+    using(a: Context<A>, b: Context<B>)
+    public abstract fun read(): Int !{Context<A>, Context<B>}
 }
 
 public class UnusedPair<A: ref, B: ref> {
-    context(a: A, b: B)
+    using(a: Context<A>, b: Context<B>)
     public fun read(): Int = 1
 }
 
-context(value: T)
-public suspend fun <T: ref> delayed(registration: SuspendRegistration<Int>): T = context(value) {
+using(value: Context<T>)
+public suspend fun <T: ref> delayed(registration: SuspendRegistration<Int>): T = handle(Context(value)) {
     suspendCoroutine(registration)
     gcCollect()
     current<T>()
 }
 
 @Unsafe
-public fun <T: ref> registerCallback(value: T, read: (T) -> Int): ForeignCallback<(Ptr<Unit>, Int) -> Unit> = context(value) {
+public fun <T: ref> registerCallback(value: T, read: (T) -> Int): ForeignCallback<(Ptr<Unit>, Int) -> Unit> = handle(Context(value)) {
     val callback = foreignCallback<(Ptr<Unit>, Int) -> Unit>(
         { expected: Int ->
             gcCollect()

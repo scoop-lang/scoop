@@ -47,7 +47,13 @@ fn uint_arithmetic_comparison_and_equality() {
         "main",
         vec![
             val("a", call("gcStats", vec![])),
-            val("b", call("gcStats", vec![])),
+            val(
+                "b",
+                Expr::IntLiteral(ast::IntegerLiteralSyntax {
+                    suffix: ast::IntegerSuffix::UnsignedLong,
+                    ..integer_syntax(2)
+                }),
+            ),
             val("sum", binary(BinOp::Add, var("a"), var("b"))),
             val("product", binary(BinOp::Mul, var("a"), var("b"))),
             val("quotient", binary(BinOp::Div, var("a"), var("b"))),

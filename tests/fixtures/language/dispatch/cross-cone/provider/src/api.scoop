@@ -1,7 +1,7 @@
 package dev.dispatch.dispatch.origin
 
 public interface Describe<T> {
-    public fun describe(value: T): String
+    public fun describe(value: T): String !{}
 }
 
 public class Both public constructor() : Describe<Int>, Describe<String> {

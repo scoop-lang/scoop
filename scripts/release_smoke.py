@@ -111,8 +111,9 @@ def main():
     parser.add_argument("--host", default=current_host()["rust_target"])
     parser.add_argument("--jobs", default="4")
     parser.add_argument(
-        "--regex-version",
-        help="Also build the registry and Windows FFI probe for this scoop.regex version",
+        "--registry-probes",
+        action="store_true",
+        help="Stage the candidate libraries and published tools, and exercise the Windows FFI probe",
     )
     args = parser.parse_args()
     dist = args.dist.resolve()
@@ -163,7 +164,7 @@ def main():
     )
     (program / "probe.c").write_text(PROBE_C, encoding="utf-8")
     (program / "src/main.scoop").write_text(
-        'package dev.probe\n@Extern(name = "smoke_value")\nprivate fun smokeValue(): Int\n'
+        'package dev.probe\n@Extern(name = "smoke_value")\nprivate fun smokeValue(): Int !{}\n'
         '@Unsafe fun main() { if (smokeValue() == 42) println("Scoop release smoke") }\n'
     )
     driver = installed / "bin" / ("sco.exe" if windows else "scoop")
@@ -340,8 +341,13 @@ def main():
                 raise SystemExit(f"Expected {loader} and libc.so in {pie}")
             if subprocess.check_output([pie], text=True).strip() != "Scoop release smoke":
                 raise SystemExit(f"Unexpected output from the dynamic musl program for {target}")
-    if args.regex_version and (mingw := [t for t in desktop if t in MINGW_TARGETS]):
-        registry_probe(installed, installed.parent / "cross", mingw, version=args.regex_version)
+    if args.registry_probes:
+        from release_registry import stage_registry
+
+        mingw = [t for t in desktop if t in MINGW_TARGETS]
+        versions = stage_registry(driver, default, mingw)
+        if mingw:
+            registry_probe(installed, installed.parent / "cross", mingw, version=versions["regex"])
     if not (installed / "docs/index.html").is_file():
         raise SystemExit("Post-install did not generate API documentation")
 

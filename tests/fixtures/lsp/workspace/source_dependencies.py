@@ -78,7 +78,7 @@ def check(peer, root):
         position = {"line": 3, "character": call_line.index(name)}
         params = {"textDocument": {"uri": uri}, "position": position}
         result = peer.request("textDocument/hover", params)
-        assert result["contents"]["value"] == expected, result
+        assert result["contents"]["value"] == expected + "\n// Published call !{}", result
         destination = peer.request("textDocument/definition", params)
         assert destination["uri"] == path.as_uri(), destination
         assert destination["range"]["start"]["line"] == target_line, destination

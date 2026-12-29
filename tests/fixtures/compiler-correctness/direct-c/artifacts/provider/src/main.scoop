@@ -5,17 +5,17 @@ package dev.m34.m34.direct
 @CLayout public struct Big(val a: Long, val b: Long, val c: Long, val d: Long, val e: Long)
 
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_art_hfa")
-public fun leaf(value: Hfa4): Hfa4
+public fun leaf(value: Hfa4): Hfa4 !{}
 @Extern(lib = "fixture_direct_c", name = "m34_art_hfa")
-public fun safe(value: Hfa4): Hfa4
+public fun safe(value: Hfa4): Hfa4 !{}
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_art_word")
-public fun word(value: Wrap<Long>): Wrap<Long>
+public fun word(value: Wrap<Long>): Wrap<Long> !{}
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_art_nested")
-public fun nested(value: Wrap<Hfa4>): Wrap<Hfa4>
+public fun nested(value: Wrap<Hfa4>): Wrap<Hfa4> !{}
 @Extern(lib = "fixture_direct_c", name = "m34_art_big")
-public fun large(value: Big): Big
+public fun large(value: Big): Big !{}
 
-public interface Transform { public fun apply(value: Hfa4): Hfa4 }
+public interface Transform { public fun apply(value: Hfa4): Hfa4 !{} }
 public class Worker public constructor() : Transform {
     public override fun apply(value: Hfa4): Hfa4 { @Unsafe { return leaf(value) } }
 }
@@ -26,11 +26,11 @@ public fun <T> retained(value: T): T {
 public fun wrapped(value: Hfa4): Hfa4 { gcCollect(); @Unsafe { return safe(value) } }
 
 @NoGC @Extern(lib = "fixture_direct_c", name = "m34_scoop_hfa", abi = "scoop")
-public fun scoopHfa(value: Wrap<Hfa4>): Wrap<Hfa4>
+public fun scoopHfa(value: Wrap<Hfa4>): Wrap<Hfa4> !{}
 @NoGC @Extern(lib = "fixture_direct_c", name = "m34_scoop_copies", abi = "scoop")
-public fun scoopCopies(first: Big, second: Big): Big
+public fun scoopCopies(first: Big, second: Big): Big !{}
 
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_invoke_nested")
-public fun invokeNested(callback: FunPtr<(Wrap<Hfa4>) -> Wrap<Hfa4>>, value: Wrap<Hfa4>): Wrap<Hfa4>
+public fun invokeNested(callback: FunPtr<(Wrap<Hfa4>) -> Wrap<Hfa4>>, value: Wrap<Hfa4>): Wrap<Hfa4> !{}
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_capture_hfa", captureErrno = true)
-public fun captureHfa(value: Hfa4): (Hfa4, Int)
+public fun captureHfa(value: Hfa4): (Hfa4, Int) !{}

@@ -120,6 +120,11 @@ fn async_element_declarations() -> Vec<Decl> {
 
 fn iteration_source_interface() -> Decl {
     let mut iterator = bodyless_method(false, "iterator", Vec::new(), Some(ty_named("I")));
+    iterator.effects.row = Some(Box::new(ast::EffectRow::Set(ast::EffectSet {
+        items: vec![],
+        open: None,
+        span: sp(),
+    })));
     iterator.operator = Some(ast::OperatorModifier { span: sp() });
     generic_interface_decl("IterationSource", vec!["I"], vec![iterator])
 }

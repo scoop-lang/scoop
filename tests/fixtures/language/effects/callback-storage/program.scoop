@@ -1,0 +1,13 @@
+effect Disk
+fun read() !{Disk} {}
+
+fun enqueue(queue: ArrayList<() -> Unit !{}>) {
+    queue.add { read() }
+}
+
+@Unsafe
+fun register() {
+    val _ = foreignCallback<(Ptr<Unit>) -> Int !{}>({ read(); 42 }, 0, ForeignCallbackMode.OneShot)
+}
+
+fun main() {}

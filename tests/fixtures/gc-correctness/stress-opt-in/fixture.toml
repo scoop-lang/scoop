@@ -23,8 +23,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${ordinary.diagnostics.length}", equals = 1},
+  {actual = "${ordinary.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${ordinary.diagnostics.0.code}", equals = "W1130"},
     {file = "${ordinary.result.output}", not_contains = "SCOOP_GC_STRESS_MOVE"},
     {file = "${ordinary.result.output}", not_contains = "SCOOP_GC_STRESS_MINOR"},
 ]
@@ -52,8 +54,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${stress.diagnostics.length}", equals = 1},
+  {actual = "${stress.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${stress.diagnostics.0.code}", equals = "W1130"},
     {file = "${stress.result.output}", contains = "SCOOP_GC_STRESS_MOVE"},
     {file = "${stress.result.output}", contains = "SCOOP_GC_STRESS_MINOR"},
 ]
@@ -81,8 +85,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${ordinary_again.diagnostics.length}", equals = 1},
+  {actual = "${ordinary_again.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${ordinary_again.diagnostics.0.code}", equals = "W1130"},
     {file = "${ordinary_again.result.output}", not_contains = "SCOOP_GC_STRESS_MOVE"},
     {file = "${ordinary_again.result.output}", not_contains = "SCOOP_GC_STRESS_MINOR"},
 ]

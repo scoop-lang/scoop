@@ -6,8 +6,8 @@ impl Lowerer {
         files: &[ast::Span],
     ) -> Option<hir::CoroutineCore> {
         let continuation = self.require_core_interface("Continuation", files);
-        let suspend_task = self.require_core_interface("SuspendTask", files);
-        let suspend_registration = self.require_core_interface("SuspendRegistration", files);
+        let suspend_task = self.require_core_interface("CoroutineBody", files);
+        let suspend_registration = self.require_core_interface("CoroutineSuspension", files);
         let work = self.require_core_interface("CoroutineWork", files)?;
         let execution = self.require_core_interface("CoroutineExecutionDriver", files)?;
         let work_ty =
@@ -214,7 +214,7 @@ impl Lowerer {
         if !valid_type_param || !valid_method {
             self.error(scoop_source::DiagnosticCode::E1403,
                 interface.span,
-                "interface `SuspendTask<T>` in scoop.core must declare exactly `suspend fun run(): T`"
+                "interface `CoroutineBody<T>` in scoop.core must declare exactly `suspend fun run(): T`"
                     .to_string(),
             );
         }
@@ -243,7 +243,7 @@ impl Lowerer {
         if !valid_type_param || !valid_method {
             self.error(scoop_source::DiagnosticCode::E1403,
                 interface.span,
-                "interface `SuspendRegistration<T>` in scoop.core must declare exactly `fun register(continuation: Continuation<T>)`"
+                "interface `CoroutineSuspension<T>` in scoop.core must declare exactly `fun register(continuation: Continuation<T>)`"
                     .to_string(),
             );
         }
@@ -273,7 +273,7 @@ impl Lowerer {
         if !valid {
             self.error(scoop_source::DiagnosticCode::E1403,
                 function.span,
-                "intrinsic `coroutine_start` must have signature `fun <T> startCoroutineExecution(execution: CoroutineExecutionDriver, dispatched: Boolean, task: SuspendTask<T>, completion: Continuation<T>): Unit`"
+                "intrinsic `coroutine_start` must have signature `fun <T> startCoroutineExecution(execution: CoroutineExecutionDriver, dispatched: Boolean, task: CoroutineBody<T>, completion: Continuation<T>): Unit`"
                     .to_string(),
             );
         }
@@ -296,7 +296,7 @@ impl Lowerer {
         if !valid {
             self.error(scoop_source::DiagnosticCode::E1403,
                 function.span,
-                "intrinsic `coroutine_suspend` must have signature `suspend fun <T> suspendCoroutine(registration: SuspendRegistration<T>): T`"
+                "intrinsic `coroutine_suspend` must have signature `suspend fun <T> suspendCoroutine(registration: CoroutineSuspension<T>): T`"
                     .to_string(),
             );
         }

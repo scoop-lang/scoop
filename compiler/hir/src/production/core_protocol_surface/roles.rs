@@ -44,6 +44,8 @@ pub struct CoreIterationProtocolV1 {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CoreExceptionProtocolV1 {
+    pub(crate) recoverable_exception: PersistentTypeId,
+    pub(crate) resource_use_exception: PersistentTypeId,
     pub(crate) throwable: PersistentTypeId,
     pub(crate) throwable_constructor: CoreProtocolCallableV1,
     pub(crate) unwrap_exception: PersistentTypeId,

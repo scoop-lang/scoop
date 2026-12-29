@@ -26,7 +26,7 @@ impl Lowerer {
             .collect::<Vec<_>>();
         if !self.same_context_types(&actual, required) {
             self.error(scoop_source::DiagnosticCode::E1013, span, format!(
-                "context requirements must have the same count, order and exact types as `{target}`"
+                "using requirements must have the same count, order and exact types as `{target}`"
             ));
         }
     }
@@ -59,7 +59,7 @@ impl Lowerer {
                         scoop_source::DiagnosticCode::E1013,
                         span,
                         format!(
-                            "{} inherits conflicting context requirements for `{}`",
+                            "{} inherits conflicting using requirements for `{}`",
                             owner.describe(self),
                             member.signature.name
                         ),
@@ -114,7 +114,7 @@ impl Lowerer {
     ) {
         if !self.same_context_types(&actual.context_parameters, &required.context_parameters) {
             self.error(scoop_source::DiagnosticCode::E1013, span, format!(
-                "context requirements must have the same count, order and exact types as `{target}`"
+                "using requirements must have the same count, order and exact types as `{target}`"
             ));
         }
     }

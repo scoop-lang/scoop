@@ -1,0 +1,24 @@
+package dev.rows.bad
+
+import dev.rows.api.*
+
+class TooWide : Middleware {
+    public override fun <effect F> invoke(next: () -> String !F): String !{Trace, Blocking, ..F} =
+        next()
+}
+
+class TooStrict : Middleware {
+    public override fun <effect F> invoke(next: () -> String !F): String !{Trace, ..F}
+        where Blocking !in F = next()
+}
+
+class Ignore : Middleware {
+    public override fun <effect F> invoke(next: () -> String !F): String !{} = "ignored"
+}
+
+fun read(): String !{Blocking, Throw<IOException>} = "read"
+
+fun main() !{} {
+    val middleware: Middleware = Ignore()
+    middleware.invoke { read() }
+}

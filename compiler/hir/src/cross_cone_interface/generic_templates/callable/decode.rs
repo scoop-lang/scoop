@@ -1,3 +1,4 @@
+use crate::effect_rows::SignatureContract;
 use std::fmt;
 
 use scoop_identity::{DecodedSignatureTypeKey, SourceOriginResolutionError};
@@ -16,6 +17,7 @@ use crate::{
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DecodedExportGenericCallableBodyV1 {
     inline_hint: bool,
+    lexical_effects: Option<Box<SignatureContract<DecodedSignatureTypeKey>>>,
     owner: DecodedDefaultCallableDeclarationV1,
     locals: DecodedCanonicalTemplateLocalTableV1,
     parameters: Vec<u32>,
@@ -87,7 +89,12 @@ impl DecodedExportGenericCallableBodyV1 {
                     .map_err(|source| Error::CaptureType { index, source })
             })
             .collect::<Result<_, _>>()?;
-        ExportGenericCallableBodyV1::try_new(
+        let lexical_effects = self
+            .lexical_effects
+            .map(|record| record.resolve(|label| label.resolve(resolver)))
+            .transpose()
+            .map_err(Error::EffectLabel)?;
+        let mut body = ExportGenericCallableBodyV1::try_new(
             owner,
             locals,
             parameters,
@@ -109,13 +116,15 @@ impl DecodedExportGenericCallableBodyV1 {
                 .collect::<Result<_, _>>()?,
             self.inline_hint,
         )
-        .map_err(Error::Record)
+        .map_err(Error::Record)?;
+        body.lexical_effects = lexical_effects.map(Box::new);
+        Ok(body)
     }
 }
 
 impl WireEncode for DecodedExportGenericCallableBodyV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(12)?;
+        encoder.map(12 + u64::from(self.lexical_effects.is_some()))?;
         encoder.field(1)?;
         self.owner.encode(encoder)?;
         encoder.field(2)?;
@@ -147,13 +156,28 @@ impl WireEncode for DecodedExportGenericCallableBodyV1 {
             parameter.encode(encoder)?;
         }
         encoder.field(12)?;
-        crate::CanonicalBooleanV1::from(self.inline_hint).encode(encoder)
+        crate::CanonicalBooleanV1::from(self.inline_hint).encode(encoder)?;
+        if let Some(effects) = &self.lexical_effects {
+            encoder.field(13)?;
+            effects.encode(encoder)?;
+        }
+        Ok(())
     }
 }
 
 impl WireDecode for DecodedExportGenericCallableBodyV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(12)?;
+        let fields = decoder.map()?;
+        if !(12..=13).contains(&fields) {
+            return Err(WireError::new(
+                scoop_wire::WireErrorKind::InvalidLength {
+                    expected: 12,
+                    actual: fields,
+                },
+                decoder.path().clone(),
+                Some(decoder.position()),
+            ));
+        }
         Ok(Self {
             owner: decoder.field(1, DecodedDefaultCallableDeclarationV1::decode)?,
             locals: decoder.field(2, DecodedCanonicalTemplateLocalTableV1::decode)?,
@@ -179,6 +203,11 @@ impl WireDecode for DecodedExportGenericCallableBodyV1 {
             inline_hint: decoder
                 .field(12, crate::CanonicalBooleanV1::decode)?
                 .value(),
+            lexical_effects: if fields == 13 {
+                Some(Box::new(decoder.field(13, SignatureContract::decode)?))
+            } else {
+                None
+            },
         })
     }
 }
@@ -196,6 +225,7 @@ pub enum GenericCallableBodyResolutionError<E> {
         source: Box<DefaultStatementResolutionError<E, TemplateLocalLookupError>>,
     },
     Result(E),
+    EffectLabel(E),
     ContextParameter {
         index: usize,
         source: crate::SourceParameterShapeResolutionError<E>,
@@ -224,6 +254,9 @@ impl<E: fmt::Display> fmt::Display for GenericCallableBodyResolutionError<E> {
             }
             Self::ContextParameter { index, source } => {
                 write!(formatter, "invalid context parameter {index}: {source}")
+            }
+            Self::EffectLabel(source) => {
+                write!(formatter, "invalid lexical effect label: {source}")
             }
             Self::Result(source) => write!(formatter, "invalid generic result: {source}"),
             Self::Effects(source) => source.fmt(formatter),

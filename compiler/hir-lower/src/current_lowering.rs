@@ -244,7 +244,7 @@ fn lower_current_export_inner<C>(
         CoreProtocolInput::CurrentDeclarations => lowerer,
         CoreProtocolInput::Imported(core) => lowerer.with_imported_core(core),
     };
-    let (mut module, warnings, completion) =
+    let (mut module, mut warnings, completion) =
         lowerer.run_with_dependencies(&files, world, generator, check)?;
     module.ir_template_export = input.ir_template_export();
     for file in &mut module.source_files {
@@ -260,7 +260,12 @@ fn lower_current_export_inner<C>(
     let output_kind = if tests {
         crate::test_entry::output_kind(&module)?
     } else {
-        select_cone_output_kind(&module, requested)?
+        select_cone_output_kind(
+            &module,
+            requested,
+            input.deny_unhandled_throw,
+            &mut warnings,
+        )?
     };
     let selected = completion.dependencies.finish();
     let sources = module

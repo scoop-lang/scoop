@@ -1,7 +1,7 @@
 package dev.swift.mobile
 
 @Extern(lib = "MobileKit", name = "mobile_digest_byte")
-fun digestByte(): Int
+fun digestByte(): Int !{}
 
 fun main() {
     @Unsafe { println(digestByte()) }

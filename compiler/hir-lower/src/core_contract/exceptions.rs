@@ -225,6 +225,41 @@ impl Lowerer {
         })
     }
 
+    fn entry_exception_class(
+        &mut self,
+        name: &str,
+        modifier: hir::ClassModifier,
+        parent: ClassId,
+        files: &[ast::Span],
+    ) -> Option<ClassId> {
+        let Some(crate::NominalTarget::Class(id)) = self.core_nominal_target(name) else {
+            self.current_file = self.core_diagnostic_file();
+            self.error(
+                scoop_source::DiagnosticCode::E1404,
+                files[self.current_file],
+                format!("scoop.core must define class `{name}`"),
+            );
+            return None;
+        };
+        let class = &self.classes[id];
+        if class.modifier != modifier
+            || !class.type_params.is_empty()
+            || !self.class_descends_from(id, parent)
+        {
+            self.current_file = self.class_files[&id];
+            self.error(
+                scoop_source::DiagnosticCode::E1403,
+                class.span,
+                format!(
+                    "scoop.core class `{name}` must be a non-generic {modifier:?} subtype of `{}`",
+                    self.classes[parent].name
+                ),
+            );
+            return None;
+        }
+        Some(id)
+    }
+
     pub(crate) fn validate_exception_core(
         &mut self,
         files: &[ast::Span],
@@ -261,7 +296,25 @@ impl Lowerer {
         let illegal_state =
             self.compiler_exception("IllegalStateException", files, throwable.class())?;
         let initialization_cycle_thrower = self.initialization_cycle_thrower(files)?;
+        let base = self.entry_exception_class(
+            "Exception",
+            hir::ClassModifier::Open,
+            throwable.class(),
+            files,
+        )?;
         Some(hir::CompilerExceptionCore {
+            recoverable_exception: self.entry_exception_class(
+                "RecoverableException",
+                hir::ClassModifier::Open,
+                base,
+                files,
+            )?,
+            resource_use_exception: self.entry_exception_class(
+                "ResourceUseException",
+                hir::ClassModifier::Final,
+                base,
+                files,
+            )?,
             missing_context_constructor: self
                 .missing_context_constructor(files, throwable.class())?,
             throwable,

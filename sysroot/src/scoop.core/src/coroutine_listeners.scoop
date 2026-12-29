@@ -24,11 +24,11 @@ internal class CoroutineListeners(private val lock: CoroutineLock = CoroutineLoc
     private var single: CoroutineRegistration? = None
     private var entries: ArrayList<CoroutineRegistration>? = None
 
-    internal fun add(action: () -> Unit): CoroutineRegistration = lock
+    internal fun add(action: () -> Unit !{Throw<Throwable>}): CoroutineRegistration = lock
         .withLock { addLocked(action) }
 
     // The owning Job can update its state and listeners in one critical section.
-    internal fun addLocked(action: () -> Unit): CoroutineRegistration {
+    internal fun addLocked(action: () -> Unit !{Throw<Throwable>}): CoroutineRegistration {
         val entry = CoroutineRegistration(this, action)
         if (!coroutineAbsent(entries)) {
             entries!!.add(entry)
@@ -44,10 +44,10 @@ internal class CoroutineListeners(private val lock: CoroutineLock = CoroutineLoc
         return entry
     }
 
-    internal fun select(entry: CoroutineRegistration): (() -> Unit)? = lock
+    internal fun select(entry: CoroutineRegistration): (() -> Unit !{Throw<Throwable>})? = lock
         .withLock { selectLocked(entry) }
 
-    private fun selectLocked(entry: CoroutineRegistration): (() -> Unit)? {
+    private fun selectLocked(entry: CoroutineRegistration): (() -> Unit !{Throw<Throwable>})? {
         val callback = entry.takeActionLocked()
         if (!coroutineAbsent(single) && single!! === entry) {
             single = None
@@ -109,11 +109,11 @@ internal class CoroutineListeners(private val lock: CoroutineLock = CoroutineLoc
 
 internal class CoroutineRegistration(
     private val owner: CoroutineListeners,
-    action: () -> Unit
+    action: () -> Unit !{Throw<Throwable>}
 ) : Disposable {
-    private var action: (() -> Unit)? = Some(action)
+    private var action: (() -> Unit !{Throw<Throwable>})? = Some(action)
 
-    internal fun takeActionLocked(): (() -> Unit)? {
+    internal fun takeActionLocked(): (() -> Unit !{Throw<Throwable>})? {
         val result = action
         action = None
         return result

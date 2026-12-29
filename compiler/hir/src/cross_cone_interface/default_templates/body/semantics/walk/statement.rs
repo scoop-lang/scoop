@@ -60,6 +60,17 @@ where
                     },
                 )
             }
+            DefaultStatementKindV1::EffectScope { keys, body } => {
+                for key in keys {
+                    self.push_type(
+                        pending,
+                        key,
+                        DefaultBodyProviderTypeSiteV1::CallableOwner,
+                        definition_origin,
+                    )?;
+                }
+                self.push_statements(pending, body)
+            }
             DefaultStatementKindV1::ContextScope { value, body } => {
                 self.push_statements(pending, body)?;
                 self.push_child(pending, BodyNode::Expression(value))

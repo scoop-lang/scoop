@@ -135,7 +135,7 @@ private class State(private val loop: Ptr<Unit>) {
 
             case None -> {
                 fonts = Some(FontCollection())
-                context(theme) {
+                handle(Context(theme)) {
                     val ui = UiHost(onRootError = { _, error -> fail(error) }) {
                         host,
                         active,

@@ -7,22 +7,22 @@ public typealias Captured = (Int, Int)
 public struct Pair(val number: Int, val flag: Boolean, val fraction: Double)
 
 @Extern(lib = "fixture_errno", name = "m33_errno_int", captureErrno = CaptureEnabled)
-public fun capture(value: Int, code: Int, mode: Int): Captured
+public fun capture(value: Int, code: Int, mode: Int): Captured !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_int", captureErrno = true)
-public fun leaf(value: Int, code: Int, mode: Int): Captured
+public fun leaf(value: Int, code: Int, mode: Int): Captured !{}
 
 @Extern(lib = "fixture_errno", name = "m33_errno_pair", captureErrno = true)
-public fun capturePair(value: Pair, capture: Int): (Pair, Int)
+public fun capturePair(value: Pair, capture: Int): (Pair, Int) !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_disturb")
-public fun disturb()
+public fun disturb() !{}
 
 @Extern(lib = "fixture_errno", name = "m33_errno_record")
-public fun record(value: Int, error: Int)
+public fun record(value: Int, error: Int) !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_released")
-public fun released(): Int
+public fun released(): Int !{}
 
 public fun captured(value: Int, code: Int): Captured {
     @Unsafe { return capture(value, code, 0) }

@@ -1,14 +1,14 @@
-interface Local { fun value(): Int }
-public interface Visible { public fun value(): Int }
+interface Local { fun value(): Int !{Throw<Throwable>} }
+public interface Visible { public fun value(): Int !{Throw<Throwable>} }
 class Impl : Local { override fun value(): Int = 42 }
 class Joined(delegate: Local) : Local by delegate, Visible
 public abstract class Base {
-    protected abstract fun value(): Int
+    protected abstract fun value(): Int !{Throw<Throwable>}
     public fun read(): Int = value()
 }
 class FromBase(delegate: Local) : Base(), Local by delegate
-interface Number { var number: Int }
-public interface PublicNumber { public var number: Int }
+interface Number { var number: Int get() !{} set(value) !{} }
+public interface PublicNumber { public var number: Int get() !{} set(value) !{} }
 class NumberImpl(var state: Int) : Number {
     override var number: Int
         get() = state

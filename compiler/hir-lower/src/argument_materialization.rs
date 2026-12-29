@@ -93,6 +93,7 @@ impl Lowerer {
             false,
             scoop_identity::SyntheticLocalRole::Temporary,
         );
+        self.record_literal_temporary(self.locals[local].binding, &value);
         sink.push(hir::Statement {
             kind: hir::StatementKind::ValDecl {
                 pattern: hir::Pattern::Binding { local },

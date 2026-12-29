@@ -28,4 +28,8 @@ stdout = "call arguments retained through collection and released after return\n
 stderr = ""
 env = {SCOOP_GC_STRESS_MOVE = "1"}
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${run.diagnostics.length}", equals = 1},
+  {actual = "${run.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${run.diagnostics.0.code}", equals = "W1130"},
+]

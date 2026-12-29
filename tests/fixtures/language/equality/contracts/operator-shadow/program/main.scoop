@@ -1,6 +1,6 @@
 package shadow
 interface Equals<T> {
-    public operator fun equals(other: T): Boolean
+    public operator fun equals(other: T): Boolean !{Throw<Throwable>}
 }
 class Key(val value: Int) : Equals<Key> {
     public override operator fun equals(other: Key): Boolean = value == other.value

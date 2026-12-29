@@ -34,8 +34,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${build.diagnostics.length}", equals = 1},
+  {actual = "${build.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${build.diagnostics.0.code}", equals = "W1130"},
   {file = "${work}/dump/${build.result.root.identity}/mir.txt", contains = "val wrapped: Int8\n        Type Int8\n        ${wrapped}"},
   {file = "${work}/dump/${build.result.root.identity}/mir.txt", contains = "val restored: Int8\n        Type Int8\n        ${restored}"},
   {file = "${work}/dump/${build.result.root.identity}/mir.txt", contains = "val widened: ULong\n        Type ULong\n        ${widened}"},

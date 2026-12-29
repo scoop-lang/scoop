@@ -19,5 +19,5 @@
     val local2
       Call first<Int> : Int
         Local $parameter.a : Array<Int>
-  output executable main
+  output library
   instance first<Int>

@@ -1,13 +1,13 @@
 struct Empty() {}
 
 @Extern(lib = "m36_results", name = "m36_result_touch", abi = "scoop")
-fun touch()
+fun touch() !{}
 @Extern(lib = "m36_results", name = "m36_result_empty", abi = "scoop")
-fun empty(): Empty
+fun empty(): Empty !{}
 @Extern(lib = "m36_results", name = "m36_result_number", abi = "scoop")
-fun number(): Long
+fun number(): Long !{}
 @Extern(lib = "m36_results", name = "m36_result_echo", abi = "scoop")
-fun echo(value: String): String
+fun echo(value: String): String !{}
 
 fun main() {
     touch()

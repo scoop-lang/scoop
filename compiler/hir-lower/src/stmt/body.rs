@@ -29,6 +29,12 @@ impl Lowerer {
                         value: self.adapt_to(value, target),
                     };
                 }
+                hir::StatementKind::EffectScope { keys, body } => {
+                    statement.kind = hir::StatementKind::EffectScope {
+                        keys,
+                        body: self.adapt_inferred_returns(body, target),
+                    };
+                }
                 hir::StatementKind::ContextScope { value, body } => {
                     statement.kind = hir::StatementKind::ContextScope {
                         value,
@@ -223,6 +229,7 @@ impl Lowerer {
         out: &mut Vec<hir::Statement>,
     ) {
         let value = value.unwrap_or_else(|| self.unit_expression(span));
+        self.resolve_return_literal_inputs(&value);
         out.push(hir::Statement {
             kind: hir::StatementKind::Return { value },
             span,

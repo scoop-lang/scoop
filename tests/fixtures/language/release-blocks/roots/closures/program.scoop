@@ -1,7 +1,7 @@
 @Extern(lib = "m24_release", name = "m24_release_invoke")
-private fun invokeNative(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): Int
+private fun invokeNative(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): Int !{}
 
-private fun makeClosure(): () -> Int {
+private fun makeClosure(): () -> Int !{} {
     val owner = Owner(5)
     return { owner.code }
 }

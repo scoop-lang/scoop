@@ -1,15 +1,18 @@
 package scoop.test.execution
 
 @Extern(name = "scoop_host_test_event", abi = "scoop")
-private fun hostEvent(pointer: Ptr<UInt8>, length: UInt)
+private fun hostEvent(pointer: Ptr<UInt8>, length: UInt) !{}
 
 private fun event(record: String) {
     @Unsafe {
-        record.withUtf8Bytes<Unit>(fun(pointer: Ptr<UInt8>, length: Long) {
-            @Unsafe {
-                hostEvent(pointer, length.toUInt())
-            }
-        })
+        record
+            .withUtf8Bytes<Unit>(
+                fun(pointer: Ptr<UInt8>, length: Long) {
+                    @Unsafe {
+                        hostEvent(pointer, length.toUInt())
+                    }
+                }
+            )
     }
 }
 

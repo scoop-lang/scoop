@@ -5,7 +5,7 @@ public interface Iterator<T> {
     /**
      * Returns the next value or None when iteration is exhausted.
      */
-    public fun next(): Option<T>
+    public fun next(): Option<T> !{Throw<Throwable>}
 }
 
 /**
@@ -15,7 +15,7 @@ public interface Iterable<T> {
     /**
      * Creates the cursor used to traverse this value.
      */
-    public operator fun iterator(): Iterator<T>
+    public operator fun iterator(): Iterator<T> !{Throw<Throwable>}
 }
 
 internal class ListIterator<T> internal constructor(
@@ -24,7 +24,9 @@ internal class ListIterator<T> internal constructor(
     private var exhausted: Boolean
 ) : Iterator<T> {
     public override fun next(): Option<T> {
-        if (exhausted) { return None }
+        if (exhausted) {
+            return None
+        }
         if (index >= source.size) {
             exhausted = true
             return None

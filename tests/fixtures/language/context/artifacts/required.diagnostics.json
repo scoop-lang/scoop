@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E1134",
+    "message": "main leaves unhandled effects {Transaction<String>, Transaction<Int>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main (imported contract) for {Transaction<String>}",
+        "notes": [],
+        "origin": {
+          "cone": "164369265e30e139b884e2c8e6e5bd9cbc579ac81212fa65dc6c83d66b808f4a",
+          "end": 104,
+          "kind": "source",
+          "path": "src/main.scoop",
+          "start": 93
+        }
+      },
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main (imported contract) for {Transaction<Int>}",
+        "notes": [],
+        "origin": {
+          "cone": "164369265e30e139b884e2c8e6e5bd9cbc579ac81212fa65dc6c83d66b808f4a",
+          "end": 129,
+          "kind": "source",
+          "path": "src/main.scoop",
+          "start": 109
+        }
+      }
+    ],
+    "origin": {
+      "cone": "164369265e30e139b884e2c8e6e5bd9cbc579ac81212fa65dc6c83d66b808f4a",
+      "end": 131,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 76
+    },
+    "severity": "error"
+  }
+]

@@ -61,7 +61,7 @@ fun <T> generic(value: T): T {
     try { gcCollect(); return value }
     catch (_: IllegalStateException) { return value }
 }
-interface Transform { fun apply(value: Pair): Pair }
+interface Transform { fun apply(value: Pair): Pair !{} }
 class Worker(val delta: Long) : Transform {
     public override fun apply(value: Pair): Pair {
         try { gcCollect(); return Pair(value.first + delta, value.second + delta) }

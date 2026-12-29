@@ -146,6 +146,9 @@ fn between(left: &Token, right: &Token) -> Gap {
     }
     let lp = left.parent_kind();
     let rp = right.parent_kind();
+    if (lp == K::EffectRow && l == K::Bang) || (lp == K::EffectSet && l == K::DotDot) {
+        return None;
+    }
     if left.is_range_operator() || right.is_range_operator() {
         return None;
     }
@@ -234,7 +237,13 @@ fn between(left: &Token, right: &Token) -> Gap {
             Space
         } else if matches!(
             rp,
-            K::ArgumentList | K::ParameterList | K::PatternList | K::ContextParameters
+            K::ArgumentList
+                | K::ParameterList
+                | K::PatternList
+                | K::UsingParameters
+                | K::HandlerList
+                | K::HandlerItem
+                | K::EffectDecl
         ) || right.before.is_empty()
         {
             None
@@ -270,6 +279,7 @@ fn joins_header(brace: &Token) -> bool {
             .is_some_and(|owner| match owner.kind() {
                 K::FunctionDecl
                 | K::AnonymousFunctionExpr
+                | K::HandleExpr
                 | K::SecondaryConstructor
                 | K::PropertyDecl
                 | K::InitBlock

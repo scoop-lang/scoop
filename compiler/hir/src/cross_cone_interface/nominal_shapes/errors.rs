@@ -93,6 +93,7 @@ impl<E: std::error::Error + 'static> std::error::Error for EnumSourceFieldResolu
 #[derive(Debug, Eq, PartialEq)]
 pub enum EnumSourceVariantResolutionError<E> {
     Variant(E),
+    EffectLabel(E),
     TooManyFields,
     UnitFields,
     Field {
@@ -109,6 +110,9 @@ impl<E: fmt::Display> fmt::Display for EnumSourceVariantResolutionError<E> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Variant(error) => write!(formatter, "invalid enum variant identity: {error}"),
+            Self::EffectLabel(error) => {
+                write!(formatter, "invalid enum payload effect type: {error}")
+            }
             Self::TooManyFields => formatter.write_str("enum variant field count exceeds u32"),
             Self::UnitFields => formatter.write_str("unit enum variant must not contain fields"),
             Self::Field { index, error } => {

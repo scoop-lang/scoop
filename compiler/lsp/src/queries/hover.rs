@@ -241,6 +241,9 @@ fn signature_label(
     signature: &scoop_hir_lower::EditingSignature,
 ) -> Result<String, ResponseError> {
     let function = signature.function;
+    if let Some(source) = analysis.function_effect_header(function) {
+        return Ok(source.to_owned());
+    }
     let mut parameters = Vec::with_capacity(signature.parameters.len());
     for parameter in &signature.parameters {
         let (prefix, ty) = parameter

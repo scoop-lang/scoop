@@ -23,6 +23,12 @@ impl ReferenceCollector<'_> {
                     self.expression(&plan.result);
                 }
             }
+            hir::StatementKind::EffectScope { keys, body } => {
+                for key in keys {
+                    self.type_reference(*key, origin);
+                }
+                self.statements(body);
+            }
             hir::StatementKind::ContextScope { value, body } => {
                 self.expression(value);
                 self.statements(body);

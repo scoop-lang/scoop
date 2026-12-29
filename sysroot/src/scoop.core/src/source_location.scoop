@@ -17,4 +17,4 @@ public struct SourceLocation(
 /** Returns the source location of this call. */
 @DocAlias("source position")
 @Intrinsic("current_source_location")
-public fun currentSourceLocation(): SourceLocation
+public fun currentSourceLocation(): SourceLocation !{}

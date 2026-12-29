@@ -2,7 +2,7 @@ package dev.typepruning
 
 public interface Marker {}
 public interface Readable<T> {
-    public fun read(): T
+    public fun read(): T !{}
 }
 
 public class KeptType(public val amount: Int) : Readable<Int>, Marker {

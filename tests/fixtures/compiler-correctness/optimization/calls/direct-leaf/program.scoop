@@ -44,7 +44,7 @@ fun guarded(c: Cell, a: Long): Long {
     }
 }
 
-interface Reader { fun read(c: Cell, a: Long): Long }
+interface Reader { fun read(c: Cell, a: Long): Long !{Throw<IllegalStateException>} }
 class Plain : Reader {
     public override fun read(c: Cell, a: Long): Long = mix(c, a)
 }

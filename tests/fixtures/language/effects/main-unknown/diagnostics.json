@@ -1,0 +1,29 @@
+[
+  {
+    "code": "E1134",
+    "message": "main leaves unhandled effects {all markers, all required bindings}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main -> call -> Action.run (virtual slot)",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 158,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 146
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 160,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 133
+    },
+    "severity": "error"
+  }
+]

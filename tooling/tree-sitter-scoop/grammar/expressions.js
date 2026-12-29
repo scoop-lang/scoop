@@ -62,7 +62,7 @@ module.exports = {
       $.if_expression,
       $.when_expression,
       $.try_expression,
-      $.context_expression,
+      $.handle_expression,
       $.return_expression,
       $.throw_expression,
       $.jump_expression,
@@ -237,6 +237,7 @@ module.exports = {
         optional($._receiver),
         $.parameters,
         optional(seq(":", field("return_type", $._type))),
+        optional($._effect_spec),
         $._function_body,
       ),
     ),
@@ -366,9 +367,4 @@ module.exports = {
   catch_clause: ($) =>
     prec(PREC.POSTFIX, seq("catch", "(", $.parameter, ")", $.block)),
   finally_clause: ($) => prec(PREC.POSTFIX, seq("finally", $.block)),
-  context_expression: ($) =>
-    prec.dynamic(
-      2,
-      seq("context", "(", field("value", $._expression), ")", $.block),
-    ),
 };

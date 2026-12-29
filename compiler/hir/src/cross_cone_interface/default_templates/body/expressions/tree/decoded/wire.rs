@@ -47,6 +47,9 @@ impl WireDecode for DecodedDefaultExpressionV1 {
 impl WireEncode for DecodedDefaultExpressionKindV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
+            Self::ContextQuery { required } => {
+                encode_empty(encoder, if *required { 82 } else { 83 })
+            }
             Self::ContextLookup {
                 declaration,
                 parameter,
@@ -329,6 +332,12 @@ impl WireDecode for DecodedDefaultExpressionKindV1 {
         let fields = decoder.map()?;
         let tag = decoder.field(0, Decoder::unsigned)?;
         match tag {
+            82 | 83 => {
+                expect_sum_length(decoder, fields, 1)?;
+                Ok(Self::ContextQuery {
+                    required: tag == 82,
+                })
+            }
             66 => {
                 expect_sum_length(decoder, fields, 4)?;
                 Ok(Self::ContextLookup {

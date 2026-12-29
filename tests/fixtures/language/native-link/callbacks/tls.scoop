@@ -2,7 +2,7 @@ package dev.programlink
 import dev.programlink.nativelink.storagefacade.*
 
 @Extern(name = "scoop_rt_thread_debug_count")
-fun threadCount(): ULong
+fun threadCount(): ULong !{}
 
 struct Marker(val text: String)
 

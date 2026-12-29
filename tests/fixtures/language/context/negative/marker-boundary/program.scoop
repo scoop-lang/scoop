@@ -1,0 +1,2 @@
+effect IO
+fun main() { handle(IO) {} }

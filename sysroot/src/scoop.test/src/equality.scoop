@@ -49,7 +49,7 @@ public fun <T : ! Equals<T>> assertEquals(
     location: SourceLocation = currentSourceLocation()
 )
     where requires(x: T, y: T) {
-              x.equals(y): Boolean
+              x.equals(y): Boolean !{Throw<Throwable>}
           } {
     if (!expected.equals(actual)) {
         comparisonFailure("assertEquals", expected, actual, message, location)
@@ -67,7 +67,7 @@ public fun <T : ! Equals<T>> assertNotEquals(
     location: SourceLocation = currentSourceLocation()
 )
     where requires(x: T, y: T) {
-              x.equals(y): Boolean
+              x.equals(y): Boolean !{Throw<Throwable>}
           } {
     if (expected.equals(actual)) {
         comparisonFailure("assertNotEquals", expected, actual, message, location)

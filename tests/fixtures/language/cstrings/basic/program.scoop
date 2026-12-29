@@ -1,9 +1,9 @@
 @Extern(lib = "fixture_native", name = "cstring_sum")
-fun nativeSum(pointer: Ptr<Int8>, count: Long): Long
+fun nativeSum(pointer: Ptr<Int8>, count: Long): Long !{}
 @GCLeaf @Extern(lib = "fixture_native", name = "cstring_sum")
-fun leafSum(pointer: Ptr<Int8>, count: Long): Long
+fun leafSum(pointer: Ptr<Int8>, count: Long): Long !{}
 @GCLeaf @Extern(lib = "fixture_native", name = "native_cstring")
-fun nativeString(kind: Int): Ptr<Int8>
+fun nativeString(kind: Int): Ptr<Int8> !{}
 
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }
 class Flag(var value: Boolean)

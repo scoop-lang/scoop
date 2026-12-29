@@ -1,9 +1,9 @@
 @GCLeaf
 @Extern(lib = "m58_large_probe", name = "m58_dirty_longs")
-fun dirtyLongs(values: Ptr<Long>, count: Long)
+fun dirtyLongs(values: Ptr<Long>, count: Long) !{}
 
 @Extern(lib = "m58_large_probe", name = "m58_reference_slots")
-fun referenceSlots(): Long
+fun referenceSlots(): Long !{}
 
 class Node(val value: Long)
 

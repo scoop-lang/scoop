@@ -29,7 +29,7 @@ impl DependencyPropertyFixture {
     }
 
     fn with_core_types(properties: Vec<Decl>, core_types: &[&str]) -> Self {
-        let mut core = trusted_core();
+        let core = trusted_core();
         let coordinate = ConeCoordinate::new("test", "property-provider", "1.0.0").unwrap();
         let mut provider = file(properties);
         make_core_public(&mut provider);
@@ -40,8 +40,16 @@ impl DependencyPropertyFixture {
         };
         let (foundation, interface) =
             project_dependency_without_default_roles(&core, &coordinate, provider, core_types);
-        let source_foundation = foundation.clone();
-        let foundation = core.import_dependency_foundation(&coordinate, &foundation, 57);
+        Self::with_interface(core, coordinate, foundation, interface)
+    }
+
+    fn with_interface(
+        mut core: TrustedCoreFixture,
+        coordinate: ConeCoordinate,
+        source_foundation: scoop_hir::CanonicalHirFoundation,
+        interface: scoop_hir::CrossConeHirInterfaceSectionV1,
+    ) -> Self {
+        let foundation = core.import_dependency_foundation(&coordinate, &source_foundation, 57);
         Self {
             core,
             coordinate,
@@ -300,12 +308,14 @@ fn computed_property(
         ty: Some(ty),
         body: scoop_ast::PropertyBodySyntax::Computed(scoop_ast::AccessorSyntax {
             getter: Some(scoop_ast::GetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 body: scoop_ast::AccessorBodySyntax::Expr(Box::new(getter)),
                 span: sp(),
             }),
             setter: setter.map(|statements| scoop_ast::SetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 visibility: scoop_ast::SetterVisibilitySyntax::Inherited,
@@ -331,4 +341,100 @@ fn qualified(parts: &[&str]) -> scoop_ast::QualifiedNameSyntax {
             .collect(),
         span: sp(),
     }
+}
+
+#[test]
+fn imported_native_callback_storage_checks_reads_and_writes() {
+    use super::m23_ordinary_core_only::support::parsed_ordinary_text;
+    let core = trusted_core();
+    let coordinate = ConeCoordinate::new("test", "property-provider", "1.0.0").unwrap();
+    let (foundation, interface) =
+        super::m23_ordinary_dependencies::support::project_dependency_text(
+            &core,
+            &coordinate,
+            r#"
+        package dependency.api
+        @Extern(name = "callback") @Global public var callback: FunPtr<(Int) -> Int !{}>
+        "#,
+            &["Int"],
+        );
+    let fixture =
+        DependencyPropertyFixture::with_interface(core, coordinate, foundation, interface);
+    let read = parsed_ordinary_text(
+        r#"
+        import dependency.api.callback
+        @Unsafe fun read(): FunPtr<(Int) -> Int !{}> = callback
+        @Unsafe fun indirect(): FunPtr<(Int) -> Int !{}> = addressOf(callback).load()
+    "#,
+    );
+    fixture.inspect_parsed(&read, |result| {
+        result.unwrap_or_else(|errors| panic!("{errors:#?}"));
+    });
+    let write = parsed_ordinary_text(
+        r#"
+        import dependency.api.callback
+        @Unsafe fun write(f: FunPtr<(Int) -> Int>) { callback = f }
+    "#,
+    );
+    fixture.inspect_parsed(&write, |result| {
+        let errors = result
+            .err()
+            .expect("a wider callback cannot replace the declared value");
+        assert!(
+            errors.iter().any(|e| e
+                .message
+                .contains("does not satisfy the required effect contract")),
+            "{errors:#?}"
+        );
+    });
+}
+
+#[test]
+fn imported_inferred_callback_storage_publishes_the_stored_value() {
+    use super::m23_ordinary_core_only::support::parsed_ordinary_text;
+    let core = trusted_core();
+    let coordinate = ConeCoordinate::new("test", "property-provider", "1.0.0").unwrap();
+    let (foundation, interface) =
+        super::m23_ordinary_dependencies::support::project_dependency_text(
+            &core,
+            &coordinate,
+            r#"
+        package dependency.api
+        public effect Audit { public handle }
+        public fun touch(): Int !{Audit} = 7
+        public val action = { 1 }
+        public class Holder<T> public constructor(seed: T) {
+            public val read = { seed }
+            public val traced = { touch() }
+        }
+        "#,
+            &["Int"],
+        );
+    let fixture =
+        DependencyPropertyFixture::with_interface(core, coordinate, foundation, interface);
+    let read = parsed_ordinary_text(
+        r#"
+        import dependency.api.*
+        fun read(h: Holder<Int>): Int !{} = action() + h.read()
+        fun traced(h: Holder<Int>): Int !{Audit} = h.traced()
+    "#,
+    );
+    fixture.inspect_parsed(&read, |result| {
+        result.unwrap_or_else(|errors| panic!("{errors:#?}"));
+    });
+    let rejected = parsed_ordinary_text(
+        r#"
+        import dependency.api.*
+        fun read(h: Holder<Int>): Int !{} = h.traced()
+    "#,
+    );
+    fixture.inspect_parsed(&rejected, |result| {
+        let errors = result.err().expect("the imported callback requires Audit");
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.message.contains("does not cover") && e.message.contains("Audit")),
+            "{errors:#?}"
+        );
+    });
 }

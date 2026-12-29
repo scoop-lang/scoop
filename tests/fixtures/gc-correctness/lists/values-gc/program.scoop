@@ -22,7 +22,7 @@ fun removeReleases(): Boolean {
     gcCollect()
     return values.size == 39L && before > gcStats()
 }
-fun main() {
+private fun checkListRoots() {
     val values: MutableList<Item> = ArrayList<Item>()
     var index = 0L
     while (index < 80L) { values.add(Item(index, Cell(index + 1L))); index = index + 1L }
@@ -38,4 +38,8 @@ fun main() {
     any.add(42)
     if (any[0L] as Int != 42) { println("boxing"); return }
     println(42)
+}
+
+fun main() {
+    checkListRoots()
 }

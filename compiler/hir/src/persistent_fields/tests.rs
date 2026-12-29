@@ -66,6 +66,7 @@ fn class(name: &str, fields: Vec<ClassFieldId>, properties: Vec<PropertyId>) -> 
         owner: None,
         access: NominalAccess::public(),
         definition: crate::ClassDefinition {
+            effect: None,
             conditional_interfaces: Vec::new(),
             inheritance_family: Default::default(),
             release_policy: Default::default(),

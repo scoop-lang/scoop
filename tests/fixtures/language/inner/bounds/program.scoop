@@ -1,4 +1,4 @@
-interface Named { fun text(): String }
+interface Named { fun text(): String !{} }
 class Name(val name: String): Named { override fun text(): String = name }
 class Outer<T: Named>(val value: T) {
     inner class Inner<U: Named>(val other: U) {

@@ -22,7 +22,7 @@ public fun includeDir(
     path: String,
     include: Array<String> = ["**"],
     exclude: Array<String> = []
-): EmbeddedDir
+): EmbeddedDir !{}
 
 /** One immutable file with its logical path relative to the included directory. */
 public struct EmbeddedFile(

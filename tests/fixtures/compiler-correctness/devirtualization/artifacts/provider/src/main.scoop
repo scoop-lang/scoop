@@ -1,11 +1,11 @@
 package dev.m34
 
 public interface Measure {
-    public fun get(): Int
+    public fun get(): Int !{}
 }
 
 public interface Project<T> {
-    public fun project(value: T): Int
+    public fun project(value: T): Int !{}
     public fun doubled(value: T): Int = project(value) * 2
 }
 

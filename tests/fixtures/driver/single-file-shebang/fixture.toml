@@ -21,7 +21,11 @@ exit = 0
 stdout = "hello world\n--help\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${execute-script.diagnostics.length}", equals = 1},
+  {actual = "${execute-script.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${execute-script.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "implicit-arguments"
@@ -31,7 +35,11 @@ exit = 0
 stdout = "hello world\n--release\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${implicit-arguments.diagnostics.length}", equals = 1},
+  {actual = "${implicit-arguments.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${implicit-arguments.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "literal-separator"
@@ -40,7 +48,11 @@ exit = 0
 stdout = "Alice\n--\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${literal-separator.diagnostics.length}", equals = 1},
+  {actual = "${literal-separator.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${literal-separator.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "manifest"

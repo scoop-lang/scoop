@@ -1,5 +1,5 @@
 class Configuration(val text: String)
-context(configuration: Configuration)
+using(configuration: Context<Configuration>)
 fun active(): String = configuration.text
 fun rounds(stop: Boolean): Int {
     var count = 0
@@ -15,10 +15,10 @@ fun rounds(stop: Boolean): Int {
     }
     return count
 }
-context(configuration: Configuration)
+using(configuration: Context<Configuration>)
 fun scoped() {
     outer@ while (true) {
-        context(Configuration("inner")) {
+        handle(Context(Configuration("inner"))) {
             try {
                 val value: Int? = None
                 val _ = value ?: break@outer
@@ -30,5 +30,5 @@ fun scoped() {
 fun main() {
     println(rounds(true))
     println(rounds(false))
-    context(Configuration("outer")) { scoped() }
+    handle(Context(Configuration("outer"))) { scoped() }
 }

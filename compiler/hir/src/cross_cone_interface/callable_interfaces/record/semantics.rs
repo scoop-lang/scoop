@@ -122,6 +122,18 @@ impl CallableDeclarationRecordV1 {
                     },
                 )?;
         }
+        if let Some(contract) = self.effect_contract() {
+            for (index, label) in contract.labels().iter().enumerate() {
+                scope
+                    .validate_signature_semantics(label, authority)
+                    .map_err(
+                        |error| CallableInterfaceSemanticValidationError::EffectLabel {
+                            index,
+                            error,
+                        },
+                    )?;
+            }
+        }
         scope
             .validate_signature_semantics(&self.result, authority)
             .map_err(CallableInterfaceSemanticValidationError::Result)

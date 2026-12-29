@@ -1,7 +1,7 @@
 package test
 private interface HiddenBound {}
 public interface Contract {
-    public fun compute(value: Int): Int
+    public fun compute(value: Int): Int !{}
 }
 public open class Base {
     protected open fun seed(value: Int): Int = value

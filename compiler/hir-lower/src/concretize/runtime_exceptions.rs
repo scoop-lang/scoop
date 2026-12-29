@@ -232,7 +232,7 @@ pub(super) fn check_runtime_layout(module: &concrete::Module) -> Result<(), Vec<
     }
     module.visit_executable_expressions(|occurrence| {
         let operation = match occurrence.expression.kind {
-            concrete::ExprKind::ContextLookup { .. } if !context_layout => "missing context exception constructor",
+            concrete::ExprKind::ContextQuery { required: true } | concrete::ExprKind::ContextLookup { .. } if !context_layout => "missing context exception constructor",
             concrete::ExprKind::ArrayGenerate { .. } if !size_layout => "array size exception constructor",
             concrete::ExprKind::Unwrap { trap_on_none: true, .. } if !unwrap_layout => "Option unwrap exception constructor",
             concrete::ExprKind::Cast { optional: false, .. } if !cast_layout => "runtime cast failure constructor",

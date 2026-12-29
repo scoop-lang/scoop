@@ -15,20 +15,20 @@ var pair: Pair
 val limit: Int
 
 @Extern(lib = "scoop_data", name = "scoop_fixture_counter_address")
-fun counterAddress(): Ptr<Int>
+fun counterAddress(): Ptr<Int> !{}
 
 @Extern(lib = "scoop_data", name = "scoop_fixture_pair_address")
-fun pairAddress(): Ptr<Pair>
+fun pairAddress(): Ptr<Pair> !{}
 
 @Extern(lib = "scoop_data", name = "scoop_fixture_provider_kind")
-fun providerKind(): Int
+fun providerKind(): Int !{}
 
 @Extern(lib = "", name = "scoop_fixture_tls")
 @ThreadLocal
 var localTls: Int
 
 @Extern(lib = "", name = "scoop_fixture_tls_address")
-fun tlsAddress(): Ptr<Int>
+fun tlsAddress(): Ptr<Int> !{}
 
 fun main(): Int {
     @Unsafe

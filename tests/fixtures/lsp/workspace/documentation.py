@@ -9,11 +9,12 @@ def check(peer, root, sysroot):
         "package manuals\n"
         "/// **原始文档** returns [input] through [target]. [Boolean] is builtin.\n"
         "/// @param input The supplied flag.\n"
-        "public fun documented(input: Boolean): Boolean = target(input)\n"
+        "public fun documented(input: Boolean): Boolean !{Audit} = target(input)\n"
         "/// The target function.\n"
         "public fun target(input: Boolean): Boolean = input\n"
         "/// The documented property.\n"
         "public val flag: Boolean = true\n"
+        "public effect Audit\n"
     )
     provider.write_text(library)
     path = root / "src/documentation.scoop"
@@ -21,7 +22,7 @@ def check(peer, root, sysroot):
         "import manuals.documented\nimport manuals.flag\n"
         "/// Local **documentation** and [input].\n"
         "/// @param input The local flag.\n"
-        "fun localDoc(input: Boolean): Boolean = input\n"
+        "fun localDoc(input: Boolean): Boolean !{} = input\n"
         "fun documentedCall(): Boolean = documented(input = true)\n"
         "fun documentedProperty(): Boolean = flag\n"
         "fun localCall(): Boolean = localDoc(input = true)\n"
@@ -57,15 +58,15 @@ def check(peer, root, sysroot):
     for line, name in [(4, "localDoc"), (7, "localDoc")]:
         result = hover(line, name)
         signature, docs = result["contents"]
-        assert signature["value"] == "fun localDoc(input: Boolean): Boolean", result
+        assert signature["value"] == "fun localDoc(input: Boolean): Boolean !{}", result
         assert "Local **documentation**" in docs, result
         assert f"[input](<{path.as_uri()}#L5>)" in docs, result
         assert "**@param** input — The local flag." in docs, result
     assert hover(4, "input")["contents"][1] == "The local flag."
     assert hover(7, "input")["contents"][1] == "The local flag."
     damaged = source.replace(
-        "fun localDoc(input: Boolean): Boolean = input",
-        "fun localDoc(input: Boolean): Boolean { input. }",
+        "fun localDoc(input: Boolean): Boolean !{} = input",
+        "fun localDoc(input: Boolean): Boolean !{} { input. }",
     )
     peer.notify(
         "textDocument/didChange",
@@ -87,7 +88,10 @@ def check(peer, root, sysroot):
     def imported(expected):
         result = hover(5, "documented")
         signature, docs = result["contents"]
-        assert signature["value"] == "fun documented(input: Boolean): Boolean", result
+        assert (
+            signature["value"]
+            == "fun documented(input: Boolean): Boolean\n// Published call !{Audit}"
+        ), result
         assert f"**{expected}**" in docs, result
         assert f"[target](<{provider.as_uri()}#L6>)" in docs, result
         assert f"[input](<{provider.as_uri()}#L4>)" in docs, result

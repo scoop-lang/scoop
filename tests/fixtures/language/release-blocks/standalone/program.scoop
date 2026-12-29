@@ -1,8 +1,8 @@
 @Extern(lib = "m24_release", name = "m24_release_add")
-private fun dropNative(value: Int)
+private fun dropNative(value: Int) !{}
 
 @Extern(lib = "m24_release", name = "m24_release_count")
-private fun released(): Int
+private fun released(): Int !{}
 
 class Owner(private val handle: Int) {
     release { @Unsafe { dropNative(handle) } }

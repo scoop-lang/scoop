@@ -65,7 +65,7 @@ Scoop 不提供类似 Swift / Rust 的并发安全保障，不通过类型系统
 - 空安全运算符：`?.` / `?:` / `!!`（语义见第 7 章）；
 - 类型运算符：`is` / `!is` / `as` / `as?`、智能转换（smart cast，见 2.3）；
 - 协程：`suspend` 函数与挂起调用（见 8.2）；
-- 上下文参数：保留 `context(name: T)` 表面，采用 task-local 的运行期精确类型解析（见 8.3）；
+- 静态效应行、`using` 入口需求和按精确效应键解析的任务绑定（见 8.3）；
 - 编译期注解、静态类型描述，以及由显式 interface conformance 请求的方法合成（见 9.4～9.6、11.13）；不引入通用编译期执行语言。
 
 ### 2.2 排除的内容
@@ -155,6 +155,8 @@ Scoop 的类型分为两大类：
 - receiver为有界type parameter时，成员候选只来自唯一class上界、interface上界及其继承闭包；不加入`Any`成员或实际类型未在bound中声明的能力。generic template中的bound member在实例化时解析为concrete direct/virtual/interface call；单态化不需要runtime dictionary，但不取消actual concrete type本来具有的动态分派语义。 class 上界中的属性同样参与查询：存储、计算属性和函数值属性使用完整上界实参及其继承替换；读取、赋值、复合赋值和安全访问保留原 receiver 的访问域检查，getter／setter 在定义处选定。该规则与声明位于当前 Cone 或依赖无关。
 - 每个合法且参数完整的exact class/interface application都是普通reference type，可以直接作为变量、参数、返回值、字段、cast目标和upper bound。Scoop不引入`dyn`/trait object语法、object-safety分类或可空witness；所有合法interface成员仍可经concrete、exact interface或bounded receiver调用。`ValueEncoder<T>`、`ValueDecoder<T>`及其方法也使用普通interface语义。
 - interface 方法不能声明自己的类型参数，包括带 default body 或 private helper 的方法；`interface I { fun <T> f(value: T) }` 是编译错误。interface 宿主可以是泛型，例如 `interface I<T> { fun f(value: T) }`，完整 application `I<String>` 中的方法遵循普通接口调用规则。方法自身泛型与任何泛型虚方法是单态化及固定签名 vtable/itable 下的明确语言排除项，不作为未来动态分派能力预留；`final override` 也不能形成泛型虚槽。
+- 上述限制只针对普通类型参数。接口方法及其覆写可以声明方法级效应行参数。每次调用在 HIR 独立推导行实参，接口实例不携带行实参。覆写可以重命名行参数，必须对槽位允许的所有输入都接受调用且不扩大输出行。接口调用使用实例化后的槽位契约，详见[效应设计 §3](../effects/DESIGN.md#3-效应行的语义)。
+- 显式指定 `MutableArray<T>` 的生成构造器以 `T` 的嵌套效应契约检查初值并固定后续读写许可。可写位置省略的回调行取全域，初始化为 `None` 不会收窄该许可。
 - non-interface generic method必须non-virtual。class generic method必须语义为final；generic method不能声明为open/abstract/override，不能实现或覆盖vtable/itable slot。struct/enum方法本来即为final。调用根据exact receiver application与完整method argument使用direct dispatch，运行期派生class不能override目标。
 - class/struct/enum泛型宿主上的泛型成员函数，以及带宿主类型参数环境的companion上的泛型成员函数，都拥有两组类型参数：宿主类型实参由接收者的exact静态application确定，方法类型实参由整组调用实参推导；两组实参共同组成该方法的单态化身份，顺序固定为“宿主类型实参在前、方法类型实参在后”。两组参数使用不同semantic identity，方法参数不得与宿主参数重名。companion的宿主实参来自9.1.3规定的完整宿主application，不从方法实参反推。调用点显式列表只写method自身参数，可整组省略，或覆盖全部位置并在待推断位置写`_`；两组参数的bound一起验证。interface本身的方法不能声明第二组类型参数，其companion的方法属于普通object成员。
 - top-level、local与extension generic function，以及上述non-interface generic method，都可以使用inline upper bound与`where`。generic method的callable reference必须由期望函数类型唯一确定method全部实参，得到的是某个concrete函数值；Scoop没有first-class polymorphic function value。
@@ -169,6 +171,8 @@ Scoop 的类型分为两大类：
 别名限定的构造调用保留目标 application 的全部固定实参，包括 `Alias.Variant(...)`；实参表达式不能重新推断并替换这些类型实参。即使调用结果被赋给 `Any` 或没有显式结果类型，payload 与构造参数仍按别名展开后的目标类型检查。
 
 支持 top-level、nominal body 和局部块中的透明 alias，例如 `public typealias UserId = UInt64`、`typealias Names<T> = Array<T>`、`typealias Transform<T> = T.(Int) -> T`。alias 可以声明自己的类型参数与正常 inline/where bound，右侧在定义处绑定为完整类型表达式；使用时替换参数并透明展开。类型位置必须提供全部自身参数，不能使用裸泛型、star 或 projection。构造位置可以通过原有构造器约束推导 alias 参数；固定在目标中的实参不能被覆盖，不能唯一求解时要求完整参数。
+
+类型别名展开时保留目标中各层函数的静态效应契约（§8.3）。例如 `typealias Pure = () -> Int !{}` 用在绑定载荷、函数形参、返回值、类型实参、`as` 或 `is` 中时，与直接写出右侧类型有相同的检查。别名本身和跨 Cone 导入都不会使普通类型身份包含效应行。
 
 enum variant 的 alias 限定名遵循同一规则：构造时由 payload 和期望 enum application 推导，模式中由 subject 的完整类型推导；目标中已固定的参数仍须匹配。若 alias 直接指向自身类型参数，构造前须由显式 alias 实参或期望类型确定实际目标声明，不能从尚未确定声明的构造实参反推出一个类型声明。
 
@@ -214,9 +218,11 @@ alias只建立名称、declared visibility、source origin与导出实体，不�
 
 要求默认承诺 safe、非 suspend、Managed 调用。逐项可写既有效果标记 `suspend`、`@NoGC`、`@Unsafe`，不接受其他注解；suspend 状态须相同，safe 要求不能使用 unsafe 目标。NoGC 要求的完整实际调用必须满足既有 NoGC 合同，包括默认值、vararg、receiver 与 companion ensure；值类型条件本身不保证 GC-free。未写 NoGC 时，即使实际目标为 NoGC，泛型正文也不能据此取得更强效果。Unsafe／suspend 要求在正文中的使用仍受普通上下文检查。
 
+每个成员要求可以在结果类型后声明静态效应上界和禁止项，如 `where requires(x: T) { x.hash(): Long !{Throw<Throwable>} }`。它遵守第 8.3 节的无正文契约规则。省略时允许任意行，单独写 `forbids` 时排除所列标签。泛型正文中通过要求发起的调用传播声明的上界。选定实际成员后，按类型实参和从直接回调输入推断出的行实参替换要求，检查完整的调用（含选用的默认值和构造初始化）或转发来源的上界能否被该要求覆盖。即使本次正文没有执行该成员也执行此项检查。若要求的行是单个行变量，且该变量没有直接的正向回调来源，则把已选实现的调用行作为该变量的正向来源。多个同变量的这类要求取并，仍须满足声明上界。有回调来源的变量仍由回调决定，成员要求只做事后检查。普通参数转发优先使用已有同形要求，若无此要求且有名义上界，则允许使用上界提供的公开方法，按槽位的声明检查。静态效应行不参与重载选择或成员要求的身份，同形要求不能仅靠行不同并列声明。
+
 泛型正文先使用已有名义 bound 中适用的成员；该层没有适用目标时，才按要求契约解析。名义成员的 Managed 效果不会被同形结构 NoGC 要求覆盖，因而二者同时存在时，绑定名义成员的 NoGC 正文仍报错。需要按结构契约调用时，可转发到只携带同一要求的普通 helper。正文使用要求声明的 receiver、实参类型及调用形态，结果视为要求的结果类型；更窄的真实表达式不会在具体化时触发重选。仅结果或效果不同的多个适用契约不能择优。方法要求不建立 operator 能力。
 
-未知类型参数仅能按替换后相同的完整要求转发；普通名义 bound 不自动产生结构要求。要求作为函数条件参与 3.2.2 的适用性、规范化身份与声明转发，不按条件条数或额外逆变／协变关系排序。忽略块分组、未使用虚拟参数、虚拟名称及变量复用关系；保留目标种类、成员名、完整类型实参、receiver／实参／结果类型、命名／spread 形态和效果。重复的规范化契约在声明处报错。
+未知类型参数转发已有要求时，替换后的完整调用形状必须相同。若改用名义上界提供的公开方法，绑定到该方法的槽位，不能为未知类型参数合成构造要求或假定非公开成员可用。要求作为函数条件参与 3.2.2 的适用性、规范化身份与声明转发，不按条件条数或额外逆变／协变关系排序。忽略块分组、未使用虚拟参数、虚拟名称及变量复用关系；保留目标种类、成员名、完整类型实参、receiver／实参／结果类型、命名／spread 形态和效果。重复的规范化契约在声明处报错。
 
 要求只支持调用，不能单凭要求形成 `value::method`、`T::method` 或 `::T`；需要函数值时用普通 lambda。名义 bound 或已知具体声明原本允许的引用保持；对受约束普通泛型函数的 `::foo` 则照常完成类型推断、新条件检查和重载选择。
 
@@ -985,105 +991,69 @@ fun references() {
 - 不支持 suspend FFI：挂起函数不得带 `@Extern`，其声明引用也不得在 `FunPtr` 上下文中解析为原生地址； hidden continuation ABI 只用于编译器生成的 Scoop 托管调用，不是任何 FFI ABI。具体约束见 13.4、13.10 与 14.2。
 - core 在 11.9 原语之上提供 11.9.1 的结构化任务树、`launch`、`async`、协作取消与 11.9.3 的 executor 协议；具体 worker pool、调度算法和 I/O 事件循环属于独立库。
 
-### 8.3 Task-local Context
+### 8.3 静态效应与任务绑定
 
-Context 是属于逻辑任务的动态绑定。声明入口按精确静态类型查找，调用点不做隐式实参解析。运行时契约见 [运行时规范第 9 章](SCOOP-RUNTIME-SPEC.md#9-task-local-context)。
+效应行记录表达式在求值时可能向外传播的行为。语法、类型规则、控制流方程和受限的推断范围按[静态效应设计 §2～7](../effects/DESIGN.md#2-源码语法)执行。普通类型、重载决议及泛型单态化先按原有规则确定。绑定的运行时契约见[运行时规范第 9 章](SCOOP-RUNTIME-SPEC.md#9-task-local-context)。
 
 ```scoop
-interface Logger {
-    fun write(message: String)
-}
+public effect RequestId(String)
 
-context(logger: Logger)
-fun report(message: String) {
-    logger.write(message)
-}
+using(id: RequestId)
+fun currentId(): String = id
 
-fun run(logger: Logger) {
-    context(logger) {
-        report("ready")
-    }
-}
+fun example(): String = handle(RequestId("abc")) { currentId() }
 ```
 
 #### 8.3.1 声明与名称
 
-`context(name: T, _: U)` 是至多一个、非空的声明前缀，位于该声明的 annotation/modifier 之前；允许换行，不跨显式分号。每项必须有名称或 `_` 及类型，不接受默认值、`vararg` 或参数修饰符。它可以修饰现有合法的顶层、成员、扩展及局部命名函数，包括 ordinary、suspend、generic、abstract/interface 方法；也可以修饰没有存储、initializer 或 delegate 的计算/abstract property。property-level list 同时适用于其 getter 和已有 setter，不能分别给 accessor 添加另一份 list。
+无载荷 `effect` 默认记录行为。`public required effect Transaction { internal handle }` 声明必须在执行根前满足的无载荷需求。`required` 仅在 `effect` 前作上下文修饰词。所有载荷效应隐式 required，也可显式标明。此属性属于声明，别名和跨 Cone 引用保持该属性，仅用于执行根检查。所有效应仍按相同的行代数传播并按原有可见性规则处理。
 
-不能用此前缀修饰名义类型、constructor、`init`、release block、lambda、匿名函数、函数类型、stored/delegated property，或 `@Extern`、`@Intrinsic`、`@NoGC` 声明。既有的 generic virtual、interface method-level generic、属性挂起性等限制不因 Context 放宽。
+包级 `effect` 声明标记或具有单一载荷的效应，`effectalias` 命名固定集合。可见性、引入与消除权限按设计 §3～4。编译器保留 `Throw<T>` 的异常控制流。函数可量化 `effect E`，使用 `!R` 指定上界，使用 `forbids` 或行参数上的 `!in` 排除固定标签。省略正文契约时推导。函数类型的行按类型位置逐层检查，不改变普通类型身份或重载适用性。
 
-- 具名项在该 list、普通值参数与实际 setter 参数的名称空间内必须唯一；`_` 可重复，但不建立名称。名称只在函数或 accessor 正文内可见，作为普通不可重新绑定的 local；不在 annotation、类型子句或普通参数默认表达式中引入名称。默认表达式仍按 8.5.3 在 caller 求值。
-- 每个 list 的 key 必须不同。透明 alias 展开后相同也算重复；泛型定义处检查已经相同的类型表达式，完整替换后检查新合并的 key。后一检查适用于每个具体 callable/owner application，包括无正文的 abstract/interface contract；错误报告在触发该 application 的位置。
-- requirement 的类型与 binding 表达式的静态类型都必须是非空 managed ref：包括 class/interface/object、String、数组、`Any` 及 ordinary/suspend 函数值。值类型、`Option<T>`、`Ptr`、两种原生函数指针不能直接作为 key。先按普通规则装箱或转成某个引用类型后，可按该引用类型绑定，Context 本身不插入装箱或上转型。
-- 泛型类型表达式须在定义处即可确定为 ref；例如 `Array<T>`、函数类型、`T : ref` 或具有 class 上界的 T。无约束 T 或只有 interface 上界的 T 不能保证这一点，因为 value type 也能实现 interface。13.9 的 bound 组合限制保持。
-- public/protected contract 中的 context type 遵守 9.1.5 的签名可见性；名称不是 key，不影响类型身份。
+由初始化式推断类型的顶层或成员只读存储属性保留所存值的单态函数契约。读取时沿用该契约，导出的 getter 同样发布该契约。构造器独有的行参数不能随属性导出，须满足相应存储位置可保证的契约。可写属性不因某次初始化缩小允许写入的行。
+
+`using(name: A, _: B)` 给具名函数或无存储的计算属性声明有序入口需求。每项必须有载荷。名称按普通不可重新绑定的局部使用，匿名项仍要查找。名称只在正文内可见。计算属性的前缀同时用于 getter 和已有 setter。不得在构造器、初始化块、release、lambda、函数类型、存储或委托属性、extern、intrinsic 或 NoGC 声明上使用。列表不得重复精确键，包括普通类型替换后发生的冲突。
 
 #### 8.3.2 精确 key 与入口取得
 
-key 就是 alias 展开后的 canonical exact static type；包含完整 nominal/function type 实参及函数挂起性，不读取对象的运行期 TypeDescriptor，也不做 subtype、variance 或 interface 搜索。不同函数类型即使可按 8.1.1 转换，仍是不同 key。同型多角色需要不同 nominal wrapper，透明 alias 不创建新 key。
+键由具体效应声明和有序类型实参确定，展开透明别名并擦除静态行精化，载荷类型单独检查。动态绑定属于逻辑任务。入口在实参和默认值求值后、用户正文前按序读取一次，恢复挂起不重新读取。直接查询 `ask<A>()` 在表达式位置取值。中间调用者只传播静态需求，不增加隐藏参数或查询。必需读取缺失在运行时仍以 `MissingContextException` 兜底。
 
-```scoop
-interface Service
-class ServiceImpl : Service
+动态绑定按声明中的固定载荷契约读写。由普通类型实参引入的函数位置统一使用 `Ω`，显式实参只能进一步限制写入。泛型函数中仍取决于普通类型参数的读写约束随声明传播，在应用点检查。写入要求实际值可赋给统一槽位，读取要求槽位可赋给静态视图，嵌套函数参数翻转方向，不变泛型位置同时要求两个方向。
 
-context(service: Service)
-fun useService() {}
-
-fun needsServiceBinding(impl: ServiceImpl) {
-    context(impl) { useService() }       // ServiceImpl does not supply Service.
-}
-
-fun withServiceBinding(impl: ServiceImpl) {
-    val service: Service = impl
-    context(service) { useService() }    // Binds the exact Service key.
-}
-```
-
-不同 key 的 binding 可以同时存在；安装 ServiceImpl 不遮蔽已有的 Service。上例 needsServiceBinding 只在外层也没有 Service 时抛缺失异常。
-
-每次进入一个 source implementation body 时，按 list 顺序查找一次，先全部取得再执行用户正文。具名结果保存为普通 immutable local，匿名项只检查存在；未使用项也必须取得。第一个缺失项抛 11.7 的 `MissingContextException`，消息标识声明、参数名或从 1 开始的匿名序号、canonical type。函数内的 catch 不包围这个入口过程，caller 可以捕获该异常。
-
-该次 activation 取得的 local 不随内部同型重绑定而变化，新调用进入时才取得新绑定。suspend body 只在 initial entry 取得，跨挂起保留 local；resume 不重取。无正文声明只有 contract；this-adjust thunk、函数引用 adapter 等进入同一实现，不另执行一次 lookup。body 内的普通 closure 若引用该参数，只按 8.1 捕获这个 local。
+泛型 companion 的方法调用保留宿主类型实参中的函数契约。按擦除后的宿主应用共享的存储同样只有一份读写契约，读取和写入相应槽位的约束随方法传播。仅接收参数、构造结果而不访问共享槽位的方法可使用调用方给出的精确契约。
 
 #### 8.3.3 结构化绑定表达式
 
-`context(value) { body }` 是 compiler-known 表达式，body 是词法 block，不是 lambda，不产生 callable 或 suspension boundary。无 receiver 的这一完整形态优先于普通调用加 trailing lambda；`obj.context(...) { ... }` 仍是普通调用。括号与 block 之间按既有 control-flow header 规则处理换行和分号。一次只接收一个 value，多项用嵌套 scope。
-
-1. value 在外层 Context 中按普通规则完整求值一次，以包含 smart cast 结果的静态类型确定 key。body 的 requirement 或整个表达式的 expected result type 不反向决定 value 的类型；expected result type 只传给 body。
-2. value 正常完成后安装 binding；安装失败不得提交部分状态。body 在新 binding 下执行一次，其正常结果是整个表达式的结果。
-3. 同 key 的内层 binding 覆盖外层，退出后恢复原值或 unbound。fallthrough、return、break、continue、throw 只有真正离开该 scope 才恢复，按词法嵌套恰好一次，与 8.7 的 finally/catch cleanup 使用同一顺序。
-4. 挂起不是退出，不恢复 binding；body 继承所在 callable 的挂起性。恢复后的真正退出仍按上一项处理。scope 内的 finally 在该 binding 下执行；位于 scope 外的 finally 在恢复后的 Context 下执行。
-
-Context 安装可能分配/GC，入口缺失可能构造并抛异常；它们不能用于 const、release-safe 或 NoGC 正文。lookup 成功本身不调用用户代码。
+`handle(A(value), M) { body }` 的 body 是当前函数的词法块。所有载荷在外层按序求值一次，再安装绑定，退出时逆序恢复，包含异常退出和非局部跳转。挂起期间保留绑定。普通标记没有运行时操作。只消除正文立即产生的相应普通效应。不能处理 `Throw`，也不能消除返回闭包将来执行时的行为。
 
 #### 8.3.4 声明契约与调用
 
-ordered context list 进入导出声明及 override/accessor contract。完成宿主与 callable 类型替换后，override/interface implementation 的数量、顺序与 exact type 必须全部相同，名称可以不同。继承同一普通签名的多个冲突 context contract 是该 owner application 的编译错误，不能任选一个。contextual property obligation 只能由具有相同 contract 的计算/abstract property 承接，stored/delegated/constructor property 的隐式 accessor 不能满足它。
+枚举载荷中的函数类型保留各自的静态行。构造变体时按字段声明检查传入的函数值，构造本身不调用该函数。读取字段、解构和分支模式绑定都使用同一字段的契约，并代入枚举的普通类型实参。载荷中的函数类型省略后缀时允许任意行。
 
-context list 不参与 overload applicability、MSC、泛型推断、普通或 suspend 函数类型、mangle、dispatch slot identity 或机器实参。只差 context list 的声明仍是重复声明。未声明 requirement 的中间函数可以调用 contextual function，不推导或传播静态 effect row；binding 缺失只在实际进入有 requirement 的 body 时抛出。函数引用创建时不查找、不捕获 Context，其类型不增加 requirement，实际调用才进入目标 prologue。普通实参、receiver 和 caller-side default 的求值仍先于这个 prologue。
+普通类型参数的名义上界含函数类型时，正文通过该上界读取成员或写入成员都使用上界声明的嵌套契约。调用方完成普通类型选择后检查相应位置，名义类型的不变实参必须双向兼容。例如 `B : Box<() -> Int !{}>` 允许通过 `B` 调用空行回调，不能接收存有其他行的可写 `Box`，也不能向其中写入超出空行的回调。
+
+通过继承或接口实现满足上界时，沿已选定的普通类型关系把实参的嵌套函数契约投影到声明上界。每一层按声明中的父类型应用代入当前类型实参，保留父应用明写的行。子类委托给基类构造器时也按这个应用检查写入。不同继承路径到达同一不变应用时，嵌套函数契约须相容。
+
+`is` 与 `!is` 的布尔结果只取决于运行时普通类型。只判断类型且目标未指定函数行时，不取得目标类型的读写权限。若目标显式要求函数契约，或后续读取因类型判断成功而取得更具体的视图，则须按[设计 §3.4](../effects/DESIGN.md#34-行擦除后的类型与存储)检查。缺少静态来源时不能通过智能转换恢复不变位置的函数契约。
+
+每个表达式、块和函数计算即时行为及带条件的退出动作。catch、finally 和循环按设计 §5～6 转换出口。相互依赖的正向摘要按设计 §7.5 的有限事实求闭包。稳定摘要用相同的规范形交付。各入口的禁止项按设计 §6.7 检查。函数参数逆变，结果协变，可写位置不变。覆写逐一满足继承槽位的声明契约，入口需求键和顺序相同。虚调用使用静态槽位的完整返回类型，即使槽位有默认正文也按静态结果类型保留可能的正常出口。默认值只在被选用的调用点计入。
+
+按[设计 §5.3.1](../effects/DESIGN.md#531-操作处的局部证明)利用稳定值的局部事实排除特定操作不可能产生的隐式陷阱。由正常路径上的非零、数组边界、标准半开区间、可选值和类型守卫提供证明。不能越过使事实失效的写操作、别名、调用或挂起。其他来源的同类异常不受影响。虚调用始终遵守槽位契约。
+
+可执行程序的 `main` 正常推导并保留真实发布行。普通行为标记可传播到入口。未满足的 required 标记、必需绑定及不能排除这两类的未知行报错。可能逸出的异常默认合并为 `W1130`，项目可在 `Cone.toml` 的 `[diagnostics]` 设 `unhandled-throw = "error"` 提升为错误。显式行上界、`!{}` 和禁止项仍严格执行。native app DLL 的 `appInit` 隐式要求正文和对外行均为 `!{}`。宿主错误转换不能消除静态效应。普通库内的同名函数没有上述入口约束。启动前的初始化单元逐个按[设计 §6.7](../effects/DESIGN.md#67-默认检查与严格检查)检查。
 
 #### 8.3.5 任务、协程与回调传播
 
 - 普通调用、virtual/interface/closure 调用与同一协程的 direct suspend 调用共享当前 TaskContext。普通 closure 不因创建于 binding scope 而隐式捕获整个 Context。
 - `startCoroutine` 在普通实参求值后、执行 task body 前，从当前有效 binding 建立独立 child TaskContext；task 与最终 completion 通知均在 child 下执行。parent、child 以后的重绑定互不影响，已绑定对象的 identity 仍共享。两种 overload 的行为相同（11.9）。
 - 真正驱动 resume 时进入 frame 所属 TaskContext，在再次挂起、完成或失败后恢复 resumer 原 Context。只投递同步完成 payload 而未驱动 frame 的 resume 路径不切换 Context；完成权竞争仍遵守 8.2。
-- 同步 outbound FFI 保持逻辑任务。`foreignCallback` 注册时捕获有效 binding 的快照，每次 invocation 从快照进入独立的逻辑 TaskContext；包括同步重入及 Reusable 并发调用（14.3）。callback 的缺失异常遵守原有 catch/status 边界。
-- 所有 eager initializer 与 main 共享根任务，但 binding 仍只能由实际执行的词法 scope 提供。无 binding 的 initializer 调用 contextual function 同样抛 `MissingContextException`。
+- 同步 outbound FFI 保持逻辑任务。`foreignCallback` 注册时捕获有效 binding 的快照，每次 invocation 从快照进入独立的逻辑 TaskContext；包括同步重入及 Reusable 并发调用（14.3）。回调闭包的必需绑定和标记计入注册表达式，闭包的异常由 trampoline 捕获并转换为状态。显式写出的回调函数契约仍在注册处检查。已知由该注册生成的入口指针本身不再传播闭包的行，普通来源未知的原生函数指针仍遵守其声明上界。
+- 所有 eager initializer 与 main 共享根任务，但 binding 仍只能由实际执行的词法 scope 提供。每个 eager initializer 的未处理必需绑定独立诊断。
 - Context 不提供取消、调度、线程同步或资源释放。永不恢复的 continuation 不隐式执行 scope cleanup；相关对象不可达后按普通 GC 回收。
 
 #### 8.3.6 可选查询
 
-core 默认导出普通调用形态的查询入口：
-
-```scoop
-public fun <T : ref> contextOrNone(): Option<T>
-```
-
-每次调用读取当前逻辑任务中以 `T` 为 exact key 的有效 binding；存在时返回 `Some(value)`，缺失时返回 `None`。查询沿用 8.3.1～8.3.2 的引用类型和精确匹配规则：透明 alias 展开，完整泛型实参及函数挂起性参与 key，不搜索子类型、父接口或可转换的函数类型。类型实参可以显式提供或按普通调用规则从期望结果类型推断；值类型、`Option<T>` 与原生指针不能作为查询 key。
-
-查询直接使用运行时的 try-get，不构造或捕获 `MissingContextException`，不分配、不触发 GC、不调用用户代码，也不修改 binding。接口结果保留完整接口表示；`Option` 使用第 7 章的普通值表示。它返回调用时的值，之后的重绑定不改变已取得结果；保存为函数值时在实际调用时查询，不捕获创建函数值时的 Context。
-
-该入口处理 managed 引用，源码调用仍受普通 Managed／const／release-safe 限制，不标注 `@NoGC`；底层 try-get 的 NoGC 属性见运行时规范 9.1。声明前缀 `context(name: T)` 继续表示必需依赖，缺失仍按 8.3.2 抛异常。需要缺省值时可以写 `contextOrNone<Logger>() ?: fallbackLogger`。
+`askOrNone<A>()` 返回载荷的 Option，未绑定时返回 None，不引入必需读取。core 提供普通载荷效应 `Context<T: ref>(T)` 及 `currentContext<T>()`、`contextOrNone<T>()`，按这个效应的精确应用查询。查询发生于实际调用时，不捕获创建函数值时的环境。
 
 ### 8.4 `inline` / `crossinline` / `noinline` / `reified` / `tailrec`
 
@@ -1487,7 +1457,7 @@ public struct Box<T>(val value: T) {
 
 宿主原有约束 B 决定类型的合法实参域；块的条件 C 只贡献 `B ∧ C ⇒ Host : Interface`。接口闭包也包含普通继承和 superinterface。条件不成立不使宿主非法，不改变字段、enum payload、构造器、基类、捕获、release 或初始化序列。不同接口的实现可以同时成立。条件未知时不能使用该块贡献的接口或成员，也不能将未知当作否定；完整静态类型的接口集合由原声明与完整实参决定，不依赖调用点、import 或已有约束数量。
 
-块内只允许兑现目标接口或其 superinterface 的普通 override 方法、computed property 和宿主原本允许的 abstract member；已有实现、default 或 11.13 的合法合成已满足义务时可为空。块不能包含字段、stored/delegated property、constructor、init、release、variant、nested declaration、companion、任意 helper 或 `I by expression`。块本身没有独立可见性或注解目标，成员的 modifier、注解和访问域沿用普通规则，公共接口义务仍要求 public override。接口方法自身不能泛型。
+块内只允许兑现目标接口或其 superinterface 的普通 override 方法、computed property 和宿主原本允许的 abstract member；已有实现、default 或 11.13 的合法合成已满足义务时可为空。块不能包含字段、stored/delegated property、constructor、init、release、variant、nested declaration、companion、任意 helper 或 `I by expression`。块本身没有独立可见性或注解目标，成员的 modifier、注解和访问域沿用普通规则，公共接口义务仍要求 public override。接口方法不能声明普通类型参数，方法级效应行参数遵循 3.2。
 
 成员属于宿主普通成员表，带有所在块的可用条件。块目标、成员签名、默认值和正文在宿主原环境加 C 下检查；块外字段、构造和普通成员不取得 C。直接调用、companion 转发、operator、成员引用及接口转换都须在定义处证明所需条件。已绑定普通重载不在具体化时重选；接口调用保留接口 application 与 slot。实现正文非法不能降为条件不匹配，也不延后到首次实例化检查。
 
@@ -1527,7 +1497,7 @@ delegate 初始化在 base constructor 和 primary property store 之后、body 
 
 隐式转发成员必须覆盖它实现的全部 interface/class slot 的访问域。全部 slot 都限于当前 Cone 时，转发成员为 internal；否则为 public。显式声明仍按普通 override 可见性规则检查，委托不会扩大原 slot 的默认值表达式所能访问的范围。
 
-property 按 getter/setter slot 转发，整体类型和 mutability 仍遵守 9.1.1。调用者的参数名、默认值和 vararg 协议由静态声明确定，转发只传递已经物化的实参。delegate 的 this 始终指向 delegate 对象，其内部调用不因宿主 override 而改为调用宿主成员。转发保留 virtual/interface dispatch、挂起、异常、Context 和 GC 语义；泛型接口 application 合法，接口方法本身的泛型仍按原规则禁止。
+property 按 getter/setter slot 转发，整体类型和 mutability 仍遵守 9.1.1。调用者的参数名、默认值和 vararg 协议由静态声明确定，转发只传递已经物化的实参。delegate 的 this 始终指向 delegate 对象，其内部调用不因宿主 override 而改为调用宿主成员。转发保留 virtual/interface dispatch、挂起、异常、Context 和 GC 语义；泛型接口 application 合法，接口方法自身的普通类型参数仍按 3.2 禁止。
 
 ### 9.3 运算符重载与约定
 
@@ -1632,11 +1602,11 @@ local、parameter、capture、global、普通成员或扩展属性，以及 obje
 #### 9.3.6 Core 运算符接口
 
 core 运算符接口使用普通名义声明与显式 conformance，不按接口拼写获得编译器特权。
-标准加法契约为：
+算术、比较、区间、包含、复合赋值、下标、调用与解构等核心运算符协议的抽象槽统一允许 `!{Throw<Throwable>}`。接口及泛型上界调用使用这个上界，静态选定的实现仍可保证更窄的行。例如，标准加法的声明如下。
 
 ```scoop
 public interface Add<Rhs, Result> {
-    public operator fun plus(other: Rhs): Result
+    public operator fun plus(other: Rhs): Result !{Throw<Throwable>}
 }
 ```
 
@@ -1652,7 +1622,7 @@ Managed 调用合同；NoGC 实现沿普通接口适配规则消费，不将 gen
 不改变 bound、装箱、`is/as` 或 itable。缺少显式 conformance 的类型不能用于要求 Add 的参数。
 调用方后来 import 的扩展既不能补救定义处不成立的调用，也不能替换已发布正文保存的 typed 目标。
 
-接口方法自身仍不能泛型化；suspend、unsafe、default 和 vararg 的适配遵守普通声明及 override
+接口方法自身仍不能声明普通类型参数。suspend、unsafe、default 和 vararg 的适配遵守普通声明及 override
 规则，不为统一运算符接口而隐藏调用效果或改变原本合法的直接调用。
 
 以下接口同样为 public、ordinary、safe、Managed，所有方法都是 public operator，类型参数均为 invariant；表中列出完整的显式参数与结果：
@@ -1668,11 +1638,11 @@ Managed 调用合同；NoGC 实现沿普通接口适配规则消费，不将 gen
 | `Not<Result>` | `not(): Result` | Boolean，result 为 Boolean |
 | `Increment<Result : Increment<Result>>` | `inc(): Result` | 八种整数及 Float/Double，同型 result |
 | `Decrement<Result : Decrement<Result>>` | `dec(): Result` | 同上 |
-| `Equals<Rhs>` | `equals(other: Rhs): Boolean` | 基本类型、String、Unit 与 Ptr<T>，见 11.11 |
-| `Compare<Rhs>` | `compareTo(other: Rhs): Long` | 八种整数、Float/Double、Char、String，同型 operand |
-| `RangeTo<Rhs, Result>` | `rangeTo(endpoint: Rhs): Result` | 八种整数与 Char，同型 endpoint；结果为对应 range |
-| `RangeUntil<Rhs, Result>` | `rangeUntil(endpoint: Rhs): Result` | 同上 |
-| `Contains<Element>` | `contains(value: Element): Boolean` | IntRange/LongRange/UIntRange/ULongRange/CharRange，对应 Int/Long/UInt/ULong/Char |
+| `Equals<Rhs>` | `equals(other: Rhs): Boolean !{Throw<Throwable>}` | 基本类型、String、Unit 与 Ptr<T>，见 11.11 |
+| `Compare<Rhs>` | `compareTo(other: Rhs): Long !{Throw<Throwable>}` | 八种整数、Float/Double、Char、String，同型 operand |
+| `RangeTo<Rhs, Result>` | `rangeTo(endpoint: Rhs): Result !{Throw<Throwable>}` | 八种整数与 Char，同型 endpoint；结果为对应 range |
+| `RangeUntil<Rhs, Result>` | `rangeUntil(endpoint: Rhs): Result !{Throw<Throwable>}` | 同上 |
+| `Contains<Element>` | `contains(value: Element): Boolean !{Throw<Throwable>}` | IntRange/LongRange/UIntRange/ULongRange/CharRange，对应 Int/Long/UInt/ULong/Char |
 
 Increment/Decrement 的递归上界使声明的结果符合 9.3.1 的 receiver 子类型要求；具体实现仍须返回其实际 receiver 的子类型。泛型 `T : Increment<T>` 可以对可写 T place 使用 `++`；仅持有 `Increment<T>` 视图时，写回的静态类型仍是该接口。接口不会放宽 place 可写性，也不使不可写回的结果合法。八种整数的区间结果沿用 11.8：Int8/Int16/Int 使用 IntRange，UInt8/UInt16/UInt 使用 UIntRange，Long/ULong 各使用同名 range。普通数值 `op=` 继续使用 9.3.3 的读写回退；不为值类型另外添加就地修改方法。
 
@@ -1758,11 +1728,11 @@ core 提供普通 annotation class `GenerateWith`，带 `@Target([AnnotationTarg
 
 ```scoop
 public interface ValueEncoder<T> {
-    public fun encode(value: T, encoder: Encoder): Unit
+    public fun encode(value: T, encoder: Encoder): Unit !{Throw<Throwable>}
 }
 
 public interface ValueDecoder<T> {
-    public fun decode(decoder: Decoder): T
+    public fun decode(decoder: Decoder): T !{Throw<Throwable>}
 }
 
 public struct Identifier(val value: Long) {
@@ -1814,7 +1784,7 @@ public fun <T> decodeFrom(decoder: Decoder, codec: ValueDecoder<T>): T =
 
 `typeInfo<T>(): TypeInfo<T>` 返回完整 T 的描述入口；泛型正文中的 T 在单态化时替换，不需要 reified。annotation 声明不是普通类型，不能作为这个查询的类型实参。类型查询不隐式查找 companion，也不合成 ValueInspector 或编码接口。
 
-`TypeInfo<T>.type` 保存非泛型 `TypeRef`，`describe()` 等价于 `type.describe()`。`TypeRef` 保存展示名 `displayName`、名义原声明 `nominal: Option<NominalRef>` 与有序具体实参 `arguments: Array<TypeRef>`，实现 `Equals<TypeRef>`。相等按完整类型身份判断，不比较名称、布局或描述对象地址；透明 alias 与展开后的类型相同，函数的 suspend、receiver、参数和结果也参与身份。
+`TypeInfo<T>.type` 保存非泛型 `TypeRef`，`describe()` 等价于 `type.describe()`。`TypeRef` 保存展示名 `displayName`、名义原声明 `nominal: Option<NominalRef>` 与有序具体实参 `arguments: Array<TypeRef>`，实现 `Equals<TypeRef>`。TypeRef 和 AnnotationKey 保存的描述回调上界均为 `!{Throw<Throwable>}`。相等按完整类型身份判断，不比较名称、布局或描述对象地址；透明 alias 与展开后的类型相同，函数的 suspend、receiver、参数和结果也参与身份。
 
 `TypeRef.describe()` 惰性产生一层 `TypeDescription(type, annotations, shape)`。子类型只以引用或 `TypeUseInfo` 保存，不立即展开；同型递归不需要递归初始化整棵描述树。描述值、数组、字符串及描述闭包使用普通分配、异常和 GC 规则，不保证无分配或 NoGC。编译器生成的描述不调用被描述类型的 constructor、default、getter 或 companion 初始化。
 
@@ -2234,12 +2204,13 @@ public open class Throwable public constructor() {
 
 - `Throwable`（引用类型，可被 `throw` / `catch`）及其最小子类：
   - `Exception(message: String?)`：通用异常基类；
+  - `RecoverableException(message: String? = None)`：可继承的 `Exception` 子类，供库声明调用者需要处理的可恢复失败。每个启动前执行的初始化单元须处理这个家族以及 `ResourceUseException`，依据 §8.3.4 的对外行独立检查。已有程序错误和取消异常不因此改变继承关系；
   - `UnwrapException`：`!!` 失败时抛出（见 7.3）；
   - `ClassCastException`：`as` 失败时抛出；
   - `ArithmeticException`：整数除零等算术错误；
   - `CharacterCodingException(public val byteOffset: Long)`：严格 UTF-8 解码失败，保存首个非法子序列的零基字节偏移（11.4）；
   - `ResourceUseException(public val primaryFailure: Throwable, public val cleanupFailure: Throwable)`：继承 Exception，保存 use 正文与清理的两次失败，见 11.18；
-  - `MissingContextException(message: String?)`：final 异常，contextual declaration 入口缺少精确类型 binding 时抛出（8.3）；
+  - `MissingContextException(message: String?)`：final 异常，任务缺少所需的精确效应键时由运行时兜底抛出（8.3）；
   - `IndexOutOfBoundsException`：数组下标越界（见 10.5）；
   - `IllegalArgumentException(message: String? = Some("illegal argument"))`：实参值违反普通core API的运行期前置条件；11.8的非正range step使用该异常；
   - `IllegalStateException(message: String? = Some("illegal state"))`：运行期状态协议被破坏；默认参数保持既有零实参调用，initialization cycle使用显式message报告稳定unit path。
@@ -2260,13 +2231,15 @@ core 提供安全的 `fun exit(code: Int): Nothing`，刷新 stdout/stderr 后�
 
 ```
 public interface Iterator<T> {
-    public fun next(): Option<T>
+    public fun next(): Option<T> !{Throw<Throwable>}
 }
 
 public interface Iterable<T> {
-    public operator fun iterator(): Iterator<T>
+    public operator fun iterator(): Iterator<T> !{Throw<Throwable>}
 }
 ```
+
+`Iterator.next` 与 `Iterable.iterator` 的抽象效应上界允许普通异常。迭代器保存起来、在遍历时才执行的回调必须满足相应上界，写入和传参时检查。回调可以在其内部处理必需绑定等效应。创建序列本身不计入尚未执行的回调异常。立即执行的终结操作仍按自己的函数契约推导。
 
 `next()`直接返回`Option<T>`：有元素返回`Some(v)`，耗尽返回`None`。`Iterator<T>`与`Iterable<T>`都是invariant exact application；所有public modifier显式写出，sysroot不绕过9.1.5。
 
@@ -2333,32 +2306,32 @@ range、iterator、`until`/`downTo`/`step`/`contains`均为普通public core声�
 
 ```
 interface Continuation<T> {
-    fun resume(value: T)
-    fun resumeWithException(exception: Throwable)
+    fun resume(value: T) !{Throw<Throwable>}
+    fun resumeWithException(exception: Throwable) !{Throw<Throwable>}
 }
 
 interface SuspendTask<T> {
-    suspend fun run(): T
+    suspend fun run(): T !{Throw<Throwable>}
 }
 
 interface SuspendRegistration<T> {
-    fun register(continuation: Continuation<T>)
+    fun register(continuation: Continuation<T>) !{Throw<Throwable>}
 }
 
-fun <T> startCoroutine(task: SuspendTask<T>, completion: Continuation<T>)
+fun <T> startCoroutine(task: SuspendTask<T>, completion: Continuation<T>) !{Throw<Throwable>}
 
-fun <T> startCoroutine(
-    task: suspend () -> T,
+fun <T, effect E> startCoroutine(
+    task: suspend () -> T !E,
     completion: Continuation<T>
-)
+) !{..E, Throw<Throwable>}
 
 suspend fun <T> suspendCoroutine(
     registration: SuspendRegistration<T>
-): T
+): T !{Throw<Throwable>}
 
-suspend fun <T> suspendCoroutine(
-    registration: (Continuation<T>) -> Unit
-): T
+suspend fun <T, effect E> suspendCoroutine(
+    registration: (Continuation<T>) -> Unit !E
+): T !{..E, Throw<Throwable>}
 ```
 
 - core 协程接口必须具有上述成员名称与签名；接口内的方法声明顺序不属于协议要求。编译器保留所选实际声明与派发槽，重新构建 core 后的消费者使用该产物保存的关系。
@@ -2366,7 +2339,8 @@ suspend fun <T> suspendCoroutine(
 - `startCoroutine` 的两种入口均按 8.3.5 fork 当前有效 Context，task 与 completion 在 child 中执行，离开本次驱动后恢复 caller/resumer 的 Context。direct suspend 调用及 `suspendCoroutine` 的 registration 本身不 fork；只是投递同步完成 payload 的 resume 不取得另一份驱动权。
 - `suspendCoroutine` 调用 `registration.register(continuation)`。registration 可以同步恢复 continuation，也可以保存它并在 `register` 返回后恢复；前者使 `suspendCoroutine` 在当前调用栈内继续，后者使其真正挂起。`register` 在尚未完成 continuation 时抛出的异常等价于 `suspendCoroutine` 在调用点抛出该异常。
 - `register` 已同步完成 continuation 后又抛出属于状态协议错误，`suspendCoroutine` 以 `IllegalStateException` 失败；该 continuation 随即失效，之后不能再次成功完成。
-- `SuspendTask` / `SuspendRegistration` 是不依赖 lambda 与函数引用的最小协议。函数类型 overload 由 core 中的普通 Scoop 适配器包装为这两个 interface 后调用同一底层原语，不另建 continuation 状态机；两种入口具有完全相同的同步完成、真实挂起、异常与单次完成语义。
+- 对象入口的 `SuspendTask.run` 和 `SuspendRegistration.register` 与公开适配器的回调均以 `Throw<Throwable>` 为上界。需要从任务快照取得绑定或传播其他普通效应时，使用函数重载，调用点承担 `E` 中的普通效应。启动动作可能直接失败，挂起点可能接收任意恢复异常，故两者各自计入 `Throw<Throwable>`。任务正文的异常仍由 completion 接收。
+- 对象和函数入口共用 core 内部的任务与登记协议，按同一底层原语执行，具有相同的同步完成、真实挂起、异常与单次完成语义。
 - 11.9.1 的普通库构建器复用这些原语，不改变 8.2 的单次完成与异常语义。
 - `startCoroutine` 在当前栈立即启动，新 execution 继承当前调用路径正在执行的 executor；没有 execution 时保持无 executor 模式。显式排队入口及后续恢复的执行归属见 11.9.3；core 不自行建立 worker thread 或事件循环。
 
@@ -2381,24 +2355,26 @@ public open class Job internal constructor(parent: Job?, propagatesFailure: Bool
     public fun cancel()
     public fun ensureActive()
     public suspend fun join()
-    public fun invokeOnCancellation(handler: (CancellationException) -> Unit): Disposable
+    public fun invokeOnCancellation(handler: (CancellationException) -> Unit !{Throw<Throwable>}): Disposable
 }
 public class Deferred<T> internal constructor(parent: Job?, propagatesFailure: Boolean = true) : Job(parent, propagatesFailure) {
     public suspend fun await(): T
 }
 public class CoroutineScope {
     public val job: Job
-    public fun launch(block: suspend CoroutineScope.() -> Unit): Job
-    public fun launch(executor: CoroutineExecutor, block: suspend CoroutineScope.() -> Unit): Job
-    public fun <T> async(block: suspend CoroutineScope.() -> T): Deferred<T>
-    public fun <T> async(executor: CoroutineExecutor, block: suspend CoroutineScope.() -> T): Deferred<T>
+    public fun <effect E> launch(block: suspend CoroutineScope.() -> Unit !E): Job !(E - {Context<Job>} + {Throw<Throwable>})
+    public fun <effect E> launch(executor: CoroutineExecutor, block: suspend CoroutineScope.() -> Unit !E): Job !(E - {Context<Job>} + {Throw<Throwable>})
+    public fun <T, effect E> async(block: suspend CoroutineScope.() -> T !E): Deferred<T> !(E - {Context<Job>} + {Throw<Throwable>})
+    public fun <T, effect E> async(executor: CoroutineExecutor, block: suspend CoroutineScope.() -> T !E): Deferred<T> !(E - {Context<Job>} + {Throw<Throwable>})
 }
 public class CancellationException public constructor() : Exception
 public fun currentJobOrNone(): Job?
 public fun ensureActive()
-public suspend fun <T> coroutineScope(block: suspend CoroutineScope.() -> T): T
-public suspend fun <T> nonCancellableScope(block: suspend CoroutineScope.() -> T): T
+public suspend fun <T, effect E> coroutineScope(block: suspend CoroutineScope.() -> T !E): T !(E - {Context<Job>} + {Throw<Throwable>})
+public suspend fun <T, effect E> nonCancellableScope(block: suspend CoroutineScope.() -> T !E): T !(E - {Context<Job>} + {Throw<Throwable>})
 ```
+
+这些入口在运行 block 前为作用域安装 `Context<Job>`，因此承担 `E` 中该键的需求。其他绑定和标记效应仍由调用者承担。启动、登记、等待和最终失败交付各自按实际操作计入异常上界。对 `launch` 或 `async` 的启动调用进行 catch 不会处理子任务日后交给 Job 的失败。
 
 coroutineScope 建立属于当前 Job 的子作用域；当前没有 Job 时建立有调用方的根作用域。CoroutineScope 只能由 core 建立，保存 Job、建立时的默认 executor 及正文活动期间的父执行登记。launch/async 子任务先 attach 到父 Job，再完成 11.9.3 的执行登记和发布；登记失败也必须结束已 attach 的 child。launch/async 的 block receiver 是该 child 自己的 scope。无显式 executor 时使用 scope 保存的默认 executor，有显式参数时使用指定目标；有 executor 总是排队，无 executor 才可同步启动。
 
@@ -2416,7 +2392,7 @@ launch／async 正文或其子任务的非取消失败立即向父任务传播�
 
 cancel 幂等、协作式向下传播，ensureActive 抛普通 CancellationException。原始 suspendCoroutine 不自动观察取消。join／await 的公开等待可以被等待者自身的取消撤销，不直接取消被等待任务；树关系的正常取消传播仍有效。取消通过恢复异常进入原挂起点并执行正常 finally，不丢弃 continuation。
 
-invokeOnCancellation 在首次取消时于内部锁外调用 handler 一次；登记时已经取消则同步调用，正常完成后登记则不调用。返回的 Disposable 撤销尚未开始的通知，dispose 与已开始的 handler 可以竞争，不承诺等待 handler 结束。通知结束或撤销后释放 handler 引用。handler 抛出的非取消异常在 Job 未完成时按其失败记录并传播，其他通知及子任务取消仍继续；已取消且已完成后新登记的 handler 同步执行，其异常直接向登记方抛出，不改写已发布的结果。状态、登记和结果使用现有原子同步协调；用户回调、子任务通知及 continuation 恢复均在内部临界区外执行。
+取消回调会被保存并可能由其他执行者调用，因此它的可传播效应仅限普通异常，必需绑定和其他标记必须在其内部处理。invokeOnCancellation 在首次取消时于内部锁外调用 handler 一次；登记时已经取消则同步调用，正常完成后登记则不调用。返回的 Disposable 撤销尚未开始的通知，dispose 与已开始的 handler 可以竞争，不承诺等待 handler 结束。通知结束或撤销后释放 handler 引用。handler 抛出的非取消异常在 Job 未完成时按其失败记录并传播，其他通知及子任务取消仍继续；已取消且已完成后新登记的 handler 同步执行，其异常直接向登记方抛出，不改写已发布的结果。状态、登记和结果使用现有原子同步协调；用户回调、子任务通知及 continuation 恢复均在内部临界区外执行。
 
 #### 11.9.2 可取消挂起
 
@@ -2424,14 +2400,14 @@ invokeOnCancellation 在首次取消时于内部锁外调用 handler 一次；�
 public class CancellableContinuation<T> {
     public fun tryResume(value: T): Boolean
     public fun tryResumeWithException(exception: Throwable): Boolean
-    public fun invokeOnCancellation(handler: (CancellationException) -> Unit): Disposable
+    public fun invokeOnCancellation(handler: (CancellationException) -> Unit !{Throw<Throwable>}): Disposable
 }
-public suspend fun <T> suspendCancellableCoroutine(
-    registration: (CancellableContinuation<T>) -> Unit
-): T
+public suspend fun <T, effect E> suspendCancellableCoroutine(
+    registration: (CancellableContinuation<T>) -> Unit !E
+): T !{..E, Throw<Throwable>}
 ```
 
-此普通 Scoop 适配在 suspendCoroutine 上协调一次结果选择。登记前已取消则不调用 registration；同步完成可以立即继续。成功、失败与所属 Job 取消只有一个获胜方，只向原 continuation 提交一次。迟到 tryResume／tryResumeWithException 返回 false，不重复恢复；登记与取消竞争不能遗漏通知。结束后移除 Job 取消登记并释放不再使用的 frame 引用。成功已经获胜后，随后取消不覆盖成功。
+此普通 Scoop 适配在 suspendCoroutine 上协调一次结果选择，保留登记回调的效应行。取消和任意异常恢复都可能在挂起点交付，因此另外计入 `Throw<Throwable>`。登记前已取消则不调用 registration；同步完成可以立即继续。成功、失败与所属 Job 取消只有一个获胜方，只向原 continuation 提交一次。迟到 tryResume／tryResumeWithException 返回 false，不重复恢复；登记与取消竞争不能遗漏通知。结束后移除 Job 取消登记并释放不再使用的 frame 引用。成功已经获胜后，随后取消不覆盖成功。
 
 registration 尚未完成时抛出作为本次失败；已经同步完成又抛出时遵守 11.9 的 IllegalStateException 协议错误。invokeOnCancellation 的通知与撤销规则同 Job，但只观察这次等待的取消；完成后登记不持续保活 handler。
 
@@ -2442,25 +2418,26 @@ registration 尚未完成时抛出作为本次失败；已经同步完成又抛�
 core 提供执行协议及结构化入口；具体队列、worker 和 I/O 驱动由独立库实现。公共形状如下：
 
 ```scoop
-public interface CoroutineWork { public fun run() }
-public interface BlockingWork { public fun run() }
+public interface CoroutineWork { public fun run() !{Throw<Throwable>} }
+public interface BlockingWork { public fun run() !{Throw<Throwable>} }
 public interface CoroutineExecutor {
-    public fun registerTask(parent: ExecutorTask?): ExecutorTask
+    public fun registerTask(parent: ExecutorTask?): ExecutorTask !{Throw<Throwable>}
 }
 public interface ExecutorTask {
     public val executor: CoroutineExecutor
-    public fun dispatch(work: CoroutineWork)
+        get() !{}
+    public fun dispatch(work: CoroutineWork) !{Throw<Throwable>}
     public fun dispatchResume(work: CoroutineWork) { dispatch(work) }
-    public fun dispatchBlocking(work: BlockingWork)
-    public fun complete()
+    public fun dispatchBlocking(work: BlockingWork) !{Throw<Throwable>}
+    public fun complete() !{Throw<Throwable>}
 }
 public class ExecutorClosedException public constructor() : Exception
 public fun currentCoroutineExecutorOrNone(): CoroutineExecutor?
-public fun <T> startDispatchedCoroutine(executor: CoroutineExecutor, task: SuspendTask<T>, completion: Continuation<T>)
-public fun <T> startDispatchedCoroutine(executor: CoroutineExecutor, task: suspend () -> T, completion: Continuation<T>)
-public suspend fun <T> withExecutor(executor: CoroutineExecutor, block: suspend CoroutineScope.() -> T): T
-public suspend fun <T> blocking(block: () -> T): T
-public suspend fun <T> CoroutineExecutor.blocking(block: () -> T): T
+public fun <T> startDispatchedCoroutine(executor: CoroutineExecutor, task: SuspendTask<T>, completion: Continuation<T>) !{Throw<Throwable>}
+public fun <T, effect E> startDispatchedCoroutine(executor: CoroutineExecutor, task: suspend () -> T !E, completion: Continuation<T>) !{..E, Throw<Throwable>}
+public suspend fun <T, effect E> withExecutor(executor: CoroutineExecutor, block: suspend CoroutineScope.() -> T !E): T !(E - {Context<Job>} + {Throw<Throwable>})
+public suspend fun <T, effect E> blocking(block: () -> T !E): T !{..E, Throw<Throwable>}
+public suspend fun <T, effect E> CoroutineExecutor.blocking(block: () -> T !E): T !{..E, Throw<Throwable>}
 public suspend fun yieldCoroutine()
 ```
 
@@ -2499,18 +2476,20 @@ yieldCoroutine 在让出前及恢复后检查取消。有 executor 时强制退�
 ```scoop
 public interface Collection<T> : Iterable<T> {
     public val size: Long
+        get() !{Throw<Throwable>}
 }
 
-public interface List<T> : Collection<T> {
-    public operator fun get(index: Long): T
+public interface List<T> : Collection<T>, IndexGet<Long, T> {
+    public override val size: Long get() !{Throw<Throwable>}
+    public override operator fun get(index: Long): T !{Throw<Throwable>}
 }
 
-public interface MutableList<T> : List<T> {
-    public operator fun set(index: Long, value: T): Unit
-    public fun add(value: T): Unit
-    public fun add(index: Long, value: T): Unit
-    public fun removeAt(index: Long): T
-    public fun clear(): Unit
+public interface MutableList<T> : List<T>, IndexSet<Long, T> {
+    public override operator fun set(index: Long, value: T): Unit !{Throw<Throwable>}
+    public fun add(value: T): Unit !{Throw<Throwable>}
+    public fun add(index: Long, value: T): Unit !{Throw<Throwable>}
+    public fun removeAt(index: Long): T !{Throw<Throwable>}
+    public fun clear(): Unit !{Throw<Throwable>}
 }
 ```
 
@@ -2564,7 +2543,8 @@ public fun <T : Equals<T>> sameKey(left: T, right: T): Boolean =
 - 继承 `Equals<Base>` 不自动产生 `Equals<Derived>`；`Equals<Point>` 视图的 equals 参数仍是 Point，因此 `view == point` 合法而两个同类接口视图之间不一定可比较。装箱、interface bound、itable 与 `is` / `as` 只使用实际声明／继承的接口关系。tuple 不能声明接口；需要库相等时用显式实现 Equals 的命名类型包装。
 - String、Boolean、Char、八种定宽整数、Float/Double、`Ptr<T>` 和 Unit 通过普通 core 声明显式实现 `Equals<该类型>`，其 override operator equals 同时服务直接比较、泛型 bound 与实际接口调用。Unit 的结果恒为 true；其余沿用各类型的内容／数值合同，Float/Double 见 11.2.2。alias 保持同一成员与 conformance。接口实现不按 intrinsic 的空字段表示派生，也不增加 Equals 专用 intrinsic 或 runtime 协议。数组、函数及两种原生函数指针等没有既有实现的类型不因此获得相等能力。
 - Equals 声明比较能力，编译器不证明用户实现满足自反、对称或传递性，也不能仅凭该接口折叠比较。Map 的 key 使用 Equals.equals，Hash 的一致性是库作者的合同。有序库可另约束 9.3.6 的 Compare；两项 conformance 均由显式声明决定。
-- **`ToString`（字符串化）**：接口 `interface ToString { fun toString(): String }`。class/object/struct/enum 都必须在声明中显式列出该 interface 并提供合法 override；字段或 payload 实现 ToString 不会让宿主自动获得 conformance。generic nominal type 若在实现体中调用类型参数值的 `toString()`，必须为相应参数声明普通 ToString 上界。tuple 不能声明 implements 列表；Unit 的 core 声明也未实现 ToString。String 与基础类型由 core 中的 intrinsic nominal 声明显式 adopt，String 实现返回自身。`print` / `println` 定义为 `fun <T : ToString> print(v: T)` 并经普通单态化 bound call 实现，不接受 Any fallback，也不按成员同形或字段结构补齐 conformance。
+- `Equals.equals`、`ToString.toString`、`Hash.hash` 的抽象效应上界为 `!{Throw<Throwable>}`。实现可以收紧异常上界，但不能向调用者增加必需绑定或其他效应。
+- **`ToString`（字符串化）**：接口 `interface ToString { fun toString(): String !{Throw<Throwable>} }`。class/object/struct/enum 都必须在声明中显式列出该 interface 并提供合法 override；字段或 payload 实现 ToString 不会让宿主自动获得 conformance。generic nominal type 若在实现体中调用类型参数值的 `toString()`，必须为相应参数声明普通 ToString 上界。tuple 不能声明 implements 列表；Unit 的 core 声明也未实现 ToString。String 与基础类型由 core 中的 intrinsic nominal 声明显式 adopt，String 实现返回自身。`print` / `println` 的泛型版本保留 `T : ToString` 名义限制，同时通过 `where requires(x: T) { x.toString(): String !E }` 取得转换行，在已知目标上使用其实际契约，通过接口或泛型上界时保留槽位上界，不接受 Any fallback，也不按成员同形或字段结构补齐 conformance。
 - **`Hash`（哈希）**：接口 `interface Hash { fun hash(): Long }`。**没有任何缺省或派生实现**；Boolean、Char、八种定宽整数与 String 由核心库显式提供内容相关实现，其他类型显式 opt-in。Float/Double 及其 alias 不实现 Hash，也不提供默认 `hash()`；基本类型或值类型身份本身不产生 conformance。供哈希容器组合使用时，`a.equals(b)` 为 true 的 key 必须产生相同 hash；该约定以 Equals 的默认相等为准，编译器不证明其成立。不以对象地址作为 hash，也不承诺算法跨 runtime 版本保持相同数值。struct 不自动获得哈希；Equals 与 Hash 的组合仍按普通 interface bound 检查。
 
 ### 11.12 `SourceLocation` 与位置 intrinsic
@@ -2600,15 +2580,15 @@ fun trace(msg: String, loc: SourceLocation = currentSourceLocation()) {
 
 ### 11.13 编码、解码与缺省实现
 
-核心库在 `scoop.core` 提供以下协议和注解：
+核心库在 `scoop.core` 提供以下协议和注解。编解码方法和容器访问器的上界为 `!{Throw<Throwable>}`，允许后端报告数据格式、访问顺序和用户转换错误。通过协议调用时仍使用此上界。
 
 ```scoop
 public interface ValueEncoder<T> {
-    public fun encode(value: T, encoder: Encoder): Unit
+    public fun encode(value: T, encoder: Encoder): Unit !{Throw<Throwable>}
 }
 
 public interface ValueDecoder<T> {
-    public fun decode(decoder: Decoder): T
+    public fun decode(decoder: Decoder): T !{Throw<Throwable>}
 }
 
 @Target([AnnotationTarget.Field, AnnotationTarget.Property, AnnotationTarget.EnumVariant])
@@ -2651,61 +2631,61 @@ Encoder/Decoder提供三个入口，均为ordinary、可抛异常的非泛型int
 
 ```scoop
 public interface Encoder {
-    public val path: String
-    public fun keyed(): KeyedEncodingContainer
-    public fun unkeyed(): UnkeyedEncodingContainer
-    public fun singleValue(): SingleValueEncodingContainer
+    public val path: String get() !{Throw<Throwable>}
+    public fun keyed(): KeyedEncodingContainer !{Throw<Throwable>}
+    public fun unkeyed(): UnkeyedEncodingContainer !{Throw<Throwable>}
+    public fun singleValue(): SingleValueEncodingContainer !{Throw<Throwable>}
 }
 
 public interface Decoder {
-    public val path: String
-    public fun keyed(): KeyedDecodingContainer
-    public fun unkeyed(): UnkeyedDecodingContainer
-    public fun singleValue(): SingleValueDecodingContainer
+    public val path: String get() !{Throw<Throwable>}
+    public fun keyed(): KeyedDecodingContainer !{Throw<Throwable>}
+    public fun unkeyed(): UnkeyedDecodingContainer !{Throw<Throwable>}
+    public fun singleValue(): SingleValueDecodingContainer !{Throw<Throwable>}
 }
 
 public interface KeyedEncodingContainer {
-    public fun field(name: String): Encoder
-    public fun end(): Unit
+    public fun field(name: String): Encoder !{Throw<Throwable>}
+    public fun end(): Unit !{Throw<Throwable>}
 }
 
 public interface KeyedDecodingContainer {
-    public val keys: List<String>
-    public fun required(name: String): Decoder
-    public fun optional(name: String): Option<Decoder>
-    public fun end(): Unit
+    public val keys: List<String> get() !{Throw<Throwable>}
+    public fun required(name: String): Decoder !{Throw<Throwable>}
+    public fun optional(name: String): Option<Decoder> !{Throw<Throwable>}
+    public fun end(): Unit !{Throw<Throwable>}
 }
 
 public interface UnkeyedEncodingContainer {
-    public fun element(): Encoder
-    public fun end(): Unit
+    public fun element(): Encoder !{Throw<Throwable>}
+    public fun end(): Unit !{Throw<Throwable>}
 }
 
 public interface UnkeyedDecodingContainer {
-    public val hasNext: Boolean
-    public fun element(): Decoder
-    public fun end(): Unit
+    public val hasNext: Boolean get() !{Throw<Throwable>}
+    public fun element(): Decoder !{Throw<Throwable>}
+    public fun end(): Unit !{Throw<Throwable>}
 }
 
 public interface SingleValueEncodingContainer {
-    public fun writeBoolean(value: Boolean): Unit
-    public fun writeLong(value: Long): Unit
-    public fun writeULong(value: ULong): Unit
-    public fun writeFloat(value: Float): Unit
-    public fun writeDouble(value: Double): Unit
-    public fun writeString(value: String): Unit
-    public fun writeNull(): Unit
+    public fun writeBoolean(value: Boolean): Unit !{Throw<Throwable>}
+    public fun writeLong(value: Long): Unit !{Throw<Throwable>}
+    public fun writeULong(value: ULong): Unit !{Throw<Throwable>}
+    public fun writeFloat(value: Float): Unit !{Throw<Throwable>}
+    public fun writeDouble(value: Double): Unit !{Throw<Throwable>}
+    public fun writeString(value: String): Unit !{Throw<Throwable>}
+    public fun writeNull(): Unit !{Throw<Throwable>}
 }
 
 public interface SingleValueDecodingContainer {
-    public fun isNull(): Boolean
-    public fun readBoolean(): Boolean
-    public fun readLong(): Long
-    public fun readULong(): ULong
-    public fun readFloat(): Float
-    public fun readDouble(): Double
-    public fun readString(): String
-    public fun readNull(): Unit
+    public fun isNull(): Boolean !{Throw<Throwable>}
+    public fun readBoolean(): Boolean !{Throw<Throwable>}
+    public fun readLong(): Long !{Throw<Throwable>}
+    public fun readULong(): ULong !{Throw<Throwable>}
+    public fun readFloat(): Float !{Throw<Throwable>}
+    public fun readDouble(): Double !{Throw<Throwable>}
+    public fun readString(): String !{Throw<Throwable>}
+    public fun readNull(): Unit !{Throw<Throwable>}
 }
 ```
 
@@ -2799,11 +2779,11 @@ public class BoxDecoder<E>(private val element: ValueDecoder<E>) : ValueDecoder<
 Option/Array/MutableArray/ArrayList的encoder方法接收`ValueEncoder<T>`并返回相应容器的编码器，decoder方法接收`ValueDecoder<T>`并返回解码器。两个方向都由普通持有依赖的对象实现，数组只处理逻辑元素，Option 使用 11.13.3 的 nullable 表示。tuple没有companion，可由普通object/class/struct显式实现完整的tuple codec接口请求合成；自动组合tuple字段时，普通闭包分别由核心EncodeFunction或DecodeFunction适配，不增加tuple metatype或按arity命名的源码类型。
 
 ```scoop
-public class ValueEncoderFunction<T>(private val body: (T, Encoder) -> Unit) : ValueEncoder<T> {
+public class ValueEncoderFunction<T>(private val body: (T, Encoder) -> Unit !{Throw<Throwable>}) : ValueEncoder<T> {
     public override fun encode(value: T, encoder: Encoder): Unit = body(value, encoder)
 }
 
-public class ValueDecoderFunction<T>(private val body: (Decoder) -> T) : ValueDecoder<T> {
+public class ValueDecoderFunction<T>(private val body: (Decoder) -> T !{Throw<Throwable>}) : ValueDecoder<T> {
     public override fun decode(decoder: Decoder): T = body(decoder)
 }
 ```
@@ -2879,7 +2859,7 @@ core 提供普通文本输出接口与字符串累积实现：
 
 ```scoop
 public interface TextWriter {
-    public fun write(text: String): Unit
+    public fun write(text: String): Unit !{Throw<Throwable>}
 }
 
 public class StringWriter public constructor() : TextWriter, ToString {
@@ -2901,9 +2881,9 @@ StringWriter 按 write 顺序累积文本，保留空字符串、Unicode scalar 
 
 ### 11.17 只读值观察与调试输出
 
-值观察策略使用普通 invariant 接口 `ValueInspector<T>`，具有 `inspect(value: T): ValueView`。调用者显式选择实现，`ValueInspectorFunction<T>((T) -> ValueView)` 适配普通函数；没有动态 inspector 注册表或调用点访问域参数。ValueView 提供 `type: TypeRef`、`referenceIdentity: Option<Any>` 和 `shape(): ValueShape`。`ValueObservation(type, referenceIdentity, describeBody: () -> ValueShape)` 为普通构造入口，shape 只调用所持函数，不预先展开子节点。
+值观察策略使用普通 invariant 接口 `ValueInspector<T>`，具有 `inspect(value: T): ValueView !{Throw<Throwable>}`。调用者显式选择实现，`ValueInspectorFunction<T>((T) -> ValueView !{Throw<Throwable>})` 适配普通函数；没有动态 inspector 注册表或调用点访问域参数。ValueView 各读取入口及用于形状、成员和元素的延迟观察回调也以 `!{Throw<Throwable>}` 为上界。ValueView 提供 `type: TypeRef`、`referenceIdentity: Option<Any>` 和 `shape(): ValueShape`。`ValueObservation(type, referenceIdentity, describeBody: () -> ValueShape !{Throw<Throwable>})` 为普通构造入口，shape 只调用所持函数，不预先展开子节点。
 
-ValueShape 分为 Scalar(ScalarValue)、Record(RecordView)、Variant(VariantView)、IntegerEnum(IntegerEnumView)、Tuple(TupleView)、Sequence(SequenceView) 与 Opaque(OpaqueValue)。ScalarValue 分为 Boolean、Signed(Long)、Unsigned(ULong)、Float、Double、Char、String 与 Unit；原数值类型由 TypeRef 保留，不跨浮点精度转换。ObservedMember 分为 Field(FieldInfo) 与 Property(PropertyInfo)；MemberView(info, readBody: () -> ValueView) 的 read 只在调用时读取。RecordView 保存有序 members 与可选 base；VariantView 保存实际 VariantInfo 与活动 payload 的 members；IntegerEnumView 保存实际 IntegerEnumVariantInfo。TupleView 和 SequenceView 保存 Long size 及按 Long index 读取的函数，element 每次只读取一个元素。OpaqueValue 保存 description，不读取对象内部。
+ValueShape 分为 Scalar(ScalarValue)、Record(RecordView)、Variant(VariantView)、IntegerEnum(IntegerEnumView)、Tuple(TupleView)、Sequence(SequenceView) 与 Opaque(OpaqueValue)。ScalarValue 分为 Boolean、Signed(Long)、Unsigned(ULong)、Float、Double、Char、String 与 Unit；原数值类型由 TypeRef 保留，不跨浮点精度转换。ObservedMember 分为 Field(FieldInfo) 与 Property(PropertyInfo)；MemberView(info, readBody: () -> ValueView !{Throw<Throwable>}) 的 read 只在调用时读取。RecordView 保存有序 members 与可选 base；VariantView 保存实际 VariantInfo 与活动 payload 的 members；IntegerEnumView 保存实际 IntegerEnumVariantInfo。TupleView 和 SequenceView 保存 Long size 及按 Long index 读取的函数，element 每次只读取一个元素。OpaqueValue 保存 description，不读取对象内部。
 
 Boolean、八种整数、Float／Double、Char、String 的 companion 实现 ValueInspector，Unit 使用 UnitInspector。Option／Array／MutableArray／ArrayList 的 companion.inspector(element) 提供普通组合；ListInspector／MutableListInspector 仅通过公开 size/get 观察。Option 保留 None／Some 及其嵌套；集合只展示逻辑元素。OpaqueInspector<T>(description) 是显式的不展开策略，不成为能力缺失时的默认回退。值类型按值捕获，引用对象保存原引用；referenceIdentity 只使用原引用对象，不能使用 wrapper 或值装箱的 identity。
 
@@ -2923,11 +2903,11 @@ printer 对实际展示的每个成员或元素调用一次读取函数，忽略
 
 ### 11.18 确定性资源释放
 
-core 根 package 提供普通 public 接口 `Disposable { fun dispose() }`、同步关闭接口 Closeable 和两个普通泛型扩展：
+core 根 package 提供普通 public 接口 `Disposable { fun dispose() !{Throw<Throwable>} }`、同步关闭接口 Closeable 和两个普通泛型扩展：
 
 ```scoop
 public interface Closeable : Disposable {
-    public fun close()
+    public fun close() !{Throw<Throwable>}
     public override fun dispose() { close() }
 }
 public fun <T : Disposable, R> T.use(block: (T) -> R): R
@@ -2938,7 +2918,7 @@ IO 端点及具有 close 语义的 native owner 实现 Closeable，以 close 为
 
 资源 API 中 withX 表示作用域借用，takeX 表示取走当前 owner 持有的资源，takeOwnership 工厂接管调用者传入资源，必须说明失败前后的责任转移时点。close 只执行类型规定的本地清理；flush、finish 和协议 shutdown 的含义由对应 API 明确说明。
 
-dispose／close 是同步方法，可以分配、阻塞或抛异常。实现者只释放自己拥有的资源，完成逻辑释放后重复调用无操作；拒绝尚未满足的释放前置条件时可保留所有权。开始消费 native 句柄时先将共享 owner 置为 inert，再执行实际清理，避免重复释放。GC-free release hook 不调用 dispose，只按 9.1.6 执行其允许的原始清理。
+dispose／close 是同步方法，可以分配、阻塞或抛异常。清理实现须自行处理所需的绑定和标记。use 的回调按调用点传递自己的行。实现者只释放自己拥有的资源，完成逻辑释放后重复调用无操作；拒绝尚未满足的释放前置条件时可保留所有权。开始消费 native 句柄时先将共享 owner 置为 inert，再执行实际清理，避免重复释放。GC-free release hook 不调用 dispose，只按 9.1.6 执行其允许的原始清理。
 
 use 以 receiver 调用 block 恰好一次，正文正常返回或抛出后调用 dispose 恰好一次。receiver 保留具体 T，lambda 参数按 8.6 推断。结果规则如下：
 
@@ -3314,7 +3294,7 @@ import 指向原声明；经不同依赖路径或 re-export 到达同一声明�
 
 生产 `native-app` 根必须恰有一个当前 Cone 的 top-level、具名、ordinary、non-generic、non-suspend、无 receiver 的 `appInit` 候选，并具有普通 Scoop 函数体。签名固定为 `fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>): Unit`；参数名不作要求，两个普通参数必须是透明 alias 展开后的实际 core `Ptr<Unit>`，返回实际 core `Unit`。入口可以 internal 或 public，可以 `@Unsafe`，不能 `@Extern`、vararg 或带 receiver。缺失、多个同名 top-level 候选、签名不合法均在 HIR 入口选择时给出源码诊断；依赖中的同名声明不参与竞争。入口通过独立的 typed native-app entry 调用，不借用 main 的身份或退出码。
 
-没有动态依赖时，native-app 最终动态库只导出 `scoop_app_init(const void *host_api, void *out_app_api, ScoopAppError *out_error)`。两张表均为非 null 的应用自定义 GC-free C-layout 存储；host 表在协议上只读，输出表由 host 提供且只能在首次初始化成功后读取。eager initializer 按 12.3 的顺序先执行，host 配置只在 appInit 的参数中可见。appInit 普通异常转为可返回的初始化失败，runtime 和已建立的 GC 状态保留；状态、错误文本和 host 边界见运行时规范 2.8。native-app 原始参数集合为空，argc 为 0，任意 argv 查询返回 null。单文件模式仍只合成 executable，不合成 native-app。
+没有动态依赖时，native-app 最终动态库只导出 `scoop_app_init(const void *host_api, void *out_app_api, ScoopAppError *out_error)`。两张表均为非 null 的应用自定义 GC-free C-layout 存储；host 表在协议上只读，输出表由 host 提供且只能在首次初始化成功后读取。eager initializer 按 12.3 的顺序先执行，host 配置只在 appInit 的参数中可见。`appInit` 须通过 8.3.4 的空行检查，运行时仍将意外逃逸的普通异常转为可返回的初始化失败，runtime 和已建立的 GC 状态保留；状态、错误文本和 host 边界见运行时规范 2.8。native-app 原始参数集合为空，argc 为 0，任意 argv 查询返回 null。单文件模式仍只合成 executable，不合成 native-app。
 
 测试用途为当前 Cone 合成独立的 executable entry，生产 manifest 的 library／dynamic-library／executable／native-app kind 均可作为被测对象。合成入口使用 generated callable 身份，参数与返回值遵守上述入口 ABI；已有源码 main／appInit 保持普通声明，不参与测试入口选择，也不由测试启动自动调用。测试入口沿用既有 eager 初始化、root gateway、异常和 shutdown 语义。
 
@@ -3485,7 +3465,7 @@ annotation class NoGC
 - 这样的函数可以安全地跨越 FFI boundary（例如作为 FFI 回调）。
 - 该约束也意味着 `@NoGC` 的成员函数只能属于 value type：class method 有隐含的 `this` 参数，而 `this` 是 ref value。
 - value type 的 `@NoGC` 成员可以实现未标注 NoGC 的普通接口方法，这是对实现体 GC effect 的收紧，其参数、结果、receiver 和 body 仍须满足全部 NoGC 约束。经具体类型直接选中该实现时保留 NoGC 合同；经 interface 或只有该 interface bound 的静态类型调用时，仍使用接口的 Managed 合同，不能因为某个实现是 NoGC 就把所有实现视为 NoGC。装箱／接口表入口按实现规范 2.9 适配；基本类型显式提供的 NoGC operator equals 因此可实现普通 `Equals<T>`；已知具体类型的直接比较继续使用 NoGC intrinsic，整数／浮点比较不增加 GC 操作。
-- 8.3 的 contextual declaration 不得标注 `@NoGC`；`context(value) { ... }` 也不是 NoGC 操作。runtime 的无分配 lookup/restore leaf 不等于源码 `@NoGC`，它们仍读取或写入 managed ref。
+- 带 `using` 的声明不得标注 `@NoGC`。安装载荷绑定的 `handle` 也需要 managed 操作。runtime 的无分配 lookup/restore leaf 不等于源码 `@NoGC`，它们仍读取或写入 managed ref。
 - `@NoGC` 正文不能发起带线程状态切换的 native 调用：C extern 必须显式为 `@GCLeaf`，原生函数指针必须为 `GCLeafFunPtr`；Scoop ABI extern 的 NativeBorrowed 调用也不允许，callee 自身的 `@NoGC` 不消除 caller 的边界操作。调用前后的表达式仍按普通 NoGC 规则检查；编译器不得省略 NativeSafe／NativeBorrowed 边界来满足 NoGC。
 - 9.1.6 的 release block 不是普通 callable 或 `@NoGC` target。定义方在已有 NoGc 检查上推导更窄的 release-call effect 与 `ReleaseValue` 条件，并通过普通 callable 接口供依赖使用；`@NoGC` 本身不保证满足 release 的 TLS、值类型与 GC capability 限制。
 
@@ -3785,6 +3765,7 @@ public struct GCLeafFunPtr<F>
 
 - 两个 intrinsic family 都由 exact 函数类型及封闭调用模式参数化，并以同一个 non-null code pointer 表示；`FunPtr` 的模式为 `NativeSafe`，`GCLeafFunPtr` 的模式为 `GCLeaf`。它们没有源码可见 field、primary representation constructor 或 integer accessor，不能由零字段普通 struct 规则推出 zero-size layout 或任意构造能力。模式参与 exact/signature type identity、类型相等、泛型替换、alias 展开、TypeInfo 和跨 Cone metadata；两种类型不能隐式互相赋值。C ABI projection 忽略模式，二者具有相同的机器 code-pointer 表示与函数签名。
 - 两种 family 都不提供源码 constructor；`FunPtr<F>()`、`GCLeafFunPtr<F>()` 及任意整数实参形式都没有合法 candidate。裸值始终非 null；需要 null 或可选字段时使用对应的 `Option` 并以 `None` 初始化。这保证 7.4 的全零 niche 不是合法 payload，`Some(value)` 与 `None` 委托同一表示规则。
+- 在普通函数类型与 ABI 精确一致的前提下，复制原生代码指针只交付调用能力，按 8.3.4 检查函数效应。纯函数地址可传给允许更宽行的参数。通过 `Ptr<FunPtr<F>>` 等可写别名传递的槽仍需双向一致。
 - 用户不能直接构造原生函数指针值。在期望类型明确为`FunPtr<F>`的位置使用顶层函数声明引用`::name`，由编译器直接生成非null原生callback地址。`::name`是8.1.4的中性源码语法，不具有固有的`FunPtr`类型；因此`val callback = ::name`仍推导为managed函数值，要保存原生地址必须由类型标注、参数类型、返回类型等上下文提供`FunPtr<F>`期望类型。目标声明签名必须与`F`**精确相同**，不应用8.1.1的函数类型型变。该 resolution 不产生 `GCLeafFunPtr`；需要 leaf pointer 时先取得真实 native 来源，或对已有 `FunPtr` 显式执行下述 unsafe 转换。14.3的`ForeignCallback.function`始终是`FunPtr<F>`，指向必须与opaque context cookie配对使用的managed-callback trampoline；它只能从已注册值读取，不能用构造器仿造。声明返回任一裸原生函数指针的native函数返回null都属于契约违反。
 - `F` 的每个参数与返回类型必须满足 C-FFI-safe 约束；`Unit` 只允许作为返回类型。两种函数指针描述 C ABI 地址，不是 Scoop ABI managed callable；函数类型 `F` 在这里仅描述 native signature，本身不会作为 managed 引用穿越边界。
 - 可空函数指针分别用 `Option<FunPtr<F>>` 或 `Option<GCLeafFunPtr<F>>` 表示（niche 优化见 7.4）。
@@ -4001,7 +3982,7 @@ fun <F> foreignCallbackFailure(callback: ForeignCallback<F>): Throwable?
 
 ### 14.4 标准输出与错误输出
 
-core 提供普通安全函数 `write(message: String)`、`writeError(message: String)` 和 `flushOutput()`，分别向 stdout 写入全部 UTF-8 字节、向 stderr 写入全部 UTF-8 字节、刷新 stdout 的 stdio 缓冲。写入保留 U+0000，不追加换行。`print<T : ToString>` / `eprint<T : ToString>` 恰好调用一次 `toString()` 后写入相应流；`println<T : ToString>` / `eprintln<T : ToString>` 随后追加一个 LF。转换抛异常时不写入本次内容或换行。
+core 提供普通安全函数 `write(message: String)`、`writeError(message: String)` 和 `flushOutput()`，分别向 stdout 写入全部 UTF-8 字节、向 stderr 写入全部 UTF-8 字节、刷新 stdout 的 stdio 缓冲。写入保留 U+0000，不追加换行。`print<T : ToString>` / `eprint<T : ToString>` 恰好调用一次 `toString()` 后写入相应流；`println<T : ToString>` / `eprintln<T : ToString>` 随后追加一个 LF。转换抛异常时不写入本次内容或换行。四个打印函数均以 `T : ToString` 为名义上界，通过 `where requires(x: T) { x.toString(): String !E }` 取得转换效应，对外发布 `!E`。具体调用使用所选实现的契约。通过接口槽位或仅有名义上界的泛型调用时，保留槽位允许的 `Throw<Throwable>`。同名方法不能替代名义上界。
 
 `write` / `writeError` 在普通 Scoop 正文中通过 13.11 的 `String.withUtf8Bytes` 借用，再调用 C ABI 的字节输出后备。实际 stdio 写入与刷新处于 NativeSafe，等待 stdio 锁或管道消费者时不阻止其他线程推进 GC；借用保证 String 在整个写入期间保活且地址稳定。安全调用者无需手动 pin 或 unsafe block。
 
@@ -4073,7 +4054,7 @@ public fun fail(message: String? = None,
     location: SourceLocation = currentSourceLocation()): Nothing
 ```
 
-assertTrue/assertFalse 检查 Boolean；assertEquals/assertNotEquals 调用一次 `expected.equals(actual)`。满足 `Equals<T>` 的类型使用原名义入口及 11.11 的浮点默认相等；确定不满足该接口但具有公开 `equals(T): Boolean` 调用能力的类型使用 3.2.4 的成员要求入口，包括已具备派生相等能力的 struct／enum／tuple。结构入口不添加 Equals conformance、运算符能力或 Any.equals。assertSame/assertNotSame 使用普通引用身份比较，不接受值类型。比较函数抛出的异常原样传播，不转换成断言失败。
+assertTrue/assertFalse 检查 Boolean；assertEquals/assertNotEquals 调用一次 `expected.equals(actual)`。满足 `Equals<T>` 的类型使用原名义入口及 11.11 的浮点默认相等；确定不满足该接口但具有公开 `equals(T): Boolean !{Throw<Throwable>}` 调用能力的类型使用 3.2.4 的成员要求入口，包括已具备派生相等能力的 struct／enum／tuple。结构入口不添加 Equals conformance、运算符能力或 Any.equals。assertSame/assertNotSame 使用普通引用身份比较，不接受值类型。比较函数抛出的异常原样传播，不转换成断言失败。
 
 失败抛出普通 `AssertionFailure : Throwable`，不继承 Exception；显式 catch Throwable 仍可捕获。它公开只读字段 `kind: String`、`message: String?`、`location: SourceLocation`、`expected: AssertionValue`、`actual: AssertionValue` 和 `cause: Throwable?`。kind 是所调用断言的名称（例如 `assertEquals`）；构造器依次接受这些参数，expected/actual 默认 Unavailable，cause 默认 None。
 
@@ -4091,7 +4072,7 @@ assertFailsWith 同步调用 block 一次，捕获 Throwable 后按普通 `is E`
 
 类上的 Test 声明测试容器；容器必须为顶层、具名、非泛型、可实例化的普通 class，不接受 abstract/sealed、局部／嵌套／inner class、struct、enum、interface、object／companion 或 annotation class。容器按普通零实参调用规则唯一选择 safe 构造器，允许默认实参；生产可见性规则保持，生成调用适配位于容器的词法域。private/internal 容器及其构造器、方法和 hooks 均可使用。空容器合法，不因此构造实例。
 
-Test 用例、BeforeTest 和 AfterTest 必须是该容器直接声明、具有普通 Scoop 正文的具名实例方法：仅有普通 this，无 extension receiver、context 参数、值参数（包括有默认值的参数）或自身类型参数，非 suspend，返回 Unit，且可在 safe 上下文调用。每个方法只能承担三种角色中的一种；每类至多一个 BeforeTest 和一个 AfterTest，名称自由。Ignore 必须与同一用例方法的 Test 配对，不允许标记容器、hook 或普通 helper。非法形态、孤立 Ignore、角色冲突和重复 hook 均为编译错误，重复 hook 的诊断同时指出两处声明。
+Test 用例、BeforeTest 和 AfterTest 必须是该容器直接声明、具有普通 Scoop 正文的具名实例方法：仅有普通 this，无 extension receiver、`using` 参数、值参数（包括有默认值的参数）或自身类型参数，非 suspend，返回 Unit，且可在 safe 上下文调用。每个方法只能承担三种角色中的一种；每类至多一个 BeforeTest 和一个 AfterTest，名称自由。Ignore 必须与同一用例方法的 Test 配对，不允许标记容器、hook 或普通 helper。非法形态、孤立 Ignore、角色冲突和重复 hook 均为编译错误，重复 hook 的诊断同时指出两处声明。
 
 类上的 Test 不自动发现全部方法；未标记 helper 遵守普通函数规则。只发现当前 Cone 测试源码中的直接声明，不扫描依赖或继承用例，不因导入、re-export 或泛型实例化复制用例。Ignore、运行过滤和空容器不跳过声明检查。
 
@@ -4111,7 +4092,7 @@ Test 用例、BeforeTest 和 AfterTest 必须是该容器直接声明、具有�
 
 ```scoop
 public enum TestPhase { Initialization, BeforeTest, Body, AfterTest }
-public struct TestAction(val call: () -> Unit,
+public struct TestAction(val call: () -> Unit !{Throw<Throwable>},
     val location: SourceLocation = currentSourceLocation())
 public struct TestActions(val body: TestAction,
     val before: TestAction? = None, val after: TestAction? = None)
@@ -4119,14 +4100,14 @@ public struct TestFailure(val phase: TestPhase, val cause: Throwable,
     val location: SourceLocation)
 public enum TestResult { Passed, Failed(TestFailure, TestFailure?) }
 public fun runTestCase(location: SourceLocation = currentSourceLocation(),
-    initialize: () -> TestActions): TestResult
+    initialize: () -> TestActions !{Throw<Throwable>}): TestResult
 public fun isTestSelected(arguments: Array<String>, caseIndex: String,
     ignored: Boolean, caseName: String = ""): Boolean
 public fun runReportedTestCase(caseIndex: String, location: SourceLocation,
-    initialize: () -> TestActions): TestResult
+    initialize: () -> TestActions !{Throw<Throwable>}): TestResult
 public fun runSelectedTestCase(arguments: Array<String>, caseIndex: String,
     caseName: String, useProcess: Boolean, location: SourceLocation,
-    initialize: () -> TestActions): Boolean
+    initialize: () -> TestActions !{Throw<Throwable>}): Boolean
 public fun completeTestRun(): Unit
 public fun finishTestRun(arguments: Array<String>, status: Int): Int
 ```
@@ -4134,6 +4115,8 @@ public fun finishTestRun(arguments: Array<String>, status: Int): Int
 调用适配在 initialize 回调实际执行时调用已解析的构造器，再将捕获该实例不可变引用的正文和可选 hooks 组成 TestActions 返回；不预建实例，也不捕获可变局部变量。TestAction 保存已解析方法的 typed 动作与声明位置。runTestCase 的 location 对应实例初始化位置；它和 TestAction 的默认位置供普通源码调用使用，合成适配显式传递对应的源码位置。runTestCase 同步调用初始化回调与后续动作，捕获普通 Throwable 并返回 Passed 或 Failed。Failed 的第一项保存首次失败，第二项仅保存该失败之后的 AfterTest 失败；只有清理失败时，第一项的阶段为 AfterTest，第二项为 None。
 
 TestFailure 保留捕获后的 managed Throwable，遵守 16.2 与运行时规范 5.3～5.4 的异常引用规则。cause 为 AssertionFailure 时 location 使用断言自己的位置，否则使用当前动作的位置；原始异常数据不渲染、不丢弃。finally、Context 与 GC 沿普通调用和异常规则执行。panic、abort、native crash 和进程退出不在此捕获范围内，进程结果由测试命令另行报告。
+
+测试初始化回调和动作仅允许普通异常逸出。其余效应（包括必需绑定）须在回调内处理。合成测试入口按 `!{}` 检查。如果选择、运行或报告期间有未被测试生命周期捕获的普通异常，合成入口捕获异常并返回非零状态，不伪造完成事件。
 
 合成入口调用 runSelectedTestCase。普通用例经 runReportedTestCase 执行，先记录开始，再调用 runTestCase，在完整生命周期结束后记录单调耗时、结果及首次／清理失败；父入口在 finishTestRun 中写一次完成记录，子进程交付单用例结果后退出。独立运行或开启 --nocapture 时，子进程继承 stdout/stderr。Wasm GC 由测试宿主按用例准备实例或进程，测试库使用宿主事件入口报告同一生命周期。原生目标的事件 I/O、计时和串行 stdio 重定向由 scoop.test 自身的普通 native 源码提供，不增加公共 runtime ABI。Windows 使用所选 CRT 的 descriptor 复制／恢复、宽字符结果目录和二进制输出文件，并以 QueryPerformanceCounter 计时；Unicode 结果路径和标准流字节遵守相同测试报告合同。诊断保留断言 kind/message、expected/actual 的可用／渲染失败状态和 cause；普通 Exception 使用 message，其他 Throwable 可通过 ToString 提供说明，说明转换抛出时保留固定的渲染失败说明，不覆盖原测试失败。
 

@@ -1,0 +1,7 @@
+using(_: Context<String>)
+fun required() {}
+
+fun main() {
+    try { required() }
+    catch (_: MissingContextException) {}
+}

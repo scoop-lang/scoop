@@ -5,7 +5,7 @@ class Left : Base()
 class Right : Base()
 
 interface Named {
-    fun name(): String
+    fun name(): String !{Throw<Throwable>}
 }
 
 class Cat : Named {

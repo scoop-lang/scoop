@@ -1,0 +1,5 @@
+effect IO
+fun read() { ask<IO>() }
+fun optional() { askOrNone<IO>() }
+using(_: IO) fun readEntry() {}
+fun main() {}

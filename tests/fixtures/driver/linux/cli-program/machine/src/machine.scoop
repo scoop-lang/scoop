@@ -1,7 +1,7 @@
 package test.machine
 
 @Extern(name = "fixture_linux_is_aarch64")
-private fun isArm64(): Boolean
+private fun isArm64(): Boolean !{}
 
 public fun machineName(): String {
     @Unsafe {

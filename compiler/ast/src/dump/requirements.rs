@@ -66,7 +66,10 @@ pub(super) fn dump_requirements(block: &MemberRequirements) -> String {
                         .map_or_else(String::new, |ty| format!(": {}", dump_type_ref(ty)))
                 ),
             };
-            format!("{effects}{suspend}{call}")
+            format!(
+                "{effects}{suspend}{call}{}",
+                super::effects::dump_effects(&requirement.effects)
+            )
         })
         .collect::<Vec<_>>()
         .join("; ");

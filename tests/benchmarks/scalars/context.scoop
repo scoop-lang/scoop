@@ -2,13 +2,13 @@
 @GCLeaf @Extern(lib = "scoop_scalar_phases", name = "bench_begin") fun begin()
 @GCLeaf @Extern(lib = "scoop_scalar_phases", name = "bench_end") fun end()
 public class Settings(val value: Long)
-context(settings: Settings)
+using(settings: Context<Settings>)
 fun read(): Long = settings.value
 public fun scopes(iterations: Int, settings: Settings): Long {
     var index = 0
     var sum = 0L
     while (index < iterations) {
-        context(settings) { sum += read() }
+        handle(Context(settings)) { sum += read() }
         index += 1
     }
     return sum

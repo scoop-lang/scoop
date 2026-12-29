@@ -62,6 +62,7 @@ fn ordinary_top_level_properties_own_managed_storage_and_backing_accessors() {
     };
     let custom_accessors = ast::AccessorSyntax {
         getter: Some(ast::GetterDecl {
+            effects: Default::default(),
             inline_hint: false,
             annotations: Vec::new(),
             body: ast::AccessorBodySyntax::Expr(Box::new(binary(

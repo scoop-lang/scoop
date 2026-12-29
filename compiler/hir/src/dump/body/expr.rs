@@ -47,6 +47,10 @@ pub(super) fn dump_expr(
             out.push_str(&format!("{pad}FloatConversion {conversion:?}\n"));
             dump_expr(module, locals, operand, indent + 1, out);
         }
+        ExprKind::ContextQuery { required } => out.push_str(&format!(
+            "{pad}{} : {ty}\n",
+            if *required { "ask" } else { "askOrNone" }
+        )),
         ExprKind::ContextLookup(requirement) => out.push_str(&format!(
             "{pad}ContextLookup {} #{} : {ty}\n",
             requirement.diagnostic.declaration,

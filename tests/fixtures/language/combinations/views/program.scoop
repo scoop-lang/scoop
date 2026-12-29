@@ -1,15 +1,19 @@
-interface Root { fun root(): Int }
+interface Root { fun root(): Int !{Throw<Throwable>} }
 interface Left : Root {
     val leftValue: Int
-    fun left(): Int
-    fun choose(value: Int): Int
+        get() !{}
+    fun left(): Int !{Throw<Throwable>}
+    fun choose(value: Int): Int !{Throw<Throwable>}
 }
 interface Right : Root {
     val rightValue: Int
+        get() !{}
     var stored: Int
-    fun right(): Int
-    fun choose(value: String): Int
-    operator fun invoke(): Int
+        get() !{}
+        set(value) !{}
+    fun right(): Int !{Throw<Throwable>}
+    fun choose(value: String): Int !{Throw<Throwable>}
+    operator fun invoke(): Int !{}
 }
 class Both : Left, Right {
     public override val leftValue: Int get() = 30
@@ -30,7 +34,7 @@ var Right.extensionSlot: Int
     set(next) { stored = next }
 fun takeLeft(value: Left): Int = value.left()
 fun takeRight(value: Right): Int = value.right()
-fun withDefaults(base: Int = 10, action: () -> Int): Int = base + action()
+fun withDefaults(base: Int = 10, action: () -> Int !{Throw<Throwable>}): Int = base + action()
 
 fun inspect(value: Any) {
     when {

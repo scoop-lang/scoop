@@ -7,7 +7,7 @@ public open class Base {
     public fun inherited(): Int = 1
 }
 public abstract class Abstract<T> {
-    public abstract fun value(): T
+    public abstract fun value(): T !{}
 }
 public class Final<T>(val item: T)
 public struct Pair<T>(val second: T, val first: Int)

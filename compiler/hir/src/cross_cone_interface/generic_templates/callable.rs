@@ -5,6 +5,7 @@ use scoop_identity::{LocalValueSelector, SignatureTypeKey};
 use scoop_wire::{Encoder, WireEncode};
 
 use super::GenericTemplatePredicatesV1;
+use crate::effect_rows::SignatureContract;
 use crate::{
     CallableImplementationV1, CallableSourceEffectsV1, CanonicalBinderUseListV1,
     CanonicalTemplateLocalTableV1, DefaultCallableDeclarationV1, DefaultStatementIndexError,
@@ -22,6 +23,7 @@ pub use decode::*;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExportGenericCallableBodyV1 {
     pub inline_hint: bool,
+    lexical_effects: Option<Box<SignatureContract<SignatureTypeKey>>>,
     owner: DefaultCallableDeclarationV1,
     locals: CanonicalTemplateLocalTableV1,
     parameters: Vec<LocalValueSelector>,
@@ -76,6 +78,7 @@ impl ExportGenericCallableBodyV1 {
         u32::try_from(capture_types.len())
             .map_err(|_| GenericCallableBodyBuildError::TooManyCaptures)?;
         let body = Self {
+            lexical_effects: None,
             inline_hint,
             owner,
             locals,
@@ -91,6 +94,20 @@ impl ExportGenericCallableBodyV1 {
         };
         captures::validate(&body)?;
         Ok(body)
+    }
+
+    /// A generated body (e.g. a default lambda) has no callable
+    /// declaration record on which to publish its invocation contract.
+    pub fn lexical_effects(&self) -> Option<&SignatureContract<SignatureTypeKey>> {
+        self.lexical_effects.as_deref()
+    }
+
+    pub(crate) fn with_lexical_effects(
+        mut self,
+        contract: SignatureContract<SignatureTypeKey>,
+    ) -> Self {
+        self.lexical_effects = Some(Box::new(contract));
+        self
     }
 
     pub const fn owner(&self) -> DefaultCallableDeclarationV1 {
@@ -180,7 +197,7 @@ pub struct IndexedExportGenericCallableBodyV1<'a> {
 
 impl WireEncode for IndexedExportGenericCallableBodyV1<'_> {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(12)?;
+        encoder.map(12 + u64::from(self.body.lexical_effects.is_some()))?;
         encoder.field(1)?;
         self.body.owner.encode(encoder)?;
         encoder.field(2)?;
@@ -212,7 +229,12 @@ impl WireEncode for IndexedExportGenericCallableBodyV1<'_> {
             parameter.encode(encoder)?;
         }
         encoder.field(12)?;
-        crate::CanonicalBooleanV1::from(self.body.inline_hint).encode(encoder)
+        crate::CanonicalBooleanV1::from(self.body.inline_hint).encode(encoder)?;
+        if let Some(effects) = &self.body.lexical_effects {
+            encoder.field(13)?;
+            effects.encode(encoder)?;
+        }
+        Ok(())
     }
 }
 

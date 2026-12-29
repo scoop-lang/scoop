@@ -20,19 +20,19 @@ public struct GcHandle<T : ref>(
 
 @Unsafe
 @Intrinsic("gc_pin_raw")
-internal fun <T : ref> _pin(v: T): ULong
+internal fun <T : ref> _pin(v: T): ULong !{}
 
 @Unsafe
 @Intrinsic("gc_unpin_raw")
-internal fun <T : ref> _unpin(raw: ULong): T
+internal fun <T : ref> _unpin(raw: ULong): T !{}
 
 @Unsafe
 @Intrinsic("gc_get_handle_raw")
-internal fun <T : ref> _getGcHandle(v: T): ULong
+internal fun <T : ref> _getGcHandle(v: T): ULong !{}
 
 @Unsafe
 @Intrinsic("gc_release_handle_raw")
-internal fun <T : ref> _releaseGcHandle(raw: ULong): T
+internal fun <T : ref> _releaseGcHandle(raw: ULong): T !{}
 
 /**
  * Acquires an explicit pin on a managed object. Balance each acquired pin with exactly one unpin.
@@ -65,13 +65,13 @@ public fun <T : ref> releaseGcHandle(h: GcHandle<T>): T = _releaseGcHandle<T>(h.
  * Forces a collection for diagnostics and runtime tests.
  */
 @Intrinsic("rt_gc_collect")
-public fun gcCollect()
+public fun gcCollect() !{}
 
 /**
  * Returns the runtime's live managed-object count for diagnostics and tests.
  */
 @Intrinsic("rt_gc_stats")
-public fun gcStats(): ULong
+public fun gcStats(): ULong !{}
 
 // A leaf hint only: it never collects, allocates, or accesses thread state.
 /**
@@ -80,7 +80,7 @@ public fun gcStats(): ULong
  */
 @GCLeaf
 @Extern(name = "scoop_rt_gc_adjust_pressure")
-public fun gcAdjustPressure(delta: Long)
+public fun gcAdjustPressure(delta: Long) !{}
 
 /** Process-wide nursery configuration and cumulative young-generation measurements. */
 @CLayout
@@ -122,7 +122,7 @@ public fun gcNurseryState(): GcNurseryState {
 }
 
 @Extern(name = "scoop_rt_gc_set_nursery_range")
-private fun coreSetNurseryRange(minMiB: Long, maxMiB: Long): Boolean
+private fun coreSetNurseryRange(minMiB: Long, maxMiB: Long): Boolean !{}
 
 @Extern(name = "scoop_rt_gc_nursery_state")
-private fun coreNurseryState(): GcNurseryState
+private fun coreNurseryState(): GcNurseryState !{}

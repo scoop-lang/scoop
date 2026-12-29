@@ -12,6 +12,7 @@ impl Lowerer {
         value_type: hir::TypeId,
         initialization: hir::TopLevelInitialization,
     ) {
+        self.resolve_effect_signature(source.function, &source.declaration.signature);
         let mut attributes = self.functions[source.function].attributes;
         if initialization == hir::TopLevelInitialization::Image
             && !self.property_type_pending(source.property)

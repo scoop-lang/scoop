@@ -2,12 +2,12 @@ class Counter(var value: Long) {
     public fun read(): Long = value
 }
 struct Payload(val offset: Long, val counter: Counter)
-class Saved(val action: () -> Long)
+class Saved(val action: () -> Long !{})
 
 fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
-fun <T> scope(block: () -> T): T = block()
-fun <T> nested(block: () -> T): T = scope(block)
-fun each(values: Array<Long>, action: (Long) -> Unit) {
+fun <T> scope(block: () -> T !{Throw<ClassCastException>}): T = block()
+fun <T> nested(block: () -> T !{Throw<ClassCastException>}): T = scope(block)
+fun each(values: Array<Long>, action: (Long) -> Unit !{}) {
     var index = 0L
     while (index < values.size) {
         action(values[index])
@@ -55,8 +55,8 @@ fun boundReceiver() {
     check(receiverEvaluations == 1)
 }
 
-fun make(value: Long): () -> Long = { value }
-fun keep(action: () -> Long): Saved = Saved(action)
+fun make(value: Long): (() -> Long !{}) = { value }
+fun keep(action: () -> Long !{}): Saved = Saved(action)
 fun escapingSibling() {
     val direct = make(4L)
     val saved = keep(make(7L))

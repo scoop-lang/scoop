@@ -394,6 +394,7 @@ fn single_variant_final_arm_keeps_its_nested_boolean_literal_test() {
         Vec::new(),
         Vec::new(),
         vec![hir::Variant {
+            effect_contract: None,
             name: "V".to_string(),
             style: hir::VariantStyle::Named,
             fields: vec![hir::Field {

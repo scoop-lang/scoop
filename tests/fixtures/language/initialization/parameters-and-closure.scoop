@@ -1,6 +1,6 @@
 class Captured(seed: String) {
     val value: String = seed
-    val thunk: () -> String = { seed }
+    val thunk: () -> String !{} = { seed }
 
     init {
         println(value)

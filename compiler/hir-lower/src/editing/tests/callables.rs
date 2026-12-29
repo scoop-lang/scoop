@@ -93,3 +93,20 @@ fn function_value_and_implicit_invoke_names_remain_local_references() {
             && local.role == hir::EditingLocalRole::Read));
     }
 }
+
+#[test]
+fn effect_headers_keep_the_callback_contract_and_the_declared_suffix() {
+    let header = "using(value: Context<String>) fun <effect E> run(block: () -> Int !E): Int !{..E, Context<String>}";
+    let text = format!("{header} = block()\nfun plain() {{}}");
+    let analysis = analyze(&text);
+    let run = function(&analysis, "run");
+    assert_eq!(analysis.function_effect_header(run), Some(header));
+    assert_eq!(
+        analysis.function_effect_suffix(run),
+        Some("!{..E, Context<String>}")
+    );
+    assert_eq!(
+        analysis.function_effect_header(function(&analysis, "plain")),
+        None
+    );
+}

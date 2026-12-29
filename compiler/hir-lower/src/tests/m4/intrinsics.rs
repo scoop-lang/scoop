@@ -107,8 +107,16 @@ fn allowlisted_test_provider_carries_typed_intrinsic_provenance() {
     core.declarations.retain(
         |decl| !matches!(decl, Decl::Function(function) if function.name.text == "gcCollect"),
     );
+    let mut collect = intrinsic_fun("gcCollect", "rt_gc_collect", vec![], None);
+    if let Decl::Function(f) = &mut collect {
+        f.effects.row = Some(Box::new(ast::EffectRow::Set(ast::EffectSet {
+            items: vec![],
+            open: None,
+            span: sp(),
+        })));
+    }
     let user = file(vec![
-        intrinsic_fun("gcCollect", "rt_gc_collect", vec![], None),
+        collect,
         fun("main", vec![stmt(call("gcCollect", vec![]))]),
     ]);
     let core_provider = hir::IntrinsicProviderId::from_raw(3);
@@ -200,6 +208,9 @@ fn unknown_annotation_is_an_error() {
     let mut core = core_file();
     core.declarations.push(Decl::Function(FunctionDecl {
         signature: ast::FunctionSignature {
+            effects: Default::default(),
+            effect_params: Vec::new(),
+            effect_constraints: Vec::new(),
             inline_hint: false,
             context_parameters: Vec::new(),
             annotations: vec![ast::Annotation {

@@ -43,6 +43,7 @@ pub struct ApiItem {
     pub aliases: Vec<String>,
     pub synthesized: bool,
     pub signature: Vec<SignatureToken>,
+    pub published_effects: Option<String>,
     pub receiver: Option<SignatureToken>,
     pub equality_requirements: Option<EqualityRequirements>,
     pub location: SourceLocation,
@@ -113,6 +114,8 @@ pub enum Visibility {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ApiKind {
+    Effect,
+    EffectAlias,
     Class,
     Struct,
     Enum,

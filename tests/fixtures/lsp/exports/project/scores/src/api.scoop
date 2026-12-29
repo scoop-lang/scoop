@@ -13,7 +13,7 @@ public fun String.lengthPlus(n: Int): Int = n
 public fun gather(vararg values: Int): Int = 0
 @Unsafe
 public fun raw(value: Int): Int = value
-context(session: Session)
+using(session: Context<Session>)
 public fun contextual(): Int = 1
 internal fun hidden(): Int = 0
 private fun secret(): Int = 0

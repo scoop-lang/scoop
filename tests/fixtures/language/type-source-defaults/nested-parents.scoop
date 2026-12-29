@@ -22,9 +22,9 @@ public class NestedParentHost {
     internal fun expanded(value: String = nestedParentProvider()): String = value
     internal fun <T> generic(seed: T, value: () -> T = { seed }): () -> T = value
 }
-public class NestedParentConstructor(val callback: () -> String = { "constructor" })
-public class NestedParentGeneric<T>(seed: T, val callback: () -> T = { seed })
+public class NestedParentConstructor(val callback: () -> String !{} = { "constructor" })
+public class NestedParentGeneric<T>(seed: T, val callback: () -> T !{} = { seed })
 public enum NestedParentChoice {
-    First(val callback: () -> String = { "first" }),
-    Second(val callback: () -> String = { "second" })
+    First(val callback: () -> String !{} = { "first" }),
+    Second(val callback: () -> String !{} = { "second" })
 }

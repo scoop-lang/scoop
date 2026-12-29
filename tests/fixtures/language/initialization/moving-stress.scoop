@@ -11,8 +11,8 @@ open class MovingBase(val base: String) {
 class MovingDerived(seed: String) : MovingBase("base-" + seed) {
     val self: MovingDerived = this
     val state: OwnedState = makeState("state-" + seed)
-    val readLater: () -> String = { this.derived }
-    val target: () -> String = this::read
+    val readLater: () -> String !{} = { this.derived }
+    val target: () -> String !{} = this::read
     val derived: String = "derived-" + seed
 
     init {

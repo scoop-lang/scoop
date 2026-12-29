@@ -10,7 +10,7 @@ public struct Char : Compare<Char>,
     RangeTo<Char, CharRange>,
     RangeUntil<Char, CharRange> {
     @NoGC @Intrinsic("char_code")
-    private fun codeValue(): Int
+    private fun codeValue(): Int !{}
 
     /**
      * The Unicode scalar number as an Int.
@@ -22,13 +22,13 @@ public struct Char : Compare<Char>,
      * Compares Unicode scalar numbers.
      */
     @NoGC @Intrinsic("char_equals")
-    public override operator fun equals(other: Char): Boolean
+    public override operator fun equals(other: Char): Boolean !{}
 
     /**
      * Orders characters by Unicode scalar number.
      */
     @NoGC @Intrinsic("char_compare_to")
-    public override operator fun compareTo(other: Char): Long
+    public override operator fun compareTo(other: Char): Long !{}
 
     /** Creates an ascending character range including both endpoints. */
     public override operator fun rangeTo(endpoint: Char): CharRange = CharRange(this, endpoint)

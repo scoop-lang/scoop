@@ -1,0 +1,24 @@
+effect OutOfRange
+fun report() !{OutOfRange} {}
+
+fun inclusive(a: Array<Int>) !{} {
+    try {
+        for (i in 0L..a.size) {
+            try { a[i] }
+            catch (_: IndexOutOfBoundsException) { report() }
+        }
+    } catch (_: Throwable) {}
+}
+
+fun iteratorFailure(a: Array<Int>) !{} {
+    for (i in 0L..<a.size) { a[i] }
+}
+
+fun stale(x: Int, f: () -> Unit !{}): Int !{} {
+    var d = x
+    if (d == 0) return 0
+    f()
+    return 1 / d
+}
+
+fun main() {}

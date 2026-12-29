@@ -1,6 +1,10 @@
 fun factorialOf(value: Int): Int {
     fun factorial(n: Int): Int {
-        return if (n <= 1) { 1 } else { n * factorial(n - 1) }
+        return if (n <= 1) {
+            1
+        } else {
+            n * factorial(n - 1)
+        }
     }
     return factorial(value)
 }
@@ -8,7 +12,7 @@ fun factorialOf(value: Int): Int {
 fun makeAdder(base: Int): (Int) -> Int {
     fun add(value: Int): Int = value + base
     println(add(1))
-    return ::add
+    return::add
 }
 
 fun overloaded(): Int {
@@ -24,7 +28,7 @@ fun genericLocal(): Int {
 
 fun genericReference(): (Int) -> Int {
     fun <T> identity(value: T): T = value
-    return ::identity
+    return::identity
 }
 
 fun <T> throughOuterGeneric(value: T): T {
@@ -44,7 +48,7 @@ fun recursiveCapture(base: Int): Int {
 
 fun makeLabelReader(label: LocalLabel): () -> String {
     fun read(): String = label.text
-    return ::read
+    return::read
 }
 
 fun nestedLocal(base: Int): Int {
@@ -73,6 +77,7 @@ fun main() {
     snapshot = LocalSnapshot(0)
     println(snapshot.value)
 }
+
 struct LocalLabel(val text: String)
 
 struct LocalSnapshot(val value: Int) {

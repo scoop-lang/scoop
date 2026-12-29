@@ -43,20 +43,21 @@ fn m60_documentation_excludes_local_functions_and_includes_derived_methods() {
 #[test]
 fn m60_documentation_retains_context_receiver_and_member_requirements() {
     let source = r#"
+        public effect Request(String)
         /** Uses [request] and [T].
          * @param request Active request.
          * @param T Element.
          * @receiver Original number.
          * @return Constant result.
          */
-        context(request: String)
+        using(request: Request)
         public fun <T> Int.inspect(value: T): Int
             where requires(x: T) { x.read(): Int } = 1
         /** Uses [request].
          * @param request Active request.
          * @receiver Original number.
          */
-        context(request: String)
+        using(request: Request)
         public val Int.label: String get() = request
         "#;
     let output = lower_documented(source).unwrap();

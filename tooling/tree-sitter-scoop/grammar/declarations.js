@@ -1,4 +1,4 @@
-const { commaSep, commaSep1 } = require("./helpers");
+const { commaSep } = require("./helpers");
 
 module.exports = {
   _declaration: ($) =>
@@ -47,22 +47,18 @@ module.exports = {
       ),
     ),
 
-  context_parameters: ($) =>
-    seq("context", "(", commaSep1($.context_parameter), ")"),
-  context_parameter: ($) =>
-    seq(field("name", $.identifier), ":", field("type", $._type)),
-
   function_declaration: ($) =>
     prec.right(
       seq(
-        optional($.context_parameters),
+        optional($.using_parameters),
         optional($.modifiers),
         "fun",
-        optional($.type_parameters),
+        optional(alias($._callable_type_parameters, $.type_parameters)),
         optional($._receiver),
         field("name", $.identifier),
         $.parameters,
         optional(seq(":", field("return_type", $._type))),
+        optional($._effect_spec),
         optional($.where_clause),
         optional($._function_body),
       ),
@@ -84,7 +80,7 @@ module.exports = {
     prec.dynamic(
       1,
       seq(
-        optional($.context_parameters),
+        optional($.using_parameters),
         optional($.modifiers),
         choice("val", "var"),
         optional($.type_parameters),
@@ -120,6 +116,7 @@ module.exports = {
             ")",
           ),
         ),
+        optional($._effect_spec),
         optional($._function_body),
       ),
     ),
@@ -197,9 +194,12 @@ module.exports = {
       ),
     ),
   primary_constructor: ($) =>
-    seq(
-      optional(seq(optional($.modifiers), "constructor")),
-      $.class_parameters,
+    prec.right(
+      seq(
+        optional(seq(optional($.modifiers), "constructor")),
+        $.class_parameters,
+        optional($._effect_spec),
+      ),
     ),
   class_parameters: ($) => seq("(", commaSep($.class_parameter), ")"),
   class_parameter: ($) =>
@@ -268,6 +268,7 @@ module.exports = {
         optional($.modifiers),
         "constructor",
         $.parameters,
+        optional($._effect_spec),
         optional(seq(":", choice("this", "super"), $.arguments)),
         optional($.block),
       ),

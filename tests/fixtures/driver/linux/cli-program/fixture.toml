@@ -14,8 +14,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{ actual = "${build.result.kind}", equals = "executable" }]
+checks = [
+  { actual = "${build.result.kind}", equals = "executable" },
+  { actual = "${build.diagnostics.0.code}", equals = "W1130" },
+  { actual = "${build.diagnostics.0.message}", contains = "Throw<IllegalStateException>" },
+]
 
 [[steps]]
 name = "run"

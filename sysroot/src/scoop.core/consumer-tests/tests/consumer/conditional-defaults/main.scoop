@@ -10,8 +10,8 @@ struct Both() : First, Second
 struct Neither()
 
 interface Root {
-    public fun read(): Int
-    public val number: Int
+    public fun read(): Int !{}
+    public val number: Int get() !{}
 }
 interface Left : Root {
     public override fun read(): Int = 11

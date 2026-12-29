@@ -87,9 +87,10 @@ pub(super) fn dump_type_ref(ty: &TypeRef) -> String {
                 })
                 .unwrap_or_default();
             format!(
-                "{suspend}{receiver}({}) -> {}",
+                "{suspend}{receiver}({}) -> {}{}",
                 parameters.join(", "),
-                dump_type_ref(&function.return_type)
+                dump_type_ref(&function.return_type),
+                super::effects::dump_effects(&function.effects)
             )
         }
         TypeRefKind::Nullable(inner) => {

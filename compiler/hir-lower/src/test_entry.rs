@@ -44,6 +44,13 @@ pub(crate) fn output_kind(
             matches!(identity, hir::HirFunctionIdentity::TestEntry(_)).then_some(function)
         })
         .expect("successful test lowering creates its entry");
+    if let Err(message) = crate::effect_rows::check_entry(module, function, true) {
+        return Err(vec![ast::Diagnostic::at(
+            scoop_source::DiagnosticCode::E1134,
+            module.functions[function].span,
+            message,
+        )]);
+    }
     hir::LocalExecutableEntry::try_new(module, function)
         .map(|entry| hir::ConeOutputKind::Executable {
             local_entry: Box::new(entry),
@@ -232,7 +239,39 @@ impl Lowerer {
                 span,
                 kind: hir::StatementKind::Return { value: exit },
             });
-            statements
+            if index == 0 || !state.diagnostics.is_empty() {
+                return statements;
+            }
+            // The test library captures assertion and hook failures. Selection
+            // and reporting can still fail. No completion event should be sent
+            // by an entry that fails to finish its protocol.
+            let Some(ty) = state.throwable_ty(span) else {
+                return statements;
+            };
+            let local = state.alloc_synthetic_local(
+                "$test_failure".into(),
+                ty,
+                false,
+                scoop_identity::SyntheticLocalRole::Temporary,
+            );
+            vec![hir::Statement {
+                span,
+                kind: hir::StatementKind::Try(hir::Try {
+                    body: statements,
+                    catches: vec![hir::CatchClause {
+                        local,
+                        ty,
+                        body: vec![hir::Statement {
+                            span,
+                            kind: hir::StatementKind::Return {
+                                value: state.test_integer(2, span),
+                            },
+                        }],
+                        span,
+                    }],
+                    finally_body: None,
+                }),
+            }]
         });
         self.functions[entry].kind = hir::FunctionKind::User(body);
     }

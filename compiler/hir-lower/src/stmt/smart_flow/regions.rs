@@ -47,6 +47,14 @@ impl<A: LocalAnalysis> BodyFlow<'_, A> {
                         next = Some(facts.clone());
                     }
                     let mut facts = facts;
+                    if let Some(subject) = when.subject() {
+                        self.analysis
+                            .match_case(self.state, &mut facts, subject, pattern, true);
+                        if let Some(rest) = &mut next {
+                            self.analysis
+                                .match_case(self.state, rest, subject, pattern, false);
+                        }
+                    }
                     self.record_pattern(&mut facts, pattern, None);
                     Some(facts)
                 }

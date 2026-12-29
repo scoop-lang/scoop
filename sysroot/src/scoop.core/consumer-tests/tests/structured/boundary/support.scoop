@@ -73,5 +73,5 @@ internal class BoundaryState {
 
 internal class BoundaryContext(val value: String)
 
-context(value: BoundaryContext)
+using(value: Context<BoundaryContext>)
 internal fun boundaryContext(): String = value.value

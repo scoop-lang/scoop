@@ -34,7 +34,7 @@ fun main() {
     check(maker.create(12).value == 12 && first.echo() == 12)
     val create: (Int) -> Box<Int> = IntBox.Companion::create
     check(create(13).value == 13 && first.echo() == 13)
-    context("prefix") {
+    handle(Context("prefix")) {
         val contextual = second.contextual("value")
         check(contextual._1 == "prefix" && contextual._2 == "value")
     }

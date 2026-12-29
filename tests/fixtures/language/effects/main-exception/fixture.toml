@@ -1,0 +1,29 @@
+schema = 1
+name = "effects-main-exception"
+root = "program.scoop"
+inputs = ["program.scoop"]
+tools = ["scoop", "scoopc"]
+tags = ["effects", "warning", "language"]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${root}", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "diagnostics.json"}
+
+[[steps]]
+name = "run"
+argv = ["${build.result.output}"]
+exit = 1
+stdout = ""
+stderr = {regex = '(?s)scoop: uncaught exception: .*Fault.*'}
+
+[[steps]]
+name = "implicit"
+argv = ["${build.result.output}", "divide"]
+exit = 1
+stdout = ""
+stderr = {regex = '(?s)scoop: uncaught exception: .*ArithmeticException.*'}

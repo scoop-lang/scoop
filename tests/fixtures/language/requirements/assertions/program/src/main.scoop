@@ -10,7 +10,7 @@ private class Key(val id: Int, val counter: Counter) {
 }
 fun <T: Equals<T>> nominal(expected: T, actual: T) { assertEquals(expected, actual) }
 fun <T: !Equals<T>> structural(expected: T, actual: T)
-    where requires(x: T, y: T) { x.equals(y): Boolean } { assertEquals(expected, actual) }
+    where requires(x: T, y: T) { x.equals(y): Boolean !{Throw<Throwable>} } { assertEquals(expected, actual) }
 
 fun main() {
     assertEquals(Point(2), Point(2))

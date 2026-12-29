@@ -11,32 +11,32 @@ enum Code: UInt8 {
     High = UInt8.MAX_VALUE
 }
 
-typealias Unary = FunPtr<(Int) -> Int>
+typealias Unary = FunPtr<(Int) -> Int !{}>
 
-typealias Binary = FunPtr<(Int, Int) -> Int>
+typealias Binary = FunPtr<(Int, Int) -> Int !{}>
 
 @CLayout
 struct Table(
     val scalars: FunPtr<
-        (Int8, UInt8, Int16, UInt16, Int, UInt, Long, ULong, Float, Double, Boolean) -> Int
+        (Int8, UInt8, Int16, UInt16, Int, UInt, Long, ULong, Float, Double, Boolean) -> Int !{}
     >,
-    val pair: FunPtr<(Pair) -> Pair>,
-    val big: FunPtr<(Big) -> Big>,
-    val floats: FunPtr<(Floats) -> Floats>,
-    val enumeration: FunPtr<(Code) -> Code>,
-    val store: FunPtr<(Ptr<Int>, Int) -> Unit>,
-    val pick: FunPtr<(Boolean) -> Unary?>,
+    val pair: FunPtr<(Pair) -> Pair !{}>,
+    val big: FunPtr<(Big) -> Big !{}>,
+    val floats: FunPtr<(Floats) -> Floats !{}>,
+    val enumeration: FunPtr<(Code) -> Code !{}>,
+    val store: FunPtr<(Ptr<Int>, Int) -> Unit !{}>,
+    val pick: FunPtr<(Boolean) -> Unary? !{}>,
     val observe: Binary,
     val combine: Binary,
-    val reenter: FunPtr<(FunPtr<(Int, Ptr<Unit>) -> Int>, Ptr<Unit>, Int) -> Int>,
-    val calls: FunPtr<() -> Int>,
-    val narrow: FunPtr<(Int8) -> Int8>,
-    val fraction: FunPtr<(Double) -> Float>,
-    val boolean: FunPtr<(Boolean) -> Boolean>
+    val reenter: FunPtr<(FunPtr<(Int, Ptr<Unit>) -> Int>, Ptr<Unit>, Int) -> Int !{}>,
+    val calls: FunPtr<() -> Int !{}>,
+    val narrow: FunPtr<(Int8) -> Int8 !{}>,
+    val fraction: FunPtr<(Double) -> Float !{}>,
+    val boolean: FunPtr<(Boolean) -> Boolean !{}>
 )
 
 @Extern(lib = "fixture_native", name = "native_pointer_table")
-fun table(): Table
+fun table(): Table !{}
 
 fun expect(value: Boolean) {
     if (!value) {
@@ -70,7 +70,7 @@ fun replacePointer(address: Ptr<Binary>, value: Binary): Int {
 
 @NoGC
 @Unsafe
-fun noGcCaller(value: GCLeafFunPtr<(Int, Int) -> Int>): Int = value(1, 9)
+fun noGcCaller(value: GCLeafFunPtr<(Int, Int) -> Int !{}>): Int = value(1, 9)
 
 @NoGC
 fun staticCallback(value: Int): Int = value + 3
@@ -146,7 +146,7 @@ fun main() {
     expect(noGcCaller(t.observe.asGCLeaf()) == 9)
     expect(callee(t.combine)(argument(2), argument(3)) == 23)
     expect(order == 123)
-    var selected = t.combine
+    var selected: Binary = t.combine
     val selectedAddress = addressOf(selected)
     val saved =
         selected(

@@ -1,14 +1,14 @@
 [
   {
     "code": "E1116",
-    "message": "duplicate context key `String`",
+    "message": "duplicate effect key `Context<String>`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 50,
+      "end": 66,
       "kind": "source",
       "path": "main.scoop",
-      "start": 46
+      "start": 53
     },
     "severity": "error"
   }

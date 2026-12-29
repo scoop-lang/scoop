@@ -12,4 +12,8 @@ exit = 0
 stdout = "10\n20\n10\ntrue\n10\n10\n20\n10\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${run.diagnostics.length}", equals = 1},
+  {actual = "${run.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${run.diagnostics.0.code}", equals = "W1130"},
+]

@@ -4,7 +4,7 @@ struct NativeHandles(val flag: UInt8, val pin: PinnedPtr<Any>, val handle: GcHan
 
 @Extern(name = "exchange_handles")
 fun exchangeHandles(value: NativeHandles, pointer: Ptr<GcHandle<Any>>,
-                    callback: FunPtr<(GcHandle<Any>) -> GcHandle<Any>>?): NativeHandles
+                    callback: FunPtr<(GcHandle<Any>) -> GcHandle<Any>>?): NativeHandles !{}
 
 @Extern(name = "native_handle")
 @Global

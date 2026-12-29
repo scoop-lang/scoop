@@ -36,6 +36,8 @@ pub enum Decl {
     Global(GlobalDecl),
     Function(FunctionDecl),
     TypeAlias(TypeAliasDecl),
+    Effect(crate::EffectDecl),
+    EffectAlias(crate::EffectAliasDecl),
     AnnotationClass(AnnotationClassDecl),
     Struct(StructDecl),
     Enum(EnumDecl),
@@ -50,6 +52,8 @@ impl Decl {
             Self::Global(node) => node.span,
             Self::Function(node) => node.span,
             Self::TypeAlias(node) => node.span,
+            Self::Effect(node) => node.span,
+            Self::EffectAlias(node) => node.span,
             Self::AnnotationClass(node) => node.span,
             Self::Struct(node) => node.span,
             Self::Enum(node) => node.span,
@@ -169,6 +173,7 @@ pub struct AccessorSyntax {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GetterDecl {
+    pub effects: crate::EffectSpec,
     pub inline_hint: bool,
     pub annotations: Vec<Annotation>,
     pub body: AccessorBodySyntax,
@@ -177,6 +182,7 @@ pub struct GetterDecl {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SetterDecl {
+    pub effects: crate::EffectSpec,
     pub inline_hint: bool,
     pub annotations: Vec<Annotation>,
     pub visibility: SetterVisibilitySyntax,

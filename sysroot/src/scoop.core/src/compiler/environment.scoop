@@ -13,4 +13,4 @@ import String
  * affect it. This intrinsic cannot be used as a function reference.
  */
 @Intrinsic("compile_env")
-public fun env(name: String): Option<String>
+public fun env(name: String): Option<String> !{}

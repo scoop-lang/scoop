@@ -1,4 +1,4 @@
-interface `读.取` { fun `取.值`(): Int }
+interface `读.取` { fun `取.值`(): Int !{} }
 open class `基.类`(val 种子: Int) : `读.取` {
     override fun `取.值`(): Int = 种子
 }

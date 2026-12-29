@@ -41,7 +41,7 @@ impl Lowerer {
                 ) else {
                     return; // diagnostic already recorded
                 };
-                if matches!(expr, ast::Expr::ContextScope { .. }) {
+                if matches!(expr, ast::Expr::Handle { .. }) {
                     // The structured scope evaluates its tail before restoring
                     // the binding; statement position discards that value.
                     out.extend(sink);
@@ -54,7 +54,7 @@ impl Lowerer {
                 // `VariantConstruct`, not `Call`, so they are rejected
                 // here.
                 if self.is_nothing_ty(lowered.ty)
-                    || matches!(expr, ast::Expr::Update { .. })
+                    || matches!(expr, ast::Expr::Update { .. } | ast::Expr::EffectQuery(_))
                     // Safe calls execute inside their desugaring sink and
                     // leave only an Option-valued local as the expression.
                     || matches!(
@@ -254,6 +254,16 @@ impl Lowerer {
                     in_when: false,
                 },
             )?;
+            if let hir::Pattern::Binding { local } = &pattern
+                && let Some(annotation) = &decl.ty
+            {
+                self.resolve_effect_local(
+                    self.locals[*local].binding,
+                    annotation,
+                    decl.mutable,
+                    &init,
+                );
+            }
             out.extend(sink);
             out.push(hir::Statement {
                 kind: hir::StatementKind::ValDecl { pattern, init },

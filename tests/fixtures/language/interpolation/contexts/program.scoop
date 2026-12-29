@@ -4,7 +4,7 @@ fun <T : ToString> render(value: T, text: String = f"<${value}>"): String = text
 class Label(val text: String) : ToString {
     public override fun toString(): String = text
 }
-val eager: String = f"init:${42}"
+val eager: String = try { f"init:${42}" } catch (_: Throwable) { exit(1) }
 class Greeting(val name: String) { val text: String = f"hello ${name}" }
 fun main() {
     check(eager == "init:42" && Greeting("雪").text == "hello 雪")

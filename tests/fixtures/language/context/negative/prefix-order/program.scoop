@@ -1,2 +1,2 @@
-public context(a: String) fun read() {}
+public using(a: Context<String>) fun read() {}
 fun main() {}

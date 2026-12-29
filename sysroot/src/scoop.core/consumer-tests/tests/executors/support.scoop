@@ -2,8 +2,11 @@ package test.core.tests.executors
 
 import scoop.test.*
 
-internal class QueueExecutor(private val beforeRegistration: () -> Unit = {}): CoroutineExecutor {
-    private val queue = ArrayList<() -> Unit>()
+internal class QueueExecutor(private val beforeRegistration: () -> Unit !{Throw<Throwable>} = {}) :
+    CoroutineExecutor {
+    private val queue: ArrayList<() -> Unit !{Throw<Throwable>}> = ArrayList<
+        () -> Unit !{Throw<Throwable>}
+    >()
     val parents = ArrayList<ExecutorTask?>()
     var active: Int = 0
     var submitted: Int = 0
@@ -14,24 +17,19 @@ internal class QueueExecutor(private val beforeRegistration: () -> Unit = {}): C
     public override fun registerTask(parent: ExecutorTask?): ExecutorTask {
         beforeRegistration()
         if (draining) {
-            val accepted =
-                when (parent) {
-                    case Some(val parent) -> parent is
-                        QueueTicket &&
-                        parent.owner ===
-                        this &&
-                        parent.isActive
-                    case None -> false
-                }
-            if (!accepted)
-                throw ExecutorClosedException()
+            val accepted = when (parent) {
+                case Some(val parent) ->
+                    parent is QueueTicket && parent.owner === this && parent.isActive
+                case None -> false
+            }
+            if (!accepted) throw ExecutorClosedException()
         }
         parents.add(parent)
         active = active + 1
         return QueueTicket(this)
     }
 
-    fun enqueue(work: () -> Unit) {
+    fun enqueue(work: () -> Unit !{Throw<Throwable>}) {
         submitted = submitted + 1
         queue.add(work)
     }
@@ -41,7 +39,7 @@ internal class QueueExecutor(private val beforeRegistration: () -> Unit = {}): C
     }
 }
 
-internal abstract class QueueTicketState(val owner: QueueExecutor): ExecutorTask {
+internal abstract class QueueTicketState(val owner: QueueExecutor) : ExecutorTask {
     private var active: Boolean = true
     val isActive: Boolean get() = active
     public override val executor: CoroutineExecutor get() = owner
@@ -59,7 +57,8 @@ internal abstract class QueueTicketState(val owner: QueueExecutor): ExecutorTask
     }
 }
 
-internal class DriveCompletion<T>(val onResult: (T) -> Unit = { _ -> }): Continuation<T> {
+internal class DriveCompletion<T>(val onResult: (T) -> Unit !{Throw<Throwable>} = { _ -> }) :
+    Continuation<T> {
     var value: T? = None
     var failure: Throwable? = None
     var calls: Int = 0
@@ -81,5 +80,5 @@ internal class DriveGate {
 
 internal class DriveMarker(val number: Int)
 
-context(marker: DriveMarker)
+using(marker: Context<DriveMarker>)
 internal fun markerNumber(): Int = marker.number

@@ -1,51 +1,53 @@
 class First(val value: Int)
 class Second(val value: Int)
 
-context(first: A, second: B)
+using(first: Context<A>, second: Context<B>)
 fun <A: ref, B: ref> choose(): A = first
 
-context(values: Array<T>)
+using(values: Context<Array<T>>)
 fun <T> firstElement(): T = values[0]
 
-context(function: (T) -> T)
+effect Transform<T>((T) -> T !{})
+
+using(function: Transform<T>)
 fun <T> apply(value: T): T = function(value)
 
-context(value: T)
+using(value: Context<T>)
 fun <T: First> classBound(): Int = value.value
 
 interface Reader<A: ref, B: ref> {
-    context(first: A, second: B)
-    fun read(): A
+    using(first: Context<A>, second: Context<B>)
+    fun read(): A !{Context<A>, Context<B>}
 }
 
 class ReaderImpl<A: ref, B: ref> : Reader<A, B> {
-    context(a: A, b: B)
+    using(a: Context<A>, b: Context<B>)
     override fun read(): A = a
 }
 
 struct PairBox<A: ref, B: ref>(val value: Int) {
-    context(_: A, _: B)
+    using(_: Context<A>, _: Context<B>)
     fun read(): Int = value
 }
 
 enum Choice<A: ref, B: ref> {
     Ready
-    context(first: A, second: B)
+    using(first: Context<A>, second: Context<B>)
     fun read(): A = first
 }
 
 fun <T: ref> local(value: T): T {
-    context(bound: T)
+    using(bound: Context<T>)
     fun read(): T = bound
-    return context(value) { read() }
+    return handle(Context(value)) { read() }
 }
 
 fun main() {
     val first = First(17)
     val reader: Reader<First, Second> = ReaderImpl<First, Second>()
     val choice: Choice<First, Second> = Choice.Ready
-    context(first) {
-        context(Second(19)) {
+    handle(Context(first)) {
+        handle(Context(Second(19))) {
             gcCollect()
             println(choose<First, Second>().value)
             println(reader.read().value)
@@ -55,8 +57,11 @@ fun main() {
         }
     }
     println(local<First>(first).value)
-    context(Array<Int>(1L) { _ -> 29 }) { println(firstElement<Int>()) }
+    handle(Context(Array<Int>(1L) { _ -> 29 })) { println(firstElement<Int>()) }
     val double: (Int) -> Int = { value -> value * 2 }
-    context(double) { gcCollect(); println(apply<Int>(21)) }
-    try { choose<First, Second>() } catch (_: MissingContextException) { println("missing") }
+    handle(Transform<Int>(double)) { gcCollect(); println(apply<Int>(21)) }
+    when (askOrNone<Context<First>>()) {
+        case None -> println("missing")
+        case Some(_) -> println("unexpected binding")
+    }
 }

@@ -65,6 +65,14 @@ impl Concretizer<'_> {
             export::ExprKind::AnnotationKey(_) => {
                 unreachable!("annotation queries were lowered above")
             }
+            export::ExprKind::ContextQuery { required } => {
+                if *required {
+                    self.lower_missing_context_exception_type();
+                }
+                concrete::ExprKind::ContextQuery {
+                    required: *required,
+                }
+            }
             export::ExprKind::ContextLookup(requirement) => {
                 self.lower_missing_context_exception_type();
                 concrete::ExprKind::ContextLookup {

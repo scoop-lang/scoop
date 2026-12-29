@@ -4,13 +4,13 @@ import scoop.platform.io.*
 import scoop.platform.memory.NativeByteBuffer
 import scoop.platform.system.*
 
-@Extern(name = "m45_file_callback") private fun setCallback(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>)
-@Extern(name = "m45_file_clear_callback") private fun clearCallback()
-@GCLeaf @Extern(name = "m45_file_closes") private fun closes(): Int
-@GCLeaf @Extern(name = "m45_directory_closes") private fun directoryCloses(): Int
-@GCLeaf @Extern(name = "m45_file_fail_close") private fun failClose()
-@Extern(name = "m45_native_raw_path") private fun nativeRawPath(bytes: Ptr<Byte>, length: Long): Int
-@Extern(name = "m45_file_concurrent") private fun nativeConcurrent(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>): Int
+@Extern(name = "m45_file_callback") private fun setCallback(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>) !{}
+@Extern(name = "m45_file_clear_callback") private fun clearCallback() !{}
+@GCLeaf @Extern(name = "m45_file_closes") private fun closes(): Int !{}
+@GCLeaf @Extern(name = "m45_directory_closes") private fun directoryCloses(): Int !{}
+@GCLeaf @Extern(name = "m45_file_fail_close") private fun failClose() !{}
+@Extern(name = "m45_native_raw_path") private fun nativeRawPath(bytes: Ptr<Byte>, length: Long): Int !{}
+@Extern(name = "m45_file_concurrent") private fun nativeConcurrent(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>): Int !{}
 
 private fun verify(value: Boolean) { if (!value) throw IllegalStateException(Some("file ownership assertion failed")) }
 private fun temporaryRead(path: Path, buffer: NativeByteBuffer) { File.open(path).readInto(buffer, 1L) }

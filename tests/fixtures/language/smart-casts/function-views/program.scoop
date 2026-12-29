@@ -1,14 +1,15 @@
-interface Left { fun left(): Int }
-interface Right { fun right(): Int }
+interface Left { fun left(): Int !{} }
+interface Right { fun right(): Int !{} }
 class Both : Left, Right {
     public override fun left(): Int = 20
     public override fun right(): Int = 22
 }
-fun source(): Any {
+fun source(): (Any) -> Both !{} {
     val action: (Any) -> Both = { _: Any -> Both() }
     return action
 }
-fun inspect(value: Any): Int {
+fun <T> inspect(action: (Any) -> T !{}): Int {
+    val value: Any = action
     if (value !is (Int) -> Left) return 0
     val snapshot: Any = value
     if (value !== value || snapshot !== value) return 1
@@ -21,7 +22,8 @@ fun inspect(value: Any): Int {
     if (value !== snapshot || value !== value) return 5
     return left(0).left() + right(0).right()
 }
+fun other(): (Any) -> String !{} = { _: Any -> "other" }
 fun main() {
     println(inspect(source()))
-    println(inspect("other"))
+    println(inspect(other()))
 }

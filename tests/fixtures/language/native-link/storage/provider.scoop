@@ -23,11 +23,11 @@ public var tlsInitial: Int
 public var tlsZero: Int
 
 @Extern(lib = "m23_storage", name = "m23_increment")
-public fun increment(pointer: Ptr<Int>): Int
+public fun increment(pointer: Ptr<Int>): Int !{}
 
 @Extern(lib = "m23_storage", name = "m23_storage_threads")
 public fun storageThreads(
     callback: FunPtr<(Int, Ptr<Unit>) -> Int>,
     context: Ptr<Unit>,
     callerAddress: ULong
-): Int
+): Int !{}

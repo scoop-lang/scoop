@@ -1,6 +1,6 @@
 package dev.performance
 
-interface Token<T> { fun number(): T }
+interface Token<T> { fun number(): T !{} }
 interface Marker { fun marker(): Long }
 interface ChildToken<T> : Marker, Token<T> {}
 interface Empty {}
@@ -51,7 +51,7 @@ fun copyStrings(source: Array<String>, target: MutableArray<String>) {
     while (i < source.size) { target[i] = source[i]; i += 1L }
 }
 
-fun copyFunctions(source: Array<(Long) -> Long>, target: MutableArray<(Long) -> Long>) {
+fun copyFunctions(source: Array<(Long) -> Long !{}>, target: MutableArray<(Long) -> Long !{}>) {
     var i = 0L
     while (i < source.size) { target[i] = source[i]; i += 1L }
 }

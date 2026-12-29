@@ -59,6 +59,7 @@ impl DecodedDefaultExpressionKindV1 {
         L: TemplateLocalSelectorResolver,
     {
         Ok(match self {
+            Self::ContextQuery { required } => DefaultExpressionKindV1::ContextQuery { required },
             Self::ContextLookup {
                 declaration,
                 parameter,

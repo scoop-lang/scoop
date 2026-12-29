@@ -5,7 +5,7 @@ public interface ValueEncoder<T> {
     /**
      * Writes one value using the supplied format backend.
      */
-    public fun encode(value: T, encoder: Encoder): Unit
+    public fun encode(value: T, encoder: Encoder): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -17,18 +17,19 @@ public interface Encoder {
      * The backend-defined diagnostic path of the current value.
      */
     public val path: String
+        get() !{Throw<Throwable>}
     /**
      * Selects the named-field record container at this value.
      */
-    public fun keyed(): KeyedEncodingContainer
+    public fun keyed(): KeyedEncodingContainer !{Throw<Throwable>}
     /**
      * Selects the ordered sequence container at this value.
      */
-    public fun unkeyed(): UnkeyedEncodingContainer
+    public fun unkeyed(): UnkeyedEncodingContainer !{Throw<Throwable>}
     /**
      * Selects the scalar or null container at this value.
      */
-    public fun singleValue(): SingleValueEncodingContainer
+    public fun singleValue(): SingleValueEncodingContainer !{Throw<Throwable>}
 }
 
 /**
@@ -38,11 +39,11 @@ public interface KeyedEncodingContainer {
     /**
      * Opens the child encoder for the named field.
      */
-    public fun field(name: String): Encoder
+    public fun field(name: String): Encoder !{Throw<Throwable>}
     /**
      * Completes the container and permits the backend to check its final structure.
      */
-    public fun end(): Unit
+    public fun end(): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -52,11 +53,11 @@ public interface UnkeyedEncodingContainer {
     /**
      * Opens the encoder for the next sequence element.
      */
-    public fun element(): Encoder
+    public fun element(): Encoder !{Throw<Throwable>}
     /**
      * Completes the container and permits the backend to check its final structure.
      */
-    public fun end(): Unit
+    public fun end(): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -67,31 +68,31 @@ public interface SingleValueEncodingContainer {
     /**
      * Writes one Boolean scalar using the backend's representation rules.
      */
-    public fun writeBoolean(value: Boolean): Unit
+    public fun writeBoolean(value: Boolean): Unit !{Throw<Throwable>}
     /**
      * Writes one Long scalar using the backend's representation rules.
      */
-    public fun writeLong(value: Long): Unit
+    public fun writeLong(value: Long): Unit !{Throw<Throwable>}
     /**
      * Writes one ULong scalar using the backend's representation rules.
      */
-    public fun writeULong(value: ULong): Unit
+    public fun writeULong(value: ULong): Unit !{Throw<Throwable>}
     /**
      * Writes one Float scalar using the backend's representation rules.
      */
-    public fun writeFloat(value: Float): Unit
+    public fun writeFloat(value: Float): Unit !{Throw<Throwable>}
     /**
      * Writes one Double scalar using the backend's representation rules.
      */
-    public fun writeDouble(value: Double): Unit
+    public fun writeDouble(value: Double): Unit !{Throw<Throwable>}
     /**
      * Writes one String scalar using the backend's representation rules.
      */
-    public fun writeString(value: String): Unit
+    public fun writeString(value: String): Unit !{Throw<Throwable>}
     /**
      * Writes an explicit null.
      */
-    public fun writeNull(): Unit
+    public fun writeNull(): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -101,14 +102,16 @@ public class EncodingException public constructor(
     /**
      * The backend-defined path of the value that failed.
      */
-    public val path: String, message: String)
-    : Exception(Some(message))
+    public val path: String,
+    message: String
+) : Exception(Some(message))
 
 /**
  * Adapts an ordinary function to the value encoding protocol.
  */
-public class ValueEncoderFunction<T> public constructor(private val body: (T, Encoder) -> Unit)
-    : ValueEncoder<T> {
+public class ValueEncoderFunction<T> public constructor(
+    private val body: (T, Encoder) -> Unit !{Throw<Throwable>}
+) : ValueEncoder<T> {
     /**
      * Invokes the wrapped encoding function.
      */
@@ -122,6 +125,7 @@ public object UnitEncoder : ValueEncoder<Unit> {
     /**
      * Uses the backend's explicit null operation for Unit.
      */
-    public override fun encode(value: Unit, encoder: Encoder): Unit =
-        encoder.singleValue().writeNull()
+    public override fun encode(value: Unit, encoder: Encoder): Unit = encoder
+        .singleValue()
+        .writeNull()
 }

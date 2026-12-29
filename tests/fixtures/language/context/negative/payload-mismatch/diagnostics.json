@@ -1,0 +1,39 @@
+[
+  {
+    "code": "E0711",
+    "message": "no applicable candidate for constructor `Request` in nominal constructor candidate layer",
+    "notes": [
+      {
+        "code": "N0002",
+        "kind": "note",
+        "message": "class Request(value: Int)",
+        "notes": [
+          {
+            "code": "E0501",
+            "kind": "cause",
+            "message": "argument for `value` has type String, which is not a subtype of Int",
+            "notes": [],
+            "origin": {
+              "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+              "end": 64,
+              "kind": "source",
+              "path": "main.scoop",
+              "start": 48
+            }
+          }
+        ],
+        "origin": {
+          "kind": "none"
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 64,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 48
+    },
+    "severity": "error"
+  }
+]

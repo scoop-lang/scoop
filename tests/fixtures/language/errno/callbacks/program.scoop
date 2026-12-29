@@ -1,17 +1,17 @@
 @Extern(lib = "fixture_errno", name = "m33_errno_callback", captureErrno = true)
-fun callCallback(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): (Int, Int)
+fun callCallback(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): (Int, Int) !{}
 
 @Extern(lib = "fixture_errno", name = "m33_errno_parallel", captureErrno = true)
-fun parallel(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>): (Int, Int)
+fun parallel(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>): (Int, Int) !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_int", captureErrno = true)
-fun leaf(value: Int, code: Int, mode: Int): (Int, Int)
+fun leaf(value: Int, code: Int, mode: Int): (Int, Int) !{}
 
 @Extern(lib = "fixture_errno", name = "m13_callback_barrier")
-fun barrier()
+fun barrier() !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_disturb")
-fun disturb()
+fun disturb() !{}
 
 class Cell(val value: Int)
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }

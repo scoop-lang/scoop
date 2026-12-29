@@ -4,10 +4,10 @@ fun startMany(
     context: Ptr<Unit>,
     base: Int,
     count: Int
-): Ptr<Unit>
+): Ptr<Unit> !{}
 
 @Extern(lib = "fixture_native", name = "m13_join_many")
-fun joinMany(group: Ptr<Unit>): Int
+fun joinMany(group: Ptr<Unit>): Int !{}
 
 class RaceGate(
     var group: Ptr<Unit>?,

@@ -2,11 +2,11 @@ struct Wide(val first: Long, val second: Long, val third: Long)
 struct BoxedWide(val text: String, val left: Long, val right: Long)
 
 @Extern(lib = "m36_results", name = "m36_result_wide", abi = "scoop")
-fun wide(): Wide
+fun wide(): Wide !{}
 @Extern(lib = "m36_results", name = "m36_result_boxed", abi = "scoop")
-fun boxed(value: String): BoxedWide
+fun boxed(value: String): BoxedWide !{}
 
-fun <T> apply(value: T, transform: (T) -> BoxedWide): BoxedWide = transform(value)
+fun <T> apply(value: T, transform: (T) -> BoxedWide !{}): BoxedWide = transform(value)
 
 fun main() {
     val values = wide()

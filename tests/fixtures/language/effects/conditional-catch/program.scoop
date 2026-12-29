@@ -1,0 +1,8 @@
+class A : Throwable()
+class B : Throwable()
+fun translate(block: () -> Unit) {
+    try { block() }
+    catch (_: A) { throw B() }
+}
+fun restricted() !{} { translate { throw A() } }
+fun main() {}

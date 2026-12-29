@@ -552,6 +552,7 @@ fn computed_int_property(name: &str, value: i64) -> Decl {
         ty: Some(ty_named("Int")),
         body: scoop_ast::PropertyBodySyntax::Computed(scoop_ast::AccessorSyntax {
             getter: Some(scoop_ast::GetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 body: scoop_ast::AccessorBodySyntax::Expr(Box::new(int_lit(value))),

@@ -16,7 +16,7 @@ private class CoroutineYieldTest {
         val cleaned = AtomicBoolean(false)
         val done = DriveCompletion<Int>()
         val sibling = DriveCompletion<Int>()
-        context(DriveMarker(7)) {
+        handle(Context(DriveMarker(7))) {
             startDispatchedCoroutine(
                 executor,
                 {
@@ -36,7 +36,7 @@ private class CoroutineYieldTest {
             )
         }
         startDispatchedCoroutine(executor, { 9 }, sibling)
-        context(DriveMarker(99)) {
+        handle(Context(DriveMarker(99))) {
             executor.runOne()
             assertEquals(99, markerNumber())
             assertEquals(1, reached.load())

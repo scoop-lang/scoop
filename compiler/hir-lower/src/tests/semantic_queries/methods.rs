@@ -5,10 +5,11 @@ fn dependency_method_queries_keep_stable_binders_and_apply_owner_bounds() {
     const PROVIDER: &str = r#"
         public annotation class Mark
         public interface View<T> {}
+        public effect Current<T>(T)
         public class Box<T> public constructor(private val seed: T) {
             public fun copy(first: T, second: T = first): T = second
             public fun <U: View<T>> accept(value: U): U = value
-            context(view: View<T>) public fun read(value: T): T = value
+            using(view: Current<View<T>>) public fun read(value: T): T = value
             private fun hidden(): Int = 1
         }
         public interface Reader<T> {
@@ -140,7 +141,15 @@ fn dependency_method_queries_keep_stable_binders_and_apply_owner_bounds() {
                 queries.body(methods[1].callable),
                 Some(Availability::Available(_))
             ));
-            assert_eq!(methods[2].context_parameters[0].value_type.applied, view);
+            let key = methods[2].context_parameters[0].value_type.applied;
+            let hir::SemanticTypeStructure::Nominal(effect) = queries
+                .describe_type(context.into(), key)
+                .unwrap()
+                .structure
+            else {
+                panic!("applied effect key")
+            };
+            assert_eq!(effect.arguments, [view]);
             assert!(!methods[3].access.accessible);
             assert!(methods[0].access.accessible);
             assert_ne!(methods[0].origin.source.cone(), queries.current_cone());

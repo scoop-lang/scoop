@@ -10,7 +10,7 @@ public struct MaybeUninit<T> {
      * value of T.
      */
     @NoGC @Unsafe @Intrinsic("maybe_uninit_assume_init")
-    public fun assumeInit(): T
+    public fun assumeInit(): T !{}
 
     /**
      * Creates either uninitialized storage or storage containing a valid value.
@@ -19,13 +19,15 @@ public struct MaybeUninit<T> {
         /**
          * Creates zeroed wrapper storage without asserting that a valid T exists.
          */
-        @NoGC @Intrinsic("maybe_uninit_zero")
-        public fun uninit(): MaybeUninit<T>
+        @NoGC
+        @Intrinsic("maybe_uninit_zero")
+        public fun uninit(): MaybeUninit<T> !{}
 
         /**
          * Creates storage whose payload is the supplied initialized value.
          */
-        @NoGC @Intrinsic("maybe_uninit_initialized")
-        public fun initialized(value: T): MaybeUninit<T>
+        @NoGC
+        @Intrinsic("maybe_uninit_initialized")
+        public fun initialized(value: T): MaybeUninit<T> !{}
     }
 }

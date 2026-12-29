@@ -1,0 +1,3 @@
+effectalias First = {..Second}
+effectalias Second = {..First}
+fun main() {}

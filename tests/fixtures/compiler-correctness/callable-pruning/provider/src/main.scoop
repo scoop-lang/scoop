@@ -1,7 +1,7 @@
 package dev.pruning
 
 public interface Parent {
-    public fun number(): Int
+    public fun number(): Int !{}
     public fun doubled(): Int = number() + number()
 }
 

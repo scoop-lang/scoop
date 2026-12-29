@@ -139,6 +139,13 @@ where
         validate_enum_field(field, variant, index, scope, authority)
             .map_err(|error| EnumSourceVariantSemanticError::Field { index, error })?;
     }
+    if let Some(contract) = variant.effect_contract() {
+        for label in contract.labels() {
+            scope
+                .validate_signature_semantics(label, authority)
+                .map_err(EnumSourceVariantSemanticError::EffectLabel)?;
+        }
+    }
     Ok(())
 }
 
@@ -260,6 +267,7 @@ pub enum EnumSourceFieldSemanticError<E> {
 #[derive(Debug, Eq, PartialEq)]
 pub enum EnumSourceVariantSemanticError<E> {
     Reference(E),
+    EffectLabel(SignatureTypeSemanticError<E>),
     Owner {
         expected: SourceNominalId,
         actual: Option<SourceNominalId>,
@@ -341,6 +349,9 @@ impl<E: fmt::Display> fmt::Display for EnumSourceVariantSemanticError<E> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Reference(error) => write!(formatter, "invalid enum variant identity: {error}"),
+            Self::EffectLabel(error) => {
+                write!(formatter, "invalid enum payload effect type: {error}")
+            }
             Self::Owner { expected, actual } => write!(
                 formatter,
                 "enum variant owner {actual:?} does not match nominal {expected:?}"

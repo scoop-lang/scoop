@@ -20,7 +20,7 @@ macOS 开发构建的 `scoopc` 需要可加载配套 LLVM；使用 [LLVM 准备�
 - `paths`：在包含空格、中文的深层缓存中构建 debug ELF 程序及调试文件并运行，覆盖 Windows 链接进程的 cwd 限制与长路径发布。
 - `aapcs64`：复用编译器正确性用例，在 debug / release 验证 C 聚合参数和返回值。
 - `core`：运行 core consumer Cone，核对测试事件及实际用例总数。
-- `native_app`：debug / release Scoop 动态库只导出 `scoop_app_init`；SDK 编译的 C 宿主通过 dlopen 调用，与宿主双向回调，在加载前创建的原生线程上调用；同时覆盖 moving GC、C++ 异常和 TLS、鸿蒙 libc 中的数学函数、初始化失败和重复初始化。模块保持加载到进程退出。
+- `native_app`：debug / release Scoop 动态库只导出 `scoop_app_init`；SDK 编译的 C 宿主通过 dlopen 调用，与宿主双向回调，在加载前创建的原生线程上调用；同时覆盖 moving GC、C++ 异常和 TLS、鸿蒙 libc 中的数学函数、应用函数表中的失败状态和重复初始化。模块保持加载到进程退出。
 - `gc`：复用 GC 正确性用例，检查原生线程 callback TLS 与跨协程挂起的对象存活；只对这些定向用例和 native-app 启用 GC stress。
 
 所有日志和构建产物位于显式工作目录；每次结束清理本次设备临时目录。HDC 的宿主退出状态不代替设备退出状态，脚本另外核对设备 shell 返回码。完整 HAP、ArkTS / NAPI、签名和 UI 不属于本组验证。

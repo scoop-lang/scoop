@@ -132,7 +132,7 @@ impl Parser {
     ) -> Result<FunctionDecl, Diagnostic> {
         let checkpoint = self.checkpoint();
         let fun = self.expect("`fun`", |k| matches!(k, TokenKind::Fun))?;
-        let type_params = self.parse_type_params()?;
+        let (type_params, effect_params) = self.parse_function_type_params()?;
         let receiver_start = self.checkpoint();
         let receiver_annotations = self.parse_annotations()?;
         let mut parsed_name = None;
@@ -180,24 +180,25 @@ impl Parser {
                 is_infix: modifiers.infix.is_some(),
             },
         );
-        let (params, params_end) = self.parse_function_parameters()?;
+        let (params, _) = self.parse_function_parameters()?;
         let return_ty = if matches!(self.peek().kind, TokenKind::Colon) {
             self.bump();
             Some(self.parse_type_ref()?)
         } else {
             None
         };
-        let where_clause = self.parse_where_clause()?;
-        let signature_end = where_clause
-            .as_ref()
-            .map(|clause| clause.span.end)
-            .or_else(|| return_ty.as_ref().map(|ty| ty.span.end))
-            .unwrap_or(params_end);
+        let effects = self.parse_effect_spec(true)?;
+        let mut effect_constraints = Vec::new();
+        let where_clause = self.parse_function_where_clause(&mut effect_constraints)?;
+        let signature_end = self.tokens[self.pos - 1].span.end;
         let body_form = match self.peek().kind {
             TokenKind::LBrace => scoop_ast::FunctionBodyForm::Block,
             TokenKind::Equal => scoop_ast::FunctionBodyForm::Expression,
             _ => scoop_ast::FunctionBodyForm::Omitted,
         };
+        if body_form == scoop_ast::FunctionBodyForm::Omitted {
+            self.reject_open_without_body(&effects)?;
+        }
         let start = annotations
             .first()
             .map(|annotation| annotation.span.start)
@@ -228,6 +229,9 @@ impl Parser {
                 }
             });
         let signature = scoop_ast::FunctionSignature {
+            effects,
+            effect_params,
+            effect_constraints,
             inline_hint: modifiers.inline_span.is_some(),
             context_parameters: modifiers.context_parameters,
             annotations,

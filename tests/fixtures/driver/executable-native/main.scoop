@@ -1,4 +1,8 @@
 @Extern(lib = "value", name = "native_value")
-fun value(): Int
+fun value(): Int !{}
 
-fun main(): Int { @Unsafe { return value() } }
+fun main(): Int {
+    @Unsafe {
+        return value()
+    }
+}

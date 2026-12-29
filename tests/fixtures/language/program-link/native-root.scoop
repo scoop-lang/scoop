@@ -2,7 +2,7 @@ package dev.programlink
 import dev.programlink.programlink.nativeapi.*
 
 @Extern(name = "abs")
-private fun rootAbsolute(value: Int): Int
+private fun rootAbsolute(value: Int): Int !{}
 
 fun main() {
     report()

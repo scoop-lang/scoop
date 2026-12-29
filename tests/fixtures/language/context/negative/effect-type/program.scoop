@@ -1,0 +1,3 @@
+effect Request(Int)
+fun read(value: Request) {}
+fun main() {}

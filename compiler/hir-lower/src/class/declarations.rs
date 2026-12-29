@@ -141,6 +141,14 @@ impl Lowerer {
                 evaluation_context,
             });
             self.classes[id].constructors.push(constructor);
+            if let ast::ClassConstructorDecl::Declared(primary) = &decl.constructor {
+                self.resolve_constructor_effects(
+                    hir::SourceContextConstructor::Class(constructor),
+                    primary.parameters.iter().map(|param| &param.ty),
+                    &primary.effects,
+                    primary.span,
+                );
+            }
             self.class_parameter_calling
                 .insert(constructor, parameter_calling);
         }
@@ -204,6 +212,12 @@ impl Lowerer {
                 evaluation_context,
             });
             self.classes[id].constructors.push(constructor);
+            self.resolve_constructor_effects(
+                hir::SourceContextConstructor::Class(constructor),
+                source.params.iter().map(|param| &param.ty),
+                &source.effects,
+                source.span,
+            );
             self.class_parameter_calling.insert(constructor, callings);
         }
 
@@ -276,6 +290,7 @@ impl Lowerer {
                         continue;
                     }
                     base = Some(ty);
+                    self.record_supertype_effects(ty, &spec.ty);
                     self.remember_construction_base(id, spec);
                 }
                 Type::Interface(_) => {
@@ -286,6 +301,7 @@ impl Lowerer {
                             "interfaces cannot have constructor arguments".into(),
                         );
                     } else if !interfaces.iter().any(|&other| self.types_equal(other, ty)) {
+                        self.record_supertype_effects(ty, &spec.ty);
                         interfaces.push(ty);
                     }
                     if let ast::SupertypeInitialization::Delegate {
@@ -346,6 +362,7 @@ impl Lowerer {
                 continue;
             }
             if !interfaces.iter().any(|&other| self.types_equal(other, ty)) {
+                self.record_supertype_effects(ty, &spec.ty);
                 interfaces.push(ty);
             }
         }

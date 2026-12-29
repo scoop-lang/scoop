@@ -63,6 +63,7 @@ impl Lowerer {
                 }
             }
             ast::TypeBound::Upper(reference) => {
+                let parameter = params[index].id;
                 // Keep the complete parameter namespace visible while the
                 // upper application (including F-bound arguments) resolves.
                 self.type_params_in_scope = params.to_vec();
@@ -109,6 +110,9 @@ impl Lowerer {
                             );
                         } else {
                             bounds.class = Some(hir::ClassUpperBound { ty, span });
+                            if !companion {
+                                self.record_upper_value(parameter, ty, reference);
+                            }
                         }
                     }
                     Type::Interface(_) => {
@@ -128,6 +132,9 @@ impl Lowerer {
                             bounds
                                 .interfaces
                                 .push(hir::InterfaceUpperBound { ty, span });
+                            if !companion {
+                                self.record_upper_value(parameter, ty, reference);
+                            }
                         }
                     }
                     _ => {

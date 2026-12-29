@@ -60,6 +60,9 @@ impl Lowerer {
             );
         }
         let kind = match &source.kind {
+            hir::ExprKind::ContextQuery { required } => hir::ExprKind::ContextQuery {
+                required: *required,
+            },
             hir::ExprKind::ContextLookup(requirement) => {
                 hir::ExprKind::ContextLookup(requirement.clone())
             }

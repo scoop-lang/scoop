@@ -1,9 +1,11 @@
 package test.widget
 
 @Extern(lib = "widget_value", name = "widget_value")
-private fun readValue(): Int
+private fun readValue(): Int !{}
 
 @Export
 public fun widgetValue(): Int {
-    @Unsafe { return readValue() }
+    @Unsafe {
+        return readValue()
+    }
 }

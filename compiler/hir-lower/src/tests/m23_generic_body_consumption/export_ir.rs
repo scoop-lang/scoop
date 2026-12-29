@@ -183,7 +183,8 @@ fn full_keeps_ordinary_closure_bodies_and_consumes_only_called_templates() {
 fn full_keeps_context_suspend_and_finally_through_wire() {
     let provider = r#"
         package export.mode
-        context(value: String)
+        public effect Ambient(String)
+        using(value: Ambient)
         public fun contextual(): String = value
         public suspend fun delayed(value: Int): Int = value
         public fun guarded(value: Int): Int {

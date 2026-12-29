@@ -1,5 +1,5 @@
 interface Reader {
-    fun read(value: Int): Int
+    fun read(value: Int): Int !{}
 }
 
 open class Base {
@@ -10,7 +10,7 @@ class Derived(val id: Int): Base(), Reader {
     override fun read(value: Int): Int = id * 100 + value
 }
 
-class State(var base: Base, var reader: Reader, var operation: (Int) -> Int)
+class State(var base: Base, var reader: Reader, var operation: (Int) -> Int !{})
 
 fun select(state: State): Base {
     println("receiver")

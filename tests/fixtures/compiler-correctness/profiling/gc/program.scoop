@@ -1,5 +1,5 @@
 @Extern(lib = "profiling_gc", name = "profiling_gc_step", abi = "scoop")
-fun step()
+fun step() !{}
 
 class Node(val next: Node?)
 

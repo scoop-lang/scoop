@@ -10,6 +10,35 @@ fn fixture(name: &str) -> String {
 }
 
 #[test]
+fn bound_primitives_charge_the_invocation_for_integer_division() {
+    let provider = fixture("provider");
+    let source = r#"
+        package dev.example.consumer.references
+        fun compare(n: Int): Long !{} {
+            val cmp: (Int) -> Long !{} = n::compareTo
+            return cmp(0)
+        }
+        fun make(n: Int): ((Int) -> Int !{Throw<ArithmeticException>}) !{} = n::div
+        fun invoke(n: Int): Int !{Throw<ArithmeticException>} = make(10)(n)
+    "#;
+    with_provider_consumer(&provider, source, |_, _, _, _, _| ()).unwrap();
+    let invalid = r#"
+        package dev.example.consumer.references
+        fun invoke(n: Int): Int !{} {
+            val remainder = 10::rem
+            return remainder(n)
+        }
+    "#;
+    let errors = with_provider_consumer(&provider, invalid, |_, _, _, _, _| ()).unwrap_err();
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.message.contains("ArithmeticException")),
+        "{errors:#?}"
+    );
+}
+
+#[test]
 fn source_callable_references_select_dependency_targets_and_publish() {
     for case in [
         "named",

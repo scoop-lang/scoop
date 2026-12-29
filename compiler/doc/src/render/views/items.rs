@@ -14,6 +14,7 @@ pub(in crate::render) struct ItemView {
     visibility: Visibility,
     synthesized: bool,
     signature: Vec<TokenView>,
+    published_effects: Option<String>,
     receiver: Option<TokenView>,
     equality_requirements: Option<Vec<TokenView>>,
     comment: String,
@@ -103,6 +104,7 @@ impl SiteRenderer<'_, '_> {
             visibility: item.visibility,
             synthesized: item.synthesized,
             signature,
+            published_effects: item.published_effects.clone(),
             relations: item
                 .relations
                 .iter()

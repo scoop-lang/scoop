@@ -4,7 +4,7 @@ public class Box<T> public constructor(public val value: T) {
     public fun <U> choose(other: U) = other
 }
 public typealias Words = Box<String>
-public interface Reading { public fun read(): Int }
+public interface Reading { public fun read(): Int !{} }
 public open class Base public constructor(): Reading {
     public override open fun read() = 1
 }
@@ -13,7 +13,7 @@ public class Child public constructor(): Base() {
 }
 public fun <T> make(value: T, construct: (T) -> Box<T> = ::Box) = construct(value)
 public fun <T> read(box: Box<T>, operation: (Box<T>) -> T = Box<T>::read) = operation(box)
-public val construct: (Int) -> Box<Int> = ::Box
+public val construct: (Int) -> Box<Int> !{} = ::Box
 public val member = Box<Int>::read
 public fun <T> references(value: T): T {
     val make: (T) -> Box<T> = ::Box

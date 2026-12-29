@@ -1,7 +1,7 @@
 package scoop.tests
 
 @Extern(name = "scoop_test_native_popcount")
-fun countBits(value: ULong): Int
+fun countBits(value: ULong): Int !{}
 
 fun main() {
     @Unsafe

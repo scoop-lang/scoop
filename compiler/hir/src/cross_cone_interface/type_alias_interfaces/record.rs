@@ -1,3 +1,5 @@
+use crate::effect_rows::SignatureContract;
+use scoop_identity::{DecodedSignatureTypeKey, SignatureTypeKey};
 use std::fmt;
 
 use scoop_identity::{
@@ -28,6 +30,7 @@ pub struct TypeAliasInterfaceRecordV1 {
     definition_origin: ExportDefinitionSourceV1,
     type_parameters: CanonicalBinderListV1,
     owner_parameter_count: u32,
+    effect_contract: Option<Box<SignatureContract<SignatureTypeKey>>>,
 }
 
 impl TypeAliasInterfaceRecordV1 {
@@ -56,7 +59,20 @@ impl TypeAliasInterfaceRecordV1 {
             type_parameters: CanonicalBinderListV1::try_new(Vec::new())
                 .expect("empty binders are valid"),
             owner_parameter_count: 0,
+            effect_contract: None,
         })
+    }
+
+    pub(crate) fn with_effect_contract(
+        mut self,
+        contract: SignatureContract<SignatureTypeKey>,
+    ) -> Self {
+        self.effect_contract = Some(Box::new(contract));
+        self
+    }
+
+    pub fn effect_contract(&self) -> Option<&SignatureContract<SignatureTypeKey>> {
+        self.effect_contract.as_deref()
     }
 
     pub fn with_type_parameters(
@@ -102,6 +118,11 @@ impl TypeAliasInterfaceRecordV1 {
                     .into_iter()
                     .chain(bounds.interfaces().values())
             })
+            .chain(
+                self.effect_contract()
+                    .into_iter()
+                    .flat_map(SignatureContract::labels),
+            )
     }
 
     pub const fn alias(&self) -> PersistentTypeAliasId {
@@ -125,7 +146,8 @@ impl WireEncode for TypeAliasInterfaceRecordV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         encoder.map(
             4 + u64::from(!self.type_parameters.is_empty())
-                + u64::from(self.owner_parameter_count != 0),
+                + u64::from(self.owner_parameter_count != 0)
+                + u64::from(self.effect_contract.is_some()),
         )?;
         encoder.field(1)?;
         self.alias.encode(encoder)?;
@@ -143,6 +165,10 @@ impl WireEncode for TypeAliasInterfaceRecordV1 {
             encoder.field(6)?;
             encoder.unsigned(u64::from(self.owner_parameter_count))?;
         }
+        if let Some(contract) = &self.effect_contract {
+            encoder.field(7)?;
+            contract.encode(encoder)?;
+        }
         Ok(())
     }
 }
@@ -155,6 +181,7 @@ pub struct DecodedTypeAliasInterfaceRecordV1 {
     definition_origin: DecodedExportDefinitionSourceV1,
     type_parameters: Option<DecodedCanonicalBinderListV1>,
     owner_parameter_count: u32,
+    effect_contract: Option<Box<SignatureContract<DecodedSignatureTypeKey>>>,
 }
 
 impl DecodedTypeAliasInterfaceRecordV1 {
@@ -179,6 +206,14 @@ impl DecodedTypeAliasInterfaceRecordV1 {
         let record =
             TypeAliasInterfaceRecordV1::try_new(alias, target, self.access, definition_origin)
                 .map_err(TypeAliasInterfaceRecordResolutionError::Record)?;
+        let record = if let Some(contract) = self.effect_contract {
+            let contract = contract
+                .resolve(|label| label.resolve(resolver))
+                .map_err(TypeAliasInterfaceRecordResolutionError::EffectLabel)?;
+            record.with_effect_contract(contract)
+        } else {
+            record
+        };
         match self.type_parameters {
             Some(parameters) => record
                 .with_type_parameters(
@@ -197,7 +232,8 @@ impl WireEncode for DecodedTypeAliasInterfaceRecordV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         encoder.map(
             4 + u64::from(self.type_parameters.is_some())
-                + u64::from(self.owner_parameter_count != 0),
+                + u64::from(self.owner_parameter_count != 0)
+                + u64::from(self.effect_contract.is_some()),
         )?;
         encoder.field(1)?;
         self.alias.encode(encoder)?;
@@ -215,6 +251,10 @@ impl WireEncode for DecodedTypeAliasInterfaceRecordV1 {
             encoder.field(6)?;
             encoder.unsigned(u64::from(self.owner_parameter_count))?;
         }
+        if let Some(contract) = &self.effect_contract {
+            encoder.field(7)?;
+            contract.encode(encoder)?;
+        }
         Ok(())
     }
 }
@@ -222,7 +262,7 @@ impl WireEncode for DecodedTypeAliasInterfaceRecordV1 {
 impl WireDecode for DecodedTypeAliasInterfaceRecordV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         let fields = decoder.map()?;
-        if !(4..=6).contains(&fields) {
+        if !(4..=7).contains(&fields) {
             return Err(WireError::new(
                 scoop_wire::WireErrorKind::InvalidLength {
                     expected: 4,
@@ -232,17 +272,22 @@ impl WireDecode for DecodedTypeAliasInterfaceRecordV1 {
                 Some(decoder.position()),
             ));
         }
+        let mut remaining = fields - 4;
         Ok(Self {
             alias: decoder.field(1, DecodedPersistentId::decode)?,
             target: decoder.field(2, DecodedTypeAliasTargetV1::decode)?,
             access: decoder.field(3, PublicLookupAccessV1::decode)?,
             definition_origin: decoder.field(4, DecodedExportDefinitionSourceV1::decode)?,
-            type_parameters: if fields >= 5 {
+            type_parameters: if remaining > 1 || (remaining == 1 && decoder.peek_field()? == 5) {
+                remaining -= 1;
                 Some(decoder.field(5, DecodedCanonicalBinderListV1::decode)?)
             } else {
                 None
             },
-            owner_parameter_count: if fields == 6 {
+            owner_parameter_count: if remaining == 2
+                || (fields >= 6 && remaining == 1 && decoder.peek_field()? == 6)
+            {
+                remaining -= 1;
                 decoder.field(6, |decoder| {
                     let count = decoder.u32()?;
                     if count == 0 {
@@ -256,6 +301,11 @@ impl WireDecode for DecodedTypeAliasInterfaceRecordV1 {
                 })?
             } else {
                 0
+            },
+            effect_contract: if remaining == 1 {
+                Some(Box::new(decoder.field(7, SignatureContract::decode)?))
+            } else {
+                None
             },
         })
     }
@@ -310,6 +360,7 @@ impl std::error::Error for TypeAliasInterfaceRecordBuildError {}
 #[derive(Debug)]
 pub enum TypeAliasInterfaceRecordResolutionError<E> {
     Alias(E),
+    EffectLabel(E),
     Target(TypeAliasTargetResolutionError<E>),
     DefinitionOrigin(SourceOriginResolutionError<E>),
     Record(TypeAliasInterfaceRecordBuildError),
@@ -319,6 +370,9 @@ pub enum TypeAliasInterfaceRecordResolutionError<E> {
 impl<E: fmt::Display> fmt::Display for TypeAliasInterfaceRecordResolutionError<E> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::EffectLabel(error) => {
+                write!(formatter, "invalid type-alias effect label: {error}")
+            }
             Self::Alias(error) => write!(formatter, "invalid type-alias declaration: {error}"),
             Self::Target(error) => error.fmt(formatter),
             Self::DefinitionOrigin(error) => {

@@ -155,7 +155,7 @@ impl Lowerer {
             let context = if context.is_empty() {
                 String::new()
             } else {
-                format!("context({}) ", context.join(", "))
+                format!("using({}) ", context.join(", "))
             };
             let effects = declaration.effects();
             let effects = format!(

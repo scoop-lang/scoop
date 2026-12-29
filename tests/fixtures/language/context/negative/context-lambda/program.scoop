@@ -1,2 +1,2 @@
-fun use() { val action = context(a: String) { a } }
+fun use() { val action = using(a: Context<String>) { a } }
 fun main() {}

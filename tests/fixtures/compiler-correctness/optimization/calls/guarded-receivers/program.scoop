@@ -1,4 +1,4 @@
-interface Op { fun apply(x: Long): Long }
+interface Op { fun apply(x: Long): Long !{} }
 class Plus(val delta: Long): Op { override fun apply(x: Long): Long = x + delta }
 class Times(val scale: Long): Op { override fun apply(x: Long): Long = x * scale }
 fun exactPlus(op: Op): Boolean = op is Plus

@@ -1,0 +1,5 @@
+effect Disk
+fun read() !{Disk} {}
+fun <effect E> submit(block: () -> Unit !E) !E where Disk !in E = block()
+fun start() { submit { read() } }
+fun main() {}

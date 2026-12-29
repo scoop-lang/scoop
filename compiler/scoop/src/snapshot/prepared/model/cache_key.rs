@@ -208,6 +208,7 @@ fn manifest_cache_inputs(
             input_root: snapshot.input_root.clone().into_boxed_path(),
             coordinate: snapshot.coordinate.clone(),
             requested_kind: snapshot.manifest_semantic.requested_kind(),
+            deny_unhandled_throw: snapshot.manifest_semantic.deny_unhandled_throw(),
             tests: snapshot
                 .test_config
                 .as_ref()

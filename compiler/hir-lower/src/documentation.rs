@@ -141,6 +141,7 @@ impl Lowerer {
                 visibility,
                 synthesized: false,
                 signature,
+                published_effects: None,
                 type_parameters: scope.parameters.clone(),
                 comment: None,
                 relations: Vec::new(),

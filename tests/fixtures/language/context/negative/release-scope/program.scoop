@@ -1,2 +1,2 @@
-class Value { release { context("x") {} } }
+class Value { release { handle(Context("x")) {} } }
 fun main() {}

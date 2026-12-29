@@ -1,6 +1,6 @@
 package test
 public abstract class Base public constructor() {
-    public abstract fun call(value: Int): Int
+    public abstract fun call(value: Int): Int !{}
     public open fun alpha(): Int = 2
     public fun direct(): Int = 3
     public open var value: Int

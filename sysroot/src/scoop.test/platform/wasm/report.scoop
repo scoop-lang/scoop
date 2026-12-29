@@ -7,7 +7,7 @@ public fun runSelectedTestCase(
     caseName: String,
     useProcess: Boolean,
     location: SourceLocation,
-    initialize: () -> TestActions
+    initialize: () -> TestActions !{Throw<Throwable>}
 ): Boolean = when (runReportedTestCase(caseIndex, location, initialize)) {
     case TestResult.Passed -> true
     case TestResult.Failed(_, _) -> false

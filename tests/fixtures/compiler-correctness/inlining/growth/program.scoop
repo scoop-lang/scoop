@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.std:0.1.0
+//! dep: scoop:scoop.std:0.1.2
 
 import scoop.collections.*
 
@@ -93,7 +93,7 @@ fun traverse(count: Long): Long {
     }
     return state
 }
-interface Score { fun score(): Long }
+interface Score { fun score(): Long !{} }
 class Square(val value: Long) : Score { override fun score(): Long = value * value }
 class Product(val value: Long, val factor: Long) : Score {
     override fun score(): Long = value * factor

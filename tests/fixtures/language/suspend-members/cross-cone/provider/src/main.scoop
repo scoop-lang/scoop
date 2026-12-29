@@ -1,7 +1,7 @@
 package test.suspended
 
 public interface Source {
-    public suspend fun read(value: Int): Int
+    public suspend fun read(value: Int): Int !{Throw<Throwable>}
     public suspend fun defaulted(value: Int): Int = read(value) + 2
 }
 public open class Worker public constructor() : Source {

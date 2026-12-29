@@ -13,4 +13,8 @@ fun select(index: Int, value: Long): Long = when (index) {
     case 11 -> value * value
     else -> value
 }
-fun main() { for (index in 0..<13) println(select(index, 10L)) }
+
+fun main() {
+    for (index in 0..<13)
+        println(select(index, 10L))
+}

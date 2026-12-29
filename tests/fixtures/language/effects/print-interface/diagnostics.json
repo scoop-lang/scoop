@@ -1,0 +1,56 @@
+[
+  {
+    "code": "E1131",
+    "message": "effect row of `render` does not cover {Throw<Throwable>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through render (imported contract, generic input permits {Throw<Throwable>})",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 48,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 34
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 31,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 29
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1131",
+    "message": "effect row of `renderGeneric` does not cover {Throw<Throwable>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through renderGeneric (imported contract, generic input permits {Throw<Throwable>})",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 114,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 100
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 97,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 95
+    },
+    "severity": "error"
+  }
+]

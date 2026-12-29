@@ -4,6 +4,11 @@
 包含 `queries/highlights.scm`、`queries/folds.scm` 和 `queries/indents.scm`。
 编辑器语法树支持错误恢复和增量更新；正式诊断及类型检查由 Scoop 编译器负责。
 
+效应声明和固定集合别名分别对应 `effect_declaration` 和 `effect_alias` 节点。
+`required effect Transaction` 的 `required` 字段保留显式修饰词。变量、函数和效应名称仍可使用 `required`。
+[`effects.scoop`](test/fixtures/effects.scoop) 展示行参数、`!` 行后缀、
+`forbids`、`using` 和 `handle` 的组合。普通同名标识符按出现位置区分。
+
 从仓库根目录构建：
 
 ```sh

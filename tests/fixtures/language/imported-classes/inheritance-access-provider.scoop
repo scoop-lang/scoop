@@ -12,7 +12,7 @@ public open class Outer public constructor() {
         public class Exposed public constructor()
     }
     protected interface View {
-        public fun read(): Long
+        public fun read(): Long !{}
     }
     protected struct Value(val amount: Long): View {
         public override fun read(): Long = amount

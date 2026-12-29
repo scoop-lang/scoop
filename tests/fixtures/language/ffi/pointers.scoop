@@ -2,10 +2,10 @@
 fun increment(value: Int): Int = value + 1
 
 @Extern(name = "malloc")
-fun malloc(size: ULong): Ptr<Unit>
+fun malloc(size: ULong): Ptr<Unit> !{}
 
 @Extern(name = "free")
-fun free(pointer: Ptr<Unit>)
+fun free(pointer: Ptr<Unit>) !{}
 
 @NoGC
 @Unsafe

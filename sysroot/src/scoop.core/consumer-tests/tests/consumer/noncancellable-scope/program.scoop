@@ -27,7 +27,7 @@ class CleanupState {
 
 class CleanupMarker(val value: Int)
 
-context(marker: CleanupMarker)
+using(marker: Context<CleanupMarker>)
 fun cleanupMarker(): Int = marker.value
 
 fun cleanupCheck(value: Boolean, location: SourceLocation = currentSourceLocation()) {
@@ -59,7 +59,7 @@ fun cancellationWaitsForCleanup(cancelBefore: Boolean) {
                                 if (cancelBefore)
                                     suspendCancellableCoroutine<Unit> { _ -> }
                             } finally {
-                                context(CleanupMarker(37)) {
+                                handle(Context(CleanupMarker(37))) {
                                     val result =
                                         nonCancellableScope<Int> {
                                             val cleaning = this

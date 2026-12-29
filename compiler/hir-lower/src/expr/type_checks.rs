@@ -68,6 +68,7 @@ impl Lowerer {
             } if !self.is_value_ty(source.ty) => *source,
             operand => self.adapt_to(operand, self.any),
         };
+        self.resolve_effect_view(ty_ref, self.expression_origin(span));
         let is_expr = hir::Expr {
             kind: ExprKind::IsInstance {
                 operand: Box::new(operand),
@@ -126,6 +127,7 @@ impl Lowerer {
         }
         if self.is_subtype(operand.ty, target) {
             let adapted = self.adapt_to(operand, target);
+            self.resolve_effect_view(ty_ref, adapted.origin);
             if optional {
                 let ty = self.option_type(target);
                 return Some(hir::Expr {
@@ -137,6 +139,7 @@ impl Lowerer {
             }
             return Some(adapted);
         }
+        self.resolve_effect_view(ty_ref, self.expression_origin(span));
         if optional {
             let ty = self.option_type(target);
             return Some(hir::Expr {

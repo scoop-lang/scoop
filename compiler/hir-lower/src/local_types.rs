@@ -35,6 +35,15 @@ pub(crate) struct LocalType {
     functions: crate::scope::LocalFunctionScopes,
 }
 
+impl LocalType {
+    pub(crate) fn capture_bindings(&self) -> Vec<hir::BindingId> {
+        self.captures
+            .iter()
+            .map(|key| self.available[key].binding)
+            .collect()
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct CaptureScope {
     owner: Owner,

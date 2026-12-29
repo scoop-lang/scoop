@@ -1,0 +1,29 @@
+[
+  {
+    "code": "E1134",
+    "message": "appInit leaves unhandled effects {Throw<IllegalStateException>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through appInit (throw)",
+        "notes": [],
+        "origin": {
+          "cone": "ecd71d86854a1220ce4aac5de5a685e7efb3fa20c4cff4d07f1be4306c54669f",
+          "end": 112,
+          "kind": "source",
+          "path": "src/app.scoop",
+          "start": 83
+        }
+      }
+    ],
+    "origin": {
+      "cone": "ecd71d86854a1220ce4aac5de5a685e7efb3fa20c4cff4d07f1be4306c54669f",
+      "end": 114,
+      "kind": "source",
+      "path": "src/app.scoop",
+      "start": 23
+    },
+    "severity": "error"
+  }
+]

@@ -23,6 +23,8 @@ fn public(mut declaration: ast::Decl) -> ast::Decl {
     match &mut declaration {
         ast::Decl::Global(declaration) => declaration.visibility = explicit_public(),
         ast::Decl::Function(declaration) => declaration.visibility = explicit_public(),
+        ast::Decl::Effect(declaration) => declaration.visibility = explicit_public(),
+        ast::Decl::EffectAlias(declaration) => declaration.visibility = explicit_public(),
         ast::Decl::TypeAlias(declaration) => declaration.visibility = explicit_public(),
         ast::Decl::AnnotationClass(declaration) => declaration.visibility = explicit_public(),
         ast::Decl::Struct(declaration) => declaration.visibility = explicit_public(),
@@ -77,6 +79,7 @@ fn property(name: &str, receiver: Option<ast::TypeRef>) -> ast::Decl {
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(1))),

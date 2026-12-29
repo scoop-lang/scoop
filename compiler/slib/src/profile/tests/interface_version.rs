@@ -1,10 +1,10 @@
 use super::*;
 
 #[test]
-fn source_interface_v97_carries_ir_export_mode_and_byte_array_constants() {
+fn source_interface_v99_carries_required_marker_declarations() {
     assert_retired_version(
         hir_cross_cone_interface_capability(),
-        97,
+        99,
         MemberPurposeSet::COMPILE,
         &[ArtifactCapabilityProfile::Native],
     );
@@ -61,10 +61,10 @@ fn lir_param_free_v3_retains_target_coercions() {
 }
 
 #[test]
-fn compiler_protocol_v23_requires_root_coroutine_handshakes() {
+fn compiler_protocol_v24_names_default_entry_exception_families() {
     assert_retired_version(
         hir_core_bootstrap_interface_capability(),
-        23,
+        24,
         MemberPurposeSet::COMPILE,
         &[ArtifactCapabilityProfile::Native],
     );

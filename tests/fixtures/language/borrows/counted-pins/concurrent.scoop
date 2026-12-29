@@ -1,5 +1,5 @@
 @Extern(lib = "fixture_native", name = "m13_run_many")
-fun runMany(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
+fun runMany(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int !{}
 
 class Cell(val value: Int)
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }

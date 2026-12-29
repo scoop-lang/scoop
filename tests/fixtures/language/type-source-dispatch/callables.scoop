@@ -7,7 +7,7 @@ public interface Contract {
     public operator fun contains(value: Int): Boolean = true
 }
 public interface Await {
-    public suspend fun waitFor(value: Int): Long
+    public suspend fun waitFor(value: Int): Long !{Throw<Throwable>}
 }
 public open class Base {
     protected open fun secret(value: Long): Long = value

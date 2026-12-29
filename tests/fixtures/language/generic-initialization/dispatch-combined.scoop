@@ -3,14 +3,14 @@ package dev.example.templates.initialization
 public class Payload(public val value: Int)
 
 public interface Root<T> {
-    public fun get(): T
+    public fun get(): T !{}
     public fun echo(value: T): T = value
 }
 
 public interface Source<T> : Root<T> {}
 
 public abstract class Base<T>(public val item: T) : Source<T> {
-    public abstract override fun get(): T
+    public abstract override fun get(): T !{}
     public open fun offset(): Int = 1
 }
 

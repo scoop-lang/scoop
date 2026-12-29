@@ -1,0 +1,55 @@
+[
+  {
+    "code": "E1135",
+    "message": "override of `TooWide.invoke` violates its inherited effect contract (incompatible polymorphic effects)",
+    "notes": [],
+    "origin": {
+      "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+      "end": 187,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 78
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1135",
+    "message": "override of `TooStrict.invoke` violates its inherited effect contract (incompatible polymorphic effects)",
+    "notes": [],
+    "origin": {
+      "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+      "end": 346,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 226
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1131",
+    "message": "effect row of `main` does not cover {Blocking, Trace, Throw<IOException>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main (imported virtual slot, generic input permits {Blocking, Throw<IOException>})",
+        "notes": [],
+        "origin": {
+          "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+          "end": 622,
+          "kind": "source",
+          "path": "src/main.scoop",
+          "start": 594
+        }
+      }
+    ],
+    "origin": {
+      "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+      "end": 545,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 543
+    },
+    "severity": "error"
+  }
+]

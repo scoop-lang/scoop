@@ -65,8 +65,8 @@ fun unwrap(x: Option<Int>) = when (x) {
 Scope expression and ordinary member call
 ==================
 fun scopes() {
-    context(logger) { log() }
-    service.context(logger) { log() }
+    handle(Logger(logger)) { log() }
+    service.handle(logger) { log() }
 }
 ---
 
@@ -75,8 +75,12 @@ fun scopes() {
     (identifier)
     (parameters)
     (block
-      (context_expression
-        (identifier)
+      (handle_expression
+        (handler_list
+          (handler_item
+            (user_type
+              (type_identifier))
+            (identifier)))
         (block
           (call_expression
             (identifier)
@@ -170,15 +174,13 @@ fun `read text`(context: String) {
     (identifier)
     (parameters
       (parameter
-        (identifier
-          (_identifier))
+        (identifier)
         (user_type
           (type_identifier))))
     (block
       (property_declaration
         (identifier)
-        (identifier
-          (_identifier)))
+        (identifier))
       (call_expression
         (identifier)
         (arguments

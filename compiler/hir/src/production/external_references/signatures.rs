@@ -46,6 +46,15 @@ where
                 &path.clone().field(4).index(signature_index),
             )?;
         }
+        if let Some(effects) = record.supertype_effects() {
+            for (index, label) in (0_u64..).zip(effects.labels()) {
+                observe(
+                    accumulator,
+                    label,
+                    &path.clone().field(10).field(1).index(index),
+                )?;
+            }
+        }
         for (index, implementation) in record
             .declaration_details()
             .conditional_interfaces()
@@ -94,18 +103,21 @@ where
         match record.source_shape() {
             NominalSourceShapeV1::Enum(shape) => {
                 for (variant_index, variant) in (0_u64..).zip(shape.variants()) {
+                    let variant_path = path.clone().field(8).field(1).index(variant_index);
+                    if let Some(contract) = variant.effect_contract() {
+                        for (index, label) in (0_u64..).zip(contract.labels()) {
+                            observe(
+                                accumulator,
+                                label,
+                                &variant_path.clone().field(4).field(1).index(index),
+                            )?;
+                        }
+                    }
                     for (field_index, field) in (0_u64..).zip(variant.fields()) {
                         observe(
                             accumulator,
                             field.value_type(),
-                            &path
-                                .clone()
-                                .field(8)
-                                .field(1)
-                                .index(variant_index)
-                                .field(3)
-                                .index(field_index)
-                                .field(2),
+                            &variant_path.clone().field(3).index(field_index).field(2),
                         )?;
                     }
                 }
@@ -178,6 +190,15 @@ where
                 parameter.value_type(),
                 &path.clone().field(11).index(index).field(2),
             )?;
+        }
+        if let Some(contract) = record.effect_contract() {
+            for (index, label) in (0_u64..).zip(contract.labels()) {
+                observe(
+                    accumulator,
+                    label,
+                    &path.clone().field(13).field(1).index(index),
+                )?;
+            }
         }
     }
     Ok(())

@@ -7,7 +7,7 @@ use scoop_identity::ConeCoordinate;
 fn imported_alias_descriptions_keep_the_original_name_and_do_not_select_a_use() {
     let mut core = trusted_core();
     let coordinate = ConeCoordinate::new("test", "type-hover", "1.0.0").unwrap();
-    let provider = "package api\npublic struct Box<Element>(val value: Element)\npublic typealias Wrapped<Item> = Box<Item>";
+    let provider = "package api\npublic struct Box<Element>(val value: Element)\npublic typealias Wrapped<Item> = Box<Item>\npublic effect Current<Item>(Item)\npublic required effect Audit\npublic effectalias Recorded = {Audit}";
     let (foundation, interface) = project_dependency_text(&core, &coordinate, provider, &[]);
     let aliases = alias_expansions(interface.type_aliases());
     let imported = core.import_dependency_foundation(&coordinate, &foundation, 195);
@@ -30,7 +30,7 @@ fn imported_alias_descriptions_keep_the_original_name_and_do_not_select_a_use() 
         .import_core_inputs(&core.interface)
         .unwrap()
         .into();
-    let text = "import api.Wrapped as Selected\nimport api.Box as Renamed\nfun broken(): Boolean = missing";
+    let text = "import api.Wrapped as Selected\nimport api.Box as Renamed\nimport api.Current as Request\nimport api.Audit as Marker\nimport api.Recorded as Events\nfun broken(): Boolean = missing";
     let parsed = scoop_parser::parse_recovering(text).unwrap();
     let input = scoop_parser::declaration_source(
         &parsed,
@@ -64,6 +64,18 @@ fn imported_alias_descriptions_keep_the_original_name_and_do_not_select_a_use() 
     }
     let nominal = description(&mut analysis, text, "Renamed", "Renamed");
     assert_eq!(nominal.label, "struct Box<Element>");
+    assert_eq!(
+        description(&mut analysis, text, "Request", "Request").label,
+        "effect Current<Item>"
+    );
+    assert_eq!(
+        description(&mut analysis, text, "Marker", "Marker").label,
+        "required effect Audit"
+    );
+    assert_eq!(
+        description(&mut analysis, text, "Events", "Events").label,
+        "effectalias Recorded"
+    );
     assert_eq!(
         analysis
             .lowerer

@@ -25,8 +25,8 @@ checks = []
 [[steps]]
 name = "modify_core"
 files = [
-  {replace = {path = "${work}/core-source/src/coroutine.scoop", old = "public fun resume(value: T)", new = "public fun resumeWithException(exception: Throwable)"}},
-  {replace = {path = "${work}/core-source/src/coroutine.scoop", old = "public fun resumeWithException(exception: Throwable)\n}", new = "public fun resume(value: T)\n}"}},
+  {replace = {path = "${work}/core-source/src/coroutine.scoop", old = "public fun resume(value: T) !{Throw<Throwable>}", new = "public fun resumeWithException(exception: Throwable) !{Throw<Throwable>}"}},
+  {replace = {path = "${work}/core-source/src/coroutine.scoop", old = "public fun resumeWithException(exception: Throwable) !{Throw<Throwable>}\n}", new = "public fun resume(value: T) !{Throw<Throwable>}\n}"}},
   {copy = {from = "${fixture}/../../coroutines/core-coroutine.scoop", to = "${work}/core-source/src/rebuilt_await.scoop"}},
 ]
 
@@ -99,8 +99,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = []
+checks = [
+  {actual = "${program.diagnostics.length}", equals = 1},
+  {actual = "${program.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${program.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "prepare_link_inputs_isolate"

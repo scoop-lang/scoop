@@ -45,6 +45,7 @@ pub fn parse_package_manifest(
         && (!raw.dependencies.is_empty()
             || !raw.test_dependencies.is_empty()
             || !raw.build_dependencies.is_empty()
+            || raw.diagnostics.is_some()
             || raw.optimization.is_some()
             || raw.sources.is_some()
             || raw.test.sources.is_some()
@@ -124,6 +125,7 @@ pub fn parse_package_manifest(
         test_sources: crate::selection::parse_sources(raw.test.sources, catalog)?,
         isolate_tests: raw.test.isolate.unwrap_or(false),
         native,
+        diagnostics: raw.diagnostics.unwrap_or_default(),
         receiver_profile: crate::receivers::parse(raw.optimization)?,
         windows,
         publish,

@@ -6,7 +6,7 @@ fun <T: ref> keep(value: T): T {
     return value
 }
 
-context(request: Item)
+using(request: Context<Item>)
 fun contextValue(): Long {
     gcCollect()
     return request.value
@@ -50,6 +50,6 @@ fun main() {
     val item = Item(20L)
     println(shared(item))
     println(unreachableCalls(9223372036854775807L))
-    context(item) { println(contextValue()) }
+    handle(Context(item)) { println(contextValue()) }
     println(exceptional(item))
 }

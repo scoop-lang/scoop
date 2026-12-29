@@ -1,5 +1,5 @@
 @Extern(lib = "fixture_native", name = "seed")
-fun seed(): Long
+fun seed(): Long !{}
 
 class Box(val value: Long)
 

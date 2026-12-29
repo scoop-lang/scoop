@@ -64,7 +64,7 @@ impl Lowerer {
         let context = if context.is_empty() {
             String::new()
         } else {
-            format!("context({}) ", context.join(", "))
+            format!("using({}) ", context.join(", "))
         };
         let name = self.source_function_name(function);
         let effects = format!(

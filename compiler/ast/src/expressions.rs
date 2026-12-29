@@ -21,8 +21,8 @@ pub enum Expr {
         span: Span,
     },
     /// A binding scope is a lexical block in the enclosing callable.
-    ContextScope {
-        value: Box<Expr>,
+    Handle {
+        items: Vec<crate::HandlerItem>,
         body: Block,
         span: Span,
     },
@@ -76,6 +76,7 @@ pub enum Expr {
     },
     /// `fun(p: T): R { ... }` / `suspend fun(...) { ... }`.
     AnonymousFunction {
+        effects: crate::EffectSpec,
         label: Option<Ident>,
         receiver: Option<Box<TypeRef>>,
         id: AnonymousFunctionId,
@@ -102,6 +103,9 @@ pub enum Expr {
         span: Span,
     },
     Call(CallExpr),
+    /// An unescaped, unqualified `ask<A>()` or `askOrNone<A>()`. HIR
+    /// determines whether A names an effect or an ordinary type argument.
+    EffectQuery(CallExpr),
     /// General function-value invocation. Bare `name(args)` remains
     /// `CallExpr` so HIR can apply the local-value shadowing rule before
     /// falling back to named overload resolution.
@@ -268,7 +272,7 @@ impl Expr {
             | Expr::Return { span, .. }
             | Expr::LoopJump { span, .. }
             | Expr::Throw { span, .. }
-            | Expr::ContextScope { span, .. }
+            | Expr::Handle { span, .. }
             | Expr::StringLiteral { span, .. }
             | Expr::InterpolatedString { span, .. }
             | Expr::BoolLiteral { span, .. }
@@ -301,7 +305,7 @@ impl Expr {
             Expr::Var(ident) => ident.span,
             Expr::TypeQualifier(ty) => ty.span,
             Expr::FieldAccess(access) => access.span,
-            Expr::Call(call) => call.span,
+            Expr::Call(call) | Expr::EffectQuery(call) => call.span,
         }
     }
 }

@@ -92,8 +92,21 @@ fn ignored_tests_have_callbacks_guarded_by_runtime_selection() {
     let hir::FunctionKind::User(body) = &entry.kind else {
         panic!("generated entry has a body")
     };
+    let hir::StatementKind::Try(guarded) = &body.statements[0].kind else {
+        panic!("the generated entry handles failures outside the test lifecycle")
+    };
+    assert_eq!(guarded.catches.len(), 1);
+    assert!(matches!(
+        &guarded.catches[0].body[0].kind,
+        hir::StatementKind::Return { value }
+            if matches!(
+                value.kind,
+                hir::ExprKind::IntegerLiteral(hir::HirIntegerConstant::Signed32(2))
+            )
+    ));
     assert_eq!(
-        body.statements
+        guarded
+            .body
             .iter()
             .filter(|statement| matches!(statement.kind, hir::StatementKind::If { .. }))
             .count(),

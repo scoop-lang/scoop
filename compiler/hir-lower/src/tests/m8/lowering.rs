@@ -76,8 +76,8 @@ fn catch_local_structure() {
             None,
         )],
     )]);
-    let module = lower_user_with_exceptions(file).expect("the try must lower");
-    let main = &module.functions[module.entry()];
+    let module = library_export(file).expect("the try must lower");
+    let main = &module.functions[library_main(&module)];
     let hir::FunctionKind::User(body) = &main.kind else {
         panic!("main has a user body");
     };
@@ -117,7 +117,7 @@ fn custom_exceptions_extend_open_exception() {
             ],
         ),
     ]);
-    lower_user_with_exceptions(file).expect("exception subclasses must lower");
+    library_export(file).expect("exception subclasses must lower");
 }
 
 /// The built-in exception subclasses are final: inheriting one is an

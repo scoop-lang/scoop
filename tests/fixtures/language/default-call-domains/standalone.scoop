@@ -1,4 +1,4 @@
 package dev.example
 public interface DomainSeed<T> {
-    public fun choose(seed: T, value: T = seed): T
+    public fun choose(seed: T, value: T = seed): T !{Throw<Throwable>}
 }

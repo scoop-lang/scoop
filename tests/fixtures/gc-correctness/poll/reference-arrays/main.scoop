@@ -1,8 +1,8 @@
 package dev.performance
 
 @Extern(lib = "m34_poll_threads", name = "m13_run_many")
-fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
-@Extern(name = "usleep") fun pause(microseconds: UInt): Int
+fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int !{}
+@Extern(name = "usleep") fun pause(microseconds: UInt): Int !{}
 
 fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
 
@@ -36,9 +36,9 @@ fun exercise(worker: Int): Int {
         val text = "moving-" + seed.toString()
         val strings = Array<String>(count) { _ -> text }
         val stringTarget = MutableArray<String>(count) { _ -> "" }
-        val action: (Long) -> Long = { value -> value + first.value }
-        val functions = Array<(Long) -> Long>(count) { _ -> action }
-        val functionTarget = MutableArray<(Long) -> Long>(count) { _ -> action }
+        val action: (Long) -> Long !{} = { value -> value + first.value }
+        val functions = Array<(Long) -> Long !{}>(count) { _ -> action }
+        val functionTarget = MutableArray<(Long) -> Long !{}>(count) { _ -> action }
         val wrapped = MutableArray<MaybeUninit<Node>>(count) { _ -> MaybeUninit<Node>.initialized(last) }
         copyNodes(nodes, target)
         copyInterfaces(views, viewTarget)

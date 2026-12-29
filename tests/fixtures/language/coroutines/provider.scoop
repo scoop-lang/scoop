@@ -45,7 +45,7 @@ public suspend fun awaitLong(gate: Gate<Long>): Long = await(gate)
 public class WaitingTask<T> public constructor(
     public val gate: Gate<T>,
     public val saved: T,
-    public val read: (T) -> Int,
+    public val read: (T) -> Int !{},
     public val counter: Counter
 ) : SuspendTask<T> {
     public override suspend fun run(): T {
@@ -104,9 +104,9 @@ public class DeferredDerivedTask public constructor(public val gate: Gate<Derive
     public override suspend fun run(): DerivedResult = await(this.gate)
 }
 
-public fun <T> constant(value: T): suspend () -> T = suspend { identity(value) }
+public fun <T> constant(value: T): suspend () -> T !{} = suspend { identity(value) }
 
-public fun <T> deferred(gate: Gate<T>, saved: T, read: (T) -> Int, counter: Counter): suspend () -> T = suspend {
+public fun <T> deferred(gate: Gate<T>, saved: T, read: (T) -> Int !{}, counter: Counter): suspend () -> T !{Throw<Throwable>} = suspend {
     val result = await(gate)
     counter.value = read(saved)
     result
@@ -114,13 +114,13 @@ public fun <T> deferred(gate: Gate<T>, saved: T, read: (T) -> Int, counter: Coun
 
 public suspend fun acceptAny(value: Any): Int = 42
 
-public fun widenedFunction(): suspend (Int) -> Any {
-    val exact: suspend (Any) -> Int = ::acceptAny
+public fun widenedFunction(): suspend (Int) -> Any !{} {
+    val exact: suspend (Any) -> Int !{} = ::acceptAny
     return exact
 }
 
 public fun erasedFunction(): Any {
-    val exact: suspend (Any) -> Int = ::acceptAny
+    val exact: suspend (Any) -> Int !{} = ::acceptAny
     return exact
 }
 
@@ -154,7 +154,7 @@ public suspend fun <T> resumedTwice(value: T): T = suspendCoroutine() { continua
 
 public fun <T> recoveringFunction(
     gate: Gate<T>, cleanup: Gate<Unit>, fallback: T, counter: Counter
-): suspend () -> T = suspend {
+): suspend () -> T !{Throw<Throwable>} = suspend {
     try {
         await(gate)
     } catch (_: UnwrapException) {

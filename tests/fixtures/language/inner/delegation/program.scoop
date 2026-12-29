@@ -1,4 +1,4 @@
-interface Number { fun get(): Int }
+interface Number { fun get(): Int !{} }
 class Source(val value: Int) : Number { override fun get(): Int = value }
 open class Outer(val source: Number) {
     inner class Inner : Number by source

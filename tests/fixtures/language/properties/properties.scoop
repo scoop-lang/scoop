@@ -19,7 +19,7 @@ class Derived : Base() {
 }
 
 abstract class Named {
-    abstract val name: String
+    abstract val name: String get() !{}
 }
 
 class Actual : Named() {

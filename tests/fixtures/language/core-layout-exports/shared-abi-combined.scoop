@@ -7,7 +7,7 @@ public struct SharedAbiEmpty() {
 public struct SharedAbiPacket(val marker: UInt8, val payload: Long)
 public struct SharedAbiWide(val packet: SharedAbiPacket, val value: Long)
 public interface SharedAbiSource {
-    public fun packet(first: SharedAbiEmpty, second: SharedAbiEmpty): SharedAbiPacket
+    public fun packet(first: SharedAbiEmpty, second: SharedAbiEmpty): SharedAbiPacket !{}
 }
 public struct SharedAbiValue(val stored: SharedAbiPacket): SharedAbiSource {
     public final override fun packet(first: SharedAbiEmpty, second: SharedAbiEmpty): SharedAbiPacket = stored

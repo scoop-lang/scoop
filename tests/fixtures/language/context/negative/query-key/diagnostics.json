@@ -1,66 +1,66 @@
 [
   {
     "code": "E0602",
-    "message": "dependency function `contextOrNone`: type argument `T` for `T` must satisfy `ref`",
+    "message": "type argument `T` for `T` of type `Context` must satisfy `ref`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 66,
+      "end": 67,
       "kind": "source",
       "path": "main.scoop",
-      "start": 48
+      "start": 66
     },
     "severity": "error"
   },
   {
     "code": "E0602",
-    "message": "dependency function `contextOrNone`: type argument `T` for `T` must satisfy `ref`",
+    "message": "type argument `T` for `T` of type `Context` must satisfy `ref`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 126,
+      "end": 132,
       "kind": "source",
       "path": "main.scoop",
-      "start": 108
+      "start": 131
     },
     "severity": "error"
   },
   {
     "code": "E0602",
-    "message": "dependency function `contextOrNone`: type argument `Int` for `T` must satisfy `ref`",
+    "message": "type argument `Int` for `T` of type `Context` must satisfy `ref`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 171,
+      "end": 182,
       "kind": "source",
       "path": "main.scoop",
-      "start": 151
+      "start": 179
     },
     "severity": "error"
   },
   {
     "code": "E0602",
-    "message": "dependency function `contextOrNone`: type argument `Option<String>` for `T` must satisfy `ref`",
+    "message": "type argument `Option<String>` for `T` of type `Context` must satisfy `ref`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 227,
+      "end": 243,
       "kind": "source",
       "path": "main.scoop",
-      "start": 203
+      "start": 236
     },
     "severity": "error"
   },
   {
     "code": "E0602",
-    "message": "dependency function `contextOrNone`: type argument `Ptr<Int>` for `T` must satisfy `ref`",
+    "message": "type argument `Ptr<Int>` for `T` of type `Context` must satisfy `ref`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 284,
+      "end": 305,
       "kind": "source",
       "path": "main.scoop",
-      "start": 259
+      "start": 297
     },
     "severity": "error"
   }

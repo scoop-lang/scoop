@@ -1,9 +1,9 @@
 package dev.m33.fixture.platform
 
 @Extern(name = "m33_platform_spawn", captureErrno = true)
-private fun spawnNative(function: FunPtr<(Ptr<Unit>) -> Int>, context: Ptr<Unit>): (Ptr<Unit>?, Int)
+private fun spawnNative(function: FunPtr<(Ptr<Unit>) -> Int>, context: Ptr<Unit>): (Ptr<Unit>?, Int) !{}
 @Extern(name = "m33_platform_join", captureErrno = true)
-private fun joinNative(thread: Ptr<Unit>): (Int, Int)
+private fun joinNative(thread: Ptr<Unit>): (Int, Int) !{}
 
 // The fixture consumes each thread exactly once through join.
 public struct Thread(val native: Ptr<Unit>, val observer: ForeignCallback<(Ptr<Unit>) -> Int>)

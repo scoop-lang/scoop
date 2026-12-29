@@ -301,7 +301,9 @@ impl Lowerer {
         expectation: Option<ExpressionExpectation>,
     ) -> Option<hir::Expr> {
         let result = self.lower_expr_with_expectation_inner(expr, sink, expectation);
-        if result.is_none() {
+        if let Some(expr) = &result {
+            self.resolve_call_literal_inputs(expr);
+        } else {
             self.observe_expression_failure();
         }
         result
@@ -360,9 +362,10 @@ impl Lowerer {
                 );
                 None
             }
-            ast::Expr::ContextScope { value, body, span } => {
-                self.lower_context_scope(value, body, *span, sink, expected)
+            ast::Expr::Handle { items, body, span } => {
+                self.lower_effect_scope(items, body, *span, sink, expected)
             }
+            ast::Expr::EffectQuery(call) => self.lower_effect_query(call, sink, expected),
             ast::Expr::InterpolatedString { parts, span } => {
                 self.lower_interpolated_string(parts, *span, sink)
             }
@@ -508,6 +511,7 @@ impl Lowerer {
                 is_suspend,
                 params,
                 return_ty,
+                effects,
                 body,
                 span,
                 ..
@@ -517,6 +521,7 @@ impl Lowerer {
                 *is_suspend,
                 params,
                 return_ty.as_deref(),
+                effects,
                 body,
                 *span,
                 expected,
@@ -530,7 +535,11 @@ impl Lowerer {
             ast::Expr::FieldAccess(access) if access.navigation == ast::Navigation::Safe => {
                 self.lower_safe_field_access(access, sink)
             }
-            ast::Expr::FieldAccess(access) => self.lower_field_access(access, sink, expected),
+            ast::Expr::FieldAccess(access) => {
+                let value = self.lower_field_access(access, sink, expected)?;
+                self.resolve_companion_effect_arguments(&access.receiver, &value);
+                Some(value)
+            }
             ast::Expr::CopyUpdate { base, fields, span } => {
                 self.lower_copy_update(base, fields, *span, sink, expected)
             }
@@ -593,7 +602,10 @@ impl Lowerer {
                 };
                 match navigation {
                     ast::Navigation::Direct => {
-                        self.lower_method_call(receiver, name, call, sink, expected)
+                        let value = self.lower_method_call(receiver, name, call, sink, expected)?;
+                        self.resolve_companion_effect_arguments(receiver, &value);
+                        self.resolve_call_effect_arguments(type_args, &value);
+                        Some(value)
                     }
                     ast::Navigation::Safe => {
                         self.lower_safe_method_call(receiver, name, call, sink, expected)
@@ -666,6 +678,17 @@ impl Lowerer {
             ast::Expr::Try(try_) => self.lower_try_expression(try_, sink, expected),
         };
         if let Some(value) = &lowered {
+            if self.is_effect_type(value.ty)
+                || (matches!(expr, ast::Expr::CallableReference { .. })
+                    && matches!(self.types[value.ty],Type::Function(id) if self.is_effect_type(self.function_types[id].return_type)))
+            {
+                self.error(
+                    scoop_source::DiagnosticCode::E0510,
+                    expr.span(),
+                    "an effect can only be provided in a handle item".into(),
+                );
+                return None;
+            }
             self.materialize_callable_captures(value, sink);
             self.advance_smart_casts(incoming, &sink[start..], Some(value));
             if self.diagnostics.len() == diagnostics_before {

@@ -7,7 +7,7 @@ public struct AnnotationKey(
     /** Human-readable declaration name; it is not the declaration's identity. */
     val displayName: String,
     /** Callback that constructs the annotation declaration's metadata. */
-    val describeBody: () -> AnnotationDeclarationInfo
+    val describeBody: () -> AnnotationDeclarationInfo !{Throw<Throwable>}
 ) : Equals<AnnotationKey> {
     /**
      * Compares annotation declaration identities.
@@ -222,4 +222,4 @@ public fun findAnnotations(items: Array<AnnotationInfo>, key: AnnotationKey): Ar
  * Obtains the compiler-provided identity and description of annotation type A.
  */
 @Intrinsic("annotation_key")
-public fun <A> annotationKey(): AnnotationKey
+public fun <A> annotationKey(): AnnotationKey !{}

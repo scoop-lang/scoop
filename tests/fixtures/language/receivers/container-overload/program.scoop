@@ -1,5 +1,5 @@
-fun choose(value: Array<Int.() -> Int>): Int = 1
-fun choose(value: Array<(Int) -> Int>): Int = 2
+fun choose(value: Array<Int.() -> Int !{}>): Int = 1
+fun choose(value: Array<(Int) -> Int !{}>): Int = 2
 fun main() {
     val action: Int.() -> Int = { this }
     val flat: (Int) -> Int = action

@@ -6,6 +6,7 @@ fn application_origins_resolve_after_declarations_are_reordered() {
     let choice_application = EnumApplicationId::from_raw(0.into());
     let other_application = EnumApplicationId::from_raw(1.into());
     let variant = |name: &str| Variant {
+        effect_contract: None,
         name: name.to_owned(),
         style: VariantStyle::Unit,
         fields: Vec::new(),

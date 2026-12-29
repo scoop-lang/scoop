@@ -141,20 +141,18 @@ test("trailing lambdas belong to the call's argument list", () => {
   );
 });
 
-test("context scopes use blocks while qualified and incomplete forms are calls", () => {
+test("handlers use blocks while qualified and incomplete forms are calls", () => {
   check(
-    "fun f() { context(log) { run() }; service.context(log) { run() }; context(log) }",
+    "fun f() { handle(Logger(log), Blocking) { run() }; service.handle(log) { run() }; handle(log) }",
     (root) => {
-      const scopes = root.descendantsOfType("context_expression");
+      const scopes = root.descendantsOfType("handle_expression");
       assert.equal(scopes.length, 1);
       assert.equal(scopes[0].lastNamedChild.type, "block");
       assert.equal(root.descendantsOfType("lambda_literal").length, 1);
       assert.ok(
         root
           .descendantsOfType("call_expression")
-          .some(
-            (node) => node.childForFieldName("function").text === "context",
-          ),
+          .some((node) => node.childForFieldName("function").text === "handle"),
       );
     },
   );
@@ -234,4 +232,57 @@ test("receiver function types in generic calls keep their callable highlight", a
   } finally {
     highlights.delete();
   }
+});
+
+test("effect contracts remain attached to each arrow and declaration", () => {
+  check(
+    "fun <effect E> invoke(block: () -> Int !E): Int !(E - {Clock}) forbids {UI} where UI !in E = block()",
+    (root) => {
+      const rows = root.descendantsOfType("effect_row");
+      assert.deepEqual(
+        rows.map((row) => row.text),
+        ["!E", "!(E - {Clock})"],
+      );
+      assert.equal(rows[0].parent.type, "function_type");
+      assert.equal(rows[1].parent.type, "function_declaration");
+      const [parameter] = root.descendantsOfType("effect_parameter");
+      const [constraint] = root.descendantsOfType("effect_constraint");
+      assert.equal(parameter.childForFieldName("name").text, "E");
+      assert.equal(constraint.childForFieldName("parameter").text, "E");
+      assert.equal(
+        root.descendantsOfType("effect_exclusion")[0].text,
+        "forbids {UI}",
+      );
+    },
+  );
+});
+
+test("required belongs only to an effect declaration", () => {
+  check(
+    "public required effect Transaction { internal handle }\neffect required\nfun required(required: Int): Int = required",
+    (root) => {
+      const [transaction, marker] =
+        root.descendantsOfType("effect_declaration");
+      assert.equal(transaction.childForFieldName("required").text, "required");
+      assert.equal(transaction.childForFieldName("name").text, "Transaction");
+      assert.equal(marker.childForFieldName("required"), null);
+      assert.equal(marker.childForFieldName("name").text, "required");
+      const [fn] = root.descendantsOfType("function_declaration");
+      assert.equal(fn.childForFieldName("name").text, "required");
+    },
+  );
+});
+
+test("effect keywords remain available as ordinary names", () => {
+  check(
+    "fun effect(using: Int): Int = using\nfun handle(forbids: Int): Int = effect(forbids)",
+    (root) => {
+      const functions = root.descendantsOfType("function_declaration");
+      assert.deepEqual(
+        functions.map((f) => f.childForFieldName("name").text),
+        ["effect", "handle"],
+      );
+      assert.equal(root.descendantsOfType("effect_declaration").length, 0);
+    },
+  );
 });

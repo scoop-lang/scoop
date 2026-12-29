@@ -118,6 +118,14 @@ impl Parser {
             .any(|i| self.nesting[i].braces == 0 && Self::is_top_level_start_at(&self.tokens, i))
     }
 
+    pub(crate) fn required_effect_at(tokens: &[Token], index: usize) -> bool {
+        matches!(&tokens[index].kind, TokenKind::Ident(word) if word == "required")
+            && matches!(
+                tokens.get(index + 1).map(|token| &token.kind),
+                Some(TokenKind::Ident(word)) if word == "effect"
+            )
+    }
+
     fn is_top_level_start_at(tokens: &[Token], index: usize) -> bool {
         match &tokens[index].kind {
             TokenKind::Package
@@ -150,7 +158,10 @@ impl Parser {
                         | "object"
                         | "operator"
                         | "typealias"
-                )
+                        | "effect"
+                        | "effectalias"
+                        | "using"
+                ) || Self::required_effect_at(tokens, index)
             }
             _ => false,
         }
@@ -240,46 +251,14 @@ impl Parser {
 
     fn is_header_recovery_start(&self) -> bool {
         match &self.peek().kind {
-            TokenKind::Package
-            | TokenKind::Import
-            | TokenKind::Suspend
-            | TokenKind::Infix
-            | TokenKind::Fun
-            | TokenKind::Struct
-            | TokenKind::Enum
-            | TokenKind::Class
-            | TokenKind::Interface
-            | TokenKind::Val
-            | TokenKind::Var
-            | TokenKind::At => true,
             TokenKind::Ident(text)
                 if matches!(text.as_str(), "public" | "internal" | "private")
                     && self.next_is_import() =>
             {
                 true
             }
-            TokenKind::Ident(text) => {
-                self.peek().newline_before
-                    && matches!(
-                        text.as_str(),
-                        "public"
-                            | "internal"
-                            | "private"
-                            | "protected"
-                            | "const"
-                            | "lateinit"
-                            | "inner"
-                            | "open"
-                            | "final"
-                            | "abstract"
-                            | "override"
-                            | "sealed"
-                            | "object"
-                            | "operator"
-                            | "typealias"
-                    )
-            }
-            _ => false,
+            TokenKind::Ident(_) if !self.peek().newline_before => false,
+            _ => self.is_top_level_start(),
         }
     }
 

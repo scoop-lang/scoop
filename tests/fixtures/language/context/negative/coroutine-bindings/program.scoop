@@ -1,0 +1,27 @@
+effect Start(Int)
+effect Register(Int)
+
+fun launch(completion: Continuation<Int>) !{Throw<Throwable>} {
+    startCoroutine(suspend { ask<Start>() }, completion)
+}
+
+suspend fun pause(): Int !{Throw<Throwable>} =
+    suspendCoroutine<Int> { it.resume(ask<Register>()) }
+
+suspend fun cancellable(): Int !{Throw<Throwable>} =
+    suspendCancellableCoroutine<Int> { it.tryResume(ask<Register>()) }
+
+suspend fun scoped(): Int !{Throw<Throwable>} =
+    coroutineScope<Int> {
+        ask<Context<Job>>()
+        this.async<Int> suspend {
+            ask<Context<Job>>()
+            ask<Start>()
+        }.await()
+    }
+
+class BadTask : SuspendTask<Int> {
+    public override suspend fun run(): Int = ask<Start>()
+}
+
+fun main() {}

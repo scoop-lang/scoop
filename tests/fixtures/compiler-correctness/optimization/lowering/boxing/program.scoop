@@ -1,7 +1,7 @@
 struct Value(val number: Int)
 struct Empty()
 enum Code: Int { Answer = 42 }
-interface Read { fun read(): Int }
+interface Read { fun read(): Int !{} }
 struct Reader(val number: Int) : Read {
     public override fun read(): Int = number
 }

@@ -23,6 +23,21 @@ fn description(
 }
 
 #[test]
+fn effect_hovers_keep_the_source_declaration_instead_of_the_generated_class() {
+    let library = "package api\npublic effect Current<T>(T) { internal handle }\npublic required effect Audit\npublic effectalias Recorded = {Audit}";
+    let text =
+        "import api.Current as Key\nimport api.Audit as Marker\nimport api.Recorded as Events";
+    let mut analysis = analyze_files(&[("src/api.scoop", library), ("src/types.scoop", text)]);
+    for (name, expected) in [
+        ("Key", "public effect Current<T>(T) { internal handle }"),
+        ("Marker", "public required effect Audit"),
+        ("Events", "public effectalias Recorded = {Audit}"),
+    ] {
+        assert_eq!(description(&mut analysis, text, name, name).label, expected);
+    }
+}
+
+#[test]
 fn original_declarations_and_applied_aliases_survive_an_unchecked_body() {
     let text = "struct Box<元素>(val value: 元素)\ntypealias Wrapped<项目> = Box<项目>\nfun <调用> editing(value: Wrapped<调用>): Box<调用> = missing";
     let mut analysis = analyze_files(&[("src/types.scoop", text)]);

@@ -135,6 +135,9 @@ pub(crate) fn method_full(
 ) -> FunctionDecl {
     FunctionDecl {
         signature: ast::FunctionSignature {
+            effects: Default::default(),
+            effect_params: Vec::new(),
+            effect_constraints: Vec::new(),
             inline_hint: false,
             context_parameters: Vec::new(),
             annotations: Vec::new(),
@@ -278,6 +281,7 @@ pub(crate) fn generic_struct_decl_full(
 ) -> Decl {
     Decl::Struct(AstStructDecl {
         header: ast::StructHeader {
+            constructor_effects: Default::default(),
             annotations: vec![],
             visibility: ast::VisibilitySyntax::Omitted,
             name: ident(name),

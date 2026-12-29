@@ -21,7 +21,13 @@
 (enum_variant name: (identifier) @constant)
 (parameter name: (identifier) @variable.parameter)
 (class_parameter name: (identifier) @variable.member)
-(context_parameter name: (identifier) @variable.parameter)
+(using_parameter name: (identifier) @variable.parameter)
+(requirement_parameter name: (identifier) @variable.parameter)
+(effect_declaration name: (identifier) @type)
+(effect_declaration required: "required" @keyword)
+(effect_alias name: (identifier) @type)
+(effect_parameter name: (identifier) @type.parameter)
+(effect_constraint parameter: (identifier) @type.parameter)
 (lambda_parameter name: (identifier) @variable.parameter)
 (accessor parameter: (identifier) @variable.parameter)
 (argument name: (identifier) @variable.parameter)
@@ -51,7 +57,7 @@
 
 ["package" "import" "typealias" "class" "struct" "enum" "interface" "object"
  "companion" "annotation" "fun" "val" "var" "constructor" "init" "release"
- "context" "where" "requires" "get" "set" "by" "reified" "vararg"
+ "effect" "effectalias" "forbids" "using" "handle" "where" "requires" "get" "set" "by" "reified" "vararg"
  "crossinline" "noinline" "suspend" "public" "internal" "private" "protected"
  "override"] @keyword
 ["if" "else" "when" "case"] @keyword.conditional

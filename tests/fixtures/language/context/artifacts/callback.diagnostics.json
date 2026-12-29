@@ -1,0 +1,80 @@
+[
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !{Tenant} does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
+      "end": 166,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 154
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !{Tenant} does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
+      "end": 220,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 194
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !Ω does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
+      "end": 269,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 253
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !Ω does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
+      "end": 321,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 305
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !Ω does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
+      "end": 364,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 347
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value (() -> _ !{}) -> _ !{} does not satisfy the required effect contract (() -> _ !Ω) -> _ !Ω",
+    "notes": [],
+    "origin": {
+      "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
+      "end": 401,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 382
+    },
+    "severity": "error"
+  }
+]

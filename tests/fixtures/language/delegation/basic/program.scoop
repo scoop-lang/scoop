@@ -1,4 +1,4 @@
-interface Read { fun read(): Int; fun selfRead(): Int = read() }
+interface Read { fun read(): Int !{Throw<Throwable>}; fun selfRead(): Int = read() }
 class Impl(val number: Int) : Read { override fun read(): Int = number }
 class Host(delegate: Read) : Read by delegate { override fun read(): Int = 100 }
 var current: Read = Impl(42)

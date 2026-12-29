@@ -1,9 +1,12 @@
 #!/path/to/scoop run
-//! dep: scoop:scoop.std:0.1.0
+//! dep: scoop:scoop.std:0.1.2
 import scoop.uuid.Uuid
 
 fun main(args: Array<String>) {
     println(Uuid(0uL, 0uL))
     var index = 1L
-    while (index < args.size) { println(args[index]); index += 1L }
+    while (index < args.size) {
+        println(args[index]);
+        index += 1L
+    }
 }

@@ -60,6 +60,7 @@ impl Lowerer {
                         .try_into()
                         .expect("source requirements fit u32"),
                 };
+                self.record_requirement_effects(id, &call.effects);
                 parameter.requirements.push(hir::MemberRequirement {
                     id,
                     contract,

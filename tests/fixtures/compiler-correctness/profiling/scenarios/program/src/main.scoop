@@ -1,6 +1,6 @@
 package dev.profiling
 
-interface Row { fun value(i: Int): Int }
+interface Row { fun value(i: Int): Int !{} }
 class First : Row { override fun value(i: Int): Int = i + 1 }
 class Second : Row { override fun value(i: Int): Int = i + 2 }
 

@@ -128,6 +128,15 @@ impl Lowerer {
                     .collect::<Result<Vec<_>, ImportedSignatureTypeError>>()?;
                 Ok(hir::Variant {
                     name: names.name.clone(),
+                    effect_contract: variant
+                        .effect_contract()
+                        .map(|c| {
+                            c.try_map(|label| {
+                                self.imported_signature_type_with_bindings(label, &bindings)
+                            })
+                        })
+                        .transpose()?
+                        .map(Box::new),
                     style: match variant.style() {
                         hir::EnumSourceVariantStyleV1::Unit => hir::VariantStyle::Unit,
                         hir::EnumSourceVariantStyleV1::Positional => hir::VariantStyle::Positional,
@@ -145,13 +154,7 @@ impl Lowerer {
             .expect("the enum builder registered its identity")
             .definition
             .variants = variants;
-        let mut interfaces = declaration
-            .interface
-            .exact_supertypes()
-            .values()
-            .iter()
-            .map(|parent| self.imported_signature_type_with_bindings(parent, &bindings))
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut interfaces = self.imported_nominal_parents(&declaration.interface, &bindings)?;
         interfaces.retain(|ty| matches!(self.types[*ty], hir::Type::Interface(_)));
         self.loaded_enum_definitions
             .get_mut(&owner)

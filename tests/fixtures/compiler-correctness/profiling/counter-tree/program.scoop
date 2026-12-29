@@ -1,5 +1,5 @@
 @Extern(lib = "profiling_threads", name = "m13_run_many")
-fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
+fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int !{}
 
 fun chooseTree(n: Int, depth: Int): Int {
     if (depth > 0) return chooseTree(n, depth - 1) + 1

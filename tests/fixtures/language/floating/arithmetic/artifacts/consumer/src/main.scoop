@@ -22,13 +22,13 @@ import dev.m30.bridge.wideRemainder
 struct Annotated(val value: Scalar)
 
 @Extern(lib = "fixture_native", name = "float_from_bits")
-fun fromFloatBits(value: UInt): Scalar
+fun fromFloatBits(value: UInt): Scalar !{}
 @Extern(lib = "fixture_native", name = "double_from_bits")
-fun fromDoubleBits(value: ULong): Wide
+fun fromDoubleBits(value: ULong): Wide !{}
 @Extern(lib = "fixture_native", name = "float_bits")
-fun floatBits(value: Scalar): UInt
+fun floatBits(value: Scalar): UInt !{}
 @Extern(lib = "fixture_native", name = "double_bits")
-fun doubleBits(value: Wide): ULong
+fun doubleBits(value: Wide): ULong !{}
 
 fun check(value: Boolean) {
     if (!value) { throw IllegalStateException(Some("floating artifact assertion failed")) }

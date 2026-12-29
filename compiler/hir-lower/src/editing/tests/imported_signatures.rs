@@ -7,7 +7,7 @@ use scoop_identity::ConeCoordinate;
 fn imported_hovers_preserve_declaration_binders_and_default_origins() {
     let mut core = trusted_core();
     let coordinate = ConeCoordinate::new("test", "imported-hover", "1.0.0").unwrap();
-    let provider = "public class Box<Element> public constructor(public val item: Element) { public fun read(): Element = item }\npublic fun <Item> pass(value: Item): Item = value\npublic fun choose(value: Boolean = true): Boolean = value\npublic fun <Item> Box<Item>.extension(value: Item): Item = value\n@NoGC public fun native(value: Int): Int = value";
+    let provider = "public class Box<Element> public constructor(public val item: Element) { public fun read(): Element = item }\npublic effect Read<Item>(Item)\npublic fun <Item> pass(value: Item): Item !{Read<Item>} = value\npublic fun choose(value: Boolean = true): Boolean = value\npublic fun <Item> Box<Item>.extension(value: Item): Item = value\n@NoGC public fun native(value: Int): Int = value";
     let (foundation, interface) = project_dependency_text(&core, &coordinate, provider, &[]);
     let aliases = alias_expansions(interface.type_aliases());
     let imported = core.import_dependency_foundation(&coordinate, &foundation, 187);
@@ -96,6 +96,12 @@ fn imported_hovers_preserve_declaration_binders_and_default_origins() {
         let result = analysis
             .describe_declaration_type(&binders, signature.result)
             .unwrap();
+        if signature.name == "pass" {
+            assert_eq!(
+                analysis.imported_effects(&signature).as_deref(),
+                Some("Published call !{Read<Item>}")
+            );
+        }
         match signature.name.as_str() {
             "equals" => {
                 assert_eq!(result.name, "Boolean");

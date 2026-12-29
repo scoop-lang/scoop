@@ -1,0 +1,9 @@
+effect Network
+fun load() !{Network} {}
+fun skip(block: () -> Unit !{Network}) !{} {}
+fun invokeNow(block: () -> Unit !{}) !{} { block() }
+fun use(flag: Boolean) {
+    val selected = if (flag) ::skip else ::invokeNow
+    selected { load() }
+}
+fun main() {}

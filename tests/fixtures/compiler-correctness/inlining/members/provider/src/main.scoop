@@ -1,6 +1,6 @@
 package dev.performance.members.provider
 
-public interface Reader { public fun read(): Long }
+public interface Reader { public fun read(): Long !{} }
 public interface Label { public fun label(): Long = 7L }
 
 public struct Amount(val value: Long) : Reader {

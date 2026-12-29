@@ -1,2 +1,2 @@
-fun read() { context(1) {} }
+fun read() { handle(Context(1)) {} }
 fun main() {}

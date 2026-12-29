@@ -15,8 +15,8 @@ public open class SharedCallableBase(public val stored: Int) : SharedCallableVie
 }
 
 internal abstract class SharedCallableAgain : SharedCallableBase(0) {
-    public abstract override fun run(value: SharedCallableToken): SharedCallableToken
-    internal abstract override fun hiddenSlot(value: SharedCallableToken): SharedCallableToken
+    public abstract override fun run(value: SharedCallableToken): SharedCallableToken !{}
+    internal abstract override fun hiddenSlot(value: SharedCallableToken): SharedCallableToken !{}
 }
 
 internal class SharedCallableImpl : SharedCallableAgain() {

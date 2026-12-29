@@ -1,11 +1,11 @@
 @Extern(lib = "fixture_native", name = "m13_run_many")
-fun runMany(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
+fun runMany(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int !{}
 
 @Extern(lib = "fixture_native", name = "m13_callback_barrier")
-fun barrier()
+fun barrier() !{}
 
 @GCLeaf @Extern(lib = "fixture_native", name = "m33_observe")
-fun leafObserve(mode: Int, value: Int): Int
+fun leafObserve(mode: Int, value: Int): Int !{}
 
 class Cell(val value: Int)
 

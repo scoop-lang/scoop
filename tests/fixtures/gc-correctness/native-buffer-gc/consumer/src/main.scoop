@@ -2,12 +2,12 @@ package dev.m45
 import scoop.platform.memory.NativeByteBuffer
 import scoop.platform.system.*
 
-@GCLeaf @Extern(name = "m45_positive") private fun positive(): Long
-@GCLeaf @Extern(name = "m45_negative") private fun negative(): Long
-@GCLeaf @Extern(name = "m45_notifications") private fun notifications(): Int
-@GCLeaf @Extern(name = "m45_fail_next") private fun failNext()
-@GCLeaf @Extern(name = "m45_free_count") private fun freeCount(): Int
-@GCLeaf @Extern(name = "m45_no_memory") private fun noMemory(): Int
+@GCLeaf @Extern(name = "m45_positive") private fun positive(): Long !{}
+@GCLeaf @Extern(name = "m45_negative") private fun negative(): Long !{}
+@GCLeaf @Extern(name = "m45_notifications") private fun notifications(): Int !{}
+@GCLeaf @Extern(name = "m45_fail_next") private fun failNext() !{}
+@GCLeaf @Extern(name = "m45_free_count") private fun freeCount(): Int !{}
+@GCLeaf @Extern(name = "m45_no_memory") private fun noMemory(): Int !{}
 
 private fun verify(value: Boolean) {
     if (!value) throw IllegalStateException(Some("native buffer lifecycle assertion failed"))

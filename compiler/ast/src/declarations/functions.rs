@@ -77,6 +77,7 @@ impl std::ops::Deref for FunctionHeaderRef<'_> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FunctionSignature {
+    pub effects: crate::EffectSpec,
     pub inline_hint: bool,
     pub context_parameters: Vec<crate::ContextParameter>,
     /// Compiler-recognized annotations in source order (spec 9.4 / M12).
@@ -101,6 +102,8 @@ pub struct FunctionSignature {
     /// Generic type parameters (`fun <T> f(...)`); empty for
     /// non-generic functions.
     pub type_params: Vec<TypeParamDecl>,
+    pub effect_params: Vec<Ident>,
+    pub effect_constraints: Vec<crate::EffectConstraint>,
     pub params: Vec<Param>,
     /// An omitted result is inferred for an expression body and is `Unit`
     /// for a block or omitted body.

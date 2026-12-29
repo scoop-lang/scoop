@@ -2,7 +2,7 @@ package dev.m34
 
 public interface Marker {}
 public interface RootView : Marker {
-    public fun amount(): Int
+    public fun amount(): Int !{}
     public fun label(): String = "root"
 }
 public interface LeftView : RootView {
@@ -12,7 +12,7 @@ public interface LeftView : RootView {
 public interface RightView : RootView {
     public fun right(): Int = amount() + 2
 }
-public interface DiamondView : LeftView, RightView { public fun own(): Int }
+public interface DiamondView : LeftView, RightView { public fun own(): Int !{} }
 
 public open class ProjectionBase public constructor(public val value: Int) : DiamondView {
     public override fun amount(): Int = value
@@ -42,7 +42,7 @@ public fun smartView(value: Any): Int {
 }
 
 public interface GenericParent<T> {
-    public fun load(): T
+    public fun load(): T !{}
     public fun echo(value: T): T = value
 }
 public interface GenericChild<T> : GenericParent<T> { public fun tag(): Int = 7 }
@@ -56,7 +56,7 @@ public fun providerIntView(): GenericChild<Int> = GenericView<Int>(19)
 
 public interface ExactLabel<T> { public fun label(): Int = 31 }
 public interface BothLabels : ExactLabel<Int>, ExactLabel<String> {
-    public override fun label(): Int
+    public override fun label(): Int !{}
 }
 public class MixedLabels public constructor() : BothLabels {
     public override fun label(): Int = 31

@@ -17,6 +17,12 @@ impl DeclarationInput<'_> {
                         is_extension: declaration.receiver_ty.is_some(),
                     },
                 ),
+                Decl::Effect(declaration) => {
+                    (&declaration.name, declaration.visibility, Kind::Effect)
+                }
+                Decl::EffectAlias(declaration) => {
+                    (&declaration.name, declaration.visibility, Kind::Effect)
+                }
                 Decl::TypeAlias(declaration) => {
                     (&declaration.name, declaration.visibility, Kind::Type)
                 }

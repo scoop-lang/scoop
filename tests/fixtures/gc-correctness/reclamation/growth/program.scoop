@@ -1,7 +1,7 @@
-@Extern(lib = "m34_reclamation", name = "m34_region_stress") fun stressMode(): Boolean
-@Extern(lib = "m34_reclamation", name = "m34_region_count") fun regionCount(): ULong
-@Extern(lib = "m34_reclamation", name = "m34_reclamation_unmapped") fun unmappedBytes(): ULong
-@Extern(lib = "m34_reclamation", name = "m34_reclamation_discards") fun discardCalls(): ULong
+@Extern(lib = "m34_reclamation", name = "m34_region_stress") fun stressMode(): Boolean !{}
+@Extern(lib = "m34_reclamation", name = "m34_region_count") fun regionCount(): ULong !{}
+@Extern(lib = "m34_reclamation", name = "m34_reclamation_unmapped") fun unmappedBytes(): ULong !{}
+@Extern(lib = "m34_reclamation", name = "m34_reclamation_discards") fun discardCalls(): ULong !{}
 
 class Item(val value: Long)
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }

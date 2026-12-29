@@ -1,9 +1,9 @@
 @Extern(lib = "fixture_native", name = "m33_shutdown_start_callback")
-fun startCallback(function: FunPtr<(Ptr<Unit>) -> Int>, context: Ptr<Unit>)
+fun startCallback(function: FunPtr<(Ptr<Unit>) -> Int>, context: Ptr<Unit>) !{}
 @Extern(lib = "fixture_native", name = "m33_shutdown_hold")
-fun holdCallback()
+fun holdCallback() !{}
 @Extern(lib = "fixture_native", name = "m33_shutdown_register_atexit")
-fun registerAtExit()
+fun registerAtExit() !{}
 
 struct Payload(val label: String, val value: Int)
 

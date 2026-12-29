@@ -10,7 +10,7 @@ private class LexicalScopeExecutorTest {
         val gate = DriveGate()
         val done = DriveCompletion<Int>()
         val children = AtomicInt(0)
-        context(DriveMarker(37)) {
+        handle(Context(DriveMarker(37))) {
             startDispatchedCoroutine(
                 executor,
                 {

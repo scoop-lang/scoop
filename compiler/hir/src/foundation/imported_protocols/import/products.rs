@@ -225,6 +225,22 @@ impl ImportedCoreExceptionProtocol {
                 foundation,
                 &protocol.missing_context_exception_constructor,
             )?,
+            recoverable_exception: foundation
+                .source_nominal(protocol.recoverable_exception)
+                .ok_or_else(|| {
+                    missing(
+                        CoreProtocolIdentityKind::Type,
+                        protocol.recoverable_exception,
+                    )
+                })?,
+            resource_use_exception: foundation
+                .source_nominal(protocol.resource_use_exception)
+                .ok_or_else(|| {
+                    missing(
+                        CoreProtocolIdentityKind::Type,
+                        protocol.resource_use_exception,
+                    )
+                })?,
         })
     }
 }

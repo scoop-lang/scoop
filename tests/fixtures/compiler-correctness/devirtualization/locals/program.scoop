@@ -1,4 +1,4 @@
-interface Value { fun get(): Int }
+interface Value { fun get(): Int !{} }
 open class Base(val number: Int) : Value {
     public override fun get(): Int = number
 }

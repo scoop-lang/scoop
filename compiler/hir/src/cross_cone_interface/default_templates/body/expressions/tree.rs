@@ -84,6 +84,9 @@ impl DefaultExpressionV1 {
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum DefaultExpressionKindV1 {
+    ContextQuery {
+        required: bool,
+    },
     ContextLookup {
         declaration: DefaultCallableDeclarationV1,
         parameter: crate::ContextParameterIndex,
@@ -492,7 +495,8 @@ fn validate_kind(kind: &DefaultExpressionKindV1) -> Result<(), DefaultExpression
             require_u32_len(captures.len(), DefaultExpressionBuildError::TooManyCaptures)?;
             require_arguments(arguments)?;
         }
-        DefaultExpressionKindV1::ContextLookup { .. }
+        DefaultExpressionKindV1::ContextQuery { .. }
+        | DefaultExpressionKindV1::ContextLookup { .. }
         | DefaultExpressionKindV1::StringLiteral { .. }
         | DefaultExpressionKindV1::ByteArrayLiteral(_)
         | DefaultExpressionKindV1::ByteArrayConstant { .. }

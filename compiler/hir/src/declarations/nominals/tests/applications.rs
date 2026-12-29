@@ -14,6 +14,7 @@ fn applied_field_and_variant_refs_close_owner_and_index_relations() {
         first_application,
         vec![
             Variant {
+                effect_contract: None,
                 name: "Data".to_string(),
                 style: VariantStyle::Named,
                 fields: vec![Field {
@@ -22,6 +23,7 @@ fn applied_field_and_variant_refs_close_owner_and_index_relations() {
                 }],
             },
             Variant {
+                effect_contract: None,
                 name: "Empty".to_string(),
                 style: VariantStyle::Unit,
                 fields: Vec::new(),
@@ -42,6 +44,7 @@ fn applied_field_and_variant_refs_close_owner_and_index_relations() {
         "Other",
         other_application,
         vec![Variant {
+            effect_contract: None,
             name: "Data".to_string(),
             style: VariantStyle::Unit,
             fields: Vec::new(),
@@ -280,6 +283,7 @@ fn applied_enum_refs_revalidate_coordinates_in_target_stores() {
         EnumApplicationId::from_raw(0.into()),
         vec![
             Variant {
+                effect_contract: None,
                 name: "Data".to_string(),
                 style: VariantStyle::Named,
                 fields: vec![Field {
@@ -288,6 +292,7 @@ fn applied_enum_refs_revalidate_coordinates_in_target_stores() {
                 }],
             },
             Variant {
+                effect_contract: None,
                 name: "Empty".to_string(),
                 style: VariantStyle::Unit,
                 fields: Vec::new(),
@@ -298,6 +303,7 @@ fn applied_enum_refs_revalidate_coordinates_in_target_stores() {
         "Other",
         EnumApplicationId::from_raw(1.into()),
         vec![Variant {
+            effect_contract: None,
             name: "Data".to_string(),
             style: VariantStyle::Named,
             fields: vec![Field {
@@ -325,6 +331,7 @@ fn applied_enum_refs_revalidate_coordinates_in_target_stores() {
         EnumApplicationId::from_raw(0.into()),
         vec![
             Variant {
+                effect_contract: None,
                 name: "ForeignData".to_string(),
                 style: VariantStyle::Named,
                 fields: vec![
@@ -339,11 +346,13 @@ fn applied_enum_refs_revalidate_coordinates_in_target_stores() {
                 ],
             },
             Variant {
+                effect_contract: None,
                 name: "ForeignEmpty".to_string(),
                 style: VariantStyle::Unit,
                 fields: Vec::new(),
             },
             Variant {
+                effect_contract: None,
                 name: "ForeignExtra".to_string(),
                 style: VariantStyle::Named,
                 fields: vec![Field {

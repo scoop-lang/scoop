@@ -1,0 +1,47 @@
+effect OutOfRange
+fun report() !{OutOfRange} {}
+
+fun sum(a: Array<Int>): Int !{} {
+    var result = 0
+    try {
+        for (i in 0L..<a.size) {
+            try { result = result + a[i] }
+            catch (_: IndexOutOfBoundsException) { report() }
+        }
+    } catch (_: Throwable) { return 0 }
+    return result
+}
+
+fun read(a: Array<Int>, i: Long): Int !{} {
+    if (i < 0L || i >= a.size) return 0
+    return a[i]
+}
+
+fun bump(a: MutableArray<Int>, i: Long) !{} {
+    if (0L <= i && i < a.size) a[i] = a[i] + 1
+}
+
+fun head(a: Array<Int>): Int !{} = if (a.size > 0L) a[0L] else 0
+
+fun quotient(n: Int, d: Int): Int !{} {
+    if (d == 0) return 0
+    return n / d
+}
+
+fun unpack(x: Int?): Int !{} = when (x) {
+    case Some(_) -> x!!
+    case None -> 0
+}
+
+fun guarded(x: Int?): Int !{} = if (x.isSome) x!! else 0
+
+fun present(x: Int?): Int !{} {
+    if (x.isNone) return 0
+    return x!!
+}
+
+fun main() !{} {
+    val a = [22, 20]
+    val divisor = read(a, 0L) - unpack(Some(21))
+    println(quotient(sum(a), divisor))
+}

@@ -11,13 +11,13 @@ package demo
 @CLayout struct Record(val flag: Boolean, val value: Part, val tail: Int)
 
 @Extern(name = "negate")
-private fun negate(value: Wrapper): Wrapper
+private fun negate(value: Wrapper): Wrapper !{}
 
 @Extern(name = "transform")
-private fun transform(left: Record, right: Record, increment: Int8, amount: UInt16): Record
+private fun transform(left: Record, right: Record, increment: Int8, amount: UInt16): Record !{}
 
 @Extern(name = "grow")
-private fun grow(local: Ptr<Int>, global: Ptr<Int>, first: Ptr<Int>, alias: Ptr<Int>): Int
+private fun grow(local: Ptr<Int>, global: Ptr<Int>, first: Ptr<Int>, alias: Ptr<Int>): Int !{}
 
 @Unsafe
 fun main() {

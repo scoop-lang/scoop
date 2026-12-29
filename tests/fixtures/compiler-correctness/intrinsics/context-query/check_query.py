@@ -23,7 +23,7 @@ for body in queries:
         "@scoop_rt_prepare_throwable(",
         "\n    throw ",
         "landingpad",
-        "missing context ",
+        "missing binding ",
     ):
         assert forbidden not in body, body
 

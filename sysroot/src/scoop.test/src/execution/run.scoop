@@ -3,7 +3,7 @@ package scoop.test.execution
 import scoop.test.AssertionFailure
 
 /** Records assertion failures at the assertion's location; other exceptions are attributed to the test action's declaration. */
-private fun execute(action: TestAction, phase: TestPhase): TestFailure? {
+private fun execute(action: TestAction, phase: TestPhase): TestFailure? !{} {
     try {
         action.call()
         return None
@@ -19,8 +19,8 @@ private fun execute(action: TestAction, phase: TestPhase): TestFailure? {
  */
 public fun runTestCase(
     location: SourceLocation = currentSourceLocation(),
-    initialize: () -> TestActions
-): TestResult {
+    initialize: () -> TestActions !{Throw<Throwable>}
+): TestResult !{} {
     val actions: TestActions = try {
         initialize()
     } catch (error: Throwable) {

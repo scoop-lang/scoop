@@ -1,6 +1,6 @@
 @Extern(lib = "m34_poll_threads", name = "m13_run_many")
-fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
-@Extern(name = "usleep") fun pause(microseconds: UInt): Int
+fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int !{}
+@Extern(name = "usleep") fun pause(microseconds: UInt): Int !{}
 
 fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
 

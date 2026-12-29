@@ -6,7 +6,7 @@ public interface Disposable {
     /**
      * Releases the resource according to the implementation's ownership contract.
      */
-    public fun dispose()
+    public fun dispose() !{Throw<Throwable>}
 }
 
 /**
@@ -16,7 +16,7 @@ public interface Closeable : Disposable {
     /**
      * Closes the resource according to its ownership contract.
      */
-    public fun close()
+    public fun close() !{Throw<Throwable>}
     /**
      * Delegates disposal to close.
      */

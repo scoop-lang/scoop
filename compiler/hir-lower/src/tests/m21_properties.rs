@@ -3,6 +3,7 @@ use super::*;
 fn getter(expression: Expr) -> ast::AccessorSyntax {
     ast::AccessorSyntax {
         getter: Some(ast::GetterDecl {
+            effects: Default::default(),
             inline_hint: false,
             annotations: Vec::new(),
             body: ast::AccessorBodySyntax::Expr(Box::new(expression)),

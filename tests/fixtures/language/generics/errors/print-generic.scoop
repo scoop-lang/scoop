@@ -2,6 +2,11 @@ fun <T> f(x: T) {
     println(x)
 }
 
+class MerelyNamed() {
+    final fun toString(): String = "MerelyNamed"
+}
+
 fun main() {
     f(1)
+    println(MerelyNamed())
 }

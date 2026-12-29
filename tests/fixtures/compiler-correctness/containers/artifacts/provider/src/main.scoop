@@ -1,6 +1,6 @@
 package dev.m34.compact.provider
 
-public interface Read { public fun value(): Int }
+public interface Read { public fun value(): Int !{} }
 public class Cell public constructor(val number: Int) : Read {
     public override fun value(): Int = number
 }

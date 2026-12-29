@@ -100,6 +100,8 @@ pub(super) fn install_with_intrinsics_at(
         )
         .0;
     let exception_protocol = CoreExceptionProtocolV1 {
+        recoverable_exception: builder.concrete_type(),
+        resource_use_exception: builder.concrete_type(),
         throwable: exception_classes[0],
         throwable_constructor: exception_constructors[0].clone(),
         unwrap_exception: exception_classes[1],

@@ -81,9 +81,15 @@ pub struct ConeManifestSemantic {
     windows: crate::WindowsConfig,
     #[serde(default)]
     receiver_profile: crate::ReceiverProfile,
+    #[serde(default)]
+    diagnostics: crate::DiagnosticPolicy,
 }
 
 impl ConeManifestSemantic {
+    pub fn deny_unhandled_throw(&self) -> bool {
+        self.diagnostics.deny_unhandled_throw()
+    }
+
     pub fn receiver_profile(&self) -> &crate::ReceiverProfile {
         &self.receiver_profile
     }

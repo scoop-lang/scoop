@@ -1,19 +1,19 @@
 package dev.unwind
 
 @Extern(lib = "native_three", name = "native_probe1")
-fun first(): Int
+fun first(): Int !{}
 
 @Extern(lib = "native_three", name = "native_probe2")
-fun second(): Int
+fun second(): Int !{}
 
 @Extern(lib = "native_three", name = "native_probe3")
-fun third(): Int
+fun third(): Int !{}
 
 @Extern(lib = "native_three", name = "native_cleanups")
-fun cleanups(): Int
+fun cleanups(): Int !{}
 
 @Extern(lib = "native_three", name = "native_personalities_called")
-fun personalitiesCalled(): Int
+fun personalitiesCalled(): Int !{}
 
 class Failure : Exception(Some("failure"))
 

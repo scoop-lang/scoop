@@ -13,6 +13,7 @@ impl Parser {
             return self.parse_labeled_callable();
         }
         let token = self.peek().clone();
+        let query = matches!(&token.kind, TokenKind::Ident(text) if matches!(text.as_str(), "ask" | "askOrNone"));
         match token.kind {
             TokenKind::Return => self.parse_return_expression(),
             TokenKind::Ident(ref text)
@@ -93,8 +94,8 @@ impl Parser {
             }
             TokenKind::Break | TokenKind::Continue => self.parse_loop_jump_expression(),
             TokenKind::Ident(ref text) if text == "try" => self.parse_try_expression(),
-            TokenKind::Ident(ref text) if text == "context" && self.starts_context_scope() => {
-                self.parse_context_scope()
+            TokenKind::Ident(ref text) if text == "handle" && self.starts_handle_expression() => {
+                self.parse_handle_expression()
             }
             TokenKind::Ident(ref text) if text == "super" => {
                 self.pos += 1;
@@ -125,11 +126,14 @@ impl Parser {
                 // resolves enum variant construction from that shape.
                 let type_args = self.parse_explicit_call_type_args()?;
                 if matches!(self.peek().kind, TokenKind::LParen) || self.starts_trailing_lambda() {
-                    return self.parse_call(
-                        ident,
-                        type_args,
-                        self.fragment_is_complete(checkpoint),
-                    );
+                    let expression =
+                        self.parse_call(ident, type_args, self.fragment_is_complete(checkpoint))?;
+                    return Ok(match expression {
+                        Expr::Call(call) if query && is_effect_query(&call) => {
+                            Expr::EffectQuery(call)
+                        }
+                        other => other,
+                    });
                 }
                 Ok(Expr::Var(ident))
             }
@@ -391,4 +395,17 @@ impl Parser {
             })
         }
     }
+}
+
+fn is_effect_query(call: &CallExpr) -> bool {
+    use scoop_ast::{CallTypeArgument, TypeRefKind};
+    let [CallTypeArgument::Explicit(ty)] = call.type_args.as_slice() else {
+        return false;
+    };
+    call.args.is_empty()
+        && ty.annotations.is_empty()
+        && matches!(
+            ty.kind,
+            TypeRefKind::Named(_) | TypeRefKind::Generic(_, _) | TypeRefKind::Qualified { .. }
+        )
 }

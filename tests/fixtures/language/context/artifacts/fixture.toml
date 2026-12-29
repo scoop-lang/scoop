@@ -1,6 +1,6 @@
 schema = 1
 name = "context-artifacts"
-inputs = ["a", "b", "c", "bad", "../../callback/native.c", "../../callback/threading.h"]
+inputs = ["a", "b", "c", "bad", "bad-handler.scoop", "bad-callback.scoop", "bad-required.scoop", "../../callback/native.c", "../../callback/threading.h"]
 tools = ["scoop", "scoopc", "cc", "ar"]
 tags = ["context", "generics", "language"]
 
@@ -63,8 +63,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = []
+checks = [
+  {actual = "${c.diagnostics.length}", equals = 1},
+  {actual = "${c.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${c.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "prepare_link_inputs_isolate"
@@ -87,6 +90,21 @@ stdout = "artifacts-ok\n"
 stderr = ""
 
 [[steps]]
+name = "prepare_unhandled"
+files = [
+  {copy = {from = "${fixture}/bad-required.scoop", to = "${work}/sources/c/src/main.scoop"}},
+]
+
+[[steps]]
+name = "reject_unhandled"
+argv = ["${scoop}", "check", "--release", "${work}/sources/c", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--cone-path", "${work}/artifacts", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "required.diagnostics.json"}
+
+[[steps]]
 name = "prepare_bad"
 files = [
   {copy = {from = "${fixture}/bad", to = "${work}/sources/bad"}},
@@ -100,3 +118,33 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = {file = "bad.diagnostics.json"}
+
+[[steps]]
+name = "prepare_bad_handler"
+files = [
+  {copy = {from = "${fixture}/bad-handler.scoop", to = "${work}/sources/bad/src/main.scoop"}},
+]
+
+[[steps]]
+name = "reject_handler"
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/bad", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-reject", "--cone-path", "${work}/artifacts", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "handler.diagnostics.json"}
+
+[[steps]]
+name = "prepare_bad_callback"
+files = [
+  {copy = {from = "${fixture}/bad-callback.scoop", to = "${work}/sources/bad/src/main.scoop"}},
+]
+
+[[steps]]
+name = "reject_callback"
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/bad", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-reject", "--cone-path", "${work}/artifacts", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "callback.diagnostics.json"}

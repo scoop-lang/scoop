@@ -1,6 +1,6 @@
 fun mark(value: Int): Int { println(value); return value }
-interface Left { fun left(): Int }
-interface Right { fun right(): Int }
+interface Left { fun left(): Int !{Throw<Throwable>} }
+interface Right { fun right(): Int !{Throw<Throwable>} }
 class L(val value: Int) : Left { override fun left(): Int = value }
 class R(val value: Int) : Right { override fun right(): Int = value }
 open class Base(val code: Int) { init { mark(2) } }

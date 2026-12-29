@@ -1,5 +1,5 @@
 interface Similar<T> {
-    public operator fun equals(other: T): Boolean
+    public operator fun equals(other: T): Boolean !{Throw<Throwable>}
 }
 interface Child<T> : Similar<T> {}
 class Key(val value: Int) : Child<Key> {

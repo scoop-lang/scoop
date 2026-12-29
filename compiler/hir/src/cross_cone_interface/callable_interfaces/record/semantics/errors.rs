@@ -47,6 +47,10 @@ pub enum CallableInterfaceSemanticValidationError<E> {
         index: usize,
         error: SignatureTypeSemanticError<E>,
     },
+    EffectLabel {
+        index: usize,
+        error: SignatureTypeSemanticError<E>,
+    },
     ReleaseRequirement(crate::SignatureBinderScopeError),
 }
 
@@ -94,6 +98,9 @@ impl<E: fmt::Display> fmt::Display for CallableInterfaceSemanticValidationError<
             }
             Self::ContextParameter { index, error } => {
                 write!(formatter, "invalid context parameter {index}: {error}")
+            }
+            Self::EffectLabel { index, error } => {
+                write!(formatter, "invalid effect label {index}: {error}")
             }
             Self::Result(error) => write!(formatter, "invalid callable result: {error}"),
             Self::ReleaseRequirement(error) => {

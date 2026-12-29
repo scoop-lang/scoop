@@ -1,7 +1,7 @@
 package dev.m33.measurements
 
 public interface Measure {
-    public fun measure(delta: Int): Int
+    public fun measure(delta: Int): Int !{Throw<Throwable>}
 }
 
 public interface DetailedMeasure : Measure {}

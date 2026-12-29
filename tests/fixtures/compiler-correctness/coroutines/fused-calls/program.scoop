@@ -63,7 +63,7 @@ suspend fun returning(node: Node, gate: Gate<Int>, cleanup: Gate<Unit>): Node {
 }
 
 suspend fun callReturning(node: Node, gate: Gate<Int>, cleanup: Gate<Unit>): Int {
-    context(Marker(3)) {
+    handle(Context(Marker(3))) {
         val returned = returning(node, gate, cleanup)
         check(returned === node)
         return returned.value + contextOrNone<Marker>()!!.value

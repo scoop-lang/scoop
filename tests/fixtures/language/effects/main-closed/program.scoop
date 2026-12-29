@@ -1,0 +1,3 @@
+effect IO
+fun log() !{IO} {}
+fun main() !{} { log() }

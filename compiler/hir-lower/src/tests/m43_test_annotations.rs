@@ -107,8 +107,8 @@ fn test_methods_require_a_direct_marked_container_and_a_safe_unit_signature() {
         ("@Test fun check(): Int = 1", "return type must be Unit"),
         ("@Test @Unsafe fun check() {}", "unsafe calls"),
         (
-            "context(value: String) @Test fun check() {}",
-            "context parameters",
+            "using(value: Context<String>) @Test fun check() {}",
+            "`using` parameters",
         ),
     ] {
         rejects(&format!("@Test class Cases {{ {method} }}"), message);

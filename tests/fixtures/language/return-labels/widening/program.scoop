@@ -2,7 +2,7 @@ class Configuration
 fun sink() {}
 fun main() {
     val scoped = out@ {
-        context(Configuration()) {
+        handle(Context(Configuration())) {
             if (true) return@out 7
             Unit
         }

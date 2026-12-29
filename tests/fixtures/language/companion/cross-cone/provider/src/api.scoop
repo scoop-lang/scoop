@@ -1,5 +1,5 @@
 package dev.m55.companion.m55.companion
-public interface Code<T> { public fun code(value: T): String }
+public interface Code<T> { public fun code(value: T): String !{Throw<Throwable>} }
 private var counter: Int = 0
 private fun start(): Int { counter += 1; return counter }
 public fun starts(): Int = counter

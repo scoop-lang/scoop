@@ -23,7 +23,20 @@ impl Lowerer {
             Some(ty) => Part::Source(ty.span),
             None => Part::Type(self.signatures[&id].return_ty),
         });
-        signatures::constraints(&mut signature, source.where_clause.as_ref());
+        signatures::effects(&mut signature, &source.effects);
+        if source.where_clause.is_none() && !source.effect_constraints.is_empty() {
+            signatures::list(
+                &mut signature,
+                " where ",
+                "",
+                source
+                    .effect_constraints
+                    .iter()
+                    .map(|constraint| constraint.span),
+            );
+        } else {
+            signatures::constraints(&mut signature, source.where_clause.as_ref());
+        }
         self.document_declaration(
             target.into(),
             Self::documentation_owner(self.current_owner),

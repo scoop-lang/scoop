@@ -37,6 +37,7 @@ pub(super) fn add_length_getter(class: &mut ast::ClassDecl, intrinsic: &str) {
             ty: Some(ty_named("Long")),
             body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
                 getter: Some(ast::GetterDecl {
+                    effects: Default::default(),
                     inline_hint: false,
                     annotations: Vec::new(),
                     body: ast::AccessorBodySyntax::Expr(Box::new(method_call(

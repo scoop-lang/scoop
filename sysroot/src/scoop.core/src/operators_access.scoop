@@ -7,7 +7,7 @@ public interface IndexGet<Index, Value> {
      * Implements `a[index]` for this receiver; domain restrictions and failure behavior belong to
      * the implementing type.
      */
-    public operator fun get(index: Index): Value
+    public operator fun get(index: Index): Value !{Throw<Throwable>}
 }
 
 /**
@@ -19,7 +19,7 @@ public interface IndexSet<Index, Value> {
      * Implements `a[index] = value` for this receiver; domain restrictions and failure behavior
      * belong to the implementing type.
      */
-    public operator fun set(index: Index, value: Value): Unit
+    public operator fun set(index: Index, value: Value): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -31,7 +31,7 @@ public interface IndexGet2<I, J, Value> {
      * Implements `a[first, second]` for this receiver; domain restrictions and failure behavior
      * belong to the implementing type.
      */
-    public operator fun get(first: I, second: J): Value
+    public operator fun get(first: I, second: J): Value !{Throw<Throwable>}
 }
 
 /**
@@ -43,7 +43,7 @@ public interface IndexSet2<I, J, Value> {
      * Implements `a[first, second] = value` for this receiver; domain restrictions and failure
      * behavior belong to the implementing type.
      */
-    public operator fun set(first: I, second: J, value: Value): Unit
+    public operator fun set(first: I, second: J, value: Value): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -55,7 +55,7 @@ public interface Invoke0<Result> {
      * Implements `a()` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun invoke(): Result
+    public operator fun invoke(): Result !{Throw<Throwable>}
 }
 
 /**
@@ -67,7 +67,7 @@ public interface Invoke<Arg, Result> {
      * Implements `a(argument)` for this receiver; domain restrictions and failure behavior belong
      * to the implementing type.
      */
-    public operator fun invoke(argument: Arg): Result
+    public operator fun invoke(argument: Arg): Result !{Throw<Throwable>}
 }
 
 /**
@@ -79,7 +79,7 @@ public interface Invoke2<A, B, Result> {
      * Implements `a(first, second)` for this receiver; domain restrictions and failure behavior
      * belong to the implementing type.
      */
-    public operator fun invoke(first: A, second: B): Result
+    public operator fun invoke(first: A, second: B): Result !{Throw<Throwable>}
 }
 
 /**
@@ -91,7 +91,7 @@ public interface Component1<Result> {
      * Implements `the first destructured component` for this receiver; domain restrictions and
      * failure behavior belong to the implementing type.
      */
-    public operator fun component1(): Result
+    public operator fun component1(): Result !{Throw<Throwable>}
 }
 
 /**
@@ -103,5 +103,5 @@ public interface Component2<Result> {
      * Implements `the second destructured component` for this receiver; domain restrictions and
      * failure behavior belong to the implementing type.
      */
-    public operator fun component2(): Result
+    public operator fun component2(): Result !{Throw<Throwable>}
 }

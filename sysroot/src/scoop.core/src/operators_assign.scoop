@@ -7,7 +7,7 @@ public interface AddAssign<Rhs> {
      * Implements `a += b` for this receiver; domain restrictions and failure behavior belong to
      * the implementing type.
      */
-    public operator fun plusAssign(other: Rhs): Unit
+    public operator fun plusAssign(other: Rhs): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -19,7 +19,7 @@ public interface SubAssign<Rhs> {
      * Implements `a -= b` for this receiver; domain restrictions and failure behavior belong to
      * the implementing type.
      */
-    public operator fun minusAssign(other: Rhs): Unit
+    public operator fun minusAssign(other: Rhs): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -31,7 +31,7 @@ public interface MulAssign<Rhs> {
      * Implements `a *= b` for this receiver; domain restrictions and failure behavior belong to
      * the implementing type.
      */
-    public operator fun timesAssign(other: Rhs): Unit
+    public operator fun timesAssign(other: Rhs): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -43,7 +43,7 @@ public interface DivAssign<Rhs> {
      * Implements `a /= b` for this receiver; domain restrictions and failure behavior belong to
      * the implementing type.
      */
-    public operator fun divAssign(other: Rhs): Unit
+    public operator fun divAssign(other: Rhs): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -55,5 +55,5 @@ public interface RemAssign<Rhs> {
      * Implements `a %= b` for this receiver; domain restrictions and failure behavior belong to
      * the implementing type.
      */
-    public operator fun remAssign(other: Rhs): Unit
+    public operator fun remAssign(other: Rhs): Unit !{Throw<Throwable>}
 }

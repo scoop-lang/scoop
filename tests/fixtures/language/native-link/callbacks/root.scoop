@@ -1,9 +1,9 @@
 package dev.programlink
 @Extern(lib = "m23_callbacks", name = "m23_callback_invoke")
-fun invokeNative(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): Int
+fun invokeNative(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): Int !{}
 
 @Extern(name = "scoop_rt_thread_debug_count")
-fun threadCount(): ULong
+fun threadCount(): ULong !{}
 
 fun main() {
     val marker = "callback-" + "alive"

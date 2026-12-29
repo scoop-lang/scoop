@@ -1,14 +1,14 @@
 [
   {
-    "code": "E1115",
-    "message": "context key must be a non-null managed reference type, found Ptr<Int>",
+    "code": "E0602",
+    "message": "type argument `Ptr<Int>` for `T` of type `Context` must satisfy `ref`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 19,
+      "end": 25,
       "kind": "source",
       "path": "main.scoop",
-      "start": 11
+      "start": 17
     },
     "severity": "error"
   }

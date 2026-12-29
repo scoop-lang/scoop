@@ -7,9 +7,14 @@ pub(super) fn dump_expr(expr: &Expr, indent: usize, out: &mut String) {
         Expr::AnonymousObject(declaration) => {
             out.push_str(&format!("{pad}AnonymousObject {declaration:?}\n"));
         }
-        Expr::ContextScope { value, body, .. } => {
-            out.push_str(&format!("{pad}ContextScope\n"));
-            dump_expr(value, indent + 1, out);
+        Expr::Handle { items, body, .. } => {
+            out.push_str(&format!("{pad}Handle\n"));
+            for item in items {
+                out.push_str(&format!("{pad}  {}\n", dump_type_ref(&item.effect)));
+                if let Some(value) = &item.value {
+                    dump_expr(value, indent + 2, out);
+                }
+            }
             dump_block(body, indent + 1, out);
         }
         Expr::FloatLiteral(value) => out.push_str(&format!("{pad}FloatLiteral {value}\n")),
@@ -107,6 +112,7 @@ pub(super) fn dump_expr(expr: &Expr, indent: usize, out: &mut String) {
             receiver,
             params,
             return_ty,
+            effects,
             body,
             ..
         } => {
@@ -114,8 +120,9 @@ pub(super) fn dump_expr(expr: &Expr, indent: usize, out: &mut String) {
                 .as_deref()
                 .map_or_else(|| "_".to_string(), dump_type_ref);
             out.push_str(&format!(
-                "{pad}AnonymousFunction {} suspend={is_suspend} return={return_ty}\n",
-                id.0
+                "{pad}AnonymousFunction {} suspend={is_suspend} return={return_ty}{}\n",
+                id.0,
+                super::effects::dump_effects(effects)
             ));
             if let Some(receiver) = receiver {
                 out.push_str(&format!("{pad}  receiver {}\n", dump_type_ref(receiver)));
@@ -159,6 +166,13 @@ pub(super) fn dump_expr(expr: &Expr, indent: usize, out: &mut String) {
                 out.push_str(&format!("{pad}  field {}\n", field.field.text));
                 dump_expr(&field.value, indent + 2, out);
             }
+        }
+        Expr::EffectQuery(call) => {
+            let type_args = dump_call_type_args(&call.type_args);
+            out.push_str(&format!(
+                "{pad}EffectQuery {}{type_args}\n",
+                call.callee.text
+            ));
         }
         Expr::Call(call) => {
             let type_args = dump_call_type_args(&call.type_args);

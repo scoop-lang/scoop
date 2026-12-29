@@ -388,6 +388,9 @@ impl CompilerException {
 /// exclusively to the export-side family and are concretized before MIR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CompilerExceptionCore {
+    /// Source-level entry checks only. No generated constructor calls.
+    pub recoverable_exception: ClassId,
+    pub resource_use_exception: ClassId,
     pub missing_context_constructor: ClassConstructorId,
     pub throwable: CompilerException,
     pub unwrap_exception: CompilerException,

@@ -83,7 +83,7 @@ fn operator_equals_is_a_typed_hir_contract() {
 
 #[test]
 fn generic_equality_resolves_the_exact_operator_bound_member() {
-    let output = lower_user_output(
+    let output = library_output(
         scoop_parser::parse(
             r#"
         interface EqualOperator<T> {

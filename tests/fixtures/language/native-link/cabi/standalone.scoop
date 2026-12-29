@@ -3,7 +3,7 @@ package dev.programlink
 struct Packed(val flag: Boolean, val value: Int)
 
 @Extern(lib = "m23_cabi", name = "m23_packed")
-fun transform(value: Packed): Packed
+fun transform(value: Packed): Packed !{}
 
 fun main() {
     @Unsafe {

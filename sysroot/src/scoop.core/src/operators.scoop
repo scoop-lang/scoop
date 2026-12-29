@@ -7,7 +7,7 @@ public interface Add<Rhs, Result> {
      * Implements `a + b` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun plus(other: Rhs): Result
+    public operator fun plus(other: Rhs): Result !{Throw<Throwable>}
 }
 
 /**
@@ -19,7 +19,7 @@ public interface Sub<Rhs, Result> {
      * Implements `a - b` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun minus(other: Rhs): Result
+    public operator fun minus(other: Rhs): Result !{Throw<Throwable>}
 }
 
 /**
@@ -31,7 +31,7 @@ public interface Mul<Rhs, Result> {
      * Implements `a * b` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun times(other: Rhs): Result
+    public operator fun times(other: Rhs): Result !{Throw<Throwable>}
 }
 
 /**
@@ -43,7 +43,7 @@ public interface Div<Rhs, Result> {
      * Implements `a / b` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun div(other: Rhs): Result
+    public operator fun div(other: Rhs): Result !{Throw<Throwable>}
 }
 
 /**
@@ -55,7 +55,7 @@ public interface Rem<Rhs, Result> {
      * Implements `a % b` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun rem(other: Rhs): Result
+    public operator fun rem(other: Rhs): Result !{Throw<Throwable>}
 }
 
 /**
@@ -67,7 +67,7 @@ public interface UnaryPlus<Result> {
      * Implements `+a` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun unaryPlus(): Result
+    public operator fun unaryPlus(): Result !{Throw<Throwable>}
 }
 
 /**
@@ -79,7 +79,7 @@ public interface UnaryMinus<Result> {
      * Implements `-a` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun unaryMinus(): Result
+    public operator fun unaryMinus(): Result !{Throw<Throwable>}
 }
 
 /**
@@ -91,7 +91,7 @@ public interface Increment<Result : Increment<Result>> {
      * Implements `++a or a++` for this receiver; domain restrictions and failure behavior belong
      * to the implementing type.
      */
-    public operator fun inc(): Result
+    public operator fun inc(): Result !{Throw<Throwable>}
 }
 
 /**
@@ -103,7 +103,7 @@ public interface Decrement<Result : Decrement<Result>> {
      * Implements `--a or a--` for this receiver; domain restrictions and failure behavior belong
      * to the implementing type.
      */
-    public operator fun dec(): Result
+    public operator fun dec(): Result !{Throw<Throwable>}
 }
 
 /**
@@ -115,7 +115,7 @@ public interface Not<Result> {
      * Implements `!a` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun not(): Result
+    public operator fun not(): Result !{Throw<Throwable>}
 }
 
 /**
@@ -127,7 +127,7 @@ public interface Compare<Rhs> {
      * Returns a negative number, zero, or a positive number when this value is before, equal to,
      * or after the operand in the implementation's ordering.
      */
-    public operator fun compareTo(other: Rhs): Long
+    public operator fun compareTo(other: Rhs): Long !{Throw<Throwable>}
 }
 
 /**
@@ -139,7 +139,7 @@ public interface RangeTo<Rhs, Result> {
      * Implements `a..b` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun rangeTo(endpoint: Rhs): Result
+    public operator fun rangeTo(endpoint: Rhs): Result !{Throw<Throwable>}
 }
 
 /**
@@ -151,7 +151,7 @@ public interface RangeUntil<Rhs, Result> {
      * Implements `a..<b` for this receiver; domain restrictions and failure behavior belong to the
      * implementing type.
      */
-    public operator fun rangeUntil(endpoint: Rhs): Result
+    public operator fun rangeUntil(endpoint: Rhs): Result !{Throw<Throwable>}
 }
 
 /**
@@ -163,5 +163,5 @@ public interface Contains<Element> {
      * Implements `element in container` for this receiver; domain restrictions and failure
      * behavior belong to the implementing type.
      */
-    public operator fun contains(value: Element): Boolean
+    public operator fun contains(value: Element): Boolean !{Throw<Throwable>}
 }

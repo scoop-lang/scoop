@@ -43,6 +43,13 @@ impl BodyProjection<'_, '_> {
                     ),
                 }
             }
+            StatementKind::EffectScope { keys, body } => DefaultStatementKindV1::EffectScope {
+                keys: keys
+                    .iter()
+                    .map(|key| self.type_key(*key))
+                    .collect::<Result<_, _>>()?,
+                body: self.statements(body)?,
+            },
             StatementKind::ContextScope { value, body } => DefaultStatementKindV1::ContextScope {
                 value: Box::new(self.expression(value)?),
                 body: self.statements(body)?,

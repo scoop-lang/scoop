@@ -6,6 +6,4 @@ private fun fail(): Int {
     throw IllegalArgumentException()
 }
 
-fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>): Unit {
-    throw IllegalStateException()
-}
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>): Unit !{} {}

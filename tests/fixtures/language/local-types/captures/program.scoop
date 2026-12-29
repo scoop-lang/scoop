@@ -1,4 +1,4 @@
-interface Reader<T> { fun read(): T }
+interface Reader<T> { fun read(): T !{} }
 fun <T> named(value: T): Reader<T> {
     class Local: Reader<T> { override fun read(): T = value }
     return Local()

@@ -53,6 +53,10 @@ pub(super) fn exception_core_declarations() -> Vec<Decl> {
         };
         declaration
     };
+    let mut recoverable = message_exception("RecoverableException", None);
+    if let Decl::Class(class) = &mut recoverable {
+        class.modifier = ast::ClassModifier::Open;
+    }
     vec![
         fun_sig(
             "__scoopProgramArguments",
@@ -73,6 +77,11 @@ pub(super) fn exception_core_declarations() -> Vec<Decl> {
         subclass("UnwrapException", "unwrap on None"),
         subclass("ClassCastException", "invalid cast"),
         subclass("ArithmeticException", "arithmetic error"),
+        recoverable,
+        subclass(
+            "ResourceUseException",
+            "resource body and cleanup both failed",
+        ),
         message_exception("MissingContextException", None),
         subclass("IndexOutOfBoundsException", "array index out of bounds"),
         message_exception("IllegalArgumentException", Some("illegal argument")),

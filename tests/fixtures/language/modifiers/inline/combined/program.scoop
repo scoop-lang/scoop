@@ -1,4 +1,4 @@
-interface Reader<T> { inline fun read(): T }
+interface Reader<T> { inline fun read(): T !{} }
 class ReaderImpl<reified T>(val value: T): Reader<T> {
     inline override fun read(): T = value
     inline fun <reified U> map(noinline action: (T) -> U): U = action(value)

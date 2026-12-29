@@ -12,7 +12,7 @@ private class Pending<T>() {
     var continuation: Continuation<T>? = None
 }
 
-public fun <T> exercise(seed: T, read: (T) -> Int): Int {
+public fun <T> exercise(seed: T, read: (T) -> Int !{}): Int {
     val pending = Pending<T>()
     val result = Result<T>()
     startCoroutine(suspend {

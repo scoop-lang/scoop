@@ -362,6 +362,7 @@ impl ParsedSingleConeBuildRequest<'_> {
             world,
             source_names,
             self.request.output().documentation().is_some(),
+            matches!(self.request.current(), ValidatedCurrentConeInput::Manifest { manifest } if manifest.parsed().semantic().deny_unhandled_throw()),
             self.request.export_ir(),
             self.request.generators(),
             inputs,

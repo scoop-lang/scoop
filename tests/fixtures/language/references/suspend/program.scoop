@@ -4,7 +4,7 @@ class Gate(var waiter: Continuation<Unit>?) {
 class Registration(val gate: Gate): SuspendRegistration<Unit> {
     public override fun register(continuation: Continuation<Unit>) { gate.waiter = Some(continuation) }
 }
-interface Read { suspend fun read(gate: Gate): Int }
+interface Read { suspend fun read(gate: Gate): Int !{Throw<Throwable>} }
 class Reader(val text: String): Read {
     public override suspend fun read(gate: Gate): Int {
         try { suspendCoroutine(Registration(gate)); return 42 }

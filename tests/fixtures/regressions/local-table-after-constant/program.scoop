@@ -1,4 +1,7 @@
-enum Kind { First, Second, Third, Fourth, Fifth, Sixth }
+enum Kind {
+    First, Second, Third, Fourth, Fifth, Sixth
+}
+
 class Packet(val kind: Kind, val bytes: Array<Byte>)
 
 fun readPacket(code: Int, length: Long): Packet {
@@ -20,9 +23,19 @@ fun main() {
     for (index in 0L..<codes.size) {
         val value = readPacket(codes[index], index + 1L)
         gcCollect()
-        if (value.kind != expected[index] || value.bytes.size != index + 1L || value.bytes[index] != index.toByte())
+        if (value.kind !=
+            expected[index] ||
+            value.bytes.size !=
+            index +
+            1L ||
+            value.bytes[index] !=
+            index.toByte()
+        )
             throw IllegalStateException()
     }
-    try { readPacket(7, 0L); throw IllegalStateException() } catch (_: IllegalArgumentException) {}
+    try {
+        readPacket(7, 0L);
+        throw IllegalStateException()
+    } catch (_: IllegalArgumentException) {}
     println("local lookup tables retain their constant section boundaries")
 }

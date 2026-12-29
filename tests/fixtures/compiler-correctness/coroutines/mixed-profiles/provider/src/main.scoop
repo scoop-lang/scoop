@@ -1,6 +1,6 @@
 package dev.m58.profiles.profiles.provider
 
-public interface Reader { public suspend fun read(): Int }
+public interface Reader { public suspend fun read(): Int !{} }
 public struct Value(val value: Int) : Reader {
     public override suspend fun read(): Int = increment(value)
 }

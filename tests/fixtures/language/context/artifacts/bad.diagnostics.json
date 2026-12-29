@@ -1,7 +1,7 @@
 [
   {
     "code": "E1116",
-    "message": "duplicate context key after specialization of `read`: parameters 1 and 2 have the same exact type",
+    "message": "duplicate effect key after specialization of `read`: parameters 1 and 2 have the same exact type",
     "notes": [],
     "origin": {
       "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
@@ -14,7 +14,7 @@
   },
   {
     "code": "E1116",
-    "message": "duplicate context key after specialization of `read`: parameters 1 and 2 have the same exact type",
+    "message": "duplicate effect key after specialization of `read`: parameters 1 and 2 have the same exact type",
     "notes": [],
     "origin": {
       "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
@@ -27,7 +27,7 @@
   },
   {
     "code": "E1116",
-    "message": "duplicate context key after specialization of `read`: parameters 1 and 2 have the same exact type",
+    "message": "duplicate effect key after specialization of `read`: parameters 1 and 2 have the same exact type",
     "notes": [],
     "origin": {
       "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",

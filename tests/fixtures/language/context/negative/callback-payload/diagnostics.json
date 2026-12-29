@@ -1,0 +1,197 @@
+[
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !{Work} does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 175,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 155
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !{Work} does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 241,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 211
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value [() -> _ !{Work}, _] does not satisfy the required effect contract [() -> _ !{}, _]",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 312,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 275
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !Ω does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 379,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 350
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value [() -> _ !Ω] does not satisfy the required effect contract [() -> _ !{}]",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 450,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 415
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !Ω does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 522,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 521
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !{Work} does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 747,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 723
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value [() -> _ !{Work}, _] does not satisfy the required effect contract [() -> _ !{}, _]",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 797,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 786
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value (() -> _ !{}) -> _ !{} does not satisfy the required effect contract (() -> _ !Ω) -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 859,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 826
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value [() -> _ !{}] does not satisfy the required effect contract [() -> _ !Ω]",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 930,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 895
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value (() -> _ !{}) -> _ !{} does not satisfy the required effect contract (() -> _ !Ω) -> _ !Ω",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 1105,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 1082
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !Ω does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 1162,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 1137
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value (() -> _ !{}) -> _ !{} does not satisfy the required effect contract (() -> _ !Ω) -> _ !Ω",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 1308,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 1283
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value (() -> _ !{}) -> _ !{} does not satisfy the required effect contract (() -> _ !Ω) -> _ !Ω",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 1348,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 1325
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value ((() -> _ !Ω) -> _ !Ω) -> _ !{} does not satisfy the required effect contract ((() -> _ !{}) -> _ !{}) -> _ !Ω",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 1435,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 1382
+    },
+    "severity": "error"
+  }
+]

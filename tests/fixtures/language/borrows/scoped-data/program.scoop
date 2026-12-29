@@ -1,7 +1,7 @@
 @Extern(lib = "fixture_native", name = "sum_values")
-fun sumValues(data: Ptr<Int>, count: Long): Long
+fun sumValues(data: Ptr<Int>, count: Long): Long !{}
 @GCLeaf @Extern(lib = "fixture_native", name = "sum_bytes")
-fun sumBytes(data: Ptr<UInt8>, count: Long): Long
+fun sumBytes(data: Ptr<UInt8>, count: Long): Long !{}
 
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }
 

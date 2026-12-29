@@ -1,5 +1,5 @@
 @Extern(lib = "m58_nursery_probe", name = "m58_minor_count")
-fun minorCount(): Long
+fun minorCount(): Long !{}
 
 class Node(val value: Long, val next: Node?)
 class Holder(var head: Node?)

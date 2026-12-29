@@ -165,7 +165,7 @@ impl Parser {
             return true;
         }
         if self.release_block_starts_here()
-            || self.starts_context_declaration()
+            || self.starts_using_declaration()
             || self.starts_modified_local_function()
             || (matches!(&self.peek().kind, TokenKind::Ident(text) if text == "inline")
                 && match &self.tokens[self.pos + 1].kind {

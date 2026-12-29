@@ -104,7 +104,7 @@ fn blocks_reject_external_locations_new_binders_and_nonpositive_conditions() {
         "class C { public override interface I {} }",
         "class C { @A override interface I {} }",
         "class C { sealed override interface I {} }",
-        "class C { context(x: Int) override interface I {} }",
+        "class C { using(x: Int) override interface I {} }",
     ] {
         err(source);
     }

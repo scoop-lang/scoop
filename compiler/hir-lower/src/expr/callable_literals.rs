@@ -188,6 +188,16 @@ impl Lowerer {
                     state.register_generic(function, type_params.clone());
                 }
                 state.record_function_file(function, state.current_file);
+                state.resolve_literal_effects(
+                    function,
+                    receiver_ty.iter().map(|_| None).chain(
+                        source_parameters
+                            .iter()
+                            .map(|p| p.and_then(|p| p.ty.as_ref())),
+                    ),
+                    None,
+                    None,
+                );
                 for (index, parameter) in source_parameters.iter().enumerate() {
                     if let Some(ty) = parameter.and_then(|parameter| parameter.ty.as_ref()) {
                         state.annotate_type_site(

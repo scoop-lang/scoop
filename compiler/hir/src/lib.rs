@@ -21,6 +21,7 @@ use scoop_ast::Diagnostic;
 pub use scoop_ast::{LoopKind, Span};
 
 pub mod concrete;
+pub mod effect_rows;
 
 /// Cross-Cone semantic interface and generic-template graph.  This name makes
 /// the consumer boundary explicit without changing the export-side data model.

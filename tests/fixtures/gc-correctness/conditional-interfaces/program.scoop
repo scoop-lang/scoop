@@ -1,5 +1,5 @@
-interface Text { public fun text(): String }
-interface Detailed : Text { public fun number(): Int }
+interface Text { public fun text(): String !{Throw<UnwrapException>} }
+interface Detailed : Text { public fun number(): Int !{} }
 class DetailedHolder(var value: Detailed)
 class Node(val text: String, val next: Node?)
 
@@ -20,7 +20,7 @@ class Child<T>(node: Node, value: T) : Base<T>(node, value) {
     public override fun number(): Int = 41
 }
 
-interface Count { public fun count(): Int }
+interface Count { public fun count(): Int !{} }
 struct Counter<T>(val value: T) {
     override interface Count where T : value {
         @NoGC public override fun count(): Int = 43

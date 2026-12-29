@@ -7,7 +7,7 @@ import demo.data.*
     val v = p(Pair(40, 8L))
     println(v.x)
     println(v.y)
-    val q: FunPtr<(Pair) -> Pair> = ::update
+    val q: FunPtr<(Pair) -> Pair !{}> = ::update
     println(q(v).x)
     val f = number()
     println(f(2))

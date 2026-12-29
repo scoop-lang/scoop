@@ -58,6 +58,7 @@ pub enum DeclarationInput<'a> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeclarationNamespaces {
+    Effect,
     Type,
     Value,
     TypeAndValue,
@@ -76,6 +77,7 @@ impl DeclarationNamespaces {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeclarationHeaderKind {
+    Effect,
     Type,
     Singleton,
     Property {
@@ -91,6 +93,7 @@ pub enum DeclarationHeaderKind {
 impl DeclarationHeaderKind {
     pub const fn namespaces(self) -> DeclarationNamespaces {
         match self {
+            Self::Effect => DeclarationNamespaces::Effect,
             Self::Type => DeclarationNamespaces::Type,
             Self::Singleton => DeclarationNamespaces::TypeAndValue,
             Self::Property { .. } | Self::Function { .. } => DeclarationNamespaces::Value,

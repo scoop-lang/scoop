@@ -55,7 +55,8 @@ where
             DefaultExpressionKindV1::GenericDelegateStorageRead(reference) => {
                 self.push_generic_delegate(pending, reference, definition_origin)
             }
-            DefaultExpressionKindV1::ContextLookup { .. }
+            DefaultExpressionKindV1::ContextQuery { .. }
+            | DefaultExpressionKindV1::ContextLookup { .. }
             | DefaultExpressionKindV1::StringLiteral { .. }
             | DefaultExpressionKindV1::ByteArrayLiteral(_)
             | DefaultExpressionKindV1::ByteArrayConstant { .. }

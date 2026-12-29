@@ -1,9 +1,9 @@
 @Extern(lib = "fixture_native", name = "exit_code")
-fun exitCode(): Int
+fun exitCode(): Int !{}
 @Extern(lib = "fixture_native", name = "register_exit_handler")
-fun registerExitHandler()
+fun registerExitHandler() !{}
 @Extern(lib = "fixture_native", name = "unexpected_release")
-fun unexpectedRelease()
+fun unexpectedRelease() !{}
 
 class Resource {
     release { @Unsafe { unexpectedRelease() } }

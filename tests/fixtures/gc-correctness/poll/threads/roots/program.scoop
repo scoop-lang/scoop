@@ -1,4 +1,4 @@
-interface Value { fun get(): Int }
+interface Value { fun get(): Int !{} }
 class Node(val value: Int) : Value { public override fun get(): Int = value }
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
 

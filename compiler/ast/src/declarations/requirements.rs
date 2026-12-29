@@ -16,6 +16,7 @@ pub struct RequirementParameter {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MemberRequirement {
+    pub effects: crate::EffectSpec,
     pub annotations: Vec<Annotation>,
     pub suspend_span: Option<Span>,
     pub call: RequiredCall,

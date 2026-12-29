@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn recursive_bounds_use_complete_nominal_relationships_and_parameter_scopes() {
-    lower_user_output(
+    library_output(
         scoop_parser::parse(
             r#"
         interface Step<T : Step<T>> { public fun next(): T }

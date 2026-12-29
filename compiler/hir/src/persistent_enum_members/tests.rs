@@ -43,6 +43,7 @@ fn enum_declaration() -> EnumDecl {
             self_application: EnumApplicationId::from_raw(0_u32.into()),
             type_params: Vec::new(),
             variants: vec![Variant {
+                effect_contract: None,
                 name: "Value".to_string(),
                 style: crate::VariantStyle::Named,
                 fields: vec![Field {

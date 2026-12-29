@@ -67,6 +67,13 @@ impl Concretizer<'_> {
                 self.lower_requirement_call(call, substitution, locals, storage, out);
                 return;
             }
+            export::StatementKind::EffectScope { keys, body } => {
+                self.check_handler_instantiation(keys, substitution);
+                for statement in body {
+                    self.lower_statement(statement, substitution, locals, loops, out, storage);
+                }
+                return;
+            }
             export::StatementKind::ContextScope { value, body } => {
                 let mut statements = Vec::new();
                 for statement in body {

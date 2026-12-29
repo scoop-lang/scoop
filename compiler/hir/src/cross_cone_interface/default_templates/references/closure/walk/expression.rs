@@ -50,7 +50,8 @@ impl<'body, V: DefaultBodyReferenceVisitorV1<'body>> ReferenceWalker<'_, 'body, 
                     origin,
                     ExportDefaultReferenceOccurrenceSiteV1::Expression,
                 ),
-            DefaultExpressionKindV1::ContextLookup { .. }
+            DefaultExpressionKindV1::ContextQuery { .. }
+            | DefaultExpressionKindV1::ContextLookup { .. }
             | DefaultExpressionKindV1::StringLiteral { .. }
             | DefaultExpressionKindV1::ByteArrayLiteral(_)
             | DefaultExpressionKindV1::ByteArrayConstant { .. }

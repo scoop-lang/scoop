@@ -172,7 +172,20 @@ syntax_kinds! {
     AnnotationList,
     Annotation,
     AnnotationArray,
-    ContextParameters,
+    UsingParameters,
+    EffectDecl,
+    EffectAliasDecl,
+    EffectParameter,
+    EffectConstraint,
+    HandleVisibility,
+    EffectAtom,
+    EffectRow,
+    RowExpression,
+    EffectSet,
+    Exclusion,
+    HandleExpr,
+    HandlerList,
+    HandlerItem,
     Name,
     Error,
     Missing,
@@ -210,6 +223,9 @@ impl SyntaxKind {
                 | Self::CompanionDecl
                 | Self::AnnotationClassDecl
                 | Self::TypeAliasDecl
+                | Self::EffectDecl
+                | Self::EffectAliasDecl
+                | Self::EffectParameter
         )
     }
 }

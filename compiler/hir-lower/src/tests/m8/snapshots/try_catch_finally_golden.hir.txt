@@ -1,6 +1,6 @@
   class MyError(code: Int)
-    field1 property12: Int
-    property12 val code: Int getter12=storage <stored field1 init=parameter13>
+    field2 property13: Int
+    property13 val code: Int getter13=storage <stored field2 init=parameter15>
   fun read(): Int
     throw
       ClassInit UnwrapException : UnwrapException

@@ -11,31 +11,31 @@ struct FixedWidths(
 )
 
 @Extern(lib = "fixture_native", name = "round_i8")
-fun roundI8(value: Int8): Int8
+fun roundI8(value: Int8): Int8 !{}
 
 @Extern(lib = "fixture_native", name = "round_i16")
-fun roundI16(value: Int16): Int16
+fun roundI16(value: Int16): Int16 !{}
 
 @Extern(lib = "fixture_native", name = "round_i32")
-fun roundI32(value: Int): Int
+fun roundI32(value: Int): Int !{}
 
 @Extern(lib = "fixture_native", name = "round_i64")
-fun roundI64(value: Long): Long
+fun roundI64(value: Long): Long !{}
 
 @Extern(lib = "fixture_native", name = "round_u8")
-fun roundU8(value: UInt8): UInt8
+fun roundU8(value: UInt8): UInt8 !{}
 
 @Extern(lib = "fixture_native", name = "round_u16")
-fun roundU16(value: UInt16): UInt16
+fun roundU16(value: UInt16): UInt16 !{}
 
 @Extern(lib = "fixture_native", name = "round_u32")
-fun roundU32(value: UInt): UInt
+fun roundU32(value: UInt): UInt !{}
 
 @Extern(lib = "fixture_native", name = "round_u64")
-fun roundU64(value: ULong): ULong
+fun roundU64(value: ULong): ULong !{}
 
 @Extern(lib = "fixture_native", name = "transform_widths")
-fun transformWidths(value: FixedWidths): FixedWidths
+fun transformWidths(value: FixedWidths): FixedWidths !{}
 
 @Extern(lib = "fixture_native", name = "native_signed8")
 @Global
@@ -102,18 +102,18 @@ var nativeTlsUnsigned32: UInt
 var nativeTlsUnsigned64: ULong
 
 @Extern(lib = "fixture_native", name = "verify_written_globals")
-fun verifyWrittenGlobals(): UInt8
+fun verifyWrittenGlobals(): UInt8 !{}
 
 @Extern(lib = "fixture_native", name = "verify_written_tls")
-fun verifyWrittenTls(): UInt8
+fun verifyWrittenTls(): UInt8 !{}
 
 @Extern(lib = "fixture_native", name = "apply_u16")
-fun applyU16(value: UInt16, callback: FunPtr<(UInt16) -> UInt16>): UInt16
+fun applyU16(value: UInt16, callback: FunPtr<(UInt16) -> UInt16 !{}>): UInt16 !{}
 
 @Extern(lib = "fixture_native", name = "verify_widths_callback")
 fun verifyWidthsCallback(
-    callback: FunPtr<(FixedWidths) -> FixedWidths>
-): UInt8
+    callback: FunPtr<(FixedWidths) -> FixedWidths !{}>
+): UInt8 !{}
 
 @NoGC
 fun incrementU16(value: UInt16): UInt16 = value + 1u

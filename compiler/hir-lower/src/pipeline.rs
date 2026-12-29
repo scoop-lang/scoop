@@ -3,6 +3,7 @@ pub(crate) mod cancellation;
 mod declaration_bodies;
 mod declarations;
 mod editing;
+mod effect_declarations;
 mod signatures;
 mod source_bodies;
 
@@ -292,6 +293,7 @@ impl Lowerer {
             function_coercions: Shared::default(),
             foreign_callback_registrations: Shared::default(),
             source_parameter_interfaces: Shared::default(),
+            effect_rows: Shared::default(),
             export_default_exprs: Shared::default(),
             default_local_value_scopes: Shared::default(),
             loaded_default_expressions: Shared::default(),

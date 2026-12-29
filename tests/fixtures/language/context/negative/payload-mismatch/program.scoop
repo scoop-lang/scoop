@@ -1,0 +1,2 @@
+effect Request(Int)
+fun main() { handle(Request("not an integer")) {} }

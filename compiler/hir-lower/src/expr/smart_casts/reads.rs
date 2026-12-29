@@ -76,6 +76,7 @@ impl Lowerer {
         if self.is_value_ty(source.ty) && self.is_ref_ty(ty) {
             return self.adapt_to(source, ty);
         }
+        self.record_narrowed_read(source.origin, ty);
         if self.is_value_ty(ty) {
             hir::Expr {
                 ty,

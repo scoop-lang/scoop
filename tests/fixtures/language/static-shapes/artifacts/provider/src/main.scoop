@@ -20,7 +20,7 @@ public enum Choice<T> {
     Pair(T, Int)
 }
 
-public struct Functions<T>(val pair: (T, Int), val apply: (T) -> T)
+public struct Functions<T>(val pair: (T, Int), val apply: (T) -> T !{Throw<Throwable>})
 public interface Parent<T> { public val item: T }
 public interface View<T> : Parent<T> { @Doc("label") public val label: String }
 public open class Base public constructor(public val inherited: Int)

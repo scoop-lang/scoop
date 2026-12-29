@@ -23,6 +23,9 @@ impl WireEncode for IndexedDefaultExpressionV1<'_> {
 impl WireEncode for IndexedDefaultExpressionKindV1<'_> {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
+            Self::ContextQuery { required } => {
+                encode_empty(encoder, if *required { 82 } else { 83 })
+            }
             Self::ContextLookup {
                 declaration,
                 parameter,

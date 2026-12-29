@@ -13,4 +13,8 @@ exit = 0
 stdout = "String IR reads preserve UTF-8 bytes, copies and moving roots\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${run.diagnostics.length}", equals = 1},
+  {actual = "${run.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${run.diagnostics.0.code}", equals = "W1130"},
+]

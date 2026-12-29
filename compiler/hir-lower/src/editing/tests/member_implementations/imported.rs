@@ -7,7 +7,7 @@ use scoop_identity::ConeCoordinate;
 fn imported_intermediate_overrides_use_published_slots_and_property_edges() {
     let mut core = trusted_core();
     let coordinate = ConeCoordinate::new("test", "editing-implementations", "1.0.0").unwrap();
-    let provider = "public abstract class Base<T> public constructor() { public abstract fun choose(baseValue: T): T\npublic abstract val flag: Boolean }\npublic open class Middle<T> public constructor() : Base<T>() { public open override fun choose(middleValue: T): T = middleValue\npublic open override val flag: Boolean get() = true }\npublic abstract class AbstractStep<T> public constructor() : Middle<T>() { public abstract override fun choose(abstractValue: T): T\npublic abstract override val flag: Boolean }";
+    let provider = "public abstract class Base<T> public constructor() { public abstract fun choose(baseValue: T): T\npublic abstract val flag: Boolean }\npublic open class Middle<T> public constructor() : Base<T>() { public open override fun choose(middleValue: T): T = middleValue\npublic open override val flag: Boolean get() = true }\npublic abstract class AbstractStep<T> public constructor() : Middle<T>() { public abstract override fun choose(abstractValue: T): T !{}\npublic abstract override val flag: Boolean get() !{} }";
     let (foundation, interface) = project_dependency_text(&core, &coordinate, provider, &[]);
     let aliases = alias_expansions(interface.type_aliases());
     let imported = core.import_dependency_foundation(&coordinate, &foundation, 209);

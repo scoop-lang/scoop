@@ -63,7 +63,8 @@ impl Lowerer {
                     self.collect_generic_calls_in_expr(operand, out);
                 }
             }
-            ExprKind::ContextLookup(_)
+            ExprKind::ContextQuery { .. }
+            | ExprKind::ContextLookup(_)
             | ExprKind::StringLiteral { .. }
             | ExprKind::ByteArrayLiteral(_)
             | ExprKind::ByteArrayConstant { .. }

@@ -14,9 +14,9 @@ class Worker {
     fun work(value: Int = 1, action: () -> Int): Int = value + action()
 }
 fun Worker.extension(value: Int = 2, action: () -> Int): Int = value + action()
-class Factory(val action: () -> Int)
+class Factory(val action: () -> Int !{})
 typealias Alias = Factory
-struct Built(val value: Int = 3, val action: () -> Int)
+struct Built(val value: Int = 3, val action: () -> Int !{})
 
 class Callable {
     operator fun invoke(prefix: Int = 1, action: () -> Int): Int = prefix + action()
@@ -38,7 +38,7 @@ fun main() {
     val built = Built { 9 }
     println(built.value + built.action())
     println(narrowed(Worker()))
-    val functions: Array<(() -> Int) -> Int> = [{ action -> action() }]
+    val functions: Array<(() -> Int !{}) -> Int !{}> = [{ action: () -> Int !{} -> action() }]
     println(functions[0] { 12 })
     val callable = Callable()
     println(callable { 13 })

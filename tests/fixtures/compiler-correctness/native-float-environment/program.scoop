@@ -1,15 +1,15 @@
 @GCLeaf
 @Extern(lib = "fixture_float", name = "fp_expect_managed")
-fun expectManaged()
+fun expectManaged() !{}
 
 @Extern(lib = "fixture_float", name = "fp_pollute")
-fun pollute()
+fun pollute() !{}
 
 @Extern(lib = "fixture_float", name = "fp_polluter")
-fun polluter(): FunPtr<() -> Unit>
+fun polluter(): FunPtr<() -> Unit !{}> !{}
 
 @Extern(lib = "fixture_float", name = "fp_static")
-fun invokeStatic(callback: FunPtr<(Double, Double) -> Double>)
+fun invokeStatic(callback: FunPtr<(Double, Double) -> Double>) !{}
 
 @Extern(lib = "fixture_float", name = "fp_call")
 fun invoke(
@@ -17,14 +17,14 @@ fun invoke(
     context: Ptr<Unit>,
     flavor: Int,
     fails: Int
-): Double
+): Double !{}
 
 @Extern(lib = "fixture_float", name = "fp_foreign")
 fun invokeForeign(
     callback: FunPtr<(Double, Double, Ptr<Unit>) -> Double>,
     context: Ptr<Unit>,
     fails: Int
-)
+) !{}
 
 @NoGC
 fun add(left: Double, right: Double): Double {

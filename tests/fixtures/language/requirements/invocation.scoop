@@ -4,14 +4,14 @@ struct Box(val value: Int) {
     public fun add(vararg values: Int): Int = value + values[0] + values[1]
     public companion object { public fun create(value: Int): Box = Box(value) }
 }
-fun <T> read(value: T): Int where requires(x: T) { x.read(): Int } = value.read()
-fun <T> forward(value: T): Int where requires(z: T) { z.read(): Int } = read(value)
-fun <T> construct(n: Int): T where requires { T(value = x: Int) } = T(value = n)
-fun <T> make(n: Int): T where requires { T.create(value = x: Int): T } = T.create(value = n)
-fun <T> marker(value: T): Int where requires(x: T) { x.marker<Int>(value = n: Int): Int } = value.marker<Int>(value = 42)
-fun <T> sum(value: T, values: Array<Int>): Int where requires(x: T) { x.add(*values: Array<Int>): Int } = value.add(*values)
-fun <T> fromDefault(value: T, n: Int = value.read()): Int where requires(x: T) { x.read(): Int } = n
-fun <T> wrapped(value: T): () -> Int where requires(x: T) { x.read(): Int } = { value.read() }
+fun <T> read(value: T): Int where requires(x: T) { x.read(): Int !{Throw<Throwable>} } = value.read()
+fun <T> forward(value: T): Int where requires(z: T) { z.read(): Int !{Throw<Throwable>} } = read(value)
+fun <T> construct(n: Int): T where requires { T(value = x: Int) !{} } = T(value = n)
+fun <T> make(n: Int): T where requires { T.create(value = x: Int): T !{Throw<Throwable>} } = T.create(value = n)
+fun <T> marker(value: T): Int where requires(x: T) { x.marker<Int>(value = n: Int): Int !{Throw<Throwable>} } = value.marker<Int>(value = 42)
+fun <T> sum(value: T, values: Array<Int>): Int where requires(x: T) { x.add(*values: Array<Int>): Int !{Throw<Throwable>} } = value.add(*values)
+fun <T> fromDefault(value: T, n: Int = value.read()): Int where requires(x: T) { x.read(): Int !{Throw<Throwable>} } = n
+fun <T> wrapped(value: T): () -> Int where requires(x: T) { x.read(): Int !{Throw<Throwable>} } = { value.read() }
 fun main() {
     val value = construct<Box>(7)
     println(forward(value))

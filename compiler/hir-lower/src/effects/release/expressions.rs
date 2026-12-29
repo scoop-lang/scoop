@@ -18,7 +18,7 @@ impl Lowerer {
                     self.release_expression(operand, values, facts);
                 }
             }
-            E::AnnotationKey(_) | E::ContextLookup(_) => {
+            E::AnnotationKey(_) | E::ContextQuery { .. } | E::ContextLookup(_) => {
                 facts.requirements = None;
                 facts.violation.get_or_insert(expression.span);
             }

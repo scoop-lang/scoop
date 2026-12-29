@@ -2,20 +2,20 @@ private struct Reader(val value: Int) {
     public fun read(): Int = value
     public fun <U> marker(value: U): Int = 7
 }
-fun <T> requiredRead(value: T): Int where requires(x: T) { x.read(): Int } = value.read()
-fun <T> make(value: Int): T where requires { T(value = n: Int) } = T(value = value)
-fun <T> empty(): T where requires { T() } = T()
+fun <T> requiredRead(value: T): Int where requires(x: T) { x.read(): Int !{} } = value.read()
+fun <T> make(value: Int): T where requires { T(value = n: Int) !{} } = T(value = value)
+fun <T> empty(): T where requires { T() !{} } = T()
 fun <T> choose(value: T): Int = 0
-fun <T> choose(value: T): Int where requires(x: T) { x.read(): Int } = value.read()
-fun <T> T.via(): Int where requires(x: T) { x.read(): Int } = this.read()
-fun <T> inferred(value: T): Int where requires(x: T) { x.marker<_>(n: Int): Int } = value.marker<_>(42)
-fun <T> widened(value: T): Any where requires(x: T) { x.read(): Any } = value.read()
-fun <T> local(value: T): Int where requires(x: T) { x.read(): Int } {
-    fun <U> nested(input: U): Int where requires(y: U) { y.read(): Int } = requiredRead(input)
+fun <T> choose(value: T): Int where requires(x: T) { x.read(): Int !{} } = value.read()
+fun <T> T.via(): Int where requires(x: T) { x.read(): Int !{} } = this.read()
+fun <T> inferred(value: T): Int where requires(x: T) { x.marker<_>(n: Int): Int !{Throw<Throwable>} } = value.marker<_>(42)
+fun <T> widened(value: T): Any where requires(x: T) { x.read(): Any !{} } = value.read()
+fun <T> local(value: T): Int where requires(x: T) { x.read(): Int !{} } {
+    fun <U> nested(input: U): Int where requires(y: U) { y.read(): Int !{} } = requiredRead(input)
     return nested(value)
 }
 class Holder<U>(val seed: U) {
-    fun <T> apply(value: T): Int where requires(x: T) { x.read(): Int } = requiredRead(value)
+    fun <T> apply(value: T): Int where requires(x: T) { x.read(): Int !{} } = requiredRead(value)
 }
 struct Recursive(val depth: Int) {
     public fun read(): Int = if (depth == 0) 19 else requiredRead(Recursive(depth - 1))
@@ -24,7 +24,7 @@ struct Overloaded() {
     public fun pick(value: Any): Int = 2
     public fun pick(value: Int): Int = 1
 }
-fun <T> staticArguments(value: T): Int where requires(x: T) { x.pick(y: Any): Int } = value.pick(1)
+fun <T> staticArguments(value: T): Int where requires(x: T) { x.pick(y: Any): Int !{Throw<Throwable>} } = value.pick(1)
 var initializations: Int = 0
 struct Factory() {
     public companion object {
@@ -32,8 +32,8 @@ struct Factory() {
         public fun create(): Int = 23
     }
 }
-fun <T> inspect(): Int where requires { T.create(): Int } = 0
-fun <T> create(): Int where requires { T.create(): Int } = T.create()
+fun <T> inspect(): Int where requires { T.create(): Int !{Throw<Throwable>} } = 0
+fun <T> create(): Int where requires { T.create(): Int !{Throw<Throwable>} } = T.create()
 fun localConstructor(): Int {
     class Local public constructor() { public fun read(): Int = 29 }
     return empty<Local>().read()

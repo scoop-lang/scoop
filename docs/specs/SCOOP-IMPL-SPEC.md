@@ -136,7 +136,7 @@ Linux 的默认 C／C++、runtime 与 startup 编译按机器显式使用 `-marc
 
 Native C++ 支持由语言规范 12.2.1 的 `native.cxx` 显式选择；Boolean 或 `when` 条件在所选 target 下产生同一项 C++ 需求。GTK/libadwaita 的 Linux GNU 窗口后端据此声明其动态依赖所需的 C++ 运行库，其他平台的窗口后端不引入这项需求。目标环境包括 Darwin/AArch64 与 amd64、Linux/amd64 与 AArch64 的 GNU 环境，以及三个 Windows 完整 target 各自的 Microsoft／LLVM-MinGW 环境。当前 musl 工具链未配套 C++ 标准库和 ABI 运行库，C++ 与 musl 的静态／动态链接组合均不支持；源码构建和 artifact-only 消费都必须诊断该组合。展开 manifest 保存已解析的目标条件。PM 通过带版本的清单和 registry 缓存复用解析记录。协议与缓存布局见[包管理规范](SCOOP-PACKAGE-SPEC.md)。`.slib` 仍保存所选 target 的 Boolean 需求，产物格式与 runtime ABI 不变。
 
-开发 sysroot 按 `scripts/release.toml` 的 `gui_root_cones` 坐标划分构建顺序。当前目标选中的 GUI 根 Cone 及直接或间接依赖它们的 Cone 在 `gui` 阶段构建，其余在 `base` 阶段构建。坐标取自清单的 group 和 name，源码目录名只用于定位文件。根坐标变更后重新计算分组。
+开发 sysroot 从固定的库仓库选择源码时，跳过 `sysroot/libraries/versions.toml` 中各仓库 `exclude` 列出的源码目录。依赖独立 PDF 工程的打印库不属于这组开发库。选中的库仍须具有完整的目标依赖。按 `scripts/release.toml` 的 `gui_root_cones` 坐标划分构建顺序。当前目标选中的 GUI 根 Cone 及直接或间接依赖它们的 Cone 在 `gui` 阶段构建，其余在 `base` 阶段构建。坐标取自清单的 group 和 name，源码目录名只用于定位文件。根坐标变更后重新计算分组。
 
 Linux GNU GUI 的维护准备按目标架构选择对应的 multiarch 目录，通过 `pkg-config` 取得 GTK 4.18 以上和 libadwaita 1.4 以上的开发输入，将实际头文件和链接输入放入目标 sysroot。GNU target 组件包交付这些资源及相应许可，运行时依赖系统的 GTK/libadwaita SONAME；不复制一套私有桌面环境或驱动。输入未变化时复用准备结果，不重新调用 `pkg-config` 或复制输入。musl 不交付 GUI 资源。
 
@@ -256,7 +256,7 @@ M47 与语言服务共享既有语义查询的数据和实现。编辑态查询�
 
 待绑定的文档引用在原定义处使用正常名称查询的作用域、层级、访问域与 direct dependency 集合解析。普通 Markdown URL 不参与语言查询；源码注解的文档效果按实际 core identity 识别。文档输出区分已解析引用和已诊断的无效引用，类型信息始终完整；文档 warning 单独保存并绑定 SourceIdentity，不改变普通编译 warning，也不导致跳过正文错误。该视图只用于当前请求和工具本地文档输入，不写入 `.slib`，不改变普通机器生产的输出格式。
 
-文档 stage 将该视图及 Export 中本次已读取的完整源码投影为可序列化的渲染输入。显式签名保留作者写法，推断类型用原声明的 binder 名称呈现；package 保存实际分段，不从显示名称反推。页面锚点由既有持久声明身份的 typed 编码产生；类型／context 参数等子项使用真实 owner 和语义位置，派生 equality 使用实际 nominal owner 与派生角色，不使用请求内 arena 序号或具体化实例作路由身份。渲染输入保留已解析链接、声明与源码位置、结构化 warning、实际 property 能力及文档注解效果，使站点目录或展示选项改变时可直接重用。路由键仅用于站点寻址，不成为新的语言身份或产物验证合同。
+文档 stage 将该视图及 Export 中本次已读取的完整源码投影为可序列化的渲染输入。显式签名保留作者写法，推断类型用原声明的 binder 名称呈现；package 保存实际分段，不从显示名称反推。页面锚点由既有持久声明身份的 typed 编码产生；类型／`using` 参数等子项使用真实 owner 和语义位置，派生 equality 使用实际 nominal owner 与派生角色，不使用请求内 arena 序号或具体化实例作路由身份。渲染输入保留已解析链接、声明与源码位置、结构化 warning、实际 property 能力及文档注解效果，使站点目录或展示选项改变时可直接重用。路由键仅用于站点寻址，不成为新的语言身份或产物验证合同。
 
 文档中的源码原文直接嵌入生成的 HTML；源码导航仅链接站点内生成的页面与行锚点，不引用原始文件的 `file://` 地址。渲染输入没有对应源码文本时，省略其源码页、展示区和链接，不凭位置记录重建源码。完整源码仅用于当前请求和工具本地文档输入，不写入 `.slib`；持久 `SourceRecord` 继续只保存身份、摘要、长度及位置元数据。正常编译所需的源文件缺失仍按实际 I/O 错误处理。
 
@@ -483,7 +483,7 @@ CFG 的私有协程工作记录保留挂起操作的语义顺序、块内位置�
 
 语言规范 11.9.3 的执行协议使用 core 中实际声明的类型、普通 callable 与派发槽。HIR 的 core 协议及 LocalConcrete 协程协议完整携带执行所需的 typed 身份；跨 Cone 保存这些关系，MIR 不重新按名字搜索，也不依赖 hir-lower 实现。executor 队列、任务登记和结构化 Job 保持普通库职责；编译器负责进入/退出 execution、完整挂起握手、强制 yield 及已有 coroutine ABI。
 
-普通的 work／execution 方法沿既有普通依赖 callable 选择和接口派发路径导入；LocalConcrete 分别保存本地方法与依赖定义的 typed 身份及槽位，实际存在的协程协议沿既有 core function 选择路径请求机器依赖，MIR 消费相应本地或 external callee。不能把非泛型协议方法当作泛型模板重新发射到消费 Cone。泛型 Continuation／SuspendTask 等仍按实际类型实参具体化。
+普通的 work／execution 方法沿既有普通依赖 callable 选择和接口派发路径导入；LocalConcrete 分别保存本地方法与依赖定义的 typed 身份及槽位，实际存在的协程协议沿既有 core function 选择路径请求机器依赖，MIR 消费相应本地或 external callee。不能把非泛型协议方法当作泛型模板重新发射到消费 Cone。泛型 Continuation、CoroutineBody 和 CoroutineSuspension 仍按实际类型实参具体化。公开的对象协议与函数重载按语言规范 §11.9 检查回调行。内部原语 coroutine_start 和 coroutine_suspend 分别接收 core 内部接口 CoroutineBody<T> 和 CoroutineSuspension<T>，其 run 与 register 的普通参数和返回类型分别与公开对象协议一致。函数重载在转成这些内部接口前把回调行传播至调用点。运行时无需传递行实参。
 
 保留状态机的 direct、virtual、closure 与原语 suspend site 均生成带完整成功/失败 latch 的 adapter，从 Registering 开始；无帧尾转交共用调用方已有的 adapter。结果发布状态、frame 程序位置与 execution 驱动状态分别使用封闭的 typed 状态/字段角色。completion 先竞争一次发布权，写入 GC 合法的 typed payload，再 release 发布 ready；callee/registration 返回后同步消费或交出等待。重复完成不能先改写 payload。同步 Completed 分支不得再通知 hidden completion；Suspended 分支与早到 completion 使用相同仲裁。普通 suspend 调用的 Waiting adapter 在提交恢复时比较当前 execution 与 frame 保存的 execution：同一对象是内部完成链，否则是外部恢复；非尾原语与 yield 保持强制外部恢复。不能依据调用点是普通调用就把其尾部原语产生的外部结果标为内部完成。
 
@@ -509,7 +509,7 @@ release 的 Strong 协程可在分配帧槽前投影跨挂起的值。恢复后�
 
 release 在状态机生成前识别整函数的尾挂起转交。所有挂起点必须是结果 exact type 与当前函数相同的 suspend 调用或 suspendCoroutine 原语；调用后仅沿未取地址的普通局部初始化／赋值复制和无条件边返回该结果，没有 EH、pending cleanup、Context restore、其他挂起点或结果处理。后缀判断同时消费真实语句和私有挂起记录，不能忽略占据同一语句位置的多个 Unit 注册。内联的返回汇合临时值遵守同一规则；不按临时变量名称放宽检查。可以有多个尾调用分支及直接返回普通值的分支。direct、跨 Cone、virtual、interface 与 closure 调用沿已经完成的 typed 调用选择追加原 hidden completion，并直接返回 callee 的 CoroutineStep；原语直接将该 completion 传给 register，返回 Suspended，由调用方握手消费同步完成或进入等待。普通返回仍构造 Completed。本函数不生成 frame／adapter，callee 可以真正挂起。无帧尾转交与无挂起点的立即完成以不同 lowering 分支表示，不能据此前者推断同步；yield 不参与尾转交。该优化不要求 LLVM 机器 tail call，不承诺尾递归常数栈。
 
-所有 profile 的普通 core 启动入口先将任务包装为 SuspendTask<Unit>：根包装以真实 try/catch 等待原 task.run，正文失败只通知用户失败，正文成功只通知用户成功；用户 completion 的异常位于正文 catch 之外。这个有后续工作的调用提供最外层 latch，不能被尾转交消除。内部 coroutine_start 启动该包装，最终 Continuation<Unit> 仅负责结束 execution 并传播未处理异常，不能提前结束仍在恢复根包装的 execution。启动仍只创建一个 execution 与一次 executor 登记。该边界是尾原语可用的编译契约，HIR core-bootstrap-interface／cross-cone-interface 升至 23／94，旧系统库按普通版本边界重建；MIR／LIR 格式、生成身份及 runtime ABI 保持。
+所有 profile 的普通 core 启动入口先将任务包装为 CoroutineBody<Unit>：根包装以真实 try/catch 等待原任务函数，正文失败只通知用户失败，正文成功只通知用户成功；用户 completion 的异常位于正文 catch 之外。这个有后续工作的调用提供最外层 latch，不能被尾转交消除。内部 coroutine_start 启动该包装，最终 Continuation<Unit> 仅负责结束 execution 并传播未处理异常，不能提前结束仍在恢复根包装的 execution。启动仍只创建一个 execution 与一次 executor 登记。该边界是尾原语可用的编译契约，HIR core-bootstrap-interface／cross-cone-interface 升至 23／94，旧系统库按普通版本边界重建；MIR／LIR 格式、生成身份及 runtime ABI 保持。
 
 `==` / `!=` 保存已选定的 operator callable；若它来自普通用户接口，则保留该接口 application、slot 与实际 implementation。派生结构比较降为普通 typed 成员调用和短路控制流；`Equals<T>.equals` 是同一 operator 契约的普通接口调用。bound 调用在单态化时映射到已确定的实现，不能重新按名字搜索 equals。基本类型的精确 intrinsic 比较保持原运算与 effect；接口分派需要的适配正文同样是完整 typed callable，不能把 NoGc 直接实现误当成具有相同 effect 的 Managed slot 入口。
 
@@ -1051,11 +1051,29 @@ bridge unit 是与 producer 无关的 recipe identity；实际 atom 使用 produ
 | 位置 / namespace | section 与 major |
 | --- | --- |
 | Manifest / `org.scoop-lang.manifest` | 无必需 section；按需保存 `test-directory/2` |
-| HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/23`、`cross-cone-interface/97`、`cross-cone-type-semantics/32` |
+| HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/24`、`cross-cone-interface/99`、`cross-cone-type-semantics/32` |
 | MIR / `org.scoop-lang.mir` | `identity-foundation/12`、`core-bootstrap-bridge/4`、`cross-cone-param-free-bridge/2`、`cross-cone-type-bridge/22` |
 | LIR / `org.scoop-lang.lir` | `identity-foundation/17`、`cross-cone-param-free-bridge/3`、`cross-cone-layout-abi/21`、`cone-production/18`、`link-identity-closure/22`、`link-support/1` |
 
-struct 的 HIR 源形状、MIR 类型表示和 LIR 精确布局分别由 cross-cone-interface/97、cross-cone-type-bridge/22 和 cross-cone-layout-abi/21 编码。三处均记录字段和布局约定。固定形状的物理摘要据此计算。旧 section 由现有 capability 版本检查识别，系统库与依赖它们的消费者一同重建。
+struct 的 HIR 源形状、MIR 类型表示和 LIR 精确布局分别由 cross-cone-interface/99、cross-cone-type-bridge/22 和 cross-cone-layout-abi/21 编码。三处均记录字段和布局约定。固定形状的物理摘要据此计算。旧 section 由现有 capability 版本检查识别，系统库与依赖它们的消费者一同重建。
+
+cross-cone-interface/99 的 callable 声明记录在 field 13 保存静态效应契约。每份契约用本声明作用域内的签名类型表引用标签和异常路径，用独立的行参数位置引用上界、透传范围和触发关系。形参、结果中嵌套的函数契约和正常返回条件共用这两组引用。泛型形参的成员要求按形参顺序和每个形参内规范化后的要求键顺序存放对应的行，沿用上述引用，不把行加入成员要求的类型身份。该字段的缺省不承诺空行。枚举变体的载荷类型含函数契约时，`EnumSourceVariantV1` 的字段 4 以声明字段顺序保存该变体的构造参数契约及其签名类型表。消费端在写入时检查契约，按变体和字段身份处理读取与模式绑定，并代入枚举的普通类型实参。消费方按 §2.16 实例化已发布的契约，不从依赖的机器代码或可选优化正文还原行。嵌套值契约区分按位置投影的元组、可选值和需要双向验证的泛型实参。后者使用独立的 `Invariant` 表示，调用点、可写别名和跨 Cone 返回值在这些位置保留相同的许可。
+
+接口方法的行参数同样使用该方法的 callable 契约。覆写检查将槽位允许的回调行作为符号输入，按实现自己的绑定位置实例化并检查输入与结果。每个接口调用单独从实际回调求解槽位行参数。导入的槽位遵守同一规则。行参数不计入方法的普通类型参数，不产生方法单态化实例、额外的 itable 槽或调用参数。
+
+形参和结果中的普通类型参数若通过名义上界携带函数值，按该上界在参数或结果的同一位置发布嵌套效应契约。应用普通类型实参时保留这些已声明的契约，沿用不变位置的双向检查，跨 Cone 也不得用擦除后的回调行替代它们。继承边按声明方模板和声明域中的直接父应用保存静态精化。将实参投影到普通类型检查已选定的上界或成员声明方时，逐层代入父应用，不以子类和父类的形参位置恰好相同为依据。
+
+泛型签名在效应契约的可选 field 7 按普通类型参数位置保存动态绑定的读取和写入要求。省略字段或尾部未记录的位置表示没有要求。调用时按 §2.16 检查具体函数值契约，仍为类型参数的部分继续沿调用关系传递。该信息只参与静态检查。
+
+生成的词法函数没有自己的 callable 声明记录。可独立发布的调用契约存入 generic callable body 的字段 13，类型引用使用正文的绑定环境。例如，导入默认表达式中的空 lambda 时，调用方能取得它的空行。内部闭包若捕获了外层尚未替换的行变量，就不能把这些变量编号解释为闭包自己的行参数。此类闭包在所属作用域内参与推导，其独立记录省略这个字段。若消费端只能取得擦除后的函数类型，则按动态来源的保守视图检查，不能由缺省字段推出空行。
+
+cross-cone-interface/99 在名义声明详情的可选 field 15 保存效应声明。普通无载荷标记的标签为 0，required 无载荷标记的标签为 3，二者均可附带处理器可见性。载荷效应的标签为 1，记录处理器可见性并隐式具有 required 属性。效应集合别名的标签为 2，记录在声明处绑定的集合。消费者按展开后的效应键查询原声明，泛型实参替换保留该声明的 required 属性。该属性只参与执行根检查，不改变类型身份、效应行代数或运行时布局。
+
+cross-cone-interface/99 的名义声明记录在可选的 field 10 保存直接父类型应用中嵌套的函数值契约。field 10 包含一张在声明作用域投影的签名类型表，以及与 field 4 的规范父类型列表逐项对应的值契约。无此类契约时省略该字段。接收方按声明的普通类型参数解析标签，检查表引用及父类型数量，并在使用时按实际父类型应用替换；名义声明不引入独立的效应行参数。该字段不改变普通类型键、调度槽身份或 ABI。条件接口沿用独立的声明记录。
+
+cross-cone-interface/99 的透明类型别名记录在 field 7 保存展开目标含有的函数值契约。它沿用声明作用域的签名类型表和普通类型参数位置，效应标签在定义处绑定。接收方按使用位置和别名的真实类型实参替换目标中的相应槽位，保留显式限制，并按 §2.16 处理省略的行。该字段不改变类型别名图或普通类型键。
+
+core-bootstrap-interface/24 的异常协议增加 `RecoverableException` 与 `ResourceUseException` 的两个核心类型身份。eager 初始化检查按这两个身份和实际派生关系判断。同名用户类不承担核心类型的角色。这两项只用于源级检查，不进入 MIR 的核心调用协议。
 
 本次原生函数指针调用演进采用上述 profile：HIR foundation 保存带模式的 exact/signature type key，core bootstrap 保存两个实际 intrinsic family 及转换，cross-cone interface/type-semantics 保存调用、转换与 TypeInfo；MIR 保存动态 native callee；LIR foundation/layout 保存 pointer destination 和完整 C ABI plan。旧 profile 按通常版本规则拒绝并重建，不从缺省字段把旧 `FunPtr` 猜成 NativeSafe，也不协商或混用两套类型身份。callable intrinsic tag 30 保留 main 的 `ThrowablePrintStackTrace`；`CompileEnv` 使用 tag 34，`IncludeStr`／`IncludeBytes`／`IncludeDir` 保持 31／32／33。
 
@@ -1216,7 +1234,7 @@ MIR `identity-foundation/6` 与 LIR foundation 保存实际实现的实体目录
 
 Wasm 按目标 ID 选择 C/C++ 源、include、flags 与库，复用对象工作单元、依赖文件及更新记录。将显式工具选择和构建路径传给产物生产者。通过普通静态库需求与文件绑定消费目标归档，沿用目标资源、伴随目录、库名冲突及输入更新规则。默认用 emcc 编译 C，用 em++ 编译 C++。闭包中有 C++ 需求时采用 em++ 完成混合链接。所选目标默认库按库键合并后以单个参数 `-l<name>` 交给 Emscripten。由 SDK 报告缺失的库，静态归档仍按原有文件绑定解析。混合链接设置 `-sMAX_WEBGL_VERSION=2`，与库名无关，仅在程序调用图形接口时按需使用。可选的 Wasm Skia WebGPU 构建使用 Emscripten 的 emdawnwebgpu port，构建 Skia 和消费该配置的 C++ 及最终链接使用相同 SDK 和 port。默认配置不启用它。纯程序不触发 SDK 链接。按同一 SDK 配置使用标准 Wasm 异常与 Wasm longjmp，不把 Scoop triple 传给 Clang。根检查只做前端检查，缺失或过期的源码依赖仍生产完整产物。
 
-**IR template 导出。** 源码构建接受 `--export-ir off|default|full`，默认 `default`，同一构建图中实际生产的源码 Cone 使用选定模式；预编译依赖保持其已有正文。该配置与 build profile、优化模式和 debug info 独立，进入编译请求、正常构建更新输入和产物生产配置，不改变 Cone/实体身份、源码可见性或目标 ABI。`off` 不额外导出普通优化正文，但保留泛型单态化、默认实参及其所需局部 callable/初始化模板；因此不承诺禁止所有跨 Cone 展开。`default` 沿用当前完整可移植普通正文及 helper 依赖闭包，不按尺寸预先裁剪。`full` 导出本 Cone 所有具有 Scoop 正文的函数、方法、构造器和访问器，以及其所需 private/internal 支持声明、局部函数、闭包、Context、协程和异常结构；无正文的 extern/抽象声明不制造模板。导出及完整导入不以当前内联器的处理能力筛掉 full 正文，实际使用处仍由 MIR 的合法性、递归及 cost 规则决定是否展开。未使用模板不强制具体化，不复制 provider 的普通 Strong 定义，也不增加运行时 roots 或使未使用机器成员保活。cross-cone-interface/97 的 field 15 保存实际 IrTemplateExport（off=1、default=2、full=3）。初始化模板的 owner 使用 SourceNominalId 区分 Concrete 与 GenericTemplate；full 的非泛型构造器与泛型构造器共用完整初始化结构，普通 Strong 仍归 provider。compiler protocol 38 的 build request field 14 传递相同导出模式。完整设计与实施状态见 [Profiling / PGO 设计](../profiling/DESIGN.md)及[实施记录](../profiling/PROGRESS.md)。
+**IR template 导出。** 源码构建接受 `--export-ir off|default|full`，默认 `default`，同一构建图中实际生产的源码 Cone 使用选定模式；预编译依赖保持其已有正文。该配置与 build profile、优化模式和 debug info 独立，进入编译请求、正常构建更新输入和产物生产配置，不改变 Cone/实体身份、源码可见性或目标 ABI。`off` 不额外导出普通优化正文，但保留泛型单态化、默认实参及其所需局部 callable/初始化模板；因此不承诺禁止所有跨 Cone 展开。`default` 沿用当前完整可移植普通正文及 helper 依赖闭包，不按尺寸预先裁剪。`full` 导出本 Cone 所有具有 Scoop 正文的函数、方法、构造器和访问器，以及其所需 private/internal 支持声明、局部函数、闭包、Context、协程和异常结构；无正文的 extern/抽象声明不制造模板。导出及完整导入不以当前内联器的处理能力筛掉 full 正文，实际使用处仍由 MIR 的合法性、递归及 cost 规则决定是否展开。未使用模板不强制具体化，不复制 provider 的普通 Strong 定义，也不增加运行时 roots 或使未使用机器成员保活。cross-cone-interface/99 的 field 15 保存实际 IrTemplateExport（off=1、default=2、full=3）。初始化模板的 owner 使用 SourceNominalId 区分 Concrete 与 GenericTemplate；full 的非泛型构造器与泛型构造器共用完整初始化结构，普通 Strong 仍归 provider。compiler protocol 38 的 build request field 14 传递相同导出模式。完整设计与实施状态见 [Profiling / PGO 设计](../profiling/DESIGN.md)及[实施记录](../profiling/PROGRESS.md)。
 
 `scoop` 负责精确依赖图的构建顺序、全局构建缓存、runtime 构建和程序链接；`scoopc` 一次只编译指定的一个 Cone，不跟随上游 manifest locator 或读取上游源码。
 
@@ -2155,7 +2173,7 @@ Disposable、普通／挂起 use 和 ResourceUseException 同样是普通 core �
 
 Wasm GC 的 `gcAdjustPressure` 是普通 `@Unsafe @NoGC` 空函数，调用方保留实参求值。它无需宿主导入。原生的 `gcAdjustPressure` 是普通 core C ABI extern，绑定运行时规范 3.1 的 GC-free pressure 操作。沿普通 GCLeaf 调用、native 引用及链接路径处理；不添加 intrinsic、compiler-known role、buffer 特判或产物字段。NativeByteBuffer 的 owner、游标、同步借用和 release hook 使用已有普通 class、try/finally、FFI 及 release lowering。
 
-Wasm GC 的 write/writeError 和 flushOutput 使用 §2.5 的同步宿主调用。原生目标的 write/writeError 通过普通 String 作用域借用调用 C ABI 字节输出后备，flushOutput 通过普通 C ABI 调用刷新 stdout；编译器复用 NativeSafe 调用及 pin 帧，不为输出名称增加 intrinsic 或专用状态切换。print/println/eprint/eprintln 的 ToString bound、求值次序和跨产物泛型展开均遵守普通函数规则（语言规范 14.4）。
+Wasm GC 的 write/writeError 和 flushOutput 使用 §2.5 的同步宿主调用。原生目标的 write/writeError 通过普通 String 作用域借用调用 C ABI 字节输出后备，flushOutput 通过普通 C ABI 调用刷新 stdout；编译器复用 NativeSafe 调用及 pin 帧，不为输出名称增加 intrinsic 或专用状态切换。print/println/eprint/eprintln 的 ToString 名义上界、转换方法的效应要求、求值次序和跨产物泛型展开均遵守普通函数规则（语言规范 14.4）。
 
 exit 是返回实际 Nothing 的普通 core Scoop ABI extern；调用及产物保留底类型、既有返回 carrier 和无正常后继的语义，不伪装成 Unit 或添加不可达占位正文。runtime 的单向终止和刷新合同见运行时规范第 7 章。
 
@@ -2272,9 +2290,9 @@ ArrayList 以普通 MutableArray<MaybeUninit<T>> 实现容量存储，elementCou
 
 Context 的语言行为见语言规范 8.3，运行时 key、scope、task 与 callback ABI 见运行时规范第 9 章。HIR 保存 exact key、完整绑定值类型及已选 Context 操作；泛型条件在实际 application 中替换，不按运行期对象类型猜 key。
 
-`contextOrNone<T : ref>(): Option<T>` 由 core 的顶层 `context_or_none` intrinsic 声明提供，intrinsic wire tag 为 38，`cross-cone-interface` 升至 93；core 与依赖产物按正常输入更新重建。HIR 先按普通调用规则解析声明、类型实参与结果，跨 Cone 复用实际泛型声明；MIR 在具体化后以载荷 `T` 的 PersistentExactTypeId 生成已有 TryGet、IsPresent 和命中路径的 UnwrapBinding，并构造普通 Some／None。查询及返回值构造无分配、无异常边，接口还原复用已有静态接口路径；不添加新的 HIR 表达式、MIR Context 操作或 runtime ABI。函数引用按普通 intrinsic adapter 在实际调用时查询。查询保留读取当前 Context 的内存效果，不得跨 push／restore 或任务切换复用旧结果。
+构造行方程前，typed HIR 对稳定值做局部控制流分析，仅移除已有证明的单个操作的隐式异常。效应声明的 required 属性随名义身份跨 Cone 保存。选定输出入口后，HIR 按语言规范 8.3.4 保留 `main` 的实际行，拒绝未满足或无法排除的必需项，对可能逃逸的异常生成一条 `W1130` 并按来源附上可用的传播路径，允许普通行为标记。项目 `[diagnostics].unhandled-throw` 允许 `"warning"`（默认）或 `"error"`。提升为错误时使用 `E1134` 并阻止成功发布。编译与检查缓存区分这两种策略，CurrentConeSemanticProjectionV1 的 Manifest 分支在提升时用 field 8 的值 1 表示。native app DLL 的 `appInit` 强制检查 `!{}`。合成测试入口也按 `!{}` 检查，在入口内用普通 HIR 的 try/catch 将测试基础设施的未处理异常转为非零退出状态。入口存在错误时拒绝生成对应输出。效应语义只在 HIR 求解，按[静态效应设计 §7、§9](../effects/DESIGN.md#9-编译阶段与产物)维护量化签名、绑定身份、默认值、返回函数的完整契约及直接调用正常条件。导出接口保存供下游 HIR 实例化的稳定规范形。仅行不同不产生新的具体函数、分派槽、机器签名或类型描述。具体化后只保留实际异常、清理、绑定操作及载荷值。标记不执行 runtime 操作。语法和诊断按语言规范 8.3。
 
-Context runtime 的擦除 binding 槽保存单字 object；compiler-owned `context-binding-ref` 使用与 Any 相同的 managed-pointer 表示及独立 generated identity，不冒充源码空接口。绑定接口时提取 object，按 exact key 取出后为静态接口重建 itab；该重建为 NoGC。用户可见的参数、结果和字段仍保存完整双字接口。
+Task-local Context 继续使用现有单字 managed binding、slot 和 mark。键区分效应声明和具体普通类型应用，允许以独立的精确名义类型承载。不能仅按载荷类型登记。值载荷可经普通托管盒保存。接口还原继续使用静态类型。必需和可选读取使用同一键，未命中分别走缺失异常或 None。核心库的 Context 与查询函数按语言规范 8.3.6 表达。
 
 Context scope 在完整 value 求值与成功 push 后才生效。真实离开 scope 的正常结果、return、break、continue 和异常都恢复 mark；挂起不退出 scope，已消费的 mark 不继续保活旧绑定。
 

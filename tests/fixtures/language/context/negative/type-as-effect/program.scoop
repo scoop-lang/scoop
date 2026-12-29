@@ -1,0 +1,3 @@
+class Request
+using(_: Request) fun read() {}
+fun main() {}

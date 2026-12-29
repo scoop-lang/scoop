@@ -96,7 +96,8 @@ pub(super) fn operands(expression: &hir::Expr) -> Vec<&hir::Expr> {
                 | hir::ArrayAssemblyPart::CopyArray(value) => value,
             })
             .collect(),
-        E::ContextLookup(_)
+        E::ContextQuery { .. }
+        | E::ContextLookup(_)
         | E::StringLiteral { .. }
         | E::ByteArrayLiteral(_)
         | E::ByteArrayConstant { .. }

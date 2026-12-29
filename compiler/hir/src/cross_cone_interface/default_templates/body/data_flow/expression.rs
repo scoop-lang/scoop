@@ -94,7 +94,8 @@ impl Validator<'_> {
             DefaultExpressionKindV1::Capture(index) => Err(
                 ExportDefaultLocalDataFlowValidationError::UnboundCapture(*index),
             ),
-            DefaultExpressionKindV1::ContextLookup { .. }
+            DefaultExpressionKindV1::ContextQuery { .. }
+            | DefaultExpressionKindV1::ContextLookup { .. }
             | DefaultExpressionKindV1::StringLiteral { .. }
             | DefaultExpressionKindV1::ByteArrayLiteral(_)
             | DefaultExpressionKindV1::ByteArrayConstant { .. }

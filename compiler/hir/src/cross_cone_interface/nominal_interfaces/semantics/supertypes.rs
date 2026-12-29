@@ -10,6 +10,13 @@ impl NominalInterfaceRecordV1 {
         A: NominalInterfaceSemanticAuthority<E>,
     {
         let scope = self.type_parameters.signature_scope(None);
+        if let Some(effects) = self.supertype_effects() {
+            for label in effects.labels() {
+                scope
+                    .validate_signature_semantics(label, authority)
+                    .map_err(NominalInterfaceSemanticValidationError::EffectLabel)?;
+            }
+        }
         let mut class_index = None;
         let integer_kind = match &self.source_shape {
             crate::NominalSourceShapeV1::Enum(shape) => shape.representation().integer_kind(),

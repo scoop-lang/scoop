@@ -1,10 +1,11 @@
 package dev.scoop.hmos
 
 @CLayout
-struct HostApi(val service: FunPtr<(Int) -> Int>, val fail: Int)
+struct HostApi(val service: FunPtr<(Int) -> Int !{}>, val fail: Int)
 
 @CLayout
 struct AppApi(
+    val status: Int,
     val run: FunPtr<(Int, Ptr<Unit>) -> Int>,
     val context: Ptr<Unit>,
     val close: FunPtr<(Ptr<Unit>) -> Unit>,
@@ -16,17 +17,18 @@ class State(val bias: Int)
 class Request(val value: Int, val state: State)
 
 @Extern(name = "scoop_hmos_cpp_probe")
-private fun cppProbe(value: Int): Int
+private fun cppProbe(value: Int): Int !{}
 
 @Extern(name = "cos", lib = "m")
-private fun cosine(value: Double): Double
+private fun cosine(value: Double): Double !{}
 
 @Unsafe
 fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
     val host = hostApi.cast<HostApi>().load()
     val bias = host.service(7)
     if (host.fail != 0 || bias != 35 || cosine(0.0) != 1.0) {
-        throw IllegalStateException()
+        outAppApi.cast<Int>().store(-1)
+        return
     }
     val state = State(bias)
     val run = foreignCallback<(Int, Ptr<Unit>) -> Int>(
@@ -51,5 +53,5 @@ fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
         0L,
         ForeignCallbackMode.OneShot
     )
-    outAppApi.cast<AppApi>().store(AppApi(run.function, run.context, close.function, close.context))
+    outAppApi.cast<AppApi>().store(AppApi(0, run.function, run.context, close.function, close.context))
 }

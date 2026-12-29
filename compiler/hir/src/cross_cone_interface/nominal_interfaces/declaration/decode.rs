@@ -7,6 +7,7 @@ use scoop_wire::WireErrorKind;
 pub struct DecodedNominalDeclarationDetailsV1 {
     modality: NominalInheritanceModalityV1,
     visibility: DeclaredVisibilityV1,
+    effect: Option<crate::EffectDefinition<scoop_identity::DecodedSignatureTypeKey>>,
     constructors: DecodedCanonicalPersistentIdsV1<PersistentConstructorId>,
     members: Vec<DecodedNestedSourceMemberRefV1>,
     children: Vec<DecodedSourceNominalId>,
@@ -91,6 +92,14 @@ impl DecodedNominalDeclarationDetailsV1 {
                 .map_err(Error::ClassPrimary)?,
         )
         .with_sealed_subtypes(sealed_subtypes)
+        .with_effect(
+            self.effect
+                .map(|effect| {
+                    effect.try_map_alias(|set| set.try_map(|ty| ty.clone().resolve(resolver)))
+                })
+                .transpose()
+                .map_err(Error::Reference)?,
+        )
         .with_conditional_interfaces(
             self.conditional_interfaces
                 .into_iter()
@@ -111,7 +120,7 @@ impl DecodedNominalDeclarationDetailsV1 {
 impl WireDecode for DecodedNominalDeclarationDetailsV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         let fields = decoder.map()?;
-        if !(11..=14).contains(&fields) {
+        if !(11..=15).contains(&fields) {
             return Err(WireError::new(
                 WireErrorKind::InvalidLength {
                     expected: 11,
@@ -124,6 +133,7 @@ impl WireDecode for DecodedNominalDeclarationDetailsV1 {
         let mut value = Self {
             modality: decoder.field(1, NominalInheritanceModalityV1::decode)?,
             visibility: decoder.field(2, DeclaredVisibilityV1::decode)?,
+            effect: None,
             constructors: decoder.field(3, DecodedCanonicalPersistentIdsV1::decode)?,
             members: decoder.field(4, |d| {
                 d.decode_array(|d, _| DecodedNestedSourceMemberRefV1::decode(d))
@@ -181,7 +191,7 @@ impl WireDecode for DecodedNominalDeclarationDetailsV1 {
             })?;
             consumed += 1;
         }
-        if fields > consumed {
+        if fields > consumed && decoder.peek_field()? == 14 {
             value.conditional_conformances = decoder.field(14, |decoder| {
                 let values = decoder.decode_array(|decoder, _| {
                     DecodedConditionalInterfaceConformanceV1::decode(decoder)
@@ -198,6 +208,10 @@ impl WireDecode for DecodedNominalDeclarationDetailsV1 {
                 }
                 Ok(values)
             })?;
+            consumed += 1;
+        }
+        if fields > consumed {
+            value.effect = Some(decoder.field(15, crate::EffectDeclaration::decode)?);
             consumed += 1;
         }
         if fields != consumed {
@@ -220,7 +234,8 @@ impl WireEncode for DecodedNominalDeclarationDetailsV1 {
         encoder.map(
             11 + u64::from(self.sealed_subtypes.is_some())
                 + u64::from(!self.conditional_interfaces.is_empty())
-                + u64::from(!self.conditional_conformances.is_empty()),
+                + u64::from(!self.conditional_conformances.is_empty())
+                + u64::from(self.effect.is_some()),
         )?;
         encoder.field(1)?;
         self.modality.encode(encoder)?;
@@ -276,6 +291,10 @@ impl WireEncode for DecodedNominalDeclarationDetailsV1 {
             for conformance in &self.conditional_conformances {
                 conformance.encode(encoder)?;
             }
+        }
+        if let Some(effect) = &self.effect {
+            encoder.field(15)?;
+            effect.encode(encoder)?;
         }
         Ok(())
     }

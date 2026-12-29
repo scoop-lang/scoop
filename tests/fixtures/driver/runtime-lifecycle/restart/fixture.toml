@@ -54,7 +54,7 @@ name = "prepare_empty"
 files = [
   {"copy" = {"from" = "${fixture}/empty", "to" = "${work}/sources/empty"}},
   {"copy" = {"from" = "${fixture}/../../../language/runtime-images/empty.scoop", "to" = "${work}/sources/empty/src/main.scoop"}},
-  {"replace" = {"path" = "${work}/sources/empty/src/main.scoop", "old" = "fun main() {}", "new" = "@Extern(lib = \"m23_lifecycle\", name = \"m23_register_restart\")\nprivate fun registerRestart()\nfun main() { @Unsafe { registerRestart() } }"}},
+  {"replace" = {"path" = "${work}/sources/empty/src/main.scoop", "old" = "fun main() {}", "new" = "@Extern(lib = \"m23_lifecycle\", name = \"m23_register_restart\")\nprivate fun registerRestart() !{}\nfun main() { @Unsafe { registerRestart() } }"}},
 ]
 
 [[steps]]

@@ -151,17 +151,7 @@ impl<'a> GenericBodyProducer<'a> {
     ) -> Option<FunctionId> {
         let &function = self.index.get(&owner)?;
         let export = self.export;
-        let lexical = match &export.function_identities[function] {
-            HirFunctionIdentity::Source(source) => matches!(
-                source.declaration().scope(),
-                DeclarationScope::LexicalScoped { .. }
-            ),
-            HirFunctionIdentity::LexicalGenerated(_) => true,
-            HirFunctionIdentity::PropertyAccessor(_)
-            | HirFunctionIdentity::TestEntry(_)
-            | HirFunctionIdentity::Initialization { .. }
-            | HirFunctionIdentity::DerivedEquality(_) => false,
-        };
+        let lexical = lexical_body(export, function);
         let ordinary = ordinary_body(export, function);
         if (lexical || export.functions[function].type_param_count() != 0 || ordinary)
             && self.scheduled.insert(function)
@@ -169,6 +159,20 @@ impl<'a> GenericBodyProducer<'a> {
             self.pending.push_back(function);
         }
         Some(function)
+    }
+}
+
+fn lexical_body(export: &ExportHir, function: FunctionId) -> bool {
+    match &export.function_identities[function] {
+        HirFunctionIdentity::Source(source) => matches!(
+            source.declaration().scope(),
+            DeclarationScope::LexicalScoped { .. }
+        ),
+        HirFunctionIdentity::LexicalGenerated(_) => true,
+        HirFunctionIdentity::PropertyAccessor(_)
+        | HirFunctionIdentity::TestEntry(_)
+        | HirFunctionIdentity::Initialization { .. }
+        | HirFunctionIdentity::DerivedEquality(_) => false,
     }
 }
 

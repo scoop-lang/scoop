@@ -202,7 +202,7 @@ fn formal_pipeline_preserves_source_extern_without_attempting_final_link() {
         "stage3.source-extern",
         "executable",
         r#"@Extern(lib = "stage3_library_that_does_not_exist", name = "stage3_add")
-fun stage3Add(left: Int, right: Int): Int
+fun stage3Add(left: Int, right: Int): Int !{}
 
 fun main() {
     @Unsafe {
@@ -245,7 +245,7 @@ fun main() {
     val render: () -> String = { initializedMessage }
     val rendered = apply(render)
     val answer = stage3CoreAnswer()
-    stage3CoreFailure()
+    try { stage3CoreFailure() } catch (_: ArithmeticException) {}
 }
 "#,
     );

@@ -51,26 +51,26 @@ suspend fun referenced(): Int = 43
 suspend fun acceptAny(value: Any): Int = 44
 
 class Worker(val gate: Gate) {
-    final suspend fun await(): Int = suspendCoroutine({ continuation: Continuation<Int> ->
-        gate.waiter = Some(continuation)
-    })
+    final suspend fun await(): Int = suspendCoroutine(
+        { continuation: Continuation<Int> -> gate.waiter = Some(continuation) }
+    )
 }
 
 interface AsyncValue {
-    suspend fun read(): Int
+    suspend fun read(): Int !{Throw<Throwable>}
 }
 
 class AsyncWorker(val gate: Gate) : AsyncValue {
-    final override suspend fun read(): Int = suspendCoroutine({ continuation: Continuation<Int> ->
-        gate.waiter = Some(continuation)
-    })
+    final override suspend fun read(): Int = suspendCoroutine(
+        { continuation: Continuation<Int> -> gate.waiter = Some(continuation) }
+    )
 }
 
 fun localTask(gate: Gate): suspend () -> Int {
-    suspend fun local(): Int = suspendCoroutine({ continuation: Continuation<Int> ->
-        gate.waiter = Some(continuation)
-    })
-    return ::local
+    suspend fun local(): Int = suspendCoroutine(
+        { continuation: Continuation<Int> -> gate.waiter = Some(continuation) }
+    )
+    return::local
 }
 
 fun varianceTask(): suspend () -> Int {
@@ -90,9 +90,7 @@ fun <T> constantTask(value: T): suspend () -> T = suspend { value }
 
 fun failureTask(gate: Gate): suspend () -> Int = suspend {
     try {
-        suspendCoroutine({ continuation: Continuation<Int> ->
-            gate.waiter = Some(continuation)
-        })
+        suspendCoroutine({ continuation: Continuation<Int> -> gate.waiter = Some(continuation) })
     } catch (_: ArithmeticException) {
         49
     } finally {
@@ -124,9 +122,7 @@ suspend fun resumedTwice(): Int = suspendCoroutine() { continuation: Continuatio
 
 fun nestedTask(gate: Gate): suspend () -> Int = suspend {
     val inner: suspend () -> Int = suspend {
-        suspendCoroutine() { continuation: Continuation<Int> ->
-            gate.waiter = Some(continuation)
-        }
+        suspendCoroutine() { continuation: Continuation<Int> -> gate.waiter = Some(continuation) }
     }
     val value = inner()
     value + 1

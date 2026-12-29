@@ -18,6 +18,9 @@ impl Serialize for BodyJson<'_, hir::DefaultStatementKindV1> {
             } => {
                 object!(serializer, {"kind": "memberRequirementCall", "contract": self.child(contract), "binding": self.child(binding), "arguments": self.child(arguments), "result": self.child(result)})
             }
+            EffectScope { keys, body } => {
+                object!(serializer, {"kind": "effectScope", "keys": self.child(keys), "body": self.child(body)})
+            }
             ContextScope { value, body } => {
                 object!(serializer, {"kind": "contextScope", "value": self.child(value), "body": self.child(body)})
             }

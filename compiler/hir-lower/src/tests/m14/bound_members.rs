@@ -38,7 +38,7 @@ fn bounded_receiver_call_records_exact_interface_member_identity() {
     };
     read_decl.type_params[0] = upper("T", ty_named("Show"));
 
-    let output = lower_user_output(file(vec![
+    let output = library_output(file(vec![
         show,
         shown,
         read,
@@ -191,7 +191,7 @@ fn bound_member_inherits_through_exact_parent_application() {
     };
     read_decl.type_params[0] = upper("T", ty_named("Child"));
 
-    let output = lower_user_output(file(vec![
+    let output = library_output(file(vec![
         parent,
         child,
         implementation,

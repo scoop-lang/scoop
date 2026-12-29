@@ -19,8 +19,12 @@ exit = 0
 stdout = "42\nAda\n--release\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{"actual" = "${defaults.result.dependencies.length}", "equals" = 1}]
+checks = [
+  {actual = "${defaults.diagnostics.length}", equals = 1},
+  {actual = "${defaults.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${defaults.diagnostics.0.code}", equals = "W1130"},
+  {"actual" = "${defaults.result.dependencies.length}", "equals" = 1},
+]
 
 [[steps]]
 name = "body"
@@ -33,8 +37,12 @@ exit = 0
 stdout = "43\nAda\n--release\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{"actual" = "${changed_body.result.dependencies.length}", "equals" = 1}]
+checks = [
+  {actual = "${changed_body.diagnostics.length}", equals = 1},
+  {actual = "${changed_body.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${changed_body.diagnostics.0.code}", equals = "W1130"},
+  {"actual" = "${changed_body.result.dependencies.length}", "equals" = 1},
+]
 
 [[steps]]
 name = "copy_extra"
@@ -55,7 +63,7 @@ name = "direct"
 argv = ["${scoopc}", "build", "${fixture}/direct.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", {"each" = "${extra.result.dependencies}", "field" = "path", "prefix" = "--direct-slib"}, "--out-slib", "${work}/direct.slib"]
 exit = 0
 stdout = ""
-stderr = ""
+stderr = {regex = '(?s)warning\[W1130\]: cannot rule out unhandled exceptions escaping main: \{Throw<Throwable>\}\r?\n(?:(?!warning\[|error\[).)*note\[N0001\]: possible effect path through main \(imported contract, generic input permits \{Throw<Throwable>\}\)\r?\n(?:(?!warning\[|error\[).)*'}
 
 [[steps]]
 name = "link"
@@ -84,8 +92,12 @@ exit = 0
 stdout = "42\nAda\n--release\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{"actual" = "${removed.result.dependencies.length}", "equals" = 1}]
+checks = [
+  {actual = "${removed.diagnostics.length}", equals = 1},
+  {actual = "${removed.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${removed.diagnostics.0.code}", equals = "W1130"},
+  {"actual" = "${removed.result.dependencies.length}", "equals" = 1},
+]
 
 [[steps]]
 name = "manifest"

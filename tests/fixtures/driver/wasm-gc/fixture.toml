@@ -22,8 +22,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{file = "${build.result.output}", exists = true}]
+checks = [
+  {actual = "${build.diagnostics.length}", equals = 1},
+  {actual = "${build.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${build.diagnostics.0.code}", equals = "W1130"},
+  {file = "${build.result.output}", exists = true},
+]
 
 [[steps]]
 name = "run"
@@ -32,7 +36,11 @@ exit = 0
 stdout = "共享\n46\n42\n9\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${run.diagnostics.length}", equals = 1},
+  {actual = "${run.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${run.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "relink"
@@ -51,8 +59,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${observations.diagnostics.length}", equals = 1},
+  {actual = "${observations.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${observations.diagnostics.0.code}", equals = "W1130"},
     {file = "${work}/dumps/${build.result.root.identity}/lir.txt", contains = "wasm32-unknown-wasmgc"},
     {file = "${work}/dumps/${build.result.root.identity}/symbols.json", contains = '"name": "main"'},
     {file = "${work}/dumps/${build.result.root.identity}/symbols.json", contains = '"name": "mapper"'},
@@ -69,8 +79,10 @@ exit = 0
 stdout = "共享\n56\n52\n9\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${updated.diagnostics.length}", equals = 1},
+  {actual = "${updated.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${updated.diagnostics.0.code}", equals = "W1130"},
     {file = "${work}/linked.wasm", different_from = "${updated.result.output}"},
 ]
 

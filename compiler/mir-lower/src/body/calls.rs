@@ -239,9 +239,6 @@ impl BodyLowerer<'_> {
             hir::IntrinsicFunctionKind::CoroutineCurrentExecution => {
                 return self.lower_current_execution(result_ty);
             }
-            hir::IntrinsicFunctionKind::ContextOrNone => {
-                return self.lower_context_or_none(result_ty);
-            }
             hir::IntrinsicFunctionKind::CoroutineYield => {
                 return smir::Expr::new(mir::Type::Unit, smir::ExprKind::CoroutineYield);
             }

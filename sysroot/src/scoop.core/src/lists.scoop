@@ -6,16 +6,21 @@ public interface Collection<T> : Iterable<T> {
      * The number of elements currently in the collection.
      */
     public val size: Long
+        get() !{Throw<Throwable>}
 }
 
 /**
  * An ordered collection with zero-based Long indexing.
  */
 public interface List<T> : Collection<T>, IndexGet<Long, T> {
+    /** Number of indexed elements. */
+    public override val size: Long
+        get() !{Throw<Throwable>}
+
     /**
      * Returns the element at a zero-based index; an index outside the list bounds is invalid.
      */
-    public override operator fun get(index: Long): T
+    public override operator fun get(index: Long): T !{Throw<Throwable>}
 }
 
 /**
@@ -25,24 +30,24 @@ public interface MutableList<T> : List<T>, IndexSet<Long, T> {
     /**
      * Replaces the element at an existing zero-based index without changing the size.
      */
-    public override operator fun set(index: Long, value: T): Unit
+    public override operator fun set(index: Long, value: T): Unit !{Throw<Throwable>}
     /**
      * Appends an element, or inserts it at the supplied position and shifts later elements.
      */
-    public fun add(value: T): Unit
+    public fun add(value: T): Unit !{Throw<Throwable>}
     /**
      * Appends an element, or inserts it at the supplied position and shifts later elements.
      */
-    public fun add(index: Long, value: T): Unit
+    public fun add(index: Long, value: T): Unit !{Throw<Throwable>}
     /**
      * Removes and returns the element at the supplied index, shifting later elements toward the
      * beginning.
      */
-    public fun removeAt(index: Long): T
+    public fun removeAt(index: Long): T !{Throw<Throwable>}
     /**
      * Removes every element from the list.
      */
-    public fun clear(): Unit
+    public fun clear(): Unit !{Throw<Throwable>}
 }
 
 /**

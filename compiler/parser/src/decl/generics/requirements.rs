@@ -126,7 +126,9 @@ impl Parser {
                 result,
             }
         };
+        let effects = self.parse_effect_spec(false)?;
         Ok(MemberRequirement {
+            effects,
             annotations,
             suspend_span,
             call,

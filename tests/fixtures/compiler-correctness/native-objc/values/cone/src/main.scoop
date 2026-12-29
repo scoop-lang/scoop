@@ -1,7 +1,7 @@
 package dev.objc
 
 @Extern(name = "scoop_objc_value")
-private fun nativeValue(): Int
+private fun nativeValue(): Int !{}
 
 fun main() {
     @Unsafe

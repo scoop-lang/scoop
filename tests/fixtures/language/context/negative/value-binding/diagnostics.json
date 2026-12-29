@@ -1,14 +1,14 @@
 [
   {
-    "code": "E1115",
-    "message": "context binding must have a non-null managed reference type, found Int",
+    "code": "E0602",
+    "message": "dependency function `Context`: type argument `Int` for `T` must satisfy `ref`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 22,
+      "end": 30,
       "kind": "source",
       "path": "main.scoop",
-      "start": 21
+      "start": 20
     },
     "severity": "error"
   }

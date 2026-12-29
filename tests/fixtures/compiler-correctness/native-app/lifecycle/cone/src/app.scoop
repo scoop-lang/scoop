@@ -5,7 +5,7 @@ import dev.nativeapp.provider.initializationCount
 import scoop.platform.env.arguments
 
 @CLayout
-struct HostApi(val mode: Int, val service: FunPtr<(Int) -> Int>)
+struct HostApi(val mode: Int, val service: FunPtr<(Int) -> Int !{}>)
 
 @CLayout
 struct AppApi(
@@ -17,18 +17,27 @@ struct AppApi(
 
 class Request(val marker: String)
 
-context(request: Request)
+using(request: Context<Request>)
 fun currentMarker(): String = request.marker
 
 @Unsafe
 fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>): Unit {
     val host = hostApi.cast<HostApi>().load()
-    if (host.service(10) != initialized || initializationCount() != 1 || arguments().size != 0L) {
-        throw IllegalArgumentException()
+    try {
+        if (host.service(10) != initialized || initializationCount() != 1 || arguments().size != 0L) {
+            throw IllegalArgumentException()
+        }
+        if (host.mode == 1) throw IllegalStateException()
+    } catch (_: IllegalStateException) {
+        host.service(-1)
+        return
+    } catch (_: Throwable) {
+        host.service(-2)
+        return
     }
     val marker = "native-state-" + initialized.toString()
     val callback =
-        context(Request(marker)) {
+        handle(Context(Request(marker))) {
             foreignCallback<(Int, Ptr<Unit>) -> Int>(
                 {
                     value: Int ->
@@ -75,7 +84,4 @@ fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>): Unit {
     outAppApi.cast<AppApi>().store(
         AppApi(callback.function, callback.context, close.function, close.context)
     )
-    if (host.mode == 1) {
-        throw IllegalStateException()
-    }
 }

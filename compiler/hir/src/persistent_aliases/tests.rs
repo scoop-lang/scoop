@@ -20,6 +20,7 @@ fn alias() -> TypeAliasDecl {
         name: "Alias".to_string(),
         access: DeclarationAccess::public(),
         target: TypeId::from_raw(0_u32.into()),
+        effect_contract: None,
         source_target: TypeAliasSourceTarget::Expanded,
         origin: DefinitionOrigin {
             provider: IntrinsicProviderId::from_raw(0),

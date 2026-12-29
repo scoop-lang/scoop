@@ -1,13 +1,13 @@
 /** One managed coroutine drive, invoked exactly once after submission. */
 public interface CoroutineWork {
     /** Runs this registered coroutine drive. */
-    public fun run()
+    public fun run() !{Throw<Throwable>}
 }
 
 /** Owns task admission and the queues used by registered computations. */
 public interface CoroutineExecutor {
     /** Registers a root task, or a child of an active task on this executor. */
-    public fun registerTask(parent: ExecutorTask?): ExecutorTask
+    public fun registerTask(parent: ExecutorTask?): ExecutorTask !{Throw<Throwable>}
 }
 
 /** Raised when an executor can no longer admit the requested task. */
@@ -18,14 +18,14 @@ public class ExecutorClosedException public constructor() : Exception(Some("exec
 internal interface CoroutineExecutionDriver {
     public fun start(work: CoroutineWork, dispatched: Boolean)
     public fun resume(work: CoroutineWork, external: Boolean)
-    public fun task(): ExecutorTask?
+    public fun task(): ExecutorTask? !{}
 }
 
 @Intrinsic("coroutine_current_execution")
-internal fun currentCoroutineExecution(): CoroutineExecutionDriver?
+internal fun currentCoroutineExecution(): CoroutineExecutionDriver? !{}
 
 @Intrinsic("coroutine_yield")
-private suspend fun yieldCoroutineDrive()
+private suspend fun yieldCoroutineDrive() !{}
 
 /**
  * Checks cancellation and, when an executor is present, yields to its runnable queue.

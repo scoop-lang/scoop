@@ -1,2 +1,2 @@
-context(a: String?) fun read() {}
+using(a: Context<String?>) fun read() {}
 fun main() {}

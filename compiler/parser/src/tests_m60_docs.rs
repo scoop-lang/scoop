@@ -273,7 +273,7 @@ fun outer(): Int {
 
 #[test]
 fn m60_context_and_generic_parameters_are_attached_to_syntax_nodes() {
-    let source = "context(/** context */ environment: Env)\npublic fun </** type */ T> f(/** value */ value: T): T = value";
+    let source = "using(/** context */ environment: Env)\npublic fun </** type */ T> f(/** value */ value: T): T = value";
     let file = parse(source).unwrap();
     let Decl::Function(function) = &file.declarations[0] else {
         panic!()

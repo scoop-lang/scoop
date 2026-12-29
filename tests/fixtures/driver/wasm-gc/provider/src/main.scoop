@@ -5,9 +5,9 @@ public struct Sample(val label: String, val amount: Long)
 public enum Status : Int8 { Missing = -1 }
 
 public interface Source {
-    public fun combine(status: Status, mask: UInt8): Int
-    public fun get(): Sample
-    public fun raise(error: Throwable): Unit
+    public fun combine(status: Status, mask: UInt8): Int !{}
+    public fun get(): Sample !{Throw<IndexOutOfBoundsException>}
+    public fun raise(error: Throwable): Unit !{Throw<Throwable>}
 }
 
 public open class Parent public constructor()
@@ -30,12 +30,12 @@ public fun <T> through(value: T, transform: (T) -> Long): Long = transform(value
 public fun <T : value> width(): ULong = sizeOf<T>()
 public fun <T : value> alignment(n: ULong = alignOf<T>()): ULong = n
 
-public fun mapper(value: Rows): Any {
+public fun mapper(value: Rows): (Parent) -> Rows !{} {
     val transform: (Parent) -> Rows = { _: Parent -> value }
     return transform
 }
 
-public fun applyMapper(value: Rows): Any {
-    val apply: ((Rows) -> Source) -> Source = { transform -> transform(value) }
+public fun applyMapper(value: Rows): ((Rows) -> Source !{}) -> Source !{} {
+    val apply: ((Rows) -> Source !{}) -> Source !{} = { transform: (Rows) -> Source !{} -> transform(value) }
     return apply
 }

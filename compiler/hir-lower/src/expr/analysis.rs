@@ -71,8 +71,12 @@ pub(crate) fn expr_contains_return(expr: &ast::Expr) -> bool {
     match expr {
         ast::Expr::AnonymousObject(_) => false,
         ast::Expr::TypeQualifier(_) | ast::Expr::LoopJump { .. } => false,
-        ast::Expr::ContextScope { value, body, .. } => {
-            expr_contains_return(value) || block_contains_return(body)
+        ast::Expr::Handle { items, body, .. } => {
+            items
+                .iter()
+                .filter_map(|item| item.value.as_ref())
+                .any(expr_contains_return)
+                || block_contains_return(body)
         }
         ast::Expr::InterpolatedString { parts, .. } => parts.iter().any(|part| match part {
             ast::StringPart::Text { .. } => false,
@@ -98,7 +102,7 @@ pub(crate) fn expr_contains_return(expr: &ast::Expr) -> bool {
                     .iter()
                     .any(|field| expr_contains_return(&field.value))
         }
-        ast::Expr::Call(call) => call
+        ast::Expr::Call(call) | ast::Expr::EffectQuery(call) => call
             .args
             .iter()
             .any(|argument| expr_contains_return(&argument.expression)),

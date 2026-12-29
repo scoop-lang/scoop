@@ -1,4 +1,4 @@
-interface Named { fun label(): String }
+interface Named { fun label(): String !{} }
 class Person(val name: String) : Named {
     public override fun label(): String = name
 }

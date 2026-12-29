@@ -5,7 +5,7 @@ import dev.probe.api.*
 @Export(abi = "scoop")
 public fun consume(step: Step, input: Packet): Packet {
     gcCollect()
-    val bound = context(step) {
+    val bound = handle(Context(step)) {
         gcCollect()
         contextOrNone<Step>()!!
     }

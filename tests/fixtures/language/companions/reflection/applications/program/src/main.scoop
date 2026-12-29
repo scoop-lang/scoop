@@ -7,7 +7,7 @@ private fun mark(): Int {
 }
 
 public interface Maker<T> {
-    public fun create(value: T): Box<T>
+    public fun create(value: T): Box<T> !{Throw<Throwable>}
 
     public companion object {
         public fun identity(value: T): T = value

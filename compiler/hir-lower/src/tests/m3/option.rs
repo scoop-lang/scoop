@@ -104,7 +104,7 @@ fn null_assert_unwraps_with_trap() {
             stmt(call("println", vec![var("x")])),
         ],
     )]);
-    let module = lower_user(file).expect("null assert must lower");
+    let module = library_export(file).expect("null assert must lower");
     let dump = hir::dump(&module);
     assert!(
         dump.contains("Unwrap trap=true : Int\n        Local a : Option<Int>"),

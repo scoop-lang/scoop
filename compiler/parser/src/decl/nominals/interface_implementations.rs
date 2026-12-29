@@ -38,7 +38,7 @@ impl Parser {
             return Err(Diagnostic::at(
                 scoop_source::DiagnosticCode::E1024,
                 start,
-                "an interface implementation cannot declare context parameters",
+                "an interface implementation cannot declare using parameters",
             ));
         }
         self.expect("`interface`", |kind| matches!(kind, TokenKind::Interface))?;

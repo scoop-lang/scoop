@@ -1,0 +1,14 @@
+--- a/test/debugger/program.scoop
++++ b/test/debugger/program.scoop
+@@ -4,4 +4,4 @@
+-interface Value { fun number(): Long }
++interface Value { fun number(): Long !{} }
+ class Box(val value: Long) : Value {
+     public override fun number(): Long = value
+ }
+@@ -37,4 +37,4 @@
+ fun makeText(suffix: String): String = "hé\u0000" + suffix
+-fun makeCallback(offset: Long): (Long) -> Long = { value ->
++fun makeCallback(offset: Long): (Long) -> Long !{} = { value ->
+     val adjusted = offset + value // BREAK: capture
+     adjusted + 1L

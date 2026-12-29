@@ -4,6 +4,54 @@ use super::*;
 use scoop_ast::{Diagnostic, DiagnosticSeverity};
 
 impl Concretizer<'_> {
+    /// Compare the applied declarations and their ordinary arguments. A marker
+    /// has no concrete representation, so never request its class here.
+    pub(super) fn check_handler_instantiation(
+        &mut self,
+        keys: &[export::TypeId],
+        substitution: &[concrete::TypeId],
+    ) {
+        if keys.len() < 2 {
+            return;
+        }
+        let mut positions = HashMap::new();
+        for (index, key) in keys.iter().enumerate() {
+            let export::Type::Class(application) = self.source.types[*key] else {
+                unreachable!("a handler key names an effect declaration")
+            };
+            let application = &self.source.class_applications[application];
+            let arguments = application
+                .arguments
+                .iter()
+                .map(|ty| self.lower_type(*ty, substitution))
+                .collect::<Vec<_>>();
+            if let Some(previous) = positions.insert((application.template, arguments), index) {
+                let message = format!(
+                    "duplicate effect key after specialization of handle: items {} and {} have the same key",
+                    previous + 1,
+                    index + 1
+                );
+                self.type_condition_errors.push(
+                    match self.instantiation_site.or(self.type_use_site) {
+                        Some((file, span)) => Diagnostic::at_file(
+                            scoop_source::DiagnosticCode::E1116,
+                            file,
+                            span,
+                            message,
+                        ),
+                        None => Diagnostic::without_span(
+                            scoop_source::DiagnosticCode::E1116,
+                            DiagnosticSeverity::Error,
+                            0,
+                            message,
+                        ),
+                    },
+                );
+                return;
+            }
+        }
+    }
+
     pub(super) fn check_loaded_contexts(
         &mut self,
         contracts: &[export::LoadedContextContract],
@@ -43,7 +91,7 @@ impl Concretizer<'_> {
         for (index, key) in keys.into_iter().enumerate() {
             if let Some(previous) = positions.insert(key, index) {
                 let message = format!(
-                    "duplicate context key after specialization of `{name}`: parameters {} and {} have the same exact type",
+                    "duplicate effect key after specialization of `{name}`: parameters {} and {} have the same exact type",
                     previous + 1,
                     index + 1,
                 );

@@ -68,7 +68,14 @@ impl Concretizer<'_> {
             }
         }
         for (id, declaration) in self.source.classes.iter() {
-            if declaration.type_params.is_empty() && self.automatic_class(id) {
+            if !matches!(
+                declaration.effect,
+                Some(
+                    export::EffectDeclaration::Marker { .. } | export::EffectDeclaration::Alias(_)
+                )
+            ) && declaration.type_params.is_empty()
+                && self.automatic_class(id)
+            {
                 self.lower_class_application(declaration.self_application, &[]);
             }
         }

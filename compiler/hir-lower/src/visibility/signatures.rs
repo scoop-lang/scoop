@@ -34,6 +34,16 @@ impl Lowerer {
         if self.check_export_boundary(access, signature_types, span, declaration) {
             return;
         }
+        self.check_signature_visibility(access, signature_types, span, declaration);
+    }
+
+    pub(crate) fn check_signature_visibility(
+        &mut self,
+        access: &hir::DeclarationAccess,
+        signature_types: &[hir::TypeId],
+        span: ast::Span,
+        declaration: &str,
+    ) {
         let mut dependencies = Vec::new();
         for &ty in signature_types {
             self.collect_type_dependencies(ty, &mut dependencies);
@@ -98,6 +108,10 @@ impl Lowerer {
         let properties = self
             .properties
             .iter()
+            .filter(|(_, property)| {
+                !matches!(property.owner,
+                hir::PropertyOwner::Class(owner) if self.classes[owner].effect.is_some())
+            })
             .map(|(id, value)| {
                 (
                     id,
@@ -153,6 +167,7 @@ impl Lowerer {
         let class_constructors = self
             .class_constructors
             .iter()
+            .filter(|(_, constructor)| self.classes[constructor.owner].effect.is_none())
             .map(|(id, value)| {
                 (
                     id,
@@ -271,6 +286,9 @@ impl Lowerer {
             .map(|(id, value)| {
                 let mut types = self.type_parameter_signature_types(&value.type_params);
                 types.extend(value.base_class);
+                if matches!(value.effect, Some(hir::EffectDeclaration::Payload { .. })) {
+                    types.extend(value.definition.fields.iter().map(|field| field.ty));
+                }
                 types.extend(value.interfaces.iter().copied());
                 (
                     id,
@@ -288,7 +306,12 @@ impl Lowerer {
                 lookup: access.lookup.clone(),
                 slot: None,
             };
-            self.check_signature_exposure(&declaration, &types, span, &format!("class `{name}`"));
+            let kind = if self.classes[id].effect.is_some() {
+                "effect"
+            } else {
+                "class"
+            };
+            self.check_signature_exposure(&declaration, &types, span, &format!("{kind} `{name}`"));
         }
 
         let interfaces = self

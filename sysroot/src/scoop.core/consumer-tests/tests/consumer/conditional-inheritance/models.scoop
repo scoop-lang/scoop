@@ -1,7 +1,7 @@
 package test.core.tests.consumer.conditional_inheritance
 
-interface Read { public fun read(): Int }
-interface Reading { public val number: Int }
+interface Read { public fun read(): Int !{} }
+interface Reading { public val number: Int get() !{} }
 struct Present(val number: Int) : Read { public override fun read(): Int = number }
 struct Absent()
 
@@ -32,7 +32,7 @@ class Nested<T>(value: Box<T>) : Base<Box<T>>(value) {
 }
 
 abstract class Abstract<T> {
-    override interface Read where T : Read { public abstract override fun read(): Int }
+    override interface Read where T : Read { public abstract override fun read(): Int !{} }
 }
 class Completed<T> : Abstract<T>() { public override fun read(): Int = 31 }
 class NoObligation : Abstract<Absent>()
@@ -50,8 +50,8 @@ fun <T : Read> callBase(value: Base<T>): Int = value.read()
 fun <T> callStable(value: Base<T>): Int = value.stable()
 
 interface CompanionValue<X> {
-    public fun get(): X
-    public fun echo(value: X): X
+    public fun get(): X !{}
+    public fun echo(value: X): X !{}
 }
 struct WithCompanion() { public companion object {} }
 open class Projected<T> {

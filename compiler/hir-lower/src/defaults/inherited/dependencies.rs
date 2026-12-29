@@ -55,35 +55,37 @@ impl Lowerer {
         }
     }
 
-    pub(super) fn inherited_default_type_arguments(
+    /// A slot's owner arguments come from the inherited application. Its
+    /// own generic parameters are renamed to the overriding signature.
+    pub(crate) fn inherited_member_bindings(
         &mut self,
         function: hir::FunctionId,
         owner: hir::TypeId,
         declaration: &hir::ImportedCallableDeclaration,
-        template: &hir::ExportDefaultTemplateV1,
-        span: ast::Span,
-    ) -> Option<Vec<hir::TypeId>> {
+    ) -> ImportedTypeBindings {
         let mut arguments = self
             .dependency_nominal_application(owner)
-            .expect("an inherited dependency default has its declaring application")
+            .expect("an inherited dependency member has its declaring application")
             .1
             .to_vec();
         let host_arity = arguments.len();
         let own_arity = declaration.interface().type_parameters().binders().len();
-        let signature = &self.signatures[&function];
-        let own_parameters = signature.type_params[signature.type_params.len() - own_arity..]
-            .iter()
-            .map(|parameter| parameter.id)
-            .collect::<Vec<_>>();
-        arguments.extend(
-            own_parameters
-                .into_iter()
-                .map(|id| self.intern_type(hir::Type::Param(id))),
-        );
+        if own_arity > 0 {
+            let signature = &self.signatures[&function];
+            let own_parameters = signature.type_params[signature.type_params.len() - own_arity..]
+                .iter()
+                .map(|parameter| parameter.id)
+                .collect::<Vec<_>>();
+            arguments.extend(
+                own_parameters
+                    .into_iter()
+                    .map(|id| self.intern_type(hir::Type::Param(id))),
+            );
+        }
         let shape =
             hir::DefaultTemplateProviderShapeV1::try_new(host_arity as u32, own_arity as u32)
                 .expect("checked inherited callable has representable binder arities");
-        let bindings = arguments
+        arguments
             .into_iter()
             .enumerate()
             .map(|(index, ty)| {
@@ -94,7 +96,18 @@ impl Lowerer {
                     ty,
                 )
             })
-            .collect::<ImportedTypeBindings>();
+            .collect::<ImportedTypeBindings>()
+    }
+
+    pub(super) fn inherited_default_type_arguments(
+        &mut self,
+        function: hir::FunctionId,
+        owner: hir::TypeId,
+        declaration: &hir::ImportedCallableDeclaration,
+        template: &hir::ExportDefaultTemplateV1,
+        span: ast::Span,
+    ) -> Option<Vec<hir::TypeId>> {
+        let bindings = self.inherited_member_bindings(function, owner, declaration);
         let result = template
             .type_parameters()
             .arguments()

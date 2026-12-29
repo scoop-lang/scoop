@@ -1,0 +1,29 @@
+[
+  {
+    "code": "E1131",
+    "message": "effect row of `restricted` does not cover {Throw<B>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through restricted -> translate (conditional effect, input {Throw<A>} may emit {Throw<B>})",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 178,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 155
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 152,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 150
+    },
+    "severity": "error"
+  }
+]

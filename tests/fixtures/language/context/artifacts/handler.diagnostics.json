@@ -1,0 +1,15 @@
+[
+  {
+    "code": "E0403",
+    "message": "effect `PrivateSource` cannot be handled here",
+    "notes": [],
+    "origin": {
+      "cone": "bb0a4eb650520cb7d17730be86cc025ff8562beb9fa832000d8cc60fffd9da0d",
+      "end": 105,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 92
+    },
+    "severity": "error"
+  }
+]

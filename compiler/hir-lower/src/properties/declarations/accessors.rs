@@ -10,6 +10,18 @@ impl Lowerer {
         backing: Option<hir::PropertyBacking>,
         modifier: hir::MethodModifier,
     ) -> Option<hir::PropertyCapability> {
+        if backing.is_some() {
+            if let Some(ty) = &declaration.ty {
+                self.resolve_storage_effects(property, ty);
+            } else if !declaration.mutable
+                && matches!(
+                    declaration.body,
+                    ast::PropertyBodySyntax::Initializer { .. }
+                )
+            {
+                self.infer_storage_effects(property);
+            }
+        }
         let accessors = match &declaration.body {
             ast::PropertyBodySyntax::Initializer { accessors, .. }
             | ast::PropertyBodySyntax::Computed(accessors) => Some(accessors),
@@ -20,7 +32,7 @@ impl Lowerer {
             | ast::PropertyBodySyntax::Const(_) => None,
         };
         let computed = matches!(declaration.body, ast::PropertyBodySyntax::Computed(_));
-        let abstract_property = matches!(declaration.body, ast::PropertyBodySyntax::Abstract);
+        let abstract_property = declaration.modifier == ast::MethodModifier::Abstract;
         let interface_property = matches!(owner, hir::PropertyOwner::Interface(_));
         let dispatch_storage = matches!(
             owner,

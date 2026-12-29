@@ -1,7 +1,7 @@
 package dev.performance
 
-@Extern(lib = "m34_poll_threads", name = "m44_minor_count") fun minorCount(): Long
-@Extern(lib = "m34_poll_threads", name = "m44_moving") fun movingStress(): Boolean
+@Extern(lib = "m34_poll_threads", name = "m44_minor_count") fun minorCount(): Long !{}
+@Extern(lib = "m34_poll_threads", name = "m44_moving") fun movingStress(): Boolean !{}
 private var allocationPressure: Node? = None
 
 @Unsafe fun collectYoung() {

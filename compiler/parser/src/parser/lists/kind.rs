@@ -4,6 +4,9 @@ use crate::parser::Parser;
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum ListKind {
     FunctionParameters,
+    UsingParameters,
+    HandlerItems,
+    EffectSet,
     CallArguments,
     TypeArguments,
     TypeParameters,
@@ -24,8 +27,12 @@ impl ListKind {
     pub(super) fn close(self) -> TokenKind {
         match self {
             Self::LambdaParameters => TokenKind::Arrow,
-            Self::NamedPatternElements | Self::NamedVariantFields => TokenKind::RBrace,
+            Self::NamedPatternElements | Self::NamedVariantFields | Self::EffectSet => {
+                TokenKind::RBrace
+            }
             Self::FunctionParameters
+            | Self::UsingParameters
+            | Self::HandlerItems
             | Self::CallArguments
             | Self::TypeElements
             | Self::ParenExpressions
@@ -41,8 +48,10 @@ impl ListKind {
     pub(super) fn close_label(self) -> &'static str {
         match self {
             Self::LambdaParameters => "`->`",
-            Self::NamedPatternElements | Self::NamedVariantFields => "`}`",
+            Self::NamedPatternElements | Self::NamedVariantFields | Self::EffectSet => "`}`",
             Self::FunctionParameters
+            | Self::UsingParameters
+            | Self::HandlerItems
             | Self::CallArguments
             | Self::TypeElements
             | Self::ParenExpressions
@@ -69,7 +78,11 @@ impl ListKind {
     pub(super) fn tracks_angles(self) -> bool {
         matches!(
             self,
-            Self::TypeArguments | Self::TypeParameters | Self::TypeElements
+            Self::TypeArguments
+                | Self::TypeParameters
+                | Self::TypeElements
+                | Self::EffectSet
+                | Self::UsingParameters
         )
     }
 
@@ -77,6 +90,9 @@ impl ListKind {
         matches!(
             self,
             Self::TypeElements
+                | Self::UsingParameters
+                | Self::HandlerItems
+                | Self::EffectSet
                 | Self::ParenExpressions
                 | Self::AnnotationArguments
                 | Self::AnnotationElements
@@ -93,6 +109,8 @@ impl ListKind {
             return true;
         }
         match self {
+            Self::EffectSet => matches!(token, TokenKind::DotDot),
+            Self::UsingParameters | Self::HandlerItems => false,
             Self::AnnotationParameters => matches!(token, TokenKind::Val),
             Self::PositionalVariantFields => matches!(
                 token,
@@ -181,6 +199,31 @@ impl ListKind {
             return true;
         }
         match self {
+            Self::EffectSet => matches!(
+                token,
+                TokenKind::LBrace
+                    | TokenKind::RParen
+                    | TokenKind::Greater
+                    | TokenKind::Equal
+                    | TokenKind::Fun
+                    | TokenKind::Val
+                    | TokenKind::Var
+                    | TokenKind::Class
+                    | TokenKind::Interface
+                    | TokenKind::Struct
+                    | TokenKind::Enum
+            ),
+            Self::UsingParameters | Self::HandlerItems => matches!(
+                token,
+                TokenKind::LBrace
+                    | TokenKind::Fun
+                    | TokenKind::Val
+                    | TokenKind::Var
+                    | TokenKind::Class
+                    | TokenKind::Interface
+                    | TokenKind::Struct
+                    | TokenKind::Enum
+            ),
             Self::AnnotationParameters | Self::PositionalVariantFields => {
                 Self::FunctionParameters.at_follow(parser)
             }

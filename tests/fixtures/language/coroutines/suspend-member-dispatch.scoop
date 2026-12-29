@@ -19,7 +19,7 @@ class DirectWorker(val gate: Gate) {
 }
 
 abstract class VirtualWorker {
-    abstract suspend fun work(): Int
+    abstract suspend fun work(): Int !{Throw<Throwable>}
 }
 
 class VirtualWorkerImpl(val gate: Gate) : VirtualWorker() {
@@ -27,7 +27,7 @@ class VirtualWorkerImpl(val gate: Gate) : VirtualWorker() {
 }
 
 interface AsyncWorker {
-    suspend fun work(): Int
+    suspend fun work(): Int !{Throw<Throwable>}
 }
 
 class AsyncWorkerImpl(val gate: Gate) : AsyncWorker {

@@ -3,10 +3,10 @@ fun startOne(
     callback: FunPtr<(Int, Ptr<Unit>) -> Int>,
     context: Ptr<Unit>,
     value: Int
-): Ptr<Unit>
+): Ptr<Unit> !{}
 
 @Extern(lib = "fixture_native", name = "m13_join_one")
-fun joinOne(job: Ptr<Unit>): Int
+fun joinOne(job: Ptr<Unit>): Int !{}
 
 @Extern(lib = "fixture_native", name = "m13_run_many")
 fun runMany(
@@ -14,26 +14,26 @@ fun runMany(
     context: Ptr<Unit>,
     base: Int,
     count: Int
-): Int
+): Int !{}
 
 @Extern(lib = "fixture_native", name = "m13_fail_start")
 fun failStart(
     callback: FunPtr<(Int, Ptr<Unit>) -> Int>,
     context: Ptr<Unit>
-): Int
+): Int !{}
 
 @Extern(lib = "fixture_native", name = "m13_callback_barrier")
-fun callbackBarrier()
+fun callbackBarrier() !{}
 
 @Extern(lib = "fixture_native", name = "m13_attached_thread_count")
-fun attachedThreadCount(): Int
+fun attachedThreadCount(): Int !{}
 
 @Extern(lib = "fixture_native", name = "m13_borrowed_round_trip", abi = "scoop")
 fun borrowedRoundTrip(
     message: String,
     callback: FunPtr<(Ptr<Unit>) -> Unit>,
     context: Ptr<Unit>
-): String
+): String !{}
 
 enum ManagedPayload {
     Text(String),

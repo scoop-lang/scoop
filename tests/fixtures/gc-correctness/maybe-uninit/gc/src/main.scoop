@@ -1,16 +1,16 @@
 package dev.m34
 @Extern(lib = "m34_maybe_gc", name = "m34_maybe_collect", abi = "scoop")
-fun nativeCollect(value: MaybeUninit<Rooted>): MaybeUninit<Rooted>
+fun nativeCollect(value: MaybeUninit<Rooted>): MaybeUninit<Rooted> !{}
 @Extern(lib = "m34_maybe_gc", name = "m34_maybe_collect_interface", abi = "scoop")
-fun nativeInterface(value: MaybeUninit<Read>): MaybeUninit<Read>
+fun nativeInterface(value: MaybeUninit<Read>): MaybeUninit<Read> !{}
 @Extern(lib = "m34_maybe_gc", name = "m34_maybe_zero", abi = "scoop")
-fun zeroInterface(value: MaybeUninit<Read>): Boolean
+fun zeroInterface(value: MaybeUninit<Read>): Boolean !{}
 @Extern(lib = "m34_maybe_gc", name = "m34_maybe_minor_count")
-fun minorCount(): Long
+fun minorCount(): Long !{}
 @Extern(lib = "m34_maybe_gc", name = "m34_maybe_moving")
-fun movingStress(): Boolean
+fun movingStress(): Boolean !{}
 
-interface Read { fun value(): Int }
+interface Read { fun value(): Int !{} }
 class Payload(val number: Int) : Read { override fun value(): Int = number }
 private var allocationPressure: Payload? = None
 struct Rooted(val serial: Long, val payload: Payload)

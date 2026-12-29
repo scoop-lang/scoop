@@ -1,7 +1,7 @@
 package demo.archives
 
 @Extern(name = "answer")
-private fun answer(): Int
+private fun answer(): Int !{}
 
 fun main() {
     @Unsafe { println(answer()) }

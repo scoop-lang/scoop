@@ -234,7 +234,7 @@ impl Harness {
             .dispatch = hir::MethodDispatch::Interface(self.interfaces[continuation].methods[1]);
 
         let suspend_task = self.declare_interface(
-            "SuspendTask",
+            "CoroutineBody",
             vec![type_param()],
             vec![t],
             vec![hir::MethodSig {
@@ -257,7 +257,7 @@ impl Harness {
                 inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
-                name: "SuspendTask.run".to_string(),
+                name: "CoroutineBody.run".to_string(),
                 is_suspend: true,
                 modifiers: hir::CallableModifiers::default(),
                 params: vec![param("this", suspend_task_ty, run_receiver)],
@@ -277,7 +277,7 @@ impl Harness {
         });
 
         let suspend_registration = self.declare_interface(
-            "SuspendRegistration",
+            "CoroutineSuspension",
             vec![type_param()],
             vec![t],
             vec![hir::MethodSig {
@@ -300,7 +300,7 @@ impl Harness {
                 inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
-                name: "SuspendRegistration.register".to_string(),
+                name: "CoroutineSuspension.register".to_string(),
                 is_suspend: false,
                 modifiers: hir::CallableModifiers::default(),
                 params: vec![param("this", suspend_registration_ty, register_receiver)],

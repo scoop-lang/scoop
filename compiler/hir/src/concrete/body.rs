@@ -140,6 +140,9 @@ pub enum ExprKind {
     /// No normal value exists at this control-flow position.
     Unreachable,
     MaybeUninit(MaybeUninitOperation<Box<Expr>>),
+    ContextQuery {
+        required: bool,
+    },
     ContextLookup {
         declaration: String,
         label: crate::ContextParameterLabel,

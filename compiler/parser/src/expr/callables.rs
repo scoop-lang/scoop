@@ -80,6 +80,7 @@ impl Parser {
         } else {
             None
         };
+        let effects = self.parse_effect_spec(true)?;
         let complete_header = self.fragment_is_complete(checkpoint);
         let opening = matches!(self.peek().kind, TokenKind::LBrace)
             .then_some(scoop_ast::BodyBlockId(self.peek().span.start));
@@ -100,6 +101,7 @@ impl Parser {
                 label: None,
                 is_suspend,
                 header: scoop_ast::RecoveredCallableHeader::AnonymousFunction {
+                    effects: effects.clone(),
                     receiver: receiver.clone().map(Box::new),
                     parameters: params.clone(),
                     return_ty: return_ty.clone().map(Box::new),
@@ -109,6 +111,7 @@ impl Parser {
         }
         let body = result?;
         Ok(Expr::AnonymousFunction {
+            effects,
             label: None,
             receiver: receiver.map(Box::new),
             id: self.alloc_anonymous_function_id(),

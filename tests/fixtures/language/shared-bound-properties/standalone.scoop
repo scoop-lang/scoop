@@ -12,14 +12,28 @@ public fun <T> exercise(value: T): Int {
         case None -> true
         case Some(_) -> false
     }
-    if (!absent) { return 1 }
+    if (!absent) {
+        return 1
+    }
     val integer = Remote(1, 42)
-    if (exchange(integer, 0) != 42 || integer.value != 1 || integer.alternate != 0) { return 2 }
-    if (advance(Box(40)) != 42) { return 3 }
-    return invoke(Box<() -> Int>(fun(): Int { return 42 }))
+    if (exchange(integer, 0) != 42 || integer.value != 1 || integer.alternate != 0) {
+        return 2
+    }
+    if (advance(Box(40)) != 42) {
+        return 3
+    }
+    return invoke(
+        Box<() -> Int !{}>(
+            fun(): Int {
+                return 42
+            }
+        )
+    )
 }
 
 public fun result(): Int {
-    if (exercise<String>("text") != 42 || exercise<Unit>(Unit) != 42) { return 4 }
+    if (exercise<String>("text") != 42 || exercise<Unit>(Unit) != 42) {
+        return 4
+    }
     return exercise<Int>(42)
 }

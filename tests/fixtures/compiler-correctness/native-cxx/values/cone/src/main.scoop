@@ -1,11 +1,11 @@
 package dev.m33
 @Extern(name = "m33_cpp_value")
-fun nativeValue(): Int
+fun nativeValue(): Int !{}
 @GCLeaf
 @Extern(name = "m33_cpp_leaf")
-fun nativeLeaf(): Int
+fun nativeLeaf(): Int !{}
 @Extern(name = "m33_cpp_errno", captureErrno = true)
-fun nativeErrno(): (Int, Int)
+fun nativeErrno(): (Int, Int) !{}
 fun main() {
     val live = "retained " + "Scoop value"
     @Unsafe {

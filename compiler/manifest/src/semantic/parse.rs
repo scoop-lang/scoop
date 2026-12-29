@@ -22,6 +22,7 @@ struct RawManifest {
     test_dependencies: BTreeMap<String, Spanned<RawDependency>>,
     #[serde(default)]
     native: crate::native::RawNativeConfig,
+    diagnostics: Option<crate::DiagnosticPolicy>,
     optimization: Option<Spanned<crate::receivers::RawOptimization>>,
     windows: Option<Spanned<crate::windows::RawWindowsConfig>>,
     // Host tools are resolved by the package manager, outside the library graph.
@@ -166,6 +167,7 @@ pub fn parse_cone_manifest(
                 catalog,
                 supported.as_ref().map(|field| field.value.as_slice()),
             )?,
+            diagnostics: raw.diagnostics.unwrap_or_default(),
             receiver_profile: crate::receivers::parse(raw.optimization)?,
             windows: crate::windows::parse(raw.windows, requested_kind)?,
         },

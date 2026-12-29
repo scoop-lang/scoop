@@ -1,0 +1,29 @@
+[
+  {
+    "code": "E1134",
+    "message": "appInit leaves unhandled effects {Session}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through appInit (required binding)",
+        "notes": [],
+        "origin": {
+          "cone": "ecd71d86854a1220ce4aac5de5a685e7efb3fa20c4cff4d07f1be4306c54669f",
+          "end": 118,
+          "kind": "source",
+          "path": "src/app.scoop",
+          "start": 104
+        }
+      }
+    ],
+    "origin": {
+      "cone": "ecd71d86854a1220ce4aac5de5a685e7efb3fa20c4cff4d07f1be4306c54669f",
+      "end": 120,
+      "kind": "source",
+      "path": "src/app.scoop",
+      "start": 44
+    },
+    "severity": "error"
+  }
+]

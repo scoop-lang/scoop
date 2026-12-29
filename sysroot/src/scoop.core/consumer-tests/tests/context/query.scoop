@@ -9,7 +9,7 @@ private typealias ContextAlias = ContextValue
 private class ContextBox<T>(val value: T)
 
 private interface ContextService {
-    fun number(): Int
+    fun number(): Int !{}
 }
 
 private class ContextServiceImpl(val value: Int): ContextService {
@@ -26,12 +26,12 @@ private fun <T> absent(value: T?): Boolean =
         case Some(_) -> false
     }
 
-private fun <T: ref> forwardedContext(): T? = contextOrNone<T>()
+private fun <T: ref> forwardedContext(): T? = askOrNone<Context<T>>()
 
-context(value: ContextValue)
+using(value: Context<ContextValue>)
 private fun requiredContext(): ContextValue = value
 
-private fun defaultContext(value: ContextValue? = contextOrNone<ContextValue>()): ContextValue? =
+private fun defaultContext(value: ContextValue? = askOrNone<Context<ContextValue>>()): ContextValue? =
     value
 
 private class QueryCompletion: Continuation<Int> {
@@ -55,59 +55,60 @@ private class QueryGate {
 @Test
 private class ContextQueryTest {
     @Test
-    fun `missing queries return None and required contexts still fail`() {
-        assertTrue(absent(contextOrNone<ContextValue>()))
-        assertTrue(absent(contextOrNone<ContextService>()))
-        assertTrue(absent(contextOrNone<() -> Int>()))
+    fun `missing queries return None across all key types`() {
+        assertTrue(absent(askOrNone<Context<ContextValue>>()))
+        assertTrue(absent(askOrNone<Context<ContextService>>()))
+        assertTrue(absent(askOrNone<Context<() -> Int>>()))
         assertTrue(absent(defaultContext()))
-        assertFailsWith<MissingContextException> { requiredContext() }
+        assertTrue(absent(askOrNone<Context<Array<ContextValue>>>()))
     }
 
     @Test
     fun `queries follow nested bindings and preserve earlier results`() {
         val outer = ContextValue(1)
         val inner = ContextValue(2)
-        context(outer) {
-            val saved = contextOrNone<ContextValue>()
+        handle(Context(outer)) {
+            val saved = askOrNone<Context<ContextValue>>()
             assertSame(outer, saved!!)
-            assertSame(outer, contextOrNone<ContextAlias>()!!)
+            assertSame(outer, askOrNone<Context<ContextAlias>>()!!)
             assertSame(outer, defaultContext()!!)
             val inferred: ContextValue? = contextOrNone()
             assertSame(outer, inferred!!)
-            context(inner) {
-                assertSame(inner, contextOrNone<ContextValue>()!!)
+            handle(Context(inner)) {
+                assertSame(inner, askOrNone<Context<ContextValue>>()!!)
                 assertSame(inner, requiredContext())
+                assertSame(inner, currentContext<ContextValue>())
                 assertSame(outer, saved!!)
             }
-            assertSame(outer, contextOrNone<ContextValue>()!!)
+            assertSame(outer, askOrNone<Context<ContextValue>>()!!)
             assertFailsWith<IllegalStateException> {
-                context(inner) {
-                    assertSame(inner, contextOrNone<ContextValue>()!!)
+                handle(Context(inner)) {
+                    assertSame(inner, askOrNone<Context<ContextValue>>()!!)
                     throw IllegalStateException(Some("leave inner context"))
                 }
             }
-            assertSame(outer, contextOrNone<ContextValue>()!!)
+            assertSame(outer, askOrNone<Context<ContextValue>>()!!)
         }
-        assertTrue(absent(contextOrNone<ContextValue>()))
+        assertTrue(absent(askOrNone<Context<ContextValue>>()))
     }
 
     @Test
     fun `interface keys are exact and restore class and boxed value dispatch`() {
         val implementation = ContextServiceImpl(7)
         val service: ContextService = implementation
-        context(implementation) {
-            assertTrue(absent(contextOrNone<ContextService>()))
-            context(service) {
-                assertSame(implementation, contextOrNone<ContextServiceImpl>()!!)
-                assertSame(service, contextOrNone<ContextService>()!!)
-                assertEquals(7, contextOrNone<ContextService>()!!.number())
+        handle(Context(implementation)) {
+            assertTrue(absent(askOrNone<Context<ContextService>>()))
+            handle(Context(service)) {
+                assertSame(implementation, askOrNone<Context<ContextServiceImpl>>()!!)
+                assertSame(service, askOrNone<Context<ContextService>>()!!)
+                assertEquals(7, askOrNone<Context<ContextService>>()!!.number())
             }
-            assertTrue(absent(contextOrNone<ContextService>()))
+            assertTrue(absent(askOrNone<Context<ContextService>>()))
         }
         val boxed: ContextService = ContextValueService(9)
-        context(boxed) {
+        handle(Context(boxed)) {
             assertEquals(9, forwardedContext<ContextService>()!!.number())
-            assertTrue(absent(contextOrNone<ContextServiceImpl>()))
+            assertTrue(absent(askOrNone<Context<ContextServiceImpl>>()))
         }
     }
 
@@ -115,29 +116,29 @@ private class ContextQueryTest {
     fun `generic and function keys retain full static types`() {
         val numbers = ContextBox<Int>(42)
         val text = ContextBox<String>("context")
-        context(numbers) {
+        handle(Context(numbers)) {
             assertSame(numbers, forwardedContext<ContextBox<Int>>()!!)
-            assertTrue(absent(contextOrNone<ContextBox<String>>()))
-            context(text) {
-                assertSame(numbers, contextOrNone<ContextBox<Int>>()!!)
+            assertTrue(absent(askOrNone<Context<ContextBox<String>>>()))
+            handle(Context(text)) {
+                assertSame(numbers, askOrNone<Context<ContextBox<Int>>>()!!)
                 assertSame(text, forwardedContext<ContextBox<String>>()!!)
             }
         }
         val values = [1, 2]
-        context(values) {
-            assertSame(values, contextOrNone<Array<Int>>()!!)
-            assertTrue(absent(contextOrNone<Array<Long>>()))
-            assertTrue(absent(contextOrNone<Any>()))
+        handle(Context(values)) {
+            assertSame(values, askOrNone<Context<Array<Int>>>()!!)
+            assertTrue(absent(askOrNone<Context<Array<Long>>>()))
+            assertTrue(absent(askOrNone<Context<Any>>()))
         }
         val callback: () -> Int = { 12 }
         val suspended: suspend () -> Int = { 34 }
-        context(callback) {
-            assertSame(callback, contextOrNone<() -> Int>()!!)
-            assertEquals(12, contextOrNone<() -> Int>()!!())
-            assertTrue(absent(contextOrNone<suspend () -> Int>()))
-            context(suspended) {
-                assertSame(suspended, contextOrNone<suspend () -> Int>()!!)
-                assertSame(callback, contextOrNone<() -> Int>()!!)
+        handle(Context(callback)) {
+            assertSame(callback, askOrNone<Context<() -> Int>>()!!)
+            assertEquals(12, callback())
+            assertTrue(absent(askOrNone<Context<suspend () -> Int>>()))
+            handle(Context(suspended)) {
+                assertSame(suspended, askOrNone<Context<suspend () -> Int>>()!!)
+                assertSame(callback, askOrNone<Context<() -> Int>>()!!)
             }
         }
     }
@@ -148,13 +149,13 @@ private class ContextQueryTest {
         assertTrue(absent(lookup()))
         val value = ContextValue(5)
         val captured =
-            context(value) {
+            handle(Context(value)) {
                 assertSame(value, lookup()!!)
                 val reference: () -> ContextValue? = ::contextOrNone
                 reference
             }
         assertTrue(absent(captured()))
-        context(value) {
+        handle(Context(value)) {
             assertSame(value, captured()!!)
         }
     }
@@ -165,24 +166,24 @@ private class ContextQueryTest {
         val resumer = ContextValue(99)
         val gate = QueryGate()
         val completion = QueryCompletion()
-        context(child) {
+        handle(Context(child)) {
             startCoroutine<Int>(
                 {
-                    assertSame(child, contextOrNone<ContextValue>()!!)
+                    assertSame(child, askOrNone<Context<ContextValue>>()!!)
                     gate.wait()
-                    contextOrNone<ContextValue>()!!.number
+                    askOrNone<Context<ContextValue>>()!!.number
                 },
                 completion
             )
         }
         assertTrue(absent(completion.value))
-        assertTrue(absent(contextOrNone<ContextValue>()))
-        context(resumer) {
+        assertTrue(absent(askOrNone<Context<ContextValue>>()))
+        handle(Context(resumer)) {
             gate.continuation!!.resume(Unit)
-            assertSame(resumer, contextOrNone<ContextValue>()!!)
+            assertSame(resumer, askOrNone<Context<ContextValue>>()!!)
         }
         assertTrue(absent(completion.failure))
         assertEquals(21, completion.value!!)
-        assertTrue(absent(contextOrNone<ContextValue>()))
+        assertTrue(absent(askOrNone<Context<ContextValue>>()))
     }
 }

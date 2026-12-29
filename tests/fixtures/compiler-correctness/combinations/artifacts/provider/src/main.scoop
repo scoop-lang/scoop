@@ -1,8 +1,8 @@
 package dev.m35
 public annotation class Labels(val names: Array<String> = ["when", "elvis", "lambda"])
-public interface Root { public fun root(): Int }
-public interface Left : Root { public val leftValue: Int; public fun left(): Int }
-public interface Right : Root { public val rightValue: Int; public fun right(): Int }
+public interface Root { public fun root(): Int !{} }
+public interface Left : Root { public val leftValue: Int get() !{}; public fun left(): Int !{} }
+public interface Right : Root { public val rightValue: Int get() !{}; public fun right(): Int !{} }
 @Labels(["captured", "shared", "captured"])
 public class Both public constructor() : Left, Right {
     public override val leftValue: Int get() = 30
@@ -14,7 +14,7 @@ public class Both public constructor() : Left, Right {
 public fun Right.extra(): Int = right() + 20
 public val Right.extraValue: Int get() = rightValue + 100
 
-public fun <T> exact(input: Any?, fallback: T): () -> T {
+public fun <T> exact(input: Any?, fallback: T): (() -> T !{}) {
     val value = input ?: return { fallback }
     when (value) {
         is T -> return { gcCollect(); value }

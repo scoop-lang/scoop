@@ -48,6 +48,11 @@ impl Lowerer {
             _ => return,
         };
         if let Some(getter) = &accessors.getter {
+            let mut signature = vec![
+                Part::Text("get(): ".into()),
+                Part::Type(self.properties[id].ty),
+            ];
+            signatures::effects(&mut signature, &getter.effects);
             self.document_declaration(
                 Source::Callable(Callable::Getter(capability.getter())).into(),
                 Some(target.into()),
@@ -55,10 +60,7 @@ impl Lowerer {
                 "get",
                 getter.span,
                 self.properties[id].access.declared,
-                vec![
-                    Part::Text("get(): ".into()),
-                    Part::Type(self.properties[id].ty),
-                ],
+                signature,
                 true,
             );
         }
@@ -73,6 +75,12 @@ impl Lowerer {
                 }
                 ast::SetterParameterSyntax::Default { span } => ("value", *span),
             };
+            let mut signature = vec![
+                Part::Text(format!("set({name}: ")),
+                Part::Type(self.properties[id].ty),
+                Part::Text(")".into()),
+            ];
+            signatures::effects(&mut signature, &setter.effects);
             self.document_declaration(
                 Source::Callable(callable).into(),
                 Some(target.into()),
@@ -80,11 +88,7 @@ impl Lowerer {
                 "set",
                 setter.span,
                 visibility,
-                vec![
-                    Part::Text(format!("set({name}: ")),
-                    Part::Type(self.properties[id].ty),
-                    Part::Text(")".into()),
-                ],
+                signature,
                 true,
             );
             self.document_parameter(

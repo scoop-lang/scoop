@@ -12,7 +12,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${build.diagnostics.length}", equals = 1},
+  {actual = "${build.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${build.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "off"
@@ -21,7 +25,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${off.diagnostics.length}", equals = 1},
+  {actual = "${off.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${off.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "inspect"

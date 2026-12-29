@@ -85,6 +85,16 @@ pub(super) fn dump_statements(
                     dump_expr(module, locals, argument, indent + 1, out);
                 }
             }
+            StatementKind::EffectScope { keys, body } => {
+                out.push_str(&format!(
+                    "{pad}handle {}\n",
+                    keys.iter()
+                        .map(|key| crate::type_name(module, *key))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+                dump_statements(module, locals, body, indent + 1, out);
+            }
             StatementKind::ContextScope { value, body } => {
                 out.push_str(&format!("{pad}ContextScope\n"));
                 dump_expr(module, locals, value, indent + 1, out);

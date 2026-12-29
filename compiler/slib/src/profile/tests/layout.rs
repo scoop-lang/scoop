@@ -10,7 +10,7 @@ fn generic_profile_has_a_fixed_descriptor_and_fingerprint() {
     );
     assert_eq!(
         profile.fingerprint().unwrap().to_string(),
-        "67c5daf8f232aae5649d0803e30c78ee30cb802cb624f82050801147f9c45794"
+        "b717d7ff92b0d61415989b4f284916bb2b43c17dafc5c60113f33da1188d3eb5"
     );
     assert_eq!(
         ArtifactCapabilityProfile::from_id(descriptor.id()),

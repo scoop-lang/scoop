@@ -4,7 +4,7 @@ public interface DefaultFirst {}
 public interface DefaultSecond {}
 public struct DefaultBoth() : DefaultFirst, DefaultSecond
 public struct DefaultFirstOnly() : DefaultFirst
-public interface DefaultRoot { public fun read(): Int }
+public interface DefaultRoot { public fun read(): Int !{} }
 public interface DefaultLeft : DefaultRoot { public override fun read(): Int = 71 }
 public interface DefaultMore : DefaultLeft { public override fun read(): Int = 72 }
 public struct DefaultSelect<T>(val value: T) {

@@ -234,9 +234,9 @@ internal class CoroutineExecution(task: ExecutorTask?): CoroutineExecutionDriver
 // This real caller owns the root registration handshake, including when every
 // user suspend call tail-forwards the primitive to its original completion.
 internal class RootSuspendTask<T>(
-    private var task: SuspendTask<T>?,
+    private var task: (suspend () -> T)?,
     private val completion: Continuation<T>
-): SuspendTask<Unit> {
+): CoroutineBody<Unit> {
     public override suspend fun run() {
         // The frame needs this object for completion, but must not keep the
         // original task's unused captures alive after starting its body.
@@ -244,7 +244,7 @@ internal class RootSuspendTask<T>(
         task = None
         val value =
             try {
-                body.run()
+                body()
             }
             catch (error: Throwable) {
                 completion.resumeWithException(error)

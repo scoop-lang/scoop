@@ -1,20 +1,20 @@
 class Cell(val value: Int)
 
 @CLayout struct Item(val value: Int, val extra: Double)
-@GCLeaf @Extern(lib = "fixture_native", name = "m33_word") fun pinWord(value: PinnedPtr<Cell>): PinnedPtr<Cell>
-@Extern(lib = "fixture_native", name = "m33_handle_word") fun handleWord(value: GcHandle<Cell>): GcHandle<Cell>
-@GCLeaf @Extern(lib = "fixture_native", name = "m33_char") fun character(value: Char): Char
-@GCLeaf @Extern(lib = "fixture_native", name = "m33_pointer") fun pointer(value: Ptr<Int>?): Ptr<Int>?
-@Extern(lib = "fixture_native", name = "m33_safe_pointer") fun safePointer(value: Ptr<Int>): Ptr<Int>
-@GCLeaf @Extern(lib = "fixture_native", name = "m33_item_pointer") fun itemPointer(value: Ptr<Item>): Ptr<Item>
-@GCLeaf @Extern(lib = "fixture_native", name = "m33_function") fun function(): FunPtr<(Int) -> Int>
+@GCLeaf @Extern(lib = "fixture_native", name = "m33_word") fun pinWord(value: PinnedPtr<Cell>): PinnedPtr<Cell> !{}
+@Extern(lib = "fixture_native", name = "m33_handle_word") fun handleWord(value: GcHandle<Cell>): GcHandle<Cell> !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "m33_char") fun character(value: Char): Char !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "m33_pointer") fun pointer(value: Ptr<Int>?): Ptr<Int>? !{}
+@Extern(lib = "fixture_native", name = "m33_safe_pointer") fun safePointer(value: Ptr<Int>): Ptr<Int> !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "m33_item_pointer") fun itemPointer(value: Ptr<Item>): Ptr<Item> !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "m33_function") fun function(): FunPtr<(Int) -> Int !{}> !{}
 @GCLeaf @Extern(lib = "fixture_native", name = "m33_optional_function")
-fun optionalFunction(value: FunPtr<(Int) -> Int>?): FunPtr<(Int) -> Int>?
+fun optionalFunction(value: FunPtr<(Int) -> Int !{}>?): FunPtr<(Int) -> Int !{}>? !{}
 @GCLeaf @Extern(lib = "fixture_native", name = "m33_invoke")
-fun invoke(value: FunPtr<(Int) -> Int>, argument: Int): Int
-@GCLeaf @Extern(lib = "fixture_native", name = "m33_record") fun leafRecord(value: Int)
-@Extern(lib = "fixture_native", name = "m33_record") fun safeRecord(value: Int)
-@GCLeaf @Extern(lib = "fixture_native", name = "m33_recorded") fun recorded(): Int
+fun invoke(value: FunPtr<(Int) -> Int !{}>, argument: Int): Int !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "m33_record") fun leafRecord(value: Int) !{}
+@Extern(lib = "fixture_native", name = "m33_record") fun safeRecord(value: Int) !{}
+@GCLeaf @Extern(lib = "fixture_native", name = "m33_recorded") fun recorded(): Int !{}
 
 class Owner(private val value: Int) {
     release { @Unsafe { leafRecord(value); safeRecord(value) } }

@@ -326,3 +326,35 @@ fn block_imports_stay_in_place_and_preserve_statement_separators() {
         assert!(formatted.contains("import api."), "{formatted}");
     }
 }
+
+#[test]
+fn effect_contracts_keep_rows_compact_and_handlers_lexical() {
+    for (source, expected) in [
+        (
+            "public  required  effect Transaction{internal handle}",
+            "public required effect Transaction { internal handle }\n",
+        ),
+        (
+            "public effect Read < T :ref > ( T ){internal handle}",
+            "public effect Read<T : ref>(T) { internal handle }\n",
+        ),
+        (
+            "effectalias IO={Read < String >, .. common . Writes,}",
+            "effectalias IO = {Read<String>, ..common.Writes,}\n",
+        ),
+        (
+            "fun read():Int\n ! {IO}\n forbids{Blocking}=1",
+            "fun read(): Int\n    !{IO}\n    forbids {Blocking} = 1\n",
+        ),
+        (
+            "fun <effect E,T> run(f:()->T! E):T ! ( E - {IO}+{Audit} ) where Audit !in E=f()",
+            "fun <effect E, T> run(f: () -> T !E): T !(E - {IO} + {Audit}) where Audit !in E = f()\n",
+        ),
+        (
+            "using (id:Request, _:Tenant,)\nfun run()!{.. E,IO,..}forbids{Blocking}{handle (Request (id),IO,)\n{ask <Request>()}}",
+            "using(id: Request, _: Tenant,)\nfun run() !{..E, IO, ..} forbids {Blocking} {\n    handle(Request(id), IO,) {\n        ask<Request>()\n    }\n}\n",
+        ),
+    ] {
+        assert_eq!(checked(source), expected);
+    }
+}

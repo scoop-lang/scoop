@@ -18,7 +18,7 @@ public fun mirrored(value: Directional): Directional {
         case Directional.Right(val n, val text) -> Directional.Left(text, n)
     }
 }
-public interface Transform { public fun apply(value: Mixed): Mixed }
+public interface Transform { public fun apply(value: Mixed): Mixed !{} }
 public class Worker public constructor(val delta: Long) : Transform {
     public override fun apply(value: Mixed): Mixed = Mixed(value.number, value.tag + delta)
 }

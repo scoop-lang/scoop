@@ -1,4 +1,5 @@
 package test
+
 fun main() {
-    print<Int, Int>(1)
+    typeInfo<Int, Int>()
 }

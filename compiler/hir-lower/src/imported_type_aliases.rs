@@ -135,6 +135,10 @@ impl Lowerer {
                 return None;
             }
         };
+        let effect_contract = candidate.interface().effect_contract().map(|record| {
+            let bindings = self.query_signature_bindings(parameters.len(), &parameters);
+            self.import_alias_effect_contract(record, &bindings, name.span)
+        });
         let template = crate::aliases::AliasTemplate {
             origin: crate::aliases::AliasOrigin::Imported(Box::new(binding.clone())),
             name: name.clone(),
@@ -143,6 +147,7 @@ impl Lowerer {
             parameters,
             outer_parameter_count: candidate.interface().owner_parameter_count() as usize,
             target,
+            effect_contract,
         };
         if let Err(error) = self
             .dependencies

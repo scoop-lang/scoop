@@ -1,11 +1,11 @@
   open class Shape(name: String) : Describable
-    field1 property12: String
-    property12 val name: String getter12=storage <stored field1 init=parameter13>
+    field2 property13: String
+    property13 val name: String getter13=storage <stored field2 init=parameter15>
   class Point(x: Int, y: Int)
-    field2 property13: Int
     field3 property14: Int
-    property13 val x: Int getter13=storage <stored field2 init=parameter14>
-    property14 var y: Int getter14=storage setter0=storage <stored field3 init=parameter15>
+    field4 property15: Int
+    property14 val x: Int getter14=storage <stored field3 init=parameter16>
+    property15 var y: Int getter15=storage setter0=storage <stored field4 init=parameter17>
   interface Describable
     fun describe(): String
   fun main(): Unit

@@ -41,6 +41,7 @@ pub struct StructHeader {
     /// non-generic structs.
     pub type_params: Vec<TypeParamDecl>,
     pub fields: StructRepresentationDecl,
+    pub constructor_effects: crate::EffectSpec,
     /// Syntactic supertypes. HIR requires every resolved target to be an
     /// interface and rejects constructor argument lists.
     pub supertypes: Vec<SupertypeSpec>,

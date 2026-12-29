@@ -19,6 +19,7 @@ impl CurrentConeHir {
         world: &scoop_hir::ImportedSemanticWorld<'_>,
         source_names: std::collections::BTreeMap<scoop_identity::ConeIdentity, String>,
         documentation: bool,
+        deny_unhandled_throw: bool,
         export_ir: scoop_hir::IrTemplateExport,
         programs: &scoop_toolchain::GeneratorPrograms,
         inputs: std::sync::Arc<scoop_toolchain::CompileTimeInputs>,
@@ -27,6 +28,7 @@ impl CurrentConeHir {
             .map_err(CurrentConeHirStageError::Input)?
             .with_source_target(source_target)
             .with_source_names(source_names)
+            .with_unhandled_throw_error(deny_unhandled_throw)
             .with_ir_template_export(export_ir)
             .with_compile_time_inputs(inputs.clone());
         if documentation {

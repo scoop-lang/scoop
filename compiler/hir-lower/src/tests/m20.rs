@@ -331,7 +331,7 @@ fn class_bound_exposes_an_abstract_interface_capability() {
     };
     function.type_params[0] = upper("T", ty_named("NamedBase"));
 
-    let output = lower_user_output(file(vec![
+    let output = library_output(file(vec![
         named,
         base,
         concrete,

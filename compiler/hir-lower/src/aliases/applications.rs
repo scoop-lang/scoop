@@ -36,6 +36,7 @@ impl Lowerer {
             parameters: alias.parameters.clone(),
             outer_parameter_count: alias.outer_parameter_count,
             target,
+            effect_contract: alias.effect_contract.clone(),
         })
     }
 
@@ -87,6 +88,7 @@ impl Lowerer {
             &format!("typealias `{}`", name.text),
         );
         self.record_alias_type_annotations(template, name, arguments);
+        self.record_alias_effects(template, name, &actual);
         Some(self.instantiate_ty(template.target, &actual))
     }
 }

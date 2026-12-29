@@ -7,7 +7,7 @@ fn constructors_and_anonymous_functions_keep_later_parameters() {
         "class C(first: , val second: Int) { fun good() = second }",
         "class C { constructor(first: , second: Int) {}\nfun good() = 1 }",
         "fun outer() { val f = fun(first: , second: Int): Int { return second } }",
-        "context(first: , second: Int) fun f() = second",
+        "using(first: , second: Int) fun f() = second",
     ] {
         let parsed = parse_recovering(source).unwrap();
         assert!(parsed.ast().is_none(), "{source}");
@@ -86,6 +86,7 @@ fn aggregate_trailing_comma_rules_stay_distinct() {
         "@Ann(values = [1, 2,]) fun f() = ()",
         "fun f(x: (Int,)) = (1, 2,)",
         "class C(val x: Int) {}",
+        "using(x: Int,) fun f() {}",
     ] {
         let parsed = parse_recovering(source).unwrap();
         assert!(
@@ -99,8 +100,8 @@ fn aggregate_trailing_comma_rules_stay_distinct() {
         "fun f() = [1,]",
         "class C(val x: Int,) {}",
         "fun f() = fun(x: Int,) {}",
-        "context(x: Int,) fun f() {}",
-        "context(x: Int = 1) fun f() {}",
+        "using(x: Int,,) fun f() {}",
+        "using(x: Int = 1) fun f() {}",
     ] {
         let parsed = parse_recovering(source).unwrap();
         assert!(parsed.ast().is_none(), "{source}");
@@ -116,7 +117,7 @@ fn unfinished_annotations_and_every_prefix_have_a_syntax_result() {
         "@field:",
         "@Ann(values = [1, 2]) class C(val x: Int) { fun f() = (1, 2) }",
         "fun outer() { val f = fun(x: Int): Int { return x } }",
-        "context(value: Int) fun <T> f(x: (T, T)): T = x._0",
+        "using(value: Int) fun <T> f(x: (T, T)): T = x._0",
     ] {
         for end in source
             .char_indices()

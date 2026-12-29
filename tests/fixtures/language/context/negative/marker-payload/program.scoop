@@ -1,0 +1,2 @@
+effect Work { internal handle }
+fun main() { handle(Work(3)) {} }

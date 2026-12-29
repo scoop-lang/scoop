@@ -1,6 +1,6 @@
 #!/path/to/scoop run
 @GCLeaf @Extern(lib = "gc_stress_probe", name = "full_collections")
-fun fullCollections(): Long
+fun fullCollections(): Long !{}
 
 class Box(val value: Long)
 

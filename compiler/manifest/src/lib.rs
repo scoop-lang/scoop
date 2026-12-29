@@ -4,6 +4,28 @@
 //! canonical Cone coordinates, requested output kind, exact dependency
 //! coordinates, source identities, source text, and content digests.
 
+/// The selected executable may escalate a possible uncaught exception.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub struct DiagnosticPolicy {
+    #[serde(default)]
+    unhandled_throw: UnhandledThrow,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum UnhandledThrow {
+    #[default]
+    Warning,
+    Error,
+}
+
+impl DiagnosticPolicy {
+    pub fn deny_unhandled_throw(self) -> bool {
+        self.unhandled_throw == UnhandledThrow::Error
+    }
+}
+
 mod discovery;
 mod file_snapshot;
 mod input;

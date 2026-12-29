@@ -39,7 +39,7 @@ struct Box<T>(val value: T) {
     }
 }
 
-fun <T> required(value: T): Long where requires(x: T) { x.hash(): Long } = value.hash()
+fun <T> required(value: T): Long where requires(x: T) { x.hash(): Long !{Throw<Throwable>} } = value.hash()
 fun <T : Hash> forward(value: Box<T>): Long = required(value)
 
 struct Compared<T>(val value: T) {

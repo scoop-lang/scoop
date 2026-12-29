@@ -2,6 +2,11 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      published_tools:
+        description: Check downstream tools against the public package registry
+        type: boolean
+        default: false
   pull_request:
   push:
     branches: [main]
@@ -159,6 +164,7 @@ jobs:
     env:
       HOST_TRIPLE: ${{ matrix.host }}
       SCOOP_SYSROOT: ${{ github.workspace }}/sysroot
+      SCOOP_HOME: ${{ github.workspace }}/tmp/ci-home
     steps:
       - uses: actions/checkout@v7
         with:
@@ -197,10 +203,26 @@ jobs:
           python scripts/check_linux_unwind.py
       - name: Prepare the bundled libraries and runtime
         run: python scripts/prepare_sysroot.py --target "$HOST_TRIPLE" --part system --scoop target/debug/scoop
-      - name: Install the published generators with the new driver
+      - name: Exercise published downstream tools
+        if: inputs.published_tools
+        env:
+          SCOOP_HOME: ${{ runner.temp }}/published-tools
         run: |
+          driver=target/debug/scoop
+          "$driver" install scoop:scoop-codec-generator
+          "$driver" install scoop:scoop-api
+          "$driver" api show String --cone scoop.core
+          "$driver" install scoop:scoop-cli-generator
+          "$driver" install scoop:scoop-bundle
+          "$driver" bundle --help
+          "$driver" install scoop:scoop-db-generator
+          "$driver" test --release --offline sysroot/libraries/base -p scoop:scoop.db --filter RowWriterTests
+      - name: Install the generators with the candidate libraries
+        run: |
+          python -m pip install tomli-w==1.2.0
+          python scripts/release_registry.py --scoop target/debug/scoop
           for name in codec cli db; do
-            target/debug/scoop install "scoop:scoop-$name-generator:0.1.0"
+            target/debug/scoop install "scoop:scoop-$name-generator:0.1.0" --registry local --offline
           done
       - uses: actions/setup-node@v6
         with:
@@ -247,6 +269,12 @@ jobs:
       - name: Test core
         run: |
           target/debug/scoop test --release sysroot/src/scoop.core/consumer-tests
+      - name: Build the libraries used by generator consumers in CLI fixtures
+        run: |
+          for name in std platform json cli; do
+            target/debug/scoop build --release --offline sysroot/libraries/base -p "scoop:scoop.$name" \
+              -o "$SCOOP_SYSROOT/lib/$HOST_TRIPLE/scoop.$name.slib"
+          done
       - name: Exercise the CLI, diagnostics and native linking
         run: |
           python tests/run_fixtures.py --target "$HOST_TRIPLE" \

@@ -1,0 +1,2 @@
+private effect Work { public handle }
+fun main() {}

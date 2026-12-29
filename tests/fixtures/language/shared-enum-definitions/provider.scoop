@@ -8,11 +8,11 @@ public enum Chain<T> {
 }
 
 public interface Readable<T> {
-    public fun read(): T
+    public fun read(): T !{}
     public fun apply(action: (T) -> Int): Int = action(this.read())
 }
 
-public enum Entry<T>: Readable<T> {
+public enum Entry<T> : Readable<T> {
     Value(T)
 
     public override fun read(): T = when (this) {

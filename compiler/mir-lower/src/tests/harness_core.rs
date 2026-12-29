@@ -36,6 +36,7 @@ impl Harness {
                 type_params: vec![type_param("T")],
                 variants: vec![
                     hir::Variant {
+                        effect_contract: None,
                         name: "Some".to_string(),
                         style: hir::VariantStyle::Positional,
                         fields: vec![hir::Field {
@@ -44,6 +45,7 @@ impl Harness {
                         }],
                     },
                     hir::Variant {
+                        effect_contract: None,
                         name: "None".to_string(),
                         style: hir::VariantStyle::Unit,
                         fields: Vec::new(),

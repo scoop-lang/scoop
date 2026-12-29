@@ -19,9 +19,14 @@ def checked(command):
 def record(command):
     result = checked(command)
     assert not result.stdout, result.stdout
-    records = [json.loads(line) for line in result.stderr.splitlines()]
-    assert len(records) == 1, records
-    return records[0]
+    *diagnostics, product = [json.loads(line) for line in result.stderr.splitlines()]
+    for item in diagnostics:
+        assert (item["kind"], item["severity"], item["code"]) == (
+            "diagnostic",
+            "warning",
+            "W1130",
+        ), item
+    return product
 
 
 def observe(path, enabled):

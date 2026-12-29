@@ -590,6 +590,8 @@ fn m22_range_nominal_surface_owner_matrix_and_exception_boundary_are_exact() {
         illegal_argument_exception,
         initialization_cycle_thrower: _,
         missing_context_constructor: _,
+        recoverable_exception: _,
+        resource_use_exception: _,
     } = defined_export_core(&module).exceptions;
     assert_eq!(illegal_argument, illegal_argument_exception.class());
     for compiler_owned in [

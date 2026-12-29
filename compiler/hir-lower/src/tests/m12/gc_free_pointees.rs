@@ -60,6 +60,7 @@ fn generic_pointer_lambda() -> Expr {
 
 fn generic_pointer_anonymous() -> Expr {
     Expr::AnonymousFunction {
+        effects: Default::default(),
         receiver: None,
         label: None,
         id: ast::AnonymousFunctionId(0),
@@ -247,6 +248,7 @@ fn secondary_struct_constructor(
     body: Vec<Statement>,
 ) -> ast::StructMember {
     ast::StructMember::SecondaryConstructor(ast::SecondaryConstructorDecl {
+        effects: Default::default(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
         params: vec![ast::Param {

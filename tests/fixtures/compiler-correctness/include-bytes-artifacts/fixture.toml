@@ -43,7 +43,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${consumer.diagnostics.length}", equals = 1},
+  {actual = "${consumer.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${consumer.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "run"

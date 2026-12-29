@@ -22,7 +22,7 @@ impl Lowerer {
         &mut self,
         declaration: Arc<hir::ImportedNominalDeclaration>,
     ) -> Result<(), ImportedSignatureTypeError> {
-        let hir::NominalDispatchOrderV1::Interface { parents, members } =
+        let hir::NominalDispatchOrderV1::Interface { members, .. } =
             declaration.interface.declaration_details().dispatch_order()
         else {
             return Err(ImportedSignatureTypeError::Structural);
@@ -94,10 +94,9 @@ impl Lowerer {
                 .resolve_imported_type_parameter(binder, parameter.id, &bindings, span)
                 .map_err(|_| ImportedSignatureTypeError::Structural)?;
         }
-        let mut parent_types = Vec::new();
+        let parent_types = self.imported_nominal_parents(&declaration.interface, &bindings)?;
         let mut methods = Vec::<hir::LoadedInterfaceMethod>::new();
-        for parent in parents {
-            let parent_ty = self.imported_signature_type_with_bindings(parent, &bindings)?;
+        for &parent_ty in &parent_types {
             let hir::Type::Interface(application) = self.types[parent_ty] else {
                 return Err(ImportedSignatureTypeError::Structural);
             };
@@ -121,7 +120,6 @@ impl Lowerer {
                     methods.push(method);
                 }
             }
-            parent_types.push(parent_ty);
         }
         for member in members {
             methods.retain(|method| !member.overrides().values().contains(&method.slot.id()));

@@ -61,4 +61,4 @@
           IntegerLiteral 2 : Int
         ArrayLiteral : Array<Int>
           IntegerLiteral 3 : Int
-  output executable main
+  output library

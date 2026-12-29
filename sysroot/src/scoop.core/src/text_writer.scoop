@@ -5,7 +5,7 @@ public interface TextWriter {
     /**
      * Writes the supplied text without adding a line terminator.
      */
-    public fun write(text: String): Unit
+    public fun write(text: String): Unit !{Throw<Throwable>}
 }
 
 /**

@@ -17,7 +17,7 @@ use scoop_syntax::SyntaxKind;
 
 mod arguments;
 mod callables;
-mod context;
+mod handle;
 mod interpolation;
 mod labels;
 mod places;

@@ -36,6 +36,10 @@ enum DecodedDefaultStatementKindV1 {
         arguments: Vec<DecodedDefaultExpressionV1>,
         result: Box<DecodedDefaultPatternV1>,
     },
+    EffectScope {
+        keys: Vec<scoop_identity::DecodedSignatureTypeKey>,
+        body: Vec<DecodedDefaultStatementV1>,
+    },
     ContextScope {
         value: Box<DecodedDefaultExpressionV1>,
         body: Vec<DecodedDefaultStatementV1>,
@@ -110,6 +114,16 @@ impl DecodedDefaultStatementV1 {
                         .map_err(DefaultStatementResolutionError::Pattern)?,
                 ),
             },
+            DecodedDefaultStatementKindV1::EffectScope { keys, body } => {
+                DefaultStatementKindV1::EffectScope {
+                    keys: keys
+                        .into_iter()
+                        .map(|ty| ty.resolve(resolver))
+                        .collect::<Result<Vec<_>, _>>()
+                        .map_err(DefaultStatementResolutionError::InitializationUnit)?,
+                    body: resolve_statements(body, resolver, locals, 18, 2)?,
+                }
+            }
             DecodedDefaultStatementKindV1::ContextScope { value, body } => {
                 DefaultStatementKindV1::ContextScope {
                     value: Box::new(resolve_expression(*value, resolver, locals, 16, 1)?),
@@ -269,6 +283,14 @@ impl WireEncode for DecodedDefaultStatementKindV1 {
                 encoder.field(4)?;
                 result.encode(encoder)
             }
+            Self::EffectScope { keys, body } => {
+                encoder.map(3)?;
+                encode_tag(encoder, 18)?;
+                encoder.field(1)?;
+                encode_sequence(encoder, keys)?;
+                encoder.field(2)?;
+                encode_sequence(encoder, body)
+            }
             Self::ContextScope { value, body } => {
                 encoder.map(3)?;
                 encode_tag(encoder, 16)?;
@@ -330,6 +352,15 @@ impl WireDecode for DecodedDefaultStatementKindV1 {
                         d.decode_array(|d, _| DecodedDefaultExpressionV1::decode(d))
                     })?,
                     result: Box::new(decoder.field(4, DecodedDefaultPatternV1::decode)?),
+                })
+            }
+            18 => {
+                expect_sum_length(decoder, fields, 3)?;
+                Ok(Self::EffectScope {
+                    keys: decoder.field(1, |d| {
+                        d.decode_array(|d, _| scoop_identity::DecodedSignatureTypeKey::decode(d))
+                    })?,
+                    body: decoder.field(2, decode_statements)?,
                 })
             }
             16 => {

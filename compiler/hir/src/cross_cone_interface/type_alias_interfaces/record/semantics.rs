@@ -94,10 +94,18 @@ impl TypeAliasInterfaceRecordV1 {
         self.type_parameters
             .validate_bound_semantics(None, authority)
             .map_err(TypeAliasInterfaceSemanticValidationError::Parameters)?;
+        let scope = SignatureBinderScopeV1::for_declaration(self.type_parameters.len_u32(), None);
         if let TypeAliasTargetV1::Signature(target) = &self.target {
-            SignatureBinderScopeV1::for_declaration(self.type_parameters.len_u32(), None)
+            scope
                 .validate_signature_semantics(target, authority)
                 .map_err(TypeAliasInterfaceSemanticValidationError::Target)?;
+        }
+        if let Some(contract) = self.effect_contract() {
+            for label in contract.labels() {
+                scope
+                    .validate_signature_semantics(label, authority)
+                    .map_err(TypeAliasInterfaceSemanticValidationError::Target)?;
+            }
         }
         Ok(())
     }

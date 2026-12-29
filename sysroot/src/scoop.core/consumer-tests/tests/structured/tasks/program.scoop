@@ -56,7 +56,7 @@ class State {
 
 class Label(val text: String)
 
-context(label: Label)
+using(label: Context<Label>)
 fun labelText(): String = label.text
 
 private fun exerciseStructuredBehavior() {
@@ -66,7 +66,7 @@ private fun exerciseStructuredBehavior() {
     val completion = Completion<Int>()
     val state = State()
     val parentLabel = Label("parent")
-    context(parentLabel) {
+    handle(Context(parentLabel)) {
         startCoroutine<Int>(
             suspend {
                 coroutineScope<Int> {
@@ -83,7 +83,7 @@ private fun exerciseStructuredBehavior() {
                                     val inner = this
 
                                     inner.launch suspend {
-                                        context(Label("child")) {
+                                        handle(Context(Label("child"))) {
                                             check(gate.wait() == 7)
                                             exerciseHeap()
                                             check(labelText() == "child")
@@ -116,7 +116,7 @@ private fun exerciseStructuredBehavior() {
         rejected = true
     }
     check(rejected)
-    context(Label("resumer")) {
+    handle(Context(Label("resumer"))) {
         gate.open(7)
         check(labelText() == "resumer")
     }

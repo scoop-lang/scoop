@@ -19,6 +19,7 @@ pub enum ExactSupertypeSemanticError<E> {
 #[derive(Debug)]
 pub enum NominalInterfaceSemanticValidationError<E> {
     Declaration(E),
+    EffectLabel(crate::SignatureTypeSemanticError<E>),
     IntegerParent(crate::IntegerKind),
     EnclosingInstance(&'static str),
     ClassDispatchRole(PublicNominalKindV1),
@@ -116,6 +117,9 @@ impl<E: fmt::Display> fmt::Display for NominalInterfaceSemanticValidationError<E
         match self {
             Self::IntegerParent(kind) => {
                 write!(formatter, "integral enum is missing its {kind:?} parent")
+            }
+            Self::EffectLabel(error) => {
+                write!(formatter, "invalid supertype effect label: {error}")
             }
             Self::Declaration(error) => write!(formatter, "invalid nominal declaration: {error}"),
             Self::EnclosingInstance(reason) => {

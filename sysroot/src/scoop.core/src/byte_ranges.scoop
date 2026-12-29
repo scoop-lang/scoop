@@ -7,7 +7,7 @@ internal fun coreCopyByteRange(
     destination: MutableArray<Byte>,
     destinationOffset: Long,
     count: Long
-)
+) !{}
 
 @Unsafe
 @Intrinsic("mutable_byte_array_move_range_unchecked")
@@ -17,15 +17,15 @@ internal fun coreMoveByteRange(
     destination: MutableArray<Byte>,
     destinationOffset: Long,
     count: Long
-)
+) !{}
 
 @Unsafe
 @Intrinsic("byte_array_from_prefix_unchecked")
-internal fun coreByteArrayFromPrefix(source: MutableArray<Byte>, count: Long): Array<Byte>
+internal fun coreByteArrayFromPrefix(source: MutableArray<Byte>, count: Long): Array<Byte> !{}
 
 @Unsafe
 @Intrinsic("byte_array_from_raw_unchecked")
-internal fun coreByteArrayFromRaw(source: Ptr<Byte>, count: Long): Array<Byte>
+internal fun coreByteArrayFromRaw(source: Ptr<Byte>, count: Long): Array<Byte> !{}
 
 private fun checkByteRange(size: Long, offset: Long, count: Long) {
     if (count < 0L) throw IllegalArgumentException()

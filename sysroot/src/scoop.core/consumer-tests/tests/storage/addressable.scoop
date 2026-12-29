@@ -20,14 +20,14 @@ private fun add(x: Int): Int = x + 2
 private fun sub(x: Int): Int = x - 3
 
 @Unsafe
-private fun apply(ptr: FunPtr<(Int) -> Int>, x: Int): Int = ptr.invoke(x)
+private fun apply(ptr: FunPtr<(Int) -> Int !{}>, x: Int): Int = ptr.invoke(x)
 
 @NoGC
 private fun storeThroughPointer(p: Ptr<Int>) {
     @Unsafe { p.store(77) }
 }
 
-private fun branchAfterCall(update: FunPtr<(Ptr<Int>) -> Unit>): Int {
+private fun branchAfterCall(update: FunPtr<(Ptr<Int>) -> Unit !{}>): Int {
     var word = 5
     @Unsafe {
         val address = addressOf(word)
@@ -40,7 +40,7 @@ private fun branchAfterCall(update: FunPtr<(Ptr<Int>) -> Unit>): Int {
 private class AddressableValueTests {
     @Test
     fun indirectLeafCallCanWriteAnAddressedLocal() {
-        val update: FunPtr<(Ptr<Int>) -> Unit> = ::storeThroughPointer
+        val update: FunPtr<(Ptr<Int>) -> Unit !{}> = ::storeThroughPointer
         assertEquals(77, branchAfterCall(update))
     }
 
@@ -107,8 +107,8 @@ private class AddressableValueTests {
 
     @Test
     fun indirectCallsSelectTheRequestedStaticFunction() {
-        val a: FunPtr<(Int) -> Int> = ::add
-        val b: FunPtr<(Int) -> Int> = ::sub
+        val a: FunPtr<(Int) -> Int !{}> = ::add
+        val b: FunPtr<(Int) -> Int !{}> = ::sub
         @Unsafe {
             assertEquals(42, apply(a, 40))
             assertEquals(41, apply(b, 44))

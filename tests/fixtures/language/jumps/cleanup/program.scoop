@@ -39,18 +39,18 @@ fun blockValue(value: Int?): String = when (value) {
 }
 
 class Configuration(val value: Int)
-context(configuration: Configuration)
+using(configuration: Context<Configuration>)
 fun configured(): Int = configuration.value
 
 fun fromContext(value: Int?): Int {
-    context(Configuration(100)) {
+    handle(Context(Configuration(100))) {
         val number = value ?: return configured()
         return number
     }
 }
 
 fun main() {
-    context(Configuration(12)) { println(fromContext(None)); println(configured()) }
+    handle(Context(Configuration(12))) { println(fromContext(None)); println(configured()) }
     println(returning(None))
     println(returning(Some(10)))
     println(throwing(None))

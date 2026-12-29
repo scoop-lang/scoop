@@ -1,0 +1,12 @@
+schema = 1
+[cone]
+group = "dev.rows"
+name = "bad"
+version = "0.1.0"
+kind = "executable"
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"dev.rows:translation" = { version = "=0.1.0", artifact = "../../artifacts/dev.rows/translation/0.1.0/cone.slib" }
+
+[diagnostics]
+unhandled-throw = "error"

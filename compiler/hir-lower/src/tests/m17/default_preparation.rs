@@ -9,6 +9,13 @@ mod local_calls;
 mod local_captures;
 mod local_owner_arguments;
 
+fn library_source(source: &str) -> Result<hir::Output, Vec<Diagnostic>> {
+    lower_library(
+        &[complete_core_file(), scoop_parser::parse(source).unwrap()],
+        source,
+    )
+}
+
 fn lower_source(source: &str) -> Result<hir::Output, Vec<Diagnostic>> {
     lower_with_source(
         &[complete_core_file(), scoop_parser::parse(source).unwrap()],

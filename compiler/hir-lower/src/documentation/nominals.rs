@@ -16,6 +16,7 @@ impl Lowerer {
                 fields.iter().map(|field| field.span),
             );
         }
+        signatures::effects(&mut signature, &source.constructor_effects);
         signatures::parents(&mut signature, &source.supertypes);
         signatures::constraints(&mut signature, source.where_clause.as_ref());
         self.document_declaration(
@@ -70,6 +71,27 @@ impl Lowerer {
             return;
         }
         let target = Source::Nominal(hir::NominalOwner::Class(id));
+        if let Some(effect) = &self.classes[id].effect {
+            let kind = match effect {
+                hir::EffectDeclaration::Marker { .. } | hir::EffectDeclaration::Payload { .. } => {
+                    Kind::Effect
+                }
+                hir::EffectDeclaration::Alias(_) => Kind::EffectAlias,
+            };
+            self.document_declaration(
+                target.into(),
+                None,
+                kind,
+                &source.name.text,
+                source.span,
+                self.classes[id].access.declared,
+                vec![Part::Source(source.span)],
+                true,
+            );
+            let parameters = self.classes[id].type_params.clone();
+            self.document_type_parameters(target, &source.type_params, &parameters);
+            return;
+        }
         let mut signature = signatures::prefix(source.span, source.name.span);
         signatures::generics(&mut signature, &source.type_params);
         if let ast::ClassConstructorDecl::Declared(constructor) = &source.constructor {

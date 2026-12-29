@@ -1,0 +1,74 @@
+schema = 1
+name = "effects-artifacts"
+inputs = ["library", "client", "bad", "bad-middleware.scoop"]
+tools = ["scoop", "scoopc"]
+tags = ["effects", "artifacts", "language"]
+
+[[steps]]
+name = "prepare_a"
+files = [
+  {copy = {from = "${fixture}/library", to = "${work}/sources/library"}},
+]
+
+[[steps]]
+name = "a"
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/library", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-a", "--cone-path", "${work}/artifacts", "--message-format", "json", "-o", "${work}/artifacts/dev.rows/translation/0.1.0/cone.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = []
+
+[[steps]]
+name = "prepare_c"
+files = [
+  {copy = {from = "${fixture}/client", to = "${work}/sources/client"}},
+]
+
+[[steps]]
+name = "c"
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/client", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-c", "--cone-path", "${work}/artifacts", "--message-format", "json", "-o", "${work}/program"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = []
+
+[[steps]]
+name = "run"
+argv = ["${work}/program"]
+exit = 0
+stdout = "42\ntrace\ntrace\nhello\ntrace\nread\ntrace\ncaught\ntrace\ntrace\nhello\n"
+stderr = ""
+
+[[steps]]
+name = "prepare_bad"
+files = [
+  {copy = {from = "${fixture}/bad", to = "${work}/sources/bad"}},
+]
+
+[[steps]]
+name = "reject"
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/bad", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-reject", "--cone-path", "${work}/artifacts", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "diagnostics.json"}
+
+[[steps]]
+name = "prepare_bad_middleware"
+files = [
+  {copy = {from = "${fixture}/bad-middleware.scoop", to = "${work}/sources/bad/src/main.scoop"}},
+]
+
+[[steps]]
+name = "reject_middleware"
+argv = ["${scoop}", "check", "--release", "${work}/sources/bad", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--cone-path", "${work}/artifacts", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "middleware.diagnostics.json"}

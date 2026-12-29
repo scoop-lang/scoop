@@ -101,16 +101,18 @@ impl<'a> HirInterfaceSignatureProjector<'a> {
         parameters: &[TypeParamDecl],
         visible_binders: &[HirSignatureBinder],
     ) -> Result<CanonicalBinderListV1, HirInterfaceSignatureProjectionError> {
-        self.project_binder_iter(parameters.iter(), visible_binders)
+        self.project_binders_with_order(parameters, visible_binders)
+            .map(|(binders, _)| binders)
     }
 
-    pub(super) fn project_binder_iter<'p>(
+    pub(super) fn project_binders_with_order(
         &self,
-        parameters: impl Iterator<Item = &'p TypeParamDecl>,
+        parameters: &[TypeParamDecl],
         visible_binders: &[HirSignatureBinder],
-    ) -> Result<CanonicalBinderListV1, HirInterfaceSignatureProjectionError> {
-        let mut projected = Vec::with_capacity(parameters.size_hint().0);
-        for (index, parameter) in parameters.enumerate() {
+    ) -> Result<(CanonicalBinderListV1, Vec<usize>), HirInterfaceSignatureProjectionError> {
+        let mut projected = Vec::with_capacity(parameters.len());
+        let mut order = Vec::new();
+        for (index, parameter) in parameters.iter().enumerate() {
             let index = u32::try_from(index)
                 .map_err(|_| HirInterfaceSignatureProjectionError::TooManyTypeParameters)?;
             let name = CanonicalIdentifier::new(&parameter.name).map_err(|source| {
@@ -140,15 +142,27 @@ impl<'a> HirInterfaceSignatureProjector<'a> {
                     ))
                 })
                 .transpose()?;
-            let requirements = parameter
+            // The binder's published order is the canonical key order. Retain
+            // the source positions so its static rows follow that permutation.
+            let mut requirements = parameter
                 .requirements
                 .iter()
-                .map(|requirement| {
+                .enumerate()
+                .map(|(position, requirement)| {
                     requirement
                         .contract
                         .key(|ty| self.map_type(ty, visible_binders))
+                        .map(|key| (key, order.len() + position))
                 })
                 .collect::<Result<Vec<_>, _>>()?;
+            requirements.sort_unstable();
+            let requirements = requirements
+                .into_iter()
+                .map(|(key, position)| {
+                    order.push(position);
+                    key
+                })
+                .collect();
             projected.push(
                 TypeParameterBinderV1::new(name, bounds)
                     .with_excluded_interfaces(excluded)
@@ -157,6 +171,7 @@ impl<'a> HirInterfaceSignatureProjector<'a> {
             );
         }
         CanonicalBinderListV1::try_new(projected)
+            .map(|binders| (binders, order))
             .map_err(HirInterfaceSignatureProjectionError::BinderList)
     }
 
