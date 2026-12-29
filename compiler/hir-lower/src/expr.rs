@@ -604,7 +604,7 @@ impl Lowerer {
                     ast::Navigation::Direct => {
                         let value = self.lower_method_call(receiver, name, call, sink, expected)?;
                         self.resolve_companion_effect_arguments(receiver, &value);
-                        self.resolve_call_effect_arguments(type_args, value.origin);
+                        self.resolve_call_effect_arguments(type_args, &value);
                         Some(value)
                     }
                     ast::Navigation::Safe => {

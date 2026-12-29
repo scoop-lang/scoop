@@ -152,7 +152,7 @@ impl Lowerer {
             );
         }
         let result = self.lower_layered_named_call(call, sink, expected)?;
-        self.resolve_call_effect_arguments(&call.type_args, result.origin);
+        self.resolve_call_effect_arguments(&call.type_args, &result);
         Some(result)
     }
 

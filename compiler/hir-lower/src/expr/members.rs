@@ -391,7 +391,7 @@ impl Lowerer {
             expected.and_then(|ty| self.as_option(ty)),
             RequiredCallableModifiers::default(),
         )?;
-        self.resolve_call_effect_arguments(call.type_args, value.origin);
+        self.resolve_call_effect_arguments(call.type_args, &value);
         let result_ty = self.option_type(value.ty);
         let result = self.alloc_hidden("res", result_ty);
         then_body.push(hir::Statement {

@@ -120,7 +120,7 @@ impl Lowerer {
                     } else {
                         self.lower_imported_effect_box(owner, &call, sink)?
                     };
-                    self.resolve_call_effect_arguments(&call.type_args, boxed.origin);
+                    self.resolve_call_effect_arguments(&call.type_args, &boxed);
                     let key = boxed.ty;
                     values.push(self.materialize_temporary(
                         "$binding".into(),

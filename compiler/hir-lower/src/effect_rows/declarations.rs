@@ -455,12 +455,28 @@ impl Lowerer {
     pub(crate) fn resolve_call_effect_arguments(
         &mut self,
         args: &[ast::CallTypeArgument],
-        source: hir::ExpressionOrigin,
+        result: &hir::Expr,
     ) {
+        let origin = result.origin.definition();
         if !args
             .iter()
             .any(|arg| matches!(arg,ast::CallTypeArgument::Explicit(ty) if self.has_contract(ty)))
         {
+            // Explicit writable storage fixes even an omitted callback row.
+            // In particular, an initial None has no payload from which to
+            // infer the contract of callbacks subsequently written here.
+            if matches!(args, [ast::CallTypeArgument::Explicit(_)])
+                && matches!(result.kind, hir::ExprKind::ArrayGenerate { .. })
+                && let Some(array) = self.array_type_info(result.ty)
+                && array.kind == crate::types::ArrayKind::Mutable
+            {
+                let element = self.erased_value(array.element);
+                if element != Value::Plain {
+                    self.effect_rows
+                        .type_arguments
+                        .insert((origin.context, origin.span), Value::group(vec![element]));
+                }
+            }
             return;
         }
         let arguments = Value::group(
@@ -471,7 +487,6 @@ impl Lowerer {
                 })
                 .collect(),
         );
-        let origin = source.definition();
         self.effect_rows
             .type_arguments
             .insert((origin.context, origin.span), arguments);

@@ -514,6 +514,43 @@ fn empty_array_branches_adopt_the_live_callback_contract_in_both_orders() {
 }
 
 #[test]
+fn optional_callback_array_uses_its_declared_writable_element_after_none() {
+    let source = r#"
+        typealias Callback = () -> Int
+        class Store {
+            private val slots: MutableArray<Callback?> = MutableArray<Callback?>(1L) { _ -> None }
+            public fun set(cb: Callback) { slots[0L] = Some(cb) }
+            public fun get(): Callback? = slots[0L]
+        }
+    "#;
+    accepts(source);
+    rejects(
+        &format!(
+            r#"{source}
+            effect Audit
+            fun invoke(store: Store): Int forbids {{Audit}} {{
+                val cb = store.get()!!
+                return cb()
+            }}
+        "#
+        ),
+        "forbidden effects",
+    );
+    rejects(
+        r#"
+            typealias Pure = () -> Int !{}
+            effect Audit
+            fun record(): Int !{Audit} = 1
+            fun bad() {
+                val slots = MutableArray<Pure?>(1L) { _ -> None }
+                slots[0L] = Some(::record)
+            }
+        "#,
+        "does not satisfy",
+    );
+}
+
+#[test]
 fn mutable_callback_storage_checks_aliases_and_element_writes() {
     let src = r#"
         effect Disk
