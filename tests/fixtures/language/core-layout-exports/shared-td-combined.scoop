@@ -1,6 +1,6 @@
 public struct SharedTdEmpty()
 public interface SharedTdRoot {
-    public fun text(): String
+    public fun text(): String !{Throw<Throwable>}
 }
 public interface SharedTdLeft: SharedTdRoot {}
 public interface SharedTdRight: SharedTdRoot {}

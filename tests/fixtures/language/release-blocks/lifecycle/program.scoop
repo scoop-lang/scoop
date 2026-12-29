@@ -1,11 +1,11 @@
 @Extern(lib = "m24_release", name = "m24_create")
-private fun create(value: Int): Ptr<Unit>
+private fun create(value: Int): Ptr<Unit> !{}
 
 @Extern(lib = "m24_release", name = "m24_drop")
-private fun drop(pointer: Ptr<Unit>)
+private fun drop(pointer: Ptr<Unit>) !{}
 
 @Extern(lib = "m24_release", name = "m24_count")
-private fun count(): Int
+private fun count(): Int !{}
 
 private fun allocateNative(value: Int): Ptr<Unit> { @Unsafe { return create(value) } }
 

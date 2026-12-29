@@ -1,5 +1,5 @@
-interface Left { fun left(): Int }
-interface Right { fun right(): Int }
+interface Left { fun left(): Int !{} }
+interface Right { fun right(): Int !{} }
 class Both : Left, Right {
     public override fun left(): Int = 20
     public override fun right(): Int = 22

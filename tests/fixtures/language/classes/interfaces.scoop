@@ -1,5 +1,5 @@
 interface Describable {
-    fun describe(): String
+    fun describe(): String !{Throw<Throwable>}
 }
 
 class Doc(val title: String) : Describable {

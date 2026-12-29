@@ -1,8 +1,8 @@
-@Extern(lib = "m34_parallel", name = "m34_region_stress") fun stressMode(): Boolean
-@Extern(lib = "m34_parallel", name = "m34_parallel_begin") fun beginMark(): Unit
-@Extern(lib = "m34_parallel", name = "m34_parallel_check") fun markedOnce(): Boolean
+@Extern(lib = "m34_parallel", name = "m34_region_stress") fun stressMode(): Boolean !{}
+@Extern(lib = "m34_parallel", name = "m34_parallel_begin") fun beginMark(): Unit !{}
+@Extern(lib = "m34_parallel", name = "m34_parallel_check") fun markedOnce(): Boolean !{}
 
-interface Value { fun get(): Long }
+interface Value { fun get(): Long !{} }
 class Node(val value: Long, var next: Node?, var shared: Node?) : Value {
     public override fun get(): Long = value
 }

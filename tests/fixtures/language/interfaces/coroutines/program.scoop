@@ -1,4 +1,4 @@
-public interface Value { public fun get(): Int }
+public interface Value { public fun get(): Int !{} }
 class Item(val number: Int) : Value {
     public override fun get(): Int = number
 }

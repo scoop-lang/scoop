@@ -37,7 +37,7 @@ fun allocate(value: Int): Payload {
     return object
 }
 fun make(offset: Int): (Int) -> Int = { value -> scalar(value + offset) }
-context(value: Payload)
+using(value: Context<Payload>)
 fun contextual(): Int = scalar(value.value)
 fun ownHandler(): Int {
     try { throwExisting(IllegalStateException()) }
@@ -79,9 +79,9 @@ fun main() {
     gcCollect()
     check(closure(6) == 12)
     val outer = Payload(20)
-    context(outer) {
+    handle(Context(outer)) {
         check(contextual() == 21)
-        try { context(Payload(30)) { throwExisting(error) } }
+        try { handle(Context(Payload(30))) { throwExisting(error) } }
         catch (_: IllegalStateException) { check(contextual() == 21) }
         gcCollect()
         check(contextual() == 21)

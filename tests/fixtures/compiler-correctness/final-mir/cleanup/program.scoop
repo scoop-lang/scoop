@@ -1,6 +1,6 @@
 class Token(val text: String)
 
-context(token: Token)
+using(token: Context<Token>)
 fun current(): String = token.text
 
 class Gate: SuspendRegistration<Unit> {
@@ -25,11 +25,11 @@ class Gate: SuspendRegistration<Unit> {
 class Done: Continuation<Token> {
     public override fun resume(value: Token) {
         println(value.text)
-        println(current())
+        println(askOrNone<Context<Token>>()!!.text)
     }
     public override fun resumeWithException(exception: Throwable) {
         println(exception is IllegalStateException)
-        println(current())
+        println(askOrNone<Context<Token>>()!!.text)
     }
 }
 
@@ -37,7 +37,7 @@ suspend fun <T> keep(gate: Gate, value: T): T {
     try {
         return value
     } finally {
-        context(Token("cleanup")) {
+        handle(Context(Token("cleanup"))) {
             try {
                 suspendCoroutine(gate)
             } finally {
@@ -51,16 +51,16 @@ suspend fun <T> keep(gate: Gate, value: T): T {
 
 fun run(failure: Boolean) {
     val gate = Gate()
-    context(Token("root")) {
+    handle(Context(Token("root"))) {
         startCoroutine(suspend { keep(gate, Token("payload")) }, Done())
         println("first")
         gcCollect()
-        context(Token("resumer")) {
+        handle(Context(Token("resumer"))) {
             if (failure) { gate.fail() } else { gate.complete() }
             println(current())
         }
         println("second")
-        context(Token("resumer")) {
+        handle(Context(Token("resumer"))) {
             gate.complete()
             println(current())
         }

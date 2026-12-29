@@ -26,10 +26,10 @@ fun exercise(count: Long) {
     val text = "reference-" + count.toString()
     val strings = Array<String>(count) { _ -> text }
     val stringTarget = MutableArray<String>(count) { _ -> "" }
-    val action: (Long) -> Long = { value -> value + first.value }
-    val identity: (Long) -> Long = { value -> value }
-    val functions = Array<(Long) -> Long>(count) { _ -> action }
-    val functionTarget = MutableArray<(Long) -> Long>(count) { _ -> identity }
+    val action: (Long) -> Long !{} = { value -> value + first.value }
+    val identity: (Long) -> Long !{} = { value -> value }
+    val functions = Array<(Long) -> Long !{}>(count) { _ -> action }
+    val functionTarget = MutableArray<(Long) -> Long !{}>(count) { _ -> identity }
     val wrapped = MutableArray<MaybeUninit<Node>>(count) { _ -> MaybeUninit<Node>.initialized(second) }
     copyNodes(nodes, target)
     copyAliased(target, target)

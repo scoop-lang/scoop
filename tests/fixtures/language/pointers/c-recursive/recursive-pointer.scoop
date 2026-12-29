@@ -5,7 +5,7 @@ struct Node(
 )
 
 @Extern(lib = "fixture_native", name = "bump_node")
-fun bumpNode(node: Node): Node
+fun bumpNode(node: Node): Node !{}
 
 fun main() {
     @Unsafe {

@@ -1,6 +1,6 @@
 package dev.programlink.startup.bad
 @Extern(name = "fflush")
-private fun flush(stream: Ptr<Int8>?): Int
+private fun flush(stream: Ptr<Int8>?): Int !{}
 
 private fun trace(value: Long) {
     println(value)

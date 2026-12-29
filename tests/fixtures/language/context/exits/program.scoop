@@ -1,11 +1,11 @@
 class Binding(val value: Long)
 class TestFailure() : Exception(Some("scope failure"))
 
-context(binding: Binding)
+using(binding: Context<Binding>)
 fun current(): Long = binding.value
 
 fun returnFromScope(): Long {
-    context(Binding(9)) {
+    handle(Context(Binding(9))) {
         gcCollect()
         return current()
     }
@@ -13,19 +13,10 @@ fun returnFromScope(): Long {
 
 fun failingBinding(): Binding { throw TestFailure() }
 
-context(_: Binding)
-fun ownTry() {
-    try {
-        println("entered without binding")
-    } catch (_: MissingContextException) {
-        println("caught by own body")
-    }
-}
-
 fun main() {
-    context(Binding(1)) {
+    handle(Context(Binding(1))) {
         try {
-            context(Binding(2)) {
+            handle(Context(Binding(2))) {
                 gcCollect()
                 throw TestFailure()
             }
@@ -36,7 +27,7 @@ fun main() {
         println(current())
         var index: Long = 0
         while (index < 3) {
-            context(Binding(10 + index)) {
+            handle(Context(Binding(10 + index))) {
                 index += 1
                 if (index == 1) { continue }
                 break
@@ -44,11 +35,11 @@ fun main() {
         }
         println(current())
         try {
-            context(failingBinding()) { println("binding should fail") }
+            handle(Context(failingBinding())) { println("binding should fail") }
         } catch (_: TestFailure) {
             println(current())
         }
-        val result = context(Binding(3)) {
+        val result = handle(Context(Binding(3))) {
             try {
                 "result-" + current().toString()
             } finally {
@@ -59,9 +50,8 @@ fun main() {
         println(result)
         println(current())
     }
-    try {
-        ownTry()
-    } catch (_: MissingContextException) {
-        println("caught by caller")
+    when (askOrNone<Context<Binding>>()) {
+        case None -> println("restored")
+        case Some(_) -> println("unexpected binding")
     }
 }

@@ -5,7 +5,7 @@ struct Box<T>(val value: T) {
 struct Pair<A, B>(val first: A, val second: B)
 
 interface Readable {
-    fun read(): String
+    fun read(): String !{}
 }
 
 struct Holder<T>(val value: T) : Readable {

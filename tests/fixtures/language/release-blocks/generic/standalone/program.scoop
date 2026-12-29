@@ -1,8 +1,8 @@
 @Extern(lib = "m24_release", name = "m24_release_add")
-private fun record(value: Int)
+private fun record(value: Int) !{}
 
 @Extern(lib = "m24_release", name = "m24_release_count")
-private fun count(): Int
+private fun count(): Int !{}
 
 @NoGC private fun <T> keep(value: T): T = value
 

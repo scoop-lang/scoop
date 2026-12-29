@@ -1,0 +1,14 @@
+public effect Audit
+
+public class Source public constructor() {
+    public fun read(): Int !{Audit} = 1
+}
+
+fun <T> read(value: T): Int !{}
+    where requires(x: T) {
+              x.read(): Int !{}
+          } = value.read()
+
+fun main() {
+    read(Source())
+}

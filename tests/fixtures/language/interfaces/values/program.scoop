@@ -1,9 +1,9 @@
 interface Parent {
-    fun value(): Int
+    fun value(): Int !{}
     fun doubled(): Int = value() * 2
 }
 interface Measure : Parent {}
-interface Label { fun label(): String }
+interface Label { fun label(): String !{} }
 interface Empty {}
 interface Echo<T> { fun echo(value: T): T = value }
 
@@ -18,7 +18,11 @@ struct Small(val number: Int) : Measure {
 }
 struct Zero() : Measure { public override fun value(): Int = 0 }
 struct Pair(val first: Measure, val second: Measure)
-interface Cell { var item: Measure }
+interface Cell {
+    var item: Measure
+        get() !{}
+        set(next) !{}
+}
 class Holder(public override var item: Measure, var pair: Pair) : Cell
 enum Envelope { Full(Measure, Int), Empty }
 
@@ -28,7 +32,7 @@ fun fromAny(value: Any): Measure = value as Measure
 fun optional(value: Measure?): Measure? { gcCollect(); return value }
 fun invoke(value: Measure): Int = value.doubled()
 
-context(value: Measure)
+using(value: Context<Measure>)
 fun current(): Measure = value
 
 @Unsafe fun main() {
@@ -80,10 +84,10 @@ fun current(): Measure = value
     val returned = try { keep(boxed) } catch (_: IllegalStateException) { view }
     gcCollect()
     check(returned.value() == 9)
-    context(view) {
+    handle(Context(view)) {
         gcCollect()
         check(current().doubled() == 42)
-        context(boxed) { check(current().value() == 9) }
+        handle(Context(boxed)) { check(current().value() == 9) }
         check(current() === view)
     }
     println("interface values")

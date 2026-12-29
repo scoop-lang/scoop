@@ -1,4 +1,4 @@
-context(value: String)
+using(value: Context<String>)
 var size: Int
     get() = 0
     set(value) {}

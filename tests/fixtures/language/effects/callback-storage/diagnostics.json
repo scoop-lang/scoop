@@ -1,0 +1,28 @@
+[
+  {
+    "code": "E1132",
+    "message": "function value () -> _ !{Disk} does not satisfy the required effect contract () -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 107,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 87
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1132",
+    "message": "function value (_) -> _ !{Disk} does not satisfy the required effect contract (_) -> _ !{}",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 235,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 148
+    },
+    "severity": "error"
+  }
+]

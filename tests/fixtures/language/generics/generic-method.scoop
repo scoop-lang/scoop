@@ -1,5 +1,5 @@
 interface Show {
-    fun show(): Int
+    fun show(): Int !{}
 }
 
 struct Shown(val value: Int) : Show {
@@ -19,6 +19,6 @@ fun main() {
     println(box.choose<String>("explicit"))
     println(Derived().combine(Shown(41)))
 
-    val bound: (Shown) -> Int = box::combine
+    val bound: (Shown) -> Int !{} = box::combine
     println(bound(Shown(42)))
 }

@@ -1,11 +1,11 @@
 @Extern(lib = "m36_emission", name = "m36_move", abi = "scoop")
-fun move(value: String): String
+fun move(value: String): String !{}
 
 @Extern(lib = "m36_emission", name = "m36_safe")
-fun safe(value: Int): Int
+fun safe(value: Int): Int !{}
 
 @GCLeaf @Extern(lib = "m36_emission", name = "m36_leaf")
-fun leaf(value: Int): Int
+fun leaf(value: Int): Int !{}
 
 class Holder(val text: String)
 

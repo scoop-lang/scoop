@@ -1,0 +1,5 @@
+package dev.m27.taskcontexts.invalid
+
+import dev.m27.taskcontexts.*
+
+fun provide() { handle(PrivateSource(1)) {} }

@@ -1,0 +1,2 @@
+effect Value(Int)
+fun main() { val illegal = Value(1) }

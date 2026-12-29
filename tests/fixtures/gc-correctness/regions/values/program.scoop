@@ -1,9 +1,9 @@
-@Extern(lib = "m34_regions", name = "m34_region_stress") fun stressMode(): Boolean
-@Extern(lib = "m34_regions", name = "m34_region_moving") fun movingMode(): Boolean
-@Extern(lib = "m34_regions", name = "m34_region_count") fun regionCount(): ULong
-@Extern(lib = "m34_regions", name = "m34_region_minor_count") fun minorCount(): ULong
+@Extern(lib = "m34_regions", name = "m34_region_stress") fun stressMode(): Boolean !{}
+@Extern(lib = "m34_regions", name = "m34_region_moving") fun movingMode(): Boolean !{}
+@Extern(lib = "m34_regions", name = "m34_region_count") fun regionCount(): ULong !{}
+@Extern(lib = "m34_regions", name = "m34_region_minor_count") fun minorCount(): ULong !{}
 
-interface Value { fun get(): Long }
+interface Value { fun get(): Long !{} }
 class Node(val value: Long, var next: Node?) : Value {
     public override fun get(): Long = value
 }

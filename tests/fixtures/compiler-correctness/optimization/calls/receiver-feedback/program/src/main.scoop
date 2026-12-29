@@ -1,8 +1,8 @@
 package dev.optimization
 
 interface Select {
-    fun tag(i: Int): Int
-    fun choose(value: String, i: Int): String
+    fun tag(i: Int): Int !{Throw<ArithmeticException>}
+    fun choose(value: String, i: Int): String !{Throw<ArithmeticException>}
 }
 
 class First(val head: String): Select {

@@ -1,11 +1,11 @@
 const val answer: Int = 42
 
 interface Value {
-    fun value(): Int
+    fun value(): Int !{}
 }
 
 abstract class Base : Value {
-    abstract override fun value(): Int
+    abstract override fun value(): Int !{}
     abstract suspend fun load(): Int
 }
 

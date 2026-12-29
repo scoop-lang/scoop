@@ -366,7 +366,9 @@ def main():
             sysroot, "scoop.core/src/types.scoop", "override fun toString()", "toString"
         )
         imported_hover = hover(2, builtin.index("toString"))["contents"]["value"]
-        assert "toString" in imported_hover and imported_hover.endswith(": String"), imported_hover
+        assert "toString" in imported_hover and imported_hover.endswith(
+            ": String\n// Published call !{}"
+        ), imported_hover
         typed = "fun typed(value: String) { value.toS }"
         selector_start = typed.index("toS")
         candidates = completion(3, selector_start + 3)

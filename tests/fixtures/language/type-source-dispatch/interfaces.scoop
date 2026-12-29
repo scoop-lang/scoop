@@ -18,7 +18,7 @@ public interface Diamond : Left, Right {
         get() = 8
 }
 public interface AbstractAgain : Diamond {
-    public override fun zeta(): Int
+    public override fun zeta(): Int !{}
 }
 public interface Mutable : Diamond {
     public var change: Int

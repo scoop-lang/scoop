@@ -1,0 +1,42 @@
+[
+  {
+    "code": "W1130",
+    "message": "cannot rule out unhandled exceptions escaping main: {Throw<Fault>, Throw<ArithmeticException>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main -> abort (throw) for {Throw<Fault>}",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 159,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 152
+        }
+      },
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main -> divide (implicit runtime check) for {Throw<ArithmeticException>}",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 181,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 172
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 184,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 95
+    },
+    "severity": "warning"
+  }
+]

@@ -1,0 +1,42 @@
+package dev.rows.app
+
+import dev.rows.api.*
+
+fun unreachable() !{} {
+    resume { while (true) {} }
+    throw B()
+}
+
+fun trace() !{Trace} { println("trace") }
+
+class Logged : Middleware {
+    public override fun <effect F> invoke(next: () -> String !F): String !{Trace, ..F} {
+        trace()
+        try { return next() } finally { trace() }
+    }
+}
+
+class Reader {
+    public fun read(): String !{Blocking, Throw<IOException>} {
+        println("read")
+        throw IOException()
+    }
+}
+
+fun hello(middleware: Middleware): String !{Trace} = middleware.invoke { "hello" }
+
+fun readThrough(middleware: Middleware, reader: Reader): String !{Trace, Blocking, Throw<IOException>} =
+    middleware.invoke { reader.read() }
+
+fun main() {
+    onSuccess()
+    onFailure { Unit }
+    try { onFailure() } catch (_: A) {}
+    translate { Unit }
+    try { translate { throw A() } } catch (_: B) { println(42) }
+    val middleware: Middleware = Logged()
+    val reader = Reader()
+    println(hello(middleware))
+    try { readThrough(middleware, reader) } catch (_: IOException) { println("caught") }
+    println(hello(middleware))
+}

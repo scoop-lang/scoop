@@ -1,13 +1,13 @@
 interface Root {
-    fun get(): Int
+    fun get(): Int !{}
     fun twice(): Int = get() * 2
 }
 interface Left : Root { override fun twice(): Int = get() * 3 }
 interface Right : Root {}
 interface Diamond : Left, Right {}
 interface Overloaded {
-    fun get(): Int
-    fun get(extra: Int): Int
+    fun get(): Int !{}
+    fun get(extra: Int): Int !{}
 }
 open class Base : Root { public override fun get(): Int = 4 }
 class Derived : Base(), Diamond, Overloaded {
@@ -19,7 +19,7 @@ struct Small(val number: Int) : Diamond {
 }
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
 fun <T : Root> generic(value: T): Int = value.twice()
-context(value: Root)
+using(value: Context<Root>)
 fun contextual(): Int = value.twice()
 
 fun main() {
@@ -43,7 +43,7 @@ fun main() {
     val erased: Any = exact
     val dynamic = erased as (Root) -> Root
     check(dynamic(boxed).twice() == 21)
-    context(root) {
+    handle(Context(root)) {
         gcCollect()
         check(contextual() == 21 && root.get() == 7)
     }

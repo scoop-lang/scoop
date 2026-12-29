@@ -41,7 +41,7 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {file = "${work}/dump/${build.result.root.identity}/lir.txt", contains = "live=[local0:ptr<managed>@0] sig=void1 () runtime @scoop_rt_gc_collect()\n    t6 = aggregate () : {}\n    t7 = heap_load local0 +16 : i64"},
+  {file = "${work}/dump/${build.result.root.identity}/lir.txt", contains = "live=[local0:ptr<managed>@0] sig=void1 () runtime @scoop_rt_gc_collect()\n    t7 = aggregate () : {}\n    t8 = heap_load local0 +16 : i64"},
   {file = "${work}/dump/${build.result.root.identity}/lir.txt", contains = "live=[param0:ptr<managed>@0] sig=void0 () runtime @scoop_rt_gc_collect()\n    t0 = aggregate () : {}\n    ret param0"},
   {file = "${work}/dump/${build.result.root.identity}/lir.txt", contains = "live=[${shared_roots}] sig=void0 () runtime @scoop_rt_gc_collect()"},
   {file = "${work}/dump/${build.result.root.identity}/lir.txt", contains = "sp<managed-invoke:0> roots=[${invoke_roots}]"},

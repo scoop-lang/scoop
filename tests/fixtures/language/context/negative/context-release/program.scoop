@@ -1,2 +1,2 @@
-class Value { context(a: String) release {} }
+class Value { using(a: Context<String>) release {} }
 fun main() {}

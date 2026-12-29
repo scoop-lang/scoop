@@ -1,4 +1,4 @@
-interface Read { fun read(): Int }
+interface Read { fun read(): Int !{} }
 class Container {
     val result: Read = if (true) {
         val value = 42

@@ -1,0 +1,29 @@
+[
+  {
+    "code": "E1134",
+    "message": "main leaves unhandled effects {Disk}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main -> read (declared effect)",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 62,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 56
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 64,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 43
+    },
+    "severity": "error"
+  }
+]

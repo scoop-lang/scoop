@@ -1,7 +1,7 @@
 package dev.example
 
 @Extern(lib = "m23_runtime_images", name = "m23_trace")
-private fun trace(value: Long)
+private fun trace(value: Long) !{}
 
 private fun fail(): Int {
     @Unsafe { trace(11) }

@@ -3,7 +3,7 @@ struct Pair(val number: Int, val stamp: Long)
 struct Empty()
 object Counts { var calls: Int = 0 }
 fun emptyValue(): Empty { Counts.calls += 1; return Empty() }
-interface Read { fun value(): Int }
+interface Read { fun value(): Int !{} }
 class Cell(val number: Int) : Read { override fun value(): Int = number }
 
 @Unsafe fun scalarsAndOptions() {

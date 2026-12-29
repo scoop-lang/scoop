@@ -1,7 +1,7 @@
 package dev.example.consumer.coroutines
 import dev.example.templates.coroutines.*
 
-public fun <T> exercise(seed: T, read: (T) -> Int): Int {
+public fun <T> exercise(seed: T, read: (T) -> Int !{}): Int {
     val immediate = Completion<T>()
     startCoroutine(valueTask(seed), immediate)
     if (immediate.calls != 1 || read(immediate.value!!) != 42) { return 2 }

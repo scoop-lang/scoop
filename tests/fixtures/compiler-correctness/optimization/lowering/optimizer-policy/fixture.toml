@@ -12,7 +12,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${low.diagnostics.length}", equals = 1},
+  {actual = "${low.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${low.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "run-low"
@@ -28,7 +32,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${medium.diagnostics.length}", equals = 1},
+  {actual = "${medium.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${medium.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "run-medium"
@@ -44,7 +52,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${default.diagnostics.length}", equals = 1},
+  {actual = "${default.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${default.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "run-default"

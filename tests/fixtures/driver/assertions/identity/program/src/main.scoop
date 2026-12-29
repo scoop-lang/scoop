@@ -1,4 +1,5 @@
 package dev.m43
+
 import scoop.test.*
 
 class Box(val value: Int)
@@ -8,7 +9,11 @@ fun verify(condition: Boolean) {
 }
 
 fun capture(block: () -> Unit): AssertionFailure {
-    try { block() } catch (error: AssertionFailure) { return error }
+    try {
+        block()
+    } catch (error: AssertionFailure) {
+        return error
+    }
     throw Exception(Some("expected assertion failure"))
 }
 
@@ -20,8 +25,18 @@ fun main() {
     val different = capture { assertSame(left, right) }
     val identical = capture { assertNotSame(left, left) }
     verify(different.kind == "assertSame" && identical.kind == "assertNotSame")
-    verify(when (different.expected) { case AssertionValue.Unavailable -> true; else -> false })
-    verify(when (different.actual) { case AssertionValue.Unavailable -> true; else -> false })
+    verify(
+        when (different.expected) {
+            case AssertionValue.Unavailable -> true;
+            else -> false
+        }
+    )
+    verify(
+        when (different.actual) {
+            case AssertionValue.Unavailable -> true;
+            else -> false
+        }
+    )
     val erased: Any = left
     assertSame<Any>(left, erased)
     println("identity assertions passed")

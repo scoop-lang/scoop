@@ -1,24 +1,36 @@
 package dev.m43
+
 import scoop.test.*
 
 @Extern(name = "process_mode", abi = "c")
-private fun mode(): Int
+private fun mode(): Int !{}
+
 @Extern(name = "process_body", abi = "c")
-private fun nativeBody()
+private fun nativeBody() !{}
 
 @Test
 class Cases {
     @BeforeTest
-    fun prepare() { println("before") }
+    fun prepare() {
+        println("before")
+    }
     @AfterTest
-    fun cleanup() { println("after") }
+    fun cleanup() {
+        println("after")
+    }
     @Test
     fun first() {
         println("body")
         @Unsafe {
-            if (mode() == 0) { exit(0) }
+            if (mode() == 0) {
+                exit(0)
+            }
             if (mode() == 3) {
-                assertFailsWith<Throwable> { @Unsafe { nativeBody() } }
+                assertFailsWith<Throwable> {
+                    @Unsafe {
+                        nativeBody()
+                    }
+                }
                 println("caught panic")
             }
             nativeBody()
@@ -26,5 +38,7 @@ class Cases {
         assertEquals(42, answer())
     }
     @Test
-    fun second() { println("second") }
+    fun second() {
+        println("second")
+    }
 }

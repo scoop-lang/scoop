@@ -1,0 +1,83 @@
+[
+  {
+    "code": "E1131",
+    "message": "effect row of `inclusive` does not cover {OutOfRange}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through inclusive -> report (declared effect)",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 210,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 202
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 81,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 79
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1131",
+    "message": "effect row of `iteratorFailure` does not cover {Throw<Throwable>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through iteratorFailure (imported virtual slot)",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 332,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 301
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 294,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 292
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1131",
+    "message": "effect row of `stale` does not cover {Throw<ArithmeticException>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through stale (implicit runtime check)",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 447,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 442
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 381,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 379
+    },
+    "severity": "error"
+  }
+]

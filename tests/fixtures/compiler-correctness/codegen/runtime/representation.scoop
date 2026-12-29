@@ -1,4 +1,4 @@
-interface Read { fun value(): Long }
+interface Read { fun value(): Long !{} }
 class Leaf(val number: Long)
 struct Pair(val leaf: Leaf, val number: Long) : Read {
     override fun value(): Long = leaf.number + number

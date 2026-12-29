@@ -2,7 +2,7 @@ package dev.example
 struct Pair(val first: Long, val second: Long)
 
 interface Measure {
-    fun size(): Long
+    fun size(): Long !{}
 }
 
 class Box<T>(private val item: T) {

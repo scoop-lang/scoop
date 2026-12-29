@@ -1,9 +1,9 @@
 @Extern(lib = "nursery_probe", name = "minor_count")
-fun minorCount(): Long
+fun minorCount(): Long !{}
 @Extern(lib = "nursery_probe", name = "release_value")
-fun releaseValue(value: Long)
+fun releaseValue(value: Long) !{}
 @Extern(lib = "nursery_probe", name = "release_count")
-fun releaseCount(): Long
+fun releaseCount(): Long !{}
 
 class Node(val value: Long)
 private var allocationPressure: Node? = None
@@ -34,7 +34,7 @@ fun releaseCandidates() {
     catch (_: ArithmeticException) {}
 }
 
-context(request: Node)
+using(request: Context<Node>)
 fun current(): Long = request.value
 
 fun wide(value: Long): Wide {
@@ -57,7 +57,7 @@ fun churn(): Long {
 }
 
 @Unsafe fun main() {
-    context(Node(1L)) {
+    handle(Context(Node(1L))) {
         val holder = Holder(wide(10L))
         val values = MutableArray<Wide>(16L) { i -> wide(i) }
         gcCollect()
@@ -68,7 +68,7 @@ fun churn(): Long {
         val snapshot = values.toArray()
         val copied = snapshot.toMutableArray()
         val boxed: Any = holder.value
-        context(Node(77L)) {
+        handle(Context(Node(77L))) {
             val sum = churn()
             println(releaseCount() == 0L)
             gcCollect()

@@ -1,5 +1,5 @@
 var count: Int = 0
-interface Read { fun value(): Int }
+interface Read { fun value(): Int !{Throw<Throwable>} }
 class Impl(val number: Int) : Read { override fun value(): Int = number }
 fun fresh(): Read { count = count + 1; return Impl(count) }
 class Host : Read by fresh() {

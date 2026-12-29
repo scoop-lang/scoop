@@ -3,10 +3,10 @@ fun startOne(
     callback: FunPtr<(Int, Ptr<Unit>) -> Int>,
     context: Ptr<Unit>,
     value: Int
-): Ptr<Unit>
+): Ptr<Unit> !{}
 
 @Extern(lib = "fixture_native", name = "m13_join_one")
-fun joinOne(job: Ptr<Unit>): Int
+fun joinOne(job: Ptr<Unit>): Int !{}
 
 class ForeignResumeError(val payload: String) : Exception(Some("resume failed"))
 

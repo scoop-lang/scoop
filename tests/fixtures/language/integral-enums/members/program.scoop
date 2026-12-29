@@ -1,4 +1,4 @@
-interface Read { fun read(): Int }
+interface Read { fun read(): Int !{} }
 enum Empty : UInt8 {}
 enum Number : Int, Read {
     Low = 2, High = 8

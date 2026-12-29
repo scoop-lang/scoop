@@ -2,7 +2,7 @@ package dev.m29
 private var initializations: Int = 0
 
 public interface Readable {
-    public fun read(): Int
+    public fun read(): Int !{Throw<Throwable>}
 }
 
 public struct Sample(val number: Int) : Readable {
@@ -15,7 +15,7 @@ private fun <T : Readable> mark(): Int {
 }
 
 public interface Factory<T : Readable> {
-    public fun make(value: T): Packet<T>
+    public fun make(value: T): Packet<T> !{Throw<Throwable>}
 }
 
 public struct Packet<T : Readable>(val item: T) {
@@ -69,7 +69,7 @@ public struct Reference<T : ref>(val item: T) {
 }
 
 public interface SelfRead<T> {
-    public fun read(value: T): Int
+    public fun read(value: T): Int !{Throw<Throwable>}
 }
 
 public struct Recursive(val number: Int) : SelfRead<Recursive> {

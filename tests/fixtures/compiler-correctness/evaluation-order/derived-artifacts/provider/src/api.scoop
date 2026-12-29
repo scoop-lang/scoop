@@ -1,11 +1,11 @@
 package dev.review.comparisons
 
 public interface Wide {
-    public operator fun equals(other: Wide): Boolean
+    public operator fun equals(other: Wide): Boolean !{}
 }
 
 public interface Exact<T> {
-    public operator fun equals(other: T): Boolean
+    public operator fun equals(other: T): Boolean !{}
 }
 
 public struct Box<T>(val value: T)

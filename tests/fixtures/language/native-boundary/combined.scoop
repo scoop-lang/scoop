@@ -13,4 +13,4 @@ struct Unused(val ignored: ULong)
 
 @Extern(name = "native_mixed", abi = "scoop")
 fun nativeMixed(value: Wrapper, i8: Int8, i16: Int16, i32: Int, i64: Long,
-                u8: UInt8, u16: UInt16, u32: UInt, u64: ULong)
+                u8: UInt8, u16: UInt16, u32: UInt, u64: ULong) !{}

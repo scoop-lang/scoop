@@ -2,14 +2,14 @@ class Settings(val value: Long)
 class Other(val label: String)
 var evaluations: Long = 0
 
-context(settings: Settings)
+using(settings: Context<Settings>)
 fun current(): Long = settings.value
 
 fun ordinary(): Long = current()
 
-context(settings: Settings)
+using(settings: Context<Settings>)
 fun stableEntry(): Long {
-    context(Settings(20)) {
+    handle(Context(Settings(20))) {
         gcCollect()
         println(current())
         println(settings.value)
@@ -17,10 +17,10 @@ fun stableEntry(): Long {
     return settings.value
 }
 
-context(settings: Settings)
+using(settings: Context<Settings>)
 fun captureEntry(): () -> Long = { settings.value }
 
-context(_: Other, settings: Settings)
+using(_: Context<Other>, settings: Context<Settings>)
 fun presenceOnly() { println("entered") }
 
 fun binding(): Settings {
@@ -30,11 +30,11 @@ fun binding(): Settings {
 
 fun main() {
     val delayed: () -> Long = ::current
-    val saved = context(binding()) {
+    val saved = handle(Context(binding())) {
         println(ordinary())
         println(delayed())
         println(stableEntry())
-        context(Other("independent")) {
+        handle(Context(Other("independent"))) {
             println(current())
             presenceOnly()
         }
@@ -43,21 +43,15 @@ fun main() {
     gcCollect()
     println(saved())
     println(evaluations)
-    try {
-        delayed()
-    } catch (error: MissingContextException) {
-        println(error.message!!)
+    when (askOrNone<Context<Settings>>()) {
+        case None -> println("settings restored")
+        case Some(_) -> println("unexpected binding")
     }
-    try {
-        presenceOnly()
-    } catch (error: MissingContextException) {
-        println(error.message!!)
+    when (askOrNone<Context<Other>>()) {
+        case None -> println("other restored")
+        case Some(_) -> println("unexpected binding")
     }
-    context(Other("anonymous")) {
-        try {
-            presenceOnly()
-        } catch (error: MissingContextException) {
-            println(error.message!!)
-        }
+    handle(Context(Other("anonymous"))) {
+        println(ask<Context<Other>>().label)
     }
 }

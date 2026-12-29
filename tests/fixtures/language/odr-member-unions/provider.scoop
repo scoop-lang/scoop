@@ -3,14 +3,14 @@ package dev.example.dependency.union
 public class Payload public constructor(public val number: Int)
 public class Other public constructor(public val number: Int)
 public interface Readable {
-    public fun read(): Int
+    public fun read(): Int !{}
 }
 public class Marker<T> public constructor(public val value: T) : Readable {
     public override fun read(): Int = 42
 }
 
-public fun first(value: Payload): (Any) -> Payload = { _: Any -> value }
-public fun second(value: Other): (Any) -> Other = { _: Any -> value }
+public fun first(value: Payload): (Any) -> Payload !{} = { _: Any -> value }
+public fun second(value: Other): (Any) -> Other !{} = { _: Any -> value }
 
 public fun <T> guarded(value: T, fail: Boolean): T {
     try {

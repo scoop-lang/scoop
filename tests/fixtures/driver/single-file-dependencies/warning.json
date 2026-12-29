@@ -5,10 +5,37 @@
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 74,
       "kind": "source",
       "path": "main.scoop",
-      "start": 52,
-      "end": 74
+      "start": 52
+    },
+    "severity": "warning"
+  },
+  {
+    "code": "W1130",
+    "message": "cannot rule out unhandled exceptions escaping main: {Throw<Throwable>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main (imported contract, generic input permits {Throw<Throwable>})",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 196,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 173
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 305,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 137
     },
     "severity": "warning"
   }

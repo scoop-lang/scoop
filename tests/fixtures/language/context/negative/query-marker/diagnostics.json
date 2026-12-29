@@ -1,0 +1,41 @@
+[
+  {
+    "code": "E1115",
+    "message": "using requires a payload effect, found `IO`",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 81,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 79
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1115",
+    "message": "ask requires a payload effect, found marker `IO`",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 29,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 27
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1115",
+    "message": "askOrNone requires a payload effect, found marker `IO`",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 64,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 62
+    },
+    "severity": "error"
+  }
+]

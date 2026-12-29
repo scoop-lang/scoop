@@ -1,5 +1,5 @@
 @Extern(lib = "fixture_native", name = "blocked_exit")
-fun blockedExit(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>)
+fun blockedExit(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>) !{}
 
 fun main() {
     val message = "alive" + " during exit"

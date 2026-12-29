@@ -1,4 +1,4 @@
-interface Read { fun read(): Long }
+interface Read { fun read(): Long !{} }
 class Node(var value: Long) : Read {
     public override fun read(): Long = value
 }

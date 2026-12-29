@@ -1,8 +1,8 @@
 package test
 public struct Token() {}
 public interface Root {
-    public fun run(value: Token): Token
-    public val token: Token
+    public fun run(value: Token): Token !{}
+    public val token: Token get() !{}
     public fun echo(value: Token): Token = value
 }
 public interface Left: Root {
@@ -34,6 +34,8 @@ public object OtherSingleton: Base()
 public fun throughBase(value: Base): Token = value.run(Token())
 public interface Mutable {
     public var value: Token
+        get() !{}
+        set(value) !{}
 }
 public abstract class PendingMutable: Mutable
 private class Hidden: Base()

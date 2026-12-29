@@ -1,8 +1,8 @@
 @Extern(lib = "m58_release_probe", name = "m58_released")
-private fun record(value: Int)
+private fun record(value: Int) !{}
 
 @Extern(lib = "m58_release_probe", name = "m58_release_count")
-private fun count(): Int
+private fun count(): Int !{}
 
 class Resource(val value: Int) {
     release { @Unsafe { record(value) } }

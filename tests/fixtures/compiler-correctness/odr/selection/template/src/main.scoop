@@ -3,7 +3,7 @@ package dev.m31.odr.selected.templates
 public class Item public constructor(public var number: Int)
 public class Box<T: ref> public constructor(public var value: T)
 
-context(value: T)
+using(value: Context<T>)
 public fun <T: ref> current(): T {
     gcCollect()
     return value
@@ -14,6 +14,6 @@ public fun <T: ref> keep(value: T): T {
     return value
 }
 
-public fun fromTemplate(value: Item): Int = context(value) {
+public fun fromTemplate(value: Item): Int = handle(Context(value)) {
     keep<Item>(current<Item>()).number
 }

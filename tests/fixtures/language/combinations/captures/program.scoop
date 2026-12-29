@@ -1,13 +1,13 @@
-interface Left { fun left(): Int }
-interface Right { fun right(): Int }
+interface Left { fun left(): Int !{Throw<Throwable>} }
+interface Right { fun right(): Int !{Throw<Throwable>} }
 class Both : Left, Right {
     public override fun left(): Int = 3
     public override fun right(): Int = 4
 }
 struct Payload(val number: Int, val label: String)
-fun withDefaults(base: Int = 10, action: () -> Int): Int = base + action()
+fun withDefaults(base: Int = 10, action: () -> Int !{Throw<Throwable>}): Int = base + action()
 
-fun build(input: Any?): () -> Int {
+fun build(input: Any?): () -> Int !{Throw<Throwable>} {
     val value = input ?: return { -1 }
     when (value) {
         is Left if value is Right -> {
@@ -18,24 +18,24 @@ fun build(input: Any?): () -> Int {
         else -> return { 0 }
     }
 }
-fun inside(value: Any): () -> Int = {
+fun inside(value: Any): () -> Int !{Throw<Throwable>} = {
     when (value) {
         is Left if value is Right -> { gcCollect(); value.left() + value.right() }
         else -> 0
     }
 }
-fun boxed(value: Any): () -> Int {
+fun boxed(value: Any): () -> Int !{Throw<Throwable>} {
     when (value) {
         is Payload -> return { gcCollect(); println(value.label); value.number }
         else -> return { 0 }
     }
 }
-fun <T> exact(input: Any, fallback: T): () -> T = when (input) {
+fun <T> exact(input: Any, fallback: T): () -> T !{} = when (input) {
     is T -> ({ gcCollect(); input })
     else -> ({ fallback })
 }
 class Construct(value: Any) {
-    val callback: () -> Int = when (value) {
+    val callback: () -> Int !{Throw<Throwable>} = when (value) {
         is Payload -> ({ gcCollect(); value.number })
         else -> ({ 0 })
     }

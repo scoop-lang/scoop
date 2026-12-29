@@ -1,4 +1,4 @@
-interface Read { fun count(): Long }
+interface Read { fun count(): Long !{} }
 class Node(val n: Long)
 struct Leaf(val node: Node, val n: Long) : Read {
     override fun count(): Long = n

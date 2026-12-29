@@ -1,8 +1,8 @@
 @Extern(lib = "m24_release", name = "m24_release_owner")
-private fun record(id: Int)
+private fun record(id: Int) !{}
 
 @Extern(lib = "m24_release", name = "m24_release_owner_count")
-private fun count(id: Int): Int
+private fun count(id: Int): Int !{}
 
 class Owner(val code: Int) {
     release { @Unsafe { record(code) } }

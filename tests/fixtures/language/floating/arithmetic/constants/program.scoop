@@ -27,11 +27,11 @@ const val importedNan: Double = Double.NaN
 @Global var globalDouble: Double = -0.0
 
 @Extern(lib = "fixture_native", name = "float_bits")
-fun floatBits(value: Float): UInt32
+fun floatBits(value: Float): UInt32 !{}
 @Extern(lib = "fixture_native", name = "double_bits")
-fun doubleBits(value: Double): UInt64
+fun doubleBits(value: Double): UInt64 !{}
 
-@Unsafe fun main() {
+@Unsafe private fun verify() {
     if (floatBits(rounded) != 0x3f800001U || floatBits(quiet) != 0x7fc00000U ||
         floatBits(copiedQuiet) != 0xffc00000U || doubleBits(importedNan) != 0x7ff8000000000000UL ||
         floatBits(maximum) != 0x7f7fffffU || doubleBits(minimum) != 1UL ||
@@ -45,4 +45,8 @@ fun doubleBits(value: Double): UInt64
     println(importedNan.isNaN() && Float.NEGATIVE_INFINITY < -Float.MAX_VALUE)
     gcCollect()
     println(f"${globalSingle} ${globalDouble}")
+}
+
+@Unsafe fun main() {
+    verify()
 }

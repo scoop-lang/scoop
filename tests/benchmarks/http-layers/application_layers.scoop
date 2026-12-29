@@ -85,7 +85,7 @@ private suspend fun benchPipeline(
         coroutineScope<Unit> {
             val ctx = HttpContext(request, output, requestId, job, info, started, loop)
             execution.context = Some(ctx)
-            context(ctx) {
+            handle(Context(ctx)) {
                 if (stage == BenchStage.Context)
                     benchRaw(output.connection, ctx.request.head, ctx.request.method, replies)
                 else

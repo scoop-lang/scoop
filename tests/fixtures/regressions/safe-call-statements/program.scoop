@@ -1,17 +1,35 @@
 class Counter {
     var calls: Int = 0
     var total: Int = 0
-    fun next(): Int { calls += 1; return calls }
+    fun next(): Int {
+        calls += 1;
+        return calls
+    }
 }
+
 class Resource(val counter: Counter) : Disposable {
-    fun add(value: Int = counter.next()): Int { counter.total += value; gcCollect(); return value }
-    fun fail() { throw Throwable() }
-    public override fun dispose() { counter.total += 1 }
+    fun add(value: Int = counter.next()): Int {
+        counter.total += value;
+        gcCollect();
+        return value
+    }
+    fun fail() {
+        throw Throwable()
+    }
+    public override fun dispose() {
+        counter.total += 1
+    }
 }
+
 class Holder(val resource: Resource)
-class Action(val call: () -> Int)
+
+class Action(val call: () -> Int !{})
+
 fun Resource.extra(value: Int): Int = add(value)
-fun <T : Disposable> cleanup(value: T?) { value?.dispose() }
+
+fun <T : Disposable> cleanup(value: T?) {
+    value?.dispose()
+}
 
 fun main() {
     val counter = Counter()
@@ -28,9 +46,13 @@ fun main() {
     missing?.resource?.add(counter.next())
     val action: Action? = Some(Action { counter.next() })
     action?.call()
-    try { some?.fail() }
-    catch (_: Throwable) { counter.total += 8 }
-    finally { some?.add(1) }
+    try {
+        some?.fail()
+    } catch (_: Throwable) {
+        counter.total += 8
+    } finally {
+        some?.add(1)
+    }
     cleanup(some)
     cleanup(none)
     if (counter.calls != 3) throw IllegalStateException()

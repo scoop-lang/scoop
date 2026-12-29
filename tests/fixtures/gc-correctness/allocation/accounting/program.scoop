@@ -1,4 +1,4 @@
-interface Measured { fun measure(): Int }
+interface Measured { fun measure(): Int !{} }
 class Node(val value: Int): Measured { override fun measure(): Int = value }
 class Empty()
 struct Words(val a: Long, val b: Long, val c: Long, val d: Long)

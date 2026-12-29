@@ -26,7 +26,7 @@ public class Recorder public constructor(private var cell: Cell) {
 
 public fun makeCell(value: Long): Cell = Cell(value)
 public fun providerLiteral(): String = "shared member literal"
-public fun providerLiteralReference(): () -> String = ::providerLiteral
+public fun providerLiteralReference(): (() -> String !{}) = ::providerLiteral
 public fun byteLength(value: String): Long = value.byteLength
 
 @NoGC

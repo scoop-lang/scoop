@@ -1,0 +1,3 @@
+private class Token
+public effect Session(Token)
+fun main() {}

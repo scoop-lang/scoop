@@ -1,7 +1,7 @@
 package dev.m33.nativeapi
 
 @Extern(name = "m33_provider_sum", captureErrno = true)
-private fun sum(value: Int): (Int, Int)
+private fun sum(value: Int): (Int, Int) !{}
 
 public fun call(value: Int): (Int, Int) { @Unsafe { return sum(value) } }
 public fun <T> keep(value: T): T {

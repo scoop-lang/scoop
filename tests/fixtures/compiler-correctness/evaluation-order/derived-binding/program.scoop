@@ -1,5 +1,5 @@
 interface Wide {
-    public operator fun equals(other: Wide): Boolean
+    public operator fun equals(other: Wide): Boolean !{}
 }
 
 struct Key(val id: Int) : Wide {

@@ -1,7 +1,7 @@
 package dev.programlink.programlink.nativeapi
 
 @Extern(name = "abs")
-public fun absolute(value: Int): Int
+public fun absolute(value: Int): Int !{}
 
 public fun report() {
     @Unsafe { println(absolute(-42)) }

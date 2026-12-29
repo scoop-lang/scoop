@@ -1,0 +1,46 @@
+effect PureCallback(() -> Int !{})
+effect TaskValue<T>(T)
+effect PairValue<T>((T, Int))
+effect Work
+fun work(): Int !{Work} = 7
+
+fun storeFixed() { handle(PureCallback(::work)) {} }
+fun storeExplicit() { handle(Context<() -> Int !{}>(::work)) {} }
+fun storeNested() { handle(PairValue<() -> Int !{}>((::work, 1))) {} }
+
+fun read(): (() -> Int !{}) = ask<Context<() -> Int !{}>>()
+fun optional(): (() -> Int !{})? = askOrNone<Context<() -> Int !{}>>()
+
+using(f: TaskValue<() -> Int !{}>)
+fun viaEntry(): (() -> Int !{}) = f
+
+typealias Checked = () -> Int !{}
+typealias Pair<T> = (T, Int)
+struct Wrapper<T>(val value: T)
+effect Consumer<T>((T) -> Int !{})
+fun requiresPure(f: Checked): Int !{} = f()
+
+fun viaAlias() { handle(Context<Checked>(::work)) {} }
+fun viaTuple(): Pair<Checked> = (::work, 1)
+fun negativeSlot() { handle(Consumer<Checked>(::requiresPure)) {} }
+fun invariantSlot() { handle(TaskValue(Wrapper<Checked>(::pure))) {} }
+fun pure(): Int !{} = 7
+
+fun <T> store(value: T) { handle(TaskValue(value)) {} }
+fun <T> forward(value: T) { store(value) }
+fun genericWrite() { forward(::requiresPure) }
+fun genericRead(): Checked = currentContext<Checked>()
+
+class Installer<T>(f: T) {
+    init { store(f) }
+}
+
+fun <T> delayed(f: T): () -> Unit = { store(f) }
+fun construct() = Installer(::requiresPure)
+fun capture() { delayed(::requiresPure).invoke() }
+fun reference() {
+    val install: ((Checked) -> Int !{}) -> Unit = ::store
+    install(::requiresPure)
+}
+
+fun main() {}

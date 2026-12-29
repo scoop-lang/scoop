@@ -1,5 +1,6 @@
 interface Readable {
     val value: Int
+        get() !{}
 }
 interface Default {
     val text get() = "default"

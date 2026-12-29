@@ -1,6 +1,6 @@
 package test.m57.provider
 
-public interface Counter { public fun next(): Int }
+public interface Counter { public fun next(): Int !{} }
 public struct Plain()
 
 public struct Envelope<T>(val value: T) {

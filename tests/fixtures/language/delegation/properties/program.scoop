@@ -1,5 +1,5 @@
-interface Number { var number: Int }
-interface Values : Number { val text: String }
+interface Number { var number: Int get() !{} set(value) !{} }
+interface Values : Number { val text: String get() !{} }
 class Impl(var state: Int) : Values {
     override var number: Int
         get() = state

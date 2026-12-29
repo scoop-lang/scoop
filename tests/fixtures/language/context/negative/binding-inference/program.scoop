@@ -1,3 +1,3 @@
 fun <T: ref> choose(): T { throw IllegalStateException() }
-fun use(): String = context(choose()) { "x" }
+fun use(): String = handle(Context(choose())) { "x" }
 fun main() {}

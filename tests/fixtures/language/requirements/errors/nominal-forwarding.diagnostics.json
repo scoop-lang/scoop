@@ -11,7 +11,7 @@
           {
             "code": "E0621",
             "kind": "cause",
-            "message": "type `T` does not provide the exact member requirement",
+            "message": "type `T` has no applicable public member `read`",
             "notes": [],
             "origin": {
               "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",

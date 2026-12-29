@@ -1,5 +1,5 @@
 interface MovingTextSource {
-    fun text(): String
+    fun text(): String !{}
 }
 
 class MovingTextNode(val value: String) : MovingTextSource {

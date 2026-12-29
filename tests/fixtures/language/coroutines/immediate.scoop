@@ -5,7 +5,7 @@ class LongTask : SuspendTask<Long> {
     public override suspend fun run(): Long = immediate(42L)
 }
 
-public fun <T> exercise(seed: T, read: (T) -> Int): Int {
+public fun <T> exercise(seed: T, read: (T) -> Int !{}): Int {
     val completion = Completion<T>()
     startCoroutine(Task(seed), completion)
     return read(completion.value!!)

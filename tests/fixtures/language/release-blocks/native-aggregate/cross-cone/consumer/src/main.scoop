@@ -2,7 +2,7 @@ package test
 import test.releaseaggregate.*
 
 @Extern(lib = "m24_release", name = "m24_release_wide_count")
-private fun count(): Long
+private fun count(): Long !{}
 
 private fun allocate() {
     val first = Wide(1, 2, 3)

@@ -90,7 +90,9 @@ assert extension["owner"]["kind"] == "extension" and extension["receiver"]["path
 assert public["gather"][0]["parameters"][0]["elementType"] == score["result"]
 assert public["raw"][0]["safety"] == "unsafe"
 context = public["contextual"][0]["contextParameters"][0]
-assert context["name"] == "session" and not context["type"]["core"]
+assert context["name"] == "session"
+assert context["type"]["core"] and context["type"]["path"] == ["Context"]
+assert not context["type"]["arguments"][0]["core"]
 facade = query("glue", "test:facade:1.0.0")["result"]["items"]
 assert [i["path"] for i in facade] == ["test.facade.choose", "test.facade.setup"]
 for f in facade[0]["candidates"]:

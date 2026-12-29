@@ -6,21 +6,21 @@
 
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_gp_full")
 fun gpFull(a: Long, b: Long, c: Long, d: Long, e: Long, f: Long,
-           value: Mixed, tail: Double, small: Short): Mixed
+           value: Mixed, tail: Double, small: Short): Mixed !{}
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_fp_full")
 fun fpFull(a: Double, b: Double, c: Double, d: Double, e: Double, f: Double,
-           g: Double, h: Double, value: Mixed, tail: Long): Mixed
+           g: Double, h: Double, value: Mixed, tail: Long): Mixed !{}
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_sret_full")
-fun sretFull(a: Long, b: Long, c: Long, d: Long, e: Long, value: Mixed, tail: Double): Big
+fun sretFull(a: Long, b: Long, c: Long, d: Long, e: Long, value: Mixed, tail: Double): Big !{}
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_gp_boundary")
 fun gpBoundary(a: Long, b: Long, c: Long, d: Long, e: Long, f: Long, g: Long,
-               value: Mixed, tail: Long): Mixed
+               value: Mixed, tail: Long): Mixed !{}
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_fp_boundary")
 fun fpBoundary(a: Double, b: Double, c: Double, d: Double, e: Double, f: Double,
-               g: Double, value: Floats, tail: Double): Floats
+               g: Double, value: Floats, tail: Double): Floats !{}
 @GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_mixed_stack")
 fun stack(a: Long, b: Long, c: Long, d: Long, e: Long, f: Long,
-          hfa: Hfa4, packed: Packed, mixed: Mixed, tail: UInt8): Hfa4
+          hfa: Hfa4, packed: Packed, mixed: Mixed, tail: UInt8): Hfa4 !{}
 
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
 @Unsafe fun run() {

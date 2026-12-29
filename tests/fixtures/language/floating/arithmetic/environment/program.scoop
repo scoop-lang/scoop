@@ -1,11 +1,11 @@
 @Extern(lib = "fixture_native", name = "environment_ready")
-fun environmentReady(): Int
+fun environmentReady(): Int !{}
 @Extern(lib = "fixture_native", name = "single_seed")
-fun singleSeed(kind: Int): Float
+fun singleSeed(kind: Int): Float !{}
 @Extern(lib = "fixture_native", name = "double_seed")
-fun doubleSeed(kind: Int): Double
+fun doubleSeed(kind: Int): Double !{}
 @Extern(lib = "fixture_native", name = "run_foreign")
-fun runForeign(callback: FunPtr<(Float, Double, Ptr<Unit>) -> Double>, context: Ptr<Unit>): Double
+fun runForeign(callback: FunPtr<(Float, Double, Ptr<Unit>) -> Double>, context: Ptr<Unit>): Double !{}
 
 fun validate(single: Float, wide: Double): Double {
     var result = 0.0

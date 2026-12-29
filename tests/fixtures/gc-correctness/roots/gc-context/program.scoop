@@ -2,11 +2,11 @@ class Node(val value: Long)
 struct Pair(val first: Node, val second: Node)
 enum Item { Value(Node), Empty }
 
-context(node: Node)
+using(node: Context<Node>)
 fun current(): Long = node.value
 
 fun fail(): Nothing {
-    context(Node(99L)) {
+    handle(Context(Node(99L))) {
         gcCollect()
         throw IllegalStateException()
     }
@@ -20,7 +20,7 @@ fun fail(): Nothing {
     val scalar: Any = 42
     val unit: Any = Unit
     val variant: Any = Item.Value(node)
-    context(Node(7L)) {
+    handle(Context(Node(7L))) {
         try { fail() }
         catch (_: IllegalStateException) { println(current()) }
         finally { println(current()) }

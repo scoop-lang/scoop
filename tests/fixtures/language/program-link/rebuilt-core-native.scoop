@@ -1,2 +1,2 @@
 @Extern(name = "abs")
-public fun rebuiltAbsolute(value: Int): Int
+public fun rebuiltAbsolute(value: Int): Int !{}

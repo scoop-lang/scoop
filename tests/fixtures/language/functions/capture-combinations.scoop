@@ -31,7 +31,7 @@ fun main() {
     val first = makeIncrement(state, 1)
     val second = makeIncrement(state, 2)
 
-    var latest: () -> Int = { 0 }
+    var latest: () -> Int !{} = { 0 }
     var index = 0
     while (index < 3) {
         val snapshot = index

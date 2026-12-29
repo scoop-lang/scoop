@@ -2,13 +2,13 @@
 struct Wide(val first: Long, val second: Long, val third: Long)
 
 @Extern(lib = "m24_release", name = "m24_release_rotate")
-private fun rotate(value: Wide): Wide
+private fun rotate(value: Wide): Wide !{}
 
 @Extern(lib = "m24_release", name = "m24_release_wide")
-private fun record(value: Wide)
+private fun record(value: Wide) !{}
 
 @Extern(lib = "m24_release", name = "m24_release_wide_count")
-private fun count(): Long
+private fun count(): Long !{}
 
 class Owner(private val value: Wide) {
     release {

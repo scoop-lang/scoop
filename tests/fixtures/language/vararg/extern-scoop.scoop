@@ -1,8 +1,8 @@
 @Extern(lib = "fixture_native", name = "m17_native_sum", abi = "scoop")
-fun nativeSum(vararg values: Int): Int
+fun nativeSum(vararg values: Int): Int !{}
 
 @Extern(lib = "fixture_native", name = "m17_native_add", abi = "scoop")
-fun nativeAdd(value: Int, delta: Int = 2): Int
+fun nativeAdd(value: Int, delta: Int = 2): Int !{}
 
 fun main() {
     println(nativeSum(1, *[2, 3], 4))

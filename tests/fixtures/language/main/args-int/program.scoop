@@ -2,7 +2,7 @@ private fun check(value: Boolean) { if (!value) { exit(99) } }
 
 @GCLeaf
 @Extern(lib = "fixture_native", name = "main_code", abi = "c")
-private fun code(): Int
+private fun code(): Int !{}
 
 fun defaultArguments(): Array<String> {
     println("unexpected-default")

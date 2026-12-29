@@ -6,7 +6,7 @@ fun defaultVararg(vararg values: Int = [8], action: () -> Int): Int = values[0] 
 fun <T> transform(value: T, action: (T) -> T): T = action(value)
 fun <T> execute(action: () -> T): T = action()
 fun <T> identity(value: T): T = value
-fun factory(): (() -> Int) -> Int = { action -> action() + 1 }
+fun factory(): (() -> Int !{}) -> Int !{} = { action: () -> Int !{} -> action() + 1 }
 
 fun selected(prefix: Int = 1, action: () -> Int): Int = prefix + action()
 fun selected(action: () -> Int = { 0 }, suffix: String = "unused"): Int = 99
@@ -32,11 +32,11 @@ fun main() {
     println(execute<Int> { 13 })
     val inferred: Int = execute { 14 }
     println(inferred)
-    val callable = identity<() -> Int> { 15 }
+    val callable = identity<() -> Int !{}> { 15 }
     println(callable())
     val inferredCallable: () -> Int = identity { 16 }
     println(inferredCallable())
-    val value: (Int, () -> Int) -> Int = { first, action -> first + action() }
+    val value: (Int, () -> Int !{}) -> Int !{} = { first, action -> first + action() }
     println(value(2) { 3 })
     println((value)(4) { 5 })
     println((factory()) { 41 })

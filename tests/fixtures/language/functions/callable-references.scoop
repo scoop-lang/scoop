@@ -3,6 +3,7 @@ fun increment(value: Int): Int = value + 1
 fun <T> identity(value: T): T = value
 
 fun describe(value: Int): String = "int"
+
 fun describe(value: String): String = value
 
 open class BaseMapper {
@@ -25,7 +26,7 @@ class MapperFactory(var calls: Int) {
 }
 
 interface TextMapper {
-    fun map(value: String): String
+    fun map(value: String): String !{}
 }
 
 class PrefixMapper(val prefix: String) : TextMapper {

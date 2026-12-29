@@ -7,14 +7,14 @@ enum Envelope {
 }
 
 interface Reader {
-    fun read(): String
+    fun read(): String !{}
 }
 
 class Cell(val data: Envelope): Reader {
     override fun read(): String = "cell"
 }
 
-fun capture(value: Packet): () -> String {
+fun capture(value: Packet): (() -> String !{}) {
     val text = "captured"
     return { text }
 }

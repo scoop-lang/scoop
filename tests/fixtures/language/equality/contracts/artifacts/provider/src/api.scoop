@@ -12,7 +12,7 @@ public class Number public constructor(public val value: Int) {
 }
 
 public interface Operator<T> {
-    public operator fun equals(other: T): Boolean
+    public operator fun equals(other: T): Boolean !{}
 }
 
 public class Split public constructor() : Operator<Split>, Equals<Split> {

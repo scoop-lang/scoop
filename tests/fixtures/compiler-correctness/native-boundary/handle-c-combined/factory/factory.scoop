@@ -1,6 +1,6 @@
 package test
 @Extern(name = "verify_finished", lib = "m23_native_boundary")
-fun verifyFinished()
+fun verifyFinished() !{}
 
 public fun perform() {
     main()

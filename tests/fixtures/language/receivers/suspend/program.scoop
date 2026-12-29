@@ -5,7 +5,7 @@ class Registration(val gate: Gate): SuspendRegistration<Unit> {
     public override fun register(continuation: Continuation<Unit>) { gate.waiter = Some(continuation) }
 }
 class State(val text: String, val value: Int)
-val action: suspend State.(Gate) -> Int = action@ suspend {
+val action: suspend State.(Gate) -> Int !{Throw<Throwable>} = action@ suspend {
     try { suspendCoroutine(Registration(it)); return@action value }
     finally { gcCollect(); println(text) }
 }

@@ -8,7 +8,7 @@ public interface Refined : Root {
     public override fun evaluate(): Int = 3
 }
 public interface Obligation : Refined {
-    public override fun evaluate(): Int
+    public override fun evaluate(): Int !{}
 }
 public abstract class Pending : Obligation
 public class Complete : Pending() {
@@ -31,7 +31,7 @@ public open class Virtual {
     public open fun compute(): Int = 9
 }
 public abstract class Reabstract : Virtual() {
-    public abstract override fun compute(): Int
+    public abstract override fun compute(): Int !{}
 }
 public class Final : Reabstract() {
     public final override fun compute(): Int = 10

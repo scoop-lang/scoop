@@ -1,9 +1,9 @@
 @Extern(lib = "m34_interface_threads", name = "m13_run_many")
-fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
+fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int !{}
 @Extern(lib = "m34_interface_threads", name = "m13_callback_barrier")
-fun barrier()
+fun barrier() !{}
 
-interface Value { fun number(): Int }
+interface Value { fun number(): Int !{} }
 class First(val value: Int) : Value { public override fun number(): Int = value }
 class Second(val padding: String, val value: Int) : Value {
     public override fun number(): Int = value

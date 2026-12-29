@@ -5,40 +5,40 @@ typealias CapturedInt = (Int, Int)
 struct Pair(val number: Int, val flag: Boolean, val fraction: Double)
 
 @Extern(lib = "fixture_errno", name = "m33_errno_int", captureErrno = CaptureEnabled)
-fun capture(value: Int, code: Int, mode: Int = 0): CapturedInt
+fun capture(value: Int, code: Int, mode: Int = 0): CapturedInt !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_int", captureErrno = true)
-fun leaf(value: Int, code: Int, mode: Int = 1): (Int, Int)
+fun leaf(value: Int, code: Int, mode: Int = 1): (Int, Int) !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_int", captureErrno = false)
-fun plain(value: Int, code: Int, mode: Int): Int
+fun plain(value: Int, code: Int, mode: Int): Int !{}
 
 @GCLeaf @Extern("fixture_errno", "m33_errno_void", "c", true)
-fun captureVoid(code: Int): (Unit, Int)
+fun captureVoid(code: Int): (Unit, Int) !{}
 
 @Extern(lib = "fixture_errno", name = "m33_errno_pair", captureErrno = true)
-fun capturePair(value: Pair, capture: Int): (Pair, Int)
+fun capturePair(value: Pair, capture: Int): (Pair, Int) !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_pair")
-fun plainPair(value: Pair, capture: Int): Pair
+fun plainPair(value: Pair, capture: Int): Pair !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_bool", captureErrno = true)
-fun captureBoolean(value: Boolean): (Boolean, Int)
+fun captureBoolean(value: Boolean): (Boolean, Int) !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_pointer", captureErrno = true)
-fun capturePointer(present: Int): (Ptr<Int8>?, Int)
+fun capturePointer(present: Int): (Ptr<Int8>?, Int) !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_missing")
-fun missingError(): Int
+fun missingError(): Int !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_disturb")
-fun disturb()
+fun disturb() !{}
 
 @Extern(lib = "fixture_errno", name = "m33_errno_record")
-fun record(value: Int, error: Int)
+fun record(value: Int, error: Int) !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_released")
-fun released(): Int
+fun released(): Int !{}
 
 class Cell(val value: Int)
 class Owner {

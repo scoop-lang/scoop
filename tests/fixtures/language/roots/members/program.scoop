@@ -1,6 +1,6 @@
 fun fail(): Nothing { throw IllegalStateException() }
 
-interface FailedSource { fun read(): Nothing }
+interface FailedSource { fun read(): Nothing !{Throw<IllegalStateException>} }
 
 class Stop() : FailedSource {
     public override fun read(): Nothing = fail()

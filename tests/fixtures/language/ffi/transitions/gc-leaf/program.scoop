@@ -2,16 +2,16 @@
 struct Pair(val number: Int, val fraction: Double)
 
 @Extern(lib = "fixture_native", name = "m33_observe")
-fun safeObserve(mode: Int, value: Int): Int
+fun safeObserve(mode: Int, value: Int): Int !{}
 
 @GCLeaf @Extern(lib = "fixture_native", name = "m33_observe")
-fun leafObserve(mode: Int, value: Int = argument(7)): Int
+fun leafObserve(mode: Int, value: Int = argument(7)): Int !{}
 
 @GCLeaf @Extern(lib = "fixture_native", name = "m33_pair")
-fun leafPair(value: Pair): Pair
+fun leafPair(value: Pair): Pair !{}
 
 @GCLeaf @Extern(lib = "fixture_native", name = "m33_calls")
-fun leafCalls(): Int
+fun leafCalls(): Int !{}
 
 class Cell(val value: Int)
 

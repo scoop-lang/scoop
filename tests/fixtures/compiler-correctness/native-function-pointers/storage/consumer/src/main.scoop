@@ -18,7 +18,7 @@ fun main() {
         expect(invokeDefault(functions.plain) == 41)
         expect(invokeNoGc(functions.leaf, 40) == 42)
         expect(checkTable(preserve(functions)))
-        var leaf = preserve(functions.leaf)
+        var leaf: Leaf = preserve(functions.leaf)
         val address = addressOf(leaf)
         expect(checkLeaf(Some(address.load())))
         expect(checkLeaf(optional(Some(leaf))))

@@ -1,14 +1,14 @@
 [
   {
     "code": "E1707",
-    "message": "invalid test or lifecycle method: context parameters are not allowed; expected a safe synchronous instance method with no parameters or type parameters returning Unit",
+    "message": "invalid test or lifecycle method: `using` parameters are not allowed; expected a safe synchronous instance method with no parameters or type parameters returning Unit",
     "notes": [],
     "origin": {
       "cone": "a17e2e471e5f964540ffba80e904b816ed7abaaa25546981b8e89aec5d52eacd",
-      "end": 89,
+      "end": 96,
       "kind": "source",
       "path": "tests/case.scoop",
-      "start": 84
+      "start": 91
     },
     "severity": "error"
   }

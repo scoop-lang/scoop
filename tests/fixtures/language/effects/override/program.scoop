@@ -1,0 +1,8 @@
+effect Network
+interface Reader {
+    fun read() !{}
+}
+class Service : Reader {
+    public override fun read() !{Network} {}
+}
+fun main() {}

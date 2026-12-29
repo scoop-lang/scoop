@@ -1,6 +1,6 @@
 class Request(val id: Int)
 
-context(request: Request)
+using(request: Context<Request>)
 fun current(): Int = request.id
 
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }
@@ -22,12 +22,12 @@ class Completion : Continuation<Int> {
     var failures: Int = 0
     var calls: Int = 0
     public override fun resume(value: Int) {
-        expect(current() == 1)
+        expect(askOrNone<Context<Request>>()!!.id == 1)
         this.value = value
         calls = calls + 1
     }
     public override fun resumeWithException(exception: Throwable) {
-        expect(current() == 1)
+        expect(askOrNone<Context<Request>>()!!.id == 1)
         expect(exception is IllegalStateException)
         failures = failures + 1
         calls = calls + 1
@@ -36,14 +36,14 @@ class Completion : Continuation<Int> {
 
 suspend fun pendingReturn(gate: Gate): Request {
     try {
-        return context(Request(2)) {
+        return handle(Context(Request(2))) {
             val value = suspendCoroutine(gate)
             expect(current() == 2)
             Request(value)
         }
     } finally {
         expect(current() == 1)
-        context(Request(3)) {
+        handle(Context(Request(3))) {
             suspendCoroutine(gate)
             gcCollect()
             expect(current() == 3)
@@ -52,11 +52,11 @@ suspend fun pendingReturn(gate: Gate): Request {
     }
 }
 
-suspend fun loopExits(gate: Gate): Int = context(Request(2)) {
+suspend fun loopExits(gate: Gate): Int = handle(Context(Request(2))) {
     var count = 0
     while (count < 3) {
         expect(current() == 2)
-        context(Request(3)) {
+        handle(Context(Request(3))) {
             suspendCoroutine(gate)
             gcCollect()
             expect(current() == 3)
@@ -69,13 +69,13 @@ suspend fun loopExits(gate: Gate): Int = context(Request(2)) {
     count
 }
 
-suspend fun catchAndThrow(gate: Gate): Int = context(Request(2)) {
+suspend fun catchAndThrow(gate: Gate): Int = handle(Context(Request(2))) {
     try {
         suspendCoroutine(gate)
         throw IllegalStateException()
     } catch (failure: IllegalStateException) {
         expect(current() == 2)
-        context(Request(3)) {
+        handle(Context(Request(3))) {
             suspendCoroutine(gate)
             gcCollect()
             expect(current() == 3)
@@ -89,12 +89,12 @@ suspend fun catchAndThrow(gate: Gate): Int = context(Request(2)) {
 
 fun resumeTwice(gate: Gate, done: Completion) {
     expect(done.calls == 0 && current() == 1)
-    context(Request(9)) {
+    handle(Context(Request(9))) {
         gate.complete(40)
         expect(current() == 9 && done.calls == 0)
     }
     gcCollect()
-    context(Request(8)) {
+    handle(Context(Request(8))) {
         gate.complete(0)
         expect(current() == 8 && done.calls == 1)
     }
@@ -102,7 +102,7 @@ fun resumeTwice(gate: Gate, done: Completion) {
 }
 
 fun main() {
-    context(Request(1)) {
+    handle(Context(Request(1))) {
         val returning = Gate()
         val returnDone = Completion()
         startCoroutine(suspend { pendingReturn(returning).id + 2 }, returnDone)

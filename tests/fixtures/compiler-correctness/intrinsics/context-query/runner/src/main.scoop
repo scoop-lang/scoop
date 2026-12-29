@@ -19,17 +19,17 @@ fun main(): Int {
     val service: QueryService = Service()
     val text = "context"
     val callback: () -> Int = { 21 }
-    context(service) {
+    handle(Context(service)) {
         val found = optionalService() ?: return 2
         if (found !== service || found.number() != 42)
             return 3
-        context(text) {
-            if (optionalString()!! !== text)
+        handle(Context(text)) {
+            if ((optionalString() ?: return 4) !== text)
                 return 4
             Unit
         }
-        context(callback) {
-            if (optionalFunction()!!() != 21)
+        handle(Context(callback)) {
+            if ((optionalFunction() ?: return 5) !== callback || callback() != 21)
                 return 5
             Unit
         }

@@ -1,0 +1,11 @@
+package dev.m27.taskcontexts.invalid
+
+import dev.m27.taskcontexts.*
+
+fun needsPure(callback: Checked): Int !{} = callback()
+fun returnImpure(): Checked = ::readTenant
+fun storeImpure() { handle(PureCallback(::readTenant)) {} }
+fun badCast(value: Any) = value as Checked
+fun badTest(value: Any): Boolean = value is Checked
+fun badRead(): Checked = select<Checked>()
+fun badWrite() { supply(::needsPure) }

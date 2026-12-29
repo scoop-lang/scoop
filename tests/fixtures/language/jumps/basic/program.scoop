@@ -3,7 +3,7 @@ val initialized: Int = (fun(): Int {
     return missing ?: return 22
 })()
 
-interface Numbered { fun number(): Int }
+interface Numbered { fun number(): Int !{} }
 class NumberBox(val value: Int) : Numbered {
     public override fun number(): Int = value
 }

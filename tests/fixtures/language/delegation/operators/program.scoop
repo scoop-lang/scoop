@@ -1,7 +1,7 @@
 interface Calls {
-    operator fun plus(value: Int): Int
-    operator fun invoke(value: Int): Int
-    infix fun combine(value: Int): Int
+    operator fun plus(value: Int): Int !{Throw<Throwable>}
+    operator fun invoke(value: Int): Int !{Throw<Throwable>}
+    infix fun combine(value: Int): Int !{Throw<Throwable>}
 }
 class Impl : Calls {
     override operator fun plus(value: Int): Int = value + 40

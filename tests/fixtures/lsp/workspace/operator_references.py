@@ -85,9 +85,11 @@ def check(peer, root):
             },
         )
 
-    def hover(needle, token, signature, documentation):
+    def hover(needle, token, signature, documentation, *, imported=True):
         result = query(needle, token, "hover")
         assert result, (needle, token, result)
+        if imported:
+            signature += "\n// Published call !{}"
         assert result["contents"] == [{"language": "scoop", "value": signature}, documentation], (
             result
         )
@@ -134,7 +136,13 @@ def check(peer, root):
         ("{ in bag", "in"),
         ("; !in bag", "!in"),
     ]:
-        hover(needle, token, "fun contains(value: Boolean): Boolean", "Tests membership.")
+        hover(
+            needle,
+            token,
+            "fun contains(value: Boolean): Boolean",
+            "Tests membership.",
+            imported=False,
+        )
         assert query(needle, token, "definition") == target(
             path, source, "fun contains(", "contains"
         )

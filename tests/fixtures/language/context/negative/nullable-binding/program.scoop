@@ -1,2 +1,2 @@
-fun read(value: String?) { context(value) {} }
+fun read(value: String?) { handle(Context(value)) {} }
 fun main() {}

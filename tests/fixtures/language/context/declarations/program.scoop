@@ -1,60 +1,62 @@
 class Request(var value: Int)
 
 interface Reader {
-    context(request: Request)
-    fun read(): Int
+    using(request: Context<Request>)
+    fun read(): Int !{Context<Request>}
 
-    context(request: Request)
+    using(request: Context<Request>)
     fun twice(): Int = request.value * 2
 
-    context(request: Request)
+    using(request: Context<Request>)
     var current: Int
+        get() !{Context<Request>}
+        set(value) !{Context<Request>}
 }
 
 class ReaderImpl : Reader {
-    context(other: Request)
+    using(other: Context<Request>)
     override fun read(): Int = other.value
 
-    context(other: Request)
+    using(other: Context<Request>)
     override var current: Int
         get() = other.value
         set(next) { other.value = next }
 }
 
 abstract class AbstractReader {
-    context(request: Request)
-    abstract fun read(): Int
+    using(request: Context<Request>)
+    abstract fun read(): Int !{Context<Request>}
 }
 
 class ConcreteReader : AbstractReader() {
-    context(renamed: Request)
+    using(renamed: Context<Request>)
     override fun read(): Int = renamed.value
 }
 
-context(request: Request)
+using(request: Context<Request>)
 fun Request.plusCurrent(offset: Int = 1): Int = this.value + request.value + offset
 
-context(request: Request)
+using(request: Context<Request>)
 infix fun Request.withOffset(offset: Int): Int = request.value + offset
 
 class Calculator {
-    context(request: Request)
+    using(request: Context<Request>)
     operator fun plus(offset: Int): Int = request.value + offset
 }
 
-context(request: Request)
+using(request: Context<Request>)
 var active: Int
     get() = request.value
     set(next) { request.value = next }
 
 fun main() {
-    context(local: Request)
+    using(local: Context<Request>)
     fun localRead(): Int = local.value
 
     val request = Request(7)
     val reader: Reader = ReaderImpl()
     val abstractReader: AbstractReader = ConcreteReader()
-    context(request) {
+    handle(Context(request)) {
         println(reader.read())
         println(reader.twice())
         reader.current = 9
@@ -68,5 +70,8 @@ fun main() {
         println(active)
         println(localRead())
     }
-    try { reader.read() } catch (_: MissingContextException) { println("restored") }
+    when (askOrNone<Context<Request>>()) {
+        case None -> println("restored")
+        case Some(_) -> println("unexpected binding")
+    }
 }

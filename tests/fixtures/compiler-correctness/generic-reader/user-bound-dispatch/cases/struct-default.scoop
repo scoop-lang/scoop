@@ -1,7 +1,7 @@
 package test.provider
 
 public interface Adjusted : ChildScore<Int> {
-    public fun base(): Int
+    public fun base(): Int !{}
     public override fun score(input: Int): Int = base() + input
 }
 

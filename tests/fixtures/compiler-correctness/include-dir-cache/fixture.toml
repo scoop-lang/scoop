@@ -19,8 +19,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${cold.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${cold.diagnostics.length}", equals = 1},
+  {actual = "${cold.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${cold.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${cold.result.observations.child_invocations.length}", equals = 1},
+]
 
 [[steps]]
 name = "run_cold"
@@ -36,8 +40,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${warm.result.observations.child_invocations.length}", equals = 0}]
+checks = [
+  {actual = "${warm.diagnostics.length}", equals = 1},
+  {actual = "${warm.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${warm.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${warm.result.observations.child_invocations.length}", equals = 0},
+]
 
 [[steps]]
 name = "edit_excluded"
@@ -50,8 +58,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${excluded.result.observations.child_invocations.length}", equals = 0}]
+checks = [
+  {actual = "${excluded.diagnostics.length}", equals = 1},
+  {actual = "${excluded.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${excluded.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${excluded.result.observations.child_invocations.length}", equals = 0},
+]
 
 [[steps]]
 name = "add_nested"
@@ -64,8 +76,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${added.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${added.diagnostics.length}", equals = 1},
+  {actual = "${added.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${added.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${added.result.observations.child_invocations.length}", equals = 1},
+]
 
 [[steps]]
 name = "run_added"
@@ -85,8 +101,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${removed.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${removed.diagnostics.length}", equals = 1},
+  {actual = "${removed.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${removed.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${removed.result.observations.child_invocations.length}", equals = 1},
+]
 
 [[steps]]
 name = "run_removed"
@@ -106,8 +126,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${retargeted.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${retargeted.diagnostics.length}", equals = 1},
+  {actual = "${retargeted.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${retargeted.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${retargeted.result.observations.child_invocations.length}", equals = 1},
+]
 
 [[steps]]
 name = "run_retargeted"
@@ -123,8 +147,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${check_cold.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${check_cold.diagnostics.length}", equals = 1},
+  {actual = "${check_cold.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${check_cold.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${check_cold.result.observations.child_invocations.length}", equals = 1},
+]
 
 [[steps]]
 name = "check_warm"
@@ -133,8 +161,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${check_warm.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${check_warm.diagnostics.length}", equals = 1},
+  {actual = "${check_warm.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${check_warm.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${check_warm.result.observations.child_invocations.length}", equals = 1},
+]
 
 [[steps]]
 name = "add_outside_link"
@@ -160,8 +192,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${check_recovered.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${check_recovered.diagnostics.length}", equals = 1},
+  {actual = "${check_recovered.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${check_recovered.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${check_recovered.result.observations.child_invocations.length}", equals = 1},
+]
 
 [[steps]]
 name = "doc_cold"
@@ -170,8 +206,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${doc_cold.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${doc_cold.diagnostics.length}", equals = 1},
+  {actual = "${doc_cold.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${doc_cold.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${doc_cold.result.observations.child_invocations.length}", equals = 1},
+]
 
 [[steps]]
 name = "doc_warm"
@@ -180,8 +220,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${doc_warm.result.observations.child_invocations.length}", equals = 0}]
+checks = [
+  {actual = "${doc_warm.diagnostics.length}", equals = 1},
+  {actual = "${doc_warm.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${doc_warm.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${doc_warm.result.observations.child_invocations.length}", equals = 0},
+]
 
 [[steps]]
 name = "change_doc_input"
@@ -194,5 +238,9 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{actual = "${doc_changed.result.observations.child_invocations.length}", equals = 1}]
+checks = [
+  {actual = "${doc_changed.diagnostics.length}", equals = 1},
+  {actual = "${doc_changed.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${doc_changed.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${doc_changed.result.observations.child_invocations.length}", equals = 1},
+]

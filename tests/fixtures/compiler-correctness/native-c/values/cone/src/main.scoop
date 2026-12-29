@@ -3,22 +3,22 @@ package dev.m33
 struct Pair(val number: Int, val flag: Boolean, val fraction: Double)
 
 @Extern(name = "m33_native_value")
-fun nativeValue(mode: Int): Int
+fun nativeValue(mode: Int): Int !{}
 
 @GCLeaf @Extern(name = "m33_native_value")
-fun leafValue(mode: Int): Int
+fun leafValue(mode: Int): Int !{}
 
 @Extern(name = "m33_native_pair")
-fun nativePair(value: Pair): Pair
+fun nativePair(value: Pair): Pair !{}
 
 @Extern(name = "m33_native_errno", captureErrno = true)
-fun captured(value: Int): (Int, Int)
+fun captured(value: Int): (Int, Int) !{}
 
 @Extern(name = "m33_native_count")
-fun nextCount(): Int
+fun nextCount(): Int !{}
 
 @GCLeaf @Extern(name = "m33_native_message")
-fun message(): Ptr<Int8>
+fun message(): Ptr<Int8> !{}
 
 class Cell(val value: Int)
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }

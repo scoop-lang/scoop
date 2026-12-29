@@ -1,0 +1,8 @@
+package dev.m27.taskcontexts.program
+
+import dev.m27.taskcontexts.middle.*
+
+fun main() {
+    writeText()
+    forwardUpdate<Int>()
+}

@@ -1,6 +1,6 @@
 package dev.profiling
 
-interface Measure { fun value(i: Int): Int }
+interface Measure { fun value(i: Int): Int !{Throw<ArithmeticException>} }
 
 class First: Measure {
     override fun value(i: Int): Int {
@@ -25,7 +25,7 @@ class Third: Measure {
 }
 
 fun main(args: Array<String>): Int {
-    val mode = args[1L]
+    val mode = try { args[1L] } catch (_: IndexOutOfBoundsException) { return 4 }
     if (mode == "empty") return 0
     val first = First()
     val second = Second()

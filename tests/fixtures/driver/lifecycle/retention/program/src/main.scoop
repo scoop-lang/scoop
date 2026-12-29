@@ -1,14 +1,19 @@
 package dev.m43
+
 import scoop.test.*
 import scoop.test.execution.*
 
 class Payload(val value: Int)
+
 class CleanupFailure(val payload: Payload) : Throwable(), ToString {
-    public override fun toString(): String { throw Exception(Some("must not render caught failure")) }
+    public override fun toString(): String {
+        throw Exception(Some("must not render caught failure"))
+    }
 }
 
 class Settings(val value: Int)
-context(settings: Settings)
+
+using(settings: Context<Settings>)
 fun readSetting(): Int = settings.value
 
 fun allocate() {
@@ -26,27 +31,46 @@ fun main() {
     val assertionSite = SourceLocation("assertion.scoop", 7, 9, "assertion", "Case")
     val bodySite = SourceLocation("body.scoop", 11, 3, "body", "Case")
     val cleanupSite = SourceLocation("cleanup.scoop", 21, 3, "after", "Case")
-    val result = context(Settings(4)) {
-        runTestCase {
+    val result = handle(Context(Settings(4))) {
+        val original = ask<Context<Settings>>()
+        val outcome = runTestCase {
             val initialized = Payload(1)
-            TestActions(TestAction({
-                assertEquals(1, initialized.value)
-                assertEquals(4, readSetting())
-                context(Settings(9)) {
-                    assertEquals(9, readSetting())
-                    assertEquals(1, 2, Some("original failure"), assertionSite)
-                }
-            }, bodySite), after = Some(TestAction({
-                assertEquals(4, readSetting())
-                allocate()
-                throw CleanupFailure(payload)
-            }, cleanupSite)))
+            TestActions(
+                TestAction(
+                    {
+                        handle(Context(original)) {
+                            assertEquals(1, initialized.value)
+                            assertEquals(4, readSetting())
+                            handle(Context(Settings(9))) {
+                                assertEquals(9, readSetting())
+                                assertEquals(1, 2, Some("original failure"), assertionSite)
+                            }
+                        }
+                    },
+                    bodySite
+                ),
+                after = Some(
+                    TestAction(
+                        {
+                            handle(Context(original)) {
+                                assertEquals(4, readSetting())
+                                allocate()
+                                throw CleanupFailure(payload)
+                            }
+                        },
+                        cleanupSite
+                    )
+                )
+            )
         }
+        assertEquals(4, readSetting())
+        outcome
     }
     allocate()
     when (result) {
         case TestResult.Passed -> fail(Some("expected both failures"))
         case TestResult.Failed(_, None) -> fail(Some("missing cleanup failure"))
+
         case TestResult.Failed(val first, Some(val second)) -> {
             assertTrue(first.phase == TestPhase.Body)
             assertTrue(first.location == assertionSite)
@@ -55,14 +79,18 @@ fun main() {
             if (cause is AssertionFailure) {
                 assertEquals("assertEquals", cause.kind)
                 assertTrue(cause.message == Some("original failure"))
-                assertTrue(when (cause.expected) {
-                    case AssertionValue.Text(val text) -> text == "1"
-                    else -> false
-                })
-                assertTrue(when (cause.actual) {
-                    case AssertionValue.Text(val text) -> text == "2"
-                    else -> false
-                })
+                assertTrue(
+                    when (cause.expected) {
+                        case AssertionValue.Text(val text) -> text == "1"
+                        else -> false
+                    }
+                )
+                assertTrue(
+                    when (cause.actual) {
+                        case AssertionValue.Text(val text) -> text == "2"
+                        else -> false
+                    }
+                )
             }
             assertTrue(second.phase == TestPhase.AfterTest)
             assertTrue(second.location == cleanupSite)

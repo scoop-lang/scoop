@@ -1,14 +1,14 @@
 @Extern(lib = "context_gc", name = "m24_create")
-private fun create(value: Int): Ptr<Unit>
+private fun create(value: Int): Ptr<Unit> !{}
 
 @Extern(lib = "context_gc", name = "m24_drop")
-private fun drop(pointer: Ptr<Unit>)
+private fun drop(pointer: Ptr<Unit>) !{}
 
 @Extern(lib = "context_gc", name = "m24_count")
-private fun released(): Int
+private fun released(): Int !{}
 
 @Extern(lib = "context_gc", name = "m13_call_context_first")
-private fun callNative(callback: FunPtr<(Ptr<Unit>, Int) -> Unit>, context: Ptr<Unit>, value: Int)
+private fun callNative(callback: FunPtr<(Ptr<Unit>, Int) -> Unit>, context: Ptr<Unit>, value: Int) !{}
 
 class Payload(val id: Int, private val handle: Ptr<Unit>) {
     release {
@@ -26,7 +26,7 @@ private fun payload(id: Int): Payload {
     }
 }
 
-context(value: Payload)
+using(value: Context<Payload>)
 private fun current(): Int = value.id
 
 private fun expect(value: Boolean) {
@@ -50,12 +50,12 @@ private fun collect(expected: Int) {
 }
 
 private fun scopes() {
-    context(payload(1)) {
+    handle(Context(payload(1))) {
         val saved = contextOrNone<Payload>()
         collect(0)
         expect(current() == 1)
         expect(saved!!.id == 1)
-        context(payload(2)) {
+        handle(Context(payload(2))) {
             collect(0)
             expect(current() == 2)
             expect(contextOrNone<Payload>()!!.id == 2)
@@ -68,7 +68,7 @@ private fun scopes() {
 
 @Unsafe
 private fun registered(): ForeignCallback<(Ptr<Unit>, Int) -> Unit> =
-    context(payload(4)) {
+    handle(Context(payload(4))) {
         foreignCallback<(Ptr<Unit>, Int) -> Unit>(
             {
                 expected: Int ->
@@ -81,7 +81,7 @@ private fun registered(): ForeignCallback<(Ptr<Unit>, Int) -> Unit> =
     }
 
 private fun invoke(callback: ForeignCallback<(Ptr<Unit>, Int) -> Unit>) {
-    context(payload(8)) {
+    handle(Context(payload(8))) {
         collect(3)
         @Unsafe
         {
@@ -130,8 +130,8 @@ class Completion: Continuation<Int> {
 private suspend fun immediate(value: Int): Int = value
 
 private suspend fun work(gate: Gate): Int =
-    context(payload(gate.id)) {
-        context(payload(gate.id * 2)) {
+    handle(Context(payload(gate.id))) {
+        handle(Context(payload(gate.id * 2))) {
             val result = suspendCoroutine(gate)
             val returned = immediate(result)
             val saved = contextOrNone<Payload>()

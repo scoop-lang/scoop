@@ -1,7 +1,7 @@
 package test.releaseblocks
 
 @Extern(lib = "m24_release", name = "m24_release_add")
-private fun dropNative(value: Int)
+private fun dropNative(value: Int) !{}
 
 @NoGC private fun adjusted(value: Int): Int = value + 1
 

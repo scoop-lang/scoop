@@ -1,10 +1,10 @@
-public interface Parent { public fun label(): String }
-public interface Child : Parent { public fun value(): Long }
+public interface Parent { public fun label(): String !{} }
+public interface Child : Parent { public fun value(): Long !{} }
 class Item(val text: String, val number: Long) : Child {
     public override fun label(): String = text
     public override fun value(): Long = number
 }
-public interface Source { public fun next(): Child }
+public interface Source { public fun next(): Child !{Throw<IllegalStateException>} }
 class FirstSource(val value: Child) : Source {
     public override fun next(): Child = value
 }

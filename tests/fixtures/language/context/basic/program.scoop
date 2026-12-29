@@ -1,10 +1,10 @@
-class Configuration(val answer: Long)
+class Configuration(val answer: Int)
 
-context(configuration: Configuration)
-fun answer(): Long = configuration.answer
+using(configuration: Context<Configuration>)
+fun answer(): Int = configuration.answer
 
 fun main() {
-    context(Configuration(42)) {
+    handle(Context(Configuration(42))) {
         println(answer())
     }
 }

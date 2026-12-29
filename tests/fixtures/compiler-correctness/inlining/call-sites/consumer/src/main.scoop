@@ -38,7 +38,7 @@ public fun coldSite(value: Long, fail: Boolean): Long {
 }
 
 interface Reading {
-    fun read(): Int
+    fun read(): Int !{}
 }
 
 class Gauge(val value: Int) : Reading {

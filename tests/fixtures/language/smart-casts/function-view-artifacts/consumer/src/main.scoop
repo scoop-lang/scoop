@@ -5,5 +5,6 @@ fun main() {
     println(forwarded(value, 7))
     println(forwarded(value, "receiver"))
     println(withDefault(value))
-    println(withDefault("other"))
+    val other: Any.() -> String = { "other" }
+    println(withDefault(other))
 }

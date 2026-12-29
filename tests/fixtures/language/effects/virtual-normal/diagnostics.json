@@ -1,0 +1,29 @@
+[
+  {
+    "code": "E1131",
+    "message": "`through` may propagate forbidden effects {Throw<C>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through through (throw, virtual slot `Base.step` allows normal return)",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 368,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 359
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 320,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 310
+    },
+    "severity": "error"
+  }
+]

@@ -1,2 +1,2 @@
-@NoGC fun read(value: String) { context(value) {} }
+@NoGC fun read(value: String) { handle(Context(value)) {} }
 fun main() {}

@@ -1,17 +1,17 @@
-@Extern(lib = "moving_refs", name = "moved_count") fun movedCount(): Long
+@Extern(lib = "moving_refs", name = "moved_count") fun movedCount(): Long !{}
 
 class Leaf(val value: Long)
 class Holder(var child: Leaf?, var next: Holder?)
 struct Pair(val owner: Holder, val leaf: Leaf)
 
-@Extern(lib = "moving_refs", name = "call_root_release") private fun recordRelease(bit: Int)
-@Extern(lib = "moving_refs", name = "call_root_releases") private fun released(): Int
+@Extern(lib = "moving_refs", name = "call_root_release") private fun recordRelease(bit: Int) !{}
+@Extern(lib = "moving_refs", name = "call_root_releases") private fun released(): Int !{}
 
 class Ticket(val bit: Int) {
     release { @Unsafe { recordRelease(bit) } }
 }
 
-interface Consumer { fun take(first: Ticket, second: Ticket): Long }
+interface Consumer { fun take(first: Ticket, second: Ticket): Long !{Throw<IllegalStateException>} }
 
 class Collecting(val ticket: Ticket): Consumer {
     override fun take(first: Ticket, second: Ticket): Long {

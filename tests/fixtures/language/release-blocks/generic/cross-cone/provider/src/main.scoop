@@ -1,7 +1,7 @@
 package test.releasegeneric
 
 @Extern(lib = "m24_release", name = "m24_release_add")
-private fun record(value: Int)
+private fun record(value: Int) !{}
 
 @NoGC private fun <T> keep(value: T): T = value
 @NoGC private fun adjusted(value: Int): Int = value + 1

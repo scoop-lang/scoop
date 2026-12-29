@@ -1,35 +1,49 @@
 package dev.m43
+
 import scoop.test.*
 import scoop.test.execution.*
 
 class PhaseFailure(val phase: Int) : Throwable()
-class Trace { var events: Int = 0; var finalized: Int = 0 }
+
+class Trace {
+    var events: Int = 0;
+    var finalized: Int = 0
+}
 
 fun action(trace: Trace, phase: Int, failing: Int, cleanupFails: Boolean): TestAction {
-    return TestAction({
-        trace.events = trace.events * 10 + phase
-        try {
-            if (phase == failing || (phase == 4 && cleanupFails)) throw PhaseFailure(phase)
-        } finally { trace.finalized += 1 }
-    }, SourceLocation("phase.scoop", phase.toLong(), 1, "action", ""))
+    return TestAction(
+        {
+            trace.events = trace.events * 10 + phase
+            try {
+                if (phase == failing || (phase == 4 && cleanupFails)) throw PhaseFailure(phase)
+            } finally {
+                trace.finalized += 1
+            }
+        },
+        SourceLocation("phase.scoop", phase.toLong(), 1, "action", "")
+    )
 }
 
 fun checkFailure(failing: Int, cleanupFails: Boolean, expectedEvents: Int, expectedCalls: Int) {
     val trace = Trace()
     val result = runTestCase(SourceLocation("phase.scoop", 1, 1, "initialize", "")) {
         action(trace, 1, failing, cleanupFails).call()
-        TestActions(action(trace, 3, failing, cleanupFails),
+        TestActions(
+            action(trace, 3, failing, cleanupFails),
             Some(action(trace, 2, failing, cleanupFails)),
-            Some(action(trace, 4, failing, cleanupFails)))
+            Some(action(trace, 4, failing, cleanupFails))
+        )
     }
     assertEquals(expectedEvents, trace.events)
     assertEquals(expectedCalls, trace.finalized)
     when (result) {
         case TestResult.Passed -> fail(Some("expected a lifecycle failure"))
+
         case TestResult.Failed(val primary, None) -> {
             checkPrimary(primary, failing)
             assertTrue(!cleanupFails || failing == 1 || failing == 4)
         }
+
         case TestResult.Failed(val primary, Some(val second)) -> {
             checkPrimary(primary, failing)
             assertTrue(cleanupFails && failing > 1 && failing < 4)

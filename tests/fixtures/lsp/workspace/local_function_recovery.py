@@ -11,10 +11,11 @@ def check(peer, root):
         "fun localGeneric() { fun <Item> 局部(参数: Item) { val nested = { 参数. } } }\n"
         "fun localSelf() { fun <Item> 局部(参数: Item, flag: Boolean = true) = 局部(参数, }\n"
         "fun localCapture(value: String) { fun first() { fun second() { value. } } }\n"
-        "fun localContext() { context(参数: String) fun 局部() { 参数. } }\n"
+        "fun localContext() { using(参数: LocalRequest) fun 局部() { 参数. } }\n"
         "fun localUnknown(value: Boolean) { fun local(value: Missing) { value. } }\n"
         "fun localReturn() { fun local(value: String) { return@localReturn value. } }\n"
         "fun <Outer> localScopes(outer: Outer) { if (true) { fun <Inner> local(inner: Inner) { inner. } } else { outer. } }\n"
+        "effect LocalRequest(String)\n"
     )
     path.write_text(source)
     uri = path.as_uri()

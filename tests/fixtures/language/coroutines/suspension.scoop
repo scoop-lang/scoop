@@ -9,7 +9,7 @@ class Node(public val value: Int)
 struct Large(val left: Long, val node: Node, val right: Long)
 enum Payload<T> { Full(T), Empty }
 
-public fun <T> exercise(seed: T, read: (T) -> Int): Int {
+public fun <T> exercise(seed: T, read: (T) -> Int !{}): Int {
     val gate = Gate<T>()
     val completion = Completion<T>()
     val counter = Counter()

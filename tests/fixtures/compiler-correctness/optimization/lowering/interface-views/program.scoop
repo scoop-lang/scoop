@@ -1,5 +1,5 @@
-interface Parent { fun first(): Int; fun second(): Int }
-interface Child : Parent { fun own(): Int }
+interface Parent { fun first(): Int !{}; fun second(): Int !{} }
+interface Child : Parent { fun own(): Int !{} }
 interface Empty {}
 open class Base(val value: Int) : Child, Empty {
     public override fun first(): Int = value
@@ -86,7 +86,7 @@ fun empty(value: Any): Boolean {
     return false
 }
 
-interface Generic<T> { fun get(): T }
+interface Generic<T> { fun get(): T !{} }
 class GenericValue<T>(val item: T) : Generic<T> {
     public override fun get(): T = item
 }

@@ -1,4 +1,4 @@
-class Reader(var value: () -> Int)
+class Reader(var value: () -> Int !{})
 fun main() {
     val first = Reader({ -1 })
     val second = Reader({ -1 })

@@ -1,7 +1,7 @@
 package dev.example.consumer.coroutines
 import dev.example.templates.coroutines.*
 
-public fun <T> exercise(seed: T, read: (T) -> Int): Int {
+public fun <T> exercise(seed: T, read: (T) -> Int !{}): Int {
     val gate = Gate<T>()
     val cleanup = Gate<Unit>()
     val counter = Counter()
@@ -16,7 +16,7 @@ public fun <T> exercise(seed: T, read: (T) -> Int): Int {
     val failedCleanup = Gate<Unit>()
     val failedCounter = Counter()
     val failed = Completion<T>()
-    val task: suspend () -> T = suspend { delayedFinally(failedGate, failedCleanup, failedCounter) }
+    val task: suspend () -> T !{Throw<Throwable>} = suspend { delayedFinally(failedGate, failedCleanup, failedCounter) }
     startCoroutine(task, failed)
     failedGate.fail(UnwrapException())
     if (failed.calls != 0 || failedCounter.value != 0) { return 5 }

@@ -10,8 +10,8 @@ public class Child: Base() {
     protected final override val copy: Token get() = Token()
 }
 public abstract class Again: Base() {
-    public abstract override fun first(value: Token): Token
-    protected abstract override val copy: Token
+    public abstract override fun first(value: Token): Token !{}
+    protected abstract override val copy: Token get() !{}
 }
 public abstract class Inherited: Again()
 

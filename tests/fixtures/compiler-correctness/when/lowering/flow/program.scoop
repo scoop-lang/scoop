@@ -1,5 +1,5 @@
 class Token(val text: String)
-context(token: Token)
+using(token: Context<Token>)
 fun current(): String = token.text
 
 class Payload(val text: String)
@@ -17,7 +17,7 @@ class Gate: SuspendRegistration<Unit> {
     }
 }
 class Done: Continuation<String> {
-    public override fun resume(value: String) { println(value); println(current()) }
+    public override fun resume(value: String) { println(value); println(askOrNone<Context<Token>>()!!.text) }
     public override fun resumeWithException(exception: Throwable) { println("wrong") }
 }
 
@@ -37,14 +37,14 @@ suspend fun <T> choose(gate: Gate, value: Option<T>, render: (T) -> String): Str
 fun main() {
     val gate = Gate()
     val store = Store(Some(Payload("kept")))
-    context(Token("root")) {
+    handle(Context(Token("root"))) {
         startCoroutine(suspend {
             try { choose(gate, store.value, { item -> item.text }) }
             finally { println("cleanup"); println(current()) }
         }, Done())
         store.value = Some(Payload("changed"))
         println("waiting")
-        context(Token("resumer")) { gate.complete(); println(current()) }
+        handle(Context(Token("resumer"))) { gate.complete(); println(current()) }
         startCoroutine(suspend { choose(gate, Some(Unit), { _ -> "unit" }) }, Done())
         println("waiting-unit")
         gate.complete()

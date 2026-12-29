@@ -5,10 +5,10 @@ public open class Base<T> public constructor(public val value: T) {
 }
 
 public interface Reader<T> {
-    public fun read(): T
+    public fun read(): T !{}
     public fun again(): T = this.read()
 }
 
-public abstract class ReadingBase<T> public constructor(public val value: T): Reader<T> {
+public abstract class ReadingBase<T> public constructor(public val value: T) : Reader<T> {
     public override fun read(): T = this.value
 }

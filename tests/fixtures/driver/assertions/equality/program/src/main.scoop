@@ -1,7 +1,12 @@
 package dev.m43
+
 import scoop.test.*
 
-class Calls { var count: Int = 0; var order: Int = 0 }
+class Calls {
+    var count: Int = 0;
+    var order: Int = 0
+}
+
 class Key(val id: Int, val calls: Calls) : Equals<Key> {
     public override operator fun equals(other: Key): Boolean {
         calls.count += 1
@@ -9,6 +14,7 @@ class Key(val id: Int, val calls: Calls) : Equals<Key> {
         return id == other.id
     }
 }
+
 struct Point(val x: Int, val y: Int)
 
 fun verify(condition: Boolean) {
@@ -16,7 +22,11 @@ fun verify(condition: Boolean) {
 }
 
 fun capture(block: () -> Unit): AssertionFailure {
-    try { block() } catch (error: AssertionFailure) { return error }
+    try {
+        block()
+    } catch (error: AssertionFailure) {
+        return error
+    }
     throw Exception(Some("expected assertion failure"))
 }
 
@@ -26,15 +36,35 @@ fun main() {
     val mismatch = capture { assertEquals(4, 5) }
     val same = capture { assertNotEquals("same", "same") }
     verify(mismatch.kind == "assertEquals" && same.kind == "assertNotEquals")
-    verify(when (mismatch.expected) { case AssertionValue.Text(val text) -> text == "4"; else -> false })
-    verify(when (mismatch.actual) { case AssertionValue.Text(val text) -> text == "5"; else -> false })
+    verify(
+        when (mismatch.expected) {
+            case AssertionValue.Text(val text) -> text == "4";
+            else -> false
+        }
+    )
+    verify(
+        when (mismatch.actual) {
+            case AssertionValue.Text(val text) -> text == "5";
+            else -> false
+        }
+    )
     val calls = Calls()
     assertEquals(Key(1, calls), Key(1, calls))
     assertNotEquals(Key(1, calls), Key(2, calls))
     val hidden = capture { assertEquals(Key(2, calls), Key(3, calls)) }
     verify(calls.count == 3 && calls.order == 2)
-    verify(when (hidden.expected) { case AssertionValue.Unavailable -> true; else -> false })
-    verify(when (hidden.actual) { case AssertionValue.Unavailable -> true; else -> false })
+    verify(
+        when (hidden.expected) {
+            case AssertionValue.Unavailable -> true;
+            else -> false
+        }
+    )
+    verify(
+        when (hidden.actual) {
+            case AssertionValue.Unavailable -> true;
+            else -> false
+        }
+    )
     assertEquals(Double.NaN, Double.NaN)
     assertEquals(0.0, -0.0)
     assertEquals(Float.NaN, Float.NaN)

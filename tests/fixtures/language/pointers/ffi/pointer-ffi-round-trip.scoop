@@ -7,77 +7,77 @@ struct PointerBundle(
     val cell: Ptr<NativeCell>,
     val optionalOpaque: Ptr<Unit>?,
     val optionalCell: Ptr<NativeCell>?,
-    val callback: FunPtr<(Int) -> Int>,
-    val optionalCallback: FunPtr<(Int) -> Int>?
+    val callback: FunPtr<(Int) -> Int !{}>,
+    val optionalCallback: FunPtr<(Int) -> Int !{}>?
 )
 
 @Extern(name = "malloc")
-fun malloc(size: ULong): Ptr<Unit>
+fun malloc(size: ULong): Ptr<Unit> !{}
 
 @Extern(name = "free")
-fun free(pointer: Ptr<Unit>)
+fun free(pointer: Ptr<Unit>) !{}
 
 @Extern(lib = "fixture_native", name = "m22_round_opaque")
-fun roundOpaque(pointer: Ptr<Unit>): Ptr<Unit>
+fun roundOpaque(pointer: Ptr<Unit>): Ptr<Unit> !{}
 
 @Extern(lib = "fixture_native", name = "m22_round_cell")
-fun roundCell(pointer: Ptr<NativeCell>): Ptr<NativeCell>
+fun roundCell(pointer: Ptr<NativeCell>): Ptr<NativeCell> !{}
 
 @Extern(lib = "fixture_native", name = "m22_round_optional_opaque")
-fun roundOptionalOpaque(pointer: Ptr<Unit>?): Ptr<Unit>?
+fun roundOptionalOpaque(pointer: Ptr<Unit>?): Ptr<Unit>? !{}
 
 @Extern(lib = "fixture_native", name = "m22_round_optional_cell")
-fun roundOptionalCell(pointer: Ptr<NativeCell>?): Ptr<NativeCell>?
+fun roundOptionalCell(pointer: Ptr<NativeCell>?): Ptr<NativeCell>? !{}
 
 @Extern(lib = "fixture_native", name = "m22_round_callback")
-fun roundCallback(callback: FunPtr<(Int) -> Int>): FunPtr<(Int) -> Int>
+fun roundCallback(callback: FunPtr<(Int) -> Int !{}>): FunPtr<(Int) -> Int !{}> !{}
 
 @Extern(lib = "fixture_native", name = "m22_round_optional_callback")
 fun roundOptionalCallback(
-    callback: FunPtr<(Int) -> Int>?
-): FunPtr<(Int) -> Int>?
+    callback: FunPtr<(Int) -> Int !{}>?
+): FunPtr<(Int) -> Int !{}>? !{}
 
 @Extern(lib = "fixture_native", name = "m22_null_opaque")
-fun nullOpaque(): Ptr<Unit>?
+fun nullOpaque(): Ptr<Unit>? !{}
 
 @Extern(lib = "fixture_native", name = "m22_null_cell")
-fun nullCell(): Ptr<NativeCell>?
+fun nullCell(): Ptr<NativeCell>? !{}
 
 @Extern(lib = "fixture_native", name = "m22_native_callback")
-fun nativeCallback(): FunPtr<(Int) -> Int>
+fun nativeCallback(): FunPtr<(Int) -> Int !{}> !{}
 
 @Extern(lib = "fixture_native", name = "m22_native_optional_callback")
-fun nativeOptionalCallback(): FunPtr<(Int) -> Int>?
+fun nativeOptionalCallback(): FunPtr<(Int) -> Int !{}>? !{}
 
 @Extern(lib = "fixture_native", name = "m22_null_callback")
-fun nullCallback(): FunPtr<(Int) -> Int>?
+fun nullCallback(): FunPtr<(Int) -> Int !{}>? !{}
 
 @Extern(lib = "fixture_native", name = "m22_apply_callback")
-fun applyCallback(value: Int, callback: FunPtr<(Int) -> Int>): Int
+fun applyCallback(value: Int, callback: FunPtr<(Int) -> Int !{}>): Int !{}
 
 @Extern(lib = "fixture_native", name = "m22_round_bundle")
-fun roundBundle(bundle: PointerBundle): PointerBundle
+fun roundBundle(bundle: PointerBundle): PointerBundle !{}
 
 @Extern(lib = "fixture_native", name = "m22_make_some_bundle")
 fun makeSomeBundle(
     opaque: Ptr<Unit>,
     cell: Ptr<NativeCell>
-): PointerBundle
+): PointerBundle !{}
 
 @Extern(lib = "fixture_native", name = "m22_make_none_bundle")
 fun makeNoneBundle(
     opaque: Ptr<Unit>,
     cell: Ptr<NativeCell>
-): PointerBundle
+): PointerBundle !{}
 
 @Extern(lib = "fixture_native", name = "m22_read_opaque")
-fun readOpaque(pointer: Ptr<Unit>): Int
+fun readOpaque(pointer: Ptr<Unit>): Int !{}
 
 @Extern(lib = "fixture_native", name = "m22_prepare_globals")
-fun prepareGlobals()
+fun prepareGlobals() !{}
 
 @Extern(lib = "fixture_native", name = "m22_cleanup_globals")
-fun cleanupGlobals()
+fun cleanupGlobals() !{}
 
 @Extern(lib = "fixture_native", name = "m22_globals_match")
 fun globalsMatch(
@@ -85,9 +85,9 @@ fun globalsMatch(
     cell: Ptr<NativeCell>,
     optionalOpaque: Ptr<Unit>?,
     optionalCell: Ptr<NativeCell>?,
-    callback: FunPtr<(Int) -> Int>,
-    optionalCallback: FunPtr<(Int) -> Int>?
-): Boolean
+    callback: FunPtr<(Int) -> Int !{}>,
+    optionalCallback: FunPtr<(Int) -> Int !{}>?
+): Boolean !{}
 
 @Extern(lib = "fixture_native", name = "m22_global_opaque")
 @Global
@@ -107,11 +107,11 @@ var globalOptionalCell: Ptr<NativeCell>?
 
 @Extern(lib = "fixture_native", name = "m22_global_callback")
 @Global
-var globalCallback: FunPtr<(Int) -> Int>
+var globalCallback: FunPtr<(Int) -> Int !{}>
 
 @Extern(lib = "fixture_native", name = "m22_global_optional_callback")
 @Global
-var globalOptionalCallback: FunPtr<(Int) -> Int>?
+var globalOptionalCallback: FunPtr<(Int) -> Int !{}>?
 
 @NoGC
 fun scoopIncrement(value: Int): Int = value + 1
@@ -146,7 +146,7 @@ fun optionalCellIsNone(actual: Ptr<NativeCell>?): Boolean = when (actual) {
 
 @Unsafe
 fun applyOptionalCallback(
-    callback: FunPtr<(Int) -> Int>?,
+    callback: FunPtr<(Int) -> Int !{}>?,
     value: Int
 ): Int = when (callback) {
     case Some(val pointer) -> applyCallback(value, pointer)
@@ -154,7 +154,7 @@ fun applyOptionalCallback(
 }
 
 fun optionalCallbackIsNone(
-    callback: FunPtr<(Int) -> Int>?
+    callback: FunPtr<(Int) -> Int !{}>?
 ): Boolean = when (callback) {
     case Some(_) -> false
     case None -> true
@@ -166,7 +166,7 @@ fun main() {
         opaque.cast<Int>().store(101)
         val cell = malloc(sizeOf<NativeCell>()).cast<NativeCell>()
         cell.store(NativeCell(202))
-        val scoopCallback: FunPtr<(Int) -> Int> = ::scoopIncrement
+        val scoopCallback: FunPtr<(Int) -> Int !{}> = ::scoopIncrement
 
         println(opaque.toULong() != 0uL)
         println(cell.toULong() != 0uL)

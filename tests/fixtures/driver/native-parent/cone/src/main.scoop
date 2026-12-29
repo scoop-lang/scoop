@@ -1,4 +1,10 @@
 package test.m52
+
 @Extern(name = "m52_answer")
-fun answer(): Int
-fun main(): Int { @Unsafe { return answer() } }
+fun answer(): Int !{}
+
+fun main(): Int {
+    @Unsafe {
+        return answer()
+    }
+}

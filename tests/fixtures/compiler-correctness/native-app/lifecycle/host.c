@@ -35,7 +35,7 @@ static int32_t first_status;
 static M13Mutex mutex = M13_MUTEX_INITIALIZER;
 static M13Condition condition = M13_CONDITION_INITIALIZER;
 static int loaded, entered, proceed, returned, finished;
-static int blocked, collected;
+static int blocked, collected, handled;
 
 static void empty_error(ScoopAppError error) {
   assert(error.bytes == NULL && error.length == 0);
@@ -57,6 +57,11 @@ static void check_host_environment(void) {
 }
 
 static int32_t service(int32_t value) {
+  if (value < 0) {
+    assert(value == -1 && host.mode == 1);
+    handled = 1;
+    return 0;
+  }
   if (value == 3) {
     assert(m13_mutex_lock(&mutex) == 0);
     blocked = 1;
@@ -209,6 +214,14 @@ int main(int argc, char **argv) {
     assert(initialize(&host, &untouched, NULL) ==
            SCOOP_APP_INIT_ALREADY_INITIALIZED);
     run_callbacks();
+  } else if (host.mode == 1) {
+    /* appInit catches its own failure and signals the host explicitly. */
+    assert(handled && first_status == SCOOP_APP_INIT_OK);
+    assert(app.run == NULL && app.context == NULL);
+    empty_error(first_error);
+    assert(initialize(&host, &untouched, &error) ==
+           SCOOP_APP_INIT_ALREADY_INITIALIZED);
+    empty_error(error);
   } else {
     assert(first_status == SCOOP_APP_INIT_FAILED);
     assert(first_error.bytes != NULL && first_error.length > 0);
@@ -219,11 +232,8 @@ int main(int argc, char **argv) {
     assert(message != NULL);
     memcpy(message, error.bytes, (size_t)error.length);
     message[error.length] = '\0';
-    assert(strstr(message, host.mode == 2 ? "IllegalArgumentException"
-                                          : "IllegalStateException") != NULL);
-    if (host.mode == 2) {
-      assert(strstr(message, "broken") != NULL);
-    }
+    assert(strstr(message, "IllegalArgumentException") != NULL);
+    assert(strstr(message, "broken") != NULL);
     if (want_trace) {
       assert(strstr(message, "  at ") != NULL);
     }
@@ -266,6 +276,6 @@ int main(int argc, char **argv) {
 #endif
   puts(host.mode == 0   ? "native-app-lifecycle-ok"
        : host.mode == 2 ? "native-app-eager-failure-ok"
-                        : "native-app-failure-ok");
+                        : "native-app-handled-ok");
   return 0;
 }

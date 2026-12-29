@@ -2,7 +2,7 @@ package dev.programlink
 import dev.programlink.programlink.shadow.String as OrdinaryString
 
 @Extern(name = "abs")
-private fun rootAbsolute(value: Int): Int
+private fun rootAbsolute(value: Int): Int !{}
 
 fun main() {
     @Unsafe { if (rebuiltAbsolute(-42) != 42) throw IllegalStateException() }

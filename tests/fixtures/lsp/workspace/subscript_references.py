@@ -106,8 +106,14 @@ def check(peer, root):
 
     get = target(provider, library, "get(index: Boolean): T", "get")
     set_ = target(provider, library, "set(index: Boolean, value: T)", "set")
-    get_signature = {"language": "scoop", "value": "fun get(index: Boolean): T"}
-    set_signature = {"language": "scoop", "value": "fun set(index: Boolean, value: T): Unit"}
+    get_signature = {
+        "language": "scoop",
+        "value": "fun get(index: Boolean): T\n// Published call !{}",
+    }
+    set_signature = {
+        "language": "scoop",
+        "value": "fun set(index: Boolean, value: T): Unit\n// Published call !{}",
+    }
     assert published(peer, path.as_uri(), 1) == []
     assert query("/* 🌟 */ cell[true]", "[", "definition") == get
     assert query("cell[false] = value", "[", "definition") == set_
@@ -153,12 +159,12 @@ def check(peer, root):
     assert query("alias[true]++", "[", "hover")["contents"] == [
         {
             "language": "scoop",
-            "value": "fun SubscriptAliasCell.get(index: Boolean): SubscriptStep<Boolean>",
+            "value": "fun SubscriptAliasCell.get(index: Boolean): SubscriptStep<Boolean>\n// Published call !{}",
         },
         "Reads an alias cell.",
         {
             "language": "scoop",
-            "value": "fun SubscriptAliasCell.set(index: Boolean, value: SubscriptStep<Boolean>): Unit",
+            "value": "fun SubscriptAliasCell.set(index: Boolean, value: SubscriptStep<Boolean>): Unit\n// Published call !{}",
         },
         "Writes an alias cell.",
     ]

@@ -1,5 +1,5 @@
 interface Describe<T> {
-    fun describe(value: T): String
+    fun describe(value: T): String !{}
 }
 
 class Both : Describe<Int>, Describe<String> {

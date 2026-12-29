@@ -1,7 +1,7 @@
 @GCLeaf @Extern(lib = "fixture_native", name = "counted_pin_release")
-fun recordRelease(value: Int)
+fun recordRelease(value: Int) !{}
 @GCLeaf @Extern(lib = "fixture_native", name = "counted_pin_released")
-fun released(): Int
+fun released(): Int !{}
 
 class Child(val value: Int)
 class Cell(val child: Child)

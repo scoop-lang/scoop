@@ -1,5 +1,5 @@
 public interface VisibleValue {
-    public fun value(): Int
+    public fun value(): Int !{}
 }
 
 internal class VisibleValueImpl() : VisibleValue {

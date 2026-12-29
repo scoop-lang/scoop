@@ -1,2 +1,2 @@
-context() fun read() {}
+using() fun read() {}
 fun main() {}

@@ -1,0 +1,9 @@
+package dev.rows.bad
+
+import dev.rows.api.*
+
+fun main() {
+    onFailure()
+    resume { throw A() }
+    throw B()
+}

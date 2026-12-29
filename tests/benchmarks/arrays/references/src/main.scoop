@@ -1,9 +1,9 @@
 package dev.performance
 
-@Extern(lib = "m34_interfaces", name = "bench_kind") fun benchKind(): Int
-@Extern(lib = "m34_interfaces", name = "bench_count") fun benchCount(): Int
-@Extern(lib = "m34_interfaces", name = "bench_begin") fun benchBegin(): Unit
-@Extern(lib = "m34_interfaces", name = "bench_end") fun benchEnd(): Unit
+@Extern(lib = "m34_interfaces", name = "bench_kind") fun benchKind(): Int !{}
+@Extern(lib = "m34_interfaces", name = "bench_count") fun benchCount(): Int !{}
+@Extern(lib = "m34_interfaces", name = "bench_begin") fun benchBegin(): Unit !{}
+@Extern(lib = "m34_interfaces", name = "bench_end") fun benchEnd(): Unit !{}
 
 class PresenceState(var value: Long)
 
@@ -34,10 +34,10 @@ class PresenceState(var value: Long)
     val text = "reference-" + count.toString()
     val strings = Array<String>(count) { i -> if (i.and(1L) == 0L) text else "constant" }
     val stringTarget = MutableArray<String>(count) { _ -> "" }
-    val action: (Long) -> Long = { value -> value + first.value }
-    val alternate: (Long) -> Long = { value -> value + second.value }
-    val functions = Array<(Long) -> Long>(count) { i -> if (i.and(1L) == 0L) action else alternate }
-    val functionTarget = MutableArray<(Long) -> Long>(count) { _ -> action }
+    val action: (Long) -> Long !{} = { value -> value + first.value }
+    val alternate: (Long) -> Long !{} = { value -> value + second.value }
+    val functions = Array<(Long) -> Long !{}>(count) { i -> if (i.and(1L) == 0L) action else alternate }
+    val functionTarget = MutableArray<(Long) -> Long !{}>(count) { _ -> action }
     val randomState = PresenceState(7L)
     val optional = Array<Node?>(count) { i ->
         val present = if (mode == 16) false else if (mode == 17) true else if (mode == 18) {
@@ -81,7 +81,7 @@ class PresenceState(var value: Long)
     return result + nodeTarget[0L].value + interfaceTarget[count - 1L].number() + stringTarget[0L].byteLength + functionTarget[0L](3L) + nullable
 }
 
-@Unsafe fun main() {
+@Unsafe fun main(): Int = try {
     val count = benchCount().toLong()
     val mode = benchKind()
     if (mode == 12) {
@@ -90,4 +90,7 @@ class PresenceState(var value: Long)
         benchEnd()
         println(result)
     } else println(exercise(count, mode))
+    0
+} catch (_: Throwable) {
+    1
 }

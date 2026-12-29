@@ -1,0 +1,3 @@
+required effect Disk
+fun read() !{Disk} {}
+fun main() { read() }

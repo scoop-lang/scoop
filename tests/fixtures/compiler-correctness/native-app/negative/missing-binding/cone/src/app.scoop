@@ -1,0 +1,7 @@
+package dev.nativeapp
+
+effect Session(Int)
+
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    ask<Session>()
+}

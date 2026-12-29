@@ -46,16 +46,15 @@ fun main(): Int {
     if (handled(0) != 19 || handled(2) != 23)
         return 3
     val scoped =
-        context(Request(41)) {
+        handle(Context(Request(41))) {
             current()
         }
     if (scoped != 42)
         return 4
-    try {
-        current();
-        return 5
+    when (askOrNone<Context<Request>>()) {
+        case None -> {}
+        case Some(_) -> return 5
     }
-    catch (_: MissingContextException) {}
     val gate = Gate()
     val done = Completion()
     startCoroutine(suspend { delayed(gate) }, done)

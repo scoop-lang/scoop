@@ -1,5 +1,5 @@
 interface Named {
-    fun name(): String
+    fun name(): String !{}
 }
 
 open class Record<T>(val value: T) {
@@ -26,20 +26,20 @@ class GenericBox<A, B>(val source: A, val label: B, val rest: Array<B>) {
     }
 }
 
-fun <T, U> combine(value: T, suffix: U, transform: (T, U) -> String): String
-    where T : Record<String>, T : Named =
-    value.read() + value.name() + transform(value, suffix)
+fun <T, U> combine(value: T, suffix: U, transform: (T, U) -> String !{}): String
+    where T : Record<String>,
+          T : Named = value.read() + value.name() + transform(value, suffix)
 
 fun <T> countRecords(values: Array<T>): Long
-    where T : Record<String> =
-    values.size
+    where T : Record<String> = values.size
 
 fun <T> firstName(values: Array<T>): String
-    where T : Named =
-    values[0].name()
+    where T : Named = values[0].name()
 
-fun rebuild(source: GenericBox<Message, String>): GenericBox<Record<String>, String> =
-    GenericBox<Record<String>, String>(source.source, source.label)
+fun rebuild(source: GenericBox<Message, String>): GenericBox<Record<String>, String> = GenericBox<
+    Record<String>,
+    String
+>(source.source, source.label)
 
 class CombinedFailure : Exception(None)
 
@@ -73,7 +73,8 @@ class CombinedTask(
             }
             combine<Message, _>(box.source, box.label) { item: Message, suffix: String ->
                 prefix + item.name() + suffix
-            } + box.rest.size.toString()
+            } +
+                box.rest.size.toString()
         } catch (_: CombinedFailure) {
             "caught"
         }

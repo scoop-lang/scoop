@@ -16,13 +16,13 @@ suspend fun awaitSingle(gate: Gate<Float>): Float = suspendCoroutine(Registratio
 suspend fun awaitWide(gate: Gate<Double>): Double = suspendCoroutine(Registration(gate))
 
 @Extern(lib = "fixture_native", name = "float_from_bits")
-fun fromFloatBits(value: UInt): Float
+fun fromFloatBits(value: UInt): Float !{}
 @Extern(lib = "fixture_native", name = "double_from_bits")
-fun fromDoubleBits(value: ULong): Double
+fun fromDoubleBits(value: ULong): Double !{}
 @Extern(lib = "fixture_native", name = "float_bits")
-fun floatBits(value: Float): UInt
+fun floatBits(value: Float): UInt !{}
 @Extern(lib = "fixture_native", name = "double_bits")
-fun doubleBits(value: Double): ULong
+fun doubleBits(value: Double): ULong !{}
 
 class Task(val first: Gate<Float>, val second: Gate<Double>, val seed: Packet): SuspendTask<Packet> {
     public override suspend fun run(): Packet {
@@ -49,7 +49,7 @@ fun collect() {
     gcCollect()
 }
 
-@Unsafe fun main() {
+@Unsafe private fun verify() {
     val first = Gate<Float>(None)
     val second = Gate<Double>(None)
     val completion = Completion(None, false)
@@ -65,4 +65,8 @@ fun collect() {
     if (completion.failed || result.label != "frame-alive" || floatBits(result.single) != 0x80000000U ||
         doubleBits(result.wide) != 1UL) { println("result"); return }
     println("coroutine-ok")
+}
+
+@Unsafe fun main() {
+    verify()
 }

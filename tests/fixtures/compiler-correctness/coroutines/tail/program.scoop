@@ -5,14 +5,14 @@ fun check(value: Boolean) {
 
 class Request(val value: Int)
 
-context(request: Request)
+using(request: Context<Request>)
 fun current(): Int = request.value
 
 class Gate(val mode: Int, val expectedContext: Int = 0): SuspendRegistration<Int> {
     var waiter: Continuation<Int>? = None
     public override fun register(continuation: Continuation<Int>) {
         if (expectedContext != 0)
-            check(current() == expectedContext)
+            check(askOrNone<Context<Request>>()!!.value == expectedContext)
         waiter = Some(continuation)
         if (mode == 1 || mode == 3)
             continuation.resume(41)
@@ -29,7 +29,7 @@ class Done(val expectedContext: Int = 0): Continuation<Int> {
     var failure: Throwable? = None
     public override fun resume(value: Int) {
         if (expectedContext != 0)
-            check(current() == expectedContext)
+            check(askOrNone<Context<Request>>()!!.value == expectedContext)
         calls += 1
         this.value = value
     }
@@ -79,7 +79,7 @@ suspend fun guarded(gate: Gate): Int {
 }
 
 suspend fun scoped(gate: Gate): Int =
-    context(Request(7)) {
+    handle(Context(Request(7))) {
         first(gate, 1)
     }
 
@@ -118,7 +118,7 @@ suspend fun discardResult(gate: Gate) {
 suspend fun rawLeaf(gate: Gate): Int = suspendCoroutine(gate)
 
 interface TailReader {
-    suspend fun read(): Int
+    suspend fun read(): Int !{Throw<Throwable>}
 }
 
 class InterfaceReader(val gate: Gate): TailReader {
@@ -126,7 +126,7 @@ class InterfaceReader(val gate: Gate): TailReader {
 }
 
 open class VirtualReader {
-    public open suspend fun read(): Int = 0
+    public open suspend fun read(): Int !{Throw<Throwable>} = 0
 }
 
 class DerivedReader(val reader: TailReader): VirtualReader {
@@ -135,7 +135,7 @@ class DerivedReader(val reader: TailReader): VirtualReader {
 
 suspend fun invokeReader(reader: VirtualReader): Int = reader.read()
 
-suspend fun invokeClosure(block: suspend () -> Int): Int = block.invoke()
+suspend fun invokeClosure(block: suspend () -> Int !{Throw<Throwable>}): Int = block.invoke()
 
 suspend fun unitPair(first: UnitGate, second: UnitGate) {
     suspendCoroutine(first)
@@ -236,7 +236,7 @@ fun main() {
     guardedGate.waiter!!.resumeWithException(UnwrapException())
     check(cleanups == 1 && guardedDone.calls == 1 && guardedDone.value == 9)
 
-    context(Request(1)) {
+    handle(Context(Request(1))) {
         val gate = Gate(0, 7)
         val done = Done(1)
         startCoroutine(suspend { scoped(gate) }, done)

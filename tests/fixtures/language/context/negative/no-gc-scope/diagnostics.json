@@ -5,7 +5,7 @@
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 51,
+      "end": 59,
       "kind": "source",
       "path": "main.scoop",
       "start": 0
@@ -13,15 +13,41 @@
     "severity": "error"
   },
   {
-    "code": "E1105",
-    "message": "context scopes are not allowed in `@NoGC` code",
+    "code": "E1106",
+    "message": "`@NoGC` function `read` has local `$dependency.argument.0` of non-GC-free type String",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 49,
+      "end": 59,
       "kind": "source",
       "path": "main.scoop",
-      "start": 32
+      "start": 0
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1106",
+    "message": "`@NoGC` function `read` has local `$dependency.parameter.value` of non-GC-free type String",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 59,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 0
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1106",
+    "message": "`@NoGC` function `read` has local `$binding` of non-GC-free type Context<String>",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 59,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 0
     },
     "severity": "error"
   },
@@ -31,10 +57,88 @@
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 45,
+      "end": 52,
       "kind": "source",
       "path": "main.scoop",
-      "start": 40
+      "start": 47
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1106",
+    "message": "value of non-GC-free type String is not allowed in `@NoGC` code",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 53,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 39
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1106",
+    "message": "value of non-GC-free type Context<String> is not allowed in `@NoGC` code",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 53,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 39
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1105",
+    "message": "class allocation is not allowed in `@NoGC` code",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 53,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 39
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1106",
+    "message": "value of non-GC-free type String is not allowed in `@NoGC` code",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 53,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 39
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1105",
+    "message": "payload handlers are not allowed in `@NoGC` code",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 53,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 39
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1106",
+    "message": "value of non-GC-free type Context<String> is not allowed in `@NoGC` code",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 53,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 39
     },
     "severity": "error"
   }

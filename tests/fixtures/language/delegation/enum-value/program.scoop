@@ -1,4 +1,4 @@
-interface Read { fun read(): Int }
+interface Read { fun read(): Int !{Throw<Throwable>} }
 enum Value : Read {
     Answer
     override fun read(): Int = 42

@@ -19,22 +19,20 @@ struct RangeCheckpoint(
 )
 
 enum RangeSignal {
-    Data { payload: RangePatternPayload, enabled: Boolean },
+    Data {payload: RangePatternPayload, enabled: Boolean},
     End
 }
 
 fun classifyRangeSignal(signal: RangeSignal): Int = when (signal) {
     case Data {
-        payload: {
-            entry: { payload: (val node, val label), .. },
-            marker: (true, val ordinal)
-        },
+        payload: {entry: {payload: (val node, val label), ..}, marker: (true, val ordinal)},
         enabled: true
     } -> {
         println("range-match-" + label + "-" + node.text)
         ordinal
     }
-    case Data { payload: _, enabled: _ } -> -99
+
+    case Data {payload: _, enabled: _} -> -99
     case End -> -100
 }
 
@@ -45,15 +43,15 @@ fun <T> markArray(values: Array<T>): Array<T> {
 
 fun <T> installReaders(
     entries: Array<Entry<T>>,
-    readers: MutableArray<() -> T>
+    readers: MutableArray<() -> T !{}>
 ) {
-    for ({ slot, payload: (value, _) } in markArray(entries)) {
+    for ({slot, payload: (value, _)} in markArray(entries)) {
         readers[slot] = { value }
     }
 }
 
 fun <T> replayReaders(
-    readers: MutableArray<() -> T>,
+    readers: MutableArray<() -> T !{}>,
     render: (T) -> String
 ) {
     for (reader in readers) {
@@ -107,21 +105,22 @@ internal class RangeEntryIterator(val inner: Iterator<Int>) : Iterator<Entry<Nod
     public final override fun next(): Option<Entry<Node>> {
         val next = inner.next()
         return when (next) {
-            case Some(val value) -> Some(Entry(
-                value.toLong(),
-                (
-                    Node("range-node-" + value.toString()),
-                    "range-label-" + value.toString()
+            case Some(val value) ->
+                Some(
+                    Entry(
+                        value.toLong(),
+                        (Node("range-node-" + value.toString()), "range-label-" + value.toString())
+                    )
                 )
-            ))
             case None -> None
         }
     }
 }
 
 internal class RangeEntries(val range: IntRange) : Iterable<Entry<Node>> {
-    public final override operator fun iterator(): Iterator<Entry<Node>> =
-        RangeEntryIterator(range.iterator())
+    public final override operator fun iterator(): Iterator<Entry<Node>> = RangeEntryIterator(
+        range.iterator()
+    )
 }
 
 fun boxedValueIteratorPath() {
@@ -234,7 +233,7 @@ class IterationTask(
 ) : SuspendTask<Long> {
     public final override suspend fun run(): Long {
         var total = 0L
-        for ({ slot, payload: (node, label) } in delayedSource(gate, entries)) {
+        for ({slot, payload: (node, label)} in delayedSource(gate, entries)) {
             collectAndMove()
             println("delayed-" + label + "-" + node.text)
             if (slot == 1L) continue
@@ -246,15 +245,18 @@ class IterationTask(
         val traversal: IntRange = (rangeFirst..rangeLast) step 2
         // M22 completion chain: fixed-width range through destructuring, recursive
         // matching, copy update, abrupt cleanup, suspension, and moving GC.
-        for ({ slot, payload: (node, label) } in RangeEntries(traversal)) {
+        for ({slot, payload: (node, label)} in RangeEntries(traversal)) {
             val ordinal = slot.toInt()
-            val classified = classifyRangeSignal(RangeSignal.Data(
-                payload = RangePatternPayload(
-                    Entry(slot, (node, label)),
-                    (true, ordinal)
-                ),
-                enabled = true
-            ))
+            val classified = classifyRangeSignal(
+                RangeSignal
+                    .Data(
+                        payload = RangePatternPayload(
+                            Entry(slot, (node, label)),
+                            (true, ordinal)
+                        ),
+                        enabled = true
+                    )
+            )
             val checkpoint = RangeCheckpoint(-1, node, "old").{
                 label: "copy-" + label,
                 ordinal: classified
@@ -307,11 +309,7 @@ fun main() {
         Entry(2L, (Node("capture-c"), "c"))
     ]
     val fallback = Node("unset")
-    val readers: MutableArray<() -> Node> = [
-        { fallback },
-        { fallback },
-        { fallback }
-    ]
+    val readers: MutableArray<() -> Node !{}> = [{ fallback }, { fallback }, { fallback }]
 
     collectAndMove()
     installReaders(entries, readers)

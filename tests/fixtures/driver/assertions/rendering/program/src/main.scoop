@@ -1,9 +1,15 @@
 package dev.m43
+
 import scoop.test.*
 
-class Calls { var rendered: Int = 0 }
+class Calls {
+    var rendered: Int = 0
+}
+
 class RenderFailure : Throwable()
+
 class CompareFailure : Throwable()
+
 class Value(val id: Int, val calls: Calls, val broken: Boolean) : Equals<Value>, ToString {
     public override operator fun equals(other: Value): Boolean = id == other.id
     public override fun toString(): String {
@@ -12,8 +18,11 @@ class Value(val id: Int, val calls: Calls, val broken: Boolean) : Equals<Value>,
         return f"value ${id}"
     }
 }
+
 class BrokenComparison : Equals<BrokenComparison> {
-    public override operator fun equals(other: BrokenComparison): Boolean { throw CompareFailure() }
+    public override operator fun equals(other: BrokenComparison): Boolean {
+        throw CompareFailure()
+    }
 }
 
 fun verify(condition: Boolean, message: String) {
@@ -30,12 +39,33 @@ fun main() {
     val error = assertFailsWith<AssertionFailure> {
         assertEquals(Value(1, calls, true), Value(2, calls, false), Some("original failure"))
     }
-    verify(error.kind == "assertEquals" && error.message == Some("original failure"), "preserve original failure")
-    verify(when (error.expected) { case AssertionValue.RenderingFailed(val cause) -> cause is RenderFailure; else -> false }, "preserve rendering exception")
-    verify(when (error.actual) { case AssertionValue.Text(val text) -> text == "value 2"; else -> false }, "render the other value")
+    verify(
+        error.kind == "assertEquals" && error.message == Some("original failure"),
+        "preserve original failure"
+    )
+    verify(
+        when (error.expected) {
+            case AssertionValue.RenderingFailed(val cause) -> cause is RenderFailure;
+            else -> false
+        },
+        "preserve rendering exception"
+    )
+    verify(
+        when (error.actual) {
+            case AssertionValue.Text(val text) -> text == "value 2";
+            else -> false
+        },
+        "render the other value"
+    )
     verify(calls.rendered == 2, "render each failed value once")
     assertFailsWith<CompareFailure> { assertEquals(BrokenComparison(), BrokenComparison()) }
     gcCollect()
-    verify(when (error.expected) { case AssertionValue.RenderingFailed(val cause) -> cause is RenderFailure; else -> false }, "keep rendering exception alive")
+    verify(
+        when (error.expected) {
+            case AssertionValue.RenderingFailed(val cause) -> cause is RenderFailure;
+            else -> false
+        },
+        "keep rendering exception alive"
+    )
     println("rendering assertions passed")
 }

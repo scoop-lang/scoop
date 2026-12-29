@@ -1,15 +1,16 @@
 package dev.m37.provider
-public interface Left { public fun left(): Int }
-public interface Right { public fun right(): Int }
+public interface Left { public fun left(): Int !{} }
+public interface Right { public fun right(): Int !{} }
 public class Both : Left, Right {
     public override fun left(): Int = 20
     public override fun right(): Int = 22
 }
-public fun source(): Any {
+public fun source(): Any.() -> Both !{} {
     val action: Any.() -> Both = { Both() }
     return action
 }
-public fun <T> inspect(value: Any, seed: T): Int {
+public fun <T, R> inspect(action: Any.() -> R !{}, seed: T): Int {
+    val value: Any = action
     if (value !is T.() -> Left) return 0
     val snapshot: Any = value
     if (value !is T.() -> Right) return 1
@@ -19,7 +20,8 @@ public fun <T> inspect(value: Any, seed: T): Int {
     gcCollect()
     return left(seed).left() + right(seed).right()
 }
-public fun withDefault(value: Any, read: () -> Int = result@{
+public fun <R> withDefault(action: Any.() -> R !{}, read: () -> Int = result@{
+    val value: Any = action
     if (value !is Int.() -> Left) return@result 0
     if (value !is Int.() -> Right) return@result 1
     (value as Int.() -> Left)(0).left() + (value as Int.() -> Right)(0).right()

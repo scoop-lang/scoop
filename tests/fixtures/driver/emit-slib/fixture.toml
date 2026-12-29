@@ -30,8 +30,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${artifact.diagnostics.length}", equals = 1},
+  {actual = "${artifact.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${artifact.diagnostics.0.code}", equals = "W1130"},
   {actual = "${artifact.result.kind}", equals = "artifact"},
   {actual = "${artifact.result.output}", equals = "${work}/project/target/${target}/release/dev.pm/app/app.slib"},
   {file = "${artifact.result.output}", same_as = "${artifact.result.root.path}"},
@@ -45,8 +47,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${linked.diagnostics.length}", equals = 1},
+  {actual = "${linked.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${linked.diagnostics.0.code}", equals = "W1130"},
   {actual = "${linked.result.kind}", equals = "executable"},
 ]
 
@@ -89,11 +93,13 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "batch-stderr"
-diagnostics = []
 checks = [
-  {actual = "${workspace.records.length}", equals = 2},
-  {actual = "${workspace.records.0.kind}", equals = "artifact"},
+  {actual = "${workspace.diagnostics.length}", equals = 1},
+  {actual = "${workspace.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${workspace.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${workspace.records.length}", equals = 3},
   {actual = "${workspace.records.1.kind}", equals = "artifact"},
+  {actual = "${workspace.records.2.kind}", equals = "artifact"},
   {file = "${work}/project/target/${target}/release/dev.pm/value/value.slib", exists = true},
 ]
 
@@ -119,5 +125,9 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{file = "${work}/run-project/Cone.lock", contains = 'coordinate = "dev.pm:value:0.1.0"'}]
+checks = [
+  {actual = "${run_missing.diagnostics.length}", equals = 1},
+  {actual = "${run_missing.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${run_missing.diagnostics.0.code}", equals = "W1130"},
+  {file = "${work}/run-project/Cone.lock", contains = 'coordinate = "dev.pm:value:0.1.0"'},
+]

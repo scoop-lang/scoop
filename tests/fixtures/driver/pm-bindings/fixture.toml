@@ -32,16 +32,18 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "batch-stderr"
-diagnostics = []
 checks = [
-  {actual = "${build.records.length}", equals = 3},
-  {actual = "${build.records.0.root.coordinate.name}", equals = "one"},
-  {actual = "${build.records.1.root.coordinate.name}", equals = "same"},
-  {actual = "${build.records.2.root.coordinate.name}", equals = "two"},
-  {actual = "${build.records.0.dependencies.1.coordinate.version}", equals = "1.0.0"},
-  {actual = "${build.records.2.dependencies.1.coordinate.version}", equals = "2.0.0"},
-  {actual = "${build.records.0.dependencies.2.identity}", equals = "${build.records.2.dependencies.2.identity}"},
-  {actual = "${build.records.0.dependencies.2.path}", equals = "${build.records.1.dependencies.2.path}"},
+  {actual = "${build.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${build.diagnostics.1.code}", equals = "W1130"},
+  {actual = "${build.diagnostics.2.code}", equals = "W1130"},
+  {actual = "${build.records.length}", equals = 6},
+  {actual = "${build.records.1.root.coordinate.name}", equals = "one"},
+  {actual = "${build.records.3.root.coordinate.name}", equals = "same"},
+  {actual = "${build.records.5.root.coordinate.name}", equals = "two"},
+  {actual = "${build.records.1.dependencies.1.coordinate.version}", equals = "1.0.0"},
+  {actual = "${build.records.5.dependencies.1.coordinate.version}", equals = "2.0.0"},
+  {actual = "${build.records.1.dependencies.2.identity}", equals = "${build.records.5.dependencies.2.identity}"},
+  {actual = "${build.records.1.dependencies.2.path}", equals = "${build.records.3.dependencies.2.path}"},
 ]
 
 [[steps]]
@@ -51,7 +53,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "batch-stderr"
-diagnostics = []
+checks = [
+  {actual = "${frozen.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${frozen.diagnostics.1.code}", equals = "W1130"},
+  {actual = "${frozen.diagnostics.2.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "doc_cold"
@@ -60,8 +66,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${doc_cold.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${doc_cold.diagnostics.1.code}", equals = "W1130"},
+  {actual = "${doc_cold.diagnostics.2.code}", equals = "W1130"},
   {actual = "${doc_cold.result.cones.length}", equals = 9},
 ]
 
@@ -72,8 +80,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${doc_warm.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${doc_warm.diagnostics.1.code}", equals = "W1130"},
+  {actual = "${doc_warm.diagnostics.2.code}", equals = "W1130"},
   {actual = "${doc_warm.result.rendered}", equals = false},
 ]
 
@@ -94,8 +104,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${doc_readme.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${doc_readme.diagnostics.1.code}", equals = "W1130"},
+  {actual = "${doc_readme.diagnostics.2.code}", equals = "W1130"},
   {actual = "${doc_readme.result.observations.rendered_files.length}", equals = 1},
   {file = "${doc_readme.result.observations.rendered_files.0}", contains = "One root only."},
 ]
@@ -107,16 +119,18 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${doc_roots_only.diagnostics.0.code}", equals = "W1130"},
+  {actual = "${doc_roots_only.diagnostics.1.code}", equals = "W1130"},
+  {actual = "${doc_roots_only.diagnostics.2.code}", equals = "W1130"},
   {actual = "${doc_roots_only.result.cones.length}", equals = 3},
 ]
 
 [[steps]]
 name = "artifact_consumer"
 files = [
-  {copy = {from = "${build.records.0.dependencies.1.path}", to = "${work}/artifacts/scoop/scoop.platform/1.0.0/cone.slib"}},
-  {write = {path = "${work}/artifact-consumer/Cone.toml", data = "schema = 1\n[cone]\ngroup = \"dev.pm\"\nname = \"artifact-consumer\"\nversion = \"1.0.0\"\nkind = \"library\"\n[dependencies]\n\"dev.pm:shared\" = { version = \"=1.0.0\", artifact = \"${build.records.0.dependencies.2.path}\" }\n"}},
+  {copy = {from = "${build.records.1.dependencies.1.path}", to = "${work}/artifacts/scoop/scoop.platform/1.0.0/cone.slib"}},
+  {write = {path = "${work}/artifact-consumer/Cone.toml", data = "schema = 1\n[cone]\ngroup = \"dev.pm\"\nname = \"artifact-consumer\"\nversion = \"1.0.0\"\nkind = \"library\"\n[dependencies]\n\"dev.pm:shared\" = { version = \"=1.0.0\", artifact = \"${build.records.1.dependencies.2.path}\" }\n"}},
   {write = {path = "${work}/artifact-consumer/src/main.scoop", data = "package dev.pm.artifact\npublic import dev.pm.shared.selected as inherited\n"}},
 ]
 
@@ -127,8 +141,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${doc_artifact.diagnostics.length}", equals = 1},
+  {actual = "${doc_artifact.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${doc_artifact.diagnostics.0.code}", equals = "W1130"},
   {actual = "${doc_artifact.result.cones.length}", equals = 4},
 ]
 
@@ -140,21 +156,21 @@ stdout = "Root bindings and local links verified.\n"
 
 [[steps]]
 name = "run_one"
-argv = ["${build.records.0.output}"]
-exit = 0
-stdout = ""
-stderr = ""
-
-[[steps]]
-name = "run_same"
 argv = ["${build.records.1.output}"]
 exit = 0
 stdout = ""
 stderr = ""
 
 [[steps]]
+name = "run_same"
+argv = ["${build.records.3.output}"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
 name = "run_two"
-argv = ["${build.records.2.output}"]
+argv = ["${build.records.5.output}"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -182,8 +198,10 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
 checks = [
+  {actual = "${run_workspace.diagnostics.length}", equals = 1},
+  {actual = "${run_workspace.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${run_workspace.diagnostics.0.code}", equals = "W1130"},
   {actual = "${run_workspace.result.root.coordinate.name}", equals = "one"},
 ]
 

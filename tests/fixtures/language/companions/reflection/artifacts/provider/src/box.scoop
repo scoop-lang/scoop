@@ -8,7 +8,7 @@ private fun mark(): Int {
 }
 
 public interface Maker<T> {
-    public fun create(value: T): Box<T>
+    public fun create(value: T): Box<T> !{Throw<Throwable>}
 }
 
 public struct Seed<T>() {
@@ -28,7 +28,7 @@ public struct Box<T>(val value: T) {
         public val totalAtCreation: Int = initializations
         public val bias: Int = Defaults.bias
         public var cached: Option<T> = None
-        public val savedOrdinal: () -> Int = {
+        public val savedOrdinal: () -> Int !{Throw<Throwable>} = {
             fun <U> choose(value: U, saved: Int = Seed<T>.ordinal): Int = saved
             choose(0)
         }
@@ -40,9 +40,9 @@ public struct Box<T>(val value: T) {
 
         public fun <U> pair(first: T, second: U): (T, U) = (first, second)
         public fun echo(value: T = cached!!): T = value
-        public fun capture(value: T): () -> T = { value }
+        public fun capture(value: T): () -> T !{} = { value }
 
-        context(prefix: String)
+        using(prefix: Context<String>)
         public fun contextual(value: T): (String, T) = (prefix, value)
     }
 }

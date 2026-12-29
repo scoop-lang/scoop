@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E1134",
+    "message": "cannot rule out unhandled exceptions escaping main: {Throw<A>, Throw<B>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main (imported contract, generic input permits {Throw<A>}) for {Throw<A>}",
+        "notes": [],
+        "origin": {
+          "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+          "end": 73,
+          "kind": "source",
+          "path": "src/main.scoop",
+          "start": 62
+        }
+      },
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through main (throw) for {Throw<B>}",
+        "notes": [],
+        "origin": {
+          "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+          "end": 112,
+          "kind": "source",
+          "path": "src/main.scoop",
+          "start": 103
+        }
+      }
+    ],
+    "origin": {
+      "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+      "end": 114,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 45
+    },
+    "severity": "error"
+  }
+]

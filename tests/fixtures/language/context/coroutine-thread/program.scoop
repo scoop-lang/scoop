@@ -1,12 +1,12 @@
 @Extern(lib = "fixture_native", name = "m13_start_one")
-fun startOne(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): Ptr<Unit>
+fun startOne(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): Ptr<Unit> !{}
 
 @Extern(lib = "fixture_native", name = "m13_join_one")
-fun joinOne(job: Ptr<Unit>): Int
+fun joinOne(job: Ptr<Unit>): Int !{}
 
 class Request(val id: Int)
 
-context(request: Request)
+using(request: Context<Request>)
 fun current(): Int = request.id
 
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }
@@ -15,19 +15,19 @@ class Gate(val fail: Boolean) : SuspendRegistration<Int> {
     var job: Ptr<Unit>? = None
     var observer: ForeignCallback<(Int, Ptr<Unit>) -> Int>? = None
     public override fun register(continuation: Continuation<Int>) {
-        expect(current() == 2)
+        expect(askOrNone<Context<Request>>()!!.id == 2)
         val fail = this.fail
         @Unsafe {
             val worker = foreignCallback<(Int, Ptr<Unit>) -> Int>(
                 { value: Int ->
-                    expect(current() == 2)
+                    expect(askOrNone<Context<Request>>()!!.id == 2)
                     gcCollect()
                     try {
                         if (fail) { continuation.resumeWithException(IllegalStateException()) }
                         else { continuation.resume(value) }
                     } finally {
                         gcCollect()
-                        expect(current() == 2)
+                        expect(askOrNone<Context<Request>>()!!.id == 2)
                     }
                     value
                 },
@@ -47,7 +47,7 @@ class Completion(val fail: Boolean) : Continuation<Int> {
     var calls: Int = 0
     public override fun resume(value: Int) {
         gcCollect()
-        expect(current() == 1)
+        expect(askOrNone<Context<Request>>()!!.id == 1)
         this.value = value
         calls = calls + 1
         if (fail) { throw CompletionError() }
@@ -55,7 +55,7 @@ class Completion(val fail: Boolean) : Continuation<Int> {
     public override fun resumeWithException(exception: Throwable) { throw exception }
 }
 
-context(entry: Request)
+using(entry: Context<Request>)
 suspend fun direct(gate: Gate): Int {
     expect(entry.id == 2)
     try {
@@ -69,10 +69,10 @@ suspend fun direct(gate: Gate): Int {
     }
 }
 
-context(entry: Request)
+using(entry: Context<Request>)
 suspend fun task(gate: Gate): Int {
     expect(entry.id == 1)
-    return context(Request(2)) {
+    return handle(Context(Request(2))) {
         val value = direct(gate)
         gcCollect()
         expect(entry.id == 1 && current() == 2)
@@ -81,7 +81,7 @@ suspend fun task(gate: Gate): Int {
 }
 
 fun main() {
-    context(Request(1)) {
+    handle(Context(Request(1))) {
         var index = 0
         while (index < 3) {
             val gate = Gate(index == 1)
@@ -89,7 +89,7 @@ fun main() {
             startCoroutine(suspend { task(gate) }, done)
             expect(current() == 1 && done.calls == 0)
             gcCollect()
-            context(Request(9)) {
+            handle(Context(Request(9))) {
                 @Unsafe {
                     val expected = if (index == 2) { 0 } else { 40 }
                     expect(joinOne(gate.job!!) == expected)

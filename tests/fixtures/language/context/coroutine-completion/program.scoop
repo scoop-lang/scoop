@@ -1,6 +1,6 @@
 class Request(val id: Int)
 
-context(request: Request)
+using(request: Context<Request>)
 fun current(): Int = request.id
 
 fun expect(value: Boolean) {
@@ -26,37 +26,39 @@ class ThrowingCompletion(val expected: Int) : Continuation<Int> {
     var successes: Int = 0
     var failures: Int = 0
     public override fun resume(value: Int) {
-        expect(current() == expected)
+        expect(askOrNone<Context<Request>>()!!.id == expected)
         successes = successes + 1
         gcCollect()
         throw CompletionError()
     }
     public override fun resumeWithException(exception: Throwable) {
-        expect(current() == expected)
+        expect(askOrNone<Context<Request>>()!!.id == expected)
         failures = failures + 1
         gcCollect()
         throw CompletionError()
     }
 }
 
-suspend fun body(gate: Gate): Int = context(Request(2)) {
+suspend fun body(gate: Gate): Int = handle(Context(Request(2))) {
     val value = suspendCoroutine(gate)
     expect(current() == 2)
     value + 1
 }
 
-context(entry: Request)
-suspend fun required(): Int = entry.id
+suspend fun optional(): Int = when (askOrNone<Context<Request>>()) {
+    case Some(val entry) -> entry.id
+    case None -> throw CompletionError()
+}
 
 class MissingCompletion : Continuation<Int> {
     public override fun resume(value: Int) { throw IllegalStateException() }
     public override fun resumeWithException(exception: Throwable) {
-        expect(exception is MissingContextException)
+        expect(exception is CompletionError)
     }
 }
 
 fun main() {
-    context(Request(1)) {
+    handle(Context(Request(1))) {
         val immediate = ThrowingCompletion(1)
         try {
             startCoroutine(suspend { 42 }, immediate)
@@ -84,7 +86,7 @@ fun main() {
             val done = ThrowingCompletion(1)
             startCoroutine(suspend { body(gate) }, done)
             expect(current() == 1)
-            context(Request(9)) {
+            handle(Context(Request(9))) {
                 try {
                     gate.complete(index == 1)
                     throw IllegalStateException()
@@ -97,6 +99,6 @@ fun main() {
             index = index + 1
         }
     }
-    startCoroutine(suspend { required() }, MissingCompletion())
+    startCoroutine(suspend { optional() }, MissingCompletion())
     println("completion-ok")
 }

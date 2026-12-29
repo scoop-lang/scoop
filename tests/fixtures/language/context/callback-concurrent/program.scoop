@@ -4,13 +4,13 @@ fun runMany(
     context: Ptr<Unit>,
     base: Int,
     count: Int
-): Int
+): Int !{}
 
 @Extern(lib = "fixture_native", name = "m13_callback_barrier")
-fun barrier()
+fun barrier() !{}
 
 @Extern(lib = "fixture_native", name = "m13_attached_thread_count")
-fun attachedThreads(): Int
+fun attachedThreads(): Int !{}
 
 class Request(val id: Int)
 
@@ -31,7 +31,7 @@ fun register(expected: Int): ForeignCallback<(Int, Ptr<Unit>) -> Int> = foreignC
 >(
     { value: Int ->
         expect(current() == expected)
-        val result = context(Request(value)) {
+        val result = handle(Context(Request(value))) {
             @Unsafe {
                 barrier()
             }
@@ -52,7 +52,7 @@ fun register(expected: Int): ForeignCallback<(Int, Ptr<Unit>) -> Int> = foreignC
 @Unsafe
 fun exercise(original: ForeignCallback<(Int, Ptr<Unit>) -> Int>) {
     gcCollect()
-    context(Request(9)) {
+    handle(Context(Request(9))) {
         val callback = retainForeignCallback(original)
         releaseForeignCallback(original)
         expect(runMany(callback.function, callback.context, 10, 4) == 46)
@@ -72,7 +72,7 @@ fun exercise(original: ForeignCallback<(Int, Ptr<Unit>) -> Int>) {
 fun main() {
     @Unsafe {
         exercise(
-            context(Request(1)) {
+            handle(Context(Request(1))) {
                 register(1)
             }
         )

@@ -2,13 +2,13 @@ package dev.m33.m33.consumer
 import dev.m33.m33.errno.*
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_int")
-fun plain(value: Int, code: Int, mode: Int): Int
+fun plain(value: Int, code: Int, mode: Int): Int !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_pair")
-fun plainPair(value: Pair, capture: Int): Pair
+fun plainPair(value: Pair, capture: Int): Pair !{}
 
 @GCLeaf @Extern(lib = "fixture_errno", name = "m33_errno_bool", captureErrno = CaptureEnabled)
-fun captureBoolean(value: Boolean): (Boolean, Int)
+fun captureBoolean(value: Boolean): (Boolean, Int) !{}
 
 class Cell(val number: Int)
 class LocalOwner {

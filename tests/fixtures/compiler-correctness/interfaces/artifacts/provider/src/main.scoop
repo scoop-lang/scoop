@@ -1,7 +1,7 @@
 package dev.m34
 
 public interface Value {
-    public fun get(): Int
+    public fun get(): Int !{}
     public fun doubled(): Int = get() * 2
     // Only generated dispatch adapters call this method in either Cone.
     public suspend fun read(): Int = get()

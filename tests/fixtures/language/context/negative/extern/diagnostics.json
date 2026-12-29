@@ -1,14 +1,14 @@
 [
   {
     "code": "E1118",
-    "message": "contextual declarations cannot be annotated with `@Extern`",
+    "message": "using declarations cannot be annotated with `@Extern`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 38,
+      "end": 45,
       "kind": "source",
       "path": "main.scoop",
-      "start": 19
+      "start": 26
     },
     "severity": "error"
   }

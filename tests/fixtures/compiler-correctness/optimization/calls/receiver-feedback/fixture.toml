@@ -20,7 +20,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${train.diagnostics.length}", equals = 1},
+  {actual = "${train.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${train.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "observe"
@@ -42,7 +46,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${optimized.diagnostics.length}", equals = 1},
+  {actual = "${optimized.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${optimized.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "check-fast"
@@ -77,7 +85,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${unmatched.diagnostics.length}", equals = 1},
+  {actual = "${unmatched.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${unmatched.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "check-missing"

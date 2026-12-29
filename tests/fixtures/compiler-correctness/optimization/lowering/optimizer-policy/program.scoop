@@ -1,5 +1,5 @@
 interface Operation {
-    fun apply(x: Long): Long
+    fun apply(x: Long): Long !{}
 }
 
 class Add(val k: Long): Operation {

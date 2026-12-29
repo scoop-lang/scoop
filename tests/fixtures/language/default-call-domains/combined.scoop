@@ -1,12 +1,12 @@
 package dev.example
 public interface DomainReader<T> {
-    public fun choose(seed: T, value: T = seed): T
+    public fun choose(seed: T, value: T = seed): T !{Throw<Throwable>}
 }
 public interface DomainLeft<U> : DomainReader<(U, U)> {
-    public override fun choose(seed: (U, U), value: (U, U)): (U, U)
+    public override fun choose(seed: (U, U), value: (U, U)): (U, U) !{Throw<Throwable>}
 }
 public interface DomainRight<U> : DomainReader<(U, U)> {
-    public override fun choose(seed: (U, U), value: (U, U)): (U, U)
+    public override fun choose(seed: (U, U), value: (U, U)): (U, U) !{Throw<Throwable>}
 }
 public class DomainDiamond<V> : DomainLeft<V>, DomainRight<V> {
     public final override fun choose(seed: (V, V), value: (V, V)): (V, V) = value

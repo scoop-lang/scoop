@@ -1,14 +1,14 @@
-interface Value { fun get(): Int }
+interface Value { fun get(): Int !{} }
 interface Empty {}
 class Item(val number: Int) : Value, Empty {
     public override fun get(): Int = number
 }
 @Extern(lib = "fixture_native", name = "m34_interface", abi = "scoop")
-fun native(first: Value, second: Value, chooseFirst: Boolean): Value
+fun native(first: Value, second: Value, chooseFirst: Boolean): Value !{}
 @Extern(lib = "fixture_native", name = "m34_optional_interface", abi = "scoop")
-fun nativeOptional(value: Value?): Value?
+fun nativeOptional(value: Value?): Value? !{}
 @Extern(lib = "fixture_native", name = "m34_empty_interface", abi = "scoop")
-fun nativeEmpty(value: Empty): Empty
+fun nativeEmpty(value: Empty): Empty !{}
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
 fun main() {
     val first: Value = Item(11)

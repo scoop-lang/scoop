@@ -29,4 +29,8 @@ exit = 0
 stdout = "nursery reuse preserves old-to-young chains and transient values\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${run.diagnostics.length}", equals = 1},
+  {actual = "${run.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${run.diagnostics.0.code}", equals = "W1130"},
+]

@@ -191,7 +191,7 @@ private class State(private val host: HostApi) {
 
             case None -> {
                 fonts = Some(FontCollection())
-                context(theme) {
+                handle(Context(theme)) {
                     val content = UiHost(onRootError = { _, error -> fail(error) }) {
                         content,
                         app,

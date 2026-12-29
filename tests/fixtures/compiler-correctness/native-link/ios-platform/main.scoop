@@ -1,5 +1,5 @@
 @Extern(lib = "probe", name = "scoop_platform_probe")
-fun probe(): Int
+fun probe(): Int !{}
 
 @Unsafe
 fun main() {

@@ -5,17 +5,17 @@ enum Reading { Value(Float), Empty }
 @Global var storedWide: Double = Double.MIN_NORMAL
 
 @Extern(lib = "fixture_native", name = "float_from_bits")
-fun fromFloatBits(value: UInt): Float
+fun fromFloatBits(value: UInt): Float !{}
 @Extern(lib = "fixture_native", name = "double_from_bits")
-fun fromDoubleBits(value: ULong): Double
+fun fromDoubleBits(value: ULong): Double !{}
 @Extern(lib = "fixture_native", name = "float_bits")
-fun floatBits(value: Float): UInt
+fun floatBits(value: Float): UInt !{}
 @Extern(lib = "fixture_native", name = "double_bits")
-fun doubleBits(value: Double): ULong
+fun doubleBits(value: Double): ULong !{}
 fun <T> identity(value: T): T = value
 fun unpack(value: Reading): Float = when (value) { case Value(val number) -> number; case Empty -> 0f }
 
-@Unsafe fun main() {
+@Unsafe private fun verify() {
     val single = fromFloatBits(0xff800123U)
     val wide = fromDoubleBits(0x7ff0000000000123UL)
     val singles = MutableArray<Float>(130L) { i -> if (i % 2L == 0L) { single } else { -0f } }
@@ -62,4 +62,8 @@ fun unpack(value: Reading): Float = when (value) { case Value(val number) -> num
         println("globals"); return
     }
     println("values-ok")
+}
+
+@Unsafe fun main() {
+    verify()
 }

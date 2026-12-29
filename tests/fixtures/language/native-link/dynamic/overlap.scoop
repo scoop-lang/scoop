@@ -1,9 +1,9 @@
 package dev.programlink
 @Extern(lib = "m23_a", name = "m23_foo")
-fun first(): Int
+fun first(): Int !{}
 
 @Extern(lib = "m23_b", name = "m23_bar")
-fun second(): Int
+fun second(): Int !{}
 
 fun main() {
     @Unsafe {

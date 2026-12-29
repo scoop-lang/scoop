@@ -1,0 +1,3 @@
+effect Value<T>(T)
+fun <A, B> both(a: A, b: B) { handle(Value(a), Value(b)) {} }
+fun main() { both(1, 2) }

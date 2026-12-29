@@ -1,4 +1,4 @@
-interface View { fun read(): Int; fun captured(): Int }
+interface View { fun read(): Int !{}; fun captured(): Int !{} }
 struct Snapshot(val number: Int)
 class Direct(val number: Int) : View {
     override fun read(): Int = number

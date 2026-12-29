@@ -1,5 +1,5 @@
 @Extern(lib = "trace_probe", name = "trace_has_snapshot", abi = "scoop")
-fun hasSnapshot(value: Throwable): Int
+fun hasSnapshot(value: Throwable): Int !{}
 
 class Failure(val number: Int): Throwable()
 

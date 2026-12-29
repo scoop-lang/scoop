@@ -1,5 +1,5 @@
 struct Empty()
-interface Describe { fun describe(): String }
+interface Describe { fun describe(): String !{} }
 struct Record<T>(val payload: T, val label: String, val empty: Empty) : Describe {
     override fun describe(): String = label
 }

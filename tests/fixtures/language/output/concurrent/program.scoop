@@ -1,5 +1,5 @@
 @Extern(lib = "fixture_native", name = "blocked_output")
-fun blockedOutput(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, mode: Int, length: Long): Int
+fun blockedOutput(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, mode: Int, length: Long): Int !{}
 
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }
 

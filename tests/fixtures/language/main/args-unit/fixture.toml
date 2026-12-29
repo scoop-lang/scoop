@@ -23,8 +23,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = []
+checks = [
+  {actual = "${build.diagnostics.length}", equals = 1},
+  {actual = "${build.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${build.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "cli_run"
@@ -34,7 +37,11 @@ exit = 0
 stdout = "${build.result.output}\ntwo words\n\n中文🙂\n--literal\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${cli_run.diagnostics.length}", equals = 1},
+  {actual = "${cli_run.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${cli_run.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "link"

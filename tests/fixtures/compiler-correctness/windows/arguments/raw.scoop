@@ -1,10 +1,10 @@
 @GCLeaf
 @Extern(name = "scoop_rt_program_argc")
-private fun argumentCount(): Int
+private fun argumentCount(): Int !{}
 
 @GCLeaf
 @Extern(name = "scoop_rt_program_argv")
-private fun argument(index: Int): Ptr<Byte>?
+private fun argument(index: Int): Ptr<Byte>? !{}
 
 @NoGC
 private fun startupCount(): Int {

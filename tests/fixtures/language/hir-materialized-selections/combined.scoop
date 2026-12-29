@@ -1,6 +1,6 @@
 package test
 public interface Reader {
-    public fun read(): String
+    public fun read(): String !{}
 }
 public open class Base {
     private val marker: Int8 = 1

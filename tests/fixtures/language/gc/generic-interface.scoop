@@ -1,9 +1,9 @@
 interface Producer<T> {
-    fun get(): T
+    fun get(): T !{}
 }
 
 interface Consumer<T> {
-    fun put(value: T)
+    fun put(value: T) !{}
 }
 
 open class Animal(val name: String) {}

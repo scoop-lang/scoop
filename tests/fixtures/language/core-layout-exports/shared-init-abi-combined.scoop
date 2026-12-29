@@ -1,6 +1,6 @@
 public struct SharedInitToken()
 public interface SharedInitReader {
-    public fun read(): String
+    public fun read(): String !{Throw<Throwable>}
 }
 public object SharedInitCombined: SharedInitReader {
     public val token: SharedInitToken = SharedInitToken()

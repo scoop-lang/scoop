@@ -20,10 +20,6 @@ class SuspendEquals() {
 
 class Plain()
 
-class MerelyNamed() {
-    final fun toString(): String = "MerelyNamed"
-}
-
 operator fun topLevel(other: Int): Boolean = true
 
 fun main() {
@@ -32,6 +28,4 @@ fun main() {
 
     val erased: Any = plain
     erased == erased
-
-    println(MerelyNamed())
 }

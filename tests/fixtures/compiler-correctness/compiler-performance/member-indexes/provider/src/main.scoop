@@ -1,7 +1,7 @@
 package dev.performance.performance.indexes
 
 public interface Reader {
-    public fun read(): Int
+    public fun read(): Int !{}
 }
 
 public class Meter public constructor(public var value: Int): Reader {

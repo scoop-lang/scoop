@@ -1,10 +1,10 @@
 package dev.m33
 @Extern(lib = "m33_atomic_gc", name = "m33_atomic_address")
-fun address(handle: GcHandle<Any>): ULong
+fun address(handle: GcHandle<Any>): ULong !{}
 @Extern(lib = "m33_atomic_gc", name = "m33_atomic_minor_count")
-fun minorCount(): Long
+fun minorCount(): Long !{}
 @Extern(lib = "m33_atomic_gc", name = "m33_atomic_moving")
-fun movingStress(): Boolean
+fun movingStress(): Boolean !{}
 
 class Payload(val value: Int)
 private var allocationPressure: Payload? = None

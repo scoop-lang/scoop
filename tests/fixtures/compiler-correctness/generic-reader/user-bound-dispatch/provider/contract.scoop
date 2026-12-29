@@ -1,7 +1,7 @@
 package test.provider
 
 public interface Score<T> {
-    public fun score(input: T): Int
+    public fun score(input: T): Int !{}
 }
 
 public interface ChildScore<T> : Score<T> {}

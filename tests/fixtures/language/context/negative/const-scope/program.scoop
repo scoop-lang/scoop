@@ -1,2 +1,2 @@
-const val value: Int = context("x") { 1 }
+const val value: Int = handle(Context("x")) { 1 }
 fun main() {}

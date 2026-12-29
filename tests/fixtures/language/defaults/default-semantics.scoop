@@ -21,7 +21,7 @@ enum Choice {
 }
 
 interface Drawable {
-    fun draw(width: Int = 40): Int
+    fun draw(width: Int = 40): Int !{Throw<Throwable>}
 }
 
 class Shape : Drawable {

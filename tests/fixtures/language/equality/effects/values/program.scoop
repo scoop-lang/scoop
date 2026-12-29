@@ -1,5 +1,5 @@
 interface Measure {
-    public fun measure(delta: Int): Int
+    public fun measure(delta: Int): Int !{Throw<Throwable>}
 }
 
 interface DetailedMeasure : Measure {}

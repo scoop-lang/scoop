@@ -106,7 +106,7 @@ def main():
     def leaf(version, value):
         native = version != "1.0.0"
         implementation = (
-            f'@Extern(lib = "fixture", name = "registry_answer")\nprivate fun nativeAnswer(): Int\n'
+            f'@Extern(lib = "fixture", name = "registry_answer")\nprivate fun nativeAnswer(): Int !{{}}\n'
             f"public fun value(): Int {{ @Unsafe {{ return nativeAnswer() - {42 - value} }} }}"
         )
         package(
@@ -120,7 +120,7 @@ def main():
     def source(project, expected):
         (project / "src/main.scoop").write_text(
             "package test\nimport test.top.selected\n"
-            f"fun main() {{ if (selected() != {expected}) throw IllegalStateException() }}\n"
+            f"fun main(): Int = if (selected() == {expected}) 0 else 1\n"
         )
 
     def invoke(project, *options, live=False, cache="packages", expected=0):

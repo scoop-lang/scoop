@@ -1,2 +1,2 @@
-fun use(action: context(a: String) () -> Unit) {}
+fun use(action: using(a: Context<String>) () -> Unit) {}
 fun main() {}

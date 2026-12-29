@@ -16,8 +16,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = []
+checks = [
+  {actual = "${build.diagnostics.length}", equals = 1},
+  {actual = "${build.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${build.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "manual_core"
@@ -33,8 +36,12 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
-checks = [{file = "${work}/manual.slib", same_as = "${build.result.root.path}"}]
+checks = [
+  {actual = "${manual.diagnostics.length}", equals = 1},
+  {actual = "${manual.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${manual.diagnostics.0.code}", equals = "W1130"},
+  {file = "${work}/manual.slib", same_as = "${build.result.root.path}"},
+]
 
 [[steps]]
 name = "run"

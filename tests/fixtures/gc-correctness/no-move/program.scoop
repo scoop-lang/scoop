@@ -1,5 +1,5 @@
-@Extern(lib = "no_move", name = "no_move_begin") fun beginCollection()
-@Extern(lib = "no_move", name = "no_move_check") fun checkCollection(): Boolean
+@Extern(lib = "no_move", name = "no_move_begin") fun beginCollection() !{}
+@Extern(lib = "no_move", name = "no_move_check") fun checkCollection(): Boolean !{}
 
 class Node(val value: Long, var next: Node?)
 struct Pair(val first: Node, val second: Node)

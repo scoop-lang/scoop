@@ -1,5 +1,5 @@
 sealed interface Outcome<T> {}
-interface Stream<T> : Outcome<T> { fun read(): T }
+interface Stream<T> : Outcome<T> { fun read(): T !{} }
 class Value<T>(val item: T) : Outcome<T>
 class End<T> : Outcome<T>
 

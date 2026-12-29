@@ -1,5 +1,5 @@
 class Configuration(val text: String)
-context(configuration: Configuration)
+using(configuration: Context<Configuration>)
 fun active(): String = configuration.text
 
 class Gate(var waiter: Continuation<Unit>?) {
@@ -10,7 +10,7 @@ class Registration(val gate: Gate) : SuspendRegistration<Unit> {
 }
 suspend fun waitFor(gate: Gate) { suspendCoroutine(Registration(gate)) }
 
-context(configuration: Configuration)
+using(configuration: Context<Configuration>)
 suspend fun after(gate: Gate, kept: String, count: Int): Boolean {
     println("condition-" + active())
     waitFor(gate)
@@ -19,12 +19,12 @@ suspend fun after(gate: Gate, kept: String, count: Int): Boolean {
 }
 
 class Task(val gate: Gate, val text: String) : SuspendTask<Int> {
-    public override suspend fun run(): Int = context(Configuration("outer")) {
+    public override suspend fun run(): Int = handle(Context(Configuration("outer"))) {
         var count = 0
         outer@ do {
             count += 1
             val kept = text
-            context(Configuration("inner")) {
+            handle(Context(Configuration("inner"))) {
                 try {
                     val item: Int? = if (count == 1) None else Some(count)
                     val chosen = item ?: continue@outer
@@ -44,7 +44,7 @@ class Completion : Continuation<Int> {
 }
 fun main() {
     val gate = Gate(None)
-    context(Configuration("caller")) {
+    handle(Context(Configuration("caller"))) {
         startCoroutine(Task(gate, "alive"), Completion())
         println(active())
         gcCollect(); gate.complete(); println(active())

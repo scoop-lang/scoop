@@ -1,2 +1,2 @@
-class Value { context(a: String) init {} }
+class Value { using(a: Context<String>) init {} }
 fun main() {}

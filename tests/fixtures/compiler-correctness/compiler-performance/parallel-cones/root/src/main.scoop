@@ -3,9 +3,9 @@ import dev.performance.performance.parallel.left.left
 import dev.performance.performance.parallel.right.right
 
 @Extern(name = "parallel_native_first")
-fun nativeFirst(): Int
+fun nativeFirst(): Int !{}
 @Extern(name = "parallel_native_second")
-fun nativeSecond(): Int
+fun nativeSecond(): Int !{}
 
 fun main() {
     @Unsafe {

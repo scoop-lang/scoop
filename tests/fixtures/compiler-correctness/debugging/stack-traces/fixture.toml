@@ -18,7 +18,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${history.diagnostics.length}", equals = 1},
+  {actual = "${history.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${history.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "uncaught"
@@ -27,7 +31,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${uncaught.diagnostics.length}", equals = 1},
+  {actual = "${uncaught.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${uncaught.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "trap"
@@ -36,7 +44,11 @@ exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+  {actual = "${trap.diagnostics.length}", equals = 1},
+  {actual = "${trap.diagnostics.0.severity}", equals = "warning"},
+  {actual = "${trap.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "observe"

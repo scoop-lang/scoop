@@ -1,18 +1,18 @@
-interface Left { fun left(): Int }
-interface Right { fun right(): Int }
+interface Left { fun left(): Int !{} }
+interface Right { fun right(): Int !{} }
 class Both : Left, Right {
     public override fun left(): Int = 20
     public override fun right(): Int = 22
 }
 struct Payload(val number: Int, val label: String)
 class Construct(value: Any) {
-    val callback: () -> Int = when (value) {
+    val callback: () -> Int !{} = when (value) {
         is Payload -> ({ gcCollect(); println(value.label); value.number })
         else -> ({ 0 })
     }
 }
 class Views(value: Any) {
-    val callback: () -> Int = when (value) {
+    val callback: () -> Int !{} = when (value) {
         is Left if value is Right -> ({ gcCollect(); value.left() + value.right() })
         else -> ({ 0 })
     }

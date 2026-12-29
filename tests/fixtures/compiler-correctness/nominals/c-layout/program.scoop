@@ -5,9 +5,9 @@ struct Envelope(val tag: Byte, val value: Packed, val tail: Long)
 struct Holder<T>(val item: T, val text: String)
 
 @Extern(lib = "m36_nominals", name = "m36_envelope")
-fun exchange(value: Envelope, callback: FunPtr<(Envelope) -> Envelope>): Envelope
+fun exchange(value: Envelope, callback: FunPtr<(Envelope) -> Envelope>): Envelope !{}
 @Extern(lib = "m36_nominals", name = "m36_rewrite")
-fun rewrite(value: Ptr<Envelope>)
+fun rewrite(value: Ptr<Envelope>) !{}
 
 @NoGC fun adjust(value: Envelope): Envelope =
     Envelope(value.tag, Packed(!value.value.flag, value.value.count + 3), value.tail + 4L)

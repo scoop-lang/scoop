@@ -1,23 +1,23 @@
 @Extern(lib = "fixture_native", name = "m13_call_context_first")
-fun callNative(callback: FunPtr<(Ptr<Unit>, Int) -> Unit>, context: Ptr<Unit>, value: Int)
+fun callNative(callback: FunPtr<(Ptr<Unit>, Int) -> Unit>, context: Ptr<Unit>, value: Int) !{}
 
 class Request(var id: Int)
 
-context(request: Request)
+using(request: Context<Request>)
 fun current(): Int = request.id
 
-context(request: Request)
+using(request: Context<Request>)
 fun lexical(): () -> Int = { request.id }
 
 fun expect(value: Boolean) { if (!value) { throw IllegalStateException() } }
 
 @Unsafe
-fun reader(captured: () -> Int): ForeignCallback<(Ptr<Unit>, Int) -> Unit> = context(Request(1)) {
+fun reader(captured: () -> Int): ForeignCallback<(Ptr<Unit>, Int) -> Unit> = handle(Context(Request(1))) {
     foreignCallback<(Ptr<Unit>, Int) -> Unit>(
         { value: Int ->
             gcCollect()
             expect(current() == 1 && captured() == 12)
-            context(Request(value + 10)) {
+            handle(Context(Request(value + 10))) {
                 gcCollect()
                 expect(current() == value + 10)
             }
@@ -27,7 +27,7 @@ fun reader(captured: () -> Int): ForeignCallback<(Ptr<Unit>, Int) -> Unit> = con
 }
 
 @Unsafe
-fun mutableReader(request: Request): ForeignCallback<(Ptr<Unit>, Int) -> Unit> = context(request) {
+fun mutableReader(request: Request): ForeignCallback<(Ptr<Unit>, Int) -> Unit> = handle(Context(request)) {
     foreignCallback<(Ptr<Unit>, Int) -> Unit>(
         { value: Int -> gcCollect()
             expect(current() == value) }, 0, ForeignCallbackMode.Reusable
@@ -40,14 +40,19 @@ class Lease {
 }
 
 fun main() {
-    val captured = context(Request(12)) { lexical() }
+    val captured = handle(Context(Request(12))) { lexical() }
     @Unsafe {
         val empty = foreignCallback<(Ptr<Unit>, Int) -> Unit>(
-            { value: Int -> expect(current() == value) }, 0, ForeignCallbackMode.Reusable
+            { value: Int ->
+                when (askOrNone<Context<Request>>()) {
+                    case None -> throw IllegalArgumentException()
+                    case Some(val request) -> expect(request.id == value)
+                }
+            }, 0, ForeignCallbackMode.Reusable
         )
         val original = reader(captured)
         gcCollect()
-        context(Request(9)) {
+        handle(Context(Request(9))) {
             val retained = retainForeignCallback(original)
             releaseForeignCallback(original)
             gcCollect()
@@ -55,11 +60,11 @@ fun main() {
             callNative(retained.function, retained.context, 2)
             expect(current() == 9)
 
-            val nested = context(Request(3)) {
+            val nested = handle(Context(Request(3))) {
                 foreignCallback<(Ptr<Unit>, Int) -> Unit>(
                     { value: Int ->
                         expect(current() == 3)
-                        context(Request(4)) {
+                        handle(Context(Request(4))) {
                             @Unsafe { callNative(retained.function, retained.context, value) }
                             gcCollect()
                             expect(current() == 4)
@@ -77,7 +82,7 @@ fun main() {
             expect(current() == 9)
             expect(foreignCallbackState(empty) == ForeignCallbackState.Failed)
             expect(when (foreignCallbackFailure(empty)) {
-                case Some(val error) -> error is MissingContextException
+                case Some(val error) -> error is IllegalArgumentException
                 case None -> false
             })
             releaseForeignCallback(empty)
@@ -87,18 +92,18 @@ fun main() {
         val mutable = mutableReader(request)
         request.id = 41
         gcCollect()
-        context(Request(9)) {
+        handle(Context(Request(9))) {
             callNative(mutable.function, mutable.context, 41)
             expect(current() == 9)
         }
         expect(foreignCallbackState(mutable) == ForeignCallbackState.Registered)
         releaseForeignCallback(mutable)
 
-        val failing = context(Request(2)) {
+        val failing = handle(Context(Request(2))) {
             foreignCallback<(Ptr<Unit>, Int) -> Unit>(
                 { value: Int ->
                     try {
-                        context(Request(value)) {
+                        handle(Context(Request(value))) {
                             gcCollect()
                             throw IllegalStateException()
                         }
@@ -109,7 +114,7 @@ fun main() {
                 }, 0, ForeignCallbackMode.Reusable
             )
         }
-        context(Request(9)) {
+        handle(Context(Request(9))) {
             callNative(failing.function, failing.context, 3)
             expect(current() == 9)
         }
@@ -121,7 +126,7 @@ fun main() {
         releaseForeignCallback(failing)
 
         val lease = Lease()
-        val oneShot = context(Request(5)) {
+        val oneShot = handle(Context(Request(5))) {
             foreignCallback<(Ptr<Unit>, Int) -> Unit>(
                 { value: Int ->
                     @Unsafe { releaseForeignCallback(lease.observer!!) }
@@ -133,7 +138,7 @@ fun main() {
             )
         }
         lease.observer = Some(retainForeignCallback(oneShot))
-        context(Request(9)) {
+        handle(Context(Request(9))) {
             callNative(oneShot.function, oneShot.context, 5)
             expect(current() == 9 && lease.done)
         }

@@ -13,8 +13,8 @@ def check(peer, root):
         "public abstract override val flag: Boolean }\n"
         "public open class Middle<T> public constructor() : Base<T>() { public open override fun choose(middleValue: T): T = middleValue\n"
         "public open override val flag: Boolean get() = true }\n"
-        "public abstract class AbstractStep<T> public constructor() : Middle<T>() { public abstract override fun choose(abstractValue: T): T\n"
-        "public abstract override val flag: Boolean }\n"
+        "public abstract class AbstractStep<T> public constructor() : Middle<T>() { public abstract override fun choose(abstractValue: T): T !{}\n"
+        "public abstract override val flag: Boolean get() !{} }\n"
     )
     path = root / "src/memberImplementations.scoop"
     source = (

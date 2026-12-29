@@ -1,0 +1,16 @@
+class A : Throwable()
+class B : Throwable()
+class C : Throwable()
+open class Base {
+    public open fun step(block: () -> Nothing) {
+        try { block() } catch (_: A) { return }
+    }
+}
+class Child : Base() {
+    public override fun step(block: () -> Nothing) { Unit }
+}
+fun through(receiver: Base) forbids {Throw<C>} {
+    receiver.step { throw B() }
+    throw C()
+}
+fun main() {}

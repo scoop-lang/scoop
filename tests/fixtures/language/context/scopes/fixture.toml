@@ -18,5 +18,5 @@ checks = []
 name = "run"
 argv = ["${build.result.output}"]
 exit = 0
-stdout = "10\n10\n20\n10\n10\n10\nentered\n10\n1\nmissing context current.settings: Settings\nmissing context presenceOnly.#1: Other\nmissing context presenceOnly.settings: Settings\n"
+stdout = "10\n10\n20\n10\n10\n10\nentered\n10\n1\nsettings restored\nother restored\nanonymous\n"
 stderr = ""

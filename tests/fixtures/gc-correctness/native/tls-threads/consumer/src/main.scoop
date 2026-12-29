@@ -2,7 +2,7 @@ package dev.`raw-tls`.tls.consumer
 import dev.`raw-tls`.tls.facade.*
 
 @Extern(lib = "fixture_native", name = "run_tls_workers")
-fun runWorkers(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>): Int
+fun runWorkers(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>): Int !{}
 
 fun main() {
     println(step())

@@ -1,8 +1,9 @@
 open class Animal()
+
 class Dog() : Animal()
 
 interface Describable {
-    fun describe(): String
+    fun describe(): String !{}
 }
 
 struct Label(val text: String) : Describable {

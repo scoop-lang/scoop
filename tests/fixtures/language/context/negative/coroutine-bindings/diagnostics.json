@@ -1,0 +1,137 @@
+[
+  {
+    "code": "E1131",
+    "message": "effect row of `launch` does not cover {Start}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through launch (imported contract, generic input permits {Start})",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 160,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 108
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 101,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 83
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1131",
+    "message": "effect row of `pause` does not cover {Register}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through pause (imported contract, generic input permits {Register})",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 267,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 215
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 208,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 190
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1131",
+    "message": "effect row of `cancellable` does not cover {Register}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through cancellable (imported contract, generic input permits {Register})",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 392,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 326
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 319,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 301
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1131",
+    "message": "effect row of `scoped` does not cover {Start}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through scoped (imported contract, generic input permits {Start})",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 610,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 446
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 439,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 421
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1135",
+    "message": "override of `BadTask.run` violates its inherited effect contract (excess effects {Start})",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through BadTask.run (required binding)",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 704,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 692
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 704,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 651
+    },
+    "severity": "error"
+  }
+]

@@ -7,7 +7,7 @@ class Gate(var pending: Continuation<Int>?) {
 }
 
 interface Async<T> {
-    suspend fun read(value: T): T
+    suspend fun read(value: T): T !{Throw<Throwable>}
 }
 
 class Worker(val base: Int, val gate: Gate): Async<Int> {
@@ -28,11 +28,11 @@ class Completion: Continuation<Int> {
     public override fun resumeWithException(exception: Throwable) { println("failed") }
 }
 
-fun <T> bind(receiver: Async<T>): suspend (T) -> T = receiver::read
+fun <T> bind(receiver: Async<T>): (suspend (T) -> T !{Throw<Throwable>}) = receiver::read
 
 suspend fun accept(value: Any): Int = 42
 
-fun task(holder: Holder, gate: Gate): suspend () -> Int = suspend {
+fun task(holder: Holder, gate: Gate): (suspend () -> Int !{Throw<Throwable>}) = suspend {
     val bound = bind(holder.reader)
     try {
         val first = holder.reader.read(suspendCoroutine() { continuation: Continuation<Int> ->

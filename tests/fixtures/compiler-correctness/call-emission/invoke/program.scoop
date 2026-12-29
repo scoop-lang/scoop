@@ -1,9 +1,9 @@
 interface Reader {
-    fun read(value: Int): Int
+    fun read(value: Int): Int !{Throw<IllegalStateException>}
 }
 
 open class Base {
-    open fun read(value: Int): Int = value + 1
+    open fun read(value: Int): Int !{Throw<IllegalStateException>} = value + 1
 }
 
 class Derived : Base(), Reader {

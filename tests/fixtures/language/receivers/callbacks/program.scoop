@@ -1,5 +1,5 @@
 @Extern(lib = "m37_receiver", name = "m37_receiver_callback")
-fun callNative(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): Int
+fun callNative(callback: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, value: Int): Int !{}
 class Offset(val value: Int)
 fun main() {
     val offset = Offset(1)

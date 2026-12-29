@@ -1,0 +1,19 @@
+effect RequestId(Int)
+public effect Blocking { internal handle }
+fun sleep() !{Blocking} {}
+class Answer : ToString {
+    public override fun toString(): String = "42"
+}
+fun printAnswer(value: Answer) !{} { println(value) }
+effect Disk { internal handle }
+class A : Throwable()
+class B : Throwable()
+fun fetch(): Int !{RequestId, Disk} = ask<RequestId>()
+fun translate(block: () -> Unit) {
+    try { block() } catch (_: A) { throw B() }
+}
+fun main() {
+    sleep()
+    translate { Unit }
+    handle(RequestId(42), Disk) { if (fetch() == 42) printAnswer(Answer()) else Unit }
+}

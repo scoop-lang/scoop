@@ -2,7 +2,7 @@ package test.pgo.exports
 
 public class Request public constructor(public val value: Int)
 
-context(request: Request)
+using(request: Context<Request>)
 public fun current(): Int = request.value + 1
 
 private class Unused private constructor(private val value: Int) {
@@ -21,7 +21,7 @@ public fun <T> generic(value: T): T = value
 
 public fun defaulted(value: Int = 7, read: () -> Int = { value }): Int = read()
 
-public fun make(value: Int): () -> Int {
+public fun make(value: Int): (() -> Int !{}) {
     fun keep(input: Int): Int = value + input
     val first: () -> Int = { keep(0) }
     return { first() + value }
