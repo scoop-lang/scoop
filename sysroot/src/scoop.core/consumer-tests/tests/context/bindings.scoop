@@ -1,6 +1,7 @@
 package test.core.tests.context
 
 import scoop.test.*
+import test.core.tests.support.exerciseHeap
 
 private effect RequestId(Int)
 private effect TenantId(Int)
@@ -57,7 +58,7 @@ private class EffectBindingTest {
     fun `lexical entry reads and delayed queries have distinct lifetimes`() {
         val captured = handle(RequestId(3), TenantId(4)) { capturedId() }
         val delayed = lateId()
-        gcCollect()
+        exerciseHeap()
         handle(RequestId(9)) {
             assertEquals(3, captured())
             assertEquals(9, delayed())
@@ -69,7 +70,7 @@ private class EffectBindingTest {
         var record = Snapshot("saved", 7)
         handle(Setting(record), Setting<Int>(8), Setting<String>("other")) {
             record = Snapshot("changed", 9)
-            gcCollect()
+            exerciseHeap()
             val saved = ask<Setting<Snapshot>>()
             assertEquals("saved", saved.name)
             assertEquals(7, saved.number)
