@@ -1,3 +1,13 @@
+# Scoop 0.2.0-alpha.1
+
+Scoop 开始在编译时推导函数可能抛出的异常和其他效应。大多数函数无需手写效应行。可执行程序的 `main` 有异常可能逸出时，编译器报告 `W1130` 并标出来源。要把它提升为错误，在 `Cone.toml` 的 `[diagnostics]` 下设置 `unhandled-throw = "error"`。运行时仍按原有规则处理未捕获异常。
+
+可以用 `!{}` 要求函数没有外泄效应，或用 `forbids {Blocking}` 限制调用链和回调。接口方法支持 `<effect E>`，每次调用独立推导回调效应。普通行为标记可到达 `main`，未满足的 `required effect` 和必需的数据绑定会导致编译失败。原生应用 DLL 的 `appInit` 要求空行。
+
+原有 Context 机制已并入载荷效应。用 `handle(Context<User>(user)) { … }` 提供绑定，用 `ask<Context<User>>()` 读取。库也可以声明自己的载荷类型和处理权限。升级时请按[迁移说明](https://github.com/scoop-lang/scoop/blob/v0.2.0-alpha.1/docs/effects/DESIGN.md)调整源码，并用新工具链重新构建依赖库和应用，旧版 `.slib` 不能混用。
+
+另为 `Option` 增加只读属性 `isSome` 和 `isNone`。编译器可以据此判断后续解包是否仍可能抛出异常。
+
 # Scoop 0.1.14
 
 修复 Release 构建中嵌套调用只读取部分返回值时，编译器可能读取未初始化变量的问题。受影响的程序可能在编译时触发 `ICE1101`，也可能编译成功但返回错误结果。
