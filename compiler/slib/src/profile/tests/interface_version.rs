@@ -1,10 +1,10 @@
 use super::*;
 
 #[test]
-fn source_interface_v99_carries_required_marker_declarations() {
+fn source_interface_v100_carries_instance_effects() {
     assert_retired_version(
         hir_cross_cone_interface_capability(),
-        99,
+        100,
         MemberPurposeSet::COMPILE,
         &[ArtifactCapabilityProfile::Native],
     );

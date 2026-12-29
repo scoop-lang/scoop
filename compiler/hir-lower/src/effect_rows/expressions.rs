@@ -223,7 +223,7 @@ impl Walk<'_> {
                     {
                         self.project_receiver(target, receiver.ty, view, site);
                     }
-                    if !c.binding_access.is_empty() || host.is_some() {
+                    if !c.binding_access.is_empty() || host.is_some() || c.receiver_rows > 0 {
                         if let (
                             Some(receiver),
                             hir::CallableReferenceTarget::BoundExtension { .. },
@@ -680,7 +680,7 @@ impl Walk<'_> {
             if !matches!(flow.value, Value::Plain) {
                 self.check_value(&flow.value, &arguments, site);
             }
-            flow.value = arguments.invariant();
+            flow.value.set_arguments(arguments.invariant());
         } else if !matches!(&flow.value, Value::Group(items) if items.iter().all(|v| v == &Value::Bottom))
             && matches!(
                 e.kind,
@@ -707,6 +707,11 @@ impl Walk<'_> {
             )
         {
             self.view_obligation(e, &flow.value);
+        }
+        if matches!(flow.value, Value::Instance(..))
+            && matches!(self.lower.types[e.ty], hir::Type::Any)
+        {
+            flow.value = Value::Plain;
         }
         if self.lower.is_nothing_ty(e.ty) {
             flow.fall = Cond::never();

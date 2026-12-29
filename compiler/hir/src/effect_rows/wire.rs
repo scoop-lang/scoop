@@ -221,6 +221,12 @@ impl<L: WireEncode> WireEncode for Value<L> {
                 sequence(e, params)?;
                 result.encode(e)
             }
+            Self::Instance { arguments, rows } => {
+                e.field(5)?;
+                e.array(2)?;
+                arguments.encode(e)?;
+                sequence(e, rows)
+            }
             Self::Invariant(values) => {
                 e.field(4)?;
                 sequence(e, values)
@@ -246,6 +252,13 @@ impl<L: WireDecode> WireDecode for Value<L> {
                     result: Box::new(Self::decode(d)?),
                 })
             }),
+            5 => d.field(5, |d| {
+                tuple(d, 2)?;
+                Ok(Self::Instance {
+                    arguments: Box::new(Self::decode(d)?),
+                    rows: d.decode_array(|d, _| Row::decode(d))?,
+                })
+            }),
             4 => d.field(4, |d| {
                 d.decode_array(|d, _| Self::decode(d)).map(Self::Invariant)
             }),
@@ -259,7 +272,7 @@ impl<L: WireDecode> WireDecode for Value<L> {
 
 impl<L: WireEncode> WireEncode for Contract<L> {
     fn encode(&self, e: &mut Encoder) -> Result<(), EncodeError> {
-        e.map(6 + u64::from(!self.binding_access.is_empty()))?;
+        e.map(7 + u64::from(!self.binding_access.is_empty()))?;
         e.field(1)?;
         sequence(e, &self.params)?;
         e.field(2)?;
@@ -279,18 +292,19 @@ impl<L: WireEncode> WireEncode for Contract<L> {
                 e.unsigned(u64::from(access.read) | (u64::from(access.write) << 1))?;
             }
         }
-        Ok(())
+        e.field(8)?;
+        e.unsigned(u64::from(self.receiver_rows))
     }
 }
 
 impl<L: WireDecode> WireDecode for Contract<L> {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
         let fields = d.map()?;
-        if !matches!(fields, 6 | 7) {
+        if !matches!(fields, 7 | 8) {
             return Err(invalid(
                 d,
                 WireErrorKind::InvalidLength {
-                    expected: 6,
+                    expected: 7,
                     actual: fields,
                 },
             ));
@@ -302,7 +316,7 @@ impl<L: WireDecode> WireDecode for Contract<L> {
             normal: d.field(4, Condition::decode)?,
             bounds: d.field(5, |d| d.decode_array(|d, _| Fixed::decode(d)))?,
             requirements: d.field(6, |d| d.decode_array(|d, _| Row::decode(d)))?,
-            binding_access: if fields == 7 {
+            binding_access: if fields == 8 {
                 d.field(7, |d| {
                     let accesses = d.decode_array(|d, _| {
                         let tag = d.unsigned()?;
@@ -325,6 +339,7 @@ impl<L: WireDecode> WireDecode for Contract<L> {
             } else {
                 Vec::new()
             },
+            receiver_rows: d.field(8, |d| d.u32())?,
         })
     }
 }

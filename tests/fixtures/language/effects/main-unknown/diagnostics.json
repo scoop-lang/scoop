@@ -6,20 +6,20 @@
       {
         "code": "N0001",
         "kind": "note",
-        "message": "possible effect path through main -> call -> Action.run (virtual slot)",
+        "message": "possible effect path through main -> call -> Action.run (virtual slot, generic input permits {all markers, all required bindings})",
         "notes": [],
         "origin": {
           "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-          "end": 158,
+          "end": 187,
           "kind": "source",
           "path": "main.scoop",
-          "start": 146
+          "start": 175
         }
       }
     ],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 160,
+      "end": 189,
       "kind": "source",
       "path": "main.scoop",
       "start": 133

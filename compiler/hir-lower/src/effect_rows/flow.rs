@@ -272,7 +272,14 @@ impl<'a> Walk<'a> {
             variable.definition,
             hir::LocalValueDefinitionSite::Synthetic
         ) {
-            let next = actual.delivered(&self.path, self.mode);
+            // Discovery starts with unsolved callees that have no normal
+            // exit yet. Preserve the source of a later call argument while
+            // collecting fixed requirements. Real rounds use normal flow.
+            let next = if self.lower.effect_rows.instances.collect_limits {
+                actual
+            } else {
+                actual.delivered(&self.path, self.mode)
+            };
             let previous = self
                 .values
                 .get(&ValueSource::Local(binding))
@@ -370,10 +377,15 @@ impl<'a> Walk<'a> {
                         if let hir::FieldRef::ClassField { owner, .. } = *field {
                             self.project_parent(receiver.ty, owner, &mut flow.value, s.span);
                         }
-                        let expected = self.receiver_field_value(&flow.value, field, true, s.span);
-                        self.check_value(&rhs.value, &expected, s.span);
+                        if !self.infer_field_write(field, &rhs.value, s.span) {
+                            let expected =
+                                self.receiver_field_value(&flow.value, field, true, s.span);
+                            self.check_value(&rhs.value, &expected, s.span);
+                        }
                     }
-                    A::InitializingClassField { field, .. } => {
+                    A::InitializingClassField { field, .. }
+                        if !self.infer_field_initializer(*field, &rhs.value, s.span) =>
+                    {
                         let expected = self.initializing_field_value(*field);
                         self.check_value(&rhs.value, &expected, s.span);
                     }

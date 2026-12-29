@@ -29,6 +29,8 @@ fun readThrough(middleware: Middleware, reader: Reader): String !{Trace, Blockin
     middleware.invoke { reader.read() }
 
 fun main() {
+    pureInstances()
+    readInstances()
     onSuccess()
     onFailure { Unit }
     try { onFailure() } catch (_: A) {}
@@ -39,4 +41,30 @@ fun main() {
     println(hello(middleware))
     try { readThrough(middleware, reader) } catch (_: IOException) { println("caught") }
     println(hello(middleware))
+}
+
+class PureAction : Action {
+    public override fun run(): String = "pure"
+}
+
+class ReadAction : Action {
+    public override fun run(): String !{Blocking, Throw<IOException>} = throw IOException()
+}
+
+fun relay(action: Action): Action = action
+fun runSaved(value: Saved): String = value.run()
+
+fun pureInstances() !{} {
+    val value: Action = PureAction()
+    println(invokeAction(relay(value)))
+    println(libraryAction().run())
+    println(invokeAction(FromLibrary()))
+    println(runSaved(save { "saved" }))
+    println(Saved { "field" }.action())
+}
+
+fun readInstances() !{Blocking} {
+    val operation: Action = ReadAction()
+    try { invokeAction(operation) } catch (_: IOException) { println("interface error") }
+    try { runSaved(save { throw IOException() }) } catch (_: IOException) { println("saved error") }
 }

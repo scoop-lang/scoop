@@ -1,5 +1,6 @@
 //! End-to-end checks on source HIR, before concretization and row erasure.
 mod facts;
+mod instances;
 mod middleware;
 use super::m23_ordinary_core_only::support::{parsed_ordinary_text, trusted_core};
 use crate::{CurrentConeSources, lower_current_cone};

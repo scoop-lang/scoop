@@ -74,7 +74,7 @@ impl Lowerer {
             .find(|&ty| !matches!(self.erased_value(ty), Value::Plain))
     }
 
-    fn method_effect_owner(&self, target: hir::CallableTarget) -> Option<TypeId> {
+    pub(super) fn method_effect_owner(&self, target: hir::CallableTarget) -> Option<TypeId> {
         use hir::{Callable, CallableTarget, GenericMethodOwner as G, MethodOwnerApplication as M};
         let owner = match target {
             CallableTarget::Local(Callable::Method(id)) => self.method_applications[id].owner,
@@ -91,6 +91,9 @@ impl Lowerer {
                     hir::ImportedCallableArguments::Method { owner, .. } => Some(owner),
                     hir::ImportedCallableArguments::Function(_) => None,
                 };
+            }
+            CallableTarget::Dependency(id) => {
+                return self.imported_dependency_callables[id].receiver();
             }
             _ => return None,
         };
@@ -118,8 +121,17 @@ impl Walk<'_> {
         value: &mut Value,
         span: Span,
     ) {
-        self.lower
-            .project_nominal_value(from, to, value, span, self.check);
+        if matches!(value, Value::Instance(..))
+            || self
+                .lower
+                .nominal_application(to)
+                .is_some_and(|a| self.lower.effect_rows.instances.has_layout(a.template))
+        {
+            self.project_instances(from, to, value, span);
+        } else {
+            self.lower
+                .project_nominal_value(from, to, value, span, self.check);
+        }
     }
 }
 
@@ -145,7 +157,7 @@ impl Lowerer {
         self.inherited_callback_view(source, self.erased_value(source), None, Some(span));
     }
 
-    fn project_nominal_value(
+    pub(super) fn project_nominal_value(
         &mut self,
         from: TypeId,
         to: TypeId,

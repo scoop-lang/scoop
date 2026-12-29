@@ -92,6 +92,16 @@ impl Contract {
                         nested(lines, lower, &format!("{path}[{}]", index + 1), value);
                     }
                 }
+                Value::Instance(base, rows) => {
+                    nested(lines, lower, path, base);
+                    for (index, row) in rows.iter().enumerate() {
+                        lines.push(format!(
+                            "{path} instance row {} !{}",
+                            index + 1,
+                            row.describe(|t| lower.type_name(*t), |v| format!("E{}", v.index + 1))
+                        ));
+                    }
+                }
                 Value::Bottom | Value::Plain => {}
             }
         }

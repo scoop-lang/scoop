@@ -1,4 +1,4 @@
 interface Action { public fun run() }
 class Done : Action { public override fun run() {} }
 fun call(action: Action) { action.run() }
-fun main() { call(Done()) }
+fun main() { var action: Action = Done(); call(action) }

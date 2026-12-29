@@ -87,6 +87,7 @@ impl Walk<'_> {
         expr: &hir::Expr,
         contract: &mut Contract,
     ) {
+        contract.bind_receiver(receiver);
         let Some((types, result, params)) = self.lower.generic_value_signature(callee) else {
             return;
         };

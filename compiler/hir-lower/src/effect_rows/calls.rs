@@ -15,6 +15,7 @@ impl Contract {
             row,
             normal: Cond::always(),
             params: vec![],
+            receiver_rows: 0,
             binding_access: Vec::new(),
             bounds: BTreeMap::new(),
             result: Value::Plain,
@@ -210,6 +211,20 @@ impl Walk<'_> {
             }
         };
         let via_slot = virtual_call && !direct_super;
+        // A subclass can replace the entire method. An inherited virtual
+        // family has no binding between a base field and that replacement.
+        if via_slot
+            && contract.receiver_rows != 0
+            && let Some(owner) = self.lower.method_effect_owner(target)
+            && let hir::Type::Class(id) = self.lower.types[owner]
+            && self
+                .lower
+                .class_definition(self.lower.class_applications[id].template)
+                .modifier
+                != hir::ClassModifier::Final
+        {
+            contract.bind_receiver(None);
+        }
         let widened_normal = via_slot && !contract.normal.is_always();
         if via_slot {
             contract.normal = Cond::always();
@@ -237,6 +252,7 @@ impl Walk<'_> {
     ) -> Flow {
         // Only positive occurrences are sources. Reverse obligations are
         // evaluated against the single solution, never fed back as evidence.
+        self.observe_callback_inputs(args, &contract.params);
         let mut inferred = Substitution::new();
         let members = callee
             .map(|c| self.member_constraints(c.target, contract))
@@ -333,6 +349,14 @@ pub(super) fn positive_inputs(
         // A Nothing expression (also the absent payload of None) has no
         // callable delivery. It still supplies the empty lower bound at
         // every positive occurrence, without hiding other arguments.
+        (a, Value::Instance(base, rows)) => {
+            if positive {
+                for (i, row) in rows.iter().enumerate() {
+                    out.push((a.instance_row(i), row.clone()));
+                }
+            }
+            positive_inputs(a.arguments(), base, positive, out);
+        }
         (Value::Bottom, Value::Function(b)) => {
             if positive {
                 out.push((Row::empty(), b.row.clone()));

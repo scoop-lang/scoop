@@ -57,14 +57,17 @@ impl Lowerer {
                 }
             });
         let bounds = declaration.map(|d| d.bounds.clone()).unwrap_or_default();
-        Contract {
+        let mut contract = Contract {
+            receiver_rows: 0,
             binding_access: Vec::new(),
             params,
             result,
             row,
             normal,
             bounds,
-        }
+        };
+        self.specialize_receiver(id, &mut contract);
+        contract
     }
 
     fn check_published(&mut self, id: FunctionId, body: &Row, contract: &Contract) {
@@ -121,6 +124,14 @@ impl Lowerer {
         if let hir::FunctionKind::User(body) = &f.kind {
             let mut walk = Walk::new(self, functions, &body.locals, captures, mode, check);
             walk.pending_proofs = Some((id, &body.statements));
+            if contract.receiver_rows > 0
+                && let Some(param) = f.params.first()
+            {
+                let host =
+                    contract.receiver_value(walk.lower.erased_value(param.ty).arguments().clone());
+                walk.values
+                    .insert(ValueSource::Local(body.locals[param.local].binding), host);
+            }
             for (param, v) in f.params.iter().rev().zip(contract.params.iter().rev()) {
                 walk.values.insert(
                     ValueSource::Local(body.locals[param.local].binding),
@@ -210,6 +221,7 @@ impl Lowerer {
     pub(crate) fn check_effect_rows(&mut self) {
         use hir::SourceContextConstructor as Constructor;
         let saved = self.current_file;
+        self.prepare_instances();
         self.prepare_storage_contracts();
         let functions = self.functions.clone();
         self.index_capture_fields();
@@ -299,6 +311,7 @@ impl Lowerer {
             .enumerate()
             .map(|(i, k)| (k, i))
             .collect::<HashMap<_, _>>();
+        self.start_callback_limits();
         for &node in &nodes {
             let analysis =
                 self.evaluate_effect_node(node, &results, &captures, Mode::Recursive, false);
@@ -312,7 +325,7 @@ impl Lowerer {
             }
             for binding in analysis.values.keys() {
                 if !captures.contains_key(binding) {
-                    owners.insert(*binding, node);
+                    owners.entry(*binding).or_insert_with(Vec::new).push(node);
                 }
             }
             for binding in analysis.captures {
@@ -320,6 +333,7 @@ impl Lowerer {
             }
             graph.insert(node, analysis.dependencies.into_iter().collect::<Vec<_>>());
         }
+        self.finish_callback_limits(&mut results);
         // Ordinary locals are recomputed by each walk. Only a read from
         // another lexical body needs a value on an edge of the component.
         // Joining every temporary here would compare successive refinements
@@ -328,7 +342,7 @@ impl Lowerer {
         for (node, binding) in captured {
             live_captures.insert(binding);
             if let Some(owner) = owners.get(&binding) {
-                graph.get_mut(&node).unwrap().push(*owner);
+                graph.get_mut(&node).unwrap().extend(owner.iter().copied());
             }
         }
         for edges in graph.values_mut() {
@@ -386,7 +400,9 @@ impl Lowerer {
                         if recursive && !permissions {
                             value = value.without_permissions(true);
                         }
-                        if recursive && let Some(old) = captures.get(&binding) {
+                        if (recursive || self.inferred_writable(binding))
+                            && let Some(old) = captures.get(&binding)
+                        {
                             if let Some(join) = old.advance(&value) {
                                 value = join;
                             } else {
@@ -579,7 +595,7 @@ impl Lowerer {
         }
         let span = self.functions[id].span;
         for source in inherited {
-            let slot = match source {
+            let mut slot = match source {
                 DefaultOverrideSource::Local {
                     function,
                     type_arguments,
@@ -610,6 +626,9 @@ impl Lowerer {
                     slot
                 }
             };
+            slot.bind_receiver(None);
+            let mut implementation = implementation.clone();
+            implementation.bind_receiver(None);
             if !implementation.satisfies(&slot) {
                 let detail = if implementation.bounds.is_empty() && slot.bounds.is_empty() {
                     let excess = implementation.row.violations(&slot.row);
