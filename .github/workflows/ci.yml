@@ -285,4 +285,4 @@ jobs:
             --filter linux-aapcs64-arguments --filter 'generator-*' --filter 'check-generator*' \
             --filter pm-local-publish-and-install --filter doc-cli-api-data --filter cli-closed-output \
             --filter prebuilt-sysroot --filter pm-static-registry-build --filter byte-lookup-table \
-            --filter nested-result-projections
+            --filter nested-result-projections --filter effects-artifacts --filter effects-main-unknown
