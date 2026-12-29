@@ -1,6 +1,6 @@
 # 开发 sysroot 与发行准备
 
-开发与发行构建从三个源码根读取 Cone。`scoop.core` 和 `scoop.test` 位于 `sysroot/src`，含 std 和 platform 在内的 38 个基础库位于 `sysroot/libraries/base/src`，20 个图形及 UI 库位于 `sysroot/libraries/ui/src`。首次检出或更新 Scoop 提交后，在仓库根运行以下命令。
+开发与发行构建从三个源码根读取 Cone。`scoop.core` 和 `scoop.test` 位于 `sysroot/src`，含 std 和 platform 在内的基础库位于 `sysroot/libraries/base/src`，图形及 UI 库位于 `sysroot/libraries/ui/src`。开发构建跳过版本清单中各仓库 `exclude` 列出的目录。`scoop.printing` 和 `scoop.printing.ui` 依赖独立的 PDF 工程，需在相应库的工作区构建。首次检出或更新 Scoop 提交后，在仓库根运行以下命令。
 
 ```sh
 python3 scripts/checkout_libraries.py

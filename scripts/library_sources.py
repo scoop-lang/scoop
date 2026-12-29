@@ -34,10 +34,13 @@ def cone_directories(sysroot=SYSROOT):
     cones = {}
     for root in roots:
         source = root / "src"
+        excluded = LIBRARY_REPOSITORIES[root.name].get("exclude", ()) if root != sysroot else ()
         if root in (BASE, UI) and not source.is_dir():
             raise ValueError(f"missing {source}: run python3 scripts/checkout_libraries.py")
         for manifest in sorted(source.glob("*/Cone.toml")):
             directory = manifest.parent
+            if directory.name in excluded:
+                continue
             if directory.name in cones:
                 raise ValueError(
                     f"duplicate Cone directory {directory.name}: {cones[directory.name]} and {directory}"
