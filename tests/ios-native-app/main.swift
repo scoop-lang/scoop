@@ -19,12 +19,13 @@ var api = ScoopTestAppApi()
 var error = ScoopAppError()
 if CommandLine.arguments.contains("--fail") {
     host.fail = 1
-    precondition(scoop_app_init(&host, &api, &error) == SCOOP_APP_INIT_FAILED)
-    let message = String(decoding: UnsafeBufferPointer(start: error.bytes, count: Int(error.length)), as: UTF8.self)
-    precondition(message.contains("IllegalStateException"))
+    precondition(scoop_app_init(&host, &api, &error) == SCOOP_APP_INIT_OK)
+    precondition(error.bytes == nil && error.length == 0)
+    precondition(api.status == -1 && api.run == nil && api.close == nil)
     print("scoop-swift-init-failure-ok")
 } else {
     precondition(scoop_app_init(&host, &api, &error) == SCOOP_APP_INIT_OK)
+    precondition(api.status == 0)
     let app = App(api: api)
     app.run(11)
     let finished = DispatchSemaphore(value: 0)

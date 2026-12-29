@@ -14,7 +14,10 @@ exit = 0
 stdout = "100\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+    {actual = "${pure.diagnostics.0.severity}", equals = "warning"},
+    {actual = "${pure.diagnostics.0.code}", equals = "W1130"},
+]
 
 [[steps]]
 name = "app"
@@ -23,4 +26,7 @@ exit = 0
 stdout = "41\n-1\ndone\n"
 stderr = ""
 json = "stderr"
-diagnostics = []
+checks = [
+    {actual = "${app.diagnostics.0.severity}", equals = "warning"},
+    {actual = "${app.diagnostics.0.code}", equals = "W1130"},
+]

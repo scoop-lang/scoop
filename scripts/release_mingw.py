@@ -52,14 +52,14 @@ def registry_probe(sdk, work, targets, *, version):
     manifest = (
         'schema = 1\n[cone]\ngroup = "release.probe"\nname = "windows-ffi"\nversion = "0.1.0"\nkind = "executable"\n'
         "[dependencies]\n"
-        f'"scoop:scoop.regex" = "={version}"\n'
+        f'"scoop:scoop.regex" = {{ version = "={version}", registry = "local" }}\n'
         '[[native.sources]]\npath = "probe.c"\n'
     )
     (project / "Cone.toml").write_text(manifest, encoding="utf-8")
     (project / "probe.c").write_text(PROBE_C, encoding="utf-8")
     (project / "src/main.scoop").write_text(
         "package release.probe\nimport scoop.regex.*\n"
-        '@Extern(name = "smoke_value")\nprivate fun smokeValue(): Int\n'
+        '@Extern(name = "smoke_value")\nprivate fun smokeValue(): Int !{}\n'
         "@Unsafe fun main() {\n    val value = smokeValue()\n"
         '    val matched = Regex("[a-z]+").use { re -> re.matches("scoop") }\n'
         '    if (value == 42 && matched) println("Scoop release smoke")\n}\n',

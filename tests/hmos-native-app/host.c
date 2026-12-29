@@ -14,6 +14,7 @@ typedef struct {
 } HostApi;
 
 typedef struct {
+    int32_t status;
     int32_t (*run)(int32_t, void *);
     void *context;
     void (*close)(void *);
@@ -62,15 +63,15 @@ int main(int argc, char **argv) {
     assert(initialize(NULL, &app, &error) == SCOOP_APP_INIT_INVALID_ARGUMENT);
     assert(error.bytes == NULL && error.length == 0);
     int32_t status = initialize(&host, &app, &error);
+    assert(status == SCOOP_APP_INIT_OK);
+    assert(error.bytes == NULL && error.length == 0);
     if (fail) {
-        assert(status == SCOOP_APP_INIT_FAILED);
-        assert(error.bytes != NULL && error.length > 0);
-        assert(app.run == NULL && app.context == NULL);
+        assert(app.status == -1);
+        assert(app.run == NULL && app.context == NULL && app.close == NULL);
         puts("hmos-native-app-failure-ok");
         return 0;
     }
-    assert(status == SCOOP_APP_INIT_OK);
-    assert(error.bytes == NULL && error.length == 0);
+    assert(app.status == 0);
     assert(app.run(11, app.context) == 95);
     assert(app.run(12, app.context) == 101);
     assert(pthread_mutex_lock(&mutex) == 0);

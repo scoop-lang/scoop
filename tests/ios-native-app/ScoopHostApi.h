@@ -9,6 +9,7 @@ typedef struct ScoopTestHostApi {
 } ScoopTestHostApi;
 
 typedef struct ScoopTestAppApi {
+    int32_t status;
     int32_t (*run)(int32_t value, void *context);
     void *context;
     void (*close)(void *context);

@@ -5,7 +5,7 @@ import demo.data.*
 @CLayout struct Pair(val x: Double, val y: Double)
 
 @Extern(name = "probe_read")
-private fun readByte(): Int
+private fun readByte(): Int !{}
 
 @Extern(name = "probe_pair")
 private fun pair(
@@ -13,7 +13,7 @@ private fun pair(
     scale: Double,
     callback: FunPtr<(Int, Ptr<Unit>) -> Int>,
     context: Ptr<Unit>
-): Pair
+): Pair !{}
 
 private class Saved(val row: Sample)
 

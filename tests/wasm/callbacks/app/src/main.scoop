@@ -8,16 +8,16 @@ using(request: Context<Request>)
 fun current(): Int = request.n
 
 @Extern(name = "notify")
-fun notify(f: FunPtr<(Ptr<Unit>, Long, Int) -> Int>, data: Ptr<Unit>, n: Long, k: Int): Int
+fun notify(f: FunPtr<(Ptr<Unit>, Long, Int) -> Int>, data: Ptr<Unit>, n: Long, k: Int): Int !{}
 
 @Extern(name = "same_entry")
-fun same(a: FunPtr<(Ptr<Unit>, Long, Int) -> Int>, b: FunPtr<(Ptr<Unit>, Long, Int) -> Int>): Int
+fun same(a: FunPtr<(Ptr<Unit>, Long, Int) -> Int>, b: FunPtr<(Ptr<Unit>, Long, Int) -> Int>): Int !{}
 
 @Extern(name = "map_offset")
-fun mapOffset(f: FunPtr<(Ptr<Unit>, Long, Int) -> Long>, data: Ptr<Unit>): Long
+fun mapOffset(f: FunPtr<(Ptr<Unit>, Long, Int) -> Long>, data: Ptr<Unit>): Long !{}
 
 @Extern(name = "transform")
-fun transform(f: FunPtr<(Pair, Ptr<Unit>) -> Pair>, data: Ptr<Unit>): Pair
+fun transform(f: FunPtr<(Pair, Ptr<Unit>) -> Pair>, data: Ptr<Unit>): Pair !{}
 
 fun expect(value: Boolean) {
     if (!value) {

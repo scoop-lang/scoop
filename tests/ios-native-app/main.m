@@ -15,6 +15,7 @@ int main(void) {
         ScoopTestAppApi app = {0};
         ScoopAppError error = {0};
         assert(scoop_app_init(&host, &app, &error) == SCOOP_APP_INIT_OK);
+        assert(app.status == 0);
         assert(app.run(11, app.context) == 90);
         dispatch_semaphore_t finished = dispatch_semaphore_create(0);
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{

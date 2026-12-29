@@ -229,13 +229,17 @@ cargo clippy --workspace --all-targets
 cargo test --workspace
 ```
 
-正式 CLI fixture 使用配套命令和已准备的开发 sysroot。runner 默认从 `target/debug` 读取工具。先构建配套命令，再用新驱动安装测试需要的生成器。
+正式 CLI fixture 使用配套命令和已准备的开发 sysroot。runner 默认从 `target/debug` 读取工具。先检出配套基础库并构建命令，再用新驱动在独立目录安装测试需要的生成器。公开 registry 中旧版基础库的效应契约尚未迁移，开发验收使用[本地暂存的候选库](scripts/README.md)。
 
 ```sh
 cargo build -p scoop -p scoopc -p scoop-linker -p scoop-lsp -p scoop-pm -p scoop-pgo --bins
 export SCOOP_SYSROOT="$PWD/sysroot"
+export SCOOP_HOME="$(mktemp -d)"
+python3 scripts/checkout_libraries.py --only base
+python3 -m pip install tomli-w==1.2.0
+python3 scripts/release_registry.py --scoop target/debug/scoop
 for name in codec cli db; do
-  target/debug/scoop install "scoop:scoop-$name-generator:0.1.0"
+  target/debug/scoop install "scoop:scoop-$name-generator:0.1.0" --registry local --offline
 done
 python3 -m unittest discover -s tests/fixture_runner/tests
 python3 tests/run_fixtures.py --all

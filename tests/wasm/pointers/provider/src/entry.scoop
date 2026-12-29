@@ -6,6 +6,6 @@ package demo.data
 
 @NoGC public fun add(x: Int): Int = x + 40
 
-public fun pointer(): FunPtr<(Pair) -> Pair> = ::update
+public fun pointer(): FunPtr<(Pair) -> Pair !{}> = ::update
 
-public fun number(): FunPtr<(Int) -> Int> = ::add
+public fun number(): FunPtr<(Int) -> Int !{}> = ::add
