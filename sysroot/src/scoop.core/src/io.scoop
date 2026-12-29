@@ -1,22 +1,32 @@
 /**
  * Writes UTF-8 text to standard output without adding a line terminator.
  */
-public fun write(message: String) {
+public fun write(message: String) !{} {
     @Unsafe {
-        message.withUtf8Bytes<Unit>(fun(pointer: Ptr<UInt8>, length: Long) {
-            @Unsafe { coreStdoutWrite(pointer, length) }
-        })
+        message
+            .withUtf8Bytes<Unit>(
+                fun(pointer: Ptr<UInt8>, length: Long) {
+                    @Unsafe {
+                        coreStdoutWrite(pointer, length)
+                    }
+                }
+            )
     }
 }
 
 /**
  * Writes UTF-8 text to standard error without adding a line terminator.
  */
-public fun writeError(message: String) {
+public fun writeError(message: String) !{} {
     @Unsafe {
-        message.withUtf8Bytes<Unit>(fun(pointer: Ptr<UInt8>, length: Long) {
-            @Unsafe { coreStderrWrite(pointer, length) }
-        })
+        message
+            .withUtf8Bytes<Unit>(
+                fun(pointer: Ptr<UInt8>, length: Long) {
+                    @Unsafe {
+                        coreStderrWrite(pointer, length)
+                    }
+                }
+            )
     }
 }
 
@@ -24,30 +34,57 @@ public fun writeError(message: String) {
  * Flushes the standard output stream. It does not flush standard error or promise line-level
  * atomicity.
  */
-public fun flushOutput() { @Unsafe { coreFlushStdout() } }
+public fun flushOutput() !{} {
+    @Unsafe {
+        coreFlushStdout()
+    }
+}
+
+private fun writeLine(message: String) !{} {
+    write(message)
+    write("\n")
+}
+
+private fun writeErrorLine(message: String) !{} {
+    writeError(message)
+    writeError("\n")
+}
+
+// Select the implementation described by the caller's structural requirement.
+// The public operations retain the independent nominal ToString bound.
+private fun <T, effect E> printedText(value: T): String !E
+    where requires(x: T) {
+        x.toString(): String !E
+    } = value.toString()
 
 /**
  * Writes the value's ToString result to standard output without a line terminator.
  */
-public fun <T : ToString> print(value: T) = write(value.toString())
+public fun <T : ToString, effect E> print(value: T) !E
+    where requires(x: T) {
+        x.toString(): String !E
+    } = write(printedText(value))
 
 /**
  * Writes the value's ToString result followed by a newline to standard output.
  */
-public fun <T : ToString> println(value: T) {
-    write(value.toString())
-    write("\n")
-}
+public fun <T : ToString, effect E> println(value: T) !E
+    where requires(x: T) {
+        x.toString(): String !E
+    } = writeLine(printedText(value))
 
 /**
  * Writes the value's ToString result to standard error without a line terminator.
  */
-public fun <T : ToString> eprint(value: T) = writeError(value.toString())
+public fun <T : ToString, effect E> eprint(value: T) !E
+    where requires(x: T) {
+        x.toString(): String !E
+    } = writeError(printedText(value))
 
 /**
  * Writes the value's ToString result followed by a newline to standard error.
  */
-public fun <T : ToString> eprintln(value: T) {
-    writeError(value.toString())
-    writeError("\n")
-}
+public fun <T : ToString, effect E> eprintln(value: T) !E
+    where requires(x: T) {
+        x.toString(): String !E
+    } = writeErrorLine(printedText(value))

@@ -38,7 +38,24 @@ pub(super) fn project(
         .ok_or(Error::MissingOrigin(subject))?
         .origin();
     let origin = local_origin(export, definition, subject)?;
-    project_with_origin(entities, function_id, origin)
+    let mut body = project_with_origin(entities, function_id, origin)?;
+    if super::lexical_body(export, function_id)
+        && let Some(contract) = export.effect_contracts.get(&function_id)
+        && let Some(record) = body.take()
+    {
+        let signatures = crate::production::signatures::HirInterfaceSignatureProjector::from_inputs(
+            entities.inputs().type_inputs,
+        );
+        let binders = signatures
+            .function_binders(function)
+            .map_err(Error::Signature)?;
+        let projected = crate::effect_rows::SignatureContract::project(contract, |ty| {
+            entities.type_key(*ty, &binders)
+        })
+        .map_err(Error::Entity)?;
+        body = Some(record.with_lexical_effects(projected));
+    }
+    Ok(body)
 }
 
 pub(in crate::production::default_templates) fn project_with_origin(

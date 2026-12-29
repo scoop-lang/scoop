@@ -29,24 +29,28 @@ impl Lowerer {
             self.types[contract.subject],
             Type::Param(_) | Type::Companion(_)
         ) {
-            let binding = self
+            if let Some(requirement) = self
                 .type_params_in_scope
                 .iter()
                 .flat_map(|parameter| &parameter.requirements)
                 .find(|requirement| requirement.contract == *contract)
-                .map(|requirement| Binding::Forwarded(requirement.id))
-                .ok_or_else(|| {
-                    RequirementFailure::new(
-                        scoop_source::DiagnosticCode::E0621,
-                        format!(
-                            "type `{}` does not provide the exact member requirement",
-                            self.type_name(contract.subject)
-                        ),
-                    )
-                })?;
-            self.checked_member_requirements
-                .insert(key, binding.clone());
-            return Ok(binding);
+            {
+                let binding = Binding::Forwarded(requirement.id);
+                self.checked_member_requirements
+                    .insert(key, binding.clone());
+                return Ok(binding);
+            }
+            if !matches!(contract.call, hir::RequiredCallKind::Method { .. })
+                || self.parameter_nominal_bounds(contract.subject).is_empty()
+            {
+                return Err(RequirementFailure::new(
+                    scoop_source::DiagnosticCode::E0621,
+                    format!(
+                        "type `{}` does not provide the exact member requirement",
+                        self.type_name(contract.subject)
+                    ),
+                ));
+            }
         }
         self.active_member_requirements.insert(id);
         let result = self.build_member_requirement(contract);

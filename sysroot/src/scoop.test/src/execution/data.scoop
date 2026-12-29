@@ -28,7 +28,7 @@ public enum TestPhase {
  */
 public struct TestAction(
     /** Test body or hook invoked by the test runner. */
-    val call: () -> Unit,
+    val call: () -> Unit !{Throw<Throwable>},
     /** Source location used when reporting a test failure. */
     val location: SourceLocation = currentSourceLocation()
 )

@@ -141,6 +141,7 @@ fn property(name: &str, ty: &str) -> Decl {
         ty: Some(ty_named(ty)),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(call(ty, Vec::new()))),

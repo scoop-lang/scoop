@@ -29,7 +29,7 @@ impl Lowerer {
                     &decl.name.text,
                     crate::namespace::is_file_private(decl.visibility),
                 )
-                .map(crate::namespace::TopLevelTypeTarget::description)
+                .map(|target| self.type_conflict_description(target))
         } else {
             self.type_namespace_conflict(
                 owner,

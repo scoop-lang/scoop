@@ -111,8 +111,8 @@ fn struct_elements_and_field_through_subscript() {
             ],
         ),
     ]);
-    let module = lower_user(file).expect("struct element program must lower");
-    let body = match &module.functions[module.entry()].kind {
+    let module = library_export(file).expect("struct element program must lower");
+    let body = match &module.functions[library_main(&module)].kind {
         FunctionKind::User(body) => body,
         FunctionKind::Intrinsic(_)
         | FunctionKind::Extern(_)

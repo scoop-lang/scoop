@@ -11,7 +11,7 @@ pub(super) const MARKERS: &str =
     include_str!("../../../../../sysroot/src/scoop.test/src/markers.scoop");
 pub(super) const SELECTION_DECL: &str = "package scoop.test.execution\n\
     @Extern(name = \"test_selected\", abi = \"scoop\")\n\
-    public fun isTestSelected(arguments: Array<String>, caseIndex: String, ignored: Boolean, caseName: String): Boolean";
+    public fun isTestSelected(arguments: Array<String>, caseIndex: String, ignored: Boolean, caseName: String): Boolean !{Throw<Throwable>}";
 
 pub(super) fn marker_core() -> TrustedCoreFixture {
     let mut source = crate::tests::complete_core_file();
@@ -81,9 +81,9 @@ pub(super) fn parsed_sources(
                 "src/execution/report.scoop",
                 "package scoop.test.execution\n\
                  @Extern(name = \"test_report\", abi = \"scoop\")\n\
-                 public fun runSelectedTestCase(arguments: Array<String>, caseIndex: String, caseName: String, useProcess: Boolean, location: SourceLocation, initialize: () -> TestActions): Boolean\n\
+                 public fun runSelectedTestCase(arguments: Array<String>, caseIndex: String, caseName: String, useProcess: Boolean, location: SourceLocation, initialize: () -> TestActions !{Throw<Throwable>}): Boolean !{Throw<Throwable>}\n\
                  @Extern(name = \"test_complete\", abi = \"scoop\")\n\
-                 public fun finishTestRun(arguments: Array<String>, status: Int): Int",
+                 public fun finishTestRun(arguments: Array<String>, status: Int): Int !{Throw<Throwable>}",
                 SourceRole::Production,
             ),
             (

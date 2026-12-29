@@ -57,8 +57,8 @@ fn validates_and_preserves_coroutine_core_contract() {
     let task = module
         .interfaces
         .iter()
-        .find_map(|(_, interface)| (interface.name == "SuspendTask").then_some(interface))
-        .expect("SuspendTask interface");
+        .find_map(|(_, interface)| (interface.name == "CoroutineBody").then_some(interface))
+        .expect("CoroutineBody interface");
     assert_eq!(task.type_params.len(), 1);
     assert!(module.functions[module.interface_methods[task.methods[0]].function].is_suspend);
 

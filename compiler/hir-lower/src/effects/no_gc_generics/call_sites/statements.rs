@@ -22,6 +22,9 @@ impl Lowerer {
                         self.collect_generic_calls_in_expr(&plan.result, out);
                     }
                 }
+                hir::StatementKind::EffectScope { body, .. } => {
+                    self.collect_generic_calls_in_statements(body, out);
+                }
                 hir::StatementKind::ContextScope { value, body } => {
                     self.collect_generic_calls_in_expr(value, out);
                     self.collect_generic_calls_in_statements(body, out);

@@ -175,7 +175,8 @@ static bool continues_expression(TSLexer *lexer, bool arm) {
   if (lexer->lookahead == '!') {
     lexer->advance(lexer, false);
     if (lexer->lookahead != 'i')
-      return !arm && (lexer->lookahead == '!' || lexer->lookahead == '=');
+      return !arm && (lexer->lookahead == '!' || lexer->lookahead == '=' ||
+                      lexer->lookahead == '{' || lexer->lookahead == '(');
   }
   switch (lexer->lookahead) {
   case '.':
@@ -223,7 +224,8 @@ static bool continues_expression(TSLexer *lexer, bool arm) {
   return strcmp(word, "is") == 0 || strcmp(word, "in") == 0 ||
          strcmp(word, "as") == 0 || strcmp(word, "else") == 0 ||
          strcmp(word, "catch") == 0 || strcmp(word, "finally") == 0 ||
-         strcmp(word, "where") == 0 || strcmp(word, "by") == 0;
+         strcmp(word, "where") == 0 || strcmp(word, "by") == 0 ||
+         strcmp(word, "forbids") == 0;
 }
 
 bool tree_sitter_scoop_external_scanner_scan(void *payload, TSLexer *lexer,

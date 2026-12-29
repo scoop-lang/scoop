@@ -84,11 +84,12 @@ fn pending_method_json_keeps_owner_binders_context_and_every_parameter_calling_f
         r#"
         public interface Marker {}
         public class Payload<T>(public val value: T)
+        public effect Current<T>(Payload<T>)
         public interface Copies<T> {
             public fun copy(first: T, second: T = first): T
             public fun count(vararg items: Int): Int
             public fun total(vararg items: Int = [1]): Int
-            context(current: Payload<T>) public fun read(): T
+            using(current: Current<T>) public fun read(): T
         }
         class Holder<T: Marker> : Copies<T>
         fun <T: Marker> call(value: Holder<T>, item: T): T {
@@ -142,7 +143,7 @@ fn inherited_context_signature_keeps_the_synthesized_methods_actual_source_file(
     });
     compile_files(
         &[
-            ("src/contracts.scoop", "class Payload<T>(val value: T)\ninterface Reader<T> { context(input: Payload<T>) fun read(): T }"),
+            ("src/contracts.scoop", "class Payload<T>(val value: T)\neffect Current<T>(Payload<T>)\ninterface Reader<T> { using(input: Current<T>) fun read(): T }"),
             ("src/model.scoop", "class Model<T> : Reader<T>"),
         ],
         &mut generator,

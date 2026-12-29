@@ -40,6 +40,11 @@ pub struct Statement {
 #[derive(Debug, Clone)]
 pub enum StatementKind {
     MemberRequirementCall(Box<MemberRequirementCall>),
+    /// Static elimination after evaluating all payloads in the outer scope.
+    EffectScope {
+        keys: Vec<TypeId>,
+        body: Vec<Statement>,
+    },
     ContextScope {
         value: Expr,
         body: Vec<Statement>,
@@ -187,6 +192,10 @@ pub enum ExprKind {
     /// No normal value exists at this control-flow position.
     Unreachable,
     MaybeUninit(MaybeUninitOperation<Box<Expr>>),
+    /// A direct read of a bound payload box or an optional box.
+    ContextQuery {
+        required: bool,
+    },
     ContextLookup(crate::ContextRequirementRef),
     /// Raw bytes embedded by a compiler input intrinsic.
     ByteArrayLiteral(Vec<u8>),

@@ -31,6 +31,30 @@ pub(super) fn project(
         .project_binder_list(parameters, &binders)
         .map_err(invalid)?;
     let (supertypes, shape) = shapes::project(export, local, owner, &binders)?;
+    let mut effects = Vec::new();
+    for (&(declaration, parent), value) in &export.supertype_effects {
+        if declaration != owner {
+            continue;
+        }
+        let signature = signatures.map_type(parent, &binders).map_err(invalid)?;
+        let index = supertypes
+            .values()
+            .iter()
+            .position(|ty| ty == &signature)
+            .ok_or_else(|| invalid("effect contract has no matching direct supertype"))?;
+        if effects.is_empty() {
+            effects.resize(supertypes.values().len(), crate::effect_rows::Value::Plain);
+        }
+        effects[index] = value.clone();
+    }
+    let supertype_effects = (!effects.is_empty())
+        .then(|| {
+            crate::effect_rows::SignatureValues::project(&effects, |ty| {
+                signatures.map_type(*ty, &binders)
+            })
+        })
+        .transpose()
+        .map_err(invalid)?;
     let visibility = match local {
         LocalNominalId::Class(id) => export.classes[id].access.declared,
         LocalNominalId::Interface(id) => export.interfaces[id].access.declared,
@@ -70,6 +94,17 @@ pub(super) fn project(
         release_policy(export, local, parameters)?,
         class_primary::project(export, local)?,
     )
+    .with_effect(match local {
+        LocalNominalId::Class(id) => export.classes[id]
+            .effect
+            .as_ref()
+            .map(|effect| {
+                effect.try_map_alias(|set| set.try_map(|ty| signatures.map_type(*ty, &binders)))
+            })
+            .transpose()
+            .map_err(invalid)?,
+        _ => None,
+    })
     .with_sealed_subtypes(
         inheritance_family(export, local)
             .and_then(InheritanceFamily::subtypes)
@@ -110,6 +145,7 @@ pub(super) fn project(
         shape,
         details,
     )
+    .and_then(|record| record.with_supertype_effects(supertype_effects))
     .map_err(invalid)
 }
 

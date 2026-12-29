@@ -23,7 +23,7 @@ fn ordinary_member_calls_can_use_structural_comparison() {
 
 #[test]
 fn explicit_operator_interface_uses_its_declared_implementation() {
-    lower_user_output(
+    library_output(
         scoop_parser::parse(
             r#"
         interface EqualOperator<T> {

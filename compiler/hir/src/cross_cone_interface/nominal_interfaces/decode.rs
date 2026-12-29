@@ -11,6 +11,7 @@ pub struct DecodedNominalInterfaceRecordV1 {
     pub(super) nested_bindings: DecodedCanonicalPersistentIdsV1<PersistentExportBindingId>,
     pub(super) source_shape: DecodedNominalSourceShapeV1,
     pub(super) details: DecodedNominalDeclarationDetailsV1,
+    supertype_effects: Option<Box<SignatureValues<DecodedSignatureTypeKey>>>,
 }
 
 impl DecodedNominalInterfaceRecordV1 {
@@ -53,6 +54,11 @@ impl DecodedNominalInterfaceRecordV1 {
             .details
             .resolve(resolver)
             .map_err(NominalInterfaceRecordResolutionError::DeclarationDetails)?;
+        let supertype_effects = self
+            .supertype_effects
+            .map(|effects| effects.resolve(|label| label.resolve(resolver)))
+            .transpose()
+            .map_err(NominalInterfaceRecordResolutionError::EffectLabel)?;
         NominalInterfaceRecordV1::try_new(
             declaration,
             self.kind,
@@ -64,13 +70,14 @@ impl DecodedNominalInterfaceRecordV1 {
             source_shape,
             details,
         )
+        .and_then(|record| record.with_supertype_effects(supertype_effects))
         .map_err(NominalInterfaceRecordResolutionError::Record)
     }
 }
 
 impl WireEncode for DecodedNominalInterfaceRecordV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(9)?;
+        encoder.map(9 + u64::from(self.supertype_effects.is_some()))?;
         encoder.field(1)?;
         self.declaration.encode(encoder)?;
         encoder.field(2)?;
@@ -88,13 +95,28 @@ impl WireEncode for DecodedNominalInterfaceRecordV1 {
         encoder.field(8)?;
         self.source_shape.encode(encoder)?;
         encoder.field(9)?;
-        self.details.encode(encoder)
+        self.details.encode(encoder)?;
+        if let Some(effects) = &self.supertype_effects {
+            encoder.field(10)?;
+            effects.encode(encoder)?;
+        }
+        Ok(())
     }
 }
 
 impl WireDecode for DecodedNominalInterfaceRecordV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(9)?;
+        let fields = decoder.map()?;
+        if !matches!(fields, 9 | 10) {
+            return Err(WireError::new(
+                scoop_wire::WireErrorKind::InvalidLength {
+                    expected: 9,
+                    actual: fields,
+                },
+                decoder.path().clone(),
+                Some(decoder.position()),
+            ));
+        }
         Ok(Self {
             declaration: decoder.field(1, DecodedSourceNominalId::decode)?,
             kind: decoder.field(2, PublicNominalKindV1::decode)?,
@@ -105,6 +127,11 @@ impl WireDecode for DecodedNominalInterfaceRecordV1 {
             nested_bindings: decoder.field(7, DecodedCanonicalPersistentIdsV1::decode)?,
             source_shape: decoder.field(8, DecodedNominalSourceShapeV1::decode)?,
             details: decoder.field(9, DecodedNominalDeclarationDetailsV1::decode)?,
+            supertype_effects: if fields == 10 {
+                Some(Box::new(decoder.field(10, SignatureValues::decode)?))
+            } else {
+                None
+            },
         })
     }
 }

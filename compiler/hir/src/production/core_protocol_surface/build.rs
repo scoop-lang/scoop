@@ -61,6 +61,14 @@ impl CoreCompilerProtocolSurfaceV1 {
 
         let exceptions = protocols.exceptions;
         let exception_protocol = CoreExceptionProtocolV1 {
+            recoverable_exception: concrete(class_nominal(
+                export,
+                exceptions.recoverable_exception,
+            )?)?,
+            resource_use_exception: concrete(class_nominal(
+                export,
+                exceptions.resource_use_exception,
+            )?)?,
             throwable: concrete(class_nominal(export, exceptions.throwable.class())?)?,
             throwable_constructor: constructor(export, protocols, exceptions.throwable.callable())?,
             unwrap_exception: concrete(class_nominal(

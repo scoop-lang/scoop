@@ -145,48 +145,34 @@ fn finish(
         .signatures
         .project_binder_list(&[], &[])
         .map_err(CallableProjectionError::Signature)?;
-    let effects = match implementation {
-        PropertyAccessorImplementation::Body(function)
-        | PropertyAccessorImplementation::StorageBody(function)
-        | PropertyAccessorImplementation::AbstractSlot(function) => {
-            let function = &projection.export.functions[function];
+    let (effects, context_parameters, availability, contract) = match implementation {
+        PropertyAccessorImplementation::Body(id)
+        | PropertyAccessorImplementation::StorageBody(id)
+        | PropertyAccessorImplementation::AbstractSlot(id) => {
+            let function = &projection.export.functions[id];
             let binders = projection
                 .signatures
                 .function_binders(function)
                 .map_err(CallableProjectionError::Signature)?;
-            effects::function(&projection.export.extern_functions, function, &binders)
+            (
+                effects::function(&projection.export.extern_functions, function, &binders)
+                    .map_err(CallableProjectionError::Effects)?,
+                super::parameters::context(&projection.signatures, function, &binders)
+                    .map_err(CallableProjectionError::Parameters)?,
+                super::functions::project_availability(projection, function, &binders)?,
+                super::functions::project_contract(projection, id, &binders)?,
+            )
         }
-        PropertyAccessorImplementation::Storage | PropertyAccessorImplementation::Constant => {
-            effects::accessor(attributes)
-        }
-    }
-    .map_err(CallableProjectionError::Effects)?;
-    let context_parameters = match implementation {
-        PropertyAccessorImplementation::Body(function)
-        | PropertyAccessorImplementation::StorageBody(function)
-        | PropertyAccessorImplementation::AbstractSlot(function) => {
-            let function = &projection.export.functions[function];
-            let binders = projection
-                .signatures
-                .function_binders(function)
-                .map_err(CallableProjectionError::Signature)?;
-            super::parameters::context(&projection.signatures, function, &binders)
-                .map_err(CallableProjectionError::Parameters)?
-        }
-        PropertyAccessorImplementation::Storage | PropertyAccessorImplementation::Constant => {
-            Vec::new()
-        }
-    };
-    let availability = match implementation {
-        PropertyAccessorImplementation::Body(function)
-        | PropertyAccessorImplementation::StorageBody(function)
-        | PropertyAccessorImplementation::AbstractSlot(function) => {
-            super::functions::project_availability(
+        PropertyAccessorImplementation::Storage | PropertyAccessorImplementation::Constant => (
+            effects::accessor(attributes).map_err(CallableProjectionError::Effects)?,
+            Vec::new(),
+            None,
+            native_storage_contract(
                 projection,
-                &projection.export.functions[function],
-            )?
-        }
-        PropertyAccessorImplementation::Storage | PropertyAccessorImplementation::Constant => None,
+                property,
+                interface.accessors().setter() == Some(accessor),
+            )?,
+        ),
     };
     crate::CallableDeclarationRecordV1::try_new(
         CallableTemplateOrigin::Accessor(accessor),
@@ -201,8 +187,38 @@ fn finish(
         super::slots::accessor(projection.export, implementation)?,
         context_parameters,
     )
-    .map(|record| record.with_availability(availability))
+    .map(|record| {
+        record
+            .with_availability(availability)
+            .with_effect_contract(contract)
+    })
     .map_err(CallableProjectionError::Record)
+}
+
+fn native_storage_contract(
+    projection: &CallableProjection<'_>,
+    property: &crate::Property,
+    setter: bool,
+) -> Result<Option<crate::effect_rows::SignatureContract<SignatureTypeKey>>, CallableProjectionError>
+{
+    let crate::PropertyRepresentation::NativeStorage { storage } = property.representation else {
+        return Ok(None);
+    };
+    let Some(getter) = projection.export.native_storage_contracts.get(&storage) else {
+        return Ok(None);
+    };
+    let mut contract = getter.clone();
+    if setter {
+        contract.params.push(std::mem::replace(
+            &mut contract.result,
+            crate::effect_rows::Value::Plain,
+        ));
+    }
+    crate::effect_rows::SignatureContract::project(&contract, |label| {
+        projection.signatures.map_type(*label, &[])
+    })
+    .map(Some)
+    .map_err(CallableProjectionError::Signature)
 }
 
 fn property_interface<'a>(

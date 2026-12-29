@@ -100,6 +100,14 @@ impl ImportedCoreIterationProtocol {
 }
 
 impl ImportedCoreExceptionProtocol {
+    pub fn recoverable_exception(&self) -> ImportedHirNominal<PersistentTypeId> {
+        self.recoverable_exception
+    }
+
+    pub fn resource_use_exception(&self) -> ImportedHirNominal<PersistentTypeId> {
+        self.resource_use_exception
+    }
+
     pub fn missing_context_exception(&self) -> ImportedHirNominal<PersistentTypeId> {
         self.missing_context_exception
     }

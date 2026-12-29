@@ -93,6 +93,8 @@ pub(super) fn symbol_kind(kind: SyntaxKind, parent: Option<SyntaxKind>) -> Optio
             SymbolKind::METHOD
         }
         SyntaxKind::FunctionDecl => SymbolKind::FUNCTION,
+        SyntaxKind::EffectDecl | SyntaxKind::EffectAliasDecl => SymbolKind::EVENT,
+        SyntaxKind::EffectParameter => SymbolKind::TYPE_PARAMETER,
         SyntaxKind::PropertyDecl => SymbolKind::PROPERTY,
         SyntaxKind::FieldDecl => SymbolKind::FIELD,
         SyntaxKind::StructDecl => SymbolKind::STRUCT,

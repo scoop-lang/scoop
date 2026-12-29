@@ -35,7 +35,7 @@ internal fun caughtChildFailureWaitsForCleanup() {
     val siblingPause = BoundaryPause()
     val cleanup = BoundaryGate()
     val result = BoundaryResult()
-    context(BoundaryContext("request")) {
+    handle(Context(BoundaryContext("request"))) {
         startCoroutine<Unit>(
             suspend {
                 coroutineScope {
@@ -106,7 +106,7 @@ internal fun caughtChildFailureWaitsForCleanup() {
         "pending scope failure cancelled unrelated work"
     )
     boundaryCheck(!state.pending!!.isCompleted && !state.caught, "caller resumed before cleanup")
-    context(BoundaryContext("resumer")) {
+    handle(Context(BoundaryContext("resumer"))) {
         cleanup.signal()
         boundaryCheck(boundaryContext() == "resumer", "resume changed caller Context")
     }

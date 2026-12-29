@@ -58,6 +58,7 @@ impl Lowerer {
             self.current_file = file;
             self.current_owner = Some(owner);
             self.type_params_in_scope = self.owner_type_params(owner);
+            self.check_inherited_callback_slots(owner);
             let before_delegation = self.diagnostics.len();
             let forwarders = self.declare_interface_forwarders(owner);
             let delegation_failed = self.diagnostics.len() != before_delegation;

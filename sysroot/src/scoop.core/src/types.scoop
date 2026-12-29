@@ -6,7 +6,7 @@ public interface Equals<T> {
     /**
      * Returns whether this value and the operand are equal under the implementing type's contract.
      */
-    public operator fun equals(other: T): Boolean
+    public operator fun equals(other: T): Boolean !{Throw<Throwable>}
 }
 
 /**
@@ -16,7 +16,7 @@ public interface ToString {
     /**
      * Returns the value's textual representation.
      */
-    public fun toString(): String
+    public fun toString(): String !{Throw<Throwable>}
 }
 
 /**
@@ -27,37 +27,44 @@ public interface Hash {
     /**
      * Returns the value's hash. Equal values must produce equal hashes.
      */
-    public fun hash(): Long
+    public fun hash(): Long !{Throw<Throwable>}
 }
 
 /**
  * A transparent alias for [Int8] with the same representation and operations.
  */
 public typealias Byte = Int8
+
 /**
  * A transparent alias for [Int16] with the same representation and operations.
  */
 public typealias Short = Int16
+
 /**
  * A transparent alias for [Int] with the same representation and operations.
  */
 public typealias Int32 = Int
+
 /**
  * A transparent alias for [Long] with the same representation and operations.
  */
 public typealias Int64 = Long
+
 /**
  * A transparent alias for [UInt8] with the same representation and operations.
  */
 public typealias UByte = UInt8
+
 /**
  * A transparent alias for [UInt16] with the same representation and operations.
  */
 public typealias UShort = UInt16
+
 /**
  * A transparent alias for [UInt] with the same representation and operations.
  */
 public typealias UInt32 = UInt
+
 /**
  * A transparent alias for [ULong] with the same representation and operations.
  */
@@ -71,47 +78,63 @@ public struct Boolean : Not<Boolean>, Equals<Boolean>, ToString, Hash {
     /**
      * Compares the two logical values.
      */
-    public override operator fun equals(other: Boolean): Boolean =
-        if (this) { other } else { !other }
-
+    public override operator fun equals(other: Boolean): Boolean = if (this) {
+        other
+    } else {
+        !other
+    }
 
     /**
      * Returns false for true and true for false.
      */
     @Intrinsic("boolean_not")
-    public override operator fun not(): Boolean
+    public override operator fun not(): Boolean !{}
 
     /**
      * Returns `true` or `false`.
      */
-    public override fun toString(): String = if (this) { "true" } else { "false" }
+    public override fun toString(): String = if (this) {
+        "true"
+    } else {
+        "false"
+    }
 
     /**
      * Returns a hash consistent with Boolean equality.
      */
-    public override fun hash(): Long = if (this) { 1L } else { 0L }
+    public override fun hash(): Long = if (this) {
+        1L
+    } else {
+        0L
+    }
 
     /**
      * Inspection and serialization operations for this value type.
      */
-    public companion object : ValueEncoder<Boolean>, ValueDecoder<Boolean>, ValueInspector<Boolean> {
+    public companion object :
+        ValueEncoder<Boolean>,
+        ValueDecoder<Boolean>,
+        ValueInspector<Boolean> {
         /**
          * Exposes the value as a typed scalar observation.
          */
-        public override fun inspect(value: Boolean): ValueView =
-            ValueObservation(typeInfo<Boolean>().type, None, { ValueShape.Scalar(ScalarValue.Boolean(value)) })
+        public override fun inspect(value: Boolean): ValueView = ValueObservation(
+            typeInfo<Boolean>().type,
+            None,
+            { ValueShape.Scalar(ScalarValue.Boolean(value)) }
+        )
 
         /**
          * Writes the scalar value through the corresponding single-value encoding operation.
          */
-        public override fun encode(value: Boolean, encoder: Encoder): Unit =
-            encoder.singleValue().writeBoolean(value)
+        public override fun encode(value: Boolean, encoder: Encoder): Unit = encoder
+            .singleValue()
+            .writeBoolean(value)
 
         /**
          * Reads the scalar through the corresponding decoding operation.
          */
-        public override fun decode(decoder: Decoder): Boolean =
-            decoder.singleValue().readBoolean()
+        public override fun decode(decoder: Decoder): Boolean = decoder.singleValue().readBoolean()
     }
 }
 

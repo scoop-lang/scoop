@@ -74,16 +74,22 @@ public class CoroutineScope internal constructor(
     /**
      * Starts a child returning Unit and returns its job for cancellation or joining.
      */
-    public fun launch(block: suspend CoroutineScope.() -> Unit): Job = async(block)
+    public fun <effect E> launch(
+        block: suspend CoroutineScope.() -> Unit !E
+    ): Job !(E - {Context<Job>} + {Throw<Throwable>}) = async(block)
 
     /** Starts a child on the selected executor while retaining this scope's job parent. */
-    public fun launch(executor: CoroutineExecutor, block: suspend CoroutineScope.() -> Unit): Job =
-        async(executor, block)
+    public fun <effect E> launch(
+        executor: CoroutineExecutor,
+        block: suspend CoroutineScope.() -> Unit !E
+    ): Job !(E - {Context<Job>} + {Throw<Throwable>}) = async(executor, block)
 
     /**
      * Starts a child that produces a result and returns a deferred handle.
      */
-    public fun <T> async(block: suspend CoroutineScope.() -> T): Deferred<T> = startStructuredTask(
+    public fun <T, effect E> async(
+        block: suspend CoroutineScope.() -> T !E
+    ): Deferred<T> !(E - {Context<Job>} + {Throw<Throwable>}) = startStructuredTask(
         Some(job),
         executor,
         parentRegistration(),
@@ -93,10 +99,10 @@ public class CoroutineScope internal constructor(
     )
 
     /** Starts a child returning a result on the selected executor. */
-    public fun <T> async(
+    public fun <T, effect E> async(
         executor: CoroutineExecutor,
-        block: suspend CoroutineScope.() -> T
-    ): Deferred<T> = startStructuredTask(
+        block: suspend CoroutineScope.() -> T !E
+    ): Deferred<T> !(E - {Context<Job>} + {Throw<Throwable>}) = startStructuredTask(
         Some(job),
         Some(executor),
         parentRegistration(),
@@ -123,13 +129,13 @@ public fun ensureActive() {
     }
 }
 
-private fun <T> startStructuredTask(
+private fun <T, effect E> startStructuredTask(
     parent: Job?,
     executor: CoroutineExecutor?,
     preferredRegistration: ExecutorTask?,
     dispatched: Boolean,
     propagatesFailure: Boolean,
-    block: suspend CoroutineScope.() -> T
+    block: suspend CoroutineScope.() -> T !E
 ): Deferred<T> {
     val task = Deferred<T>(parent, propagatesFailure)
     when (parent) {
@@ -145,20 +151,20 @@ private fun <T> startStructuredTask(
         task.finishBody(Some(error))
         throw error
     }
-    context(job) {
+    handle(Context<Job>(job)) {
         startCoroutineTask(
             execution,
             dispatched,
-            FunctionSuspendTask<T>({ runScopeBody(scope, block) }),
+            suspend { runScopeBody(scope, block) },
             StructuredCompletion<T>(task)
         )
     }
     return task
 }
 
-private suspend fun <T> runScopeBody(
+private suspend fun <T, effect E> runScopeBody(
     scope: CoroutineScope,
-    block: suspend CoroutineScope.() -> T
+    block: suspend CoroutineScope.() -> T !E
 ): T {
     scope.enter()
     try {
@@ -181,7 +187,9 @@ private class StructuredCompletion<T>(val task: Deferred<T>) : Continuation<T> {
 /**
  * Runs a block in a child scope and waits for its children before returning the block's result.
  */
-public suspend fun <T> coroutineScope(block: suspend CoroutineScope.() -> T): T = runCoroutineScope(
+public suspend fun <T, effect E> coroutineScope(
+    block: suspend CoroutineScope.() -> T !E
+): T !(E - {Context<Job>} + {Throw<Throwable>}) = runCoroutineScope(
     currentJobOrNone(),
     block
 )
@@ -190,14 +198,16 @@ public suspend fun <T> coroutineScope(block: suspend CoroutineScope.() -> T): T 
  * Runs a structured scope detached from parent cancellation. The scope still owns a job whose own
  * cancellation and child completion rules apply.
  */
-public suspend fun <T> nonCancellableScope(block: suspend CoroutineScope.() -> T): T =
+public suspend fun <T, effect E> nonCancellableScope(
+    block: suspend CoroutineScope.() -> T !E
+): T !(E - {Context<Job>} + {Throw<Throwable>}) =
     runCoroutineScope(None, block)
 
 /** Runs a structured child scope on the selected executor and waits for all of its children. */
-public suspend fun <T> withExecutor(
+public suspend fun <T, effect E> withExecutor(
     executor: CoroutineExecutor,
-    block: suspend CoroutineScope.() -> T
-): T {
+    block: suspend CoroutineScope.() -> T !E
+): T !(E - {Context<Job>} + {Throw<Throwable>}) {
     val task = startStructuredTask(
         currentJobOrNone(),
         Some(executor),
@@ -210,12 +220,15 @@ public suspend fun <T> withExecutor(
     return task.getCompleted()
 }
 
-private suspend fun <T> runCoroutineScope(parent: Job?, block: suspend CoroutineScope.() -> T): T {
+private suspend fun <T, effect E> runCoroutineScope(
+    parent: Job?,
+    block: suspend CoroutineScope.() -> T !E
+): T {
     val task = Deferred<T>(parent, false)
     parent?.attach(task)
     val job: Job = task
     val scope = CoroutineScope(job, currentCoroutineExecutorOrNone())
-    context(job) {
+    handle(Context<Job>(job)) {
         val result = try {
             Some(runScopeBody(scope, block))
         } catch (error: Throwable) {

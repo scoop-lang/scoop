@@ -13,6 +13,11 @@ mod call_diagnostics;
 mod codec_requirements;
 mod core;
 mod diagnostic_codes;
+mod effect_closures;
+mod effect_constructors;
+mod effect_requirements;
+mod effect_rows;
+mod effect_variants;
 mod import_suggestions;
 mod initializer_diagnostics;
 mod interpolation;
@@ -215,6 +220,45 @@ fn lower_with_source(
     files: &[ast::SourceFile],
     source_text: &str,
 ) -> Result<hir::Output, Vec<ast::Diagnostic>> {
+    lower_for_kind(
+        files,
+        source_text,
+        scoop_identity::RequestedConeKind::Executable,
+    )
+}
+
+// A structural HIR test can inspect a declaration that intentionally
+// propagates an exception or invokes a callback with an unknown contract.
+// In those tests "main" is an ordinary declaration, not an executable root.
+fn lower_library(
+    files: &[ast::SourceFile],
+    text: &str,
+) -> Result<hir::Output, Vec<ast::Diagnostic>> {
+    lower_for_kind(files, text, scoop_identity::RequestedConeKind::Library)
+}
+
+fn library_output(file: ast::SourceFile) -> Result<hir::Output, Vec<ast::Diagnostic>> {
+    lower_library(&[core_file(), file], "")
+}
+
+fn library_export(file: ast::SourceFile) -> Result<hir::ExportHirOutput, Vec<ast::Diagnostic>> {
+    library_output(file).map(|o| o.export)
+}
+
+fn library_main(module: &hir::Module) -> hir::FunctionId {
+    module
+        .functions
+        .iter()
+        .find(|(_, f)| f.name == "main")
+        .unwrap()
+        .0
+}
+
+fn lower_for_kind(
+    files: &[ast::SourceFile],
+    source_text: &str,
+    kind: scoop_identity::RequestedConeKind,
+) -> Result<hir::Output, Vec<ast::Diagnostic>> {
     const CORE_PATHS: [&str; 4] = [
         "src/core.scoop",
         "src/core-extra.scoop",
@@ -256,11 +300,7 @@ fn lower_with_source(
             }
         })
         .expect("explicit test source identities are valid");
-    lower_defined_for_test(
-        scoop_identity::RequestedConeKind::Executable,
-        &input,
-        IntrinsicDeclarationPolicy::CoreOnly,
-    )
+    lower_defined_for_test(kind, &input, IntrinsicDeclarationPolicy::CoreOnly)
 }
 
 pub(crate) fn bound_source(source: &ast::LocalDiagnosticSource) -> &scoop_identity::SourceIdentity {

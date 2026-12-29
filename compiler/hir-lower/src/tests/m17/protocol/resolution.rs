@@ -77,7 +77,7 @@ fn override_inherits_default_but_each_static_view_keeps_its_parameter_name() {
         Some(ty_named("Int")),
         var("size"),
     );
-    let module = lower_user(file(vec![
+    let module = library_export(file(vec![
         interface_decl("Drawable", vec![interface_method]),
         class_decl(
             ast::ClassModifier::Final,

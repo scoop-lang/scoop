@@ -4,7 +4,7 @@ pub(super) fn dump_context(parameters: &[ContextParameter], indent: usize, out: 
     if parameters.is_empty() {
         return;
     }
-    out.push_str(&format!("{}context(\n", "  ".repeat(indent)));
+    out.push_str(&format!("{}using(\n", "  ".repeat(indent)));
     for parameter in parameters {
         let name = match &parameter.label {
             ContextParameterLabel::Named(name) => name.text.as_str(),

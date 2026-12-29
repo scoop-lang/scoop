@@ -95,6 +95,8 @@ pub struct ImportedCoreIterationProtocol {
 
 #[derive(Clone, Debug)]
 pub struct ImportedCoreExceptionProtocol {
+    recoverable_exception: ImportedHirNominal<PersistentTypeId>,
+    resource_use_exception: ImportedHirNominal<PersistentTypeId>,
     throwable: ImportedHirNominal<PersistentTypeId>,
     throwable_constructor: ImportedCoreProtocolCallable,
     unwrap_exception: ImportedHirNominal<PersistentTypeId>,

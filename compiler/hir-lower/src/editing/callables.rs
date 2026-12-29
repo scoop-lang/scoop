@@ -7,11 +7,45 @@ impl DeclarationAnalysis {
         Some(self.lowerer.intrinsic_sources[file].source.as_str())
     }
 
+    /// Preserve the declared type and row spelling for a source signature.
+    pub fn function_effect_header(&self, function: hir::FunctionId) -> Option<&str> {
+        let header = self
+            .lowerer
+            .editing_declarations
+            .as_ref()?
+            .effect_headers
+            .get(&function)?;
+        self.function_source_text(function)?
+            .get(header.span.start as usize..header.span.end as usize)
+    }
+
+    pub fn function_effect_suffix(&self, function: hir::FunctionId) -> Option<&str> {
+        let span = self
+            .lowerer
+            .editing_declarations
+            .as_ref()?
+            .effect_headers
+            .get(&function)?
+            .suffix?;
+        self.function_source_text(function)?
+            .get(span.start as usize..span.end as usize)
+    }
+
     pub fn imported_signature(
         &mut self,
         callable: hir::DefaultCallableDeclarationV1,
     ) -> Result<Option<hir::SemanticCallableSignature>, ast::Diagnostic> {
         self.lowerer.imported_function_signature(callable)
+    }
+
+    pub fn imported_effects(
+        &mut self,
+        signature: &hir::SemanticCallableSignature,
+    ) -> Option<String> {
+        let binders = signature.declaration_binders();
+        self.lowerer.in_type_context((&binders).into(), |lowerer| {
+            lowerer.imported_effect_display(signature)
+        })
     }
 
     pub fn describe_declaration_type(

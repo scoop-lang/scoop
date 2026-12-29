@@ -22,6 +22,8 @@ scoop-lsp query capabilities --format json
 
 hover 包含当前位置可确定的类型、签名和文档；signature 针对调用参数位置。completion 使用实际接收者、可见性和约束。type-definition、implementation 分别查询类型定义和实现。super-declarations 从方法或属性的声明名称查询最近的上级声明。symbols 与 workspace-symbols 检索当前文档/工作区源码声明，不宣称已经检索全部已安装库；按公开路径发现依赖 API 可用 exports 和 members，跨库文档检索可用文档查询。
 
+当前源码的函数悬浮提示保留 `using` 前缀、效应行参数和显式行，调用参数提示显示该函数的显式行后缀。导入函数的悬浮提示在签名下方显示 HIR 发布的契约。`Published call` 表示立即调用的效应，`argument 1` 和 `result` 分别表示参数和返回值的潜在调用效应。`E1` 等编号在同一契约内指代相同行参数，`Ω` 表示没有更窄的上界。编辑中的局部声明可能还没有完整正文推导结果。另见[静态效应与任务绑定](../specs/SCOOP-SPEC.md#83-静态效应与任务绑定)。
+
 code-actions 查询该位置的 quickfix，返回已展开的普通 LSP WorkspaceEdit。目前包括已有的语法插入，以及诊断给出的 import 候选。导入来源是当前 Cone 和直接依赖的公开命名空间；接收者类型和约束使用前端已有求解器。多个合法路径分别返回，不替调用方选一个。缺少依赖、私有声明、歧义路径或会与已有绑定冲突的路径不生成导入编辑。候选不等于完整的 API 检索结果，也不保证加入 import 后其他类型错误自动消失。
 
 共用选项为 `--project`、`--sysroot`、`--target`、`--purpose auto|production|test`、`--package-manager`、`--package-cache-dir`、`--cone-path`、`--lockfile`、`--position-encoding utf-8|utf-16|utf-32` 以及 `--format text|json`。默认 `auto` 加载各成员在当前目标下已有的锁定图，生产源码优先使用所属成员的生产图，测试源码使用测试图。capabilities 报告实际服务器能力，不加载项目。
@@ -51,7 +53,7 @@ scoop-lsp query exports glue/src/bridge.scoop --project glue --purpose productio
 | 候选的 `kind`、`id`、`name`、`declaringCone` | `function` 或 `genericFunction`、持久 ID、原声明名、原声明方。使用种类与 ID 识别实体 |
 | `owner`、`routes`、`location` | 归属种类为 `topLevel`、`extension` 或带声明身份的 `nominal`。每条路径按从提供方到声明方的顺序列出各跳的 `cone`、绑定 `id`、`package` 和 `name`。无可定位源码时位置为 null |
 | `suspend`、`receiver`、`parameters`、`result` | 源码挂起效果、可空的接收者字段、顺序参数和返回类型。参数有 `name`、`type` 和 `calling`，后者为 `required`、`default` 或 `vararg`。变长参数另有 `elementType` 和 `omission`（emptyArray 或 default） |
-| `typeParameters`、`contextParameters` | 泛型形参的 `name`、零基 `index`、是否属于宿主的 `owner`、表示种类 `kind`。上下文参数含可空名称与类型 |
+| `typeParameters`、`contextParameters` | 泛型形参的 `name`、零基 `index`、是否属于宿主的 `owner`、表示种类 `kind`。`using` 参数含可空名称与效应应用类型 |
 | `safety`、`releaseCallability` | safe 或 unsafe。后者表示 Release 调用契约，种类为 unavailable 或 noTransition，noTransition 的 requirements 引用泛型参数序号 |
 
 类型按 `kind` 递归描述。别名展开，`Int?` 体现为 core 的 `Option<Int>`。普通和挂起回调都用 `function`，每一层各自给出挂起效果。

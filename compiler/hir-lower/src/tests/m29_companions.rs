@@ -160,8 +160,11 @@ fn companion_host_constraints_apply_to_fields_interfaces_methods_and_initializat
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/fixtures/language/companions/reflection/bounds/program/src/main.scoop"
     ));
-    let output = lower(&[complete_core_file(), scoop_parser::parse(source).unwrap()])
-        .expect("companion declarations inherit complete host constraints");
+    let output = lower_library(
+        &[complete_core_file(), scoop_parser::parse(source).unwrap()],
+        source,
+    )
+    .expect("companion declarations inherit complete host constraints");
     let local = &output.local;
     let packet = local
         .structs

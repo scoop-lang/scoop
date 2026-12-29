@@ -50,7 +50,7 @@ pub(super) fn regions(input: &Input, start: usize, end: usize, regions: &mut Vec
             start,
             end: accessor_end,
             style: if simple && accessors.len() == 1 {
-                Style::InlineGetter
+                Style::InlineClause
             } else {
                 Style::Accessor
             },

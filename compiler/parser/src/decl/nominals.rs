@@ -40,12 +40,22 @@ impl Parser {
         let name = self.expect_ident("struct name")?;
         self.record_declaration_name(&name);
         let type_params = self.parse_type_params()?;
-        let (fields, mut end) = if matches!(self.peek().kind, TokenKind::LParen) {
-            let (fields, end) = self.parse_struct_fields()?;
-            (StructRepresentationDecl::Declared(fields), end)
-        } else {
-            (StructRepresentationDecl::Omitted, name.span.end)
-        };
+        let (fields, constructor_effects, mut end) =
+            if matches!(self.peek().kind, TokenKind::LParen) {
+                let (fields, _) = self.parse_struct_fields()?;
+                let effects = self.parse_effect_spec(true)?;
+                (
+                    StructRepresentationDecl::Declared(fields),
+                    effects,
+                    self.tokens[self.pos - 1].span.end,
+                )
+            } else {
+                (
+                    StructRepresentationDecl::Omitted,
+                    Default::default(),
+                    name.span.end,
+                )
+            };
         let supertypes = self.parse_supertypes(&mut end)?;
         let where_clause = self.parse_where_clause()?;
         if let Some(clause) = &where_clause {
@@ -57,6 +67,7 @@ impl Parser {
         }
         .unwrap_or(keyword.span.start);
         let header = scoop_ast::StructHeader {
+            constructor_effects,
             annotations,
             visibility,
             name,

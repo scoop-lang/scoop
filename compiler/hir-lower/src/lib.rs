@@ -113,6 +113,7 @@ mod definition_paths;
 mod derived;
 mod documentation;
 mod editing;
+mod effect_rows;
 mod effects;
 mod expr;
 mod ffi;
@@ -369,10 +370,10 @@ pub(crate) fn lower_defined_for_test(
     policy: IntrinsicDeclarationPolicy,
 ) -> Result<hir::Output, Vec<Diagnostic>> {
     let (files, sources) = materialize_defined_test_sources(input);
-    let (export, warnings) = Lowerer::new()
+    let (export, mut warnings) = Lowerer::new()
         .with_intrinsic_sources(sources, policy)
         .run_defined(&files)?;
-    let output_kind = select_cone_output_kind(&export, requested)?;
+    let output_kind = select_cone_output_kind(&export, requested, false, &mut warnings)?;
     let world =
         hir::ImportedSemanticWorld::from_dependencies(export.cone, Vec::new(), Vec::new()).unwrap();
     let export = seal_export_output(export, output_kind, None)?;
@@ -686,6 +687,7 @@ pub(crate) struct Lowerer {
     pub(crate) function_coercions: Shared<Arena<hir::FunctionCoercion>>,
     pub(crate) foreign_callback_registrations: Shared<Arena<hir::ForeignCallbackRegistration>>,
     pub(crate) source_parameter_interfaces: Shared<Vec<hir::ExportParameterInterface>>,
+    pub(crate) effect_rows: Shared<effect_rows::State>,
     pub(crate) export_default_exprs: Shared<Arena<hir::ExportDefaultExpr>>,
     pub(crate) default_local_value_scopes: Shared<Arena<defaults::PendingDefaultLocalScope>>,
     pub(crate) loaded_default_expressions:

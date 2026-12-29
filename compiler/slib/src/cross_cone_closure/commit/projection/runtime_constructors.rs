@@ -29,6 +29,7 @@ impl MirImports<'_> {
                 context_required |= matches!(
                     occurrence.expression.kind,
                     concrete::ExprKind::ContextLookup { .. }
+                        | concrete::ExprKind::ContextQuery { required: true }
                 );
                 unwrap_required |= matches!(
                     occurrence.expression.kind,

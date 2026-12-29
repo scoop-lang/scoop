@@ -1,5 +1,5 @@
 use super::*;
-use scoop_ast::TypeConstraintSubject;
+use scoop_ast::{EffectConstraint, Ident, TypeConstraintSubject};
 
 mod requirements;
 
@@ -10,6 +10,47 @@ impl Parser {
     pub(super) fn parse_type_params(&mut self) -> Result<Vec<TypeParamDecl>, Diagnostic> {
         self.with_node(scoop_syntax::SyntaxKind::TypeParameterList, |parser| {
             parser.parse_type_params_inner()
+        })
+    }
+
+    pub(super) fn parse_function_type_params(
+        &mut self,
+    ) -> Result<(Vec<TypeParamDecl>, Vec<Ident>), Diagnostic> {
+        self.with_node(scoop_syntax::SyntaxKind::TypeParameterList, |parser| {
+            if !matches!(parser.peek().kind, TokenKind::Less) {
+                return Ok((Vec::new(), Vec::new()));
+            }
+            parser.bump();
+            let mut effect_params = Vec::new();
+            let list =
+                parser.parse_delimited_items(crate::parser::ListKind::TypeParameters, |parser| {
+                    if matches!(&parser.peek().kind, TokenKind::Ident(word) if word == "effect")
+                        && matches!(
+                            parser.tokens[parser.pos + 1].kind,
+                            TokenKind::Ident(_) | TokenKind::EscapedIdent(_)
+                        )
+                    {
+                        let name = parser.with_node(
+                            scoop_syntax::SyntaxKind::EffectParameter,
+                            |parser| {
+                                let doc_start = parser.pos;
+                                let start = parser.bump().span.start;
+                                let name = parser.expect_ident("effect parameter name")?;
+                                parser.record_declaration_name(&name);
+                                parser.attach_documentation(
+                                    doc_start,
+                                    Span::new(start, name.span.end),
+                                );
+                                Ok::<_, Diagnostic>(name)
+                            },
+                        )?;
+                        effect_params.push(name);
+                        Ok(None)
+                    } else {
+                        parser.parse_type_parameter().map(Some)
+                    }
+                });
+            Ok((list.items.into_iter().flatten().collect(), effect_params))
         })
     }
 
@@ -95,11 +136,23 @@ impl Parser {
 
     pub(super) fn parse_where_clause(&mut self) -> Result<Option<WhereClause>, Diagnostic> {
         self.with_node(scoop_syntax::SyntaxKind::WhereClause, |parser| {
-            parser.parse_where_clause_inner()
+            parser.parse_where_clause_inner(None)
         })
     }
 
-    fn parse_where_clause_inner(&mut self) -> Result<Option<WhereClause>, Diagnostic> {
+    pub(super) fn parse_function_where_clause(
+        &mut self,
+        effects: &mut Vec<EffectConstraint>,
+    ) -> Result<Option<WhereClause>, Diagnostic> {
+        self.with_node(scoop_syntax::SyntaxKind::WhereClause, |parser| {
+            parser.parse_where_clause_inner(Some(effects))
+        })
+    }
+
+    fn parse_where_clause_inner(
+        &mut self,
+        mut effects: Option<&mut Vec<EffectConstraint>>,
+    ) -> Result<Option<WhereClause>, Diagnostic> {
         let TokenKind::Ident(keyword) = &self.peek().kind else {
             return Ok(None);
         };
@@ -117,6 +170,24 @@ impl Parser {
                 )
             {
                 requirements.push(self.parse_member_requirements()?);
+            } else if let Some(effects) = effects.as_mut()
+                && self.starts_effect_constraint()
+            {
+                effects.push(self.with_node(
+                    scoop_syntax::SyntaxKind::EffectConstraint,
+                    |parser| {
+                        let effect = parser.parse_effect_atom()?;
+                        parser.expect("`!in` in effect constraint", |kind| {
+                            matches!(kind, TokenKind::BangIn)
+                        })?;
+                        let parameter = parser.expect_ident("effect parameter name after `!in`")?;
+                        Ok::<_, Diagnostic>(EffectConstraint {
+                            span: Span::new(effect.span.start, parameter.span.end),
+                            effect,
+                            parameter,
+                        })
+                    },
+                )?);
             } else {
                 constraints.push(self.parse_type_constraint()?);
             }
@@ -125,12 +196,29 @@ impl Parser {
             }
             self.bump();
         }
+        if constraints.is_empty() && requirements.is_empty() {
+            return Ok(None);
+        }
         let end = self.tokens[self.pos - 1].span.end;
         Ok(Some(WhereClause {
             constraints,
             requirements,
             span: Span::new(start, end),
         }))
+    }
+
+    fn starts_effect_constraint(&self) -> bool {
+        let mut tokens = self.tokens[self.pos..].iter();
+        while let Some(TokenKind::Ident(_) | TokenKind::EscapedIdent(_)) =
+            tokens.next().map(|token| &token.kind)
+        {
+            match tokens.next().map(|token| &token.kind) {
+                Some(TokenKind::Dot) => continue,
+                Some(TokenKind::BangIn | TokenKind::Less) => return true,
+                _ => break,
+            }
+        }
+        false
     }
 
     fn parse_type_constraint(&mut self) -> Result<TypeConstraint, Diagnostic> {

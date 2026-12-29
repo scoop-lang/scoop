@@ -24,7 +24,7 @@ enum Style {
     Condition,
     WhenBody,
     Accessor,
-    InlineGetter,
+    InlineClause,
     Expression,
     Continuation,
 }
@@ -55,13 +55,17 @@ fn regions(input: &Input) -> Vec<Region> {
             let style = if kind == K::LBrace {
                 match parent {
                     K::LambdaExpr => Style::Lambda,
-                    K::CopyUpdateFields | K::PatternList | K::ParameterList => Style::List,
+                    K::CopyUpdateFields
+                    | K::PatternList
+                    | K::ParameterList
+                    | K::EffectSet
+                    | K::HandleVisibility => Style::List,
                     _ => Style::Block,
                 }
             } else {
                 match (kind, parent) {
-                    (K::LParen, K::ArgumentList) => Style::Arguments,
-                    (K::LParen, K::ParameterList) => Style::Parameters,
+                    (K::LParen, K::ArgumentList | K::HandlerList) => Style::Arguments,
+                    (K::LParen, K::ParameterList | K::UsingParameters) => Style::Parameters,
                     (K::LParen, K::IfExpr | K::WhenExpr) => Style::Condition,
                     _ => Style::List,
                 }
@@ -89,6 +93,7 @@ fn regions(input: &Input) -> Vec<Region> {
         if let Some(style) = match kind {
             K::SupertypeList => Some(Style::Supertypes),
             K::WhereClause => Some(Style::Where),
+            K::EffectRow | K::Exclusion => Some(Style::InlineClause),
             K::IfExpr => Some(Style::If),
             K::Statement if parent == Some(K::WhenArm) => Some(Style::WhenBody),
             K::SingleControlBody if !is_else_if(input, start, parent) => {
@@ -126,7 +131,7 @@ fn regions(input: &Input) -> Vec<Region> {
                 | Style::IfBody
                 | Style::WhenBody
                 | Style::Accessor
-                | Style::InlineGetter => 0,
+                | Style::InlineClause => 0,
                 Style::Continuation => 1,
                 Style::If => 2,
                 Style::Expression => 3,
@@ -160,7 +165,7 @@ fn sequence(
                             | Style::Continuation
                             | Style::Where
                             | Style::Accessor
-                            | Style::InlineGetter
+                            | Style::InlineClause
                     )
             })
         {
@@ -190,7 +195,7 @@ fn delimited(input: &Input, gaps: &[Gap], nested: &[Region], region: &Region) ->
     if style == Style::Expression {
         return expressions::expression(input, gaps, nested, start, end);
     }
-    if matches!(style, Style::Accessor | Style::InlineGetter) {
+    if matches!(style, Style::Accessor | Style::InlineClause) {
         let leading = if gaps[start].is_line() {
             gap(gaps[start])
         } else if style == Style::Accessor {

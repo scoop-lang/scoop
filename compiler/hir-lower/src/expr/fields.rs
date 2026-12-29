@@ -208,17 +208,99 @@ impl Lowerer {
         sink: &mut Vec<hir::Statement>,
     ) -> Option<hir::Expr> {
         let receiver = self.lower_expr(&access.receiver, sink, None)?;
+        let span = access.span;
+        self.project_optional_value(receiver, span, sink, |state, unwrapped, then_body| {
+            let inner = unwrapped.ty;
+            let origin = unwrapped.origin;
+            let field_access = match &access.selector {
+                ast::FieldSelector::Name(name) => {
+                    if let Some((property, owner, ty)) =
+                        state.find_accessible_nominal_property(inner, &name.text)
+                    {
+                        state.lower_property_read(
+                            property,
+                            Some(owner),
+                            Some(unwrapped),
+                            ty,
+                            span,
+                        )?
+                    } else if let Some((field, ty)) = state
+                        .struct_field(inner, &name.text)
+                        .map(|field| (field.reference, field.ty))
+                    {
+                        hir::Expr {
+                            kind: ExprKind::FieldAccess {
+                                receiver: Box::new(unwrapped),
+                                field,
+                            },
+                            ty,
+                            span,
+                            origin,
+                        }
+                    } else if let Some(expression) = state
+                        .lower_imported_member_property_read(&unwrapped, name, span, None)
+                        .ok()?
+                    {
+                        expression
+                    } else {
+                        match state.resolve_extension_property_read(
+                            unwrapped.clone(),
+                            name,
+                            then_body,
+                        ) {
+                            crate::properties::ExtensionPropertyResolution::Resolved(property) => {
+                                property.read
+                            }
+                            crate::properties::ExtensionPropertyResolution::Failed => return None,
+                            crate::properties::ExtensionPropertyResolution::NoCandidate => {
+                                let (field, ty) = state.resolve_field(inner, &access.selector)?;
+                                hir::Expr {
+                                    kind: ExprKind::FieldAccess {
+                                        receiver: Box::new(unwrapped),
+                                        field,
+                                    },
+                                    ty,
+                                    span,
+                                    origin,
+                                }
+                            }
+                        }
+                    }
+                }
+                ast::FieldSelector::Index(_, _) => {
+                    let (field, ty) = state.resolve_field(inner, &access.selector)?;
+                    hir::Expr {
+                        kind: ExprKind::FieldAccess {
+                            receiver: Box::new(unwrapped),
+                            field,
+                        },
+                        ty,
+                        span,
+                        origin,
+                    }
+                }
+            };
+            Some(field_access)
+        })
+    }
+
+    pub(super) fn project_optional_value(
+        &mut self,
+        receiver: hir::Expr,
+        span: Span,
+        sink: &mut Vec<hir::Statement>,
+        project: impl FnOnce(&mut Self, hir::Expr, &mut Vec<hir::Statement>) -> Option<hir::Expr>,
+    ) -> Option<hir::Expr> {
         let option_ty = receiver.ty;
         let Some(inner) = self.as_option(receiver.ty) else {
             let found = self.type_name(receiver.ty);
             self.error(
                 scoop_source::DiagnosticCode::E0505,
-                access.span,
+                span,
                 format!("`?.` requires an Option receiver, found {found}"),
             );
             return None;
         };
-        let span = access.span;
         let origin = self.expression_origin(span);
         let tmp = self.alloc_hidden("opt", option_ty);
         sink.push(hir::Statement {
@@ -244,68 +326,7 @@ impl Lowerer {
             origin,
         };
         let mut then_body = Vec::new();
-        let field_access = match &access.selector {
-            ast::FieldSelector::Name(name) => {
-                if let Some((property, owner, ty)) =
-                    self.find_accessible_nominal_property(inner, &name.text)
-                {
-                    self.lower_property_read(property, Some(owner), Some(unwrapped), ty, span)?
-                } else if let Some((field, ty)) = self
-                    .struct_field(inner, &name.text)
-                    .map(|field| (field.reference, field.ty))
-                {
-                    hir::Expr {
-                        kind: ExprKind::FieldAccess {
-                            receiver: Box::new(unwrapped),
-                            field,
-                        },
-                        ty,
-                        span,
-                        origin,
-                    }
-                } else if let Some(expression) = self
-                    .lower_imported_member_property_read(&unwrapped, name, span, None)
-                    .ok()?
-                {
-                    expression
-                } else {
-                    match self.resolve_extension_property_read(
-                        unwrapped.clone(),
-                        name,
-                        &mut then_body,
-                    ) {
-                        crate::properties::ExtensionPropertyResolution::Resolved(property) => {
-                            property.read
-                        }
-                        crate::properties::ExtensionPropertyResolution::Failed => return None,
-                        crate::properties::ExtensionPropertyResolution::NoCandidate => {
-                            let (field, ty) = self.resolve_field(inner, &access.selector)?;
-                            hir::Expr {
-                                kind: ExprKind::FieldAccess {
-                                    receiver: Box::new(unwrapped),
-                                    field,
-                                },
-                                ty,
-                                span,
-                                origin,
-                            }
-                        }
-                    }
-                }
-            }
-            ast::FieldSelector::Index(_, _) => {
-                let (field, ty) = self.resolve_field(inner, &access.selector)?;
-                hir::Expr {
-                    kind: ExprKind::FieldAccess {
-                        receiver: Box::new(unwrapped),
-                        field,
-                    },
-                    ty,
-                    span,
-                    origin,
-                }
-            }
-        };
+        let field_access = project(self, unwrapped, &mut then_body)?;
         let result_ty = self.option_type(field_access.ty);
         let result = self.alloc_hidden("res", result_ty);
         then_body.push(hir::Statement {

@@ -174,7 +174,7 @@ impl Lowerer {
         }
     }
 
-    pub(super) fn outer_type_parameter_owner(&self, name: &str) -> Option<Owner> {
+    pub(crate) fn outer_type_parameter_owner(&self, name: &str) -> Option<Owner> {
         let mut owner = self.nominal_parent(self.current_owner?)?;
         loop {
             let params: &[hir::TypeParamDecl] = match owner {

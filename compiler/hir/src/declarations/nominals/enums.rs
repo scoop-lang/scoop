@@ -343,6 +343,8 @@ impl OptionCore {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Variant {
     pub name: String,
+    /// Constructor slots in declaration order when payloads contain function types.
+    pub effect_contract: Option<Box<crate::effect_rows::Contract<crate::TypeId>>>,
     /// Validated source declaration shape. This is semantic call/pattern
     /// information and the authoritative source of persistent field selectors.
     pub style: VariantStyle,

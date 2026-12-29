@@ -23,10 +23,10 @@ internal struct TypeReferenceData(
 )
 
 @Intrinsic("type_reference")
-internal fun <T> coreTypeReference(): TypeReferenceData
+internal fun <T> coreTypeReference(): TypeReferenceData !{}
 
 @Intrinsic("type_description")
-internal fun <T> coreTypeDescription(): TypeDescription
+internal fun <T> coreTypeDescription(): TypeDescription !{}
 
 /**
  * A typed entry point into concrete type metadata.
@@ -59,7 +59,7 @@ public class TypeRef public constructor(
      * The concrete generic argument types, in declaration order.
      */
     public val arguments: Array<TypeRef>,
-    private val describeBody: () -> TypeDescription
+    private val describeBody: () -> TypeDescription !{Throw<Throwable>}
 ) : Equals<TypeRef> {
     /**
      * Compares concrete type identities, including generic arguments.

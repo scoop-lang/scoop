@@ -13,6 +13,40 @@ mod source;
 mod structs;
 
 impl Lowerer {
+    /// Interface dispatch order may differ from the canonical signature list.
+    /// Join the templates by signature before importing the parent's TypeId.
+    pub(super) fn imported_nominal_parents(
+        &mut self,
+        record: &hir::NominalInterfaceRecordV1,
+        bindings: &ImportedTypeBindings,
+    ) -> Result<Vec<hir::TypeId>, ImportedSignatureTypeError> {
+        let canonical = record.exact_supertypes().values();
+        let mut values = std::collections::BTreeMap::new();
+        if let Some(effects) = record.supertype_effects() {
+            let mapped =
+                effects.try_map(|ty| self.imported_signature_type_with_bindings(ty, bindings))?;
+            values.extend(canonical.iter().zip(mapped));
+        }
+        let order = match record.declaration_details().dispatch_order() {
+            hir::NominalDispatchOrderV1::Interface { parents, .. } => parents.as_slice(),
+            _ => canonical,
+        };
+        order
+            .iter()
+            .map(|parent| {
+                let ty = self.imported_signature_type_with_bindings(parent, bindings)?;
+                if let Some(value) = values.remove(parent)
+                    && !matches!(value, hir::effect_rows::Value::Plain)
+                {
+                    self.effect_rows
+                        .supertype_effects
+                        .insert((record.declaration(), ty), value);
+                }
+                Ok(ty)
+            })
+            .collect()
+    }
+
     pub(super) fn decoded_nominal_pointee_requirements(
         declaration: &hir::ImportedNominalDeclaration,
         parameters: &[hir::TypeParamDecl],

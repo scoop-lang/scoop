@@ -914,9 +914,9 @@ fn start_coroutine_captures_context_before_dispatching_its_guarded_work() {
         ..
     } = run.target
     else {
-        panic!("startCoroutine must invoke SuspendTask<T>.run through interface dispatch")
+        panic!("startCoroutine must invoke CoroutineBody<T>.run through interface dispatch")
     };
-    assert_eq!(module.interfaces[task_interface].name, "SuspendTask");
+    assert_eq!(module.interfaces[task_interface].name, "CoroutineBody");
     assert_eq!(
         module.interfaces[task_interface].type_arguments,
         [mir::Type::Integer(mir::IntegerKind::SIGNED_32)]

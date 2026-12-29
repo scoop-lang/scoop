@@ -158,7 +158,7 @@ fn generic_call_infers_through_a_concrete_interface_implementation() {
         Some(ty_named("T")),
         vec![ret(Some(method_call(var("producer"), "get", Vec::new())))],
     );
-    let module = lower_user(file(vec![
+    let module = library_export(file(vec![
         producer,
         int_producer,
         infer,

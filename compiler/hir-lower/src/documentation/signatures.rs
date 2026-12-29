@@ -37,6 +37,13 @@ pub(super) fn parents(parts: &mut Vec<Part>, parents: &[ast::SupertypeSpec]) {
     }
 }
 
+pub(super) fn effects(parts: &mut Vec<Part>, effects: &ast::EffectSpec) {
+    if let Some(span) = effects.span {
+        parts.push(Part::Text(" ".into()));
+        parts.push(Part::Source(span));
+    }
+}
+
 pub(super) fn constraints(parts: &mut Vec<Part>, clause: Option<&ast::WhereClause>) {
     if let Some(clause) = clause {
         parts.push(Part::Text(" ".into()));

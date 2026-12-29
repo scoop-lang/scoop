@@ -21,8 +21,8 @@ private fun exercise() {
     }
     if ('雪'.toString() != "雪" || '\u{1F680}'.toString() != "🚀" ||
         '\u0000'.toString() != "\u0000" || snow.hash() != 38634L) { fail(Some("conversion")) }
-    val compare: (Char) -> Long = snow::compareTo
-    val equal: (Char) -> Boolean = snow::equals
+    val compare: (Char) -> Long !{} = snow::compareTo
+    val equal: (Char) -> Boolean !{} = snow::equals
     if (compare('A') != 1L || compare(snow) != 0L || !equal(snow) || equal('A')) {
         fail(Some("reference"))
     }

@@ -2,21 +2,28 @@ package test.core.tests.values.capture
 
 import scoop.test.*
 
-private interface Reader { fun read(): Int }
+private interface Reader {
+    fun read(): Int !{}
+}
+
 private class Answer : Reader {
     public override fun read(): Int = 42
 }
 
-private fun interfaceCapture(value: Any): () -> Int {
+private fun interfaceCapture(value: Any): () -> Int !{} {
     if (value !is Reader) return { 0 }
-    class Local { fun read(): Int = value.read() }
+    class Local {
+        fun read(): Int = value.read()
+    }
     return { Local().read() }
 }
 
-private fun functionCapture(value: Any): Int {
-    if (value !is (Int) -> Reader) return 0
-    val local = object { fun read(): Int = value(3).read() }
-    return local.read()
+private fun functionCapture(value: Any): ((Int) -> Reader)? {
+    if (value !is (Int) -> Reader) return None
+    val local = object {
+        fun callback(): (Int) -> Reader = value
+    }
+    return Some(local.callback())
 }
 
 @Test
@@ -29,8 +36,20 @@ private class CaptureViewTests {
 
     @Test
     fun anonymousObjectRestoresTheFunctionView() {
-        val make: (Any) -> Answer = { _: Any -> Answer() }
-        assertEquals(42, functionCapture(make))
-        assertEquals(0, functionCapture("other"))
+        val make: (Any) -> Answer !{} = { _: Any -> Answer() }
+        val view: (Int) -> Reader !{} = make
+        assertTrue(
+            when (functionCapture(make)) {
+                case Some(_) -> true;
+                case None -> false
+            }
+        )
+        assertEquals(42, view(3).read())
+        assertTrue(
+            when (functionCapture("other")) {
+                case None -> true;
+                case Some(_) -> false
+            }
+        )
     }
 }

@@ -1,5 +1,5 @@
 @Extern(name = "scoop_module_start", abi = "c")
-private fun startModules(paths: Ptr<Ptr<Int8>?>, count: ULong): Int
+private fun startModules(paths: Ptr<Ptr<Int8>?>, count: ULong): Int !{}
 
 @Unsafe
 private fun startWithPaths(
@@ -29,10 +29,10 @@ private fun startWithPaths(
 }
 
 @Extern(name = "scoop_module_load", abi = "c")
-private fun moduleLoad(path: Ptr<Int8>, output: Ptr<Ptr<Byte>?>): Int
+private fun moduleLoad(path: Ptr<Int8>, output: Ptr<Ptr<Byte>?>): Int !{}
 
 @Extern(name = "scoop_module_symbol", abi = "c")
-private fun moduleSymbol(handle: Ptr<Byte>, name: Ptr<Int8>): Ptr<Byte>?
+private fun moduleSymbol(handle: Ptr<Byte>, name: Ptr<Int8>): Ptr<Byte>? !{}
 
 /** A resident Scoop library sharing this program's runtime and heap. */
 public class DynamicLibrary private constructor(private val handle: Ptr<Byte>) {
@@ -103,7 +103,7 @@ public class DynamicLibrary private constructor(private val handle: Ptr<Byte>) {
      */
     @Unsafe
     public fun <T : ref> create(name: String): T {
-        val factory = function<FunPtr<() -> ULong>>(name)
+        val factory = function<FunPtr<() -> ULong !{}>>(name)
         val handle = factory()
         if (handle == 0uL) throw IllegalStateException(Some("factory returned no handle: " + name))
         return releaseGcHandle(GcHandle<Any>(handle)) as T

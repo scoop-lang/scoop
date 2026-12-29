@@ -19,6 +19,8 @@ pub struct ClassDecl {
 /// Checked fields and parents in the original declaration's binder domain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClassDefinition {
+    /// Present only for compiler-managed binding keys, never ordinary classes.
+    pub effect: Option<crate::EffectDefinition<crate::TypeId>>,
     pub inheritance_family: InheritanceFamily,
     pub release_policy: ReleasePolicy<ExportReleaseHookRef>,
     pub gc_free_pointee_requirements: Vec<RequiresGcFreePointee>,

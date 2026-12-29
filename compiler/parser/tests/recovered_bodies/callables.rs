@@ -4,7 +4,7 @@ use super::*;
 fn callable_headers_keep_their_actual_parameters_and_body_parent() {
     for text in [
         "fun editing() { val action = { value: String -> value. } }",
-        "fun editing() { val action = fun(value: String): Boolean { value. } }",
+        "fun editing() { val action = fun(value: String): Boolean !{IO} { value. } }",
     ] {
         let parsed = parse_recovering(text).unwrap();
         let body = body(&parsed, "editing");
@@ -30,8 +30,10 @@ fn callable_headers_keep_their_actual_parameters_and_body_parent() {
                 parameters,
                 return_ty,
                 receiver,
+                effects,
             } => {
                 assert!(receiver.is_none());
+                assert_eq!(source(text, effects.row.as_ref().unwrap().span()), "{IO}");
                 assert_eq!(source(text, parameters[0].span), "value: String");
                 assert_eq!(source(text, return_ty.as_ref().unwrap().span), "Boolean");
                 assert_eq!(block.scope, ast::RecoveredBlockScope::AnonymousFunction);

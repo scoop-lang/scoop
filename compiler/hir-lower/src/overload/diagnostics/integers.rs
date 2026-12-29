@@ -100,6 +100,9 @@ fn collect_statement_integer_literal_kinds(
                     collect_integer_literal_kinds(lowerer, argument, kinds);
                 }
             }
+            hir::StatementKind::EffectScope { body, .. } => {
+                collect_statement_integer_literal_kinds(lowerer, body, kinds);
+            }
             hir::StatementKind::ContextScope { value, body } => {
                 collect_integer_literal_kinds(lowerer, value, kinds);
                 collect_statement_integer_literal_kinds(lowerer, body, kinds);

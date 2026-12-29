@@ -138,6 +138,7 @@ impl Projection<'_> {
                 .unwrap_or_default(),
             synthesized: item.synthesized,
             signature: self.signature(item)?,
+            published_effects: item.published_effects.clone(),
             receiver: self.receiver(item)?,
             equality_requirements: self.equality_requirements(item)?,
             location: self.location(item.origin.file as usize, item.origin.span)?,
@@ -178,6 +179,8 @@ impl Projection<'_> {
 fn kind(kind: hir::DocumentationKind) -> ApiKind {
     use hir::DocumentationKind as K;
     match kind {
+        K::Effect => ApiKind::Effect,
+        K::EffectAlias => ApiKind::EffectAlias,
         K::Class => ApiKind::Class,
         K::Struct => ApiKind::Struct,
         K::Enum => ApiKind::Enum,

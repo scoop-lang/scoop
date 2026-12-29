@@ -74,12 +74,21 @@ impl Lowerer {
         let self_type = self.class_applications[self_application].canonical_type;
         // Recursive references share this identity while the builder completes
         // the declaration. No incomplete definition leaves HIR lowering.
+        let effect = declaration
+            .interface
+            .declaration_details()
+            .effect()
+            .map(|effect| {
+                effect.try_map_alias(|set| set.try_map(|key| self.imported_signature_type(key)))
+            })
+            .transpose()?;
         self.loaded_class_definitions.insert(
             owner,
             hir::LoadedClassDefinition {
                 context_contracts: Vec::new(),
                 declaration: Arc::clone(&declaration),
                 definition: hir::ClassDefinition {
+                    effect,
                     conditional_interfaces: Vec::new(),
                     inheritance_family: declaration
                         .interface
@@ -126,8 +135,7 @@ impl Lowerer {
             .conditional_interfaces = conditional_interfaces;
         let mut base_class = None;
         let mut interfaces = Vec::new();
-        for parent in declaration.interface.exact_supertypes().values() {
-            let parent = self.imported_signature_type_with_bindings(parent, &bindings)?;
+        for parent in self.imported_nominal_parents(&declaration.interface, &bindings)? {
             match &self.types[parent] {
                 hir::Type::Class(_) => base_class = Some(parent),
                 hir::Type::Interface(_) => interfaces.push(parent),

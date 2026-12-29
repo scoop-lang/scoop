@@ -36,13 +36,13 @@ public class String :
      * Concatenates the two immutable UTF-8 strings.
      */
     @Intrinsic("string_concat")
-    public override operator fun plus(other: String): String
+    public override operator fun plus(other: String): String !{}
 
     /**
      * Compares strings lexicographically using their Unicode text order.
      */
     @Intrinsic("string_compare_to")
-    public override operator fun compareTo(other: String): Long
+    public override operator fun compareTo(other: String): Long !{}
 
     /**
      * Returns this immutable string.
@@ -107,7 +107,7 @@ public class String :
      * Copies Unicode scalars into an immutable character array.
      */
     public fun toCharArray(): Array<Char> {
-        val source = iterator()
+        val source = StringIterator(this)
         return Array<Char>(charLength) { _ -> source.next()!! }
     }
 
@@ -115,7 +115,7 @@ public class String :
      * Copies Unicode scalars into independently mutable character slots.
      */
     public fun toMutableCharArray(): MutableArray<Char> {
-        val source = iterator()
+        val source = StringIterator(this)
         return MutableArray<Char>(charLength) { _ -> source.next()!! }
     }
 
@@ -367,16 +367,16 @@ internal fun coreStringHash(value: String): Long {
 }
 
 @Intrinsic("string_byte_length")
-internal fun coreStringByteLength(value: String): Long
+internal fun coreStringByteLength(value: String): Long !{}
 
 @Intrinsic("string_character_at_byte")
-internal fun coreStringCharacterAtByte(value: String, index: Long): Char
+internal fun coreStringCharacterAtByte(value: String, index: Long): Char !{}
 
 @Intrinsic("string_byte_at")
-internal fun coreStringByteAt(value: String, index: Long): Byte
+internal fun coreStringByteAt(value: String, index: Long): Byte !{}
 
 @Intrinsic("string_slice_bytes")
-internal fun coreStringSliceBytes(value: String, start: Long, endExclusive: Long): String
+internal fun coreStringSliceBytes(value: String, start: Long, endExclusive: Long): String !{}
 
 @Intrinsic("string_from_bytes")
-internal fun coreStringFromBytes(value: Array<Byte>): String
+internal fun coreStringFromBytes(value: Array<Byte>): String !{}

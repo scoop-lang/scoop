@@ -103,6 +103,7 @@ impl Lowerer {
                 span: field_span,
             });
             self.structs[id].properties.push(property);
+            self.resolve_storage_effects(property, &decl.fields[index].ty);
             self.property_name_spans
                 .insert(property, field_name_spans[index]);
         }
@@ -130,6 +131,12 @@ impl Lowerer {
             origin: self.definition_origin(decl.span),
         });
         self.structs[id].constructors.push(constructor);
+        self.resolve_constructor_effects(
+            hir::SourceContextConstructor::Struct(constructor),
+            decl.fields.iter().map(|field| &field.ty),
+            &decl.constructor_effects,
+            decl.span,
+        );
         self.struct_parameter_calling
             .insert(constructor, parameter_calling);
         let primary_application =
@@ -193,6 +200,12 @@ impl Lowerer {
                 origin: self.definition_origin(source.span),
             });
             self.structs[id].constructors.push(constructor);
+            self.resolve_constructor_effects(
+                hir::SourceContextConstructor::Struct(constructor),
+                source.params.iter().map(|param| &param.ty),
+                &source.effects,
+                source.span,
+            );
             self.struct_parameter_calling.insert(constructor, callings);
         }
         self.type_params_in_scope.clear();
@@ -250,6 +263,7 @@ impl Lowerer {
             member_spans.push((resolved_index, variant.span, resolved.spans));
             variants.push(hir::Variant {
                 name: variant.name.text.clone(),
+                effect_contract: self.variant_effect_contract(variant),
                 style,
                 fields: resolved.fields,
             });

@@ -137,18 +137,20 @@ impl Parser {
         if matches!(self.peek().kind, TokenKind::Arrow) {
             self.bump();
             let return_type = self.parse_type_ref()?;
+            let effects = self.parse_effect_spec(false)?;
             if let Some(diagnostic) = self.diagnostics.get(diagnostic_start) {
                 return Err(diagnostic.clone());
             }
             return Ok(TypeRef {
                 annotations: Vec::new(),
-                span: Span::new(start, return_type.span.end),
-                kind: TypeRefKind::Function(scoop_ast::FunctionTypeRef {
+                span: Span::new(start, self.tokens[self.pos - 1].span.end),
+                kind: TypeRefKind::Function(Box::new(scoop_ast::FunctionTypeRef {
+                    effects,
                     receiver: None,
                     is_suspend,
                     parameters: elements,
                     return_type: Box::new(return_type),
-                }),
+                })),
             });
         }
 

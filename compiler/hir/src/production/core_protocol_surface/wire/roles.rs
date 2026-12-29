@@ -168,6 +168,8 @@ impl CoreExceptionProtocolV1 {
                 self.missing_context_exception,
             )),
             CoreProtocolEntryV1::Callable(self.missing_context_exception_constructor.clone()),
+            CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::Type(self.recoverable_exception)),
+            CoreProtocolEntryV1::Nominal(CoreProtocolNominalV1::Type(self.resource_use_exception)),
         ]
     }
 }
@@ -195,6 +197,8 @@ impl DecodedCoreExceptionProtocolV1 {
             illegal_argument_exception_constructor,
             missing_context_exception,
             missing_context_exception_constructor,
+            recoverable_exception,
+            resource_use_exception,
         ] = self.0.entries;
         Ok(CoreExceptionProtocolV1 {
             throwable: read_concrete_nominal(throwable, 0, foundation)?,
@@ -262,6 +266,8 @@ impl DecodedCoreExceptionProtocolV1 {
                 16,
                 foundation,
             )?,
+            recoverable_exception: read_concrete_nominal(recoverable_exception, 17, foundation)?,
+            resource_use_exception: read_concrete_nominal(resource_use_exception, 18, foundation)?,
         })
     }
 }

@@ -15,7 +15,9 @@ impl<A: LocalAnalysis> BodyFlow<'_, A> {
                         self.merge(&mut exits, next);
                     }
                 }
-                if let Some(facts) = exits.remove(&Outcome::Fallthrough) {
+                if let Some(mut facts) = exits.remove(&Outcome::Fallthrough) {
+                    self.analysis
+                        .before_operation(&mut facts, statement, self.check_reads);
                     self.insert(&mut exits, Outcome::Throw, facts.clone());
                     if !self.state.is_nothing_ty(call.contract.result) {
                         exits.insert(Outcome::Fallthrough, facts);
@@ -45,9 +47,12 @@ impl<A: LocalAnalysis> BodyFlow<'_, A> {
                     }
                 }
                 if matches!(target, hir::AssignTarget::Index { .. })
-                    && let Some(facts) = exits.get(&Outcome::Fallthrough).cloned()
+                    && let Some(facts) = exits.get_mut(&Outcome::Fallthrough)
                 {
-                    self.insert(&mut exits, Outcome::Throw, facts);
+                    self.analysis
+                        .before_operation(facts, statement, self.check_reads);
+                    let thrown = facts.clone();
+                    self.insert(&mut exits, Outcome::Throw, thrown);
                 }
                 if let hir::AssignTarget::Local(local) = target
                     && let Some(facts) = exits.get_mut(&Outcome::Fallthrough)
@@ -109,6 +114,7 @@ impl<A: LocalAnalysis> BodyFlow<'_, A> {
                 cond,
                 body,
             } => self.loop_region(facts, *loop_kind, *target, condition_setup, cond, body),
+            hir::StatementKind::EffectScope { body, .. } => self.statements(facts, body),
             hir::StatementKind::ContextScope { value, body } => {
                 let mut exits = self.expression(facts, value);
                 if let Some(facts) = exits.remove(&Outcome::Fallthrough) {
@@ -118,10 +124,15 @@ impl<A: LocalAnalysis> BodyFlow<'_, A> {
                 exits
             }
             hir::StatementKind::InitializationEnsure(_)
-            | hir::StatementKind::GenericDelegateEnsure(_) => BTreeMap::from([
-                (Outcome::Fallthrough, facts.clone()),
-                (Outcome::Throw, facts),
-            ]),
+            | hir::StatementKind::GenericDelegateEnsure(_) => {
+                let mut facts = facts;
+                self.analysis
+                    .before_operation(&mut facts, statement, self.check_reads);
+                BTreeMap::from([
+                    (Outcome::Fallthrough, facts.clone()),
+                    (Outcome::Throw, facts),
+                ])
+            }
             hir::StatementKind::LocalFunction(_) => Self::normal(facts),
         }
     }

@@ -39,6 +39,21 @@ impl Lowerer {
                 .collect::<Result<Vec<_>, EditingCancelled>>()?;
             unavailable_headers.insert(file, headers);
         }
+        let effect_carriers = effect_declarations::carriers(
+            sources
+                .iter()
+                .enumerate()
+                .filter(|(file, _)| !unavailable_headers.contains_key(file))
+                .flat_map(|(file, source)| {
+                    source
+                        .declarations
+                        .iter()
+                        .filter_map(move |input| match input {
+                            ast::DeclarationInput::Complete(decl) => Some((file, *decl)),
+                            _ => None,
+                        })
+                }),
+        );
         let declarations = self.collect_declaration_inputs_with_cancellation(
             headers,
             sources.iter().enumerate().flat_map(|(file, source)| {
@@ -52,6 +67,7 @@ impl Lowerer {
                     .chain(unavailable.iter().map(ast::DeclarationInput::Unavailable))
                     .map(move |declaration| (file, declaration))
             }),
+            &effect_carriers,
             Some(world),
             check,
         );

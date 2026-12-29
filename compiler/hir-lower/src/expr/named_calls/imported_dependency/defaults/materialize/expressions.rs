@@ -75,6 +75,20 @@ impl Lowerer {
                     self.materialize_imported_default_expression(callback, context)?,
                 ),
             },
+            Kind::ContextQuery { required } => {
+                if *required {
+                    self.prepare_missing_context_exception_type()
+                        .map_err(|error| {
+                            ImportedDefaultMaterializationError::Plan(
+                                error.diagnostic("missing context exception type"),
+                            )
+                        })?;
+                    self.option_type(self.string);
+                }
+                hir::ExprKind::ContextQuery {
+                    required: *required,
+                }
+            }
             Kind::ContextLookup {
                 declaration,
                 parameter,

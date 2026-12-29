@@ -44,6 +44,16 @@ impl Lowerer {
                     origin: instantiate_origin(call.origin, context.evaluation),
                 }))
             }
+            hir::StatementKind::EffectScope { keys, body } => hir::StatementKind::EffectScope {
+                keys: keys
+                    .iter()
+                    .map(|key| self.instantiate_method_ty(*key, &context.bindings))
+                    .collect(),
+                body: body
+                    .iter()
+                    .map(|statement| self.instantiate_default_statement(statement, context))
+                    .collect(),
+            },
             hir::StatementKind::ContextScope { value, body } => hir::StatementKind::ContextScope {
                 value: self.instantiate_default_expr(value, context),
                 body: body

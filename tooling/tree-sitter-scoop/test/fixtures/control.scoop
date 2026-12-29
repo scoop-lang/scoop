@@ -1,6 +1,6 @@
-context(logger: Logger, _: Service)
+using(logger: CurrentLogger, _: CurrentService)
 suspend fun process(value: Any, values: Array<(Int, Int)>): Int {
-    context(logger) {
+    handle(CurrentLogger(logger)) {
         logger.write("ready")
     }
     val cast = value as? String

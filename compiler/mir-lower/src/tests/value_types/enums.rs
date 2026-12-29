@@ -10,6 +10,7 @@ fn enum_instances_are_created_once_with_substituted_fields() {
     let color_variants = ["Red", "Green", "Blue"]
         .iter()
         .map(|name| hir::Variant {
+            effect_contract: None,
             name: name.to_string(),
             style: hir::VariantStyle::Unit,
             fields: Vec::new(),

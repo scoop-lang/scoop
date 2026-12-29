@@ -5,7 +5,7 @@
 @Intrinsic("core_array")
 public class Array<T> : List<T> {
     @Intrinsic("array_length")
-    private fun arrayLength(): Long
+    private fun arrayLength(): Long !{}
 
     /**
      * The current number of element slots visible through the list interface.
@@ -13,7 +13,7 @@ public class Array<T> : List<T> {
     public override val size: Long get() = arrayLength()
 
     @Intrinsic("array_get")
-    private fun arrayRead(index: Long): T
+    private fun arrayRead(index: Long): T !{Throw<IndexOutOfBoundsException>}
 
     /**
      * Reads the element at a zero-based index; out-of-range indices throw
@@ -28,7 +28,7 @@ public class Array<T> : List<T> {
      * Copies the elements into independent mutable array slots.
      */
     @Intrinsic("array_to_mutable")
-    public fun toMutableArray(): MutableArray<T>
+    public fun toMutableArray(): MutableArray<T> !{}
 
     /**
      * Traverses the elements in index order and remains exhausted after reaching the end.
@@ -87,7 +87,7 @@ public class Array<T> : List<T> {
 @Intrinsic("core_mutable_array")
 public class MutableArray<T> : List<T>, IndexSet<Long, T> {
     @Intrinsic("mutable_array_length")
-    private fun arrayLength(): Long
+    private fun arrayLength(): Long !{}
 
     /**
      * The current number of element slots visible through the list interface.
@@ -95,7 +95,7 @@ public class MutableArray<T> : List<T>, IndexSet<Long, T> {
     public override val size: Long get() = arrayLength()
 
     @Intrinsic("mutable_array_get")
-    private fun arrayRead(index: Long): T
+    private fun arrayRead(index: Long): T !{Throw<IndexOutOfBoundsException>}
 
     /**
      * Reads the element at a zero-based index; out-of-range indices throw
@@ -107,7 +107,7 @@ public class MutableArray<T> : List<T>, IndexSet<Long, T> {
     public override inline operator fun get(index: Long): T = arrayRead(index)
 
     @Intrinsic("mutable_array_set")
-    private fun arrayWrite(index: Long, value: T)
+    private fun arrayWrite(index: Long, value: T) !{Throw<IndexOutOfBoundsException>}
 
     /**
      * Replaces an existing element; out-of-range indices throw [IndexOutOfBoundsException].
@@ -121,7 +121,7 @@ public class MutableArray<T> : List<T>, IndexSet<Long, T> {
      * Copies the elements into independent immutable array slots.
      */
     @Intrinsic("array_to_immutable")
-    public fun toArray(): Array<T>
+    public fun toArray(): Array<T> !{}
 
     /**
      * Traverses the elements in index order and remains exhausted after reaching the end.

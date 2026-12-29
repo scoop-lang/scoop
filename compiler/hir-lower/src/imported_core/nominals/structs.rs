@@ -149,13 +149,7 @@ impl Lowerer {
                 .definition
                 .representation = hir::StructRepresentation::Declared(fields);
         }
-        let interfaces = declaration
-            .interface
-            .exact_supertypes()
-            .values()
-            .iter()
-            .map(|parent| self.imported_signature_type_with_bindings(parent, &bindings))
-            .collect::<Result<Vec<_>, _>>()?;
+        let interfaces = self.imported_nominal_parents(&declaration.interface, &bindings)?;
         self.loaded_struct_definitions
             .get_mut(&owner)
             .expect("the struct builder registered its identity")

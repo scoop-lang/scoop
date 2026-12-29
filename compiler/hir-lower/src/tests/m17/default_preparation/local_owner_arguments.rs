@@ -4,7 +4,7 @@ use super::*;
 fn own_generic_arguments_keep_captures_from_a_non_generic_parent() {
     use scoop_identity::{CallableInstantiationOwner, CallableMaterializationContext};
 
-    let output = lower_source(include_str!(concat!(
+    let output = library_source(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/fixtures/language/default-preparation/non-generic-parent/program.scoop"
     )))

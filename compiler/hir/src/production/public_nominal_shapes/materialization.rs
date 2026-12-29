@@ -23,6 +23,17 @@ impl NominalMaterializationClosure {
         callables: &CanonicalCallableInterfacesV1,
     ) -> Result<Self, NominalMaterializationClosureError> {
         let mut graph = Graph::new(nominals)?;
+        // Marker and alias declarations belong to the source interface, but
+        // unlike payload boxes they have no concrete representation.
+        for record in nominals.all_records() {
+            if matches!(
+                record.declaration_details().effect(),
+                Some(crate::EffectDeclaration::Marker { .. } | crate::EffectDeclaration::Alias(_))
+            ) && let Some(position) = graph.position(record.declaration())
+            {
+                graph.block(position)?;
+            }
+        }
         nominals.visit_materialization_requirements(callables, |requirement| {
             graph.requirement(requirement)
         })?;

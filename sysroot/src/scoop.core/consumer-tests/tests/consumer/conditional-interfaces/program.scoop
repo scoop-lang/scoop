@@ -2,9 +2,9 @@ package test.core.tests.consumer.conditional_interfaces
 
 import scoop.test.*
 
-interface Read { public fun read(): Int }
-interface Reading { public val number: Int }
-interface OtherRead { public fun read(): Int }
+interface Read { public fun read(): Int !{} }
+interface Reading { public val number: Int get() !{} }
+interface OtherRead { public fun read(): Int !{} }
 interface Mark {}
 interface DefaultRead { public fun read(): Int = 29 }
 open class Gate<T> { override interface DefaultRead where T : DefaultRead {} }

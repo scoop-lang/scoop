@@ -1,7 +1,9 @@
+use crate::effect_rows::SignatureValues;
 use scoop_identity::{
     CallableTemplateOrigin, PersistentConstructorId, PersistentExportBindingId,
     PersistentIdResolver,
 };
+use scoop_identity::{DecodedSignatureTypeKey, SignatureTypeKey};
 use scoop_wire::{Decoder, Encoder, WireDecode, WireEncode, WireError};
 
 use super::{
@@ -51,6 +53,7 @@ pub struct NominalInterfaceRecordV1 {
     nested_bindings: CanonicalPersistentIdsV1<PersistentExportBindingId>,
     source_shape: NominalSourceShapeV1,
     details: NominalDeclarationDetailsV1,
+    supertype_effects: Option<Box<SignatureValues<SignatureTypeKey>>>,
 }
 
 impl NominalInterfaceRecordV1 {
@@ -122,6 +125,7 @@ impl NominalInterfaceRecordV1 {
             nested_bindings,
             source_shape,
             details,
+            supertype_effects: None,
         })
     }
 
@@ -139,6 +143,23 @@ impl NominalInterfaceRecordV1 {
 
     pub const fn exact_supertypes(&self) -> &CanonicalSignatureTypesV1 {
         &self.exact_supertypes
+    }
+
+    pub(crate) fn with_supertype_effects(
+        mut self,
+        effects: Option<SignatureValues<SignatureTypeKey>>,
+    ) -> Result<Self, NominalInterfaceRecordBuildError> {
+        if let Some(effects) = effects {
+            if effects.value_count() != self.exact_supertypes.values().len() {
+                return Err(NominalInterfaceRecordBuildError::SupertypeEffectArity);
+            }
+            self.supertype_effects = Some(Box::new(effects));
+        }
+        Ok(self)
+    }
+
+    pub fn supertype_effects(&self) -> Option<&SignatureValues<SignatureTypeKey>> {
+        self.supertype_effects.as_deref()
     }
 
     pub const fn constructors(&self) -> &CanonicalPersistentIdsV1<PersistentConstructorId> {
@@ -160,7 +181,7 @@ impl NominalInterfaceRecordV1 {
 
 impl WireEncode for NominalInterfaceRecordV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(9)?;
+        encoder.map(9 + u64::from(self.supertype_effects.is_some()))?;
         encoder.field(1)?;
         self.declaration.encode(encoder)?;
         encoder.field(2)?;
@@ -178,7 +199,12 @@ impl WireEncode for NominalInterfaceRecordV1 {
         encoder.field(8)?;
         self.source_shape.encode(encoder)?;
         encoder.field(9)?;
-        self.details.encode(encoder)
+        self.details.encode(encoder)?;
+        if let Some(effects) = &self.supertype_effects {
+            encoder.field(10)?;
+            effects.encode(encoder)?;
+        }
+        Ok(())
     }
 }
 

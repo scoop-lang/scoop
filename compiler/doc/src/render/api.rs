@@ -41,6 +41,7 @@ pub struct Declaration {
     pub visibility: String,
     pub property: Option<Property>,
     pub signature: String,
+    pub published_effects: Option<String>,
     pub receiver: Option<String>,
     pub equality_requirements: Option<Vec<String>>,
     pub aliases: Vec<String>,

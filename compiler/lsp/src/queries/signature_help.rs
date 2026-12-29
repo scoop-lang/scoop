@@ -104,9 +104,17 @@ pub(crate) fn signature_help(
         })
         .unwrap_or_default();
     let result = type_label(analysis, &call.context, call.result)?;
+    let mut label = format!("{name}({}): {result}", labels.join(", "));
+    if let Some(hir::SemanticCallable::Current(function)) =
+        call.callee.and_then(hir::EditingCallee::callable)
+        && let Some(effects) = analysis.function_effect_suffix(function)
+    {
+        label.push(' ');
+        label.push_str(effects);
+    }
     super::json(SignatureHelp {
         signatures: vec![SignatureInformation {
-            label: format!("{name}({}): {result}", labels.join(", ")),
+            label,
             documentation: None,
             parameters: Some(
                 labels

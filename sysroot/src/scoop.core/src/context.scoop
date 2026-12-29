@@ -1,6 +1,12 @@
 /**
- * Returns the current task's binding for the exact type T, or None when it is absent.
- * The lookup does not allocate, throw, or search for compatible subtypes.
+ * Task-local binding keyed by the exact static reference type T.
+ * Install with handle(Context(value)), read with ask<Context<T>>() or
+ * askOrNone<Context<T>>(), and use using(name: Context<T>) for entry reads.
  */
-@Intrinsic("context_or_none")
-public fun <T: ref> contextOrNone(): Option<T>
+public effect Context<T: ref>(T)
+
+/** Reads the binding for T from the current task. */
+public fun <T: ref> currentContext(): T = ask<Context<T>>()
+
+/** Reads the binding for T when present. */
+public fun <T: ref> contextOrNone(): T? = askOrNone<Context<T>>()

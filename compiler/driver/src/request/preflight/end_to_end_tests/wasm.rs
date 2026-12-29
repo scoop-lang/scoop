@@ -50,6 +50,9 @@ fn core_produces_wasm_members_without_a_native_toolchain() {
         }
         private val start = first()
         fun main(args: Array<String>): Int {
+            try { return run(args) } catch (_: Throwable) { return 6 }
+        }
+        fun run(args: Array<String>): Int {
             if (args[0] != "app" || args[1] != "中" || args[2] != "") { return 3 }
             if (args[3] == "exit") {
                 try {

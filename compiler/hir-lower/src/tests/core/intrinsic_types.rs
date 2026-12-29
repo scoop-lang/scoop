@@ -284,6 +284,7 @@ pub(super) fn intrinsic_type_declarations() -> Vec<Decl> {
     let strukt = |name: &str, intrinsic: &str, methods: Vec<ast::FunctionDecl>| {
         Decl::Struct(AstStructDecl {
             header: ast::StructHeader {
+                constructor_effects: Default::default(),
                 annotations: vec![annotation(intrinsic)],
                 visibility: ast::VisibilitySyntax::Omitted,
                 name: ident(name),

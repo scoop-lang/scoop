@@ -20,6 +20,7 @@ impl From<hir::ImportedCoreInputs> for CoreProtocolInput {
 /// Parsed sources paired with their protocols and matching semantic world.
 pub struct CurrentConeSources<'input, 'world> {
     pub(crate) source_target: SourceTarget,
+    pub(crate) deny_unhandled_throw: bool,
     sources: &'input ast::CurrentConeParsedSources,
     core: CoreProtocolInput,
     world: &'world hir::ImportedSemanticWorld<'input>,
@@ -40,6 +41,7 @@ impl<'input, 'world> CurrentConeSources<'input, 'world> {
         validate_protocol_context(sources.cone(), &core, world)?;
         Ok(Self {
             source_target: SourceTarget::NATIVE64,
+            deny_unhandled_throw: false,
             sources,
             core,
             world,
@@ -49,6 +51,11 @@ impl<'input, 'world> CurrentConeSources<'input, 'world> {
             documentation: None,
             compile_time_inputs: None,
         })
+    }
+
+    pub fn with_unhandled_throw_error(mut self, deny: bool) -> Self {
+        self.deny_unhandled_throw = deny;
+        self
     }
 
     pub fn with_source_target(mut self, source_target: SourceTarget) -> Self {

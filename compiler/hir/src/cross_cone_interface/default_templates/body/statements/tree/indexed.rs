@@ -30,6 +30,10 @@ enum IndexedDefaultStatementKindV1<'a> {
         arguments: Vec<IndexedDefaultExpressionV1<'a>>,
         result: IndexedDefaultPatternV1<'a>,
     },
+    EffectScope {
+        keys: &'a [scoop_identity::SignatureTypeKey],
+        body: Vec<IndexedDefaultStatementV1<'a>>,
+    },
     ContextScope {
         value: IndexedDefaultExpressionV1<'a>,
         body: Vec<IndexedDefaultStatementV1<'a>>,
@@ -90,6 +94,12 @@ impl DefaultStatementV1 {
                     .index_locals(resolver)
                     .map_err(DefaultStatementIndexError::Pattern)?,
             },
+            DefaultStatementKindV1::EffectScope { keys, body } => {
+                IndexedDefaultStatementKindV1::EffectScope {
+                    keys,
+                    body: index_statements(body, resolver, 18, 2)?,
+                }
+            }
             DefaultStatementKindV1::ContextScope { value, body } => {
                 IndexedDefaultStatementKindV1::ContextScope {
                     value: index_expression(value, resolver, 16, 1)?,
@@ -221,6 +231,14 @@ impl WireEncode for IndexedDefaultStatementKindV1<'_> {
                 encode_sequence(encoder, arguments)?;
                 encoder.field(4)?;
                 result.encode(encoder)
+            }
+            Self::EffectScope { keys, body } => {
+                encoder.map(3)?;
+                encode_tag(encoder, 18)?;
+                encoder.field(1)?;
+                encode_sequence(encoder, keys)?;
+                encoder.field(2)?;
+                encode_sequence(encoder, body)
             }
             Self::ContextScope { value, body } => {
                 encoder.map(3)?;

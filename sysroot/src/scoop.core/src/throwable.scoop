@@ -1,6 +1,5 @@
 // Exception hierarchy defined by language spec section 11.7.
-// Throwable / Exception are `open` so user code can define custom
-// exceptions; the built-in subclasses are final.
+// Open bases allow users to define their own exception families.
 
 /**
  * The common reference base for values that can be thrown and caught.
@@ -18,7 +17,7 @@ public open class Throwable public constructor() {
 }
 
 @Intrinsic("throwable_print_stack_trace")
-private fun __scoopPrintThrowableStackTrace(exception: Throwable): Unit
+private fun __scoopPrintThrowableStackTrace(exception: Throwable): Unit !{}
 
 /**
  * An ordinary throwable carrying an optional human-readable message.
@@ -27,7 +26,15 @@ public open class Exception public constructor(
     /**
      * Optional explanatory text; None means no message was supplied.
      */
-    public val message: String?) : Throwable()
+    public val message: String?
+) : Throwable()
+
+/**
+ * Base for recoverable failures that must be handled before they escape
+ * an eager initializer. Entry functions must handle every failure.
+ */
+public open class RecoverableException public constructor(message: String? = None) :
+    Exception(message)
 
 /**
  * Thrown when a forced optional unwrap encounters None.
@@ -52,17 +59,21 @@ public class MissingContextException public constructor(message: String?) : Exce
 /**
  * Reports an index or slice boundary outside the valid range.
  */
-public class IndexOutOfBoundsException public constructor() : Exception(Some("array index out of bounds"))
+public class IndexOutOfBoundsException public constructor() :
+    Exception(Some("array index out of bounds"))
 
 /**
  * Reports an argument that violates an operation's preconditions.
  */
-public class IllegalArgumentException public constructor(message: String? = Some("illegal argument")) : Exception(message)
+public class IllegalArgumentException public constructor(
+    message: String? = Some("illegal argument")
+) : Exception(message)
 
 /**
  * Reports an operation invalid for the object's current state.
  */
-public class IllegalStateException public constructor(message: String? = Some("illegal state")) : Exception(message)
+public class IllegalStateException public constructor(message: String? = Some("illegal state")) :
+    Exception(message)
 
 /**
  * Reports malformed UTF-8 and the byte offset where validation failed.
@@ -71,7 +82,8 @@ public class CharacterCodingException public constructor(
     /**
      * The zero-based byte offset associated with the invalid encoding.
      */
-    public val byteOffset: Long) : Exception(Some("invalid UTF-8"))
+    public val byteOffset: Long
+) : Exception(Some("invalid UTF-8"))
 
 internal fun __scoopThrowInitializationCycle(message: String) {
     throw IllegalStateException(Some(message))

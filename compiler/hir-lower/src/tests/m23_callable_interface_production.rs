@@ -24,12 +24,14 @@ fn mutable_property(name: &str) -> Decl {
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(4))),
                 span: sp(),
             }),
             setter: Some(ast::SetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 visibility: ast::SetterVisibilitySyntax::Inherited,

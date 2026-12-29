@@ -2,11 +2,15 @@
 // relocated across allocation; raw sources must remain stable until copied.
 @Unsafe
 @Intrinsic("string_from_byte_prefix_unchecked")
-internal fun coreStringFromBytePrefixUnchecked(bytes: MutableArray<UInt8>, length: Long): String
+internal fun coreStringFromBytePrefixUnchecked(bytes: MutableArray<UInt8>, length: Long): String !{}
 
 @Unsafe
 @Intrinsic("string_copy_to_bytes_unchecked")
-internal fun coreStringCopyToBytesUnchecked(value: String, bytes: MutableArray<UInt8>, start: Long)
+internal fun coreStringCopyToBytesUnchecked(
+    value: String,
+    bytes: MutableArray<UInt8>,
+    start: Long
+) !{}
 
 @Unsafe
 @Intrinsic("bytes_copy_prefix_unchecked")
@@ -14,7 +18,7 @@ internal fun coreBytesCopyPrefixUnchecked(
     source: MutableArray<UInt8>,
     target: MutableArray<UInt8>,
     length: Long
-)
+) !{}
 
 @Unsafe
 @Intrinsic("bytes_copy_raw_unchecked")
@@ -23,4 +27,4 @@ internal fun coreBytesCopyRawUnchecked(
     length: Long,
     target: MutableArray<UInt8>,
     start: Long
-)
+) !{}

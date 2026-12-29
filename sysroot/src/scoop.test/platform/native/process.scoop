@@ -1,19 +1,19 @@
 package scoop.test.execution
 
 @Extern(name = "scoop_test_isolated", abi = "c")
-private fun isolated(index: Ptr<Int8>, name: Ptr<UInt8>, length: Long): Int
+private fun isolated(index: Ptr<Int8>, name: Ptr<UInt8>, length: Long): Int !{}
 
 @Extern(name = "scoop_test_child_start", abi = "c")
-private fun childStart(): Long
+private fun childStart(): Long !{}
 
 @Extern(name = "scoop_test_monotonic_ns", abi = "c")
-private fun now(): Long
+private fun now(): Long !{}
 
 @Extern(name = "scoop_test_child_publish", abi = "c")
-private fun publish(bytes: Ptr<UInt8>, length: Long): Int
+private fun publish(bytes: Ptr<UInt8>, length: Long): Int !{}
 
 @Extern(name = "scoop_test_child_published", abi = "c")
-private fun published(): Int
+private fun published(): Int !{}
 
 private fun passed(result: TestResult): Boolean = when (result) {
     case TestResult.Passed -> true
@@ -23,7 +23,7 @@ private fun passed(result: TestResult): Boolean = when (result) {
 private fun runChild(
     caseIndex: String,
     location: SourceLocation,
-    initialize: () -> TestActions
+    initialize: () -> TestActions !{Throw<Throwable>}
 ): Boolean {
     @Unsafe {
         val start = childStart()
@@ -62,7 +62,7 @@ public fun runSelectedTestCase(
     caseName: String,
     useProcess: Boolean,
     location: SourceLocation,
-    initialize: () -> TestActions
+    initialize: () -> TestActions !{Throw<Throwable>}
 ): Boolean {
     if (arguments.size > 1L && arguments[1L] == "--scoop-test-child") {
         return runChild(caseIndex, location, initialize)

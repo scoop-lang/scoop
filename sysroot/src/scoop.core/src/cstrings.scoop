@@ -6,7 +6,7 @@
  * @throws IllegalArgumentException If the string contains NUL before its added terminator.
  */
 @Unsafe
-public fun <R> String.withCString(block: (Ptr<Int8>) -> R): R {
+public fun <R, effect E> String.withCString(block: (Ptr<Int8>) -> R !E): R {
     val source = this
     val length = byteLength
     var index = 0L

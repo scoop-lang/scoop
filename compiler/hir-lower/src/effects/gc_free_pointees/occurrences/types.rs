@@ -30,6 +30,9 @@ pub(in super::super) fn collect_statement_types(
                     collect_expr_types(lowerer, argument, out);
                 }
             }
+            hir::StatementKind::EffectScope { body, .. } => {
+                collect_statement_types(lowerer, body, out);
+            }
             hir::StatementKind::ContextScope { value, body } => {
                 collect_expr_types(lowerer, value, out);
                 collect_statement_types(lowerer, body, out);
@@ -455,7 +458,8 @@ pub(in super::super) fn collect_expr_types(
         ExprKind::InitializingStructFieldAccess { owner, .. } => {
             out.push(*owner);
         }
-        ExprKind::ContextLookup(_)
+        ExprKind::ContextQuery { .. }
+        | ExprKind::ContextLookup(_)
         | ExprKind::StringLiteral { .. }
         | ExprKind::ByteArrayLiteral(_)
         | ExprKind::ByteArrayConstant { .. }

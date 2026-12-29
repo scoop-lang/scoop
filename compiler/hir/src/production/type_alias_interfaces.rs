@@ -134,6 +134,18 @@ impl CanonicalTypeAliasInterfacesV1 {
                         source,
                     })?
             };
+            let record = if let Some(contract) = &declaration.effect_contract {
+                let projected = crate::effect_rows::SignatureContract::project(contract, |ty| {
+                    mapper.map(*ty, &binders)
+                })
+                .map_err(|source| TypeAliasInterfaceBuildError::Signature {
+                    alias: persistent,
+                    source,
+                })?;
+                record.with_effect_contract(projected)
+            } else {
+                record
+            };
             records.push(record);
         }
 

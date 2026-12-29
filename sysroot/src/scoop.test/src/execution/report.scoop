@@ -16,7 +16,7 @@ internal fun testFailuresJson(result: TestResult): String = when (result) {
 public fun runReportedTestCase(
     caseIndex: String,
     location: SourceLocation,
-    initialize: () -> TestActions
+    initialize: () -> TestActions !{Throw<Throwable>}
 ): TestResult {
     val recording = startReporting(caseIndex)
     val result = runTestCase(location, initialize)

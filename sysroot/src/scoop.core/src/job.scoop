@@ -60,7 +60,13 @@ public open class Job internal constructor(
      * Registers a cancellation handler and returns a disposable registration; an already-cancelled
      * job invokes it immediately.
      */
-    public fun invokeOnCancellation(handler: (CancellationException) -> Unit): Disposable {
+    public fun invokeOnCancellation(
+        handler: (CancellationException) -> Unit !{Throw<Throwable>}
+    ): Disposable = registerCancellation(handler)
+
+    internal fun registerCancellation(
+        handler: (CancellationException) -> Unit !{Throw<Throwable>}
+    ): CoroutineRegistration {
         val(listener, callNow, tracked) = lock.withLock { registerCancellationLocked(handler) }
         if (callNow) {
             try {
@@ -78,11 +84,9 @@ public open class Job internal constructor(
         return listener
     }
 
-    private fun registerCancellationLocked(handler: (CancellationException) -> Unit): (
-        CoroutineRegistration,
-        Boolean,
-        Boolean
-    ) {
+    private fun registerCancellationLocked(
+        handler: (CancellationException) -> Unit !{Throw<Throwable>}
+    ): (CoroutineRegistration, Boolean, Boolean) {
         val listeners = cancellationListeners ?: CoroutineListeners(lock)
         cancellationListeners = Some(listeners)
         if (!coroutineAbsent(cancellation)) {
@@ -271,7 +275,7 @@ public open class Job internal constructor(
         }
     }
 
-    internal fun onCompletion(action: () -> Unit): Disposable {
+    internal fun onCompletion(action: () -> Unit !{Throw<Throwable>}): CoroutineRegistration {
         val(listener, ready) = lock
             .withLock {
                 val listeners = completionListeners ?: CoroutineListeners(lock)

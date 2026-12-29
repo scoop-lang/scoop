@@ -1,0 +1,41 @@
+package test.core.tests.effects
+
+import scoop.test.*
+
+private class TemporaryFailure : RecoverableException(Some("retry"))
+
+private fun recover(): String? !{} {
+    try {
+        throw TemporaryFailure()
+    } catch (error: RecoverableException) {
+        return error.message
+    }
+}
+
+private fun classify(failure: Exception): Int !{} {
+    try {
+        throw failure
+    } catch (_: RecoverableException) {
+        return 1
+    } catch (_: ResourceUseException) {
+        return 2
+    } catch (_: Exception) {
+        return 3
+    }
+}
+
+@Test
+private class EntryFailureFamilies {
+    @Test
+    fun `recoverable subclasses retain their message and catch family`() {
+        assertEquals("retry", recover()!!)
+        assertEquals(1, classify(TemporaryFailure()))
+    }
+
+    @Test
+    fun `the outer exception determines the handler`() {
+        val wrapped = ResourceUseException(TemporaryFailure(), IllegalStateException())
+        assertEquals(2, classify(wrapped))
+        assertEquals(3, classify(ArithmeticException()))
+    }
+}

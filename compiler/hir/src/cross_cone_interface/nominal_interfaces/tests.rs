@@ -81,6 +81,85 @@ fn decoded_record_resolves_every_typed_constituent() {
 }
 
 #[test]
+fn supertype_effects_round_trip_in_the_nominal_binder_scope() {
+    use crate::effect_rows::{Case, Fixed, Region, Row, Value};
+
+    let fixture = Fixture::new();
+    let base = fixture.record();
+    let callback = Value::Function {
+        params: vec![],
+        result: Box::new(Value::Plain),
+        row: Row {
+            constant: Fixed {
+                cases: vec![Case {
+                    boundaries: vec![Region::Marker(0u32)],
+                    tests: vec![],
+                }],
+            },
+            pass: vec![],
+            emit: vec![],
+        },
+    };
+    let values = [Value::Invariant(vec![callback.clone(), callback])];
+    let effects = SignatureValues::project(&values, |&index| {
+        Ok::<_, ()>(SignatureTypeKey::Binder { depth: 0, index })
+    })
+    .unwrap();
+    assert_eq!(effects.labels().len(), 1);
+    let expected = base.with_supertype_effects(Some(effects)).unwrap();
+    let decoded = decode_record(&expected)
+        .resolve(&mut fixture.authority(true))
+        .unwrap();
+    assert_eq!(decoded, expected);
+    assert_eq!(
+        decoded
+            .supertype_effects()
+            .unwrap()
+            .try_map(|ty| match ty {
+                SignatureTypeKey::Binder { depth: 0, index } => Ok(*index),
+                _ => Err(()),
+            })
+            .unwrap(),
+        values
+    );
+}
+
+#[test]
+fn supertype_effects_require_matching_arity_and_no_effect_binders() {
+    use crate::effect_rows::{Fixed, Parameter, Row, Value};
+
+    let fixture = Fixture::new();
+    let empty = SignatureValues::project::<u32, ()>(&[], |&index| {
+        Ok(SignatureTypeKey::Binder { depth: 0, index })
+    })
+    .unwrap();
+    assert_eq!(
+        fixture.record().with_supertype_effects(Some(empty)),
+        Err(NominalInterfaceRecordBuildError::SupertypeEffectArity)
+    );
+    let callback = Value::Function {
+        params: vec![],
+        result: Box::new(Value::Plain),
+        row: Row {
+            constant: Fixed::<u32> { cases: vec![] },
+            pass: vec![(Parameter(0), Fixed { cases: vec![] })],
+            emit: vec![],
+        },
+    };
+    let effects = SignatureValues::project(&[callback], |&index| {
+        Ok::<_, ()>(SignatureTypeKey::Binder { depth: 0, index })
+    })
+    .unwrap();
+    let invalid = fixture
+        .record()
+        .with_supertype_effects(Some(effects))
+        .unwrap();
+    assert!(
+        decode_canonical::<DecodedNominalInterfaceRecordV1>(&encode(&invalid).unwrap()).is_err()
+    );
+}
+
+#[test]
 fn producer_rejects_shape_kind_and_member_partition_violations() {
     let fixture = Fixture::new();
 

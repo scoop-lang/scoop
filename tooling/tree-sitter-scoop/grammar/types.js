@@ -33,10 +33,13 @@ module.exports = {
         $.function_type_parameters,
         "->",
         field("return_type", $._type),
+        optional($._effect_spec),
       ),
     ),
   function_type_parameters: ($) => seq("(", commaSep($._type), ")"),
   type_parameters: ($) => seq("<", commaSep1($.type_parameter), ">"),
+  _callable_type_parameters: ($) =>
+    seq("<", commaSep1(choice($.type_parameter, $.effect_parameter)), ">"),
   type_parameter: ($) =>
     seq(
       repeat(choice($.annotation, "reified")),
@@ -46,14 +49,21 @@ module.exports = {
   _type_bound: ($) => choice($._type, $.negative_type_bound),
   negative_type_bound: ($) => seq("!", $._type),
   where_clause: ($) => {
-    const constraint = choice($.type_constraint, $.member_requirements);
+    const constraint = choice(
+      $.type_constraint,
+      $.effect_constraint,
+      $.member_requirements,
+    );
     return prec.right(seq("where", constraint, repeat(seq(",", constraint))));
   },
   type_constraint: ($) =>
     seq(field("subject", $.qualified_identifier), ":", $._type_bound),
   member_requirements: ($) =>
     seq("requires", optional($.requirement_parameters), $.requirements_body),
-  requirement_parameters: ($) => seq("(", commaSep($.context_parameter), ")"),
+  requirement_parameters: ($) =>
+    seq("(", commaSep($.requirement_parameter), ")"),
+  requirement_parameter: ($) =>
+    seq(field("name", $.identifier), ":", field("type", $._type)),
   requirements_body: ($) =>
     seq("{", repeat1(seq($.required_call, $._terminator)), "}"),
   required_call: ($) =>
@@ -63,6 +73,7 @@ module.exports = {
       optional($.type_arguments),
       $.requirement_arguments,
       optional(seq(":", field("return_type", $._type))),
+      optional($._effect_spec),
     ),
   requirement_arguments: ($) => seq("(", commaSep($.requirement_argument), ")"),
   requirement_argument: ($) =>

@@ -71,7 +71,9 @@ pub(super) fn package_name(parts: &[String]) -> String {
 pub(super) fn owns_page(item: &ApiItem) -> bool {
     matches!(
         item.kind,
-        ApiKind::Class
+        ApiKind::Effect
+            | ApiKind::EffectAlias
+            | ApiKind::Class
             | ApiKind::Struct
             | ApiKind::Enum
             | ApiKind::Interface
@@ -83,6 +85,8 @@ pub(super) fn owns_page(item: &ApiItem) -> bool {
 
 pub(super) fn kind(kind: ApiKind) -> &'static str {
     match kind {
+        ApiKind::Effect => "effect",
+        ApiKind::EffectAlias => "effectalias",
         ApiKind::Class => "class",
         ApiKind::Struct => "struct",
         ApiKind::Enum => "enum",
@@ -97,7 +101,7 @@ pub(super) fn kind(kind: ApiKind) -> &'static str {
         ApiKind::Variant => "variant",
         ApiKind::Parameter => "parameter",
         ApiKind::TypeParameter => "type parameter",
-        ApiKind::ContextParameter => "context parameter",
+        ApiKind::ContextParameter => "using parameter",
         ApiKind::Getter => "getter",
         ApiKind::Setter => "setter",
     }

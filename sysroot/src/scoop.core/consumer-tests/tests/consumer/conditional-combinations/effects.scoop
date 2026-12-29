@@ -3,14 +3,14 @@ package test.core.tests.consumer.conditional_combinations
 import test.core.tests.support.exerciseHeap
 import scoop.test.*
 
-interface Count { public fun count(): Int }
+interface Count { public fun count(): Int !{} }
 struct Counted<T>(val value: T) {
     override interface Count where T : Hash {
         @NoGC public override fun count(): Int = 23
     }
 }
 
-interface AsyncRead { public suspend fun read(): String }
+interface AsyncRead { public suspend fun read(): String !{Throw<Throwable>} }
 class Gate : SuspendRegistration<Unit> {
     var waiter: Continuation<Unit>? = None
     public override fun register(continuation: Continuation<Unit>) { waiter = Some(continuation) }

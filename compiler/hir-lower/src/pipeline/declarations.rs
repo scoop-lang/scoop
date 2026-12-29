@@ -61,6 +61,7 @@ impl Lowerer {
         self.collect_declaration_inputs_with_cancellation(
             source_headers.into_iter().map(Into::into).collect(),
             inputs,
+            &[],
             world,
             &cancellation::uninterrupted,
         )
@@ -71,6 +72,7 @@ impl Lowerer {
         &mut self,
         source_headers: Vec<ast::SourceHeaderInput<'a>>,
         inputs: impl IntoIterator<Item = (usize, ast::DeclarationInput<'a>)>,
+        effect_carriers: &'a [effect_declarations::Carrier<'a>],
         world: Option<&hir::ImportedSemanticWorld<'_>>,
         check: &impl Fn() -> Result<(), C>,
     ) -> Result<SourceDeclarations<'a>, PhaseFailure<C>> {
@@ -116,6 +118,27 @@ impl Lowerer {
         let mut unavailable = Vec::new();
         let mut pending_globals = Vec::new();
         let mut pending_methods: Vec<(FunctionId, &ast::FunctionDecl, usize, Owner)> = Vec::new();
+        for carrier in effect_carriers {
+            PhaseFailure::check(check)?;
+            self.current_file = carrier.file;
+            if let Some(class) = self.declare_class(
+                carrier.class.source(),
+                self.source_is_core(carrier.file),
+                &mut pending_classes,
+                &mut pending_methods,
+                carrier.file,
+                None,
+            ) {
+                match carrier.declaration {
+                    effect_declarations::Declaration::Effect(effect) => {
+                        self.bind_effect_declaration(class, effect)
+                    }
+                    effect_declarations::Declaration::Alias(alias) => {
+                        self.bind_effect_alias(class, alias)
+                    }
+                }
+            }
+        }
         for (file_index, input) in inputs {
             PhaseFailure::check(check)?;
             self.current_file = file_index;
@@ -242,6 +265,8 @@ impl Lowerer {
                         None,
                     );
                 }
+                // Effect carriers have already been declared.
+                ast::Decl::Effect(_) | ast::Decl::EffectAlias(_) => continue,
                 ast::Decl::TypeAlias(decl) => {
                     self.declare_type_alias(decl, file_index);
                 }

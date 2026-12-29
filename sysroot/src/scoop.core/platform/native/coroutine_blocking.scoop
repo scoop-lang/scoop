@@ -6,10 +6,11 @@
  * @throws IllegalStateException If the operation is requested in a state that does not permit it.
  * @throws Throwable If block throws or the current job has been cancelled.
  */
-public suspend fun <T> blocking(block: () -> T): T = when (currentCoroutineExecutorOrNone()) {
-    case Some(val executor) -> executor.blocking(block)
-    case None -> throw IllegalStateException(Some("blocking requires a coroutine executor"))
-}
+public suspend fun <T, effect E> blocking(block: () -> T !E): T !{..E, Throw<Throwable>} =
+    when (currentCoroutineExecutorOrNone()) {
+        case Some(val executor) -> executor.blocking(block)
+        case None -> throw IllegalStateException(Some("blocking requires a coroutine executor"))
+    }
 
 /**
  * Runs a synchronous managed function on this executor and returns to the caller's execution.
@@ -18,7 +19,8 @@ public suspend fun <T> blocking(block: () -> T): T = when (currentCoroutineExecu
  *
  * @throws Throwable If block throws or the current job has been cancelled.
  */
-public suspend fun <T> CoroutineExecutor.blocking(block: () -> T): T {
+public suspend fun <T, effect E> CoroutineExecutor.blocking(block: () -> T !E): T
+    !{..E, Throw<Throwable>} {
     ensureActive()
     val task = registerTask(executorParent(this, currentExecutorTask()))
     return suspendCoroutine<T> { continuation ->
@@ -47,13 +49,13 @@ private class BlockingOperation<T>(
 ) : BlockingWork {
     private val lock = CoroutineLock()
     private var state: BlockingOperationState<T> = BlockingOperationState.Queued(request)
-    private var cancellation: Disposable? = None
+    private var cancellation: CoroutineRegistration? = None
 
     fun submit(job: Job?) {
         try {
             when (job) {
                 case Some(val job) -> {
-                    val listener = job.invokeOnCancellation { error -> cancel(error) }
+                    val listener = job.registerCancellation { error -> cancel(error) }
                     val installed = lock
                         .withLock {
                             when (state) {
@@ -77,7 +79,7 @@ private class BlockingOperation<T>(
     }
 
     private fun cancel(error: CancellationException) {
-        val claimed: (BlockingRequest<T>, Disposable?)? = lock
+        val claimed: (BlockingRequest<T>, CoroutineRegistration?)? = lock
             .withLock {
                 when (state) {
                     case BlockingOperationState.Queued(val request) -> {
@@ -172,10 +174,10 @@ private enum BlockingResult<T> {
     Failure(Throwable)
 }
 
-private class BlockingInvocation<T>(private val block: () -> T) {
+private class BlockingInvocation<T> {
     private var result: MaybeUninit<BlockingResult<T>> = MaybeUninit<BlockingResult<T>>.uninit()
 
-    fun invoke(): Int {
+    fun invoke(block: () -> T): Int {
         val outcome: BlockingResult<T> = try {
             BlockingResult.Value(block())
         } catch (error: Throwable) {
@@ -197,14 +199,14 @@ private class BlockingInvocation<T>(private val block: () -> T) {
 }
 
 private class BlockingRequest<T>(private val continuation: Continuation<T>, block: () -> T) {
-    private val invocation = BlockingInvocation<T>(block)
-    private val callback = registerCallback()
+    private val invocation = BlockingInvocation<T>()
+    private val callback: ForeignCallback<(Ptr<Unit>) -> Int !{}> = registerCallback(block)
 
-    private fun registerCallback(): ForeignCallback<(Ptr<Unit>) -> Int> {
+    private fun registerCallback(block: () -> T): ForeignCallback<(Ptr<Unit>) -> Int !{}> {
         @Unsafe
         {
             return foreignCallback<(Ptr<Unit>) -> Int>(
-                { invocation.invoke() },
+                { invocation.invoke(block) },
                 0,
                 ForeignCallbackMode.OneShot
             )

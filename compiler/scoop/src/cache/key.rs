@@ -155,6 +155,7 @@ pub enum CurrentConeSemanticProjectionV1 {
         input_root: Box<std::path::Path>,
         coordinate: ConeCoordinate,
         requested_kind: RequestedConeKind,
+        deny_unhandled_throw: bool,
         dependencies: Vec<ConeCoordinate>,
         sources: SourceSelection,
         tests: Option<TestCompileConfiguration>,
@@ -170,12 +171,13 @@ impl WireEncode for CurrentConeSemanticProjectionV1 {
                 input_root,
                 coordinate,
                 requested_kind,
+                deny_unhandled_throw,
                 dependencies,
                 sources,
                 tests,
                 native,
             } => {
-                encoder.map(8)?;
+                encoder.map(8 + u64::from(*deny_unhandled_throw))?;
                 encoder.field(0)?;
                 encoder.unsigned(1)?;
                 encoder.field(1)?;
@@ -197,7 +199,12 @@ impl WireEncode for CurrentConeSemanticProjectionV1 {
                     tests.encode(encoder)?;
                 }
                 encoder.field(7)?;
-                encoder.bytes(input_root.as_os_str().as_encoded_bytes())
+                encoder.bytes(input_root.as_os_str().as_encoded_bytes())?;
+                if *deny_unhandled_throw {
+                    encoder.field(8)?;
+                    encoder.unsigned(1)?;
+                }
+                Ok(())
             }
             Self::SingleFile => {
                 encoder.map(3)?;

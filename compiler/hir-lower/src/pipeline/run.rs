@@ -37,6 +37,10 @@ impl Lowerer {
         check: &impl Fn() -> Result<(), C>,
     ) -> Result<(hir::Module, Vec<Diagnostic>, LoweringCompletion), PhaseFailure<C>> {
         self.generation.enabled = generator.is_some();
+        let effect_carriers =
+            effect_declarations::carriers(files.iter().enumerate().flat_map(|(file, source)| {
+                source.declarations.iter().map(move |decl| (file, decl))
+            }));
         let declarations = self.collect_declaration_inputs_with_cancellation(
             files.iter().map(|file| file.header().into()).collect(),
             files.iter().enumerate().flat_map(|(file, source)| {
@@ -45,6 +49,7 @@ impl Lowerer {
                     .iter()
                     .map(move |declaration| (file, ast::DeclarationInput::Complete(declaration)))
             }),
+            &effect_carriers,
             world,
             check,
         )?;
@@ -102,6 +107,10 @@ impl Lowerer {
         self.validate_c_ffi_types();
         PhaseFailure::check(check)?;
         self.check_generic_recursion();
+        if self.diagnostics.is_empty() {
+            self.initialize_effect_traps(exception_core.as_ref());
+            self.check_effect_rows();
+        }
         PhaseFailure::check(check)?;
         let type_sites = self.validate_gc_free_pointee_requirements();
         self.check_no_gc_types(type_sites.clone());

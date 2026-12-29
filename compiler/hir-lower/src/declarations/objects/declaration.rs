@@ -163,6 +163,7 @@ impl Lowerer {
             owner: owner.map(Owner::as_nominal_owner),
             access: access.clone(),
             definition: hir::ClassDefinition {
+                effect: None,
                 conditional_interfaces: Vec::new(),
                 inheritance_family: Default::default(),
                 release_policy: Default::default(),

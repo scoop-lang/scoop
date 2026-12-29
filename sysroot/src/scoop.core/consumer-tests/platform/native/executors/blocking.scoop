@@ -23,7 +23,7 @@ private class BlockingExecutionTest {
     fun `blocking inherits bindings without the caller execution and returns a typed value`() {
         val executor = QueueExecutor()
         val done = DriveCompletion<Int>()
-        context(DriveMarker(11)) {
+        handle(Context(DriveMarker(11))) {
             startDispatchedCoroutine(
                 executor,
                 {
@@ -49,7 +49,7 @@ private class BlockingExecutionTest {
         }
         executor.runOne()
         assertEquals(0, done.calls)
-        context(DriveMarker(13)) {
+        handle(Context(DriveMarker(13))) {
             executor.runOne()
             assertEquals(13, markerNumber())
         }
@@ -331,10 +331,10 @@ private class BlockingExecutionTest {
         val target = QueueExecutor()
         val expected = Throwable()
         val done = DriveCompletion<Int>({ _ -> throw expected })
-        context(DriveMarker(7)) {
+        handle(Context(DriveMarker(7))) {
             startCoroutine({ target.blocking { markerNumber() } }, done)
         }
-        context(DriveMarker(9)) {
+        handle(Context(DriveMarker(9))) {
             try {
                 target.runOne()
                 fail()

@@ -25,12 +25,13 @@ pub(crate) fn ty_function(
 ) -> TypeRef {
     TypeRef {
         annotations: Vec::new(),
-        kind: TypeRefKind::Function(ast::FunctionTypeRef {
+        kind: TypeRefKind::Function(Box::new(ast::FunctionTypeRef {
+            effects: Default::default(),
             receiver: None,
             is_suspend,
             parameters,
             return_type: Box::new(return_type),
-        }),
+        })),
         span: sp(),
     }
 }

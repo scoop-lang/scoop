@@ -6,10 +6,11 @@ fn method_queries_preserve_definition_binders_defaults_effects_and_access() {
     let source = r#"
         annotation class Mark
         interface View<T> {}
+        public effect Current<T>(T)
         class Box<T>(private val seed: T) {
             fun copy(first: T, second: T = first): T = second
             fun <U: View<T>> accept(value: U): U = value
-            context(view: View<T>) fun read(value: T): T = value
+            using(view: Current<View<T>>) fun read(value: T): T = value
             private fun hidden(): Int = 1
         }
         interface Reader<T> {
@@ -57,7 +58,15 @@ fn method_queries_preserve_definition_binders_defaults_effects_and_access() {
             accept.parameters[0].value_type.declaration,
             accept.parameters[0].value_type.applied
         );
-        assert_eq!(methods[2].context_parameters[0].value_type.applied, view);
+        let key = methods[2].context_parameters[0].value_type.applied;
+        let hir::SemanticTypeStructure::Nominal(effect) = queries
+            .describe_type(context.into(), key)
+            .unwrap()
+            .structure
+        else {
+            panic!("applied effect key")
+        };
+        assert_eq!(effect.arguments, [view]);
         assert_eq!(
             methods[2].context_parameters[0].label,
             hir::ContextParameterLabel::Named("view".into())

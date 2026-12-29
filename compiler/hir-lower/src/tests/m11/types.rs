@@ -44,12 +44,13 @@ fn function_types_are_canonical_and_keep_suspend_identity() {
 fn canonical_function_signatures_keep_every_receiver_and_parameter_component() {
     let receiver = |is_suspend, receiver: &str, parameter: &str, result: &str| ast::TypeRef {
         annotations: Vec::new(),
-        kind: ast::TypeRefKind::Function(ast::FunctionTypeRef {
+        kind: ast::TypeRefKind::Function(Box::new(ast::FunctionTypeRef {
+            effects: Default::default(),
             receiver: Some(Box::new(ty_named(receiver))),
             is_suspend,
             parameters: vec![ty_named(parameter)],
             return_type: Box::new(ty_named(result)),
-        }),
+        })),
         span: sp(),
     };
     let same = receiver(false, "Int", "Int", "String");

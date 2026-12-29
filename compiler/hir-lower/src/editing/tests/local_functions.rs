@@ -90,7 +90,7 @@ fn partial_self_calls_use_declared_generic_parameters_defaults_and_pending_resul
 fn contexts_and_enclosing_receivers_use_the_original_local_function_scope() {
     for (text, expected) in [
         (
-            "fun editing() { context(value: String) fun local() { value. } }",
+            "effect Current(String)\nfun editing() { using(value: Current) fun local() { value. } }",
             "String",
         ),
         (

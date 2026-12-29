@@ -40,6 +40,23 @@ impl CrossConeHirInterfaceSectionV1 {
                 )?;
             }
 
+            if let Some(effects) = record.supertype_effects() {
+                for (label_index, label) in effects.labels().iter().enumerate() {
+                    validator.visit_signature(
+                        label,
+                        ExternalHirSignatureUseSiteV1::NominalSupertypeEffectLabel {
+                            record_index,
+                            label_index,
+                        },
+                        &record_path
+                            .clone()
+                            .field(10)
+                            .field(1)
+                            .index(label_index as u64),
+                    )?;
+                }
+            }
+
             for (implementation_index, implementation) in record
                 .declaration_details()
                 .conditional_interfaces()
@@ -176,6 +193,28 @@ impl CrossConeHirInterfaceSectionV1 {
             match record.source_shape() {
                 NominalSourceShapeV1::Enum(shape) => {
                     for (variant_index, variant) in shape.variants().iter().enumerate() {
+                        let variant_path = record_path
+                            .clone()
+                            .field(8)
+                            .field(1)
+                            .index(variant_index as u64);
+                        if let Some(contract) = variant.effect_contract() {
+                            for (label_index, label) in contract.labels().iter().enumerate() {
+                                validator.visit_signature(
+                                    label,
+                                    ExternalHirSignatureUseSiteV1::NominalEnumEffectLabel {
+                                        record_index,
+                                        variant_index,
+                                        label_index,
+                                    },
+                                    &variant_path
+                                        .clone()
+                                        .field(4)
+                                        .field(1)
+                                        .index(label_index as u64),
+                                )?;
+                            }
+                        }
                         for (field_index, field) in variant.fields().iter().enumerate() {
                             validator.visit_signature(
                                 field.value_type(),
@@ -184,11 +223,8 @@ impl CrossConeHirInterfaceSectionV1 {
                                     variant_index,
                                     field_index,
                                 },
-                                &record_path
+                                &variant_path
                                     .clone()
-                                    .field(8)
-                                    .field(1)
-                                    .index(variant_index as u64)
                                     .field(3)
                                     .index(field_index as u64)
                                     .field(2),

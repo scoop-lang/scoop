@@ -114,7 +114,8 @@ impl Flow<'_> {
                 hir::IntegerExpression::Unary { operand, .. } => complete(operand),
                 hir::IntegerExpression::Binary { lhs, rhs, .. } => complete(lhs) && complete(rhs),
             },
-            E::ContextLookup(_)
+            E::ContextQuery { .. }
+            | E::ContextLookup(_)
             | E::StringLiteral { .. }
             | E::ByteArrayLiteral(_)
             | E::ByteArrayConstant { .. }

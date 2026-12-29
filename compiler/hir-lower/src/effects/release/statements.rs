@@ -27,6 +27,9 @@ impl Lowerer {
                         self.release_expression(argument, values, facts);
                     }
                 }
+                hir::StatementKind::EffectScope { body, .. } => {
+                    self.release_statements(body, values, facts);
+                }
                 hir::StatementKind::ContextScope { value, body } => {
                     facts.requirements = None;
                     facts.violation.get_or_insert(statement.span);

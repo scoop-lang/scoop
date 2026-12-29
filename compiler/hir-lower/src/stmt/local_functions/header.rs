@@ -98,6 +98,7 @@ impl Lowerer {
         );
 
         self.record_function_file(function, self.current_file);
+        self.resolve_effect_signature(function, decl.signature);
         self.signatures.insert(
             function,
             FnSig {

@@ -111,7 +111,7 @@ pub fn c_export(function: &ast::FunctionDecl) -> Result<Option<CExport>, String>
     }
     if function.receiver_ty.is_some() || !function.context_parameters.is_empty() {
         return Err(
-            "C exports require an ordinary top-level function without context parameters".into(),
+            "C exports require an ordinary top-level function without `using` parameters".into(),
         );
     }
     if function.return_ty.is_none() && matches!(function.body, ast::FunctionBody::Expr(_)) {
@@ -207,6 +207,7 @@ pub(crate) fn project(
                     false,
                 ),
                 Decl::Global(d) => (&mut d.annotations, &mut d.visibility, false, false),
+                Decl::Effect(_) | Decl::EffectAlias(_) => continue,
                 Decl::TypeAlias(d) => (&mut d.annotations, &mut d.visibility, false, false),
                 Decl::AnnotationClass(d) => (&mut d.annotations, &mut d.visibility, false, false),
             };

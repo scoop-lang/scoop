@@ -113,6 +113,7 @@ impl SiteRenderer<'_, '_> {
                 .iter()
                 .map(|token| token.text.as_str())
                 .collect(),
+            published_effects: item.published_effects.clone(),
             receiver: item.receiver.as_ref().map(|token| token.text.clone()),
             equality_requirements: item.equality_requirements.as_ref().map(|requirements| {
                 requirements

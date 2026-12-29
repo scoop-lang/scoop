@@ -41,7 +41,7 @@ fn explicit_core_bound_and_operator_select_the_same_member() {
 
 #[test]
 fn user_operator_bound_does_not_require_core_equality() {
-    let output = lower_user_output(
+    let output = library_output(
         scoop_parser::parse(
             r#"
         interface EqualOperator<T> {

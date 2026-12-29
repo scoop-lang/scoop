@@ -1,7 +1,10 @@
 use super::*;
 
 fn check(source: &str) -> Result<hir::Output, Vec<ast::Diagnostic>> {
-    lower(&[complete_core_file(), scoop_parser::parse(source).unwrap()])
+    lower_library(
+        &[complete_core_file(), scoop_parser::parse(source).unwrap()],
+        source,
+    )
 }
 
 #[test]

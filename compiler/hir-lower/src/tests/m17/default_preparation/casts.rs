@@ -7,7 +7,7 @@ fn optional_and_instantiated_default_casts_keep_the_explicit_checked_type() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/fixtures/language/executable-type-sites/casts.scoop"
     ));
-    let output = lower_source(source).unwrap();
+    let output = library_source(source).unwrap();
     let module = output.local.module();
     let mut kinds = Vec::new();
     module

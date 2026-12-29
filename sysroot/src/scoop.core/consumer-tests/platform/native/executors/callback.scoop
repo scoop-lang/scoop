@@ -18,7 +18,7 @@ private fun assertIndependentCallback() {
 }
 
 private class CallbackProbe {
-    var token: ForeignCallback<(Ptr<Unit>, Int) -> Int>? = None
+    var token: ForeignCallback<(Ptr<Unit>, Int) -> Int !{Throw<Throwable>}>? = None
 
     fun call(value: Int): Int {
         val callback = token!!
@@ -29,7 +29,7 @@ private class CallbackProbe {
 
     fun body(value: Int): Int {
         assertIndependentCallback()
-        val result = context(DriveMarker(value)) {
+        val result = handle(Context(DriveMarker(value))) {
             if (value == 2) assertEquals(1, call(1))
             gcCollect()
             assertEquals(value, markerNumber())
@@ -49,12 +49,12 @@ private class CallbackContextTest {
         val done = DriveCompletion<Int>()
         val probe = CallbackProbe()
         @Unsafe {
-            val callback = foreignCallback<(Ptr<Unit>, Int) -> Int>(
+            val callback = foreignCallback<(Ptr<Unit>, Int) -> Int !{Throw<Throwable>}>(
                 { value: Int -> probe.body(value) }, 0, ForeignCallbackMode.Reusable
             )
             probe.token = Some(callback)
             try {
-                context(DriveMarker(9)) {
+                handle(Context(DriveMarker(9))) {
                     startDispatchedCoroutine(
                         executor,
                         {
@@ -88,7 +88,7 @@ private class CallbackContextTest {
                     assertIndependentCallback()
                     startCoroutine(
                         {
-                            context(DriveMarker(7)) {
+                            handle(Context(DriveMarker(7))) {
                                 val value = gate.await()
                                 gcCollect()
                                 markerNumber() + value
@@ -101,7 +101,7 @@ private class CallbackContextTest {
                 0,
                 ForeignCallbackMode.OneShot
             )
-            context(DriveMarker(9)) {
+            handle(Context(DriveMarker(9))) {
                 callback.function(callback.context)
                 assertEquals(9, markerNumber())
                 gcCollect()

@@ -31,11 +31,11 @@ private class CoroutineExecutorDriveTest {
             DriveCompletion<Int> {
                 value ->
                 assertEquals(42, value)
-                assertEquals(7, markerNumber())
+                assertEquals(7, contextOrNone<DriveMarker>()!!.number)
                 assertSame(executor, currentCoroutineExecutorOrNone()!!)
                 assertEquals(1, executor.active)
             }
-        context(DriveMarker(7)) {
+        handle(Context(DriveMarker(7))) {
             startDispatchedCoroutine(
                 executor,
                 {
@@ -49,7 +49,7 @@ private class CoroutineExecutorDriveTest {
         assertEquals(0, done.calls)
         assertEquals(1L, executor.queued)
         exerciseHeap()
-        context(DriveMarker(9)) {
+        handle(Context(DriveMarker(9))) {
             executor.runOne()
             assertEquals(9, markerNumber())
             assertEquals(0L, executor.queued)
@@ -103,7 +103,7 @@ private class CoroutineExecutorDriveTest {
         val gate = DriveGate()
         val first = DriveCompletion<Int>()
         val second = DriveCompletion<Int>()
-        context(DriveMarker(7)) {
+        handle(Context(DriveMarker(7))) {
             startDispatchedCoroutine(
                 executor,
                 {
@@ -114,10 +114,10 @@ private class CoroutineExecutorDriveTest {
                 first
             )
         }
-        context(DriveMarker(9)) {
+        handle(Context(DriveMarker(9))) {
             executor.runOne()
             assertEquals(0, first.calls)
-            context(DriveMarker(8)) {
+            handle(Context(DriveMarker(8))) {
                 startDispatchedCoroutine(
                     executor,
                     {
@@ -219,11 +219,11 @@ private class CoroutineExecutorDriveTest {
         val done =
             DriveCompletion<Int> {
                 _ ->
-                assertEquals(3, markerNumber())
+                assertEquals(3, contextOrNone<DriveMarker>()!!.number)
                 assertEquals(1, executor.active)
                 throw failure
             }
-        context(DriveMarker(3)) {
+        handle(Context(DriveMarker(3))) {
             startDispatchedCoroutine(
                 executor,
                 {
@@ -236,7 +236,7 @@ private class CoroutineExecutorDriveTest {
             )
         }
         var caught = false
-        context(DriveMarker(9)) {
+        handle(Context(DriveMarker(9))) {
             try {
                 executor.runOne()
                 if (delayed) {

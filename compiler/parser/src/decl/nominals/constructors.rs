@@ -73,7 +73,8 @@ impl Parser {
         }
         let constructor = if matches!(self.peek().kind, TokenKind::LParen) {
             let (parameters, parameter_span) = self.parse_primary_parameters()?;
-            let end = parameter_span.end;
+            let effects = self.parse_effect_spec(true)?;
+            let end = self.tokens[self.pos - 1].span.end;
             let constructor_start = constructor_annotations
                 .first()
                 .map(|annotation| annotation.span.start)
@@ -94,6 +95,7 @@ impl Parser {
                 Span::new(constructor_start, end),
             );
             ClassConstructorDecl::Declared(PrimaryConstructorDecl {
+                effects,
                 annotations: constructor_annotations,
                 visibility: constructor_visibility,
                 parameters,
@@ -155,6 +157,7 @@ impl Parser {
             ));
         }
         let params = self.parse_secondary_parameters()?;
+        let effects = self.parse_effect_spec(true)?;
         let delegation = if matches!(self.peek().kind, TokenKind::Colon) {
             self.bump();
             Some(self.parse_constructor_delegation()?)
@@ -180,6 +183,7 @@ impl Parser {
             .min()
             .unwrap_or(keyword.span.start);
         Ok(SecondaryConstructorDecl {
+            effects,
             annotations,
             visibility,
             params,

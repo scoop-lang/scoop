@@ -77,7 +77,7 @@ impl Lowerer {
                 &format!("target of typealias `{}`", alias.name),
                 &mut visited,
             );
-            let exposed = std::iter::once(target.expanded)
+            let mut exposed = std::iter::once(target.expanded)
                 .chain(alias.parameters.iter().flat_map(|parameter| {
                     parameter.nominal_bounds_in_source_order().into_iter().map(
                         |bound| match bound {
@@ -87,6 +87,9 @@ impl Lowerer {
                     )
                 }))
                 .collect::<Vec<_>>();
+            if let Some(contract) = &alias.effect_contract {
+                contract.map(|ty| exposed.push(*ty));
+            }
             self.check_signature_exposure(
                 &access,
                 &exposed,
@@ -132,6 +135,7 @@ impl Lowerer {
             },
             access,
             target: target.expanded,
+            effect_contract: alias.effect_contract,
             source_target,
             origin: alias.origin,
         });

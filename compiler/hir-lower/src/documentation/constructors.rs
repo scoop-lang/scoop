@@ -23,6 +23,7 @@ impl Lowerer {
             ")",
             source.fields.iter().map(|field| field.span),
         );
+        signatures::effects(&mut signature, &source.constructor_effects);
         self.document_declaration(
             Source::Callable(callable).into(),
             Some(Source::Nominal(hir::NominalOwner::Struct(id)).into()),
@@ -67,6 +68,9 @@ impl Lowerer {
             ")",
             parameters.iter().map(|parameter| parameter.span),
         );
+        if let ast::ClassConstructorDecl::Declared(primary) = &source.constructor {
+            signatures::effects(&mut signature, &primary.effects);
+        }
         let owner = Source::Nominal(hir::NominalOwner::Class(id));
         self.document_declaration(
             Source::Callable(callable).into(),
@@ -136,6 +140,7 @@ impl Lowerer {
             ")",
             source.params.iter().map(|parameter| parameter.span),
         );
+        signatures::effects(&mut signature, &source.effects);
         self.document_declaration(
             Source::Callable(callable).into(),
             Self::documentation_owner(self.current_owner),

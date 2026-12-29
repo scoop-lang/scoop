@@ -111,12 +111,13 @@ fn m60_documentation_projection_retains_context_and_m55_contracts() {
     let input = project(
         &lower_documented(
             r#"
+        public effect Request(String)
         /** Uses [request] and [T].
          * @param request Active request.
          * @param T Element.
          */
-        context(request: String)
-        public fun <T> Int.inspect(value: T): Int
+        using(request: Request)
+        public fun <T> Int.inspect(value: T): Int !{Request}
             where requires(x: T) { x.read(): Int } = 1
         public val inferred = 42
         public val Int.successor: Int get() = 1
@@ -130,8 +131,8 @@ fn m60_documentation_projection_retains_context_and_m55_contracts() {
     let property = item(&input, ApiKind::Property, "successor");
     assert_eq!(property.receiver, inspect.receiver);
     let signature = signature(inspect);
-    assert!(signature.contains("context(request: String)"));
-    assert!(signature.contains("fun <T> Int.inspect(value: T): Int"));
+    assert!(signature.contains("using(request: Request)"));
+    assert!(signature.contains("fun <T> Int.inspect(value: T): Int !{Request}"));
     assert!(signature.contains("where requires(x: T) { x.read(): Int }"));
     let references = &inspect.comment.as_ref().unwrap().body.references;
     assert_eq!(
@@ -150,4 +151,68 @@ fn m60_documentation_projection_retains_context_and_m55_contracts() {
         super::projection::signature(item(&input, ApiKind::Property, "inferred")),
         "public val inferred: Int"
     );
+}
+
+#[test]
+fn effect_docs_preserve_source_spelling_and_exclude_generated_storage() {
+    let input = project(
+        &lower_documented(
+            r#"
+        /** A request identifier. */
+        public effect RequestId(String) { internal handle }
+        public effect Audit
+        public effectalias RequestEffects = {RequestId, Audit}
+        public fun <effect E> run(block: () -> Int !E): Int !E where Audit !in E = block()
+        public fun read(): Int !{Audit} = 1
+        public fun deferred(): () -> Int = { read() }
+        public class Service() !{Audit} {
+            public val value: Int get() !{Audit} = 1
+        }
+    "#,
+        )
+        .unwrap(),
+    );
+    let request = item(&input, ApiKind::Effect, "RequestId");
+    assert!(request.comment.is_some());
+    assert_eq!(
+        signature(request),
+        "public effect RequestId(String) { internal handle }"
+    );
+    assert!(
+        input
+            .items
+            .iter()
+            .all(|entry| entry.parent.as_ref() != Some(&request.key))
+    );
+    assert_eq!(
+        signature(item(&input, ApiKind::EffectAlias, "RequestEffects")),
+        "public effectalias RequestEffects = {RequestId, Audit}"
+    );
+    assert!(
+        signature(item(&input, ApiKind::Function, "run"))
+            .contains("fun <effect E> run(block: () -> Int !E): Int !E where Audit !in E")
+    );
+    assert!(signature(item(&input, ApiKind::Constructor, "constructor")).contains("!{Audit}"));
+    assert!(signature(item(&input, ApiKind::Getter, "get")).contains("!{Audit}"));
+    for (kind, name) in [
+        (ApiKind::Getter, "get"),
+        (ApiKind::Constructor, "constructor"),
+    ] {
+        assert_eq!(
+            item(&input, kind, name).published_effects.as_deref(),
+            Some("Declared call !{Audit}"),
+        );
+    }
+    assert_eq!(
+        item(&input, ApiKind::Function, "deferred")
+            .published_effects
+            .as_deref(),
+        Some("Inferred call !{} · result !{Audit}"),
+    );
+    let run = item(&input, ApiKind::Function, "run")
+        .published_effects
+        .as_ref()
+        .unwrap();
+    assert!(run.contains("Declared call !(E1 - {Audit})"), "{run}");
+    assert!(run.contains("argument 1 !(E1 - {Audit})"), "{run}");
 }

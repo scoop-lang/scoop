@@ -27,7 +27,7 @@ impl Lowerer {
             return Some("extension receiver is not allowed");
         }
         if !declaration.context_parameters.is_empty() {
-            return Some("context parameters are not allowed");
+            return Some("`using` parameters are not allowed");
         }
         if declaration.params.len() != 1 {
             return Some("value parameters are not allowed, including defaulted parameters");

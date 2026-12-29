@@ -11,6 +11,9 @@ pub(crate) fn walk(
                 visitor.expression(lowerer, argument);
             }
         }
+        hir::StatementKind::EffectScope { body, .. } => {
+            visitor.statements(lowerer, body);
+        }
         hir::StatementKind::ContextScope { value, body } => {
             visitor.expression(lowerer, value);
             visitor.statements(lowerer, body);

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn generic_derived_equality_retains_the_bound_field_target() {
-    let output = lower_user_output(
+    let output = library_output(
         scoop_parser::parse(include_str!(
             "../../../../../tests/fixtures/compiler-correctness/evaluation-order/derived-binding/program.scoop"
         ))

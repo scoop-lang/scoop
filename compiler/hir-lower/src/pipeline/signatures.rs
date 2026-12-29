@@ -219,6 +219,7 @@ impl Lowerer {
         // retain the real core declaration domain for primitive targets.
         PhaseFailure::check(check)?;
         self.validate_type_alias_targets();
+        self.resolve_effect_aliases();
         PhaseFailure::check(check)?;
 
         // Pass 2.5: resolve function and method signatures, so calls
@@ -259,7 +260,6 @@ impl Lowerer {
             self.validate_atomic_intrinsics(files);
             self.validate_maybe_uninit_intrinsics();
             self.validate_compile_time_input_intrinsics();
-            self.validate_context_query_intrinsic();
         }
         let source_location_core = if defines_core {
             self.validate_source_location_core(files)

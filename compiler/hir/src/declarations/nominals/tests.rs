@@ -152,6 +152,7 @@ fn option_core_revalidates_refs_and_field_types_before_indexing() {
         EnumApplicationId::from_raw(0.into()),
         vec![
             Variant {
+                effect_contract: None,
                 name: "Some".to_string(),
                 style: VariantStyle::Positional,
                 fields: vec![Field {
@@ -160,6 +161,7 @@ fn option_core_revalidates_refs_and_field_types_before_indexing() {
                 }],
             },
             Variant {
+                effect_contract: None,
                 name: "None".to_string(),
                 style: VariantStyle::Unit,
                 fields: Vec::new(),
@@ -179,6 +181,7 @@ fn option_core_revalidates_refs_and_field_types_before_indexing() {
         "Other",
         EnumApplicationId::from_raw(1.into()),
         vec![Variant {
+            effect_contract: None,
             name: "None".to_string(),
             style: VariantStyle::Unit,
             fields: Vec::new(),
@@ -198,6 +201,7 @@ fn option_core_revalidates_refs_and_field_types_before_indexing() {
         EnumApplicationId::from_raw(0.into()),
         vec![
             Variant {
+                effect_contract: None,
                 name: "Payload".to_string(),
                 style: VariantStyle::Named,
                 fields: vec![
@@ -212,11 +216,13 @@ fn option_core_revalidates_refs_and_field_types_before_indexing() {
                 ],
             },
             Variant {
+                effect_contract: None,
                 name: "Empty".to_string(),
                 style: VariantStyle::Unit,
                 fields: Vec::new(),
             },
             Variant {
+                effect_contract: None,
                 name: "Extra".to_string(),
                 style: VariantStyle::Named,
                 fields: vec![Field {

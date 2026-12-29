@@ -11,6 +11,7 @@ use super::{
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NominalInterfaceRecordBuildError {
     ConditionalInterface,
+    SupertypeEffectArity,
     ReleaseOwner,
     ReleaseConditionBinder {
         position: usize,
@@ -42,6 +43,7 @@ pub enum NominalInterfaceRecordBuildError {
 impl fmt::Display for NominalInterfaceRecordBuildError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::SupertypeEffectArity => formatter.write_str("effect contract count does not match the direct supertypes"),
             Self::ConditionalInterface => formatter.write_str("conditional interfaces must have distinct declarations and retain the ordinary owner's binder arity"),
             Self::ReleaseOwner => {
                 formatter.write_str("release policy requires a final declared class")
@@ -107,6 +109,7 @@ impl std::error::Error for NominalInterfaceRecordBuildError {}
 pub enum NominalInterfaceRecordResolutionError<E> {
     DeclarationDetails(super::NominalDeclarationDetailsResolutionError<E>),
     Declaration(E),
+    EffectLabel(E),
     TypeParameters(BinderListValidationError<E>),
     ExactSupertypes(SignatureTypeSetValidationError<E>),
     Constructors(CanonicalPersistentIdSetValidationError<PersistentConstructorId, E>),
@@ -121,6 +124,9 @@ impl<E: fmt::Display> fmt::Display for NominalInterfaceRecordResolutionError<E> 
         match self {
             Self::DeclarationDetails(error) => {
                 write!(formatter, "invalid nominal declaration details: {error}")
+            }
+            Self::EffectLabel(error) => {
+                write!(formatter, "invalid supertype effect label: {error}")
             }
             Self::Declaration(error) => write!(formatter, "invalid nominal declaration: {error}"),
             Self::TypeParameters(error) => {

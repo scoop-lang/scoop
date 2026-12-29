@@ -48,7 +48,7 @@ pub enum TypeRefKind {
     /// The `Unit` type name (also written `()` in type position).
     Unit,
     /// `(P1, P2, ...) -> R` / `suspend (P1, P2, ...) -> R`.
-    Function(FunctionTypeRef),
+    Function(Box<FunctionTypeRef>),
     /// `T?` — desugars to `Option<T>` in HIR (spec 7.1).
     Nullable(Box<TypeRef>),
 }
@@ -166,6 +166,7 @@ impl TypeRef {
 /// identity (spec 8.1.1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FunctionTypeRef {
+    pub effects: crate::EffectSpec,
     pub receiver: Option<Box<TypeRef>>,
     pub is_suspend: bool,
     pub parameters: Vec<TypeRef>,

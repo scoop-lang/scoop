@@ -2,7 +2,9 @@ use super::*;
 
 impl WireEncode for CallableDeclarationRecordV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(11 + u64::from(self.availability.is_some()))?;
+        encoder.map(
+            11 + u64::from(self.availability.is_some()) + u64::from(self.effect_contract.is_some()),
+        )?;
         encoder.field(1)?;
         self.declaration.encode(encoder)?;
         encoder.field(2)?;
@@ -32,6 +34,10 @@ impl WireEncode for CallableDeclarationRecordV1 {
             encoder.field(12)?;
             availability.encode(encoder)?;
         }
+        if let Some(contract) = &self.effect_contract {
+            encoder.field(13)?;
+            contract.encode(encoder)?;
+        }
         Ok(())
     }
 }
@@ -50,6 +56,7 @@ pub struct DecodedCallableDeclarationRecordV1 {
     slots: DecodedCanonicalPersistentIdsV1<PersistentDispatchSlotId>,
     context_parameters: Vec<crate::DecodedSourceParameterShapeV1>,
     availability: Option<crate::DecodedConditionalInterfaceApplicationV1>,
+    effect_contract: Option<Box<SignatureContract<DecodedSignatureTypeKey>>>,
 }
 
 impl DecodedCallableDeclarationRecordV1 {
@@ -97,6 +104,11 @@ impl DecodedCallableDeclarationRecordV1 {
             .map(|condition| condition.resolve(resolver))
             .transpose()
             .map_err(CallableInterfaceRecordResolutionError::Availability)?;
+        let effect_contract = self
+            .effect_contract
+            .map(|contract| contract.resolve(|label| label.resolve(resolver)))
+            .transpose()
+            .map_err(CallableInterfaceRecordResolutionError::EffectLabel)?;
         CallableDeclarationRecordV1::try_new(
             declaration,
             owner,
@@ -120,14 +132,20 @@ impl DecodedCallableDeclarationRecordV1 {
                 })
                 .collect::<Result<_, _>>()?,
         )
-        .map(|record| record.with_availability(availability))
+        .map(|record| {
+            record
+                .with_availability(availability)
+                .with_effect_contract(effect_contract)
+        })
         .map_err(CallableInterfaceRecordResolutionError::Record)
     }
 }
 
 impl WireEncode for DecodedCallableDeclarationRecordV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(11 + u64::from(self.availability.is_some()))?;
+        encoder.map(
+            11 + u64::from(self.availability.is_some()) + u64::from(self.effect_contract.is_some()),
+        )?;
         encoder.field(1)?;
         self.declaration.encode(encoder)?;
         encoder.field(2)?;
@@ -157,6 +175,10 @@ impl WireEncode for DecodedCallableDeclarationRecordV1 {
             encoder.field(12)?;
             availability.encode(encoder)?;
         }
+        if let Some(contract) = &self.effect_contract {
+            encoder.field(13)?;
+            contract.encode(encoder)?;
+        }
         Ok(())
     }
 }
@@ -164,7 +186,7 @@ impl WireEncode for DecodedCallableDeclarationRecordV1 {
 impl WireDecode for DecodedCallableDeclarationRecordV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         let fields = decoder.map()?;
-        if fields != 11 && fields != 12 {
+        if !(11..=13).contains(&fields) {
             return Err(WireError::new(
                 scoop_wire::WireErrorKind::InvalidLength {
                     expected: 11,
@@ -174,6 +196,7 @@ impl WireDecode for DecodedCallableDeclarationRecordV1 {
                 Some(decoder.position()),
             ));
         }
+        let mut remaining = fields - 11;
         let value = Self {
             declaration: decoder.field(1, DecodedCallableTemplateOrigin::decode)?,
             owner: decoder.field(2, DecodedPublicDeclarationOwnerV1::decode)?,
@@ -190,8 +213,14 @@ impl WireDecode for DecodedCallableDeclarationRecordV1 {
                     crate::DecodedSourceParameterShapeV1::decode(decoder)
                 })
             })?,
-            availability: if fields == 12 {
+            availability: if remaining == 2 || (remaining == 1 && decoder.peek_field()? == 12) {
+                remaining -= 1;
                 Some(decoder.field(12, crate::DecodedConditionalInterfaceApplicationV1::decode)?)
+            } else {
+                None
+            },
+            effect_contract: if remaining == 1 {
+                Some(Box::new(decoder.field(13, SignatureContract::decode)?))
             } else {
                 None
             },

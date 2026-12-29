@@ -148,6 +148,8 @@ pub struct PackageDocument {
     #[serde(default)]
     pub receiver_profile: crate::ReceiverProfile,
     #[serde(default)]
+    pub diagnostics: crate::DiagnosticPolicy,
+    #[serde(default)]
     pub windows: crate::WindowsConfig,
     pub publish: PublishConfig,
     pub tool: BTreeMap<String, ToolMetadata>,

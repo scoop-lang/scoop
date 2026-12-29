@@ -1155,6 +1155,8 @@ core 的 `exit(code: Int): Nothing` 显式请求结束整个进程：先刷新 s
 
 `scoop_rt_exit(int32_t code)` 使用 Scoop ABI，Nothing 保持既有 managed-reference 返回 carrier，但入口永不返回。终止路径在任何可能阻塞的诊断或刷新前单向发布 NativeSafe；此后不得再访问未固定 managed 引用或恢复 managed 执行。当前没有后续使用的 managed 局部不要求新建栈图，既有 caller/native roots、机器栈图引用槽与 region table、pin 帧、外层冻结段和 TaskContext 槽保持有效且不被拆除，供并发 collector 扫描。启动 coordinator 已处于 NativeSafe；内部 collector/park 协议执行中请求这一公开终止入口属于 ABI 错误，不能以终止替代未完成的 collector 操作。
 
+按[语言规范 8.3.4](SCOOP-SPEC.md#834-声明契约与调用)，可执行程序入口的异常静态告警不改变运行时行为。无载荷行为标记和 required 标记均无运行时操作，不参与任务绑定。
+
 语言级 panic／语言 trap、启动阶段未捕获异常与异常逃离 main 的进程退出码固定为 `1`，适用于全部四种 main。异常路径打印已发布异常的类型名、已有的首次抛出栈与必要的初始化路径，不调用用户 toString，也不把 gateway 的当前栈当作原抛出栈；随后刷新 stdout/stderr，并调用 `_exit(1)` 终止进程。输出等待使用 NativeSafe 协议，不因等待 stdio 锁或 I/O 阻止其他线程推进 GC；允许刷新等待，不承诺退出耗时上限。这条失败退出路径不等待其他 Scoop 线程 join、不销毁仍可能被它们访问的 GC 状态。语言级 panic／trap 在终止前采集并打印触发位置的当前栈，可直接进入同一诊断／终止路径，不伪造 Throwable 或带空 failure root 的 gateway 失败状态。runtime 内部 ABI／不变量破坏仍使用 fatal 诊断与 `abort()`；编译器显式生成的此类 trap 经过可打印原因及部分栈的 fatal 入口，不因统一打印而改为语言异常或退出码 1。外部信号终止保持目标系统的 signal 状态。快照和输出数据的稳定性遵守 5.6。
 
 ## 8. 协程
@@ -1183,11 +1185,11 @@ execution、work、typed 结果及异常都是普通 managed 对象，必须由�
 
 ### 9.1 动态绑定操作
 
-TaskContext 属于逻辑任务，绑定以 exact static type 为 key。每个程序为已登记 key 分配 u32 slot；slot 只在本进程有效，不是持久化类型身份。
+TaskContext 属于逻辑任务，绑定以 HIR 确定的精确效应应用为 key。值载荷可封装为普通托管对象，复用现有扫描和写屏障。静态行、标记和正常返回条件不进入运行时。每个程序为已登记 key 分配 u32 slot；slot 只在本进程有效，不是持久化类型身份。
 
 try-get 无分配、NoGC、nounwind，返回擦除后的单字 object 或缺失。接口 binding 的 itab 由编译器按该 exact key 的静态接口在取出时重建；runtime 不把内部 binding 当作双字源码接口。push 可分配，成功前保留旧绑定，成功时完整提交并返回可恢复 mark。restore 为 NoGC、严格 LIFO；snapshot 无分配，保存当前绑定；fork 得到独立任务上下文，保留绑定值身份。enter/leave 为 NoGC 并恢复前一 context。
 
-语言规范 8.3.6 的 `contextOrNone<T>()` 复用同一 try-get：编译器将缺失转为普通 `Option<T>.None`，命中转为 `Some`，接口 itab 只在命中时重建。不引入异常、额外分配、runtime 入口或 ABI 字段。
+语言规范 §8.3.6 的 `askOrNone<A>()` 复用同一 try-get。编译器将缺失转为 `None`，命中时从绑定对象读取载荷并构造 `Some`。槽中始终保存一个单字托管引用，载荷自身为 `None` 时仍可区分绑定是否存在。core 的 `contextOrNone<T>()` 是对 `askOrNone<Context<T>>()` 的普通调用。查询不增加分配、运行时入口或 ABI 字段。
 
 这些操作的读取与写入具有真实内存效果，不能按 pure 常量跨绑定变更移动或合并。
 
@@ -1207,7 +1209,7 @@ TaskContext 的实例由对象头、可空 managed root 字段及独立的可空
 
 ### 9.3 Context key 登记
 
-ContextKey 直接使用 PersistentExactTypeId，不另算类型身份。每个实际使用 key 的 body 有关联的 writable u64 slot cell，初值为 0；live 值为 `slot + 1`，可覆盖完整 u32 slot 域。
+ContextKey 使用效应声明及其有序普通类型实参的持久化身份，可复用其唯一名义载体的 PersistentExactTypeId。每个实际使用 key 的 body 有关联的 writable u64 slot cell，初值为 0；live 值为 `slot + 1`，可覆盖完整 u32 slot 域。
 
 cell 与 callable 一起选择，通过 callable record 的 Context key uses 登记。先验证全部 key/cell 的格式、地址、归属与唯一性，再写入 cells；首个 gateway 前完成。不同 body 的 cells 可以映射到同一 exact key slot，不能依赖名称或装载顺序区分类型。允许增量装载时使用固定的 16 层四叉路径覆盖 u32 槽域，保留旧快照和已发放的槽位。后续批次先匹配既有 key，再为新 key 追加槽位。
 

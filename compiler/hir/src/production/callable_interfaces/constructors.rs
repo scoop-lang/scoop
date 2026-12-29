@@ -79,7 +79,7 @@ pub(super) fn project_struct(
         projection,
         CallableTemplateOrigin::Constructor(identity.id()),
         identity.key(),
-        crate::ExportParameterOwner::StructConstructor(constructor_id),
+        crate::SourceContextConstructor::Struct(constructor_id),
         None,
         source_owner(
             projection,
@@ -134,7 +134,7 @@ pub(super) fn project_class(
         projection,
         CallableTemplateOrigin::Constructor(identity.id()),
         identity.key(),
-        crate::ExportParameterOwner::ClassConstructor(constructor_id),
+        crate::SourceContextConstructor::Class(constructor_id),
         constructor
             .context_parameter
             .as_ref()
@@ -175,7 +175,7 @@ fn project_source(
     projection: &CallableProjection<'_>,
     declaration: CallableTemplateOrigin,
     key: &scoop_identity::SourceDeclarationKey,
-    parameter_owner: crate::ExportParameterOwner,
+    source: crate::SourceContextConstructor,
     receiver_type: Option<crate::TypeId>,
     owner: NominalDeclarationOwner,
     owner_parameters: &[TypeParamDecl],
@@ -203,6 +203,25 @@ fn project_source(
         .signatures
         .project_binder_list(&[], &binders)
         .map_err(CallableProjectionError::Signature)?;
+    let parameter_owner = match source {
+        crate::SourceContextConstructor::Class(id) => {
+            crate::ExportParameterOwner::ClassConstructor(id)
+        }
+        crate::SourceContextConstructor::Struct(id) => {
+            crate::ExportParameterOwner::StructConstructor(id)
+        }
+    };
+    let contract = projection
+        .export
+        .constructor_effect_contracts
+        .get(&source)
+        .map(|contract| {
+            crate::effect_rows::SignatureContract::project(contract, |label| {
+                projection.signatures.map_type(*label, &binders)
+            })
+        })
+        .transpose()
+        .map_err(CallableProjectionError::Signature)?;
     let parameters =
         parameters::project(projection, parameter_owner, &binders, identity_parameters)
             .map_err(CallableProjectionError::Parameters)?;
@@ -229,6 +248,7 @@ fn project_source(
         crate::CanonicalPersistentIdsV1::empty(),
         Vec::new(),
     )
+    .map(|record| record.with_effect_contract(contract))
     .map_err(CallableProjectionError::Record)
 }
 

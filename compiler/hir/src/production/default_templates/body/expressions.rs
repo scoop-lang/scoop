@@ -39,6 +39,9 @@ impl BodyProjection<'_, '_> {
         origin: crate::DefinitionOrigin,
     ) -> Result<DefaultExpressionKindV1, super::super::DefaultBodyProjectionError> {
         Ok(match kind {
+            ExprKind::ContextQuery { required } => DefaultExpressionKindV1::ContextQuery {
+                required: *required,
+            },
             ExprKind::ContextLookup(requirement) => DefaultExpressionKindV1::ContextLookup {
                 declaration: match requirement.declaration {
                     crate::ContextRequirementOwner::Source(function) => {

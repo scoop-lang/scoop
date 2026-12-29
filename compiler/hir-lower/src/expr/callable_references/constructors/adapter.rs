@@ -35,7 +35,8 @@ impl ConstructorReferenceDeclaration {
             _ => None,
         };
         let generate = |state: &mut Lowerer, binding: Option<hir::BindingId>| {
-            state.lower_synthesized_lambda(
+            let mut inputs = Default::default();
+            let adapter = state.lower_synthesized_lambda(
                 false,
                 &signature.parameter_types,
                 signature.return_type,
@@ -57,12 +58,15 @@ impl ConstructorReferenceDeclaration {
                         signature.return_type,
                         span,
                     )?;
+                    inputs = state.constructor_reference_inputs(&value);
                     Some(crate::stmt::ValueBlock {
                         statements: Vec::new(),
                         value: Some(value),
                     })
                 },
-            )
+            )?;
+            state.bind_constructor_reference_inputs(&adapter, inputs);
+            Some(adapter)
         };
         let value = if let Some(binding) = captured_binding {
             generate(state, Some(binding))

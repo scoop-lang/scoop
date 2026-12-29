@@ -32,6 +32,8 @@ pub(super) fn delimited(
             || has_item_break(gaps, &items));
     let edge = if block || keep_lines {
         Document::hardline()
+    } else if input.tokens[start].parent_kind() == K::HandleVisibility {
+        Document::line()
     } else {
         Document::line_()
     };

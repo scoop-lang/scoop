@@ -5,7 +5,7 @@ fn containers_keep_unconstrained_elements_without_implicit_encoding() {
     let output = lower_with_sysroot(
         r#"
         struct Opaque()
-        fun main() {
+        fun exercise() {
             val a = Array<Int>(1L) { _ -> 7 }
             val b = Array<Opaque>(1L) { _ -> Opaque() }
             val c = MutableArray<Int>(1L) { _ -> 7 }
@@ -17,6 +17,7 @@ fn containers_keep_unconstrained_elements_without_implicit_encoding() {
             val erased: Any = a
             if (erased is ValueEncoder<Array<Int>>) {}
         }
+        fun main() { try { exercise() } catch (_: IllegalArgumentException) { return } }
     "#,
     )
     .unwrap();

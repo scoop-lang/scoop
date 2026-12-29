@@ -23,6 +23,7 @@ mod semantics;
 mod validation;
 mod wire;
 
+use crate::effect_rows::SignatureContract;
 pub use errors::{CallableInterfaceRecordBuildError, CallableInterfaceRecordResolutionError};
 pub use public::{CallableInterfaceRecordV1, DecodedCallableInterfaceRecordV1};
 pub use semantics::{
@@ -46,6 +47,7 @@ pub struct CallableDeclarationRecordV1 {
     slots: CanonicalPersistentIdsV1<PersistentDispatchSlotId>,
     context_parameters: Vec<crate::SourceParameterShapeV1>,
     availability: Option<crate::ConditionalInterfaceApplicationV1>,
+    effect_contract: Option<Box<SignatureContract<SignatureTypeKey>>>,
 }
 
 impl CallableDeclarationRecordV1 {
@@ -80,11 +82,24 @@ impl CallableDeclarationRecordV1 {
             slots,
             context_parameters,
             availability: None,
+            effect_contract: None,
         })
     }
 
     pub fn context_parameters(&self) -> &[crate::SourceParameterShapeV1] {
         &self.context_parameters
+    }
+
+    pub fn with_effect_contract(
+        mut self,
+        contract: Option<SignatureContract<SignatureTypeKey>>,
+    ) -> Self {
+        self.effect_contract = contract.map(Box::new);
+        self
+    }
+
+    pub fn effect_contract(&self) -> Option<&SignatureContract<SignatureTypeKey>> {
+        self.effect_contract.as_deref()
     }
 
     pub fn with_availability(

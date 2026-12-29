@@ -18,6 +18,8 @@ pub struct TypeAliasDecl {
     pub access: DeclarationAccess,
     /// The recursively expanded, alias-free semantic type.
     pub target: TypeId,
+    /// Static refinements on the expanded target, outside ordinary type identity.
+    pub effect_contract: Option<Box<crate::effect_rows::Contract<TypeId>>>,
     pub source_target: TypeAliasSourceTarget,
     pub origin: DefinitionOrigin,
 }

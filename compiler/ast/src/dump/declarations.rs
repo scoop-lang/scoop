@@ -1,4 +1,5 @@
 use super::super::*;
+use super::effects::{dump_effect_set, dump_effects, dump_function_params, dump_function_suffix};
 use super::types::{dump_annotation_class, dump_annotation_prefix};
 use super::{
     dump_annotations, dump_block, dump_expr, dump_headers, dump_type_param, dump_type_params,
@@ -10,6 +11,32 @@ pub fn dump(file: &SourceFile) -> String {
     dump_headers(file, &mut out);
     for decl in &file.declarations {
         match decl {
+            Decl::Effect(effect) => {
+                let payload = effect
+                    .payload
+                    .as_ref()
+                    .map(|ty| format!("({})", dump_type_ref(ty)))
+                    .unwrap_or_default();
+                let handler = match effect.handle_visibility {
+                    VisibilitySyntax::Omitted => String::new(),
+                    visibility => format!(" {{ {}handle }}", dump_visibility(visibility)),
+                };
+                out.push_str(&format!(
+                    "  {}{}effect {}{}{payload}{handler}\n",
+                    dump_visibility(effect.visibility),
+                    if effect.is_required { "required " } else { "" },
+                    effect.name.text,
+                    dump_type_params(&effect.type_params)
+                ));
+            }
+            Decl::EffectAlias(alias) => {
+                out.push_str(&format!(
+                    "  {}effectalias {} = {}\n",
+                    dump_visibility(alias.visibility),
+                    alias.name.text,
+                    dump_effect_set(&alias.target)
+                ));
+            }
             Decl::Global(g) => {
                 dump_global_property(g, &mut out);
             }
@@ -113,7 +140,7 @@ pub fn dump(file: &SourceFile) -> String {
                 let ctor = match &c.constructor {
                     ClassConstructorDecl::Omitted => "()".to_owned(),
                     ClassConstructorDecl::Declared(constructor) => format!(
-                        "({})",
+                        "({}){}",
                         constructor
                             .parameters
                             .iter()
@@ -128,7 +155,8 @@ pub fn dump(file: &SourceFile) -> String {
                                 dump_parameter(&p.name.text, &p.ty, &p.syntax)
                             ))
                             .collect::<Vec<_>>()
-                            .join(", ")
+                            .join(", "),
+                        dump_effects(&constructor.effects)
                     ),
                 };
                 let supertypes = if c.supertypes.is_empty() {
@@ -209,8 +237,9 @@ pub fn dump(file: &SourceFile) -> String {
                     };
                     let infix = if method.infix.is_some() { "infix " } else { "" };
                     out.push_str(&format!(
-                        "    {operator}{infix}{suspend}fun {}\n",
-                        method.name.text
+                        "    {operator}{infix}{suspend}fun {}{}\n",
+                        method.name.text,
+                        dump_effects(&method.effects)
                     ));
                 }
                 for property in &i.properties {
@@ -250,11 +279,12 @@ pub fn dump(file: &SourceFile) -> String {
                 };
                 let where_clause = dump_where_clause(s.where_clause.as_ref());
                 out.push_str(&format!(
-                    "  {}struct {}{}{}{}{}\n",
+                    "  {}struct {}{}{}{}{}{}\n",
                     dump_visibility(s.visibility),
                     s.name.text,
                     type_params,
                     representation,
+                    dump_effects(&s.constructor_effects),
                     interfaces,
                     where_clause
                 ));
@@ -298,18 +328,7 @@ pub fn dump(file: &SourceFile) -> String {
             Decl::Function(f) => {
                 super::dump_context(&f.context_parameters, 2, &mut out);
                 dump_annotations(&f.annotations, 2, &mut out);
-                let type_params = if f.type_params.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        "<{}>",
-                        f.type_params
-                            .iter()
-                            .map(dump_type_param)
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )
-                };
+                let type_params = dump_function_params(f);
                 let params: Vec<String> = f
                     .params
                     .iter()
@@ -359,7 +378,7 @@ pub fn dump(file: &SourceFile) -> String {
                     type_params,
                     params.join(", "),
                     ret,
-                    dump_where_clause(f.where_clause.as_ref())
+                    dump_function_suffix(f)
                 ));
                 match &f.body {
                     FunctionBody::Block(block) => dump_block(block, 2, &mut out),
@@ -490,7 +509,10 @@ fn dump_secondary_constructor(
         }
         None => String::new(),
     };
-    out.push_str(&format!("{pad}constructor({params}){delegation}\n"));
+    out.push_str(&format!(
+        "{pad}constructor({params}){}{delegation}\n",
+        dump_effects(&constructor.effects)
+    ));
     dump_block(&constructor.body, indent + 1, out);
 }
 
@@ -509,9 +531,10 @@ fn dump_member_function(function: &FunctionDecl, indent: usize, out: &mut String
         ""
     };
     out.push_str(&format!(
-        "{pad}{}{operator}{infix}{suspend}fun {}\n",
+        "{pad}{}{operator}{infix}{suspend}fun {}{}\n",
         dump_visibility(function.visibility),
-        function.name.text
+        function.name.text,
+        dump_effects(&function.effects)
     ));
 }
 
@@ -655,7 +678,7 @@ fn dump_accessors(accessors: &AccessorSyntax, indent: usize, out: &mut String) {
     let pad = "  ".repeat(indent);
     if let Some(getter) = &accessors.getter {
         dump_annotations(&getter.annotations, indent, out);
-        out.push_str(&format!("{pad}get()\n"));
+        out.push_str(&format!("{pad}get(){}\n", dump_effects(&getter.effects)));
         dump_accessor_body(&getter.body, indent + 1, out);
     }
     if let Some(setter) = &accessors.setter {
@@ -670,7 +693,10 @@ fn dump_accessors(accessors: &AccessorSyntax, indent: usize, out: &mut String) {
             SetterParameterSyntax::Default { .. } => "value",
             SetterParameterSyntax::Named(name) => &name.text,
         };
-        out.push_str(&format!("{pad}{visibility}set({parameter})\n"));
+        out.push_str(&format!(
+            "{pad}{visibility}set({parameter}){}\n",
+            dump_effects(&setter.effects)
+        ));
         dump_accessor_body(&setter.body, indent + 1, out);
     }
 }

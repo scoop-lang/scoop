@@ -51,6 +51,9 @@ pub(in super::super) fn collect_statement_type_occurrences(
                     collect_expr_type_occurrences(lowerer, argument, out);
                 }
             }
+            hir::StatementKind::EffectScope { body, .. } => {
+                collect_statement_type_occurrences(lowerer, body, file, out);
+            }
             hir::StatementKind::ContextScope { value, body } => {
                 collect_expr_type_occurrences(lowerer, value, out);
                 collect_statement_type_occurrences(lowerer, body, file, out);
@@ -258,7 +261,8 @@ pub(in super::super) fn collect_expr_type_occurrences(
                 push_type_at_expression(*argument, expression, out);
             }
         }
-        ExprKind::ContextLookup(_)
+        ExprKind::ContextQuery { .. }
+        | ExprKind::ContextLookup(_)
         | ExprKind::StringLiteral { .. }
         | ExprKind::ByteArrayLiteral(_)
         | ExprKind::ByteArrayConstant { .. }

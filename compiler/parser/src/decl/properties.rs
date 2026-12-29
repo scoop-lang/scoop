@@ -179,7 +179,12 @@ impl Parser {
                 .as_ref()
                 .map(|setter| setter.span.end)
                 .or_else(|| accessors.getter.as_ref().map(|getter| getter.span.end));
-            if modifier == MethodModifier::Abstract && accessor_end.is_some() {
+            let only_contracts = accessors.getter.as_ref().is_none_or(|getter| {
+                getter.effects.span.is_some() && matches!(getter.body, AccessorBodySyntax::Omitted)
+            }) && accessors.setter.as_ref().is_none_or(|setter| {
+                setter.effects.span.is_some() && matches!(setter.body, AccessorBodySyntax::Omitted)
+            });
+            if modifier == MethodModifier::Abstract && accessor_end.is_some() && !only_contracts {
                 return Err(Diagnostic::at(
                     scoop_source::DiagnosticCode::E0309,
                     accessor_end
@@ -188,7 +193,7 @@ impl Parser {
                     "an abstract property cannot declare accessor bodies or shorthand",
                 ));
             }
-            if modifier == MethodModifier::Abstract {
+            if modifier == MethodModifier::Abstract && accessor_end.is_none() {
                 (
                     PropertyBodySyntax::Abstract,
                     accessor_end.unwrap_or(signature_end),
@@ -217,7 +222,7 @@ impl Parser {
             return Err(Diagnostic::at(
                 scoop_source::DiagnosticCode::E1515,
                 prefix.modifiers.context_parameters[0].span,
-                "contextual properties cannot have backing storage, an initializer or a delegate",
+                "properties with a `using` prefix cannot have backing storage, an initializer or a delegate",
             ));
         }
         let start = prefix_start
@@ -310,13 +315,19 @@ impl Parser {
     ) -> Result<GetterDecl, Diagnostic> {
         let keyword = self.bump();
         self.expect("`(` after `get`", |kind| matches!(kind, TokenKind::LParen))?;
-        let close = self.expect("`)` after `get(`", |kind| matches!(kind, TokenKind::RParen))?;
+        self.expect("`)` after `get(`", |kind| matches!(kind, TokenKind::RParen))?;
+        let effects = self.parse_effect_spec(true)?;
+        let signature_end = self.tokens[self.pos - 1].span.end;
         let body = self.parse_accessor_body()?;
-        let end = accessor_body_end(&body).unwrap_or(close.span.end);
+        if matches!(body, AccessorBodySyntax::Omitted) {
+            self.reject_open_without_body(&effects)?;
+        }
+        let end = accessor_body_end(&body).unwrap_or(signature_end);
         let start = annotations
             .first()
             .map_or(keyword.span.start, |annotation| annotation.span.start);
         Ok(GetterDecl {
+            effects,
             inline_hint,
             annotations,
             body,
@@ -343,11 +354,16 @@ impl Parser {
             self.attach_documentation(doc_start, name.span);
             SetterParameterSyntax::Named(name)
         };
-        let close = self.expect("`)` after setter parameter", |kind| {
+        self.expect("`)` after setter parameter", |kind| {
             matches!(kind, TokenKind::RParen)
         })?;
+        let effects = self.parse_effect_spec(true)?;
+        let signature_end = self.tokens[self.pos - 1].span.end;
         let body = self.parse_accessor_body()?;
-        let end = accessor_body_end(&body).unwrap_or(close.span.end);
+        if matches!(body, AccessorBodySyntax::Omitted) {
+            self.reject_open_without_body(&effects)?;
+        }
+        let end = accessor_body_end(&body).unwrap_or(signature_end);
         let start = annotations
             .first()
             .map(|annotation| annotation.span.start)
@@ -359,6 +375,7 @@ impl Parser {
             .min()
             .unwrap_or(keyword.span.start);
         Ok(SetterDecl {
+            effects,
             inline_hint,
             annotations,
             visibility,

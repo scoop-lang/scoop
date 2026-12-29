@@ -65,13 +65,34 @@ pub(super) fn label(
         .map(|ty| type_label(analysis, &binders, ty).map(|name| format!("{name}.")))
         .transpose()?
         .unwrap_or_default();
+    let mut bindings = Vec::new();
+    for parameter in &signature.context_parameters {
+        let name = match &parameter.label {
+            hir::ContextParameterLabel::Named(name) => name.as_str(),
+            hir::ContextParameterLabel::Unnamed => "_",
+        };
+        bindings.push(format!(
+            "{name}: {}",
+            type_label(analysis, &binders, parameter.ty)?
+        ));
+    }
+    let prefix = if bindings.is_empty() {
+        String::new()
+    } else {
+        format!("using({}) ", bindings.join(", "))
+    };
     let result = type_label(analysis, &binders, signature.result)?;
     let suspend = if signature.is_suspend { "suspend " } else { "" };
-    Ok(Some(format!(
-        "{suspend}fun {generics}{receiver}{}({}): {result}",
+    let mut label = format!(
+        "{prefix}{suspend}fun {generics}{receiver}{}({}): {result}",
         signature.name,
         parameters.join(", ")
-    )))
+    );
+    if let Some(effects) = analysis.imported_effects(&signature) {
+        label.push_str("\n// ");
+        label.push_str(&effects);
+    }
+    Ok(Some(label))
 }
 
 fn type_label(

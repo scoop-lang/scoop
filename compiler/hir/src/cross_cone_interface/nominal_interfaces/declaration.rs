@@ -21,6 +21,7 @@ pub use release::NominalReleasePolicyV1;
 pub struct NominalDeclarationDetailsV1 {
     modality: NominalInheritanceModalityV1,
     visibility: DeclaredVisibilityV1,
+    effect: Option<crate::EffectDefinition<scoop_identity::SignatureTypeKey>>,
     constructors: CanonicalPersistentIdsV1<PersistentConstructorId>,
     members: CanonicalNestedMemberRefsV1,
     children: CanonicalNestedNominalRefsV1,
@@ -54,6 +55,7 @@ impl NominalDeclarationDetailsV1 {
             modality,
             visibility,
             constructors,
+            effect: None,
             members,
             children,
             dispatch_order,
@@ -66,6 +68,20 @@ impl NominalDeclarationDetailsV1 {
             conditional_interfaces: Vec::new(),
             conditional_conformances: Vec::new(),
         }
+    }
+
+    pub fn with_effect(
+        mut self,
+        effect: Option<crate::EffectDefinition<scoop_identity::SignatureTypeKey>>,
+    ) -> Self {
+        self.effect = effect;
+        self
+    }
+
+    pub const fn effect(
+        &self,
+    ) -> Option<&crate::EffectDefinition<scoop_identity::SignatureTypeKey>> {
+        self.effect.as_ref()
     }
 
     pub fn with_sealed_subtypes(
@@ -264,7 +280,8 @@ impl WireEncode for NominalDeclarationDetailsV1 {
         encoder.map(
             11 + u64::from(self.sealed_subtypes.is_some())
                 + u64::from(!self.conditional_interfaces.is_empty())
-                + u64::from(!self.conditional_conformances.is_empty()),
+                + u64::from(!self.conditional_conformances.is_empty())
+                + u64::from(self.effect.is_some()),
         )?;
         encoder.field(1)?;
         self.modality.encode(encoder)?;
@@ -314,6 +331,10 @@ impl WireEncode for NominalDeclarationDetailsV1 {
             for conformance in &self.conditional_conformances {
                 conformance.encode(encoder)?;
             }
+        }
+        if let Some(effect) = &self.effect {
+            encoder.field(15)?;
+            effect.encode(encoder)?;
         }
         Ok(())
     }

@@ -120,7 +120,8 @@ impl ReferenceCollector<'_> {
                     self.expression(operand);
                 }
             }
-            hir::ExprKind::ContextLookup(_)
+            hir::ExprKind::ContextQuery { .. }
+            | hir::ExprKind::ContextLookup(_)
             | hir::ExprKind::StringLiteral { .. }
             | hir::ExprKind::ByteArrayLiteral(_)
             | hir::ExprKind::ByteArrayConstant { .. }

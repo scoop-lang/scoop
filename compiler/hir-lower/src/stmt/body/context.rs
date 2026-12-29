@@ -154,6 +154,7 @@ impl Lowerer {
             });
         }
         self.functions[id].params = params;
+        self.record_parameter_views(id);
         let outer_capture_scope =
             owner.and_then(|owner| self.enter_local_type_captures(owner, capture_environment));
         entry.extend(self.lower_context_entry(id, implicit_parameter_span));

@@ -60,7 +60,7 @@ public fun <F> foreignCallback(
     callback: Any,
     contextIndex: Long,
     mode: ForeignCallbackMode
-): ForeignCallback<F>
+): ForeignCallback<F> !{}
 
 /**
  * Acquires another reference to the callback registration for independent native ownership.
@@ -69,7 +69,7 @@ public fun <F> foreignCallback(
 @Intrinsic("foreign_callback_retain")
 public fun <F> retainForeignCallback(
     callback: ForeignCallback<F>
-): ForeignCallback<F>
+): ForeignCallback<F> !{}
 
 /**
  * Releases one acquired registration reference. Coordinate with native owners so no invocation can
@@ -77,7 +77,7 @@ public fun <F> retainForeignCallback(
  */
 @Unsafe
 @Intrinsic("foreign_callback_release")
-public fun <F> releaseForeignCallback(callback: ForeignCallback<F>)
+public fun <F> releaseForeignCallback(callback: ForeignCallback<F>) !{}
 
 /**
  * Reads the lifecycle state of a live callback registration.
@@ -86,7 +86,7 @@ public fun <F> releaseForeignCallback(callback: ForeignCallback<F>)
 @Intrinsic("foreign_callback_state")
 public fun <F> foreignCallbackState(
     callback: ForeignCallback<F>
-): ForeignCallbackState
+): ForeignCallbackState !{}
 
 /**
  * Returns the captured callback exception when invocation failed, or None when no failure is
@@ -94,4 +94,4 @@ public fun <F> foreignCallbackState(
  */
 @Unsafe
 @Intrinsic("foreign_callback_failure")
-public fun <F> foreignCallbackFailure(callback: ForeignCallback<F>): Throwable?
+public fun <F> foreignCallbackFailure(callback: ForeignCallback<F>): Throwable? !{}

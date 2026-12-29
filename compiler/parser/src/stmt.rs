@@ -83,8 +83,8 @@ impl Parser {
         {
             return Ok(statement);
         }
-        if self.starts_context_declaration() {
-            let function = self.parse_context_local_function()?;
+        if self.starts_using_declaration() {
+            let function = self.parse_using_local_function()?;
             return Ok(Statement {
                 span: function.span,
                 kind: StatementKind::LocalFunction(function),

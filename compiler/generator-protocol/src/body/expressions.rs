@@ -13,6 +13,9 @@ impl Serialize for BodyJson<'_, hir::DefaultExpressionKindV1> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use hir::DefaultExpressionKindV1::*;
         match self.node {
+            ContextQuery { required } => object!(serializer, {
+                "kind": if *required { "ask" } else { "askOrNone" },
+            }),
             ContextLookup {
                 declaration,
                 parameter,

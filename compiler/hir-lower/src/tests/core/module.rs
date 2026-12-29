@@ -7,6 +7,17 @@ use super::{
 /// Core declarations used when checking types and overloads in HIR tests.
 pub(crate) fn core_file() -> SourceFile {
     let mut declarations = capability_interfaces();
+    let mut parameter = type_param("T");
+    parameter.inline_bound = Some(ast::TypeBound::Kind(ast::TypeParamKindBound::Ref));
+    declarations.push(Decl::Effect(ast::EffectDecl {
+        visibility: public_visibility(),
+        is_required: false,
+        handle_visibility: ast::VisibilitySyntax::Omitted,
+        name: ident("Context"),
+        type_params: vec![parameter],
+        payload: Some(ty_named("T")),
+        span: sp(),
+    }));
     declarations.extend(iteration_core_declarations());
     let mut equals = bodyless_method(
         false,
@@ -111,6 +122,12 @@ pub(crate) fn core_file() -> SourceFile {
 pub(crate) fn complete_core_file() -> SourceFile {
     let mut source = core_file();
     source.declarations.extend(gc_api_declarations());
+    source.declarations.push(scoop_extern_fun(
+        "exit",
+        "scoop_rt_exit",
+        vec![("code", ty_named("Int"))],
+        Some(ty_named("Nothing")),
+    ));
     make_core_public(&mut source);
     source
 }
@@ -154,6 +171,40 @@ fn public_visibility() -> ast::VisibilitySyntax {
 
 fn make_function_public(function: &mut ast::FunctionDecl) {
     function.visibility = public_visibility();
+    // Model the effects of the minimal test core's conversion, output and process
+    // primitives explicitly. A bodyless declaration otherwise means Ω.
+    if matches!(function.body, ast::FunctionBody::None)
+        && function.effects == ast::EffectSpec::default()
+        && (matches!(
+            function.name.text.as_str(),
+            "write"
+                | "exit"
+                | "toString"
+                | "hash"
+                | "equals"
+                | "next"
+                | "iterator"
+                | "coreBooleanEquals"
+                | "coreStringEquals"
+                | "coreLongToString"
+                | "coreULongToString"
+                | "coreBooleanToString"
+                | "coreLongHash"
+                | "coreULongHash"
+                | "coreBooleanHash"
+                | "coreStringHash"
+        ) || function
+            .annotations
+            .iter()
+            .any(|a| a.name.is_ident("Intrinsic"))
+            && !matches!(function.name.text.as_str(), "div" | "rem" | "get" | "set"))
+    {
+        function.effects.row = Some(Box::new(ast::EffectRow::Set(ast::EffectSet {
+            items: vec![],
+            open: None,
+            span: sp(),
+        })));
+    }
 }
 
 fn make_property_public(property: &mut ast::PropertyDecl) {
@@ -296,6 +347,8 @@ fn make_declaration_public(declaration: &mut Decl) {
             make_function_public(function)
         }
         Decl::Function(_) => {}
+        Decl::Effect(declaration) => declaration.visibility = public_visibility(),
+        Decl::EffectAlias(declaration) => declaration.visibility = public_visibility(),
         Decl::TypeAlias(declaration) => declaration.visibility = public_visibility(),
         Decl::AnnotationClass(declaration) => declaration.visibility = public_visibility(),
         Decl::Struct(declaration) => make_struct_public(declaration),

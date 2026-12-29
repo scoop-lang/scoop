@@ -27,6 +27,9 @@ pub struct IndexedDefaultExpressionV1<'a> {
 
 #[derive(Debug)]
 enum IndexedDefaultExpressionKindV1<'a> {
+    ContextQuery {
+        required: bool,
+    },
     ContextLookup {
         declaration: &'a DefaultCallableDeclarationV1,
         parameter: crate::ContextParameterIndex,
@@ -285,6 +288,11 @@ impl DefaultExpressionV1 {
         I: TemplateLocalIndexResolver,
     {
         let kind = match &self.kind {
+            DefaultExpressionKindV1::ContextQuery { required } => {
+                IndexedDefaultExpressionKindV1::ContextQuery {
+                    required: *required,
+                }
+            }
             DefaultExpressionKindV1::ContextLookup {
                 declaration,
                 parameter,

@@ -151,7 +151,9 @@ impl Lowerer {
                 false,
             );
         }
-        self.lower_layered_named_call(call, sink, expected)
+        let result = self.lower_layered_named_call(call, sink, expected)?;
+        self.resolve_call_effect_arguments(&call.type_args, result.origin);
+        Some(result)
     }
 
     pub(crate) fn named_callable_value_type(&mut self, name: &str) -> Option<TypeId> {

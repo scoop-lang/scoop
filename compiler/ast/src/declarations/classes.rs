@@ -121,6 +121,7 @@ pub enum ClassConstructorDecl {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PrimaryConstructorDecl {
+    pub effects: crate::EffectSpec,
     pub annotations: Vec<Annotation>,
     pub visibility: VisibilitySyntax,
     pub parameters: Vec<PrimaryClassParameter>,
@@ -177,6 +178,7 @@ impl FromIterator<PrimaryClassParameter> for ClassConstructorDecl {
                 Span::new(first.span.start, last.span.end)
             });
         Self::Declared(PrimaryConstructorDecl {
+            effects: Default::default(),
             annotations: Vec::new(),
             visibility: VisibilitySyntax::Omitted,
             parameters,
@@ -287,6 +289,7 @@ pub struct ReleaseBlock {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SecondaryConstructorDecl {
+    pub effects: crate::EffectSpec,
     pub annotations: Vec<Annotation>,
     pub visibility: VisibilitySyntax,
     pub params: Vec<Param>,

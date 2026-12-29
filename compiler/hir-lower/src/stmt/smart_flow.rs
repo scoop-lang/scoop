@@ -1,4 +1,4 @@
-//! Shared control flow for smart casts during lowering and unused writes in completed bodies.
+//! Shared control flow for smart casts, unused writes and local trap proofs.
 use super::*;
 use crate::expr::SmartCastFacts;
 use std::collections::BTreeMap;
@@ -15,7 +15,7 @@ type Outcome = flow::ControlOutcome<hir::LoopId>;
 type Exits<F> = BTreeMap<Outcome, F>;
 pub(crate) type SmartCastExits = Exits<SmartCastFacts>;
 
-trait LocalAnalysis {
+pub(crate) trait LocalAnalysis {
     type Facts: Clone + Eq;
     fn join(&mut self, state: &mut Lowerer, left: Self::Facts, right: Self::Facts) -> Self::Facts;
     fn branch(
@@ -40,6 +40,22 @@ trait LocalAnalysis {
         value: Option<&hir::Expr>,
         assignment: Option<Span>,
     );
+    fn match_case(
+        &mut self,
+        _state: &mut Lowerer,
+        _facts: &mut Self::Facts,
+        _subject: &hir::Expr,
+        _pattern: &hir::Pattern,
+        _matched: bool,
+    ) {
+    }
+    fn before_operation(
+        &mut self,
+        _facts: &mut Self::Facts,
+        _statement: &hir::Statement,
+        _check_reads: bool,
+    ) {
+    }
 }
 
 struct TypeFacts;
@@ -51,6 +67,28 @@ struct BodyFlow<'a, A> {
 }
 
 impl Lowerer {
+    pub(crate) fn analyze_locals<A: LocalAnalysis>(
+        &mut self,
+        analysis: A,
+        incoming: A::Facts,
+        statements: &[hir::Statement],
+        tail: &[hir::Expr],
+    ) -> A {
+        let mut flow = BodyFlow {
+            analysis,
+            state: self,
+            check_reads: true,
+        };
+        let mut exits = flow.statements(incoming, statements);
+        for expression in tail {
+            let Some(facts) = exits.remove(&Outcome::Fallthrough) else {
+                break;
+            };
+            exits = flow.expression(facts, expression);
+        }
+        flow.analysis
+    }
+
     pub(crate) fn smart_cast_exits(
         &mut self,
         incoming: SmartCastFacts,

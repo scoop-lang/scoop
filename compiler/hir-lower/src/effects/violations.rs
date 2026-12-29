@@ -22,12 +22,15 @@ impl Lowerer {
                         self.collect_no_gc_expr_violations(argument, out, requirements);
                     }
                 }
+                hir::StatementKind::EffectScope { body, .. } => {
+                    self.collect_no_gc_statement_violations(body, out, requirements);
+                }
                 hir::StatementKind::ContextScope { value, body } => {
                     out.push(scoop_ast::Diagnostic::at_file(
                         scoop_source::DiagnosticCode::E1105,
                         self.current_text_file(),
                         statement.span,
-                        "context scopes are not allowed in `@NoGC` code",
+                        "payload handlers are not allowed in `@NoGC` code",
                     ));
                     self.collect_no_gc_expr_violations(value, out, requirements);
                     self.collect_no_gc_statement_violations(body, out, requirements);
@@ -182,12 +185,14 @@ impl Lowerer {
                 expr.span,
                 "annotation metadata allocation is not allowed in `@NoGC` code",
             )),
-            ExprKind::ContextLookup(_) => out.push(scoop_ast::Diagnostic::at_file(
-                scoop_source::DiagnosticCode::E1105,
-                self.current_text_file(),
-                expr.span,
-                "context lookup is not allowed in `@NoGC` code",
-            )),
+            ExprKind::ContextQuery { .. } | ExprKind::ContextLookup(_) => {
+                out.push(scoop_ast::Diagnostic::at_file(
+                    scoop_source::DiagnosticCode::E1105,
+                    self.current_text_file(),
+                    expr.span,
+                    "binding lookup is not allowed in `@NoGC` code",
+                ))
+            }
             ExprKind::EmbeddedFileArrayLiteral(_) => out.push(scoop_ast::Diagnostic::at_file(
                 scoop_source::DiagnosticCode::E1105,
                 self.current_text_file(),

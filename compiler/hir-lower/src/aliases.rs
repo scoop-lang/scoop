@@ -32,6 +32,7 @@ pub(crate) struct AliasTemplate {
     pub(crate) parameters: Vec<hir::TypeParamDecl>,
     pub(crate) outer_parameter_count: usize,
     pub(crate) target: hir::TypeId,
+    pub(crate) effect_contract: Option<Box<hir::effect_rows::Contract<hir::TypeId>>>,
 }
 
 impl AliasTemplate {
@@ -46,6 +47,7 @@ pub(crate) struct SourceTypeAlias {
     lexical: bool,
     name: String,
     target: ast::TypeRef,
+    effect_contract: Option<Box<hir::effect_rows::Contract<hir::TypeId>>>,
     syntax_parameters: Vec<ast::TypeParamDecl>,
     where_clause: Option<ast::WhereClause>,
     pub(crate) parameters: Vec<hir::TypeParamDecl>,
@@ -208,6 +210,10 @@ impl Lowerer {
             ResolvedTypeAliasSource::Expanded
         };
         let target = self.resolve_type_ref(&alias.target);
+        if target.is_some() {
+            self.source_type_aliases[id].effect_contract =
+                self.type_alias_effect_contract(&alias.target);
+        }
         self.current_file = previous_file;
         self.current_owner = previous_owner;
         self.type_params_in_scope = previous_params;

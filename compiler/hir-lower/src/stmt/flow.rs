@@ -161,6 +161,7 @@ impl Flow<'_> {
                     HirControlOutcomes::fallthrough()
                 }
             }
+            hir::StatementKind::EffectScope { body, .. } => self.statements(body),
             hir::StatementKind::ContextScope { value, body } => {
                 self.expression(value).then(self.statements(body))
             }

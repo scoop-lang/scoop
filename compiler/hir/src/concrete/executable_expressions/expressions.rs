@@ -16,7 +16,9 @@ impl<'a> Traversal<'a> {
                 }
                 Ok(())
             }
-            ExprKind::ReleaseFieldLoad { .. } | ExprKind::ContextLookup { .. } => Ok(()),
+            ExprKind::ReleaseFieldLoad { .. }
+            | ExprKind::ContextQuery { .. }
+            | ExprKind::ContextLookup { .. } => Ok(()),
             ExprKind::TupleLiteral(values)
             | ExprKind::ArrayLiteral(values)
             | ExprKind::StructInit { args: values, .. }

@@ -27,12 +27,18 @@ impl BodyLowerer<'_> {
             );
         }
         let kind = match &expr.kind {
+            hir::ExprKind::ContextQuery { required } => {
+                if !required {
+                    return self.lower_optional_effect_query(expr.ty);
+                }
+                return self.lower_context_lookup(expr, None);
+            }
             hir::ExprKind::ContextLookup {
                 declaration,
                 label,
                 parameter,
             } => {
-                return self.lower_context_lookup(expr, declaration, label, *parameter);
+                return self.lower_context_lookup(expr, Some((declaration, label, *parameter)));
             }
             hir::ExprKind::ReleaseFieldLoad { class, index } => smir::ExprKind::ReleaseFieldLoad {
                 class: self.class_map[class],

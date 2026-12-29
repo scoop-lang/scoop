@@ -4,6 +4,22 @@ use crate::editing::types::TypeTarget;
 
 impl Lowerer {
     pub(crate) fn resolve_type_ref(&mut self, ty_ref: &ast::TypeRef) -> Option<TypeId> {
+        let ty = self.resolve_type_or_effect(ty_ref)?;
+        if self.is_effect_type(ty) {
+            self.error(
+                scoop_source::DiagnosticCode::E0405,
+                ty_ref.span,
+                format!(
+                    "effect `{}` cannot be used as an ordinary type",
+                    self.type_name(ty)
+                ),
+            );
+            return None;
+        }
+        Some(ty)
+    }
+
+    pub(crate) fn resolve_type_or_effect(&mut self, ty_ref: &ast::TypeRef) -> Option<TypeId> {
         if self.in_semantic_query {
             self.validate_query_type_annotations(ty_ref);
         }
@@ -13,6 +29,14 @@ impl Lowerer {
             self.end_type_annotations(ty_ref, ty);
         }
         let ty = ty?;
+        if matches!(
+            self.types[ty],
+            hir::Type::FunPtr(_) | hir::Type::GcLeafFunPtr(_)
+        ) {
+            self.effect_rows
+                .code_pointers
+                .insert((self.current_file, ty_ref.span));
+        }
         if self.in_semantic_query {
             return Some(ty);
         }

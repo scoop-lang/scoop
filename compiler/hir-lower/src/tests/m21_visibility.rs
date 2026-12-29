@@ -17,6 +17,8 @@ fn set_decl_visibility(declaration: &mut Decl, value: ast::DeclaredVisibility) {
     let visibility = visibility(value);
     match declaration {
         Decl::Global(declaration) => declaration.visibility = visibility,
+        Decl::Effect(declaration) => declaration.visibility = visibility,
+        Decl::EffectAlias(declaration) => declaration.visibility = visibility,
         Decl::TypeAlias(declaration) => declaration.visibility = visibility,
         Decl::AnnotationClass(declaration) => declaration.visibility = visibility,
         Decl::Struct(declaration) => declaration.visibility = visibility,

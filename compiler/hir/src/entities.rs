@@ -130,6 +130,26 @@ pub struct Module {
     /// Source-call interfaces are export metadata. Concrete HIR consumes only
     /// the fully materialized runtime argument list.
     pub source_parameter_interfaces: Vec<ExportParameterInterface>,
+    /// Effect annotations on direct nominal parent applications, before
+    /// substituting the declaring type's parameters at each use.
+    pub supertype_effects: std::collections::HashMap<
+        (SourceNominalId, crate::TypeId),
+        crate::effect_rows::Value<crate::TypeId>,
+    >,
+    /// Local diagnostic paths for candidate roots. Consumed only when
+    /// the driver requests an executable or native app.
+    pub entry_effect_notes:
+        std::collections::HashMap<crate::FunctionId, Vec<scoop_source::DiagnosticNote>>,
+    pub effect_contracts:
+        std::collections::HashMap<crate::FunctionId, crate::effect_rows::Contract<crate::TypeId>>,
+    /// External storage has no getter body. Preserve its declared value
+    /// contract for the source accessor signatures.
+    pub native_storage_contracts:
+        std::collections::HashMap<crate::GlobalId, crate::effect_rows::Contract<crate::TypeId>>,
+    pub constructor_effect_contracts: std::collections::HashMap<
+        crate::SourceContextConstructor,
+        crate::effect_rows::Contract<crate::TypeId>,
+    >,
     pub export_default_exprs: Arena<ExportDefaultExpr>,
     pub default_local_value_scopes: Arena<DefaultLocalValueScope>,
     /// Declaration-view-specific relations from a default template's type

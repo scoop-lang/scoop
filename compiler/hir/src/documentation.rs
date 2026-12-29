@@ -56,6 +56,8 @@ pub struct DocumentationDeclaration {
     pub visibility: DeclaredVisibility,
     pub synthesized: bool,
     pub signature: Vec<DocumentationSignaturePart>,
+    /// Display text for the checked contract, separate from its source spelling.
+    pub published_effects: Option<String>,
     /// Names in the original binder scope, including enclosing declarations.
     pub type_parameters: Vec<crate::TypeParamDecl>,
     pub comment: Option<DocumentationComment>,
@@ -99,6 +101,8 @@ pub enum DocumentationSignaturePart {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentationKind {
+    Effect,
+    EffectAlias,
     Class,
     Struct,
     Enum,

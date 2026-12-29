@@ -113,6 +113,9 @@ impl Lowerer {
                 hir::MethodModifier::Final,
             )?
         } else {
+            if let Some(ty) = &decl.ty {
+                self.resolve_storage_effects(expected_property, ty);
+            }
             self.allocate_storage_capability(access.clone(), decl.mutable, decl.span)
         };
         let property = self.properties.alloc(hir::Property {

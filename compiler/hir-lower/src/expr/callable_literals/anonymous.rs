@@ -43,6 +43,7 @@ impl Lowerer {
         is_suspend: bool,
         source_params: &[ast::Param],
         source_return_ty: Option<&ast::TypeRef>,
+        effects: &ast::EffectSpec,
         body: &ast::Block,
         span: Span,
         expected: Option<TypeId>,
@@ -185,6 +186,12 @@ impl Lowerer {
                     state.register_generic(function, type_params.clone());
                 }
                 state.record_function_file(function, state.current_file);
+                state.resolve_literal_effects(
+                    function,
+                    source_receiver.into_iter().chain(source_params.iter().map(|p| &p.ty)).map(Some),
+                    source_return_ty,
+                    Some(effects),
+                );
                 state.annotate_callable_types(
                     hir::SourceAnnotationCallable::Function(function),
                     source_receiver,

@@ -55,7 +55,7 @@ private class ApiTests {
         assertEquals(false, flags[64L])
         val units = MutableArray<Unit>(65L) { _ -> Unit }
         assertEquals(65L, units.size)
-        var _initializer: (Long) -> Long = { _ -> 0L }
+        var _initializer: (Long) -> Long !{} = { _ -> 0L }
         _initializer = { index -> index + 1L }
         val changed = MutableArray<Long>(65L, _initializer)
         assertEquals(65L, changed[64L])

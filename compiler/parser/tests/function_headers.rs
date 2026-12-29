@@ -70,7 +70,7 @@ fn recovered_parameter_items_do_not_create_a_complete_signature() {
         "fun bad(value: Int { }\nfun good() {}",
         "fun bad(): {}\nfun good() {}",
         "@Tag(,) fun bad() {}\nfun good() {}",
-        "context(value: , good: Context) fun bad() {}\nfun good() {}",
+        "using(value: , good: Context) fun bad() {}\nfun good() {}",
         "fun bad(value: String = \"\\q\") {}\nfun good() {}",
     ] {
         let parsed = parse_recovering(source).unwrap();

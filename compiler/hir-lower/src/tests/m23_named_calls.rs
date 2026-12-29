@@ -284,6 +284,7 @@ fn property_value(name: &str, ty: TypeRef, expression: Expr) -> Decl {
         ty: Some(ty),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(expression)),

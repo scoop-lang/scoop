@@ -15,18 +15,18 @@ impl Parser {
         let mut visibility = VisibilitySyntax::Omitted;
         let mut modifiers = Modifiers::default();
         let mut const_span = None;
-        if matches!(&self.peek().kind, TokenKind::Ident(name) if name == "context") {
-            let (parameters, span) = self.parse_context_parameters()?;
+        if matches!(&self.peek().kind, TokenKind::Ident(name) if name == "using") {
+            let (parameters, span) = self.parse_using_parameters()?;
             modifiers.context_parameters = parameters;
             modifiers.start = Some(span.start);
         }
         loop {
             let token = self.peek().clone();
-            if matches!(&token.kind, TokenKind::Ident(name) if name == "context") {
+            if matches!(&token.kind, TokenKind::Ident(name) if name == "using") {
                 return Err(Diagnostic::at(
                     scoop_source::DiagnosticCode::E1117,
                     token.span,
-                    "a declaration permits one `context` prefix, before annotations and modifiers",
+                    "a declaration permits one `using` prefix, before annotations and modifiers",
                 ));
             }
             if matches!(token.kind, TokenKind::At) {
@@ -229,7 +229,7 @@ impl Parser {
             return Err(Diagnostic::at(
                 scoop_source::DiagnosticCode::E0305,
                 modifiers.context_parameters[0].span,
-                "contextual properties cannot be const",
+                "properties with a `using` prefix cannot be const",
             ));
         }
         if !modifiers.context_parameters.is_empty()
@@ -241,7 +241,7 @@ impl Parser {
             return Err(Diagnostic::at(
                 scoop_source::DiagnosticCode::E0305,
                 self.peek().span,
-                "`context` may only prefix a named function or computed/abstract property",
+                "`using` may only prefix a named function or computed/abstract property",
             ));
         }
         modifiers.has_syntax_errors = self.has_errors_since(checkpoint);

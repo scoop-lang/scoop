@@ -2,8 +2,9 @@ use crate::tests::{ok, only_function};
 use scoop_ast::{ContextParameterLabel, Expr, FunctionBody, StatementKind};
 
 #[test]
-fn ordered_context_parameters_and_scope_keep_source_spans() {
-    let source = "context(request: Request, _: Logger)\nfun run() = context(request) { request }";
+fn ordered_using_parameters_and_scope_keep_source_spans() {
+    let source =
+        "using(request: Request, _: Logger)\nfun run() = handle(Request(request)) { request }";
     let file = ok(source);
     let function = only_function(&file);
     assert_eq!(function.context_parameters.len(), 2);
@@ -17,25 +18,25 @@ fn ordered_context_parameters_and_scope_keep_source_spans() {
     let FunctionBody::Expr(body) = &function.body else {
         panic!("expression body");
     };
-    let Expr::ContextScope { value, body, span } = body.as_ref() else {
-        panic!("context scope");
+    let Expr::Handle { items, body, span } = body.as_ref() else {
+        panic!("handle block");
     };
-    assert!(matches!(value.as_ref(), Expr::Var(name) if name.text == "request"));
+    assert!(matches!(&items[0].value, Some(Expr::Var(name)) if name.text == "request"));
     assert_eq!(
         &source[span.start as usize..span.end as usize],
-        "context(request) { request }"
+        "handle(Request(request)) { request }"
     );
     assert_eq!(body.statements.len(), 1);
     let dump = scoop_ast::dump(&file);
     assert!(dump.contains("request: Request\n"));
-    assert!(dump.contains("ContextScope\n"));
+    assert!(dump.contains("Handle\n"));
     assert!(!dump.contains("Lambda"));
 }
 
 #[test]
-fn local_context_function_and_control_flow_are_lexical() {
+fn local_using_function_and_control_flow_are_lexical() {
     let file = ok(
-        "fun outer() {\ncontext(_: String) fun local() {}\ncontext(\"x\")\n{ while (true) { break }; return }\n}",
+        "fun outer() {\nusing(_: String) fun local() {}\nhandle(Context(\"x\"))\n{ while (true) { break }; return }\n}",
     );
     let FunctionBody::Block(body) = &only_function(&file).body else {
         panic!("block");
@@ -45,35 +46,35 @@ fn local_context_function_and_control_flow_are_lexical() {
     );
     assert!(matches!(
         &body.statements[1].kind,
-        StatementKind::Expr(Expr::ContextScope { .. })
+        StatementKind::Expr(Expr::Handle { .. })
     ));
 }
 
 #[test]
-fn qualified_context_and_calls_without_blocks_remain_ordinary() {
-    let file = ok("fun run() { service.context(1) { 2 }; context(3) }");
+fn qualified_handle_and_calls_without_blocks_remain_ordinary() {
+    let file = ok("fun run() { service.handle(1) { 2 }; handle(3) }");
     let dump = scoop_ast::dump(&file);
-    assert!(!dump.contains("ContextScope"));
+    assert!(!dump.contains("Handle"));
     assert!(dump.contains("Lambda"));
 }
 
 #[test]
-fn enum_context_members_are_distinct_from_a_variant_named_context() {
+fn enum_using_members_are_distinct_from_a_variant_named_using() {
     let file = ok(
-        "enum Choice { context(val value: String), Ready\ncontext(value: String) fun read(): String = value\n}",
+        "enum Choice { using(val value: String), Ready\nusing(value: String) fun read(): String = value\n}",
     );
     let scoop_ast::Decl::Enum(declaration) = &file.declarations[0] else {
         panic!("enum declaration");
     };
     assert_eq!(declaration.variants.len(), 2);
-    assert_eq!(declaration.variants[0].name.text, "context");
+    assert_eq!(declaration.variants[0].name.text, "using");
     assert_eq!(declaration.methods[0].context_parameters.len(), 1);
 }
 
 #[test]
 fn property_and_member_targets_retain_the_list() {
     let file = ok(
-        "interface View {\ncontext(_: String) fun read()\ncontext(_: String) val value: Long\n}\ncontext(_: String) val computed: Long get() = 3",
+        "interface View {\nusing(_: String) fun read()\nusing(_: String) val value: Long\n}\nusing(_: String) val computed: Long get() = 3",
     );
     let scoop_ast::Decl::Interface(interface) = &file.declarations[0] else {
         panic!("interface");
@@ -89,28 +90,25 @@ fn property_and_member_targets_retain_the_list() {
 #[test]
 fn malformed_prefixes_and_scope_values_are_diagnosed_at_the_boundary() {
     for (source, expected) in [
-        ("context() fun bad() {}", "cannot be empty"),
+        ("using() fun bad() {}", "cannot be empty"),
         (
-            "context(a: String = \"x\") fun bad() {}",
+            "using(a: String = \"x\") fun bad() {}",
             "cannot have defaults",
         ),
         (
-            "context(a: String) context(b: String) fun bad() {}",
-            "one `context` prefix",
+            "using(a: String) using(b: String) fun bad() {}",
+            "one `using` prefix",
         ),
+        ("@NoGC using(a: String) fun bad() {}", "before annotations"),
+        ("using(a: String); fun bad() {}", "may only prefix"),
+        ("using(a: String) class Bad", "may only prefix"),
         (
-            "@NoGC context(a: String) fun bad() {}",
-            "before annotations",
+            "using(vararg a: String) fun bad() {}",
+            "using parameter name",
         ),
-        ("context(a: String); fun bad() {}", "may only prefix"),
-        ("context(a: String) class Bad", "may only prefix"),
-        (
-            "context(vararg a: String) fun bad() {}",
-            "context parameter name",
-        ),
-        ("context(a) fun bad() {}", "after context parameter name"),
-        ("fun bad() = context() {}", "exactly one binding value"),
-        ("fun bad() = context(1, 2) {}", "exactly one binding value"),
+        ("using(a) fun bad() {}", "after using parameter name"),
+        ("fun bad() = handle() {}", "at least one effect"),
+        ("fun bad() = handle(Flag()) {}", "one expression"),
     ] {
         let diagnostics = crate::parse(source).expect_err(source);
         assert!(

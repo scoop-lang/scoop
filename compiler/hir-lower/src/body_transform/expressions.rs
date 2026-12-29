@@ -195,7 +195,8 @@ pub(crate) fn walk(
             }
             visitor.expression(lowerer, value);
         }
-        hir::ExprKind::ContextLookup(_)
+        hir::ExprKind::ContextQuery { .. }
+        | hir::ExprKind::ContextLookup(_)
         | hir::ExprKind::StringLiteral { .. }
         | hir::ExprKind::ByteArrayLiteral(_)
         | hir::ExprKind::ByteArrayConstant { .. }

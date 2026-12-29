@@ -96,6 +96,22 @@ impl CrossConeHirInterfaceSectionV1 {
                 ExternalHirSignatureUseSiteV1::CallableResult { record_index },
                 &record_path.clone().field(6),
             )?;
+            if let Some(contract) = record.effect_contract() {
+                for (label_index, label) in contract.labels().iter().enumerate() {
+                    validator.visit_signature(
+                        label,
+                        ExternalHirSignatureUseSiteV1::CallableEffectLabel {
+                            record_index,
+                            label_index,
+                        },
+                        &record_path
+                            .clone()
+                            .field(13)
+                            .field(1)
+                            .index(label_index as u64),
+                    )?;
+                }
+            }
         }
         Ok(())
     }
@@ -383,6 +399,10 @@ pub enum ExternalHirSignatureUseSiteV1 {
         binder_index: usize,
         bound: TypeParameterBoundLocation,
     },
+    NominalSupertypeEffectLabel {
+        record_index: usize,
+        label_index: usize,
+    },
     NominalSupertype {
         record_index: usize,
         signature_index: usize,
@@ -425,6 +445,15 @@ pub enum ExternalHirSignatureUseSiteV1 {
         record_index: usize,
         variant_index: usize,
         field_index: usize,
+    },
+    NominalEnumEffectLabel {
+        record_index: usize,
+        variant_index: usize,
+        label_index: usize,
+    },
+    CallableEffectLabel {
+        record_index: usize,
+        label_index: usize,
     },
     CallableTypeParameter {
         record_index: usize,

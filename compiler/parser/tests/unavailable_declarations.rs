@@ -66,6 +66,11 @@ fn failed_declarations_keep_grammar_names_visibility_and_namespaces() {
         ),
         ("private val editing: = 1", DeclarationNamespaces::Value),
         ("private typealias editing =", DeclarationNamespaces::Type),
+        ("private effect editing(", DeclarationNamespaces::Effect),
+        (
+            "private effectalias editing =",
+            DeclarationNamespaces::Effect,
+        ),
         (
             "private struct editing(val value: )",
             DeclarationNamespaces::Type,

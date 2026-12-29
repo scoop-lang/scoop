@@ -57,6 +57,7 @@ impl Lowerer {
                 receiver,
                 parameters,
                 return_ty,
+                ..
             } => {
                 let signature = self.anonymous_signature(
                     receiver.as_deref(),

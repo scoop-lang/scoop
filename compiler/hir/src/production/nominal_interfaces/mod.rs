@@ -325,16 +325,11 @@ impl<'a> NominalProjection<'a> {
         source_shape: crate::NominalSourceShapeV1,
     ) -> Result<NominalInterfaceRecordV1, NominalInterfaceBuildError> {
         let nested_bindings = nested_bindings::project(self, local, header.declaration)?;
-        let details = self
-            .declarations
-            .get(&header.declaration)
-            .ok_or_else(|| {
-                NominalInterfaceBuildError::Declarations(
-                    "public nominal has no shared declaration".into(),
-                )
-            })?
-            .declaration_details()
-            .clone();
+        let shared = self.declarations.get(&header.declaration).ok_or_else(|| {
+            NominalInterfaceBuildError::Declarations(
+                "public nominal has no shared declaration".into(),
+            )
+        })?;
         NominalInterfaceRecordV1::try_new(
             header.declaration,
             local.kind(),
@@ -344,8 +339,9 @@ impl<'a> NominalProjection<'a> {
             members,
             nested_bindings,
             source_shape,
-            details,
+            shared.declaration_details().clone(),
         )
+        .and_then(|record| record.with_supertype_effects(shared.supertype_effects().cloned()))
         .map_err(|source| NominalInterfaceBuildError::Record {
             declaration: header.declaration,
             source,

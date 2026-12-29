@@ -379,6 +379,8 @@ fn missing_executable_entry_lists_invalid_mains_in_persistent_location_order() {
     let errors = select_cone_output_kind(
         &output.export,
         scoop_identity::RequestedConeKind::Executable,
+        false,
+        &mut Vec::new(),
     )
     .expect_err("no invalid main can fill an executable entry");
     assert_eq!(errors.len(), 1);
@@ -458,6 +460,8 @@ fn valid_entry_ignores_invalid_named_overloads_and_extensions() {
     let selected = select_cone_output_kind(
         &output.export,
         scoop_identity::RequestedConeKind::Executable,
+        false,
+        &mut Vec::new(),
     )
     .expect("only the ordinary valid declaration is selected");
     let hir::ConeOutputKind::Executable { local_entry } = selected else {
@@ -486,6 +490,8 @@ fn multiple_entries_are_reported_in_persistent_source_location_order() {
     let errors = select_cone_output_kind(
         &output.export,
         scoop_identity::RequestedConeKind::Executable,
+        false,
+        &mut Vec::new(),
     )
     .expect_err("two valid mains are ambiguous");
     assert_eq!(errors.len(), 1);

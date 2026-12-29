@@ -42,6 +42,17 @@ impl<'body, V: DefaultBodyReferenceVisitorV1<'body>> ReferenceWalker<'_, 'body, 
                     },
                 )
             }
+            DefaultStatementKindV1::EffectScope { keys, body } => {
+                for key in keys {
+                    self.push_type(
+                        pending,
+                        key,
+                        origin,
+                        DefaultBodyProviderTypeSiteV1::CallableOwner,
+                    )?;
+                }
+                self.push_statements(pending, body)
+            }
             DefaultStatementKindV1::ContextScope { value, body } => {
                 self.push_statements(pending, body)?;
                 self.push_child(pending, BodyNode::Expression(value))

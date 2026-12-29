@@ -90,6 +90,7 @@ impl Lowerer {
             Some(ty_ref) => self.resolve_type_ref(ty_ref).unwrap_or(self.unit),
             None => self.unit,
         };
+        self.resolve_effect_signature(id, decl.signature);
         let receiver_ty = self.owner_ty(owner);
         let modifiers = self.validate_callable_modifiers(
             decl,

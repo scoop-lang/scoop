@@ -43,7 +43,7 @@ fn generic_default_reference_uses_its_creation_scope() {
 
 #[test]
 fn generic_default_closures_compose_reordered_binders_through_multiple_expansions() {
-    let output = lower_source(include_str!(concat!(
+    let output = library_source(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/fixtures/language/type-source-defaults/generic-closure-expansion.scoop"
     )))

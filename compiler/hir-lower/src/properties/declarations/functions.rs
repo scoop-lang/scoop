@@ -226,6 +226,9 @@ impl Lowerer {
     ) -> ast::FunctionDecl {
         ast::FunctionDecl {
             signature: ast::FunctionSignature {
+                effects: getter.effects.clone(),
+                effect_params: Vec::new(),
+                effect_constraints: Vec::new(),
                 inline_hint: property.inline_hint || getter.inline_hint,
                 context_parameters: property.context_parameters.clone(),
                 annotations: accessor_annotations(
@@ -260,9 +263,18 @@ impl Lowerer {
         property: &ast::PropertyDecl,
         body: ast::AccessorBodySyntax,
     ) -> ast::FunctionDecl {
+        if let ast::PropertyBodySyntax::Initializer { accessors, .. }
+        | ast::PropertyBodySyntax::Computed(accessors) = &property.body
+            && let Some(source) = &accessors.getter
+        {
+            let mut source = source.clone();
+            source.body = body;
+            return self.getter_function_declaration(property, &source);
+        }
         self.getter_function_declaration(
             property,
             &ast::GetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 body,
@@ -285,6 +297,9 @@ impl Lowerer {
         };
         ast::FunctionDecl {
             signature: ast::FunctionSignature {
+                effects: setter.effects.clone(),
+                effect_params: Vec::new(),
+                effect_constraints: Vec::new(),
                 inline_hint: property.inline_hint || setter.inline_hint,
                 context_parameters: property.context_parameters.clone(),
                 annotations: accessor_annotations(
@@ -334,9 +349,18 @@ impl Lowerer {
         property: &ast::PropertyDecl,
         body: ast::AccessorBodySyntax,
     ) -> ast::FunctionDecl {
+        if let ast::PropertyBodySyntax::Initializer { accessors, .. }
+        | ast::PropertyBodySyntax::Computed(accessors) = &property.body
+            && let Some(source) = &accessors.setter
+        {
+            let mut source = source.clone();
+            source.body = body;
+            return self.setter_function_declaration(property, &source);
+        }
         self.setter_function_declaration(
             property,
             &ast::SetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 visibility: ast::SetterVisibilitySyntax::Inherited,

@@ -8,6 +8,7 @@ pub enum RecoveredCallableHeader {
         parameters: Option<Vec<LambdaParam>>,
     },
     AnonymousFunction {
+        effects: crate::EffectSpec,
         receiver: Option<Box<TypeRef>>,
         parameters: Vec<Param>,
         return_ty: Option<Box<TypeRef>>,

@@ -2,8 +2,8 @@ use super::*;
 
 const PROTOCOL: &str = r#"
     public interface Transform<T> {
-        public fun apply(value: T): T
-        public val current: T
+        public fun apply(value: T): T !{}
+        public val current: T get() !{}
     }
     struct Hidden(val value: Long)
     object TransformHidden : Transform<Hidden> {
@@ -26,8 +26,8 @@ fn a_public_override_keeps_its_owners_signature_access_domain() {
         fun main() {{
             val hidden: Transform<Hidden> = TransformHidden
             val local: Transform<Local> = Local.Companion
-            println(hidden.apply(hidden.current).value)
-            println(local.apply(local.current).value)
+            val first = hidden.apply(hidden.current).value
+            val second = local.apply(local.current).value
         }}
     "#
     ))

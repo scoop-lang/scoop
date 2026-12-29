@@ -6,7 +6,7 @@ public interface ValueDecoder<T> {
      * Reads one value from the supplied format backend, reporting incompatible input as a decoding
      * failure.
      */
-    public fun decode(decoder: Decoder): T
+    public fun decode(decoder: Decoder): T !{Throw<Throwable>}
 }
 
 /**
@@ -18,18 +18,19 @@ public interface Decoder {
      * The backend-defined diagnostic path of the current value.
      */
     public val path: String
+        get() !{Throw<Throwable>}
     /**
      * Selects the named-field record container at this value.
      */
-    public fun keyed(): KeyedDecodingContainer
+    public fun keyed(): KeyedDecodingContainer !{Throw<Throwable>}
     /**
      * Selects the ordered sequence container at this value.
      */
-    public fun unkeyed(): UnkeyedDecodingContainer
+    public fun unkeyed(): UnkeyedDecodingContainer !{Throw<Throwable>}
     /**
      * Selects the scalar or null container at this value.
      */
-    public fun singleValue(): SingleValueDecodingContainer
+    public fun singleValue(): SingleValueDecodingContainer !{Throw<Throwable>}
 }
 
 /**
@@ -40,18 +41,19 @@ public interface KeyedDecodingContainer {
      * The field names available in this record.
      */
     public val keys: List<String>
+        get() !{Throw<Throwable>}
     /**
      * Returns the named child decoder, failing when the field is absent.
      */
-    public fun required(name: String): Decoder
+    public fun required(name: String): Decoder !{Throw<Throwable>}
     /**
      * Returns None when the field is absent; explicit null is still a present child decoder.
      */
-    public fun optional(name: String): Option<Decoder>
+    public fun optional(name: String): Option<Decoder> !{Throw<Throwable>}
     /**
      * Completes the container and permits the backend to check its final structure.
      */
-    public fun end(): Unit
+    public fun end(): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -62,14 +64,15 @@ public interface UnkeyedDecodingContainer {
      * Whether another sequence element remains.
      */
     public val hasNext: Boolean
+        get() !{Throw<Throwable>}
     /**
      * Returns the decoder for the next element and advances the sequence position.
      */
-    public fun element(): Decoder
+    public fun element(): Decoder !{Throw<Throwable>}
     /**
      * Completes the container and permits the backend to check its final structure.
      */
-    public fun end(): Unit
+    public fun end(): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -80,35 +83,35 @@ public interface SingleValueDecodingContainer {
     /**
      * Tests whether the current scalar represents explicit null.
      */
-    public fun isNull(): Boolean
+    public fun isNull(): Boolean !{Throw<Throwable>}
     /**
      * Reads one Boolean scalar using the backend's representation rules.
      */
-    public fun readBoolean(): Boolean
+    public fun readBoolean(): Boolean !{Throw<Throwable>}
     /**
      * Reads one Long scalar using the backend's representation rules.
      */
-    public fun readLong(): Long
+    public fun readLong(): Long !{Throw<Throwable>}
     /**
      * Reads one ULong scalar using the backend's representation rules.
      */
-    public fun readULong(): ULong
+    public fun readULong(): ULong !{Throw<Throwable>}
     /**
      * Reads one Float scalar using the backend's representation rules.
      */
-    public fun readFloat(): Float
+    public fun readFloat(): Float !{Throw<Throwable>}
     /**
      * Reads one Double scalar using the backend's representation rules.
      */
-    public fun readDouble(): Double
+    public fun readDouble(): Double !{Throw<Throwable>}
     /**
      * Reads one String scalar using the backend's representation rules.
      */
-    public fun readString(): String
+    public fun readString(): String !{Throw<Throwable>}
     /**
      * Reads an explicit null.
      */
-    public fun readNull(): Unit
+    public fun readNull(): Unit !{Throw<Throwable>}
 }
 
 /**
@@ -118,14 +121,16 @@ public class DecodingException public constructor(
     /**
      * The backend-defined path of the value that failed.
      */
-    public val path: String, message: String)
-    : Exception(Some(message))
+    public val path: String,
+    message: String
+) : Exception(Some(message))
 
 /**
  * Adapts an ordinary function to the value decoding protocol.
  */
-public class ValueDecoderFunction<T> public constructor(private val body: (Decoder) -> T)
-    : ValueDecoder<T> {
+public class ValueDecoderFunction<T> public constructor(
+    private val body: (Decoder) -> T !{Throw<Throwable>}
+) : ValueDecoder<T> {
     /**
      * Invokes the wrapped decoding function.
      */

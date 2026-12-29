@@ -55,6 +55,10 @@ pub enum DefaultStatementKindV1 {
         arguments: Vec<DefaultExpressionV1>,
         result: Box<DefaultPatternV1>,
     },
+    EffectScope {
+        keys: Vec<scoop_identity::SignatureTypeKey>,
+        body: Vec<DefaultStatementV1>,
+    },
     ContextScope {
         value: Box<DefaultExpressionV1>,
         body: Vec<DefaultStatementV1>,
@@ -122,6 +126,7 @@ impl std::error::Error for DefaultStatementBuildError {}
 
 fn validate_kind(kind: &DefaultStatementKindV1) -> Result<(), DefaultStatementBuildError> {
     match kind {
+        DefaultStatementKindV1::EffectScope { body, .. } => require_statements(body, 18, 2)?,
         DefaultStatementKindV1::ContextScope { body, .. } => require_statements(body, 16, 2)?,
         DefaultStatementKindV1::If {
             then_body,

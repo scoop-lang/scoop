@@ -38,6 +38,9 @@ pub struct DecodedDefaultExpressionV1 {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum DecodedDefaultExpressionKindV1 {
+    ContextQuery {
+        required: bool,
+    },
     ContextLookup {
         declaration: DecodedDefaultCallableDeclarationV1,
         parameter: crate::ContextParameterIndex,

@@ -11,22 +11,22 @@ public interface Continuation<T> {
      * Completes the suspended computation with a value. A continuation must not be completed
      * twice.
      */
-    public fun resume(value: T)
+    public fun resume(value: T) !{Throw<Throwable>}
     /**
      * Completes the suspended computation exceptionally. A continuation must not be completed
      * twice.
      */
-    public fun resumeWithException(exception: Throwable)
+    public fun resumeWithException(exception: Throwable) !{Throw<Throwable>}
 }
 
 /**
- * An object-based suspending computation accepted by the coroutine start intrinsic.
+ * An object-based suspending computation with no required dynamic bindings.
  */
 public interface SuspendTask<T> {
     /**
      * Runs the computation and produces its eventual result.
      */
-    public suspend fun run(): T
+    public suspend fun run(): T !{Throw<Throwable>}
 }
 
 /**
@@ -36,7 +36,7 @@ public interface SuspendRegistration<T> {
     /**
      * Receives the continuation to complete when the external operation finishes.
      */
-    public fun register(continuation: Continuation<T>)
+    public fun register(continuation: Continuation<T>) !{Throw<Throwable>}
 }
 
 /**
@@ -44,7 +44,7 @@ public interface SuspendRegistration<T> {
  */
 public struct FunctionSuspendTask<T>(
     /** Suspended computation run by this task adapter. */
-    val task: suspend () -> T
+    val task: suspend () -> T !{Throw<Throwable>}
 ) : SuspendTask<T> {
     /**
      * Invokes the wrapped suspending function.
@@ -57,7 +57,7 @@ public struct FunctionSuspendTask<T>(
  */
 public struct FunctionSuspendRegistration<T>(
     /** Callback that receives the continuation to resume. */
-    val registration: (Continuation<T>) -> Unit
+    val registration: (Continuation<T>) -> Unit !{Throw<Throwable>}
 ) : SuspendRegistration<T> {
     /**
      * Passes the continuation to the wrapped registration function.
@@ -67,21 +67,52 @@ public struct FunctionSuspendRegistration<T>(
     }
 }
 
+// The public function overloads account for the callback row before packaging
+// a task or registration for the compiler-generated coroutine machinery.
+internal interface CoroutineBody<T> {
+    public suspend fun run(): T
+}
+
+internal interface CoroutineSuspension<T> {
+    public fun register(continuation: Continuation<T>)
+}
+
+private struct RegistrationCallback<T>(
+    val callback: (Continuation<T>) -> Unit
+) : CoroutineSuspension<T> {
+    public override fun register(continuation: Continuation<T>) {
+        callback(continuation)
+    }
+}
+
 /**
  * Starts a suspending computation and delivers its eventual value or exception to `completion`.
  * This primitive does not create an event loop or a structured child job.
  */
-public fun <T> startCoroutine(task: SuspendTask<T>, completion: Continuation<T>) {
+public fun <T> startCoroutine(
+    task: SuspendTask<T>,
+    completion: Continuation<T>
+) !{Throw<Throwable>} {
+    startCoroutine(suspend { task.run() }, completion)
+}
+
+/**
+ * Starts a suspending function in a snapshot of the current task bindings.
+ */
+public fun <T, effect E> startCoroutine(
+    task: suspend () -> T !E,
+    completion: Continuation<T>
+) !{..E, Throw<Throwable>} {
     val execution = prepareCoroutineExecution(currentCoroutineExecutorOrNone(), None)
     startCoroutineTask(execution, false, task, completion)
 }
 
-internal fun <T> startCoroutineTask(
+internal fun <T, effect E> startCoroutineTask(
     execution: CoroutineExecution,
     dispatched: Boolean,
-    task: SuspendTask<T>,
+    task: suspend () -> T !E,
     completion: Continuation<T>
-) {
+) !{..E, Throw<Throwable>} {
     startCoroutineExecution(
         execution,
         dispatched,
@@ -94,47 +125,44 @@ internal fun <T> startCoroutineTask(
 private fun <T> startCoroutineExecution(
     execution: CoroutineExecutionDriver,
     dispatched: Boolean,
-    task: SuspendTask<T>,
+    task: CoroutineBody<T>,
     completion: Continuation<T>
-)
+) !{Throw<Throwable>}
 
 /** Starts a task by submitting its first drive to the selected executor. */
 public fun <T> startDispatchedCoroutine(
     executor: CoroutineExecutor,
     task: SuspendTask<T>,
     completion: Continuation<T>
-) {
+) !{Throw<Throwable>} {
+    startDispatchedCoroutine(executor, suspend { task.run() }, completion)
+}
+
+/** Starts a suspending function by submitting its first drive to the selected executor. */
+public fun <T, effect E> startDispatchedCoroutine(
+    executor: CoroutineExecutor,
+    task: suspend () -> T !E,
+    completion: Continuation<T>
+) !{..E, Throw<Throwable>} {
     val execution = prepareCoroutineExecution(Some(executor), None)
     startCoroutineTask(execution, true, task, completion)
 }
 
-/** Starts a suspending function by submitting its first drive to the selected executor. */
-public fun <T> startDispatchedCoroutine(
-    executor: CoroutineExecutor,
-    task: suspend () -> T,
-    completion: Continuation<T>
-) {
-    startDispatchedCoroutine(executor, FunctionSuspendTask(task), completion)
-}
-
-/**
- * Suspends until the supplied registration completes its continuation. Use the cancellable form
- * when registration must follow the current job.
- */
 @Intrinsic("coroutine_suspend")
-public suspend fun <T> suspendCoroutine(registration: SuspendRegistration<T>): T
-
-/**
- * Starts a suspending computation and delivers its eventual value or exception to `completion`.
- * This primitive does not create an event loop or a structured child job.
- */
-public fun <T> startCoroutine(task: suspend () -> T, completion: Continuation<T>) {
-    startCoroutine(FunctionSuspendTask(task), completion)
-}
+private suspend fun <T> suspendCoroutine(registration: CoroutineSuspension<T>): T !{Throw<Throwable>}
 
 /**
  * Suspends until the supplied registration completes its continuation. Use the cancellable form
  * when registration must follow the current job.
  */
-public suspend fun <T> suspendCoroutine(registration: (Continuation<T>) -> Unit): T =
-    suspendCoroutine(FunctionSuspendRegistration(registration))
+public suspend fun <T> suspendCoroutine(
+    registration: SuspendRegistration<T>
+): T !{Throw<Throwable>} = suspendCoroutine<T> { next -> registration.register(next) }
+
+/**
+ * Suspends until the supplied callback completes its continuation. Use the cancellable form
+ * when registration must follow the current job.
+ */
+public suspend fun <T, effect E> suspendCoroutine(
+    registration: (Continuation<T>) -> Unit !E
+): T !{..E, Throw<Throwable>} = suspendCoroutine(RegistrationCallback(registration))

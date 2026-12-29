@@ -131,6 +131,7 @@ impl Harness {
             name: name.to_string(),
             access: hir::NominalAccess::public(),
             definition: hir::ClassDefinition {
+                effect: None,
                 conditional_interfaces: Vec::new(),
                 inheritance_family: Default::default(),
                 release_policy: Default::default(),
@@ -277,6 +278,12 @@ impl Harness {
             &[],
         );
         hir::CompilerExceptionCore {
+            recoverable_exception: self
+                .exception_target("RecoverableException", include)
+                .class(),
+            resource_use_exception: self
+                .exception_target("ResourceUseException", include)
+                .class(),
             missing_context_constructor: self.classes[missing].constructors[0],
             throwable: self.exception_target("Throwable", include),
             unwrap_exception: self.exception_target("UnwrapException", include),

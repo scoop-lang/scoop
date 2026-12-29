@@ -23,6 +23,22 @@ fn feedback_selection_changes_compile_key_without_changing_semantic_identity() {
 }
 
 #[test]
+fn changing_unhandled_throw_policy_requires_a_new_compile() {
+    let default = input(1);
+    let mut strict = default.clone();
+    let CurrentConeSemanticProjectionV1::Manifest {
+        deny_unhandled_throw,
+        ..
+    } = &mut strict.current_semantic
+    else {
+        panic!("expected manifest input")
+    };
+    *deny_unhandled_throw = true;
+    assert_ne!(strict.key().unwrap(), default.key().unwrap());
+    assert_eq!(strict.dependencies(), default.dependencies());
+}
+
+#[test]
 fn optimization_changes_only_the_current_compile_key() {
     let debug = input(1);
     let release = debug
@@ -144,6 +160,7 @@ fn input(source_modified: u64) -> ConeCompileCacheInputV1 {
         CurrentConeSemanticProjectionV1::Manifest {
             input_root: PathBuf::from("/source").into_boxed_path(),
             coordinate: ConeCoordinate::reserved_core(),
+            deny_unhandled_throw: false,
             requested_kind: RequestedConeKind::Library,
             dependencies: Vec::new(),
             sources: SourceSelection::Default,
@@ -224,6 +241,7 @@ fn rich_input() -> ConeCompileCacheInputV1 {
         CurrentConeSemanticProjectionV1::Manifest {
             input_root: PathBuf::from("/source").into_boxed_path(),
             coordinate: current_coordinate,
+            deny_unhandled_throw: false,
             requested_kind: RequestedConeKind::Library,
             dependencies: vec![dependency.cone().coordinate().clone()],
             sources: SourceSelection::Default,

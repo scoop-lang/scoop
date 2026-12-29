@@ -1,2 +1,2 @@
 @Extern(name = "sched_yield")
-internal fun atomicYield(): Int
+internal fun atomicYield(): Int !{}

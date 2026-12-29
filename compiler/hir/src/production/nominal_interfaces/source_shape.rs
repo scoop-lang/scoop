@@ -274,11 +274,24 @@ pub(super) fn enum_shape(
             crate::VariantStyle::Named => EnumSourceVariantStyleV1::Named,
             crate::VariantStyle::Constructor => EnumSourceVariantStyleV1::Constructor,
         };
+        let contract = variant
+            .effect_contract
+            .as_deref()
+            .map(|contract| {
+                crate::effect_rows::SignatureContract::project(contract, |ty| {
+                    projection.signatures.map_type(*ty, binders)
+                })
+            })
+            .transpose()
+            .map_err(|source| NominalInterfaceBuildError::Signature {
+                declaration: owner,
+                source,
+            })?;
         let variant =
             EnumSourceVariantV1::try_new(identity.id(), style, fields).map_err(|detail| {
                 source_error(owner, NominalSourceProjectionError::EnumVariant(detail))
             })?;
-        variants.push(variant);
+        variants.push(variant.with_effect_contract(contract));
     }
     EnumSourceShapeV1::try_new_with_representation(variants, declaration.representation.clone())
         .map(NominalSourceShapeV1::Enum)

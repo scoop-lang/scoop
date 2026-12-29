@@ -1,0 +1,142 @@
+package test.core.tests.context
+
+import scoop.test.*
+
+private effect RequestId(Int)
+private effect TenantId(Int)
+private effect Setting<T>(T)
+private effect OptionalId(Int?)
+private effect Scheduled { private handle }
+
+private struct Snapshot(val name: String, val number: Int)
+
+private class IdCompletion : Continuation<Int> {
+    var result: Int? = None
+    public override fun resume(value: Int) {
+        result = Some(value)
+    }
+    public override fun resumeWithException(exception: Throwable) {
+        throw exception
+    }
+}
+
+private class Counter {
+    var calls: Int = 0
+    fun next(): Int {
+        calls += 1
+        return calls
+    }
+}
+
+using(id: RequestId, _: TenantId)
+private fun capturedId(): () -> Int = { id }
+
+private fun lateId(): () -> Int = handle(RequestId(12)) {
+    val read: () -> Int = { ask<RequestId>() }
+    read
+}
+
+private fun scheduledId(): Int !{Scheduled, RequestId} = ask<RequestId>()
+
+@Test
+private class EffectBindingTest {
+    @Test
+    fun `payloads evaluate once from left to right in the outer environment`() {
+        val counter = Counter()
+        handle(RequestId(8)) {
+            handle(RequestId(counter.next()), TenantId(ask<RequestId>() + counter.next()), Scheduled) {
+                assertEquals(1, scheduledId())
+                assertEquals(10, ask<TenantId>())
+            }
+            assertEquals(8, ask<RequestId>())
+        }
+        assertEquals(2, counter.calls)
+    }
+
+    @Test
+    fun `lexical entry reads and delayed queries have distinct lifetimes`() {
+        val captured = handle(RequestId(3), TenantId(4)) { capturedId() }
+        val delayed = lateId()
+        gcCollect()
+        handle(RequestId(9)) {
+            assertEquals(3, captured())
+            assertEquals(9, delayed())
+        }
+    }
+
+    @Test
+    fun `value payloads retain managed fields and distinguish generic arguments`() {
+        var record = Snapshot("saved", 7)
+        handle(Setting(record), Setting<Int>(8), Setting<String>("other")) {
+            record = Snapshot("changed", 9)
+            gcCollect()
+            val saved = ask<Setting<Snapshot>>()
+            assertEquals("saved", saved.name)
+            assertEquals(7, saved.number)
+            assertEquals(8, ask<Setting<Int>>())
+            assertEquals("other", askOrNone<Setting<String>>()!!)
+        }
+        assertEquals(9, record.number)
+    }
+
+    @Test
+    fun `optional payload distinguishes an absent key from a bound None`() {
+        handle(OptionalId(None)) {
+            assertTrue(when (askOrNone<OptionalId>()) {
+                case Some(None) -> true
+                case Some(Some(_)) -> false
+                case None -> false
+            })
+            handle(OptionalId(Some(9))) {
+                assertEquals(9, ask<OptionalId>()!!)
+            }
+            assertTrue(when (ask<OptionalId>()) {
+                case None -> true
+                case Some(_) -> false
+            })
+        }
+        assertTrue(when (askOrNone<OptionalId>()) {
+            case None -> true
+            case Some(_) -> false
+        })
+    }
+
+    @Test
+    fun `cancellable registration reads the caller binding`() {
+        val completion = IdCompletion()
+        handle(RequestId(7)) {
+            startCoroutine<Int>(
+                suspend {
+                    suspendCancellableCoroutine<Int> { next ->
+                        assertTrue(next.tryResume(ask<RequestId>()))
+                    }
+                },
+                completion
+            )
+        }
+        assertEquals(7, completion.result!!)
+    }
+
+    @Test
+    fun `structured tasks supply their own job and forward ordinary bindings`() {
+        val completion = IdCompletion()
+        handle(RequestId(42)) {
+            startCoroutine<Int>(
+                suspend {
+                    coroutineScope<Int> {
+                        val owner = ask<Context<Job>>()
+                        assertSame(this.job, owner)
+                        val child = this.async<Int> suspend {
+                            assertSame(this.job, ask<Context<Job>>())
+                            assertTrue(owner !== this.job)
+                            suspendCoroutine<Int> { next -> next.resume(ask<RequestId>()) }
+                        }
+                        child.await()
+                    }
+                },
+                completion
+            )
+        }
+        assertEquals(42, completion.result!!)
+    }
+}

@@ -7,9 +7,18 @@ use types::TypeTarget as Target;
 #[derive(Clone, Default)]
 pub(crate) struct DeclarationAvailability {
     current: Option<Target>,
+    pub(crate) effect_headers: imbl::HashMap<hir::FunctionId, EffectHeader>,
     dependents: imbl::HashMap<Target, imbl::HashSet<Target>>,
     failed: imbl::HashSet<Target>,
     failed_sources: imbl::HashSet<hir::SemanticSourceLocation>,
+}
+
+/// The ordinary semantic signature erases effect rows, including rows on
+/// callback types. Keep the source range for editor labels that need them.
+#[derive(Clone, Copy)]
+pub(crate) struct EffectHeader {
+    pub(crate) span: ast::Span,
+    pub(crate) suffix: Option<ast::Span>,
 }
 
 pub(crate) struct DeclarationCheck {

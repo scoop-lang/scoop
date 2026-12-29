@@ -6,6 +6,7 @@ fn api_projection_keeps_signatures_bindings_constraints_and_missing_documentatio
     nominal.signature[0].text =
         "public fun <T: Equals<T>> assertEquals(expected: T, actual: T)".into();
     let mut structural = item("structural", "assertEquals", ApiKind::Function, None);
+    structural.published_effects = Some("Inferred call !{Read<T>}".into());
     structural.signature[0].text = "public fun <T> assertEquals(expected: T, actual: T) where requires(x: T) { x.equals(x): Boolean }".into();
     structural.comment = Some(comment(
         "Compare actual and expected. Use `scoop example test/assertions`.",
@@ -77,6 +78,10 @@ fn api_projection_keeps_signatures_bindings_constraints_and_missing_documentatio
         .find(|d| d.key == "structural")
         .unwrap();
     assert!(structural.signature.contains("where requires"));
+    assert_eq!(
+        structural.published_effects.as_deref(),
+        Some("Inferred call !{Read<T>}")
+    );
     assert_eq!(structural.receiver.as_deref(), Some("Option<T>"));
     assert!(
         structural

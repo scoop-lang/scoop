@@ -21,6 +21,7 @@ fn declaration_collection_stops_between_actual_source_declarations() {
                 .iter()
                 .map(move |declaration| (file, ast::DeclarationInput::Complete(declaration)))
         }),
+        &[],
         None,
         &|| {
             checks.set(checks.get() + 1);

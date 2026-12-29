@@ -11,6 +11,7 @@ fn virtual_workspaces_do_not_silently_accept_build_inputs() {
     for fields in [
         "[[examples]]\npath='demo'",
         "[native]\ncxx = true",
+        "[diagnostics]\nunhandled-throw = 'error'",
         "[windows]\nsubsystem = 'gui'",
         "[publish]\ninclude = ['src']",
         "[dependencies]\n'org.example:a' = '1.0.0'",
@@ -22,6 +23,27 @@ fn virtual_workspaces_do_not_silently_accept_build_inputs() {
             ))
             .is_err()
         );
+    }
+}
+
+#[test]
+fn entry_exception_policy_is_shared_by_package_and_direct_manifest_parsing() {
+    for (fields, deny) in [
+        ("", false),
+        ("[diagnostics]", false),
+        ("[diagnostics]\nunhandled-throw = 'warning'", false),
+        ("[diagnostics]\nunhandled-throw = 'error'", true),
+    ] {
+        let text = format!("{CONE}\n{fields}\n");
+        let package = parse(&text).unwrap();
+        let direct = crate::test_catalog::parse_cone_manifest(&text).unwrap();
+        assert_eq!(package.diagnostics.deny_unhandled_throw(), deny);
+        assert_eq!(direct.semantic().deny_unhandled_throw(), deny);
+    }
+    for invalid in ["unhandled-throw = 'ignore'", "unknown = 'warning'"] {
+        let text = format!("{CONE}\n[diagnostics]\n{invalid}\n");
+        assert!(parse(&text).is_err());
+        assert!(crate::test_catalog::parse_cone_manifest(&text).is_err());
     }
 }
 

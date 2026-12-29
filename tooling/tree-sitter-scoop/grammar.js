@@ -1,4 +1,5 @@
 const declarations = require("./grammar/declarations");
+const effects = require("./grammar/effects");
 const expressions = require("./grammar/expressions");
 const types = require("./grammar/types");
 const patterns = require("./grammar/patterns");
@@ -31,14 +32,14 @@ module.exports = grammar({
   conflicts: ($) => [
     [$.qualified_identifier],
     [$.user_type],
+    [$.function_type],
     [$.property_declaration],
     [$.call_expression],
     [$.if_expression],
     [$.identifier, $.modifier],
-    [$.identifier, $.context_expression],
+    [$.identifier, $.handle_expression],
     [$.identifier, $.try_expression],
-    [$.identifier, $.context_parameters],
-    [$.identifier, $.context_parameters, $.context_expression],
+    [$.identifier, $.using_parameters],
     [$.qualified_identifier, $.user_type],
     [$.qualified_identifier, $.user_type, $._binding_pattern],
     [$.qualified_identifier, $._binding_pattern],
@@ -78,7 +79,15 @@ module.exports = grammar({
       seq(
         optional(seq($.package_header, $._terminator)),
         repeat(seq($.import_header, $._terminator)),
-        repeat(choice(";", seq($._declaration, $._terminator))),
+        repeat(
+          choice(
+            ";",
+            seq(
+              choice($._declaration, $.effect_declaration, $.effect_alias),
+              $._terminator,
+            ),
+          ),
+        ),
       ),
 
     _terminator: ($) => choice(";", $._automatic_semicolon),
@@ -120,7 +129,12 @@ module.exports = grammar({
             "private",
             "protected",
             "typealias",
-            "context",
+            "effect",
+            "required",
+            "effectalias",
+            "forbids",
+            "using",
+            "handle",
             "operator",
             "get",
             "set",
@@ -157,6 +171,7 @@ module.exports = grammar({
     block_comment: (_) => token(seq("/*", /[^*]*\*+([^/*][^*]*\*+)*/, "/")),
 
     ...declarations,
+    ...effects,
     ...types,
     ...patterns,
     ...expressions,

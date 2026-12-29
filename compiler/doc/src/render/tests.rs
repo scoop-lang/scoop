@@ -20,6 +20,7 @@ fn item(key: &str, name: &str, kind: ApiKind, parent: Option<&str>) -> ApiItem {
         hidden: false,
         aliases: Vec::new(),
         synthesized: false,
+        published_effects: None,
         signature: vec![SignatureToken {
             text: format!("public {name}"),
             link: None,

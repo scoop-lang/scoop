@@ -15,7 +15,7 @@ pub(super) fn coroutine_core_declarations() -> Vec<Decl> {
         ],
     );
     let task = generic_interface_decl(
-        "SuspendTask",
+        "CoroutineBody",
         vec!["T"],
         vec![with_suspend(bodyless_method(
             false,
@@ -25,7 +25,7 @@ pub(super) fn coroutine_core_declarations() -> Vec<Decl> {
         ))],
     );
     let registration = generic_interface_decl(
-        "SuspendRegistration",
+        "CoroutineSuspension",
         vec!["T"],
         vec![bodyless_method(
             false,
@@ -44,7 +44,7 @@ pub(super) fn coroutine_core_declarations() -> Vec<Decl> {
         vec![
             ("execution", ty_named("CoroutineExecutionDriver")),
             ("dispatched", ty_named("Boolean")),
-            ("task", ty_generic("SuspendTask", vec![ty_named("T")])),
+            ("task", ty_generic("CoroutineBody", vec![ty_named("T")])),
             (
                 "completion",
                 ty_generic("Continuation", vec![ty_named("T")]),
@@ -58,7 +58,7 @@ pub(super) fn coroutine_core_declarations() -> Vec<Decl> {
         vec!["T"],
         vec![(
             "registration",
-            ty_generic("SuspendRegistration", vec![ty_named("T")]),
+            ty_generic("CoroutineSuspension", vec![ty_named("T")]),
         )],
         Some(ty_named("T")),
     ) else {

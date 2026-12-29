@@ -86,7 +86,7 @@ fn generated_entry_formats_require_the_updated_hir_and_mir_sections() {
     for (current, version) in [
         (hir_identity_foundation_capability(), 11),
         (mir_identity_foundation_capability(), 12),
-        (hir_core_bootstrap_interface_capability(), 23),
+        (hir_core_bootstrap_interface_capability(), 24),
         (mir_core_bootstrap_bridge_capability(), 4),
     ] {
         assert_eq!(current.major_version(), version);

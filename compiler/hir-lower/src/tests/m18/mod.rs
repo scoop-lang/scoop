@@ -578,7 +578,7 @@ fn overloadable_expressions_select_only_typed_operator_roles() {
 
 #[test]
 fn core_operator_winners_normalize_to_closed_typed_intrinsics() {
-    let module = lower_user(file(vec![fun(
+    let module = library_export(file(vec![fun(
         "main",
         vec![
             val("positive", unary(UnOp::Plus, int_lit(1))),
@@ -1909,7 +1909,7 @@ fn safe_methods_keep_calls_defaults_and_property_invoke_inside_some_branch() {
         expression: call("defaultValue", vec![]),
         equals_span: sp(),
     };
-    let module = lower_user(file(vec![
+    let module = library_export(file(vec![
         struct_decl_methods("Handler", vec![], vec![invoke]),
         class_decl(
             ast::ClassModifier::Final,

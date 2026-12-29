@@ -165,6 +165,7 @@ impl Lowerer {
             lexical: false,
             name: declaration.name.text.clone(),
             target: declaration.target.clone(),
+            effect_contract: None,
             syntax_parameters: declaration.type_params.clone(),
             where_clause: declaration.where_clause.clone(),
             parameters,

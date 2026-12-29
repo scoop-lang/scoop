@@ -189,7 +189,9 @@ impl Lowerer {
             }
         }
         let modifier = self.class_property_modifier(backing_class, declaration);
-        let abstract_body = matches!(declaration.body, ast::PropertyBodySyntax::Abstract);
+        let abstract_body = matches!(declaration.body, ast::PropertyBodySyntax::Abstract)
+            || (declaration.modifier == ast::MethodModifier::Abstract
+                && matches!(declaration.body, ast::PropertyBodySyntax::Computed(_)));
         if (modifier == hir::MethodModifier::Abstract) != abstract_body {
             self.error(
                 scoop_source::DiagnosticCode::E0309,

@@ -94,7 +94,7 @@ fn interfaces_only(supertypes: Vec<SupertypeSpec>) -> Result<Vec<scoop_ast::Type
 
 mod annotations;
 mod compatibility;
-mod context;
+mod effects;
 mod enums;
 mod functions;
 mod generics;
@@ -102,6 +102,7 @@ mod local_types;
 mod nominals;
 mod properties;
 mod type_aliases;
+mod using;
 
 pub(super) use properties::PropertyContext;
 
@@ -164,6 +165,13 @@ impl Parser {
             TokenKind::Ident(text) if text == "annotation" => self
                 .parse_annotation_class(prefix)
                 .map(Decl::AnnotationClass),
+            TokenKind::Ident(text)
+                if text == "effect"
+                    || text == "effectalias"
+                    || Self::required_effect_at(&self.tokens, self.pos) =>
+            {
+                self.parse_effect_declaration(prefix, text == "effectalias")
+            }
             TokenKind::Ident(text) if text == "typealias" => {
                 self.parse_type_alias(prefix).map(Decl::TypeAlias)
             }

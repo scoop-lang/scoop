@@ -40,6 +40,26 @@ impl Lowerer {
         None
     }
 
+    fn type_conflict_description(
+        &self,
+        target: crate::namespace::TopLevelTypeTarget,
+    ) -> &'static str {
+        use crate::namespace::TopLevelTypeTarget::{Alias, Annotation, Nominal};
+        match target {
+            Alias(_) => "a typealias",
+            Annotation(_) => "an annotation class",
+            Nominal(NominalTarget::Struct(_)) => "a struct",
+            Nominal(NominalTarget::Enum(_)) => "an enum",
+            Nominal(NominalTarget::Class(id)) if self.is_effect_alias_declaration(id) => {
+                "an effect alias"
+            }
+            Nominal(NominalTarget::Class(id)) if self.classes[id].effect.is_some() => "an effect",
+            Nominal(NominalTarget::Class(_)) => "a class",
+            Nominal(NominalTarget::Interface(_)) => "an interface",
+            Nominal(NominalTarget::Object(_)) => "an object",
+        }
+    }
+
     /// Whether a name is already taken in the shared type namespace. This
     /// includes compiler built-ins, top-level aliases and every nominal kind.
     /// Returns the kind of the existing declaration for diagnostics.
@@ -85,7 +105,7 @@ impl Lowerer {
         } else {
             self.top_level_namespaces
                 .type_conflict(file, name, file_private)
-                .map(crate::namespace::TopLevelTypeTarget::description)
+                .map(|target| self.type_conflict_description(target))
         }
     }
 }

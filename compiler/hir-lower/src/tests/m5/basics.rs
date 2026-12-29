@@ -35,7 +35,7 @@ fn array_basics_golden() {
             ),
         ],
     )]);
-    let module = lower_user(file).expect("array program must lower");
+    let module = library_export(file).expect("array program must lower");
     let expected = include_str!("snapshots/array_basics_golden.hir.txt");
     assert_eq!(dump_test_declarations(&module, &["  fun main("]), expected);
 }
@@ -60,7 +60,7 @@ fn generic_function_over_array_elements() {
             )],
         ),
     ]);
-    let module = lower_user(file).expect("generic array program must lower");
+    let module = library_export(file).expect("generic array program must lower");
     let expected = include_str!("snapshots/generic_function_over_array_elements.hir.txt");
     assert_eq!(
         dump_test_declarations(&module, &["  fun first<", "  fun main("]),

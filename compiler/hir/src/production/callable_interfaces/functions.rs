@@ -83,9 +83,9 @@ pub(super) fn project(
         .signatures
         .function_binders(function)
         .map_err(CallableProjectionError::Signature)?;
-    let type_parameters = projection
+    let (type_parameters, requirement_order) = projection
         .signatures
-        .project_binder_list(&own_parameters, &binders)
+        .project_binders_with_order(&own_parameters, &binders)
         .map_err(CallableProjectionError::Signature)?;
     let parameters = parameters::project(
         projection,
@@ -101,7 +101,11 @@ pub(super) fn project(
     let effects = effects::function(&projection.export.extern_functions, function, &binders)
         .map_err(CallableProjectionError::Effects)?;
     let modality = modality(projection, function_id, function)?;
-    let availability = project_availability(projection, function)?;
+    let availability = project_availability(projection, function, &binders)?;
+    let mut contract = project_contract(projection, function_id, &binders)?;
+    if let Some(contract) = &mut contract {
+        contract.order_requirements(&requirement_order);
+    }
 
     CallableDeclarationRecordV1::try_new(
         declaration,
@@ -117,24 +121,46 @@ pub(super) fn project(
         parameters::context(&projection.signatures, function, &binders)
             .map_err(CallableProjectionError::Parameters)?,
     )
-    .map(|record| record.with_availability(availability))
+    .map(|record| {
+        record
+            .with_availability(availability)
+            .with_effect_contract(contract)
+    })
     .map_err(CallableProjectionError::Record)
+}
+
+pub(super) fn project_contract(
+    projection: &CallableProjection<'_>,
+    function: crate::FunctionId,
+    binders: &[crate::HirSignatureBinder],
+) -> Result<
+    Option<crate::effect_rows::SignatureContract<scoop_identity::SignatureTypeKey>>,
+    CallableProjectionError,
+> {
+    projection
+        .export
+        .effect_contracts
+        .get(&function)
+        .map(|contract| {
+            crate::effect_rows::SignatureContract::project(contract, |label| {
+                projection.signatures.map_type(*label, binders)
+            })
+        })
+        .transpose()
+        .map_err(CallableProjectionError::Signature)
 }
 
 pub(super) fn project_availability(
     projection: &CallableProjection<'_>,
     function: &crate::Function,
+    binders: &[crate::HirSignatureBinder],
 ) -> Result<Option<crate::ConditionalInterfaceApplicationV1>, CallableProjectionError> {
     let Some(guard) = function.method.and_then(|method| method.availability) else {
         return Ok(None);
     };
-    let binders = projection
-        .signatures
-        .function_binders(function)
-        .map_err(CallableProjectionError::Signature)?;
     let owner = projection
         .signatures
-        .map_type(guard.owner, &binders)
+        .map_type(guard.owner, binders)
         .map_err(CallableProjectionError::Signature)?;
     Ok(Some(crate::ConditionalInterfaceApplicationV1 {
         declaration: guard.declaration,

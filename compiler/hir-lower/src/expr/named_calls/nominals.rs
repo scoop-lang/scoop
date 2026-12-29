@@ -233,7 +233,11 @@ impl Lowerer {
             let same_argument_roots = failures.first().is_some_and(|first| {
                 let roots = &first.diagnostics[diagnostics_before..];
                 !roots.is_empty()
-                    && roots.iter().all(|diagnostic| diagnostic.is_argument_root)
+                    && roots.iter().all(|diagnostic| {
+                        diagnostic.is_argument_root
+                            || (diagnostic.code == scoop_source::DiagnosticCode::E0701
+                                && diagnostic.notes.is_empty())
+                    })
                     && failures[1..]
                         .iter()
                         .all(|failure| failure.diagnostics[diagnostics_before..] == *roots)

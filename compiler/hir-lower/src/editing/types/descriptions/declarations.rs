@@ -9,6 +9,18 @@ impl Lowerer {
     ) -> Option<(String, Option<Symbol>)> {
         let parameters = self.nominal_declaration_parameters(id).ok()?;
         let (kind, name, symbol) = if let Some(owner) = self.nominal_owners.get(&id).copied() {
+            let symbol = Symbol::Current(Current::Nominal(owner.as_nominal_owner()).into());
+            if let Owner::Class(class) = owner
+                && self.classes[class].effect.is_some()
+            {
+                let file = self.nominal_definition_file(owner)?;
+                let span = self.classes[class].span;
+                let source = self.intrinsic_sources[file]
+                    .source
+                    .as_str()
+                    .get(span.start as usize..span.end as usize)?;
+                return Some((source.to_owned(), Some(symbol)));
+            }
             let kind = match owner {
                 Owner::Class(_) => "class",
                 Owner::Struct(_) => "struct",
@@ -28,12 +40,21 @@ impl Lowerer {
                     owner.describe_name(self),
                     generics(&parameters[prefix..])
                 ),
-                Symbol::Current(Current::Nominal(owner.as_nominal_owner()).into()),
+                symbol,
             )
         } else {
             let declaration = self.dependencies.as_ref()?.nominal_declaration(id)?;
             let kind = match declaration.interface.kind() {
-                hir::PublicNominalKindV1::Class => "class",
+                hir::PublicNominalKindV1::Class => {
+                    match declaration.interface.declaration_details().effect() {
+                        Some(hir::EffectDeclaration::Alias(_)) => "effectalias",
+                        Some(hir::EffectDeclaration::Marker {
+                            is_required: true, ..
+                        }) => "required effect",
+                        Some(_) => "effect",
+                        None => "class",
+                    }
+                }
                 hir::PublicNominalKindV1::Struct => "struct",
                 hir::PublicNominalKindV1::Enum => "enum",
                 hir::PublicNominalKindV1::Interface => "interface",

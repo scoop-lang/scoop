@@ -27,6 +27,7 @@ impl Lowerer {
                     if self.check_sealed_supertype(ty, source.span)
                         && !interfaces.iter().any(|&other| self.types_equal(other, ty))
                     {
+                        self.record_supertype_effects(ty, source);
                         interfaces.push(ty);
                     }
                 }

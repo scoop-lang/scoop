@@ -97,6 +97,7 @@ fn property(receiver: Option<&str>, name: &str, marker: i64, setter: SetterMode)
     let setter = match setter {
         SetterMode::None => None,
         SetterMode::Inherited | SetterMode::Private => Some(ast::SetterDecl {
+            effects: Default::default(),
             inline_hint: false,
             annotations: Vec::new(),
             visibility: if setter == SetterMode::Private {
@@ -127,6 +128,7 @@ fn property(receiver: Option<&str>, name: &str, marker: i64, setter: SetterMode)
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                effects: Default::default(),
                 inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(marker))),

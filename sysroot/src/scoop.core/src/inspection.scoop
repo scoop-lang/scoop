@@ -6,13 +6,15 @@ public interface ValueInspector<T> {
     /**
      * Builds an observation; member and element reads can remain lazy until requested.
      */
-    public fun inspect(value: T): ValueView
+    public fun inspect(value: T): ValueView !{Throw<Throwable>}
 }
 
 /**
  * Adapts a function returning ValueView to the inspection protocol.
  */
-public class ValueInspectorFunction<T> public constructor(private val body: (T) -> ValueView) :
+public class ValueInspectorFunction<T> public constructor(
+    private val body: (T) -> ValueView !{Throw<Throwable>}
+) :
     ValueInspector<T> {
     /**
      * Invokes the wrapped inspection function.
@@ -29,15 +31,17 @@ public interface ValueView {
      * The concrete type identity of the observed value.
      */
     public val type: TypeRef
+        get() !{Throw<Throwable>}
     /**
      * A managed identity used to recognize repeated references or cycles; value observations
      * normally have None.
      */
     public val referenceIdentity: Option<Any>
+        get() !{Throw<Throwable>}
     /**
      * Obtains the structural view of this value.
      */
-    public fun shape(): ValueShape
+    public fun shape(): ValueShape !{Throw<Throwable>}
 }
 
 /**
@@ -52,7 +56,7 @@ public class ValueObservation public constructor(
      * The reference identity supplied by the inspector, or None for identity-free observations.
      */
     public override val referenceIdentity: Option<Any>,
-    private val describeBody: () -> ValueShape
+    private val describeBody: () -> ValueShape !{Throw<Throwable>}
 ) : ValueView {
     /**
      * Evaluates the supplied shape function.
@@ -153,7 +157,7 @@ public struct MemberView(
     /** Metadata describing the observed member or variant. */
     val info: ObservedMember,
     /** Callback that reads the member's current value for inspection. */
-    val readBody: () -> ValueView
+    val readBody: () -> ValueView !{Throw<Throwable>}
 ) {
     /**
      * Evaluates the member's read function and returns its current observation.
@@ -196,7 +200,7 @@ public struct TupleView(
     /** Number of elements available through this inspection view. */
     val size: Long,
     /** Callback that reads the element at a zero-based index. */
-    val elementBody: (Long) -> ValueView
+    val elementBody: (Long) -> ValueView !{Throw<Throwable>}
 ) {
     /**
      * Reads the requested zero-based tuple element through the supplied callback.
@@ -212,7 +216,7 @@ public struct SequenceView(
     /** Number of elements available through this inspection view. */
     val size: Long,
     /** Callback that reads the element at a zero-based index. */
-    val elementBody: (Long) -> ValueView
+    val elementBody: (Long) -> ValueView !{Throw<Throwable>}
 ) {
     /**
      * Reads the requested zero-based sequence element through the supplied callback.
