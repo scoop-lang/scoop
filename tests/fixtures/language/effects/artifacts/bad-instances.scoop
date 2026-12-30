@@ -1,0 +1,18 @@
+package dev.rows.bad
+
+import dev.rows.api.*
+
+class ReadAction : Action {
+    public override fun run(): String !{Blocking, Throw<IOException>} = throw IOException()
+}
+
+fun badInterface() !{} {
+    invokeAction(ReadAction())
+}
+
+fun badSaved() !{} {
+    val saved = save { throw IOException() }
+    saved.run()
+}
+
+fun main() {}

@@ -21,7 +21,11 @@ fn sample() -> Contract<u32> {
             params: Vec::new(),
             result: Box::new(Value::Plain),
         }],
-        result: Value::Group(vec![Value::Plain]),
+        receiver_rows: 1,
+        result: Value::Instance {
+            arguments: Box::new(Value::Plain),
+            rows: vec![row.clone()],
+        },
         requirements: vec![row.clone()],
         binding_access: vec![BindingAccess {
             read: true,

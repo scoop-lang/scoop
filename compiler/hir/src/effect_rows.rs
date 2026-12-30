@@ -55,6 +55,11 @@ pub struct Condition<L, P = Parameter> {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Value<L> {
     Plain,
+    /// Positive rows in nominal declaration order, independent of generic arguments.
+    Instance {
+        arguments: Box<Value<L>>,
+        rows: Vec<Row<L>>,
+    },
     Function {
         row: Row<L>,
         params: Vec<Value<L>>,
@@ -74,6 +79,8 @@ pub struct BindingAccess {
 pub struct Contract<L> {
     /// Indexed by ordinary type parameter. Trailing unused positions are omitted.
     pub binding_access: Vec<BindingAccess>,
+    /// Number of trailing row parameters provided by the method receiver.
+    pub receiver_rows: u32,
     pub params: Vec<Value<L>>,
     pub result: Value<L>,
     pub row: Row<L>,
@@ -178,6 +185,13 @@ impl<L> Value<L> {
     fn map_inner<M, E>(&self, label: &mut impl FnMut(&L) -> Result<M, E>) -> Result<Value<M>, E> {
         Ok(match self {
             Self::Plain => Value::Plain,
+            Self::Instance { arguments, rows } => Value::Instance {
+                arguments: Box::new(arguments.map_inner(label)?),
+                rows: rows
+                    .iter()
+                    .map(|row| row.try_map_keys(&mut *label, |p| Ok(*p)))
+                    .collect::<Result<_, _>>()?,
+            },
             Self::Function {
                 row,
                 params,
@@ -217,6 +231,7 @@ impl<L> Contract<L> {
         mut label: impl FnMut(&L) -> Result<M, E>,
     ) -> Result<Contract<M>, E> {
         Ok(Contract {
+            receiver_rows: self.receiver_rows,
             binding_access: self.binding_access.clone(),
             params: self
                 .params

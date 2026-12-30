@@ -291,11 +291,12 @@ impl Walk<'_> {
                 .fold(flow.fall, |normal, (condition, _)| normal.or(&condition))
         };
         let contract = Contract {
+            receiver_rows: 0,
             binding_access: self.binding_access,
             row,
             normal,
+            result: self.lower.construction_result(key, &decl.params),
             params: decl.params,
-            result: Value::Plain,
             bounds: decl.bounds,
         };
         Analysis {
@@ -539,7 +540,7 @@ impl Walk<'_> {
         if let Some(arguments) = self.apply_value_parameters(site, &mut applied) {
             // The resulting object's type arguments describe its storage
             // even when they were inferred from constructor arguments.
-            applied.result = arguments.invariant();
+            applied.result.set_arguments(arguments.invariant());
         }
         before.then(self.invoke(&applied, values, span), self.mode)
     }

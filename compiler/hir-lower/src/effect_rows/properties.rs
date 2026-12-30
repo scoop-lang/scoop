@@ -9,7 +9,8 @@ use scoop_identity::{CallableTemplateOrigin, PersistentFieldId, PersistentProper
 pub(super) struct Storage {
     environments: HashMap<PersistentFieldId, Vec<hir::BindingId>>,
     values: HashMap<hir::PropertyId, Value>,
-    inferred: HashSet<hir::PropertyId>,
+    pub(super) inferred: HashSet<hir::PropertyId>,
+    mutable: HashSet<hir::PropertyId>,
     fields: HashMap<PersistentFieldId, hir::PropertyId>,
     imported_fields: HashMap<hir::SourceNominalId, Vec<Value>>,
     imported_globals: HashMap<PersistentPropertyId, Value>,
@@ -31,6 +32,10 @@ impl Lowerer {
     }
 
     pub(super) fn apply_value_arguments(&self, ty: TypeId, payload: &mut Value, arguments: &Value) {
+        if let Value::Instance(base, _) = payload {
+            self.apply_value_arguments(ty, base, arguments);
+            return;
+        }
         let (parts, invariant) = match &self.types[ty] {
             hir::Type::Param(parameter) => {
                 let value = arguments.field(parameter.into_raw() as usize);
@@ -81,6 +86,28 @@ impl Lowerer {
         };
     }
 
+    pub(crate) fn infer_callback_storage(
+        &mut self,
+        id: hir::PropertyId,
+        ty: &ast::TypeRef,
+        mutable: bool,
+    ) {
+        if self.has_contract(ty) {
+            return;
+        }
+        let direct = matches!(ty.kind, ast::TypeRefKind::Function(_));
+        let optional = matches!(&ty.kind,ast::TypeRefKind::Nullable(t) if matches!(t.kind,ast::TypeRefKind::Function(_)));
+        if mutable && (direct || optional) {
+            self.effect_rows.storage.mutable.insert(id);
+        } else if !mutable && (direct || optional) {
+            self.infer_storage_effects(id);
+        }
+    }
+
+    pub(super) fn inferred_writable(&self, source: ValueSource) -> bool {
+        matches!(source,ValueSource::Property(id) if self.effect_rows.storage.mutable.contains(&id))
+    }
+
     pub(crate) fn infer_storage_effects(&mut self, property: hir::PropertyId) {
         self.effect_rows.storage.inferred.insert(property);
     }
@@ -94,6 +121,32 @@ impl Lowerer {
 
     pub(super) fn prepare_storage_contracts(&mut self) {
         for (id, property) in self.properties.clone().iter() {
+            // Primary parameters use the constructor's input, not the
+            // synthetic initializer syntax used to declare the property.
+            if let hir::PropertyRepresentation::Stored(stored) = &property.representation
+                && let hir::PropertyBacking::ClassField { field, .. } = stored.backing
+                && matches!(
+                    self.class_fields[field].source,
+                    hir::ClassFieldSource::PrimaryParameter { .. }
+                )
+            {
+                self.effect_rows.storage.mutable.remove(&id);
+                self.effect_rows.storage.inferred.remove(&id);
+            }
+            if self.effect_rows.storage.mutable.contains(&id) {
+                if property.access.declared == hir::DeclaredVisibility::Private
+                    && matches!(property.owner, hir::PropertyOwner::Class(_))
+                    && matches!(
+                        property.representation,
+                        hir::PropertyRepresentation::Stored(_)
+                    )
+                    && self.property_functions(property.capability) == [None, None]
+                {
+                    self.infer_storage_effects(id);
+                } else {
+                    self.effect_rows.storage.mutable.remove(&id);
+                }
+            }
             if self.effect_rows.storage.inferred.contains(&id)
                 && self.erased_value(property.ty) == Value::Plain
             {
@@ -110,6 +163,7 @@ impl Lowerer {
                 && let Some(result) = self.effect_rows.storage.values.get(&id).cloned()
             {
                 let getter = Contract {
+                    receiver_rows: 0,
                     binding_access: Vec::new(),
                     params: Vec::new(),
                     result,
@@ -332,8 +386,38 @@ impl Walk<'_> {
         if let Some(published) = self.captures.get(&source) {
             self.check_value(&value, published, span);
         }
+        let value = if self.lower.inferred_writable(source)
+            && let Some(previous) = self.values.get(&source)
+        {
+            previous.join(&value).unwrap_or_else(|| {
+                self.problem(
+                    DiagnosticCode::E1132,
+                    span,
+                    "incompatible callback writes require an explicit effect contract".into(),
+                );
+                self.lower.erased_value(self.lower.properties[property].ty)
+            })
+        } else {
+            value
+        };
         self.values.insert(source, value);
         true
+    }
+
+    pub(super) fn infer_field_write(
+        &mut self,
+        field: &hir::FieldRef,
+        actual: &Value,
+        span: Span,
+    ) -> bool {
+        if let hir::FieldRef::ClassField { field, .. } = field
+            && let Some(&id) = self.lower.effect_rows.storage.fields.get(field)
+            && self.lower.inferred_writable(ValueSource::Property(id))
+        {
+            self.infer_initializer(id, actual, span)
+        } else {
+            false
+        }
     }
 
     fn stored_value(&mut self, property: hir::PropertyId) -> Option<Value> {
@@ -342,7 +426,9 @@ impl Walk<'_> {
             return storage.values.get(&property).cloned();
         }
         let source = ValueSource::Property(property);
-        if let Some(value) = self.values.get(&source) {
+        if !self.lower.inferred_writable(source)
+            && let Some(value) = self.values.get(&source)
+        {
             return Some(value.clone());
         }
         self.reads.insert(source);
@@ -411,7 +497,12 @@ impl Walk<'_> {
             self.check_companion_access(owner, ty, receiver, &mut value, write, span);
             return value;
         }
-        if !matches!(receiver, Value::Group(_) | Value::Invariant(_)) {
+        if let hir::FieldRef::ClassField { field, .. } = *reference
+            && let Some(&property) = self.lower.effect_rows.storage.fields.get(&field)
+        {
+            receiver.field_rows(property, self.lower, &mut value);
+        }
+        if !matches!(receiver.arguments(), Value::Group(_) | Value::Invariant(_)) {
             return value;
         }
         let (owner, field) = match *reference {

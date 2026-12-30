@@ -272,6 +272,7 @@ impl Lowerer {
                     .collect();
                 let result = self.effect_value(&function.return_type, binder, false);
                 return Value::Function(Box::new(Contract {
+                    receiver_rows: 0,
                     binding_access: Vec::new(),
                     params,
                     result,

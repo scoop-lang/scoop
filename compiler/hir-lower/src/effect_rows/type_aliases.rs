@@ -38,6 +38,7 @@ impl Lowerer {
         let result = self.effect_value(target, &mut binder, true);
         Some(Box::new(
             Contract {
+                receiver_rows: 0,
                 binding_access: Vec::new(),
                 row: Row::empty(),
                 normal: Cond::always(),

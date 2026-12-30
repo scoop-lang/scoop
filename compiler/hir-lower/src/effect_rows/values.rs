@@ -19,6 +19,10 @@ impl Value {
     // back into the unknown function must fit *every* possible permission.
     pub(super) fn dynamic_view(&mut self, positive: bool) -> bool {
         match self {
+            Self::Instance(arguments, rows) => {
+                rows.fill(if positive { Row::all() } else { Row::empty() });
+                arguments.dynamic_view(positive)
+            }
             Self::Function(c) => {
                 c.row = if positive { Row::all() } else { Row::empty() };
                 c.params.iter_mut().all(|p| p.dynamic_view(!positive))
@@ -35,6 +39,13 @@ impl Value {
     pub(super) fn describe(&self, lower: &Lowerer) -> String {
         match self {
             Self::Plain => "_".into(),
+            Self::Instance(_, rows) => format!(
+                "instance({})",
+                rows.iter()
+                    .map(|r| r.describe(|t| lower.type_name(*t), |v| format!("E{}", v.index + 1)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             Self::Bottom => "Nothing".into(),
             Self::Function(c) => {
                 let param = c
@@ -76,6 +87,7 @@ impl Value {
 
     pub(super) fn field(&self, position: usize) -> Self {
         match self {
+            Self::Instance(base, _) => base.field(position),
             Self::Group(v) | Self::Invariant(v) => v.get(position).cloned().unwrap_or(Self::Plain),
             Self::Bottom => Self::Bottom,
             _ => Self::Plain,
@@ -84,7 +96,11 @@ impl Value {
 
     pub(super) fn map_rows(&self, f: &mut impl FnMut(&Row) -> Row) -> Self {
         match self {
+            Self::Instance(base, rows) => {
+                Self::Instance(Box::new(base.map_rows(f)), rows.iter().map(f).collect())
+            }
             Self::Function(c) => Self::Function(Box::new(Contract {
+                receiver_rows: c.receiver_rows,
                 binding_access: c.binding_access.clone(),
                 row: f(&c.row),
                 params: c.params.iter().map(|p| p.map_rows(f)).collect(),
@@ -102,6 +118,12 @@ impl Value {
 
     pub(super) fn instantiate_types(&self, lower: &mut Lowerer, args: &[TypeId]) -> Self {
         match self {
+            Self::Instance(base, rows) => Self::Instance(
+                Box::new(base.instantiate_types(lower, args)),
+                rows.iter()
+                    .map(|r| r.resolve(|region| lower.instantiate_effect(region, args)))
+                    .collect(),
+            ),
             Self::Function(contract) => {
                 Self::Function(Box::new(contract.resolve_bound_types(lower, args)))
             }
@@ -138,6 +160,20 @@ impl Value {
     }
 
     fn positive(&self, g: &Cond, mode: Mode, covariant: bool) -> Self {
+        if let Self::Instance(base, rows) = self {
+            return Self::Instance(
+                Box::new(base.positive(g, mode, covariant)),
+                rows.iter()
+                    .map(|r| {
+                        if covariant {
+                            r.gate(g, mode)
+                        } else {
+                            r.clone()
+                        }
+                    })
+                    .collect(),
+            );
+        }
         if let Self::Group(fields) = self {
             return Self::group(
                 fields
@@ -180,6 +216,14 @@ impl Value {
                 result: c.result.without_permissions(positive),
                 ..c.as_ref().clone()
             })),
+            Self::Instance(base, rows) => Self::Instance(
+                Box::new(base.without_permissions(positive)),
+                if positive {
+                    rows.clone()
+                } else {
+                    vec![Row::all(); rows.len()]
+                },
+            ),
             Self::Group(fields) => Self::group(
                 fields
                     .iter()
@@ -197,6 +241,12 @@ impl Value {
                     && c.row.parameters().all(|p| bounds.contains_key(p))
                     && c.params.iter().all(|v| v.bound_by(bounds))
                     && c.result.bound_by(bounds)
+            }
+            Self::Instance(base, rows) => {
+                base.bound_by(bounds)
+                    && rows
+                        .iter()
+                        .all(|row| row.parameters().all(|p| bounds.contains_key(p)))
             }
             Self::Group(fields) | Self::Invariant(fields) => {
                 fields.iter().all(|p| p.bound_by(bounds))
@@ -222,12 +272,35 @@ impl Value {
 
     fn combine(&self, other: &Self, positive: bool, advancing: bool) -> Option<Self> {
         match (self, other) {
+            (Self::Instance(a, x), Self::Instance(b, y)) if x.len() == y.len() => {
+                let rows = x
+                    .iter()
+                    .zip(y)
+                    .map(|(p, q)| {
+                        if positive {
+                            Some(p.union(q))
+                        } else {
+                            p.meet(q)
+                        }
+                    })
+                    .collect::<Option<_>>()?;
+                Some(Self::Instance(
+                    Box::new(a.combine(b, positive, advancing)?),
+                    rows,
+                ))
+            }
+            (Self::Instance(a, _), Self::Plain) | (Self::Plain, Self::Instance(a, _))
+                if positive && **a == Self::Plain =>
+            {
+                Some(Self::Plain)
+            }
             (Self::Bottom, rhs) => Some(rhs.clone()),
             (lhs, Self::Bottom) => Some(lhs.clone()),
             (Self::Function(a), Self::Function(b))
                 if a.params.len() == b.params.len() && a.bounds == b.bounds =>
             {
                 Some(Self::Function(Box::new(Contract {
+                    receiver_rows: a.receiver_rows,
                     binding_access: a.binding_access.clone(),
                     row: if positive {
                         a.row.union(&b.row)
@@ -276,6 +349,7 @@ impl Value {
 
     pub(super) fn invariant_slots_match(&self, published: &Self) -> bool {
         match (self, published) {
+            (Self::Instance(a, _), Self::Instance(b, _)) => a.invariant_slots_match(b),
             (Self::Invariant(_), _) => self.fits(published) && published.fits(self),
             (Self::Group(a), Self::Group(b)) => {
                 a.iter().zip(b).all(|(a, b)| a.invariant_slots_match(b))
@@ -294,6 +368,13 @@ impl Value {
     pub(super) fn fits(&self, expected: &Self) -> bool {
         match (self, expected) {
             (Self::Bottom, _) | (_, Self::Plain) => true,
+            (Self::Instance(a, x), Self::Instance(b, y)) => {
+                a.fits(b) && x.len() == y.len() && x.iter().zip(y).all(|(p, q)| p.is_subset(q))
+            }
+            (Self::Instance(base, _), target) => base.fits(target),
+            (actual, Self::Instance(base, rows)) => {
+                actual.fits(base) && rows.iter().all(|r| Row::all().is_subset(r))
+            }
             (Self::Function(a), Self::Function(b)) => a.satisfies(b),
             (Self::Invariant(a), Self::Invariant(b)) => {
                 a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p.fits(q) && q.fits(p))
@@ -307,6 +388,10 @@ impl Value {
 
     pub(super) fn export(&self) -> wire::Value<TypeId> {
         match self {
+            Self::Instance(base, rows) => wire::Value::Instance {
+                arguments: Box::new(base.export()),
+                rows: rows.iter().map(|r| r.export(key, parameter)).collect(),
+            },
             Self::Function(c) => wire::Value::Function {
                 row: c.row.export(key, parameter),
                 params: c.params.iter().map(Self::export).collect(),
@@ -323,6 +408,10 @@ impl Value {
     pub(super) fn import(value: &wire::Value<TypeId>) -> Self {
         match value {
             wire::Value::Plain => Self::Plain,
+            wire::Value::Instance { arguments, rows } => Self::Instance(
+                Box::new(Self::import(arguments)),
+                rows.iter().map(|r| Row::import(r, key, external)).collect(),
+            ),
             wire::Value::Invariant(v) => Self::Invariant(v.iter().map(Self::import).collect()),
             wire::Value::Group(v) => Self::group(v.iter().map(Self::import).collect()),
             wire::Value::Function {
@@ -330,6 +419,7 @@ impl Value {
                 params,
                 result,
             } => Self::Function(Box::new(Contract {
+                receiver_rows: 0,
                 binding_access: Vec::new(),
                 row: Row::import(row, key, external),
                 params: params.iter().map(Self::import).collect(),
@@ -386,6 +476,7 @@ impl Contract {
     pub(super) fn export(&self) -> wire::Contract<TypeId> {
         wire::Contract {
             requirements: Vec::new(),
+            receiver_rows: self.receiver_rows,
             binding_access: self.binding_access.clone(),
             params: self.params.iter().map(Value::export).collect(),
             result: self.result.export(),
@@ -397,6 +488,7 @@ impl Contract {
 
     pub(super) fn import(contract: &wire::Contract<TypeId>) -> Self {
         Self {
+            receiver_rows: contract.receiver_rows,
             binding_access: contract.binding_access.clone(),
             params: contract.params.iter().map(Value::import).collect(),
             result: Value::import(&contract.result),
@@ -430,6 +522,7 @@ impl Contract {
     /// test from the provider must still reduce to the new key or exception family.
     pub(super) fn resolve_bound_types(&self, lower: &mut Lowerer, args: &[TypeId]) -> Self {
         Self {
+            receiver_rows: self.receiver_rows,
             binding_access: self.binding_access.clone(),
             params: self
                 .params
@@ -497,6 +590,7 @@ impl Lowerer {
             hir::Type::Function(id) | hir::Type::FunPtr(id) | hir::Type::GcLeafFunPtr(id) => {
                 let function = &self.function_types[*id];
                 let value = Value::Function(Box::new(Contract {
+                    receiver_rows: 0,
                     binding_access: Vec::new(),
                     params: function
                         .parameters()
@@ -524,11 +618,12 @@ impl Lowerer {
                         .map(|p| self.erased_value(*p))
                         .collect(),
                 );
-                if matches!(self.types[ty], hir::Type::Enum(_)) {
+                let arguments = if matches!(self.types[ty], hir::Type::Enum(_)) {
                     value
                 } else {
                     value.invariant()
-                }
+                };
+                self.instance_view(app.template, arguments)
             }),
         }
     }

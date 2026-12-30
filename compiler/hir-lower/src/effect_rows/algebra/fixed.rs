@@ -188,7 +188,7 @@ impl<L: Clone + Ord> Fixed<L> {
         self == rhs || self.minus(rhs).is_empty()
     }
 
-    pub(super) fn is_symbolic(&self) -> bool {
+    pub(in crate::effect_rows) fn is_symbolic(&self) -> bool {
         matches!(self.0, Mask::Test { .. })
     }
 

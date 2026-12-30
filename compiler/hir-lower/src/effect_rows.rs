@@ -18,6 +18,7 @@ mod expressions;
 mod facts;
 mod flow;
 mod generic_values;
+mod instances;
 mod properties;
 mod requirements;
 mod solve;
@@ -73,12 +74,14 @@ enum Value {
     Bottom,
     Plain,
     Function(Box<Contract>),
+    Instance(Box<Value>, Vec<Row>),
     Group(Vec<Value>),
     Invariant(Vec<Value>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Contract {
+    receiver_rows: u32,
     binding_access: Vec<wire::BindingAccess>,
     params: Vec<Value>,
     result: Value,
@@ -116,6 +119,7 @@ pub(crate) struct State {
     pub(crate) code_pointers: HashSet<(usize, Span)>,
     pub(crate) constructors: constructors::Constructors,
     storage: properties::Storage,
+    instances: instances::Instances,
     upper_values: generic_values::UpperValues,
     requirements: requirements::Requirements,
     locals: HashMap<hir::BindingId, Value>,

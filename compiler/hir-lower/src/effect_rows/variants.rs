@@ -33,6 +33,7 @@ impl Lowerer {
         }
         Some(Box::new(
             Contract {
+                receiver_rows: 0,
                 binding_access: Vec::new(),
                 params,
                 result: Value::Plain,

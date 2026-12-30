@@ -37,6 +37,17 @@ pub struct SignatureContract<L> {
 }
 
 impl<L> SignatureContract<L> {
+    pub fn receiver_rows(&self) -> u32 {
+        self.contract.receiver_rows
+    }
+
+    pub fn result_rows(&self) -> usize {
+        match &self.contract.result {
+            Value::Instance { rows, .. } => rows.len(),
+            _ => 0,
+        }
+    }
+
     pub(crate) fn parameter_count(&self) -> usize {
         self.contract.params.len()
     }
@@ -144,6 +155,12 @@ struct References {
 
 impl References {
     fn check(&self, contract: &Contract<Label>) -> Result<(), WireErrorKind> {
+        if contract.receiver_rows as usize > contract.bounds.len() {
+            return Err(WireErrorKind::InvalidLength {
+                expected: contract.bounds.len() as u64,
+                actual: contract.receiver_rows.into(),
+            });
+        }
         for bound in &contract.bounds {
             self.fixed(bound)?;
         }
@@ -161,6 +178,12 @@ impl References {
     fn value(&self, value: &Value<Label>) -> Result<(), WireErrorKind> {
         let children = match value {
             Value::Plain => return Ok(()),
+            Value::Instance { arguments, rows } => {
+                for row in rows {
+                    self.row(row)?;
+                }
+                return self.value(arguments);
+            }
             Value::Function {
                 row,
                 result,

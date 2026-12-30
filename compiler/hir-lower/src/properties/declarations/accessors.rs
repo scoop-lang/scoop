@@ -11,14 +11,16 @@ impl Lowerer {
         modifier: hir::MethodModifier,
     ) -> Option<hir::PropertyCapability> {
         if backing.is_some() {
+            let initialized = matches!(
+                declaration.body,
+                ast::PropertyBodySyntax::Initializer { .. }
+            );
             if let Some(ty) = &declaration.ty {
                 self.resolve_storage_effects(property, ty);
-            } else if !declaration.mutable
-                && matches!(
-                    declaration.body,
-                    ast::PropertyBodySyntax::Initializer { .. }
-                )
-            {
+                if initialized {
+                    self.infer_callback_storage(property, ty, declaration.mutable);
+                }
+            } else if !declaration.mutable && initialized {
                 self.infer_storage_effects(property);
             }
         }

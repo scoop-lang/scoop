@@ -21,3 +21,20 @@ public class IOException public constructor() : Throwable()
 public interface Middleware {
     public fun <effect E> invoke(next: () -> String !E): String !{Trace, ..E}
 }
+
+public interface Action {
+    public fun run(): String
+}
+
+public class Saved public constructor(public val action: () -> String) {
+    public fun run(): String = action()
+}
+
+public fun save(action: () -> String): Saved = Saved(action)
+public fun invokeAction(action: Action): String = action.run()
+
+public class FromLibrary public constructor(): Action {
+    public override fun run(): String = "from library"
+}
+
+public fun libraryAction(): Action = FromLibrary()

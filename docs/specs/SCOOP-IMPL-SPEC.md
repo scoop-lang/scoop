@@ -1051,13 +1051,15 @@ bridge unit 是与 producer 无关的 recipe identity；实际 atom 使用 produ
 | 位置 / namespace | section 与 major |
 | --- | --- |
 | Manifest / `org.scoop-lang.manifest` | 无必需 section；按需保存 `test-directory/2` |
-| HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/24`、`cross-cone-interface/99`、`cross-cone-type-semantics/32` |
+| HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/24`、`cross-cone-interface/100`、`cross-cone-type-semantics/32` |
 | MIR / `org.scoop-lang.mir` | `identity-foundation/12`、`core-bootstrap-bridge/4`、`cross-cone-param-free-bridge/2`、`cross-cone-type-bridge/22` |
 | LIR / `org.scoop-lang.lir` | `identity-foundation/17`、`cross-cone-param-free-bridge/3`、`cross-cone-layout-abi/21`、`cone-production/18`、`link-identity-closure/22`、`link-support/1` |
 
-struct 的 HIR 源形状、MIR 类型表示和 LIR 精确布局分别由 cross-cone-interface/99、cross-cone-type-bridge/22 和 cross-cone-layout-abi/21 编码。三处均记录字段和布局约定。固定形状的物理摘要据此计算。旧 section 由现有 capability 版本检查识别，系统库与依赖它们的消费者一同重建。
+struct 的 HIR 源形状、MIR 类型表示和 LIR 精确布局分别由 cross-cone-interface/100、cross-cone-type-bridge/22 和 cross-cone-layout-abi/21 编码。三处均记录字段和布局约定。固定形状的物理摘要据此计算。旧 section 由现有 capability 版本检查识别，系统库与依赖它们的消费者一同重建。
 
-cross-cone-interface/99 的 callable 声明记录在 field 13 保存静态效应契约。每份契约用本声明作用域内的签名类型表引用标签和异常路径，用独立的行参数位置引用上界、透传范围和触发关系。形参、结果中嵌套的函数契约和正常返回条件共用这两组引用。泛型形参的成员要求按形参顺序和每个形参内规范化后的要求键顺序存放对应的行，沿用上述引用，不把行加入成员要求的类型身份。该字段的缺省不承诺空行。枚举变体的载荷类型含函数契约时，`EnumSourceVariantV1` 的字段 4 以声明字段顺序保存该变体的构造参数契约及其签名类型表。消费端在写入时检查契约，按变体和字段身份处理读取与模式绑定，并代入枚举的普通类型实参。消费方按 §2.16 实例化已发布的契约，不从依赖的机器代码或可选优化正文还原行。嵌套值契约区分按位置投影的元组、可选值和需要双向验证的泛型实参。后者使用独立的 `Invariant` 表示，调用点、可写别名和跨 Cone 返回值在这些位置保留相同的许可。
+cross-cone-interface/100 在静态效应值中保存普通类型实参视图和按声明顺序绑定的实例行。方法契约末尾的接收者行参数按该顺序代入，绑定数量不能超过声明的行参数总数。构造结果、函数形参和返回结果通过同一值表示传递这些行。接口槽位按 HIR 的声明及继承关系选择。进入 LocalConcreteHir 之前擦除这些精化，物理 ABI 与运行时不变。见[语言规范 §8.3.4](SCOOP-SPEC.md#834-声明契约与调用)。
+
+cross-cone-interface/100 的 callable 声明记录在 field 13 保存静态效应契约。每份契约用本声明作用域内的签名类型表引用标签和异常路径，用独立的行参数位置引用上界、透传范围和触发关系。形参、结果中嵌套的函数契约和正常返回条件共用这两组引用。泛型形参的成员要求按形参顺序和每个形参内规范化后的要求键顺序存放对应的行，沿用上述引用，不把行加入成员要求的类型身份。该字段的缺省不承诺空行。枚举变体的载荷类型含函数契约时，`EnumSourceVariantV1` 的字段 4 以声明字段顺序保存该变体的构造参数契约及其签名类型表。消费端在写入时检查契约，按变体和字段身份处理读取与模式绑定，并代入枚举的普通类型实参。消费方按 §2.16 实例化已发布的契约，不从依赖的机器代码或可选优化正文还原行。嵌套值契约区分按位置投影的元组、可选值和需要双向验证的泛型实参。后者使用独立的 `Invariant` 表示，调用点、可写别名和跨 Cone 返回值在这些位置保留相同的许可。
 
 接口方法的行参数同样使用该方法的 callable 契约。覆写检查将槽位允许的回调行作为符号输入，按实现自己的绑定位置实例化并检查输入与结果。每个接口调用单独从实际回调求解槽位行参数。导入的槽位遵守同一规则。行参数不计入方法的普通类型参数，不产生方法单态化实例、额外的 itable 槽或调用参数。
 
@@ -1067,11 +1069,11 @@ cross-cone-interface/99 的 callable 声明记录在 field 13 保存静态效应
 
 生成的词法函数没有自己的 callable 声明记录。可独立发布的调用契约存入 generic callable body 的字段 13，类型引用使用正文的绑定环境。例如，导入默认表达式中的空 lambda 时，调用方能取得它的空行。内部闭包若捕获了外层尚未替换的行变量，就不能把这些变量编号解释为闭包自己的行参数。此类闭包在所属作用域内参与推导，其独立记录省略这个字段。若消费端只能取得擦除后的函数类型，则按动态来源的保守视图检查，不能由缺省字段推出空行。
 
-cross-cone-interface/99 在名义声明详情的可选 field 15 保存效应声明。普通无载荷标记的标签为 0，required 无载荷标记的标签为 3，二者均可附带处理器可见性。载荷效应的标签为 1，记录处理器可见性并隐式具有 required 属性。效应集合别名的标签为 2，记录在声明处绑定的集合。消费者按展开后的效应键查询原声明，泛型实参替换保留该声明的 required 属性。该属性只参与执行根检查，不改变类型身份、效应行代数或运行时布局。
+cross-cone-interface/100 在名义声明详情的可选 field 15 保存效应声明。普通无载荷标记的标签为 0，required 无载荷标记的标签为 3，二者均可附带处理器可见性。载荷效应的标签为 1，记录处理器可见性并隐式具有 required 属性。效应集合别名的标签为 2，记录在声明处绑定的集合。消费者按展开后的效应键查询原声明，泛型实参替换保留该声明的 required 属性。该属性只参与执行根检查，不改变类型身份、效应行代数或运行时布局。
 
-cross-cone-interface/99 的名义声明记录在可选的 field 10 保存直接父类型应用中嵌套的函数值契约。field 10 包含一张在声明作用域投影的签名类型表，以及与 field 4 的规范父类型列表逐项对应的值契约。无此类契约时省略该字段。接收方按声明的普通类型参数解析标签，检查表引用及父类型数量，并在使用时按实际父类型应用替换；名义声明不引入独立的效应行参数。该字段不改变普通类型键、调度槽身份或 ABI。条件接口沿用独立的声明记录。
+cross-cone-interface/100 的名义声明记录在可选的 field 10 保存直接父类型应用中嵌套的函数值契约。field 10 包含一张在声明作用域投影的签名类型表，以及与 field 4 的规范父类型列表逐项对应的值契约。无此类契约时省略该字段。接收方按声明的普通类型参数解析标签，检查表引用及父类型数量，并在使用时按实际父类型应用替换；名义声明不引入独立的效应行参数。该字段不改变普通类型键、调度槽身份或 ABI。条件接口沿用独立的声明记录。
 
-cross-cone-interface/99 的透明类型别名记录在 field 7 保存展开目标含有的函数值契约。它沿用声明作用域的签名类型表和普通类型参数位置，效应标签在定义处绑定。接收方按使用位置和别名的真实类型实参替换目标中的相应槽位，保留显式限制，并按 §2.16 处理省略的行。该字段不改变类型别名图或普通类型键。
+cross-cone-interface/100 的透明类型别名记录在 field 7 保存展开目标含有的函数值契约。它沿用声明作用域的签名类型表和普通类型参数位置，效应标签在定义处绑定。接收方按使用位置和别名的真实类型实参替换目标中的相应槽位，保留显式限制，并按 §2.16 处理省略的行。该字段不改变类型别名图或普通类型键。
 
 core-bootstrap-interface/24 的异常协议增加 `RecoverableException` 与 `ResourceUseException` 的两个核心类型身份。eager 初始化检查按这两个身份和实际派生关系判断。同名用户类不承担核心类型的角色。这两项只用于源级检查，不进入 MIR 的核心调用协议。
 
@@ -1234,7 +1236,7 @@ MIR `identity-foundation/6` 与 LIR foundation 保存实际实现的实体目录
 
 Wasm 按目标 ID 选择 C/C++ 源、include、flags 与库，复用对象工作单元、依赖文件及更新记录。将显式工具选择和构建路径传给产物生产者。通过普通静态库需求与文件绑定消费目标归档，沿用目标资源、伴随目录、库名冲突及输入更新规则。默认用 emcc 编译 C，用 em++ 编译 C++。闭包中有 C++ 需求时采用 em++ 完成混合链接。所选目标默认库按库键合并后以单个参数 `-l<name>` 交给 Emscripten。由 SDK 报告缺失的库，静态归档仍按原有文件绑定解析。混合链接设置 `-sMAX_WEBGL_VERSION=2`，与库名无关，仅在程序调用图形接口时按需使用。可选的 Wasm Skia WebGPU 构建使用 Emscripten 的 emdawnwebgpu port，构建 Skia 和消费该配置的 C++ 及最终链接使用相同 SDK 和 port。默认配置不启用它。纯程序不触发 SDK 链接。按同一 SDK 配置使用标准 Wasm 异常与 Wasm longjmp，不把 Scoop triple 传给 Clang。根检查只做前端检查，缺失或过期的源码依赖仍生产完整产物。
 
-**IR template 导出。** 源码构建接受 `--export-ir off|default|full`，默认 `default`，同一构建图中实际生产的源码 Cone 使用选定模式；预编译依赖保持其已有正文。该配置与 build profile、优化模式和 debug info 独立，进入编译请求、正常构建更新输入和产物生产配置，不改变 Cone/实体身份、源码可见性或目标 ABI。`off` 不额外导出普通优化正文，但保留泛型单态化、默认实参及其所需局部 callable/初始化模板；因此不承诺禁止所有跨 Cone 展开。`default` 沿用当前完整可移植普通正文及 helper 依赖闭包，不按尺寸预先裁剪。`full` 导出本 Cone 所有具有 Scoop 正文的函数、方法、构造器和访问器，以及其所需 private/internal 支持声明、局部函数、闭包、Context、协程和异常结构；无正文的 extern/抽象声明不制造模板。导出及完整导入不以当前内联器的处理能力筛掉 full 正文，实际使用处仍由 MIR 的合法性、递归及 cost 规则决定是否展开。未使用模板不强制具体化，不复制 provider 的普通 Strong 定义，也不增加运行时 roots 或使未使用机器成员保活。cross-cone-interface/99 的 field 15 保存实际 IrTemplateExport（off=1、default=2、full=3）。初始化模板的 owner 使用 SourceNominalId 区分 Concrete 与 GenericTemplate；full 的非泛型构造器与泛型构造器共用完整初始化结构，普通 Strong 仍归 provider。compiler protocol 38 的 build request field 14 传递相同导出模式。完整设计与实施状态见 [Profiling / PGO 设计](../profiling/DESIGN.md)及[实施记录](../profiling/PROGRESS.md)。
+**IR template 导出。** 源码构建接受 `--export-ir off|default|full`，默认 `default`，同一构建图中实际生产的源码 Cone 使用选定模式；预编译依赖保持其已有正文。该配置与 build profile、优化模式和 debug info 独立，进入编译请求、正常构建更新输入和产物生产配置，不改变 Cone/实体身份、源码可见性或目标 ABI。`off` 不额外导出普通优化正文，但保留泛型单态化、默认实参及其所需局部 callable/初始化模板；因此不承诺禁止所有跨 Cone 展开。`default` 沿用当前完整可移植普通正文及 helper 依赖闭包，不按尺寸预先裁剪。`full` 导出本 Cone 所有具有 Scoop 正文的函数、方法、构造器和访问器，以及其所需 private/internal 支持声明、局部函数、闭包、Context、协程和异常结构；无正文的 extern/抽象声明不制造模板。导出及完整导入不以当前内联器的处理能力筛掉 full 正文，实际使用处仍由 MIR 的合法性、递归及 cost 规则决定是否展开。未使用模板不强制具体化，不复制 provider 的普通 Strong 定义，也不增加运行时 roots 或使未使用机器成员保活。cross-cone-interface/100 的 field 15 保存实际 IrTemplateExport（off=1、default=2、full=3）。初始化模板的 owner 使用 SourceNominalId 区分 Concrete 与 GenericTemplate；full 的非泛型构造器与泛型构造器共用完整初始化结构，普通 Strong 仍归 provider。compiler protocol 38 的 build request field 14 传递相同导出模式。完整设计与实施状态见 [Profiling / PGO 设计](../profiling/DESIGN.md)及[实施记录](../profiling/PROGRESS.md)。
 
 `scoop` 负责精确依赖图的构建顺序、全局构建缓存、runtime 构建和程序链接；`scoopc` 一次只编译指定的一个 Cone，不跟随上游 manifest locator 或读取上游源码。
 

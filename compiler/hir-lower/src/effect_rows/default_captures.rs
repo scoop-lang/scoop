@@ -72,6 +72,7 @@ impl Lowerer {
         // execution still occurs at each call that omits this argument.
         Analysis {
             contract: Contract {
+                receiver_rows: 0,
                 binding_access: walk.binding_access,
                 params: Vec::new(),
                 result: Value::Plain,

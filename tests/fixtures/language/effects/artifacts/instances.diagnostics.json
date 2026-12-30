@@ -1,0 +1,56 @@
+[
+  {
+    "code": "E1131",
+    "message": "effect row of `badInterface` does not cover {Blocking, Throw<IOException>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through badInterface (imported contract, generic input permits {Blocking, Throw<IOException>})",
+        "notes": [],
+        "origin": {
+          "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+          "end": 223,
+          "kind": "source",
+          "path": "src/main.scoop",
+          "start": 197
+        }
+      }
+    ],
+    "origin": {
+      "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+      "end": 190,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 188
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1131",
+    "message": "effect row of `badSaved` does not cover {Throw<IOException>}",
+    "notes": [
+      {
+        "code": "N0001",
+        "kind": "note",
+        "message": "possible effect path through badSaved (imported contract)",
+        "notes": [],
+        "origin": {
+          "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+          "end": 308,
+          "kind": "source",
+          "path": "src/main.scoop",
+          "start": 297
+        }
+      }
+    ],
+    "origin": {
+      "cone": "b742397ac78c93254d66d277cba2baf64dfc068975815a5d8ca76cda3634f7d0",
+      "end": 245,
+      "kind": "source",
+      "path": "src/main.scoop",
+      "start": 243
+    },
+    "severity": "error"
+  }
+]

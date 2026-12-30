@@ -1,6 +1,6 @@
 schema = 1
 name = "effects-artifacts"
-inputs = ["library", "client", "bad", "bad-middleware.scoop"]
+inputs = ["library", "client", "bad", "bad-middleware.scoop", "bad-instances.scoop"]
 tools = ["scoop", "scoopc"]
 tags = ["effects", "artifacts", "language"]
 
@@ -40,7 +40,7 @@ checks = []
 name = "run"
 argv = ["${work}/program"]
 exit = 0
-stdout = "42\ntrace\ntrace\nhello\ntrace\nread\ntrace\ncaught\ntrace\ntrace\nhello\n"
+stdout = "pure\nfrom library\nfrom library\nsaved\nfield\ninterface error\nsaved error\n42\ntrace\ntrace\nhello\ntrace\nread\ntrace\ncaught\ntrace\ntrace\nhello\n"
 stderr = ""
 
 [[steps]]
@@ -72,3 +72,18 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = {file = "middleware.diagnostics.json"}
+
+[[steps]]
+name = "prepare_bad_instances"
+files = [
+  {copy = {from = "${fixture}/bad-instances.scoop", to = "${work}/sources/bad/src/main.scoop"}},
+]
+
+[[steps]]
+name = "reject_instances"
+argv = ["${scoop}", "check", "--release", "${work}/sources/bad", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--cone-path", "${work}/artifacts", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "instances.diagnostics.json"}

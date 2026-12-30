@@ -1,3 +1,11 @@
+# Scoop 0.2.0-alpha.2
+
+普通抽象接口方法和只读回调属性可以省略更多效应标注。通过接口传递值时，未指定上界的普通方法保留对应实现的发布行。显式接口契约继续约束每个实现和每次虚调用。构造时保存的回调在真正调用时传播其效应，私有回调字段可以从多处写入推导共同上界。将回调交给有固定效应上界的 API 时，构造调用也要满足该上界。
+
+例如 `class Button(val action: () -> Unit) { fun click() = action() }` 中，`Button { save() }` 创建按钮时不执行 `save`，调用 `click()` 时才传播 `save` 的效应。不同实例独立推导。来源被擦除时仍应提供可验证的边界契约。详见[随值传递的效应](https://github.com/scoop-lang/scoop/blob/v0.2.0-alpha.2/docs/effects/DESIGN.md#57-随值传递的效应)。
+
+跨 Cone 的 HIR 接口格式已更新。请用本版工具链重新构建依赖和应用。
+
 # Scoop 0.2.0-alpha.1
 
 Scoop 开始在编译时推导函数可能抛出的异常和其他效应。大多数函数无需手写效应行。可执行程序的 `main` 有异常可能逸出时，编译器报告 `W1130` 并标出来源。要把它提升为错误，在 `Cone.toml` 的 `[diagnostics]` 下设置 `unhandled-throw = "error"`。运行时仍按原有规则处理未捕获异常。
