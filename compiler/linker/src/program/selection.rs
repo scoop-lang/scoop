@@ -23,7 +23,7 @@ impl SelectedMembers {
         let shared = closure
             .artifacts()
             .any(|(a, _)| a.manifest().cone().kind() == scoop_slib::ConeKind::DynamicLibrary);
-        let mut selection = Self::select(closure, native_references.clone(), shared)?;
+        let mut selection = Self::select(closure, native_references.clone(), shared, None)?;
         // The host may have no compile-time plugin dependencies. Only a live
         // reference to the loader changes the provider order and core closure.
         if !shared
@@ -39,16 +39,25 @@ impl SelectedMembers {
                 })
             })
         {
-            selection = Self::select(closure, native_references, true)?;
+            selection = Self::select(closure, native_references, true, None)?;
         }
         selection.check_safepoints(closure)?;
         Ok(selection)
+    }
+
+    pub(crate) fn for_module<'a>(
+        closure: &ProgramLinkClosure,
+        cones: &BTreeSet<ConeIdentity>,
+        native_references: impl Iterator<Item = &'a str>,
+    ) -> Result<Self, LinkError> {
+        Self::select(closure, native_references, true, Some(cones))
     }
 
     fn select<'a>(
         closure: &ProgramLinkClosure,
         native_references: impl Iterator<Item = &'a str>,
         shared_runtime: bool,
+        scope: Option<&BTreeSet<ConeIdentity>>,
     ) -> Result<Self, LinkError> {
         let mut result = Self {
             shared_runtime,
@@ -67,6 +76,9 @@ impl SelectedMembers {
         for (artifact, symbols) in artifacts {
             let cone = artifact.identity();
             let selected = result.definitions.entry(cone).or_default();
+            if scope.is_some_and(|cones| !cones.contains(&cone)) {
+                continue;
+            }
             let surface = &artifact.production().definitions;
             for member in symbols.members() {
                 let scoop_slib::ProgramLinkMember::Scoop { definitions, .. } = member else {
@@ -158,7 +170,7 @@ impl SelectedMembers {
                 selected.extend(plans.iter().map(|plan| plan.0));
             }
         }
-        result.retain_reachable(closure, native_references)?;
+        result.retain_reachable(closure, native_references, scope)?;
         Ok(result)
     }
 
@@ -166,7 +178,7 @@ impl SelectedMembers {
         self.members.contains(&(cone, member))
     }
 
-    pub(super) fn definitions(&self, cone: ConeIdentity) -> &BTreeSet<ObjectDefinitionPlanId> {
+    pub(crate) fn definitions(&self, cone: ConeIdentity) -> &BTreeSet<ObjectDefinitionPlanId> {
         &self.definitions[&cone]
     }
 }

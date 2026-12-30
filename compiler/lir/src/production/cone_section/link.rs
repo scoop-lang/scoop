@@ -31,6 +31,14 @@ pub struct ProgramLinkProduction {
     pub entry_symbol: Option<PersistentSymbolRequest>,
     pub initializations: Vec<crate::StrongInitializationUnitSemanticPlanV1>,
     pub registrations: ProgramLinkRegistrationTables,
+    /// Context table order matches the ordered exact keys used in codegen.
+    pub context_tables: BTreeMap<
+        ObjectDefinitionPlanId,
+        (
+            PersistentSymbolRequest,
+            Vec<scoop_identity::PersistentExactTypeId>,
+        ),
+    >,
 }
 
 impl DecodedConeProductionSectionV2 {
@@ -46,6 +54,7 @@ impl DecodedConeProductionSectionV2 {
             .link_registrations(foundation, identities)?;
         Ok(ProgramLinkProduction {
             definitions: foundation.link_definitions()?,
+            context_tables: foundation.link_context_tables()?,
             safepoints: foundation.link_safepoints()?,
             image_symbol,
             trap_symbols,

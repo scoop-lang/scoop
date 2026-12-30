@@ -104,7 +104,11 @@ impl RuntimeTypeId {
     const HASH_DOMAIN: &'static str = "scoop-runtime-type-id-v1";
 
     pub fn derive(exact_type: PersistentExactTypeId) -> Result<Self, DerivedIdError> {
-        derive_nonzero_u64(Self::HASH_DOMAIN, exact_type.as_array()).map(Self)
+        Self::for_instance(exact_type.as_array())
+    }
+
+    pub fn for_instance(identity: &[u8; 32]) -> Result<Self, DerivedIdError> {
+        derive_nonzero_u64(Self::HASH_DOMAIN, identity).map(Self)
     }
 
     pub const fn get(self) -> u64 {

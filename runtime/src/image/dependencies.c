@@ -42,9 +42,9 @@ static int compare_coordinates(const ScoopConeRecordV1 *left, const ScoopConeRec
     if (order == 0) {
         order = compare_bytes(left->name, right->name);
     }
-    /* A group/name can occur only once in the input closure, so the version
-     * tie breaker never chooses between two versions of the same Cone. */
-    return order ? order : compare_bytes(left->version, right->version);
+    if (order == 0) order = compare_bytes(left->version, right->version);
+    /* Multiple private instances may share all three coordinate fields. */
+    return order ? order : memcmp(left->identity.bytes, right->identity.bytes, 32);
 }
 
 typedef struct ImageEdges {
@@ -89,7 +89,9 @@ static void collect_images(ScoopImageRegistry *registry,
         }
         for (size_t previous = 0; previous < index; previous++) {
             const ScoopConeRecordV1 *other = &registry->images[previous]->cone;
-            if (compare_bytes(cone->group, other->group) == 0 &&
+            if (registry->images[index]->prefix.magic != SCOOP_PRIVATE_IMAGE_MAGIC_V1 &&
+                registry->images[previous]->prefix.magic != SCOOP_PRIVATE_IMAGE_MAGIC_V1 &&
+                compare_bytes(cone->group, other->group) == 0 &&
                 compare_bytes(cone->name, other->name) == 0) {
                 scoop_metadata_fatal(&check, "duplicate group/name or multiple versions");
             }

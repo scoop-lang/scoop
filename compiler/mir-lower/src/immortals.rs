@@ -62,6 +62,15 @@ impl ImmortalRegistry {
                 mir::ImmortalObjectKey::array_constant(owner, path)
             }
         };
+        self.insert(identity, value, source)
+    }
+
+    pub(super) fn insert(
+        &mut self,
+        identity: mir::ImmortalObjectKey,
+        value: mir::ImmortalConstValue,
+        source: mir::ImmortalConstSource,
+    ) -> mir::ImmortalConstId {
         if let Some(&id) = self.by_identity.get(&identity) {
             assert_eq!(self.values[id].source, source);
             assert_eq!(

@@ -13,6 +13,12 @@ pub(crate) enum ObjectBytes<'a> {
         artifact: &'a scoop_slib::ProgramLinkArtifact,
         member: scoop_slib::SlibMemberId,
     },
+    Instance {
+        artifact: &'a scoop_slib::ProgramLinkArtifact,
+        member: scoop_slib::SlibMemberId,
+        owner: scoop_identity::ConeIdentity,
+        fixups: Vec<(String, super::instance::Binding)>,
+    },
     Native {
         file: Arc<[u8]>,
         range: Range<usize>,
@@ -40,6 +46,18 @@ impl InputObject<'_> {
                     .object_bytes(*member)
                     .map_err(|cause| error(cause.code(), cause))?,
             ),
+            ObjectBytes::Instance {
+                artifact,
+                member,
+                owner,
+                fixups,
+            } => Cow::Owned(super::instance::bind(
+                artifact
+                    .object_bytes(*member)
+                    .map_err(|cause| error(cause.code(), cause))?,
+                *owner,
+                fixups,
+            )?),
             ObjectBytes::Native { file, range } => Cow::Borrowed(&file[range.clone()]),
             ObjectBytes::File { path } => Cow::Owned(
                 std::fs::read(path)

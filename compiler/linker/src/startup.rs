@@ -68,7 +68,7 @@ impl StartupObject {
             let references = modules.declare(&mut source);
             return Self::build_source(
                 source,
-                inputs.images.len(),
+                modules.count(),
                 &inputs.root,
                 references,
                 BTreeSet::new(),

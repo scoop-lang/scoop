@@ -1,0 +1,38 @@
+package probe.host
+
+import probe.api.*
+import probe.bridge.*
+import probe.common.*
+
+fun main(args: Array<String>): Int {
+    @Unsafe {
+        try {
+            val local = makeProbe()
+            val shared = bridgeProbe()
+            println(local.append("H"))
+            println(shared.append("P"))
+            println(local.inspect(shared))
+            val a = DynamicLibrary.load(args[1L]).create<Probe>("profile_plugin_v1")
+            println(a.append("A"))
+            gcCollect()
+            val b = DynamicLibrary.load(args[2L]).create<Probe>("profile_plugin_v1")
+            println(b.append("B"))
+            gcCollect()
+            println(a.append("A"))
+            println(a.inspect(b))
+            println(b.inspect(a))
+            val a2 = DynamicLibrary.load(args[1L]).create<Probe>("profile_plugin_v1")
+            println(a.inspect(a2))
+            println(a2.append("C"))
+            println(bridgeProbe().append("Q"))
+            println(makeProbe().append("I"))
+            gcCollect()
+            return 0
+        } catch (e: Exception) {
+            eprintln(e.message ?: "error")
+            return 1
+        } catch (_: Throwable) {
+            return 2
+        }
+    }
+}

@@ -74,20 +74,10 @@ impl WireDecode for DecodedImmortalObjectOwner {
     }
 }
 
-impl WireDecode for ImmortalObjectRole {
-    fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        match decoder.unsigned()? {
-            1 => Ok(Self::StringConstant),
-            2 => Ok(Self::ArrayConstant),
-            tag => Err(unknown_tag(decoder, tag)),
-        }
-    }
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DecodedImmortalObjectKey {
     owner: DecodedImmortalObjectOwner,
-    role: ImmortalObjectRole,
+    role: ImmortalObjectRole<DecodedPersistentId<crate::PersistentExactTypeId>>,
     path: StructuralDefinitionPath,
 }
 
@@ -108,6 +98,18 @@ impl DecodedImmortalObjectKey {
     {
         let owner = self.owner.resolve(resolver)?;
         match self.role {
+            ImmortalObjectRole::TypeIdentity(id) => Ok(ImmortalObjectKey::reflection(
+                owner,
+                self.path,
+                resolver.resolve(id)?,
+                false,
+            )),
+            ImmortalObjectRole::DeclarationIdentity(id) => Ok(ImmortalObjectKey::reflection(
+                owner,
+                self.path,
+                resolver.resolve(id)?,
+                true,
+            )),
             ImmortalObjectRole::ArrayConstant => {
                 Ok(ImmortalObjectKey::array_constant(owner, self.path))
             }
@@ -120,24 +122,27 @@ impl DecodedImmortalObjectKey {
 
 impl WireEncode for DecodedImmortalObjectKey {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(3)?;
-        encoder.field(1)?;
-        self.owner.encode(encoder)?;
-        encoder.field(2)?;
-        self.role.encode(encoder)?;
-        encoder.field(3)?;
-        self.path.encode(encoder)
+        self.role.encode_key(encoder, &self.owner, &self.path)
     }
 }
 
 impl WireDecode for DecodedImmortalObjectKey {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(3)?;
-        Ok(Self {
-            owner: decoder.field(1, DecodedImmortalObjectOwner::decode)?,
-            role: decoder.field(2, ImmortalObjectRole::decode)?,
-            path: decoder.field(3, StructuralDefinitionPath::decode)?,
-        })
+        let fields = decoder.map()?;
+        let owner = decoder.field(1, DecodedImmortalObjectOwner::decode)?;
+        let tag = decoder.field(2, Decoder::unsigned)?;
+        let path = decoder.field(3, StructuralDefinitionPath::decode)?;
+        super::expect_sum_length(decoder, fields, if matches!(tag, 3 | 4) { 4 } else { 3 })?;
+        let role = match tag {
+            1 => ImmortalObjectRole::StringConstant,
+            2 => ImmortalObjectRole::ArrayConstant,
+            3 => ImmortalObjectRole::TypeIdentity(decoder.field(4, DecodedPersistentId::decode)?),
+            4 => ImmortalObjectRole::DeclarationIdentity(
+                decoder.field(4, DecodedPersistentId::decode)?,
+            ),
+            _ => return Err(unknown_tag(decoder, tag)),
+        };
+        Ok(Self { owner, role, path })
     }
 }
 

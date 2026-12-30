@@ -9,9 +9,10 @@ use crate::native_input::{NativeInputs, NativeObjectId};
 use crate::{LinkError, RuntimeObjectId, RuntimeObjectSet, error};
 
 pub(crate) mod image;
+pub(crate) mod instance;
 pub(crate) mod native;
 mod selection;
-use selection::SelectedMembers;
+pub(crate) use selection::SelectedMembers;
 mod object;
 pub(crate) use object::{InputObject, ObjectBytes};
 

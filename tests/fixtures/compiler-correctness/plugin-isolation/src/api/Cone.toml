@@ -1,0 +1,9 @@
+schema = 1
+[cone]
+group = "probe"
+name = "api"
+kind = "dynamic-library"
+version = "0.1.0"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"

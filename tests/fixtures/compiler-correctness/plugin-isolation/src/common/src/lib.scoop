@@ -1,0 +1,46 @@
+package probe.common
+
+import probe.api.*
+
+private object State {
+    public var record: String = ""
+}
+
+private class Writer : Probe {
+    public override fun append(label: String): String {
+        State.record = State.record + label
+        return State.record
+    }
+
+    public override fun inspect(other: Probe): String {
+        val contract: Probe = this
+        return handle(Context(contract)) {
+            handle(Context(this)) {
+                handle(Context(typeInfo<Writer>().type)) {
+                    handle(Context(typeInfo<Writer>().type.nominal!!.identity)) {
+                        val types = Array<TypeRef>(1L) { _ -> typeInfo<Array<Writer>>().type }
+                        handle(Context(types)) { other.report(this) }
+                    }
+                }
+            }
+        }
+    }
+
+    public override fun report(other: Probe): String {
+        gcCollect()
+        val concrete = other is Writer
+        val reflected = contextOrNone<TypeRef>()!! == typeInfo<Writer>().type
+        val nominal = contextOrNone<String>()!! == typeInfo<Writer>().type.nominal!!.identity
+        val generic = contextOrNone<Array<TypeRef>>()!![0L] == typeInfo<Array<Writer>>().type
+        val local = when (contextOrNone<Writer>()) {
+            case None -> false
+            case Some(_) -> true
+        }
+        val contract = contextOrNone<Probe>()!! === other
+        val types = concrete.toString() + " " + reflected.toString() + " " + nominal.toString()
+        val keys = local.toString() + " " + contract.toString()
+        return types + " " + generic.toString() + " " + keys
+    }
+}
+
+public fun makeProbe(): Probe = Writer()

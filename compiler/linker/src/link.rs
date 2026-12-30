@@ -106,7 +106,7 @@ fn link_inputs(
         .prefix(".scoop-link-")
         .tempdir_in(parent)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
-    let modules = crate::startup::ModuleImages::new(closure, inputs);
+    let modules = crate::startup::ModuleImages::new(closure, inputs, profile)?;
     let startup = StartupObject::build(
         inputs,
         modules.as_ref(),
@@ -184,13 +184,13 @@ fn link_inputs(
         })
         .collect();
     match profile {
-        _ if let Some(modules) = modules => {
+        _ if let Some(modules) = &modules => {
             shared_files = shared::link(
                 closure,
                 inputs,
                 runtime,
                 &startup.bytes,
-                &modules,
+                modules,
                 profile,
                 &candidate,
                 cache,
@@ -281,6 +281,7 @@ fn link_inputs(
         runtime,
         inputs,
         &startup,
+        modules.as_ref(),
         profile,
         options.keep_symbols,
     );
@@ -428,6 +429,7 @@ fn dump(
     runtime: &RuntimeObjectSet,
     inputs: &ProgramInputs<'_>,
     startup: &StartupObject,
+    modules: Option<&crate::startup::ModuleImages>,
     profile: &ValidatedFinalLinkProfile,
     keep_symbols: bool,
 ) -> String {
@@ -443,16 +445,27 @@ fn dump(
             symbols
                 .members()
                 .iter()
-                .filter(|object| inputs
-                    .selected
-                    .contains(artifact.identity(), object.member()))
-                .count()
+                .map(|object| {
+                    let cone = artifact.identity();
+                    let member = object.member();
+                    match modules {
+                        None => usize::from(inputs.selected.contains(cone, member)),
+                        Some(modules) => modules
+                            .groups
+                            .iter()
+                            .filter(|g| {
+                                g.cones.contains(&cone) && g.selected.contains(cone, member)
+                            })
+                            .count(),
+                    }
+                })
+                .sum::<usize>()
         ));
     }
     text.push_str(&format!(
         "runtime objects={}\nimages={} root={}\nalias {} -> {}\n",
         runtime.objects().len(),
-        inputs.images.len(),
+        modules.map_or(inputs.images.len(), |m| m.count()),
         inputs.root,
         inputs.symbol("scoop_td_String"),
         inputs.string_target

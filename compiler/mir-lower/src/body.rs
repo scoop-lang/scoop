@@ -165,6 +165,39 @@ impl BodyLowerer<'_> {
         &mut self,
         value: mir::ImmortalConstValue,
     ) -> mir::ImmortalConstId {
+        let (ordinal, source) = self.immortal_site();
+        self.immortals
+            .intern_value(self.current_immortal_owner, ordinal, value, source)
+    }
+
+    fn reflection_identity(
+        &mut self,
+        ty: hir::TypeId,
+        nominal: Option<&str>,
+    ) -> mir::ImmortalConstId {
+        let (ordinal, source) = self.immortal_site();
+        let subject = self.module.exact_type_identities[ty].id();
+        let path = mir::StructuralDefinitionPath::from_first(
+            mir::StructuralPathSegment::new(
+                mir::StructuralDefinitionSiteRole::StringConstant,
+                ordinal,
+            ),
+            [],
+        );
+        let key = mir::ImmortalObjectKey::reflection(
+            self.current_immortal_owner,
+            path,
+            subject,
+            nominal.is_some(),
+        );
+        let text = nominal
+            .map(str::to_owned)
+            .unwrap_or_else(|| subject.to_string());
+        self.immortals
+            .insert(key, mir::ImmortalConstValue::String(text), source)
+    }
+
+    fn immortal_site(&mut self) -> (u32, mir::ImmortalConstSource) {
         let ordinal = self.next_immortal_ordinal;
         self.next_immortal_ordinal = self
             .next_immortal_ordinal
@@ -178,8 +211,7 @@ impl BodyLowerer<'_> {
                 )
             }
         };
-        self.immortals
-            .intern_value(self.current_immortal_owner, ordinal, value, source)
+        (ordinal, source)
     }
 }
 

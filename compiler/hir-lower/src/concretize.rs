@@ -97,6 +97,8 @@ enum ConcreteApplicationRepresentation {
 }
 
 struct Concretizer<'a> {
+    /// Declaration whose reflection records are being materialized.
+    reflected_declaration: Option<concrete::TypeId>,
     source: &'a export::Module,
     dependencies: &'a export::ImportedSemanticWorld<'a>,
     selected_dependencies: Option<&'a export::SelectedImportedDependencySet>,
@@ -315,6 +317,7 @@ impl<'a> Concretizer<'a> {
             })
             .collect();
         Self {
+            reflected_declaration: None,
             dependencies,
             source,
             automatic,

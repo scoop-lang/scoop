@@ -1,6 +1,4 @@
-//! Partition the already selected program. A physical member travels with all
-//! its code, unwind data and GC records, even when ODR selection picked a
-//! definition from a different logical owner.
+//! Link each module with its own private dependency instances and imports.
 use super::*;
 use crate::namespace::NativeNamespace;
 use crate::native_input::NativeInputId;
@@ -8,154 +6,172 @@ use crate::program::{InputObject, ObjectOrigin};
 use scoop_identity::ConeIdentity;
 use scoop_slib::ConeKind;
 use scoop_source::DiagnosticCode as Code;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 struct Component<'a> {
     path: PathBuf,
     objects: Vec<InputObject<'a>>,
     dependencies: BTreeSet<usize>,
     libraries: BTreeSet<NativeInputId>,
+    hidden: BTreeSet<String>,
 }
 
 fn components<'a>(
-    closure: &ProgramLinkClosure,
+    closure: &'a ProgramLinkClosure,
     inputs: &ProgramInputs<'a>,
     runtime: &RuntimeObjectSet,
     candidate: &Path,
     suffix: &str,
+    modules: &crate::startup::ModuleImages,
 ) -> Result<Vec<Component<'a>>, LinkError> {
-    let mut paths = vec![candidate.with_file_name(format!("libscoop_runtime.{suffix}"))];
-    let mut groups = BTreeMap::from([(ConeIdentity::CORE, 0usize)]);
-    for (artifact, _) in closure.artifacts() {
-        let cone = artifact.manifest().cone();
-        if cone.kind() == ConeKind::DynamicLibrary && artifact.identity() != closure.root() {
-            let name = cone.coordinate().name();
-            let path = candidate.with_file_name(format!("lib{name}.{suffix}"));
-            if paths.contains(&path) || path == candidate {
-                return Err(error(
-                    Code::E2412,
-                    format!("conflicting shared library file for {}", cone.coordinate()),
-                ));
-            }
-            groups.insert(artifact.identity(), paths.len());
-            paths.push(path);
-        }
-    }
-    if paths.contains(&candidate.to_owned()) {
-        return Err(error(
-            Code::E2412,
-            "output and shared runtime paths coincide",
-        ));
-    }
-    let root = paths.len();
-    paths.push(candidate.to_owned());
-    groups.insert(closure.root(), root);
-    let native_groups: BTreeMap<_, _> = inputs
-        .native
-        .embedded_owners()
-        .filter_map(|(id, cone)| groups.get(&cone).map(|&group| (id, group)))
-        .collect();
-    let mut indices = BTreeMap::new();
-    let mut placement = Vec::new();
-    for (i, object) in inputs.objects.iter().enumerate() {
-        let group = match object.origin {
-            ObjectOrigin::Cone { cone, member } => {
-                indices.insert((cone, member), i);
-                groups.get(&cone).copied().unwrap_or(root)
-            }
-            ObjectOrigin::Native(id) => native_groups.get(&id.input()).copied().unwrap_or(0),
-        };
-        placement.push(group);
-    }
-    let mut owners = BTreeMap::new();
-    for (artifact, symbols) in closure.artifacts() {
-        for def in symbols.defined_symbols().owners() {
-            if let Some(&i) = indices.get(&(artifact.identity(), def.member())) {
-                owners.insert(def.symbol(), i);
-            }
-        }
-    }
+    let native: BTreeMap<_, _> = inputs.native.embedded_owners().collect();
     let elf = match &inputs.namespace {
         NativeNamespace::Elf(namespace) => Some(namespace),
         _ => None,
     };
-    let mut libraries = Vec::new();
-    let mut edges = vec![Vec::new(); placement.len()];
-    for (artifact, symbols) in closure.artifacts() {
-        for r in symbols.requirements() {
-            let Some(&src) = indices.get(&(artifact.identity(), r.member())) else {
-                continue;
-            };
-            if let Some(&dst) = owners.get(r.symbol()) {
-                edges[src].push(dst);
-            } else if let Some(elf) = elf
-                && let Some(library) = elf
-                    .shared_library(std::str::from_utf8(r.symbol()).expect("validated symbol name"))
-            {
-                libraries.push((src, library));
-            }
+    let mut result = Vec::new();
+    let mut paths = BTreeSet::new();
+    let artifacts: BTreeMap<_, _> = closure
+        .artifacts()
+        .map(|(a, _)| (a.identity(), a))
+        .collect();
+    for group in &modules.groups {
+        let owner = group.owner;
+        let path = if owner == ConeIdentity::CORE {
+            candidate.with_file_name(format!("libscoop_runtime.{suffix}"))
+        } else if owner == closure.root() {
+            candidate.to_owned()
+        } else {
+            let name = artifacts[&owner].manifest().cone().coordinate().name();
+            candidate.with_file_name(format!("lib{name}.{suffix}"))
+        };
+        if !paths.insert(path.clone()) {
+            return Err(error(
+                Code::E2412,
+                format!("conflicting shared library file {}", path.display()),
+            ));
         }
-    }
-    // Dependencies precede their users. Move a referenced implementation
-    // earlier when its selected provider would otherwise need a reverse edge.
-    let mut queue: VecDeque<_> = (0..placement.len()).collect();
-    while let Some(src) = queue.pop_front() {
-        for &dst in &edges[src] {
-            if placement[dst] > placement[src] {
-                placement[dst] = placement[src];
-                queue.push_back(dst);
-            }
-        }
-    }
-    let mut result: Vec<_> = paths
-        .into_iter()
-        .map(|path| Component {
+        let mut component = Component {
             path,
             objects: Vec::new(),
-            dependencies: BTreeSet::new(),
+            dependencies: group.imports.clone(),
             libraries: BTreeSet::new(),
-        })
-        .collect();
-    // A moved member takes its native references with it. Native archive
-    // members and the runtime have their own already-selected object indexes.
-    if let Some(elf) = elf {
-        for (src, library) in libraries {
-            result[placement[src]].libraries.insert(library);
+            hidden: BTreeSet::new(),
+        };
+        let mut scope = crate::program::instance::ModuleScope::new(closure, owner, &group.cones);
+        for (artifact, symbols) in closure.artifacts() {
+            let cone = artifact.identity();
+            if !group.cones.contains(&cone) {
+                continue;
+            }
+            for member in symbols.members() {
+                if group.selected.contains(cone, member.member()) {
+                    component
+                        .objects
+                        .push(scope.object(artifact, member, inputs.target)?);
+                }
+            }
+            if owner != ConeIdentity::CORE {
+                for def in symbols.defined_symbols().owners() {
+                    if group.selected.contains(cone, def.member())
+                        && (cone != owner
+                            || matches!(
+                                def.owner(),
+                                scoop_slib::LinkDefinitionOwnerV1::OdrDefinition(member)
+                                    if !scope.shared_abi.contains(&member)
+                            ))
+                    {
+                        component.hidden.insert(
+                            std::str::from_utf8(def.symbol())
+                                .map_err(|e| error(Code::E2409, e))?
+                                .to_owned(),
+                        );
+                    }
+                }
+            }
+            if let Some(elf) = elf {
+                for r in symbols.requirements() {
+                    if group.selected.contains(cone, r.member())
+                        && let Some(library) = elf.shared_library(
+                            std::str::from_utf8(r.symbol()).expect("validated symbol name"),
+                        )
+                    {
+                        component.libraries.insert(library);
+                    }
+                }
+            }
         }
-        result[0].libraries.extend(
-            runtime
-                .objects()
-                .iter()
-                .flat_map(|object| &object.info().requirements)
-                .filter_map(|symbol| elf.shared_library(symbol)),
-        );
-    }
-    for (src, obj) in inputs.objects.iter().enumerate() {
-        let group = placement[src];
-        result[group].objects.push(obj.clone());
-        if let Some(elf) = elf
-            && let ObjectOrigin::Native(id) = obj.origin
-        {
+        for object in &inputs.objects[inputs.runtime_position..] {
+            let ObjectOrigin::Native(id) = object.origin else {
+                continue;
+            };
+            let provider = native
+                .get(&id.input())
+                .copied()
+                .unwrap_or(ConeIdentity::CORE);
+            if !group.cones.contains(&provider) {
+                continue;
+            }
+            component.objects.push(object.clone());
             let (info, _) = inputs.native.object(id)?;
-            result[group].libraries.extend(
-                info.requirements
+            if provider != owner {
+                component.hidden.extend(info.definitions.keys().cloned());
+            }
+            if let Some(elf) = elf {
+                component.libraries.extend(
+                    info.requirements
+                        .iter()
+                        .filter_map(|symbol| elf.shared_library(symbol)),
+                );
+            }
+        }
+        if owner == ConeIdentity::CORE
+            && let Some(elf) = elf
+        {
+            component.libraries.extend(
+                runtime
+                    .objects()
                     .iter()
+                    .flat_map(|object| &object.info().requirements)
                     .filter_map(|symbol| elf.shared_library(symbol)),
             );
         }
-        for &dst in &edges[src] {
-            if placement[dst] != group {
-                result[group].dependencies.insert(placement[dst]);
-            }
+        if owner == closure.root() {
+            component.dependencies.extend(0..result.len());
         }
+        result.push(component);
     }
-    for component in &mut result[1..] {
-        component.dependencies.insert(0);
-    }
-    // The startup object references registrations from every participating
-    // module, including modules whose only observable work is initialization.
-    result[root].dependencies.extend(0..root);
     Ok(result)
+}
+
+impl Component<'_> {
+    fn hide(
+        &self,
+        cmd: &mut std::process::Command,
+        path: &Path,
+        darwin: bool,
+    ) -> Result<(), LinkError> {
+        if self.hidden.is_empty() {
+            return Ok(());
+        }
+        let mut list = String::new();
+        if darwin {
+            for symbol in &self.hidden {
+                list.push_str(symbol);
+                list.push('\n');
+            }
+            cmd.arg("-unexported_symbols_list").arg(path);
+        } else {
+            list.push_str("{ local:\n");
+            for symbol in &self.hidden {
+                list.push_str(&format!("\"{symbol}\";\n"));
+            }
+            list.push_str("};\n");
+            cmd.args(["-Xlinker", "--version-script", "-Xlinker"])
+                .arg(path);
+        }
+        write_new(path, list.as_bytes())
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -178,7 +194,7 @@ pub(super) fn link(
                     "dynamic-library requires --link-mode dynamic",
                 ));
             }
-            let plan = components(closure, inputs, runtime, candidate, "so")?;
+            let plan = components(closure, inputs, runtime, candidate, "so", modules)?;
             for (i, component) in plan.iter().enumerate() {
                 let scratch = directory.join(format!("linux-{i}"));
                 let root = i + 1 == plan.len();
@@ -189,6 +205,9 @@ pub(super) fn link(
                     &component.path,
                     module.then_some(name.as_ref()),
                 )?;
+                if module {
+                    component.hide(&mut cmd, &directory.join(format!("private-{i}.map")), false)?;
+                }
                 cmd.arg(modules.compile(i, profile, directory)?);
                 let mut archives = Vec::new();
                 if i == 0 {
@@ -239,19 +258,20 @@ pub(super) fn link(
                 write_new(&path, bytes)?;
                 stubs.push(path);
             }
-            let plan = components(closure, inputs, runtime, candidate, "dylib")?;
+            let plan = components(closure, inputs, runtime, candidate, "dylib", modules)?;
             let mut files = Vec::new();
             for (i, component) in plan.iter().enumerate() {
                 let root = i + 1 == plan.len();
                 let path = &component.path;
-                let name = format!(
-                    "@loader_path/{}",
-                    path.file_name().unwrap().to_string_lossy()
-                );
+                let name = format!("@rpath/{}", path.file_name().unwrap().to_string_lossy());
                 let module = !root || closure.root_kind() == ConeKind::DynamicLibrary;
                 let mut cmd =
                     darwin.module_command(&sdk, directory, path, module.then_some(&name))?;
                 cmd.args(["-headerpad_max_install_names", "-ignore_auto_link"]);
+                // Use the host's deployed runtime and contracts for plugins
+                // loaded from separate build directories.
+                cmd.args(["-rpath", "@executable_path", "-rpath", "@loader_path"]);
+                component.hide(&mut cmd, &directory.join(format!("private-{i}.txt")), true)?;
                 cmd.arg(modules.compile(i, profile, directory)?);
                 if i == 0 {
                     cmd.arg("-force_load").arg(runtime.archive_path());

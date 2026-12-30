@@ -195,10 +195,15 @@ fn every_immortal_object_owner_round_trips_and_resolves() {
     ];
 
     for owner in owners {
-        let value = ImmortalObjectKey::string_constant(owner, string_path());
-        let decoded =
-            decode_canonical::<DecodedImmortalObjectKey>(&encode(&value).unwrap()).unwrap();
-        assert_eq!(decoded.resolve(&mut Resolver).unwrap(), value);
+        for value in [
+            ImmortalObjectKey::string_constant(owner, string_path()),
+            ImmortalObjectKey::reflection(owner, string_path(), exact_type(), false),
+            ImmortalObjectKey::reflection(owner, string_path(), exact_type(), true),
+        ] {
+            let decoded =
+                decode_canonical::<DecodedImmortalObjectKey>(&encode(&value).unwrap()).unwrap();
+            assert_eq!(decoded.resolve(&mut Resolver).unwrap(), value);
+        }
     }
 }
 
@@ -207,7 +212,14 @@ fn runtime_identity_roles_reject_unknown_tags() {
     assert_unknown::<RepresentationRole>(b"\x05", 5);
     assert_unknown::<ScanRole>(b"\x04", 4);
     assert_unknown::<StorageRole>(b"\x18\xff", 255);
-    assert_unknown::<crate::ImmortalObjectRole>(b"\x03", 3);
+    let mut encoded = encode(&ImmortalObjectKey::string_constant(
+        ImmortalObjectOwner::InitializationUnit(initialization_unit_id()),
+        string_path(),
+    ))
+    .unwrap();
+    let tag = encoded.windows(3).rposition(|w| w == [2, 1, 3]).unwrap();
+    encoded[tag + 1] = 5;
+    assert_unknown::<DecodedImmortalObjectKey>(&encoded, 5);
 }
 
 fn assert_unknown<T: scoop_wire::WireDecode + std::fmt::Debug>(bytes: &[u8], tag: u64) {

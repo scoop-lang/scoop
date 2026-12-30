@@ -541,6 +541,8 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 
 已知装箱值或 final intrinsic class 同样可按已选接口实现取得 primitive intrinsic。选中外部 primitive intrinsic 时保留其操作身份及完整签名，以原 primitive 下降生成优化正文。装箱 receiver 显式解箱，实参和结果必须匹配已选实现的 exact 类型。该正文与本地 intrinsic 一样强制展开，包含除零异常准备，不受普通内联策略影响。
 
+动态库边界保留提供方调用。动态库的 HIR 接口按 `--export-ir off` 发布普通优化正文，即使请求 `full` 也不向调用方提供可内联的普通实现。调用方和提供方同时依赖同一普通库时，内联提供方实现会把内部引用错误绑定到调用方的私有实例。模块内部仍执行原有优化，声明、默认参数等语义所需数据照常提供。
+
 自动内联处理本 Cone 已有完整 concrete 正文的非递归 callable，包括本地物化的外部泛型和普通 adapter；也可消费依赖公开的普通非泛型可移植正文。后者复用 shared-source 的可移植 HIR 正文格式，保留提供方声明身份，经 hir-lower 成为独立的完整 concrete 优化正文，经 mir-lower 的原正文下降和 CFG 构造进入同一内联成本模型。优化正文不是当前 Cone 的函数定义，不产生外部 Strong 的副本；没有正文或未选中展开时仍调用原外部入口。普通正文选择可完整移植的标量／值计算、字符串常量、字段读写、构造表达式、分支、while／do-while 与局部 break／continue、GC-free place 取址及 typed pointer cast／offset／load／store、普通调用和同步函数值调用。if／when 的条件、模式、guard、分支及 try／catch／finally 的子正文均按相同规则选择。导入的函数值调用保留已决议的函数签名和实参求值顺序，异常路径保留 catch 的顺序、绑定及 finally 的清理时机。调用方能否展开包装、去除闭包分配，由 2.19 的 MIR 调用点决策。创建新闭包、Context 或协程等不在本选择范围内的正文仍调用外部入口。循环 target、条件 setup、pointer 的 exact pointee、读写及取址 local 身份复用既有可移植正文和 MIR 克隆规则，保留原求值顺序、循环 poll、异常和 GC 语义；取址存储属于该次展开产生的独立 local，不延伸其生命周期或引入 managed root。字符串保留提供方常量身份，字段与构造器使用原 typed 引用；字段 receiver 和构造实参按原顺序各求值一次，写屏障、异常、初始化与发布语义沿用普通下降。该选择不改变语言可用性或公共签名。
 
 上述普通优化正文同时适用于顶层函数、名义类型的普通方法及属性访问器；声明的源码种类不构成顶层限定。只有完整正文的 owner 与 callable 类型实参均为空时才作为非泛型优化正文导入；泛型宿主及泛型成员继续使用已有具体化路径。成员的 receiver 从原可移植正文与名义声明取得，作为完整调用签名的首个实参下降，访问器保留独立的 typed accessor identity；不把实例成员改成无 receiver 的顶层函数。字段、继承/default 选择、调用 effect 和参数／结果表示沿原绑定传递，取得正文不授权去虚拟化未知动态调用或扩大源码可见性。导出仅判断当前可移植正文所支持的结构，不以节点数量预先决定 consumer 的内联收益；移除旧的 96 节点尺寸过滤。已导出正文引用的普通 helper 若同样可完整移植，沿现有 typed callable 依赖队列递归携带其正文；队列按真实声明去重并终止递归依赖，不把内部可见性改变为源码可见性。消费方可在内联暴露该调用点后继续按原成本模型评估，不能只导出第一层包装。消费方同步完成新发现的普通 callable 正文，只处理新增依赖使用，复用已完成的签名与正文；不能因只扫描一次而遗漏后续 helper。普通正文可调用已决议的本库泛型函数或泛型方法。共享正文保留其类型实参、接收者及约束，消费方按普通泛型调用规则具体化。导入后的调用可保留已完整绑定的 imported callable application，包括原有 intrinsic 声明；该表示变化不使原本可移植的正文失去资格，下降继续使用其真实 typed 身份及签名。导出选择对各 profile 一致，实际自动内联仍为 release 默认能力；复用已有 shared-source 格式与 provider 物理入口，没有优化正文的相容旧库保持外部调用。
@@ -856,7 +858,7 @@ runtime 构建按收集器执行方式选择串行执行源或并行池源，并
 
 nursery 自适应算法、full 压力、可选 survivor 与 minor／full 分片标记归 runtime 私有实现（运行时规范 3.1、3.9），不作为 LIR 常量、构建 profile 或 `.slib` 字段导出；现有生成代码继续只消费稳定的 allocation context 与分配慢入口。调整这些策略不重编依赖或改变精确 roots；generated card store 在 mutator 阶段仍只写 1，collector 私有的保留卡状态不进入生成代码。分片之间不移动对象、不并发扫描普通字段，复用已有引用写入屏障记录已发布 owner 的改写；minor 清除扫描卡前保留最终 remembered 回写所需位图，年轻初始化屏障省略的既有证明仍成立。各片继续通过原 safepoint 与根计划停稳／恢复，普通 ABI 消费者无需感知某次暂停是否完成整个周期。
 
-该共享快路径沿用 runtime ABI contract 17 引入的卡组登记，默认组合按运行时规范 §2.8 使用 contract 39 和 metadata ABI 12。不同共享布局按 §1 的 ABI 规则区分。共享合同变化时重建相关产物。region prefix 和卡组布局由 codegen GC 模块与 runtime 共同实现，LIR 仍只承载完整托管写入及实际 runtime 符号合同。
+该共享快路径沿用 runtime ABI contract 17 引入的卡组登记，默认组合按运行时规范 §2.8 使用 contract 40 和 metadata ABI 12。不同共享布局按 §1 的 ABI 规则区分。共享合同变化时重建相关产物。region prefix 和卡组布局由 codegen GC 模块与 runtime 共同实现，LIR 仍只承载完整托管写入及实际 runtime 符号合同。
 
 ARM64 默认对 ArraySet 的单引用槽屏障使用已有数组对象基址查询 mapping；按运行时规范 3.1 的 mapping 合同读取 GC 字大小位，选择 small 的 16 MiB 对齐地址或 large 的首行前缀地址，再读取 owner region。只选择地址而不预读两条路径，共用原 region prefix 与登记；实际 card 地址仍取被写入的元素引用槽；一个对象的全部存储属于同一 mapping。多引用值继续使用原范围屏障，不按元素大小推定相邻槽属于同一卡。release 可以按 2.19 提升有界内层中的不变查询；其他 profile 与未命中路径保持原位置的完整操作。x86_64 的直接查询在大数组随机写入中回退，默认保留已有页表生成路径；没有按函数名称选择优化或新增策略开关。
 
@@ -1126,7 +1128,7 @@ Export HIR 的当前目标测试目录按语言规范 16.4 保留 typed class／
 
 测试用途产物在可选 manifest section `org.scoop-lang.manifest/test-directory/2` 中保存该目录的展示投影：容器限定名、用例方法名与完整显示名、各自的 Cone-relative 源码路径及一基行列、忽略原因和用例的 `use_process`。目录按前端顺序嵌套保存容器与用例，不通过解析显示名恢复关系；可执行调用仍使用 HIR 中的 typed 引用。该 section 不参与 Compile／Link 的语义要求，受普通 ArtifactFingerprint 覆盖；生产产物不写入，测试产物即使无容器也写入空目录。manifest summary 在读取边界解码并复用该投影，缓存命中不重新发现测试或加载完整 HIR。
 
-入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 39、metadata ABI 12 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
+入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 40、metadata ABI 12 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
 
 operator equals 的成员签名、operator 标记、已绑定调用及必要的派生正文使用既有 callable、模板与 exact-type metadata。`Equals<T>.equals` 的显式 conformance、接口 slot、实现和分派适配使用普通 interface metadata；该 slot 使用源码显式声明的 operator 实现，不按结构比较补齐接口，也不保存 Equals 专用的 core protocol 或条件接口规则。
 
@@ -1653,13 +1655,19 @@ ARMv7 使用指定的 armhf C sysroot 和配套 Clang、ld.lld。glibc 默认动
 
 WASI 按目标从所选 SDK 的 `lib/wasm32-wasipN` 选取命令 CRT 与 libc，并使用该目标的 compiler-rt builtins。仅 P1 接受 `lib/wasm32-wasi`。P1 用 wasm-ld 产出导出 `_start` 的核心模块。P2、P3 用 wasm-component-ld 调用配套 wasm-ld，直接产出分别导出 `wasi:cli/run@0.2.x` 和 `wasi:cli/run@0.3.x` 的组件，禁止由 P1 适配。P3 还需要 `--cooperative-threading` 和目标 pthread。独立调试信息取自相同输入链接的核心模块，组件组装前移除相应调试段，保留组件类型信息。源码构建和独立重链共用此合同。
 
-影响内联的布局进入现有 `RuntimeAbiContract`。默认布局保持原 ABI 版本 39 和原编码，替代布局在该 32 位版本值的高两个字节依次编码 block 和 card 的移位数。低 16 位仍表示基础版本。固定字段布局若再次演进，按普通 ABI 变更处理。消费 `.slib` 和 runtime 索引时使用原相容性比较，构建记录沿用原更新判断。执行器、收集调度和同一语义的内联选择不改变布局版本。WasmGC 继续使用独立合同。
+影响内联的布局进入现有 `RuntimeAbiContract`。默认布局使用 ABI 版本 40，替代布局在该 32 位版本值的高两个字节依次编码 block 和 card 的移位数。低 16 位仍表示基础版本。固定字段布局若再次演进，按普通 ABI 变更处理。消费 `.slib` 和 runtime 索引时使用原相容性比较，构建记录沿用原更新判断。执行器、收集调度和同一语义的内联选择不改变布局版本。WasmGC 继续使用独立合同。
 
 最终链接按目标、runtime ABI 和请求的变体消费已选归档。源文件分组只影响构建输入的组织，不另行选择实现，也不改变系统库依赖、启动入口或归档成员的可达性。
 
-`dynamic-library` 在 Cone kind 中编码为 4，HIR、MIR 和 LIR 复用无入口的库输出。导出边界在 HIR 确定，动态库导出的源码接口只包含语言规范 §13.0 允许的声明。最终链接先统一选择物理定义，再按模块放置代码和随附的注册记录。runtime 和 core 只有一个提供方。最终根负责启动，依赖库不重复启动。动态产物和依赖库须随构建结果发布，更新判断涵盖这些文件。动态库根兼有类型检查产物和原生共享库，普通 executable 和 native-app 可依赖动态库。
+`dynamic-library` 在 Cone kind 中编码为 4，HIR、MIR 和 LIR 复用无入口的库输出。导出边界在 HIR 确定，动态库导出的源码接口只包含语言规范 §13.0 允许的声明。最终链接按宿主或动态库划分私有依赖闭包，按归属选择物理定义并放置代码和随附的注册记录。runtime 和 core 只有一个提供方。最终根负责启动，依赖库不重复启动。动态产物和依赖库须随构建结果发布，更新判断涵盖这些文件。动态库根兼有类型检查产物和原生共享库，普通 executable 和 native-app 可依赖动态库。
 
-ConeRecord 的可选字段 6 保存由 C ABI 签名生成的 UTF-8 头文件正文。构建动态库根时，在输出旁发布 `<name>.slib` 和含 `scoop_library_init` 声明的 `<name>.h`。JSON 结果的 `kind` 为 `dynamic-library`，`slib` 和 `header` 分别指向这两个文件。直接 `scoop link` 使用已有的 .slib。每个带 C 入口的依赖库也生成自己的头文件。macOS 和 Linux 上共享的 runtime 库分别为 `libscoop_runtime.dylib` 和 `libscoop_runtime.so`，依赖库按 `lib<name>` 加平台后缀命名。发现同名输出时链接失败。加载器从所在目录解析库组依赖。Linux 需要动态链接模式。独立根可只针对其依赖构建。除 dynamic-library 依赖外，用到模块加载入口的宿主也选择共享链接。共享链接按依赖优先顺序选择 ODR 提供者，保留完整 core 与动态依赖提供的后续绑定。各自的 image 表随定义它的模块发射，原生 image 符号包含对应的 Artifact 指纹。库根输出 `scoop_module_v1`，记录 runtime、元数据版本和精确产物闭包。公共依赖和 runtime 在部署目录中各放置一份，独立根共享实际提供方。运行期加载使用原生文件，不再读取 .slib。细节和分阶段验收见[独立模块设计](../dynamic-library/MODULES.md)。Windows、Wasm 和模块卸载不在本次范围。
+**共享链接的实例归属。** 保留解析坐标、持久化声明和 `.slib` 的编译身份。按语言规范 §13.0 从每个模块根收集普通依赖，到 core 和其他动态库停止。相同普通库可同时作为多个模块的输入。成员、依赖边、登记表和初始化单元按同一归属生成。私有定义在本模块内绑定，包含弱定义、泛型具体化和相关原生对象。仅公开跨库 ABI 所需定义、导出入口和装载所需的登记符号。不得通过其他模块或装载顺序选择私有状态。
+
+私有实例的运行时身份由所属模块根的稳定身份与原有类型化身份共同决定。共享定义仍由实际提供方唯一提供。编译产物保存区分类型、反射与 Context 所需的归属信息，最终链接绑定实例，不要求按插件重新编译普通库，不改写输入文件。泛型声明和每个类型实参都参与具体类型的归属判定。独立编译的私有副本不参与跨模块 ODR 合并。共享声明使用的类型描述符和 GC 扫描表保留为 ABI 支持符号。模块内完成 ODR 选择后，Darwin 把这些已选的弱定义固定为本库的定义，避免装载器将兄弟库的描述符合并。ELF 在库内绑定已定义的引用。可执行程序和所有已加载模块仍共用一套 GC，见运行时规范 §2.8。
+
+反射身份沿用 immortal object 记录。key 的字段 1、2、3 分别保存 owner、role、结构路径。普通字符串和字节数组的 role 为 1、2。类型和声明身份的 role 为 3、4，字段 4 保存被描述的 exact type，声明身份只按模板归属。Context 表按现有 cell 的 exact type 顺序绑定。链接器通过定义符号和对象节内偏移定位这些常量，只在生成归档副本时写入实例值，普通字面量、代码和重定位保持不变。
+
+ConeRecord 的可选字段 6 保存由 C ABI 签名生成的 UTF-8 头文件正文。构建动态库根时，在输出旁发布 `<name>.slib` 和含 `scoop_library_init` 声明的 `<name>.h`。JSON 结果的 `kind` 为 `dynamic-library`，`slib` 和 `header` 分别指向这两个文件。直接 `scoop link` 使用已有的 .slib。每个带 C 入口的依赖库也生成自己的头文件。macOS 和 Linux 上共享的 runtime 库分别为 `libscoop_runtime.dylib` 和 `libscoop_runtime.so`，依赖库按 `lib<name>` 加平台后缀命名。发现同名输出时链接失败。Darwin 上同组库使用 `@rpath/<basename>` 依赖名，依次在宿主目录（`@executable_path`）和引用库目录（`@loader_path`）查找。这样从独立构建目录载入插件时也能复用宿主已部署的 runtime 和契约库。Linux 使用 SONAME 和 `$ORIGIN`。Linux 需要动态链接模式。独立根可只针对其依赖构建。除 dynamic-library 依赖外，用到模块加载入口的宿主也选择共享链接。共享链接按依赖优先顺序选择 ODR 提供者，保留完整 core 与动态依赖提供的后续绑定。各自的 image 表随定义它的模块发射，原生 image 符号包含对应的 Artifact 指纹。库根输出 `scoop_module_v1`，记录 runtime、元数据版本和精确产物闭包。公共依赖和 runtime 在部署目录中各放置一份，独立根共享实际提供方。运行期加载使用原生文件，不再读取 .slib。细节和分阶段验收见[独立模块设计](../dynamic-library/MODULES.md)。Windows、Wasm 和模块卸载不在本次范围。
 
 Wasm 链接先合并闭包内全部声明合同，在 Strong／ODR 选择及可达遍历中取得实际 C 根。仅在有根时按归档语义提供嵌入对象，使用 Emscripten 一次链接无 main 的 ES 模块，核对所需导出与物理类型。按运行时规范 §1.1，混合应用导入 C 内存和固定区基址，使用同一分配器。成员以重定位表示栈顶读写、局部地址和函数指针，链接时统一分配函数、表和全局量索引。混合程序从导入表的原长度起安装可达入口，函数取址只加一次表基址。接收 C 槽直接按物理签名间接调用。内部类型化分派与闭包不参与表槽分配。栈界和初始化状态在相对坐标中计算，公开地址只加一次基址。混合程序的固定字节用被动数据段在用户初始化之前写入，固定区覆盖实际数据尾端且满足全部对齐要求。纯程序默认输出 `<name>.wasm`，混合程序默认输出 `<name>.web/`，内含 `app.wasm`、`native.wasm`、`native.mjs`、装载入口 `app.mjs` 和资源文件名列表 `resources.json`。浏览器入口须异步编译和实例化应用模块，以便在主线程装载大型程序。独立宿主模块提供异步 `runScoopAsync`，保留同步 `runScoop` 供允许同步实例化的环境使用。两者共用参数、输出、退出和每实例隔离语义。显式输出路径保持原值。报告和更新记录区分文件、目录、入口和必需成员。链接键包含代码指纹、工具选择、实际库输入和装载模板。在输出锁内发布成功结果，禁止覆盖无关目录或以不同类型替换已有路径。
 
@@ -2223,7 +2231,7 @@ OdrMemberKey 为 `{1=group, 2=role, 3=typed discriminator}`，`OdrMemberId = H("
 
 链接器从已保存的初始化语义投影识别 eager／lazy 调度与单元的存储、调用和依赖。eager 启动单元保留；各 image 的五张登记表由同一最终成员集合产生。真实可达的 lazy 失败根和结果根在初始化之前登记。
 
-runtime metadata ABI 12、runtime ABI contract 39 的字段与启动协议由运行时规范 2.7、2.8、9.2 定义。RootEntry 的物理大小为 128 bytes，旧版 ABI 不可混用。每个 `.slib` 的机器对象保存完整候选 registration，metadata 保存链接所需的 identity 与物理归属；最终 image 表只包含选中的 producer records。
+runtime metadata ABI 12、runtime ABI contract 40 的字段与启动协议由运行时规范 2.7、2.8、9.2 定义。RootEntry 的物理大小为 128 bytes，旧版 ABI 不可混用。每个 `.slib` 的机器对象保存完整候选 registration，metadata 保存链接所需的 identity 与物理归属；最终 image 表只包含选中的 producer records。
 
 image、root entry、main body、root gateway、initializer、ensure、startup gateway 和 release hook 使用各自身份。根、cell、storage 和失败状态完整关联，不以可空函数指针或命名约定推断 unit kind。
 

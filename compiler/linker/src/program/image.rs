@@ -6,6 +6,7 @@ use scoop_slib::ProgramLinkArtifact;
 
 #[derive(Clone)]
 pub(crate) struct SelectedImage {
+    pub private: bool,
     pub name: String,
     pub coordinate: [Vec<u8>; 3],
     pub cone: [u8; 32],
@@ -15,7 +16,7 @@ pub(crate) struct SelectedImage {
 }
 
 impl SelectedImage {
-    pub(super) fn new(
+    pub(crate) fn new(
         artifact: &ProgramLinkArtifact,
         selected: &BTreeSet<ObjectDefinitionPlanId>,
         profile: &ValidatedFinalLinkProfile,
@@ -40,6 +41,7 @@ impl SelectedImage {
             ),
         ];
         Self {
+            private: false,
             name: object_symbol(production.image_symbol, profile),
             coordinate: [coordinate.group(), coordinate.name(), coordinate.version()]
                 .map(|part| part.as_bytes().to_vec()),
@@ -62,4 +64,12 @@ impl SelectedImage {
     pub(crate) fn references(&self) -> impl Iterator<Item = &String> {
         self.tables.iter().flatten()
     }
+}
+
+/// Bind a persistent local key to its independently linked module.
+pub(crate) fn instance(owner: scoop_identity::ConeIdentity, key: &[u8; 32]) -> [u8; 32] {
+    let mut bytes = [0; 64];
+    bytes[..32].copy_from_slice(owner.as_array());
+    bytes[32..].copy_from_slice(key);
+    *scoop_wire::sha256(&bytes).as_array()
 }

@@ -49,7 +49,9 @@ void scoop_metadata_prefix(const ScoopMetadataCheck *check, const void *record, 
                            size_t size) {
     scoop_metadata_range(check, record, 1, sizeof(ScoopDescriptorPrefixV1), 8, "prefix range");
     const ScoopDescriptorPrefixV1 *prefix = record;
-    if (prefix->magic != magic ||
+    bool private_image = magic == SCOOP_IMAGE_DESCRIPTOR_MAGIC_V1 &&
+                         prefix->magic == SCOOP_PRIVATE_IMAGE_MAGIC_V1;
+    if ((prefix->magic != magic && !private_image) ||
         prefix->abi_version != SCOOP_RUNTIME_METADATA_ABI_VERSION_V1 ||
         prefix->struct_size != size) {
         scoop_metadata_fatal(check, "prefix magic, ABI or exact size");

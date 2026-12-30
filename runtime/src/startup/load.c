@@ -77,7 +77,9 @@ static int32_t classify(const ScoopImageRegistry *registry, const ScoopImageDesc
             if (existing == image)
                 return r->initialization_failed ? SCOOP_APP_INIT_FAILED
                                                 : SCOOP_APP_INIT_ALREADY_INITIALIZED;
-            if (compare_cones(&existing->cone, &image->cone) == 0 ||
+            if ((existing->prefix.magic != SCOOP_PRIVATE_IMAGE_MAGIC_V1 &&
+                 image->prefix.magic != SCOOP_PRIVATE_IMAGE_MAGIC_V1 &&
+                 compare_cones(&existing->cone, &image->cone) == 0) ||
                 scoop_digest_equal(&existing->cone.identity, &image->cone.identity))
                 return SCOOP_MODULE_CONFLICT;
         }

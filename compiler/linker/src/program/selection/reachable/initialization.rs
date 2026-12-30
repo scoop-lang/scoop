@@ -58,8 +58,12 @@ impl InitializationMembers {
         closure: &ProgramLinkClosure,
         edges: &mut BTreeMap<Member, Vec<Member>>,
         pending: &mut Vec<Member>,
+        scope: Option<&BTreeSet<ConeIdentity>>,
     ) -> Result<(), LinkError> {
         for (artifact, _) in closure.artifacts() {
+            if scope.is_some_and(|cones| !cones.contains(&artifact.identity())) {
+                continue;
+            }
             for unit in &artifact.production().initializations {
                 let anchor = self.anchor(unit.unit())?;
                 if unit.schedule().gateway().is_some() {
@@ -74,6 +78,15 @@ impl InitializationMembers {
                     }
                 }
                 for &dependency in unit.dependencies() {
+                    if scope.is_some()
+                        && self
+                            .0
+                            .get(&Entity::initialization_unit(dependency))
+                            .is_some_and(BTreeSet::is_empty)
+                    {
+                        // The provider's shared image initializes its own units.
+                        continue;
+                    }
                     edges
                         .entry(anchor)
                         .or_default()
