@@ -1,0 +1,12 @@
+schema = 1
+[cone]
+group = "probe"
+name = "host"
+kind = "executable"
+version = "0.1.0"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"probe:api" = { path = "../api" }
+"probe:common" = { version = "=0.1.0", artifact = "../common.slib" }
+"probe:bridge" = { path = "../bridge" }

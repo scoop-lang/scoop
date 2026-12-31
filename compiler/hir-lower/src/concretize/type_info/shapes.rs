@@ -13,6 +13,7 @@ impl Concretizer<'_> {
     ) -> concrete::Expr {
         let fields = self.metadata_fields(result);
         let reference = self.type_reference_value(target, fields[0], origin);
+        let previous = self.reflected_declaration.replace(target);
         let annotations = self.type_nominal(target).map(|nominal| {
             self.source
                 .static_nominal_annotations(nominal, self.dependencies)
@@ -25,6 +26,7 @@ impl Concretizer<'_> {
             origin,
         );
         let shape = self.metadata_type_shape(target, fields[2], origin);
+        self.reflected_declaration = previous;
         self.metadata_record(result, vec![reference, annotations, shape], origin)
     }
 

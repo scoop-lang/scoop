@@ -18,7 +18,7 @@ impl Concretizer<'_> {
             unreachable!("TypeReferenceData.nominal has an Option type")
         };
         let nominal = self.type_nominal(target).map(|nominal| {
-            let id = self.metadata_string(nominal_identity(nominal), origin);
+            let id = self.declaration_identity(target, nominal_identity(nominal), origin);
             self.metadata_record(self.enums[option].type_arguments[0], vec![id], origin)
         });
         let nominal = self.metadata_option(fields[2], nominal, origin);

@@ -2,44 +2,131 @@
 //! Its artifact-qualified name makes the native loader bind every consumer
 //! to the exact shared contract used to compile it.
 use super::*;
+use crate::program::SelectedMembers;
 use crate::program::image::SelectedImage;
 use scoop_identity::ConeIdentity;
 use scoop_slib::{ConeKind, ProgramLinkClosure};
+use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::PathBuf;
 
+pub(crate) struct ModuleGroup {
+    pub owner: ConeIdentity,
+    pub cones: BTreeSet<ConeIdentity>,
+    pub selected: SelectedMembers,
+    pub imports: BTreeSet<usize>,
+    images: Vec<SelectedImage>,
+}
+
 pub(crate) struct ModuleImages {
-    groups: Vec<Vec<SelectedImage>>,
+    pub groups: Vec<ModuleGroup>,
     names: Vec<String>,
     exports: Vec<(String, String)>,
 }
 
 impl ModuleImages {
-    pub fn new(closure: &ProgramLinkClosure, inputs: &ProgramInputs<'_>) -> Option<Self> {
+    pub fn count(&self) -> usize {
+        self.names.len()
+    }
+
+    pub fn new(
+        closure: &ProgramLinkClosure,
+        inputs: &ProgramInputs<'_>,
+        profile: &ValidatedFinalLinkProfile,
+    ) -> Result<Option<Self>, LinkError> {
         if !inputs.selected.shared_runtime {
-            return None;
+            return Ok(None);
         }
-        let mut groups = vec![Vec::new()];
-        let mut root = Vec::new();
+        let artifacts: BTreeMap<_, _> = closure
+            .artifacts()
+            .map(|(a, _)| (a.identity(), a))
+            .collect();
+        let mut positions = BTreeMap::new();
+        let mut groups = Vec::new();
         let mut names = Vec::new();
-        for ((artifact, _), image) in closure.artifacts().zip(&inputs.final_images) {
-            let mut image = image.clone();
-            image.name.push('$');
-            for byte in artifact.manifest().artifact_fingerprint().as_array() {
-                write!(image.name, "{byte:02x}").unwrap();
-            }
-            names.push(image.name.clone());
-            if artifact.identity() == ConeIdentity::CORE {
-                groups[0].push(image);
-            } else if artifact.identity() != closure.root()
-                && artifact.manifest().cone().kind() == ConeKind::DynamicLibrary
+        let native: Vec<_> = inputs
+            .native
+            .files
+            .values()
+            .flat_map(|file| file.objects())
+            .flat_map(|(_, info, _, _)| info.requirements.iter().map(String::as_str))
+            .collect();
+        for (root, _) in closure.artifacts() {
+            let owner = root.identity();
+            if owner != ConeIdentity::CORE
+                && owner != closure.root()
+                && root.manifest().cone().kind() != ConeKind::DynamicLibrary
             {
-                groups.push(vec![image]);
-            } else {
-                root.push(image);
+                continue;
             }
+            // Stop at an import. Its static dependencies belong to that provider,
+            // even when the current module also depends on the same artifact.
+            let mut cones = BTreeSet::new();
+            let mut imports = BTreeSet::new();
+            let mut pending = vec![owner];
+            while let Some(id) = pending.pop() {
+                if let Some(&index) = positions.get(&id) {
+                    imports.insert(index);
+                } else if cones.insert(id) {
+                    pending.extend(
+                        artifacts[&id]
+                            .manifest()
+                            .direct_dependencies()
+                            .iter()
+                            .map(|d| d.identity()),
+                    );
+                }
+            }
+            if owner != ConeIdentity::CORE {
+                imports.insert(0);
+            }
+            positions.insert(owner, groups.len());
+            let mut included = cones.clone();
+            included.insert(ConeIdentity::CORE);
+            let selected = SelectedMembers::for_module(closure, &included, native.iter().copied())?;
+            let mut images = Vec::new();
+            let mut local = BTreeMap::new();
+            for &id in &cones {
+                if id != owner {
+                    local.insert(
+                        *id.as_array(),
+                        crate::program::image::instance(owner, id.as_array()),
+                    );
+                }
+            }
+            for (artifact, _) in closure.artifacts() {
+                let cone = artifact.identity();
+                if !cones.contains(&cone) {
+                    continue;
+                }
+                let mut image = SelectedImage::new(artifact, selected.definitions(cone), profile);
+                write!(
+                    image.name,
+                    "${}",
+                    artifact.manifest().artifact_fingerprint()
+                )
+                .unwrap();
+                if cone != owner {
+                    image.private = true;
+                    image.cone = local[&image.cone];
+                    write!(image.name, "${owner}").unwrap();
+                }
+                for dep in &mut image.dependencies {
+                    if let Some(&scoped) = local.get(dep) {
+                        *dep = scoped;
+                    }
+                }
+                names.push(image.name.clone());
+                images.push(image);
+            }
+            groups.push(ModuleGroup {
+                owner,
+                cones,
+                selected,
+                imports,
+                images,
+            });
         }
-        groups.push(root);
         let prefix = inputs.symbol("scoop_bind_");
         let mut exports = Vec::new();
         if closure.root_kind() == ConeKind::DynamicLibrary {
@@ -56,11 +143,11 @@ impl ModuleImages {
                 }
             }
         }
-        Some(Self {
+        Ok(Some(Self {
             groups,
             names,
             exports,
-        })
+        }))
     }
 
     pub(super) fn declare(&self, source: &mut String) -> BTreeSet<String> {
@@ -99,7 +186,7 @@ impl ModuleImages {
         source.push_str(images::TYPES);
         images::emit(
             &mut source,
-            &self.groups[index],
+            &self.groups[index].images,
             startup_section(profile.target()),
             true,
         );

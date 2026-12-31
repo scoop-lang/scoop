@@ -68,7 +68,12 @@ pub(super) fn emit(source: &mut String, images: &[SelectedImage], section: &str,
         writeln!(source, "const ScoopImageDescriptorV1 image_{index} __asm__(\"{}\") __attribute__((used, visibility(\"{visibility}\"), section(\"{section}\"))) = {{", image.name).unwrap();
         writeln!(
             source,
-            "    UINT64_C(0x53434f4f50494d47), {}, 192,\n    {{",
+            "    UINT64_C(0x{:x}), {}, 192,\n    {{",
+            if image.private {
+                0x53434f4f50505256u64
+            } else {
+                0x53434f4f50494d47
+            },
             scoop_lir::RUNTIME_METADATA_ABI_VERSION_V1
         )
         .unwrap();

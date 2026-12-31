@@ -1,0 +1,11 @@
+package probe.plugin
+
+import probe.api.*
+import probe.common.*
+
+@Export(abi = "c", name = "profile_plugin_v1")
+public fun plugin(): GcHandle<Probe> {
+    @Unsafe {
+        return getGcHandle<Probe>(makeProbe())
+    }
+}

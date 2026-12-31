@@ -1,0 +1,7 @@
+package probe.bridge
+
+import probe.api.*
+import probe.common.*
+
+@Export
+public fun bridgeProbe(): Probe = makeProbe()

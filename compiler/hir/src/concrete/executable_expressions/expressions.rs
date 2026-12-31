@@ -166,6 +166,7 @@ impl<'a> Traversal<'a> {
             | ExprKind::EmbeddedFileArrayLiteral(_)
             | ExprKind::StringLiteral { .. }
             | ExprKind::TypeIdentityLiteral(_)
+            | ExprKind::DeclarationIdentityLiteral(..)
             | ExprKind::IntegerLiteral(_)
             | ExprKind::CharLiteral(_)
             | ExprKind::FloatLiteral(_)

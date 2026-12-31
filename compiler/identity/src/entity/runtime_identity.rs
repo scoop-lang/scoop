@@ -373,17 +373,38 @@ impl WireEncode for ImmortalObjectOwner {
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum ImmortalObjectRole {
+pub enum ImmortalObjectRole<I = PersistentExactTypeId> {
     StringConstant,
     ArrayConstant,
+    TypeIdentity(I),
+    DeclarationIdentity(I),
 }
 
-impl WireEncode for ImmortalObjectRole {
-    fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.unsigned(match self {
-            Self::StringConstant => 1,
-            Self::ArrayConstant => 2,
-        })
+impl<I: WireEncode> ImmortalObjectRole<I> {
+    fn encode_key(
+        &self,
+        encoder: &mut Encoder,
+        owner: &impl WireEncode,
+        path: &StructuralDefinitionPath,
+    ) -> Result<(), scoop_wire::cbor::EncodeError> {
+        let (tag, subject) = match self {
+            Self::StringConstant => (1, None),
+            Self::ArrayConstant => (2, None),
+            Self::TypeIdentity(id) => (3, Some(id)),
+            Self::DeclarationIdentity(id) => (4, Some(id)),
+        };
+        encoder.map(3 + u64::from(subject.is_some()))?;
+        encoder.field(1)?;
+        owner.encode(encoder)?;
+        encoder.field(2)?;
+        encoder.unsigned(tag)?;
+        encoder.field(3)?;
+        path.encode(encoder)?;
+        if let Some(id) = subject {
+            encoder.field(4)?;
+            id.encode(encoder)?;
+        }
+        Ok(())
     }
 }
 
@@ -395,6 +416,27 @@ pub struct ImmortalObjectKey {
 }
 
 impl ImmortalObjectKey {
+    pub const fn role(&self) -> ImmortalObjectRole {
+        self.role
+    }
+
+    pub const fn reflection(
+        owner: ImmortalObjectOwner,
+        path: StructuralDefinitionPath,
+        subject: PersistentExactTypeId,
+        nominal: bool,
+    ) -> Self {
+        Self {
+            owner,
+            path,
+            role: if nominal {
+                ImmortalObjectRole::DeclarationIdentity(subject)
+            } else {
+                ImmortalObjectRole::TypeIdentity(subject)
+            },
+        }
+    }
+
     pub const fn string_constant(
         owner: ImmortalObjectOwner,
         path: StructuralDefinitionPath,
@@ -424,13 +466,7 @@ impl ImmortalObjectKey {
 
 impl WireEncode for ImmortalObjectKey {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(3)?;
-        encoder.field(1)?;
-        self.owner.encode(encoder)?;
-        encoder.field(2)?;
-        self.role.encode(encoder)?;
-        encoder.field(3)?;
-        self.path.encode(encoder)
+        self.role.encode_key(encoder, &self.owner, &self.path)
     }
 }
 

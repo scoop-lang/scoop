@@ -14,6 +14,7 @@ impl SelectedMembers {
         &mut self,
         closure: &ProgramLinkClosure,
         native_references: impl Iterator<Item = &'a str>,
+        scope: Option<&BTreeSet<ConeIdentity>>,
     ) -> Result<(), LinkError> {
         let mut owners = BTreeMap::<&[u8], Member>::new();
         let mut references = BTreeMap::<Member, Vec<&[u8]>>::new();
@@ -112,7 +113,7 @@ impl SelectedMembers {
                 companions.entry(member).or_default().push(*registration);
             }
         }
-        initializations.connect(closure, &mut companions, &mut pending)?;
+        initializations.connect(closure, &mut companions, &mut pending, scope)?;
         pending
             .extend(native_references.filter_map(|symbol| owners.get(symbol.as_bytes()).copied()));
         let reached = scoop_lir::link_selection::reachable(pending, |member, pending| {

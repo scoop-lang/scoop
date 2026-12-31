@@ -1,0 +1,8 @@
+package probe.api
+
+@Export
+public interface Probe {
+    public fun append(label: String): String !{Throw<Throwable>}
+    public fun inspect(other: Probe): String !{Throw<Throwable>}
+    public fun report(other: Probe): String !{Throw<Throwable>}
+}

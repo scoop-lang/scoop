@@ -1,0 +1,86 @@
+schema = 1
+name = "plugin-private-dependencies"
+inputs = ["src"]
+tools = ["scoop", "scoopc"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
+tags = ["dynamic-library", "abi", "gc", "compiler-correctness"]
+
+[[steps]]
+name = "prepare"
+files = [{copy = {from = "${fixture}/src", to = "${work}/src"}}]
+
+[[steps]]
+name = "common"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/common", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/src/common.slib", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "host"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/host", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/app/host", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "one"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/one", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/one/libone.so", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "two"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/two", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/two/libtwo.so", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "forward"
+argv = ["${work}/app/host", "${work}/one/libone.so", "${work}/two/libtwo.so"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = """H
+P
+false false false false false true
+A
+B
+AA
+false false false false false true
+false false false false false true
+true true true true true true
+AAC
+PQ
+HI
+"""
+stderr = ""
+
+[[steps]]
+name = "reverse"
+argv = ["${work}/app/host", "${work}/two/libtwo.so", "${work}/one/libone.so"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = """H
+P
+false false false false false true
+A
+B
+AA
+false false false false false true
+false false false false false true
+true true true true true true
+AAC
+PQ
+HI
+"""
+stderr = ""

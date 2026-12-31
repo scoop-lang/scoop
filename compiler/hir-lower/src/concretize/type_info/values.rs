@@ -159,13 +159,30 @@ impl Concretizer<'_> {
         )
     }
 
+    pub(super) fn declaration_identity(
+        &mut self,
+        subject: concrete::TypeId,
+        text: String,
+        origin: export::ConcreteExpressionOrigin,
+    ) -> concrete::Expr {
+        let ty = self.lower_type(self.source.string, &[]);
+        value(
+            concrete::ExprKind::DeclarationIdentityLiteral(subject, text),
+            ty,
+            origin,
+        )
+    }
+
     pub(super) fn metadata_identity(
         &mut self,
         ty: concrete::TypeId,
         identity: String,
         origin: export::ConcreteExpressionOrigin,
     ) -> concrete::Expr {
-        let identity = self.metadata_string(identity, origin);
+        let identity = match self.reflected_declaration {
+            Some(subject) => self.declaration_identity(subject, identity, origin),
+            None => self.metadata_string(identity, origin),
+        };
         self.metadata_record(ty, vec![identity], origin)
     }
 

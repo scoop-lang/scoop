@@ -183,7 +183,21 @@ impl WireEncode for Members<'_, '_> {
         }
         encoder.array(self.objects.len() as u64)?;
         for object in self.objects {
-            object.digest().encode(encoder)?;
+            // The source member is immutable. Include just the bindings
+            // that can change its materialization in this module.
+            if let crate::program::ObjectBytes::Instance { owner, fixups, .. } = &object.bytes {
+                encoder.array(3)?;
+                object.digest().encode(encoder)?;
+                owner.encode(encoder)?;
+                encoder.array(fixups.len() as u64)?;
+                for (symbol, binding) in fixups {
+                    encoder.array(2)?;
+                    encoder.text(symbol)?;
+                    binding.encode(encoder)?;
+                }
+            } else {
+                object.digest().encode(encoder)?;
+            }
         }
         Ok(())
     }

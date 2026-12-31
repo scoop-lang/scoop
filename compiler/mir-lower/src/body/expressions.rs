@@ -115,8 +115,10 @@ impl BodyLowerer<'_> {
                 smir::ExprKind::StringConst(id)
             }
             hir::ExprKind::TypeIdentityLiteral(ty) => {
-                let value = self.module.exact_type_identities[*ty].id().to_string();
-                smir::ExprKind::StringConst(self.intern_current_string(value))
+                smir::ExprKind::StringConst(self.reflection_identity(*ty, None))
+            }
+            hir::ExprKind::DeclarationIdentityLiteral(ty, name) => {
+                smir::ExprKind::StringConst(self.reflection_identity(*ty, Some(name)))
             }
             hir::ExprKind::IntegerLiteral(value) => {
                 smir::ExprKind::IntegerLiteral(lower_integer_constant(*value))

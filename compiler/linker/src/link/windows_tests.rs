@@ -309,6 +309,7 @@ fn validate_pe(profile: &ValidatedFinalLinkProfile, scratch: &Path) {
     );
     let images: Vec<_> = (0..2)
         .map(|index| SelectedImage {
+            private: false,
             name: format!("scoop$test$image${index}"),
             coordinate: [
                 b"test".to_vec(),

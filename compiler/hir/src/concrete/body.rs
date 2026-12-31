@@ -163,6 +163,7 @@ pub enum ExprKind {
     /// String bytes of this complete type's persistent identity. The common
     /// exact-type table resolves it before MIR emits an ordinary StringConst.
     TypeIdentityLiteral(TypeId),
+    DeclarationIdentityLiteral(TypeId, String),
     IntegerLiteral(HirIntegerConstant),
     BoolLiteral(bool),
     CharLiteral(char),

@@ -3407,6 +3407,10 @@ argv 已完成 shell 分词。支持 --name=value／--name value、-pvalue／-p=
 
 使用同一共享 runtime 和精确契约产物的独立动态库可按[运行时规范 §2.8](SCOOP-RUNTIME-SPEC.md)在启动时组合或运行中加入。按名称查找的 C 入口遵守 §13.8，调用方必须使用声明的原型和调用约定。工厂可将 `GcHandle<T>` 交给持有同一导出类型或接口 T 的宿主，消费句柄后照常调用 T。运行时装载不改变源码导入和重载解析。macOS 和 Linux 的 core 提供 `DynamicLibrary.start(paths)` 批量登记和 `DynamicLibrary.load(path)`。`@Unsafe` 下 `library.function<FunPtr<F>>(name)` 要求调用方给出匹配 C 导出的 cdecl 函数指针类型，`library.create<T>(name)` 调用无参且移交 `GcHandle<T>` 的 cdecl 工厂。加载失败抛出 IllegalStateException，查无导出抛出 IllegalArgumentException。工厂返回的句柄在转成 T 前消费一次，实际对象不满足 T 时抛出 ClassCastException。
 
+**插件的普通依赖。** 在共享 runtime 下，宿主和每个 `dynamic-library` 各自拥有经普通 `library` 边可达的静态依赖。遇到 core 或动态库时只引用其提供方。同一模块经多条路径引用同一个普通库只形成一个实例。不同模块可以从同一份预编译库得到不同实例，各自拥有具体类型、`object`、companion、顶层存储与初始化状态。重复加载同一模块复用原状态。需在插件间共享的状态由宿主或共同依赖的动态库提供。
+
+共享契约由一份实际定义提供。插件可通过共享接口传递私有对象。另一模块的同名私有类型与其不同，`is`、转换、异常匹配、反射身份、泛型实参和 Context 键均遵守此区分。仅由共享声明组成的键不随调用模块变化。私有依赖类型不得出现在跨模块导出签名中。现有加载、C 工厂与句柄转交规则不变。模块隔离不隔离进程资源或外部原生共享库的全局状态。
+
 ### 13.1 `@Intrinsic`
 
 ```
