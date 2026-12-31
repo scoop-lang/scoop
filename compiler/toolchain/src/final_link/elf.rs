@@ -63,15 +63,6 @@ impl<'a> GnuElfLinkPlan<'a> {
         }
     }
 
-    pub(super) fn configure_command(
-        &self,
-        command: &mut Command,
-        scratch: &Path,
-        output: &Path,
-    ) -> Result<(), ToolchainError> {
-        self.configure_module(command, scratch, output, None)
-    }
-
     pub(super) fn configure_module(
         &self,
         command: &mut Command,
@@ -151,7 +142,7 @@ mod tests {
         let scratch = tempfile::tempdir().unwrap();
         let executable = scratch.path().join("libscoop-example.so");
         let mut command = Command::new("cc");
-        plan.configure_command(&mut command, scratch.path(), &executable)
+        plan.configure_module(&mut command, scratch.path(), &executable, None)
             .unwrap();
         let command = command
             .get_args()

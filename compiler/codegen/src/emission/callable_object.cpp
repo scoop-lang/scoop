@@ -12,7 +12,9 @@
 #include "llvm/CodeGen/TargetOpcodes.h"
 #include "llvm/CodeGen/TargetPassConfig.h"
 #include "llvm/IR/Constants.h"
+#include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/LegacyPassManager.h"
+#include "llvm/IR/ReplaceConstant.h"
 #include "llvm/IR/Module.h"
 #include "llvm/MC/MCStreamer.h"
 #include "llvm/MC/TargetRegistry.h"
@@ -24,6 +26,34 @@ using namespace llvm;
 
 namespace {
 using RecordSite = void (*)(void *, LLVMValueRef, uint64_t);
+
+// The MSVC backend normally assumes all data addresses fit in a signed
+// RIP displacement. An independently produced SLIB cannot know which of
+// those definitions the final link will import. Use local pointer constants
+// (the equivalent of MinGW .refptr) so only ADDR64 data needs rebinding.
+static void indirectExternalData(Function &F) {
+  Module &M = *F.getParent();
+  SmallVector<Constant *> Globals;
+  for (GlobalVariable &G : M.globals())
+    if (G.isDeclaration() && !G.isThreadLocal() && !G.use_empty())
+      Globals.push_back(&G);
+  convertUsersOfConstantsToInstructions(Globals, &F);
+  IRBuilder<> Builder(&*F.getEntryBlock().getFirstInsertionPt());
+  for (Constant *G : Globals) {
+    SmallVector<Use *> Uses;
+    for (Use &U : G->uses())
+      if (auto *I = dyn_cast<Instruction>(U.getUser()); I && I->getFunction() == &F)
+        Uses.push_back(&U);
+    if (Uses.empty())
+      continue;
+    auto *Slot = new GlobalVariable(M, G->getType(), true,
+                                    GlobalValue::PrivateLinkage, G, "scoop.refptr");
+    Slot->setExternallyInitialized(true);
+    auto *Address = Builder.CreateLoad(G->getType(), Slot);
+    for (Use *U : Uses)
+      U->set(Address);
+  }
+}
 
 class CallableSites final : public AsmPrinterHandler {
   Function &Owner;
@@ -68,6 +98,8 @@ scoop_emit_callable_object(LLVMTargetMachineRef Target, LLVMModuleRef Module,
   auto &TM = *reinterpret_cast<TargetMachine *>(Target);
   auto &M = *unwrap(Module);
   M.setDataLayout(TM.createDataLayout());
+  if (TM.getTargetTriple().isWindowsMSVCEnvironment())
+    indirectExternalData(*unwrap<Function>(Owner));
   SmallVector<char, 0> Bytes;
   raw_svector_ostream Stream(Bytes);
   legacy::PassManager PM;

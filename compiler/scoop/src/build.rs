@@ -466,6 +466,11 @@ fn output_path(
                 scoop_lir::NativeObjectFormat::Elf32 | scoop_lir::NativeObjectFormat::Elf64 => {
                     format!("lib{name}.so")
                 }
+                scoop_lir::NativeObjectFormat::Coff64
+                    if graph.root_kind() == RequestedConeKind::DynamicLibrary =>
+                {
+                    format!("lib{name}.dll")
+                }
                 scoop_lir::NativeObjectFormat::Coff64 => format!("{name}.dll"),
             };
         } else if native.native_object_format() == scoop_lir::NativeObjectFormat::Wasm {

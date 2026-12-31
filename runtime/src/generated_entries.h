@@ -67,6 +67,12 @@ extern SCOOP_THREAD_LOCAL ScoopPollState *scoop_rt_poll_state;
 /* Native address of the existing thread root, not another managed root. */
 struct ScoopTaskContext;
 extern SCOOP_THREAD_LOCAL struct ScoopTaskContext **scoop_rt_context_slot;
+#ifdef _WIN32
+/* PE TLS offsets are relative to the defining DLL's TLS index. */
+ScoopAllocationContext *scoop_rt_get_allocation_context(void);
+ScoopPollState *scoop_rt_get_poll_state(void);
+struct ScoopTaskContext **scoop_rt_get_context_slot(void);
+#endif
 extern _Atomic(uint32_t) scoop_thread_world_phase;
 extern _Atomic(uint64_t) scoop_thread_gc_epoch;
 

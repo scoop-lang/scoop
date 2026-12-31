@@ -1,6 +1,6 @@
 # 独立构建的 Scoop 模块
 
-目标是在 macOS 和 Linux 的同一进程内，让不知道彼此的两个原生库通过一个公开的 Scoop 契约交换对象。前三阶段交付加载，后两阶段描述将来的关闭与卸载。语言边界见[语言规范 §13.0](../specs/SCOOP-SPEC.md)，登记见[运行时规范 §2.8](../specs/SCOOP-RUNTIME-SPEC.md)，交付见[实现规范 §2.8](../specs/SCOOP-IMPL-SPEC.md)。
+在 macOS、Linux、Windows、iOS、Android 和 HarmonyOS 上，两个独立构建的原生库可以在同一进程内通过公开的 Scoop 契约交换对象。前三阶段交付加载，后两阶段描述将来的关闭与卸载。语言边界见[语言规范 §13.0](../specs/SCOOP-SPEC.md)，登记见[运行时规范 §2.8](../specs/SCOOP-RUNTIME-SPEC.md)，交付见[实现规范 §2.8](../specs/SCOOP-IMPL-SPEC.md)。
 
 ## 1　独立构建和分发
 
@@ -13,7 +13,7 @@
 
 ## 2　启动时组合
 
-C 宿主链接共享 runtime，向 `scoop_module_start` 传一组原生路径。用 `RTLD_NOW | RTLD_LOCAL` 打开各库，预检整个集合，去重后按已有依赖顺序处理，独立节点按坐标确定次序。共享堆、线程系统和回调系统只启动一次。普通单根 `scoop_library_init` 也是有效的入口。Scoop 程序可在 main 开头用同一个批量接口增加初始模块。既有 executable / native-app 的静态依赖先于其用户入口完成登记。
+C 宿主链接共享 runtime，向 `scoop_module_start` 传一组原生路径。Windows 通过 `LoadLibraryExW` 打开各库，其他平台使用 `dlopen` 和 `RTLD_NOW | RTLD_LOCAL`。运行时预检整个集合，去重后按已有依赖顺序处理，独立节点按坐标确定次序。共享堆、线程系统和回调系统只启动一次。普通单根 `scoop_library_init` 也是有效的入口。Scoop 程序可在 main 开头用同一个批量接口增加初始模块。既有 executable / native-app 的静态依赖先于其用户入口完成登记。
 
 首次启动前的预检失败允许换一组库重新启动。首次启动已经进入用户初始化后发生失败时，runtime 保持启动失败状态，宿主需结束本次运行。成功以后，各库的 C 导出可从外部线程使用。同一模块重复加载复用已登记的状态，无需新链接一个认识所有插件的 bundle。预检失败不会执行本批用户代码。OS 构造函数中不能进入 Scoop。只装载原生文件不会启动或发布业务入口。
 

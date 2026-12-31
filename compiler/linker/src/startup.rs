@@ -163,16 +163,25 @@ impl StartupObject {
                     .native_symbol_normalization()
                     .compiler_generated_object_symbol("scoop_module_v1"),
             );
+            let (binding_type, binding) = if windows {
+                // A PE import thunk is local to its caller. Keep the loader's
+                // slot so the registry can compare the actual function address.
+                source.push_str("extern int32_t (*__imp_scoop_rt_init_library)(const ScoopImageDescriptorV1 *const *, uint64_t, uint32_t);\n");
+                references.insert("__imp_scoop_rt_init_library".to_string());
+                ("**binding", "&__imp_scoop_rt_init_library")
+            } else {
+                ("*binding", "&scoop_rt_init_library")
+            };
             source.push_str(&format!(
                 r#"
 __attribute__((used, visibility("default")))
 const struct {{
     uint32_t version, metadata, runtime, trace;
-    int32_t (*binding)(const ScoopImageDescriptorV1 *const *, uint64_t, uint32_t);
+    int32_t ({binding_type})(const ScoopImageDescriptorV1 *const *, uint64_t, uint32_t);
     const ScoopImageDescriptorV1 *const *images;
     uint64_t count;
     const ScoopExportV1 *exports;
-}} scoop_module_v1 = {{1, {}, {}, {}, &scoop_rt_init_library, scoop_program_images, {image_count}, module_exports}};
+}} scoop_module_v1 = {{1, {}, {}, {}, {binding}, scoop_program_images, {image_count}, module_exports}};
 "#,
                 scoop_lir::RUNTIME_METADATA_ABI_VERSION_V1,
                 scoop_lir::RUNTIME_ABI_VERSION,

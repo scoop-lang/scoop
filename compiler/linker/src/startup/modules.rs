@@ -15,13 +15,13 @@ pub(crate) struct ModuleGroup {
     pub cones: BTreeSet<ConeIdentity>,
     pub selected: SelectedMembers,
     pub imports: BTreeSet<usize>,
-    images: Vec<SelectedImage>,
+    pub(crate) images: Vec<SelectedImage>,
+    pub(crate) exports: Vec<(String, String)>,
 }
 
 pub(crate) struct ModuleImages {
     pub groups: Vec<ModuleGroup>,
     names: Vec<String>,
-    exports: Vec<(String, String)>,
 }
 
 impl ModuleImages {
@@ -125,29 +125,28 @@ impl ModuleImages {
                 selected,
                 imports,
                 images,
+                exports: Vec::new(),
             });
         }
         let prefix = inputs.symbol("scoop_bind_");
-        let mut exports = Vec::new();
-        if closure.root_kind() == ConeKind::DynamicLibrary {
-            for (id, owner) in inputs.native.embedded_owners() {
-                if owner != closure.root() {
-                    continue;
-                }
-                for (_, info, _, _) in inputs.native.files[&id].objects() {
-                    for symbol in info.definitions.keys() {
-                        if let Some(name) = symbol.strip_prefix(&prefix) {
-                            exports.push((name.to_owned(), inputs.symbol(name)));
-                        }
+        for (id, owner) in inputs.native.embedded_owners() {
+            let Some(&index) = positions.get(&owner) else {
+                continue;
+            };
+            if artifacts[&owner].manifest().cone().kind() != ConeKind::DynamicLibrary {
+                continue;
+            }
+            for (_, info, _, _) in inputs.native.files[&id].objects() {
+                for symbol in info.definitions.keys() {
+                    if let Some(name) = symbol.strip_prefix(&prefix) {
+                        groups[index]
+                            .exports
+                            .push((name.to_owned(), inputs.symbol(name)));
                     }
                 }
             }
         }
-        Ok(Some(Self {
-            groups,
-            names,
-            exports,
-        }))
+        Ok(Some(Self { groups, names }))
     }
 
     pub(super) fn declare(&self, source: &mut String) -> BTreeSet<String> {
@@ -160,7 +159,15 @@ impl ModuleImages {
         }
         let mut references: BTreeSet<_> = self.names.iter().cloned().collect();
         source.push_str("typedef struct { const char *name; void *address; } ScoopExportV1;\n");
-        for (index, (_, symbol)) in self.exports.iter().enumerate() {
+        let exports = &self.groups.last().expect("root image").exports;
+        for (index, (name, symbol)) in exports.iter().enumerate() {
+            // A named static array keeps the bytes internal even on MSVC,
+            // where a plain string literal can become a global COMDAT.
+            writeln!(
+                source,
+                "static const char export_name_{index}[] = \"{name}\";"
+            )
+            .unwrap();
             writeln!(
                 source,
                 "extern void export_{index}(void) __asm__(\"{symbol}\");"
@@ -169,8 +176,12 @@ impl ModuleImages {
             references.insert(symbol.clone());
         }
         source.push_str("static const ScoopExportV1 module_exports[] = {\n");
-        for (index, (name, _)) in self.exports.iter().enumerate() {
-            writeln!(source, "    {{\"{name}\", (void *)&export_{index}}},").unwrap();
+        for index in 0..exports.len() {
+            writeln!(
+                source,
+                "    {{export_name_{index}, (void *)&export_{index}}},"
+            )
+            .unwrap();
         }
         source.push_str("    {0, 0}\n};\n");
         references
@@ -190,6 +201,9 @@ impl ModuleImages {
             startup_section(profile.target()),
             true,
         );
+        if index != 0 && matches!(profile, ValidatedFinalLinkProfile::Windows(w) if w.microsoft()) {
+            source.push_str(include_str!("pe_imports.c"));
+        }
         compile_source(&source, profile, directory, &format!("images-{index}"))
     }
 }

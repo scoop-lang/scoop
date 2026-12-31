@@ -146,7 +146,7 @@ scoop new api --group dev.example --kind dynamic-library
 scoop build api --release
 ```
 
-`Cone.toml` 中的 `kind = "dynamic-library"` 允许把该库作为其他 Cone 的依赖。对外提供的类型和函数用 `@Export` 标记，C 入口用 `@Export(abi = "c")`。macOS 和 Linux 上，一次最终链接可生成使用同一份 runtime 和 GC 的多个库。接入方式和两类宿主示例见[动态库使用说明](docs/dynamic-library/USAGE.md)。
+`Cone.toml` 中的 `kind = "dynamic-library"` 允许把该库作为其他 Cone 的依赖。对外提供的类型和函数用 `@Export` 标记，C 入口用 `@Export(abi = "c")`。macOS、Linux、Windows、iOS、Android 和 HarmonyOS 上，一次最终链接可生成使用同一份 runtime 和 GC 的多个库。接入方式和两类宿主示例见[动态库使用说明](docs/dynamic-library/USAGE.md)。
 
 ## 交叉编译 ARMv7 和 WASI
 

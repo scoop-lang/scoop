@@ -208,7 +208,7 @@ def environment(repo, work, fixtures, args):
     if target_os in {"linux", "windows"}:
         if args.unwind_prefix:
             common["link_args"] += ["--unwind-prefix", str(args.unwind_prefix.resolve())]
-    elif apple is None:
+    elif apple is None and target_os not in {"android", "hmos"}:
         raise EnvironmentError(f"no fixture final-link companion for target OS {target_os!r}")
     if args.linker:
         common["link_args"] += ["--linker", str(args.linker.resolve())]

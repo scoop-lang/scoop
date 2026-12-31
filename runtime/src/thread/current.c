@@ -6,6 +6,14 @@ static SCOOP_THREAD_LOCAL ScoopThreadState *bound_thread;
 SCOOP_THREAD_LOCAL ScoopPollState *scoop_rt_poll_state;
 SCOOP_THREAD_LOCAL struct ScoopTaskContext **scoop_rt_context_slot;
 
+#ifdef _WIN32
+ScoopAllocationContext *scoop_rt_get_allocation_context(void) {
+    return scoop_rt_allocation_context;
+}
+ScoopPollState *scoop_rt_get_poll_state(void) { return scoop_rt_poll_state; }
+struct ScoopTaskContext **scoop_rt_get_context_slot(void) { return scoop_rt_context_slot; }
+#endif
+
 void scoop_thread_bind(ScoopThreadState *state) {
     bound_thread = state;
     scoop_gc_mutator_bind(state->mutator);

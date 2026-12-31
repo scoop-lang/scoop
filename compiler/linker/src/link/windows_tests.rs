@@ -415,7 +415,16 @@ fn validate_pe(profile: &ValidatedFinalLinkProfile, scratch: &Path) {
         Ok(archives)
     };
     let archives = build_archives().unwrap();
-    let traced = pe::link(windows, &inputs, &archives, &executable, Some(&pdb), false).unwrap();
+    let traced = pe::link(
+        windows,
+        &inputs,
+        &archives,
+        &executable,
+        Some(&pdb),
+        false,
+        None,
+    )
+    .unwrap();
     assert_eq!(archives.len(), 2);
     assert_ne!(archives[0].file_name(), archives[1].file_name());
     let members: usize = archives

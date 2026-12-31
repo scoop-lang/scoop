@@ -29,13 +29,19 @@ pub(crate) fn configure_cxx(command: &mut Command, c: &ValidatedCBridgeToolchain
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct CrtObjects {
+    pub(crate) start: Vec<PathBuf>,
+    pub(crate) end: Vec<PathBuf>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SdkLibraries {
     pub(crate) system: PathBuf,
     pub(crate) cxx: PathBuf,
     pub(crate) builtins: PathBuf,
     pub(crate) unwind: PathBuf,
-    pub(crate) start: Vec<PathBuf>,
-    pub(crate) end: Vec<PathBuf>,
+    pub(crate) program: Option<CrtObjects>,
+    pub(crate) library: CrtObjects,
     pub(crate) interpreter: &'static str,
     pub(crate) options: &'static [&'static str],
 }
@@ -90,14 +96,15 @@ impl SdkLibraries {
         if android {
             let cxx = sysroot.join("usr/lib/aarch64-linux-android");
             let system = cxx.join("30");
-            let (start, end) = if executable {
-                ("crtbegin_dynamic.o", "crtend_android.o")
-            } else {
-                ("crtbegin_so.o", "crtend_so.o")
-            };
             Ok(Self {
-                start: vec![system.join(start)],
-                end: vec![system.join(end)],
+                program: executable.then(|| CrtObjects {
+                    start: vec![system.join("crtbegin_dynamic.o")],
+                    end: vec![system.join("crtend_android.o")],
+                }),
+                library: CrtObjects {
+                    start: vec![system.join("crtbegin_so.o")],
+                    end: vec![system.join("crtend_so.o")],
+                },
                 system,
                 cxx,
                 builtins,
@@ -112,15 +119,20 @@ impl SdkLibraries {
         } else {
             let system = sysroot.join("usr/lib").join(SDK_TARGET);
             let cxx = root.join("llvm/lib").join(SDK_TARGET);
-            let mut start = Vec::new();
-            if executable {
-                start.push(system.join("Scrt1.o"));
-            }
-            start.push(system.join("crti.o"));
-            start.push(compiler_rt.join("clang_rt.crtbegin.o"));
-            Ok(Self {
-                start,
+            let library = CrtObjects {
+                start: vec![
+                    system.join("crti.o"),
+                    compiler_rt.join("clang_rt.crtbegin.o"),
+                ],
                 end: vec![compiler_rt.join("clang_rt.crtend.o"), system.join("crtn.o")],
+            };
+            Ok(Self {
+                program: executable.then(|| {
+                    let mut crt = library.clone();
+                    crt.start.insert(0, system.join("Scrt1.o"));
+                    crt
+                }),
+                library,
                 system,
                 unwind: cxx.join("libunwind.a"),
                 cxx,
@@ -129,7 +141,6 @@ impl SdkLibraries {
                 options: &[
                     "-nostdlib",
                     "-Wl,--exclude-libs,libc++_static.a:libc++abi.a:libunwind.a:libclang_rt.builtins.a",
-                    "-Wl,-rpath,$ORIGIN",
                 ],
             })
         }

@@ -2,7 +2,7 @@
 
 一个 Scoop 程序可以分布在多个原生文件中。例如，A 创建 `Packet` 和 `Step` 的私有实现，B 用 `Step` 调用 A，宿主也可以实现同一个接口。三方共享契约库导出的类型、堆和线程登记。可以在调用链中收集并移动对象，也可以在另一个 Scoop 模块捕获异常。
 
-macOS 和 Linux 支持在编译时声明依赖，也支持**独立构建各个库，在启动时或运行中加载**。同一进程用一份 runtime、一份 core 和一份公共契约库。库一旦登记就保持装载，进程退出时结束。关闭与卸载的设计见[独立模块](MODULES.md)。
+macOS、Linux、Windows、iOS、Android 和 HarmonyOS 支持在编译时声明依赖，也支持**独立构建各个库，在启动时或运行中加载**。同一进程用一份 runtime、一份 core 和一份公共契约库。库一旦登记就保持装载，进程退出时结束。关闭与卸载的设计见[独立模块](MODULES.md)。
 
 ## 从一个库开始
 
@@ -30,15 +30,50 @@ kind = "dynamic-library"
 | 文件 | 用途 |
 | --- | --- |
 | `api.slib` | 下游 Scoop 工程的编译与最终链接输入。`scoop build --emit-slib` 可单独产出它 |
-| `libapi.dylib` 或 `libapi.so` | 动态库本体 |
+| `libapi.dylib`、`libapi.so` 或 `libapi.dll` | 动态库本体 |
 | `api.h` | C 入口的声明、所用记录布局。作为最终根时还声明 `scoop_library_init` |
-| `libscoop_runtime.dylib` 或 `libscoop_runtime.so` | 这一组二进制共用的 runtime 与 core |
+| `libscoop_runtime.dylib`、`libscoop_runtime.so` 或 `libscoop_runtime.dll` | 这一组二进制共用的 runtime 与 core |
 
-共享链接使用 runtime ABI 40，升级时须重建所有 `.slib` 和原生模块。构建使用配套编译器、链接器、core 与 runtime。切换到本分支从源码开发时，先按[准备说明](../../scripts/README.md)重建对应目标的 sysroot。构建时为每个独立根选择单独的输出目录。部署时保留共享依赖各一份，加入所需业务库。
+共享链接使用 runtime ABI 41，升级时须重建所有 `.slib` 和原生模块。构建使用配套编译器、链接器、core 与 runtime。切换到本分支从源码开发时，先按[准备说明](../../scripts/README.md)重建对应目标的 sysroot。构建时为每个独立根选择单独的输出目录。部署时保留共享依赖各一份，加入所需业务库。
 
 macOS 使用 `@rpath` 加载同组库。分目录调试时，优先查找宿主可执行文件旁的 runtime 和契约库，然后查找引用库所在目录。部署时仍建议只保留一份公共依赖。
 
 Linux 上每个输出通过 `$ORIGIN` 查找同目录的 Scoop 模块。原生库依赖按实际引用分配到各个输出，目标系统库目录不写入 RUNPATH。部署时请检查每个 `.so` 的 `readelf -d` 输出，并确保目标机已安装用到的系统库。私有原生库可能带有额外搜索路径，RUNPATH 只用于加载该文件的直接依赖。
+
+## Windows 与移动平台部署
+
+### Windows
+
+选择同一种 x86-64 目标构建宿主、runtime、公共依赖和插件。MSVC UCRT 使用配套 `lld-link`，LLVM-MinGW 支持 UCRT 与 MSVCRT。显式指定 Microsoft `link.exe` 的构建不能链接共享 Scoop 模块。C 宿主链接 MSVC 的 `.lib` 或 MinGW 的 `.dll.a`，部署时只需相应 DLL 和运行时依赖。Scoop 的 `DynamicLibrary` 和 C 的 `scoop_module_load` 都接受 UTF-8 路径。
+
+例如，项目名为 `api` 时，下面的输出目录含 `libapi.dll`、`libscoop_runtime.dll` 以及相应的导入库。宿主和两个插件分开构建后，把一份共享 runtime 和公共依赖放在 EXE 旁。插件可位于子目录，传入绝对路径或带目录的相对路径，如 `./plugins/libone.dll`。裸文件名使用 Windows 默认安全搜索目录。
+
+```sh
+scoop build api --release --target x86_64-pc-windows-msvc-ucrt -o dist/libapi.dll
+```
+
+### iOS
+
+`aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 分别提供设备和模拟器切片。动态库从文件名去掉末尾的 `.dylib` 得到 framework 名。例如 `libone.dylib` 的安装名为 `@rpath/libone.framework/libone`。将每个插件、一份 `libscoop_runtime` 和各公共库分别打包，在宿主的 Frameworks 目录嵌入并签名。应用加载已随包交付的 framework 可执行文件，传入的路径应包含最后的二进制名。
+
+```sh
+scoop build one --target aarch64-apple-ios --release -o device/libone.dylib
+scoop build one --target aarch64-apple-ios-sim --release -o sim/libone.dylib
+python3 scripts/package_ios_xcframework.py --kind dynamic-library --name libone \
+    --bundle-id dev.example.libone --device device/libone.dylib \
+    --simulator sim/libone.dylib --output dist/libone.xcframework
+```
+
+同样处理 `libscoop_runtime.dylib` 和各契约库。只需一种切片时可省略另一个参数。只有提供 C 入口时才需要用 `--header` 附上对应声明。脚本默认的 `native-app` 模式保留应用头文件和原有的 [ScoopApp 打包流程](../../tests/ios-native-app/README.md)。
+
+### Android 与 HarmonyOS
+
+使用 `aarch64-linux-android` 或 `aarch64-unknown-linux-ohos`。将宿主需要的 `.so`、一份 `libscoop_runtime.so`、各公共库和插件放入同一应用的 ARM64 原生库目录。Android 工程可放入 `src/main/jniLibs/arm64-v8a/`，鸿蒙随 HAP 的对应 ABI 原生库一起部署。JNI 或 N-API 桥先按原约定调用 `scoop_app_init`，再通过应用函数表进入 Scoop。可按系统加载器可见的文件名或实际路径加载插件。命令行调试时可在设备的独立测试目录使用 `LD_LIBRARY_PATH`，应用包无需宿主 SDK 路径。
+
+```sh
+scoop build one --release --target aarch64-linux-android -o android/libone.so
+scoop build one --release --target aarch64-unknown-linux-ohos -o hmos/libone.so
+```
 
 ## Scoop 导出边界
 
@@ -69,7 +104,7 @@ Scoop 宿主在 `Cone.toml` 里正常声明直接依赖。源码用 `import dev.
 "dev.example:api" = { version = "0.1.0", path = "../api" }
 ```
 
-使用预编译库时，将这一项改为 `{ version = "=0.1.0", artifact = "../dist/api.slib" }`。如果构建库时还生成了 `api.native/`，请把它与 `api.slib` 放在同一目录。项目构建会自动读取其中的 `native-outputs.json`，链接配套库并部署资源。独立运行 `scoop link` 时需显式传入 `--library-path ../dist/api.native`。已经编好的 `.so` 或 `.dylib` 不能替代编译期的 `.slib`。
+使用预编译库时，将这一项改为 `{ version = "=0.1.0", artifact = "../dist/api.slib" }`。如果构建库时还生成了 `api.native/`，请把它与 `api.slib` 放在同一目录。项目构建会自动读取其中的 `native-outputs.json`，链接配套库并部署资源。独立运行 `scoop link` 时需显式传入 `--library-path ../dist/api.native`。已经编好的 `.so`、`.dll` 或 `.dylib` 不能替代编译期的 `.slib`。
 
 ## 独立构建、启动组合与运行中加载
 
@@ -124,7 +159,7 @@ val a = DynamicLibrary.load("./libproducer.so")
 
 ### 只链接 runtime 的 C 宿主
 
-包含 SDK 的 [scoop_modules.h](../../runtime/include/scoop_modules.h)，用 `-lscoop_runtime` 链接。需要函数类型时也可直接包含生成的业务头文件。下面的调用放在 C 的 `main` 里。省略 `scoop_module_start` 时，第一次 `scoop_module_load` 会自动启动 runtime。
+包含 SDK 的 [scoop_modules.h](../../runtime/include/scoop_modules.h)，在 ELF 或 macOS 上用 `-lscoop_runtime` 链接。Windows 链接 `libscoop_runtime.lib` 或 `libscoop_runtime.dll.a`。需要函数类型时也可直接包含生成的业务头文件。下面的调用放在 C 的 `main` 里。省略 `scoop_module_start` 时，第一次 `scoop_module_load` 会自动启动 runtime。
 
 ```c
 const char *paths[] = {"./libproducer.so", "./libconsumer.so"};
@@ -195,7 +230,7 @@ int main(void) {
 
 示例中 `make_packet` 用 `getGcHandle` 建立两个强引用，宿主把不透明的整数句柄交给 `use_packet`，后者各调用一次 `releaseGcHandle` 取回对象并释放句柄。两端需要约定所有权，释放后不要再次使用。C 入口支持从外部线程进入 Scoop，必须在 Scoop 内处理可能逃出 C 入口的异常。初始化完成前调用或让异常越过 C 边界会终止程序。运行期间保持全部模块装载到进程退出。
 
-## 运行独立构建示例
+## 在 macOS 和 Linux 运行独立构建示例
 
 从[测试目录](../../tests/fixtures/compiler-correctness/dynamic-library/)将 `api`、`producer`、`consumer`、`broken`、`conflict`、`late` 和 `independent.c` 复制到同一个工作目录。在该目录执行以下命令。`SCOOP_SYSROOT` 指向配套的 SDK。示例在两个平台上都把按路径加载的根命名为 `.so`。由链接器生成的依赖保留平台默认文件名。
 
@@ -220,9 +255,9 @@ cd installed
 
 前两次运行输出 `Scoop late load OK`，后三次输出 `Independent result=42`。`late` 只依赖预编译 API，`foreign` 只链接共享 runtime。二者都能在生产者已经创建对象、触发过 GC 后加入消费者。`broken` 的初始化会抛异常，`conflict` 与生产者坐标相同但版本不同，示例通过它们验证加载失败后仍能调用已有模块。
 
-## 运行已知依赖示例
+## 在 macOS 和 Linux 运行已知依赖示例
 
-[测试目录](../../tests/fixtures/compiler-correctness/dynamic-library/) 包含两种宿主、三个业务库和一个负责启动的根。将 `api`、`producer`、`consumer`、`app`、`bundle` 和 `host.c` 复制到同一个工作目录，在该目录执行以下命令。
+[测试目录](../../tests/fixtures/compiler-correctness/dynamic-library/) 包含两种宿主、三个业务库和一个负责启动的根。将 `api`、`producer`、`consumer`、`app`、`bundle`、`host.c` 和 [threading.h](../../tests/fixtures/language/callback/threading.h) 复制到同一个工作目录，在该目录执行以下命令。
 
 ```sh
 scoop run app --release --link-mode dynamic
@@ -242,3 +277,16 @@ cc -std=c11 -pthread -I native host.c -L native -lbundle -lproducer -lconsumer -
 宿主也可以在启动前使用 `dlopen` 和 `dlsym`。[loader.c](../../tests/fixtures/compiler-correctness/dynamic-library/loader.c) 先用 `RTLD_LOCAL` 装载两个业务库，再装载同一组的根，调用一次 `scoop_library_init`。两个业务库的装载先后可以交换。该示例按测试配置把根的输出路径固定为 `libbundle.so`。
 
 仓库的 [fixture](../../tests/fixtures/compiler-correctness/dynamic-library/fixture.toml) 还启用定向移动 GC，并验证跨库异常、接口默认实现、反向接口调用、非默认调用约定、外部线程和导出诊断。[binary](../../tests/fixtures/compiler-correctness/dynamic-library/binary/Cone.toml) 单独演示用 `artifact` 消费预编译的动态库。
+
+## 验证范围
+
+[双插件用例](../../tests/fixtures/compiler-correctness/plugin-isolation/fixture.toml)只编译一次 `common.slib`，由两个独立插件、桥接库和宿主复用。Scoop 宿主按需加载，C 宿主通过 `native-app` 批量加载。两种顺序都检查私有状态、类型身份、共享接口、重复加载与移动 GC。
+
+| 验证环境 | 结果 |
+| --- | --- |
+| Windows x86-64，MSVC UCRT、LLVM-MinGW UCRT 与 MSVCRT | 两类宿主及中文插件路径通过。C 宿主使用各目标的导入库 |
+| iOS ARM64 | 设备和模拟器分别构建，六个 XCFramework 均包含两种切片。模拟器运行通过，未在 iPhone 上执行 |
+| Android ARM64 API 35 与 HarmonyOS ARM64 模拟器 | Scoop 与 C 宿主运行通过。ELF 依赖使用同目录搜索路径，Android 所有加载段均按 16 KiB 对齐 |
+| macOS ARM64 与 Linux x86-64 | 两类宿主回归通过 |
+
+[移动端交叉链接用例](../../tests/fixtures/compiler-correctness/native-link/mobile-modules/fixture.toml)可在开发机检查宿主、插件和配套库的发布结果。运行 `python3 tests/run_fixtures.py --target <triple> --compile-only --filter mobile-shared-modules`。该命令只验证编译和链接，模拟器运行需要另外部署对应目标的应用或测试宿主。

@@ -5,7 +5,7 @@ impl WindowsFinalLinkProfile {
     pub fn command(&self, scratch: &Path, output: &Path) -> Result<Command, ToolchainError> {
         let subsystem = (self.data.output.kind() == FinalOutputKind::Executable)
             .then_some(scoop_identity::WindowsSubsystem::Console);
-        self.build_command(scratch, output, subsystem)
+        self.build_command(scratch, output, subsystem, None)
     }
 
     pub fn command_with_subsystem(
@@ -20,12 +20,50 @@ impl WindowsFinalLinkProfile {
                 "Windows subsystem requires executable output",
             ));
         }
-        self.build_command(scratch, output, Some(subsystem))
+        self.build_command(scratch, output, Some(subsystem), None)
     }
 
     pub fn import_library_path(&self, output: &Path) -> Option<PathBuf> {
         (self.data.output.kind() == FinalOutputKind::SharedLibrary)
-            .then(|| output.with_extension(if self.microsoft() { "lib" } else { "dll.a" }))
+            .then(|| self.module_import_path(output))
+    }
+
+    pub fn module_import_path(&self, output: &Path) -> PathBuf {
+        output.with_extension(if self.microsoft() { "lib" } else { "dll.a" })
+    }
+
+    pub fn configure_shared_imports(&self, command: &mut Command) -> Result<(), ToolchainError> {
+        match self.data.linker_kind {
+            LinkerKind::Microsoft => {
+                return Err(error(
+                    scoop_source::DiagnosticCode::E2001,
+                    "shared Scoop modules require lld-link for Windows data imports",
+                ));
+            }
+            LinkerKind::LldCoff => {
+                for argument in [
+                    "/auto-import",
+                    "/runtime-pseudo-reloc",
+                    "/include:scoop_import_initializer",
+                ] {
+                    self.linker_arg(command, argument);
+                }
+            }
+            LinkerKind::LldMinGw => {
+                self.linker_arg(command, "--enable-auto-import");
+                self.linker_arg(command, "--enable-runtime-pseudo-reloc");
+            }
+        }
+        Ok(())
+    }
+
+    pub fn module_command(
+        &self,
+        scratch: &Path,
+        output: &Path,
+        exports: &str,
+    ) -> Result<Command, ToolchainError> {
+        self.build_command(scratch, output, None, Some(exports))
     }
 
     fn build_command(
@@ -33,6 +71,7 @@ impl WindowsFinalLinkProfile {
         scratch: &Path,
         output: &Path,
         subsystem: Option<scoop_identity::WindowsSubsystem>,
+        module_exports: Option<&str>,
     ) -> Result<Command, ToolchainError> {
         std::fs::create_dir_all(scratch)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
@@ -40,10 +79,11 @@ impl WindowsFinalLinkProfile {
             .startup
             .windows_environment()
             .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?;
+        let dll = subsystem.is_none();
         let mut command = if self.microsoft() {
             let mut command = environment.bare_command(&self.data.driver);
             command.args([environment.machine.clang_cl_target_arg(), "/nologo"]);
-            if self.data.output.kind() == FinalOutputKind::SharedLibrary {
+            if dll {
                 command.arg("/LD");
             }
             command.arg("/MD");
@@ -92,13 +132,7 @@ impl WindowsFinalLinkProfile {
                 "-unwindlib=none",
                 "-static",
             ]);
-            command.arg(
-                if self.data.output.kind() == FinalOutputKind::SharedLibrary {
-                    "-shared"
-                } else {
-                    "-municode"
-                },
-            );
+            command.arg(if dll { "-shared" } else { "-municode" });
             command.arg(joined(
                 "--ld-path=",
                 dunce::simplified(&self.data.linker).as_os_str(),
@@ -121,19 +155,18 @@ impl WindowsFinalLinkProfile {
         for option in self.linker_args() {
             self.linker_arg(&mut command, option);
         }
-        if let Some(import_library) = self.import_library_path(output) {
+        if dll {
+            let import_library = self.module_import_path(output);
             if import_library == output {
                 return Err(error(
                     scoop_source::DiagnosticCode::E2001,
                     "DLL and import library output paths must differ",
                 ));
             }
-            let exports = scratch.join("native-app.def");
-            std::fs::write(
-                &exports,
-                format!("EXPORTS\n{}\n", super::super::output::NATIVE_APP_ENTRY),
-            )
-            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+            let exports = scratch.join("exports.def");
+            let entries = module_exports.unwrap_or(super::super::output::NATIVE_APP_ENTRY);
+            std::fs::write(&exports, format!("EXPORTS\n{entries}\n"))
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
             if self.microsoft() {
                 self.linker_arg(
                     &mut command,

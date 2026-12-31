@@ -1,0 +1,44 @@
+package probe.app
+
+import probe.api.*
+import probe.bridge.*
+import probe.common.*
+
+@CLayout
+struct Output(
+    val run: FunPtr<(Ptr<Int8>, Ptr<Int8>, Ptr<Unit>) -> Int>,
+    val context: Ptr<Unit>
+)
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val run = foreignCallback<(Ptr<Int8>, Ptr<Int8>, Ptr<Unit>) -> Int>(
+        { first: Ptr<Int8>, second: Ptr<Int8> ->
+            @Unsafe {
+                try {
+                    val paths = [String.fromCString(first), String.fromCString(second)]
+                    val local = makeProbe()
+                    val bridge = bridgeProbe()
+                    DynamicLibrary.start(paths)
+                    val a = DynamicLibrary.load(paths[0L]).create<Probe>("profile_plugin_v1")
+                    val b = DynamicLibrary.load(paths[1L]).create<Probe>("profile_plugin_v1")
+                    gcCollect()
+                    if (local.append("H") != "H" || bridge.append("P") != "P") return@foreignCallback 1
+                    if (a.append("A") != "A" || b.append("B") != "B") return@foreignCallback 2
+                    if (a.inspect(b) != "false false false false false true") return@foreignCallback 3
+                    val same = DynamicLibrary.load(paths[0L]).create<Probe>("profile_plugin_v1")
+                    if (same.append("C") != "AC") return@foreignCallback 4
+                    return@foreignCallback 0
+                } catch (e: Exception) {
+                    eprintln(e.message ?: "error")
+                    return@foreignCallback 5
+                } catch (_: Throwable) {
+                    return@foreignCallback 6
+                }
+            }
+        },
+        2L,
+        ForeignCallbackMode.OneShot
+    )
+    outAppApi.cast<Output>().store(Output(run.function, run.context))
+}

@@ -1,8 +1,8 @@
 schema = 1
 name = "plugin-private-dependencies"
-inputs = ["src"]
-tools = ["scoop", "scoopc"]
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
+inputs = ["src", "native_host.py"]
+tools = ["scoop", "scoopc", "cc"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc-ucrt", "x86_64-w64-windows-llvm-mingw-ucrt", "x86_64-w64-windows-llvm-mingw-msvcrt"]
 tags = ["dynamic-library", "abi", "gc", "compiler-correctness"]
 
 [[steps]]
@@ -20,7 +20,7 @@ diagnostics = []
 
 [[steps]]
 name = "host"
-argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/host", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/app/host", "--message-format", "json"]
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/host", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/host", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -29,7 +29,7 @@ diagnostics = []
 
 [[steps]]
 name = "one"
-argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/one", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/one/libone.so", "--message-format", "json"]
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/one", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/one", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -38,7 +38,7 @@ diagnostics = []
 
 [[steps]]
 name = "two"
-argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/two", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/two/libtwo.so", "--message-format", "json"]
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/two", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/two", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -47,7 +47,7 @@ diagnostics = []
 
 [[steps]]
 name = "forward"
-argv = ["${work}/app/host", "${work}/one/libone.so", "${work}/two/libtwo.so"]
+argv = ["${host.result.output}", "${one.result.output}", "${two.result.output}"]
 env = {SCOOP_GC_STRESS_MOVE = "1"}
 exit = 0
 stdout = """H
@@ -67,7 +67,7 @@ stderr = ""
 
 [[steps]]
 name = "reverse"
-argv = ["${work}/app/host", "${work}/two/libtwo.so", "${work}/one/libone.so"]
+argv = ["${host.result.output}", "${two.result.output}", "${one.result.output}"]
 env = {SCOOP_GC_STRESS_MOVE = "1"}
 exit = 0
 stdout = """H
@@ -83,4 +83,21 @@ AAC
 PQ
 HI
 """
+stderr = ""
+
+[[steps]]
+name = "native"
+argv = ["${scoop}", "build", "--release", "--enable-gc-stress", {each = "${link_args}"}, "${work}/src/native", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/native", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "native-plugins"
+argv = ["${python}", "${fixture}/native_host.py", "${native.result.output}", "${one.result.output}", "${two.result.output}", "${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "${sysroot}/include", "${fixture}/src/native.c"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = {regex = 'native plugins ok\r?\nnative plugins ok\r?\n'}
 stderr = ""

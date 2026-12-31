@@ -26,11 +26,11 @@ static void pe_dispose_images(ScoopPlatformMetadataImages *images) {
     *images = (ScoopPlatformMetadataImages){0};
 }
 
-static bool collect(ScoopPlatformMetadataImages *images) {
+static bool collect(const void *anchor, ScoopPlatformMetadataImages *images) {
     HMODULE module;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                 GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            (LPCWSTR)(uintptr_t)pe_loaded_images, &module))
+                            (LPCWSTR)anchor, &module))
         return false;
     const uint8_t *base = (const uint8_t *)module;
     const IMAGE_DOS_HEADER *dos = (const void *)base;
@@ -91,12 +91,18 @@ static bool collect(ScoopPlatformMetadataImages *images) {
     return true;
 }
 
+static bool pe_image_at(const void *anchor, ScoopPlatformMetadataImages *images) {
+    *images = (ScoopPlatformMetadataImages){0};
+    if (collect(anchor, images))
+        return true;
+    pe_dispose_images(images);
+    return false;
+}
+
 static bool pe_loaded_images(ScoopPlatformMetadataImages *images, ScoopPlatformError *error) {
     if (images == NULL || error == NULL)
         return false;
-    *images = (ScoopPlatformMetadataImages){0};
-    if (!collect(images)) {
-        pe_dispose_images(images);
+    if (!pe_image_at((const void *)(uintptr_t)pe_loaded_images, images)) {
         error->code = SCOOP_PLATFORM_METADATA_UNAVAILABLE;
         return false;
     }
@@ -106,5 +112,6 @@ static bool pe_loaded_images(ScoopPlatformMetadataImages *images, ScoopPlatformE
 
 const ScoopMetadataImageOps scoop_pe_metadata_image_ops = {
     .loaded_images = pe_loaded_images,
+    .image_at = pe_image_at,
     .dispose_images = pe_dispose_images,
 };

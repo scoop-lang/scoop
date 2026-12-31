@@ -1,7 +1,12 @@
 /* Resident, explicitly loaded modules. The startup state serializes writers.
  * Native handles are retained as soon as any of their metadata is published. */
 #define _POSIX_C_SOURCE 200809L
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -20,11 +25,56 @@ typedef struct ScoopExportV1 {
 
 typedef struct ScoopModuleV1 {
     uint32_t version, metadata, runtime, trace;
+#ifdef _WIN32
+    int32_t (**binding)(const ScoopImageDescriptorV1 *const *, uint64_t, uint32_t);
+#else
     int32_t (*binding)(const ScoopImageDescriptorV1 *const *, uint64_t, uint32_t);
+#endif
     const ScoopImageDescriptorV1 *const *images;
     uint64_t count;
     const ScoopExportV1 *exports;
 } ScoopModuleV1;
+
+#ifdef _WIN32
+static void *open_module(const char *path) {
+    int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+    if (!length)
+        return NULL;
+    wchar_t *wide = scoop_metadata_allocate((size_t)length, sizeof *wide);
+    HMODULE handle = NULL;
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, length)) {
+        if (strpbrk(path, "/\\:") == NULL) {
+            handle = LoadLibraryExW(wide, NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        } else {
+            DWORD size = GetFullPathNameW(wide, 0, NULL, NULL);
+            if (size) {
+                wchar_t *full = scoop_metadata_allocate(size, sizeof *full);
+                DWORD written = GetFullPathNameW(wide, size, full, NULL);
+                if (written && written < size)
+                    handle = LoadLibraryExW(full, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+                                                            LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+                free(full);
+            }
+        }
+    }
+    free(wide);
+    return handle;
+}
+
+static const ScoopModuleV1 *module_descriptor(void *handle) {
+    return (const ScoopModuleV1 *)(uintptr_t)GetProcAddress(handle, "scoop_module_v1");
+}
+
+static void close_module(void *handle) { FreeLibrary(handle); }
+#else
+static void *open_module(const char *path) { return dlopen(path, RTLD_NOW | RTLD_LOCAL); }
+
+static const ScoopModuleV1 *module_descriptor(void *handle) {
+    return dlsym(handle, "scoop_module_v1");
+}
+
+static void close_module(void *handle) { dlclose(handle); }
+#endif
 
 typedef struct Candidate {
     void *handle;
@@ -209,15 +259,20 @@ static int32_t load(const char *const *paths, uint64_t count, void **out) {
             status = SCOOP_APP_INIT_INVALID_ARGUMENT;
             goto finish;
         }
-        batch[i].handle = dlopen(paths[i], RTLD_NOW | RTLD_LOCAL);
+        batch[i].handle = open_module(paths[i]);
         if (!batch[i].handle) {
             status = SCOOP_MODULE_OPEN_ERROR;
             goto finish;
         }
-        const ScoopModuleV1 *module = dlsym(batch[i].handle, "scoop_module_v1");
+        const ScoopModuleV1 *module = module_descriptor(batch[i].handle);
         if (!module || module->version != 1 ||
             module->metadata != SCOOP_RUNTIME_METADATA_ABI_VERSION_V1 || module->runtime != SCOOP_RUNTIME_ABI_VERSION ||
-            module->binding != scoop_rt_init_library || !module->count || !module->images ||
+#ifdef _WIN32
+            !module->binding || *module->binding != scoop_rt_init_library ||
+#else
+            module->binding != scoop_rt_init_library ||
+#endif
+            !module->count || !module->images ||
             !module->exports) {
             status = SCOOP_MODULE_INCOMPATIBLE;
             goto finish;
@@ -242,7 +297,7 @@ finish:
         ScoopImageRegistry *segment = batch[i].segment;
         if (published && segment) continue;
         if (segment) scoop_image_registry_dispose(segment);
-        if (batch[i].handle) dlclose(batch[i].handle);
+        if (batch[i].handle) close_module(batch[i].handle);
     }
     free(batch);
     scoop_float_leave(&environment);

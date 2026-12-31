@@ -1,6 +1,6 @@
 schema = 1
 name = "shared-scoop-modules"
-inputs = ["api", "producer", "consumer", "bundle", "app", "host.c", "loader.c", "bad", "invalid", "inaccessible", "binary", "late", "bare", "broken", "conflict", "independent.c"]
+inputs = ["api", "producer", "consumer", "bundle", "app", "host.c", "../../language/callback/threading.h", "loader.c", "bad", "invalid", "inaccessible", "binary", "late", "bare", "broken", "conflict", "independent.c"]
 tools = ["scoop", "scoopc", "scoop-link", "cc"]
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
 tags = ["dynamic-library", "abi", "gc", "compiler-correctness"]
@@ -56,7 +56,7 @@ checks = [{actual = "${libraries.result.kind}", equals = "dynamic-library"}]
 
 [[steps]]
 name = "compile-host"
-argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", "${work}/native", "${fixture}/host.c", "${libraries.result.output}", "-L", "${work}/native", "-lproducer", "-lconsumer", "-lapi", "-Wl,-rpath,${work}/native", "-o", "${work}/native/host"]
+argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_dynamic_link_args}"}, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", "${work}/native", "-I", "${fixture}/../../language/callback", "${fixture}/host.c", "${libraries.result.output}", "-L", "${work}/native", "-lproducer", "-lconsumer", "-lapi", "-Wl,-rpath,${work}/native", "-o", "${work}/native/host"]
 exit = 0
 
 [[steps]]
