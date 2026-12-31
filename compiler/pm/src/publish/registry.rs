@@ -14,6 +14,8 @@ mod check;
 pub use check::{check, check_target};
 
 pub fn init(root: &Path) -> PmResult<()> {
+    // Concurrent first-time publishers must not race to replace config.json.
+    let _guard = catalog_lock(root)?;
     let config = root.join("config.json");
     if config.try_exists().map_err(|e| PmError::io(&config, e))? {
         configured(root)?;
@@ -32,6 +34,10 @@ pub(super) fn write_json(path: &Path, value: &impl serde::Serialize) -> PmResult
 fn package_lock(root: &Path, key: &DependencyCoordinateKey) -> PmResult<fs::File> {
     let directory = root.join(".scoop/locks").join(key.group());
     lock(&directory.join(format!("{}.lock", key.name())))
+}
+
+fn catalog_lock(root: &Path) -> PmResult<fs::File> {
+    lock(&root.join(".scoop/locks/catalog.lock"))
 }
 
 fn lock(path: &Path) -> PmResult<fs::File> {

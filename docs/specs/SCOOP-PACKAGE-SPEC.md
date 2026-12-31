@@ -566,7 +566,11 @@ scoop pm publish --workspace --registry local
 scoop pm add dev.tools:utils --version 0.1.0 --registry local
 ```
 
-`publish [目录或 Cone.toml] --registry local` 复用 package 的成员选择、文件映射、独立清单和全部目标归档。必须显式指定目的地，首版仅接受 local。带版本要求的 path 依赖转为同一 local 仓库依赖，缺少版本仍报错。发布不递归发布未选成员。仓库首次使用自动初始化。每个版本按 §9 写归档、详情、稀疏索引和搜索目录，沿用 §8.2 的不可变版本规则，多个成员逐个发布。已有归档仍可由 `registry add --root` 导入。发布保留工具声明，不安装或启动工具，不改项目依赖或 lock。
+`publish [目录或 Cone.toml] --registry local` 复用 package 的成员选择、文件映射、独立清单和全部目标归档。必须显式指定目的地，首版仅接受 local。带版本要求的 path 依赖转为同一 local 仓库依赖，缺少版本仍报错。发布不递归发布未选成员。
+
+仓库首次使用自动初始化。自动初始化与 `registry init` 在同一把目录锁内检查或创建 `config.json` 并初始化搜索目录。并发初始化时只有首个创建者写入配置，后续调用校验已有配置。
+
+每个版本按 §9 写归档、详情、稀疏索引和搜索目录，沿用 §8.2 的不可变版本规则，多个成员逐个发布。已有归档仍可由 `registry add --root` 导入。发布保留工具声明，不安装或启动工具，不改项目依赖或 lock。
 
 ## 10. 命令与失败行为
 
