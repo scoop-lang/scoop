@@ -21,6 +21,8 @@ scoop build ./app --release --target aarch64-linux-android \
   --soname libscoop_app.so -o libscoop_app.so
 ```
 
+支持 [dynamic-library 和插件加载](../dynamic-library/USAGE.md#android-与-harmonyos)。应用使用共享 runtime 时，随包放入一份 `libscoop_runtime.so`、各契约库和所需插件。
+
 将共享库和依赖它的 JNI 桥放进 Android 工程的 `src/main/jniLibs/arm64-v8a/`。在加载回调以外调用 [scoop_app_init](../../runtime/include/scoop_app.h)，首次成功后保存函数表。Activity 重建时复用已有表。Java VM 附着和 Scoop 外来线程回调各自有生命周期，不能跨线程复用 `JNIEnv`。
 
 JNI 绑定见 [scoop.jni](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.jni)。完整 APK 的构建、签名和启动步骤见 [UI Gallery Android 示例](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/android)。

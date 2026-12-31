@@ -1,3 +1,11 @@
+# Scoop 0.2.0-alpha.4
+
+Windows、iOS、Android 和 HarmonyOS 现已支持 `dynamic-library`。Scoop 和 C 宿主可以加载独立构建的插件。多个插件可以复用同一份普通库 `.slib`，各自保留独立的类型、单例和初始化状态，同时共享 runtime、GC 和契约库。
+
+Windows x86-64 支持 MSVC UCRT 和 LLVM-MinGW 的 UCRT、MSVCRT 两种环境。MSVC 目标使用配套的 `lld-link`。iOS 应用须嵌入并签名各个 framework，Android 和 HarmonyOS 应用须随包部署所需的原生库。参见[共享库的构建与部署](https://github.com/scoop-lang/scoop/blob/v0.2.0-alpha.4/docs/dynamic-library/USAGE.md)。
+
+runtime ABI 已升级至 41。请用本版工具链重新构建宿主、插件和所有预编译依赖。
+
 # Scoop 0.2.0-alpha.3
 
 宿主和多个动态插件可以复用同一份普通库 `.slib`。例如，宿主、公共 API 和插件都可以使用 `scoop.json`。每个模块各有一份普通依赖的类型、单例和初始化状态，进程共享 runtime、core 和契约动态库。需要共享的状态可以放在契约库，或由宿主通过接口传给插件。

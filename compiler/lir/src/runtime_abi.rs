@@ -77,7 +77,7 @@ impl fmt::Display for RuntimeAbiFingerprint {
     }
 }
 
-pub const RUNTIME_ABI_VERSION: u64 = crate::gc_layout::IMMIX.abi_version(40) as u64;
+pub const RUNTIME_ABI_VERSION: u64 = crate::gc_layout::IMMIX.abi_version(41) as u64;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct RuntimeAbiContract;
@@ -233,6 +233,21 @@ impl RuntimeAbiSymbolV1 {
         Self::FloatEnter,
         Self::FloatLeave,
     ];
+
+    pub const fn logical_symbol_for_target(self, target: LirTargetProfile) -> &'static str {
+        if matches!(
+            target.native_object_format(),
+            crate::NativeObjectFormat::Coff64
+        ) {
+            match self {
+                Self::AllocationContext => return "scoop_rt_get_allocation_context",
+                Self::ContextSlot => return "scoop_rt_get_context_slot",
+                Self::PollState => return "scoop_rt_get_poll_state",
+                _ => (),
+            }
+        }
+        self.logical_symbol()
+    }
 
     pub const fn logical_symbol(self) -> &'static str {
         match self {
@@ -509,7 +524,7 @@ impl RuntimeSymbolContractV1 {
         target
             .contract()
             .native_symbol_normalization()
-            .compiler_generated_object_symbol(self.symbol.logical_symbol())
+            .compiler_generated_object_symbol(self.symbol.logical_symbol_for_target(target))
             .into_bytes()
     }
 }
@@ -835,11 +850,11 @@ mod tests {
     fn runtime_abi_contract_versions_current_metadata_layout() {
         assert_eq!(
             hex(&encode(&RuntimeAbiContract).unwrap()),
-            "a301182802010302"
+            "a301182902010302"
         );
         assert_eq!(
             RuntimeAbiContract.fingerprint().unwrap().to_string(),
-            "dc6a63aa1d3814b67e09f328252f904efed1843b3362b62851c452e2c9d3bc0e"
+            "125184e9049dcf016049704bdef1608f28f62464b7c8495cdcb3fbec0c78524b"
         );
     }
 
@@ -897,7 +912,7 @@ mod tests {
     }
 
     #[test]
-    fn context_slot_is_a_native_tls_address_in_every_profile() {
+    fn darwin_context_slot_is_a_native_tls_address() {
         let symbol = RuntimeAbiSymbolV1::ContextSlot;
         assert_eq!(symbol.logical_symbol(), "scoop_rt_context_slot");
         assert_eq!(hex(&encode(&symbol).unwrap()), "a1001822");
@@ -934,7 +949,7 @@ mod tests {
         assert_eq!(allocation.symbol(), RuntimeAbiSymbolV1::AllocationContext);
         assert_eq!(
             allocation.id().to_string(),
-            "75bb16f083b417c240d230b9b1fb26c98591a7c88a845cb234637791c6bbf874"
+            "d5c2ccb3d3e7d2b94c19dbfb69913ea854cb817591a9efb0396e76411c41912a"
         );
         assert!(
             registry
@@ -990,7 +1005,7 @@ mod tests {
                 .unwrap()
                 .id()
                 .to_string(),
-            "65ae96d4665ed4b011cd6aa7f9bf619c0afdf823bf62768d9bd261adfe69eaf6"
+            "0fb08da3d2922c6e8107df30c7bc4a0b7753249df284ec71b9cb7832417d73dc"
         );
     }
 

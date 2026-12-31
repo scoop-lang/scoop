@@ -858,7 +858,7 @@ runtime 构建按收集器执行方式选择串行执行源或并行池源，并
 
 nursery 自适应算法、full 压力、可选 survivor 与 minor／full 分片标记归 runtime 私有实现（运行时规范 3.1、3.9），不作为 LIR 常量、构建 profile 或 `.slib` 字段导出；现有生成代码继续只消费稳定的 allocation context 与分配慢入口。调整这些策略不重编依赖或改变精确 roots；generated card store 在 mutator 阶段仍只写 1，collector 私有的保留卡状态不进入生成代码。分片之间不移动对象、不并发扫描普通字段，复用已有引用写入屏障记录已发布 owner 的改写；minor 清除扫描卡前保留最终 remembered 回写所需位图，年轻初始化屏障省略的既有证明仍成立。各片继续通过原 safepoint 与根计划停稳／恢复，普通 ABI 消费者无需感知某次暂停是否完成整个周期。
 
-该共享快路径沿用 runtime ABI contract 17 引入的卡组登记，默认组合按运行时规范 §2.8 使用 contract 40 和 metadata ABI 12。不同共享布局按 §1 的 ABI 规则区分。共享合同变化时重建相关产物。region prefix 和卡组布局由 codegen GC 模块与 runtime 共同实现，LIR 仍只承载完整托管写入及实际 runtime 符号合同。
+该共享快路径沿用 runtime ABI contract 17 引入的卡组登记，默认组合按运行时规范 §2.8 使用 contract 41 和 metadata ABI 12。不同共享布局按 §1 的 ABI 规则区分。共享合同变化时重建相关产物。region prefix 和卡组布局由 codegen GC 模块与 runtime 共同实现，LIR 仍只承载完整托管写入及实际 runtime 符号合同。
 
 ARM64 默认对 ArraySet 的单引用槽屏障使用已有数组对象基址查询 mapping；按运行时规范 3.1 的 mapping 合同读取 GC 字大小位，选择 small 的 16 MiB 对齐地址或 large 的首行前缀地址，再读取 owner region。只选择地址而不预读两条路径，共用原 region prefix 与登记；实际 card 地址仍取被写入的元素引用槽；一个对象的全部存储属于同一 mapping。多引用值继续使用原范围屏障，不按元素大小推定相邻槽属于同一卡。release 可以按 2.19 提升有界内层中的不变查询；其他 profile 与未命中路径保持原位置的完整操作。x86_64 的直接查询在大数组随机写入中回退，默认保留已有页表生成路径；没有按函数名称选择优化或新增策略开关。
 
@@ -1128,7 +1128,7 @@ Export HIR 的当前目标测试目录按语言规范 16.4 保留 typed class／
 
 测试用途产物在可选 manifest section `org.scoop-lang.manifest/test-directory/2` 中保存该目录的展示投影：容器限定名、用例方法名与完整显示名、各自的 Cone-relative 源码路径及一基行列、忽略原因和用例的 `use_process`。目录按前端顺序嵌套保存容器与用例，不通过解析显示名恢复关系；可执行调用仍使用 HIR 中的 typed 引用。该 section 不参与 Compile／Link 的语义要求，受普通 ArtifactFingerprint 覆盖；生产产物不写入，测试产物即使无容器也写入空目录。manifest summary 在读取边界解码并复用该投影，缓存命中不重新发现测试或加载完整 HIR。
 
-入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 40、metadata ABI 12 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
+入口的四种 ABI 形态、完整签名、root gateway 的实际 C ABI 与定义指纹随各层 typed entry 保留，并进入对应语义／ABI fingerprints 和承载它们的 section profile。Link 投影保留精确 entry、gateway 与 failure-root 引用，使 artifact-only 链接无需源码或名称推断。当前 runtime ABI contract 41、metadata ABI 12 同时进入兼容检查、runtime 与启动对象的构建输入；旧 ABI 的薄接口、物理签名、poll／card／初始化发布／Context 槽合同及产物必须重建或拒绝，不能用缺省字段或 bitcast 混用。contract 20 同时退役无生产消费者的标量格式化、hash、equals 及专用打印 C 入口；沿用现有 runtime 输入更新与 ABI 重建边界，不增加兼容分支。新 ABI 的 debug／release 仍互通；各批次的实际实现与 section 版本见 [M34 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md)。
 
 operator equals 的成员签名、operator 标记、已绑定调用及必要的派生正文使用既有 callable、模板与 exact-type metadata。`Equals<T>.equals` 的显式 conformance、接口 slot、实现和分派适配使用普通 interface metadata；该 slot 使用源码显式声明的 operator 实现，不按结构比较补齐接口，也不保存 Equals 专用的 core protocol 或条件接口规则。
 
@@ -1655,7 +1655,7 @@ ARMv7 使用指定的 armhf C sysroot 和配套 Clang、ld.lld。glibc 默认动
 
 WASI 按目标从所选 SDK 的 `lib/wasm32-wasipN` 选取命令 CRT 与 libc，并使用该目标的 compiler-rt builtins。仅 P1 接受 `lib/wasm32-wasi`。P1 用 wasm-ld 产出导出 `_start` 的核心模块。P2、P3 用 wasm-component-ld 调用配套 wasm-ld，直接产出分别导出 `wasi:cli/run@0.2.x` 和 `wasi:cli/run@0.3.x` 的组件，禁止由 P1 适配。P3 还需要 `--cooperative-threading` 和目标 pthread。独立调试信息取自相同输入链接的核心模块，组件组装前移除相应调试段，保留组件类型信息。源码构建和独立重链共用此合同。
 
-影响内联的布局进入现有 `RuntimeAbiContract`。默认布局使用 ABI 版本 40，替代布局在该 32 位版本值的高两个字节依次编码 block 和 card 的移位数。低 16 位仍表示基础版本。固定字段布局若再次演进，按普通 ABI 变更处理。消费 `.slib` 和 runtime 索引时使用原相容性比较，构建记录沿用原更新判断。执行器、收集调度和同一语义的内联选择不改变布局版本。WasmGC 继续使用独立合同。
+影响内联的布局进入现有 `RuntimeAbiContract`。默认布局使用 ABI 版本 41，替代布局在该 32 位版本值的高两个字节依次编码 block 和 card 的移位数。低 16 位仍表示基础版本。固定字段布局若再次演进，按普通 ABI 变更处理。消费 `.slib` 和 runtime 索引时使用原相容性比较，构建记录沿用原更新判断。执行器、收集调度和同一语义的内联选择不改变布局版本。WasmGC 继续使用独立合同。
 
 最终链接按目标、runtime ABI 和请求的变体消费已选归档。源文件分组只影响构建输入的组织，不另行选择实现，也不改变系统库依赖、启动入口或归档成员的可达性。
 
@@ -1667,7 +1667,13 @@ WASI 按目标从所选 SDK 的 `lib/wasm32-wasipN` 选取命令 CRT 与 libc，
 
 反射身份沿用 immortal object 记录。key 的字段 1、2、3 分别保存 owner、role、结构路径。普通字符串和字节数组的 role 为 1、2。类型和声明身份的 role 为 3、4，字段 4 保存被描述的 exact type，声明身份只按模板归属。Context 表按现有 cell 的 exact type 顺序绑定。链接器通过定义符号和对象节内偏移定位这些常量，只在生成归档副本时写入实例值，普通字面量、代码和重定位保持不变。
 
-ConeRecord 的可选字段 6 保存由 C ABI 签名生成的 UTF-8 头文件正文。构建动态库根时，在输出旁发布 `<name>.slib` 和含 `scoop_library_init` 声明的 `<name>.h`。JSON 结果的 `kind` 为 `dynamic-library`，`slib` 和 `header` 分别指向这两个文件。直接 `scoop link` 使用已有的 .slib。每个带 C 入口的依赖库也生成自己的头文件。macOS 和 Linux 上共享的 runtime 库分别为 `libscoop_runtime.dylib` 和 `libscoop_runtime.so`，依赖库按 `lib<name>` 加平台后缀命名。发现同名输出时链接失败。Darwin 上同组库使用 `@rpath/<basename>` 依赖名，依次在宿主目录（`@executable_path`）和引用库目录（`@loader_path`）查找。这样从独立构建目录载入插件时也能复用宿主已部署的 runtime 和契约库。Linux 使用 SONAME 和 `$ORIGIN`。Linux 需要动态链接模式。独立根可只针对其依赖构建。除 dynamic-library 依赖外，用到模块加载入口的宿主也选择共享链接。共享链接按依赖优先顺序选择 ODR 提供者，保留完整 core 与动态依赖提供的后续绑定。各自的 image 表随定义它的模块发射，原生 image 符号包含对应的 Artifact 指纹。库根输出 `scoop_module_v1`，记录 runtime、元数据版本和精确产物闭包。公共依赖和 runtime 在部署目录中各放置一份，独立根共享实际提供方。运行期加载使用原生文件，不再读取 .slib。细节和分阶段验收见[独立模块设计](../dynamic-library/MODULES.md)。Windows、Wasm 和模块卸载不在本次范围。
+ConeRecord 的可选字段 6 保存由 C ABI 签名生成的 UTF-8 头文件正文。构建动态库根时，在输出旁发布 `<name>.slib` 和含 `scoop_library_init` 声明的 `<name>.h`。JSON 结果的 `kind` 为 `dynamic-library`，`slib` 和 `header` 分别指向这两个文件。直接 `scoop link` 使用已有的 .slib。每个带 C 入口的依赖库也生成自己的头文件。macOS 和 Linux 上共享的 runtime 库分别为 `libscoop_runtime.dylib` 和 `libscoop_runtime.so`，依赖库按 `lib<name>` 加平台后缀命名。发现同名输出时链接失败。macOS 上同组库使用 `@rpath/<basename>` 依赖名，依次在宿主目录（`@executable_path`）和引用库目录（`@loader_path`）查找。这样从独立构建目录载入插件时也能复用宿主已部署的 runtime 和契约库。Linux 使用 SONAME 和 `$ORIGIN`。Linux 需要动态链接模式。独立根可只针对其依赖构建。除 dynamic-library 依赖外，用到模块加载入口的宿主也选择共享链接。共享链接按依赖优先顺序选择 ODR 提供者，保留完整 core 与动态依赖提供的后续绑定。各自的 image 表随定义它的模块发射，原生 image 符号包含对应的 Artifact 指纹。库根输出 `scoop_module_v1`，记录 runtime、元数据版本和精确产物闭包。公共依赖和 runtime 在部署目录中各放置一份，独立根共享实际提供方。运行期加载使用原生文件，不再读取 .slib。细节和分阶段验收见[独立模块设计](../dynamic-library/MODULES.md)。Wasm 和模块卸载不在本次范围。
+
+各平台共用上述模块划分、身份与可见性规则，按实际输出组件选择链接参数。根为 `native-app` 时继续保留应用入口及其平台库名，插件入口和应用入口不可互换。没有动态依赖且不调用装载入口的程序保持原有静态闭包。
+
+- Windows x86-64 在 MSVC UCRT 与 LLVM-MinGW 两种 CRT 下使用 PE DLL 和配套导入库。共享 runtime 与 core 放入 `libscoop_runtime.dll`，动态依赖与独立 dynamic-library 的默认名称均为 `lib<name>.dll`。DLL 同名冲突按不区分 ASCII 大小写处理。按组件生成真实的函数与数据导出，包含公共 ABI、登记表和需要的加载入口。私有依赖不进入导出表。不得把导入地址表槽或函数跳板当作对象、类型描述符或原始绑定地址。保留宿主的子系统、CRT、展开和调试选项。Windows 的分配、轮询和 Context 槽访问在所有构建模式均按运行时规范 §2.8 使用 NoGC 取址函数。普通库在生产时无须知道最终是否放入 DLL。Windows 可调用对象通过本映像内的指针常量读取外部数据，装载时只需要修正完整指针，避免依赖不同 DLL 之间的 32 位地址距离。共享链接采用配套 LLD 的数据自动导入与 pseudo relocation 表。LLVM-MinGW 由其 CRT 处理，MSVC 由组件的 CRT 初始化项在读取注册记录前完成数据指针重定位。显式选择 Microsoft link.exe 仍适用于不含共享 Scoop 模块的构建。
+- iOS 设备与模拟器沿用 Darwin 的组件划分，从文件名去掉末尾的 `.dylib` 得到 N，安装名为 `@rpath/N.framework/N`，使用 `@executable_path/Frameworks` 与 `@loader_path/..` 搜索同组库。宿主将每份共享产物作为独立 framework 嵌入并签名，同一应用只嵌入一份 runtime 和各公共依赖。详见 §2.8.2。
+- Android 和 HarmonyOS 分别使用 §2.8.4 和 §2.8.3 的移动 ELF 工具链。共享 runtime 和依赖的文件名遵循 Linux 的 .so 约定，每个组件独立选择目标 CRT、SONAME 和所需的系统库。Android 共享组件同样满足 16 KiB 对齐。应用包部署全部所需的原生库，不写入宿主 SDK 路径。
 
 Wasm 链接先合并闭包内全部声明合同，在 Strong／ODR 选择及可达遍历中取得实际 C 根。仅在有根时按归档语义提供嵌入对象，使用 Emscripten 一次链接无 main 的 ES 模块，核对所需导出与物理类型。按运行时规范 §1.1，混合应用导入 C 内存和固定区基址，使用同一分配器。成员以重定位表示栈顶读写、局部地址和函数指针，链接时统一分配函数、表和全局量索引。混合程序从导入表的原长度起安装可达入口，函数取址只加一次表基址。接收 C 槽直接按物理签名间接调用。内部类型化分派与闭包不参与表槽分配。栈界和初始化状态在相对坐标中计算，公开地址只加一次基址。混合程序的固定字节用被动数据段在用户初始化之前写入，固定区覆盖实际数据尾端且满足全部对齐要求。纯程序默认输出 `<name>.wasm`，混合程序默认输出 `<name>.web/`，内含 `app.wasm`、`native.wasm`、`native.mjs`、装载入口 `app.mjs` 和资源文件名列表 `resources.json`。浏览器入口须异步编译和实例化应用模块，以便在主线程装载大型程序。独立宿主模块提供异步 `runScoopAsync`，保留同步 `runScoop` 供允许同步实例化的环境使用。两者共用参数、输出、退出和每实例隔离语义。显式输出路径保持原值。报告和更新记录区分文件、目录、入口和必需成员。链接键包含代码指纹、工具选择、实际库输入和装载模板。在输出锁内发布成功结果，禁止覆盖无关目录或以不同类型替换已有路径。
 
@@ -1912,7 +1918,7 @@ Apple Silicon macOS 工具链提供可选组件 `ios`。一个归档同时安装
 
 原生对象的部署记录、归档中实际使用的成员、动态库和 SDK 文本 stub 按选中的 Apple 平台消费。存在部署记录的输入必须有匹配的目标平台，最低版本不能超过本次部署版本。设备、模拟器和 macOS 的 ARM64 输入分别解析。模拟器 SDK 的 libSystem 会显式 re-export 宿主的核心系统库；沿已选 SDK 的实际 re-export 边读取这些库时，允许选择同架构的 macOS 文本 stub 切片。SDK 库名（例如 `m`）若选中了固定 libSystem 的同一份根 stub，则复用已解析的 libSystem 导出，包括经 re-export 可见的符号。显式搜索目录仍优先，单独提供的 stub 按输入目标校验。应用的部署版本只作用于应用目标平台的 stub 指令。沿用已有读取边界与更新记录。
 
-`native-app` 使用原有 `scoop_app_init` 和 C 函数表 ABI。`scoop build` 与 artifact-only `scoop link` 可产生用于 framework 的动态 Mach-O，使用 `--install-name @rpath/<Name>.framework/<Name>` 并以 `<Name>` 为二进制名称。组装使用扁平 `<Name>.framework`，其根目录含可执行文件和 `Info.plist`，`Headers/` 含 `scoop_app.h` 与应用公开头，`Modules/module.modulemap` 公布 C 模块。每个 Apple 部署平台提供一份 framework，由 Xcode 的 `-create-xcframework` 组装并按宿主平台选择；设备和模拟器可共同组装，也可各自组装。最终 `.app` 的 framework 嵌入和签名由 Xcode 宿主构建负责。平台和容器依据 [Apple XCFramework 文档](https://developer.apple.com/documentation/xcode/creating-a-multi-platform-binary-framework-bundle)。
+`native-app` 使用原有 `scoop_app_init` 和 C 函数表 ABI。`scoop build` 与 artifact-only `scoop link` 可产生用于 framework 的动态 Mach-O，使用 `--install-name @rpath/<Name>.framework/<Name>` 并以 `<Name>` 为二进制名称。组装使用扁平 `<Name>.framework`，其根目录含可执行文件和 `Info.plist`，`Headers/` 含 `scoop_app.h` 与应用公开头，`Modules/module.modulemap` 公布 C 模块。动态库、契约库和 runtime 分别独立打包。它们只携带显式选择的头文件，无头文件时省略 C 模块。每个 Apple 部署平台提供一份 framework，由 Xcode 的 `-create-xcframework` 组装并按宿主平台选择；设备和模拟器可共同组装，也可各自组装。最终 `.app` 的 framework 嵌入和签名由 Xcode 宿主构建负责。平台和容器依据 [Apple XCFramework 文档](https://developer.apple.com/documentation/xcode/creating-a-multi-platform-binary-framework-bundle)。
 
 应用源码开发时，Xcode 宿主显式依赖 Scoop 构建 target。`scoop ios build/run` 按 `--ios-deployment-target`、环境变量 `IPHONEOS_DEPLOYMENT_TARGET`、Xcode 工程设置的顺序选择最低版本。根据 `PLATFORM_NAME`、SDK、最低部署版本和 Debug/Release 配置调用配套 `scoop build`，仅为本次平台生成动态 framework，并由宿主链接、嵌入和签名。组装时从 framework 内的二进制副本移除链接器的临时签名。宿主执行 Embed & Sign 时使用 framework 的 CFBundleIdentifier 作为签名标识。修改 Scoop 源码或路径依赖后直接运行同一 scheme，编译与链接复用 Scoop 的正常缓存。首次构建可以从空的 Xcode 产品目录开始。
 
@@ -1924,13 +1930,13 @@ macOS、Linux、Windows 宿主运行自身配套的 LLVM Clang / LLD。`--cc`、
 
 C、C++、generated-C、runtime 与 startup 使用同一 OHOS triple、目标 sysroot、Armv8-A 和 `-fno-emulated-tls`；Scoop 机器代码及原生代码均使用 ELF TLS。C++ 系统头搜索参数用于源码预处理与直接源码编译；已预处理 translation unit 的对象编译不再传入头搜索参数，保留用户的严格警告设置。C producer contract 记录独立 HMOS 平台、实际 Clang identity 和原生 TLS flags。runtime 复用 POSIX 线程 / 虚拟内存、ELF loaded-image 和现有 AAPCS64 frame / entry / shim。
 
-最终输出为动态 PIE 或 native-app 共享库，静态模式为无效目标组合。HMOS profile 显式选择 CRT、OHOS libc、compiler-rt 与 LLVM unwind；C++ 模式使用目标 libc++ / libc++abi，和 C 模式共享同一个 unwind 来源。PIE 的解释器为 `/lib/ld-musl-aarch64.so.1`。复用 GNU ELF plan 的 SONAME、导出表、metadata RELRO 和链接选项；native-app 仍仅导出 `scoop_app_init`，生命周期遵守运行时规范 2.8.1。宿主 SDK 的链接查找目录不作为设备运行路径写入 RUNPATH；应用所需动态库由宿主工程一起打包。
+最终输出为动态 PIE、native-app 或 dynamic-library 共享库。静态模式为无效目标组合。HMOS profile 显式选择 CRT、OHOS libc、compiler-rt 与 LLVM unwind；C++ 模式使用目标 libc++ / libc++abi，和 C 模式共享同一个 unwind 来源。PIE 的解释器为 `/lib/ld-musl-aarch64.so.1`。复用 GNU ELF plan 的 SONAME、导出表、metadata RELRO 和链接选项；native-app 仍仅导出 `scoop_app_init`，生命周期遵守运行时规范 2.8.1。宿主 SDK 的链接查找目录不作为设备运行路径写入 RUNPATH；应用所需动态库由宿主工程一起打包。
 
 #### 2.8.4 Android ARM64 原生产物
 
 `aarch64-linux-android` 对应 APK 的 `arm64-v8a`。目标身份固定为 API 30 基线，LLVM、Clang、C++、runtime 与最终链接统一使用 `aarch64-linux-android30`。采用 LP64、AAPCS64、原生 ELF TLS 和 Itanium/DWARF 展开，保留平台寄存器 x18。可复用该目标的库构建更高 minSdk 的应用。宿主的 compileSdk、targetSdk 不参与 Scoop 目标选择。
 
-宿主使用配套 LLVM 23 的 Clang 与 LLD，目标头、API 30 链接桩、CRT、compiler-rt、libunwind 和 C++ 静态运行库来自同一 Android NDK。默认使用目标包 `native/sysroot`，也可用 `--native-sysroot` 指向 NDK 的 LLVM prebuilt 下的 sysroot。动态 PIE 的解释器为 `/system/bin/linker64`。native-app 生成带 SONAME 的共享库，导出 `scoop_app_init`。两种输出的可加载段均按 16 KiB 对齐。拒绝全静态链接和独立 unwind prefix。
+宿主使用配套 LLVM 23 的 Clang 与 LLD，目标头、API 30 链接桩、CRT、compiler-rt、libunwind 和 C++ 静态运行库来自同一 Android NDK。默认使用目标包 `native/sysroot`，也可用 `--native-sysroot` 指向 NDK 的 LLVM prebuilt 下的 sysroot。动态 PIE 的解释器为 `/system/bin/linker64`。native-app 生成带 SONAME 的共享库，导出 `scoop_app_init`。dynamic-library 和共享 runtime 独立选择共享库 CRT。包括 PIE 在内的各输出可加载段均按 16 KiB 对齐。拒绝全静态链接和独立 unwind prefix。
 
 各宿主安装同一个 Android 目标包。Linux 版 NDK 中仅大小写不同的成对 netfilter 头采用 macOS 版 NDK 的小写文件，其他头保留原名，确保能安装在忽略大小写的文件系统上。
 
@@ -2231,7 +2237,7 @@ OdrMemberKey 为 `{1=group, 2=role, 3=typed discriminator}`，`OdrMemberId = H("
 
 链接器从已保存的初始化语义投影识别 eager／lazy 调度与单元的存储、调用和依赖。eager 启动单元保留；各 image 的五张登记表由同一最终成员集合产生。真实可达的 lazy 失败根和结果根在初始化之前登记。
 
-runtime metadata ABI 12、runtime ABI contract 40 的字段与启动协议由运行时规范 2.7、2.8、9.2 定义。RootEntry 的物理大小为 128 bytes，旧版 ABI 不可混用。每个 `.slib` 的机器对象保存完整候选 registration，metadata 保存链接所需的 identity 与物理归属；最终 image 表只包含选中的 producer records。
+runtime metadata ABI 12、runtime ABI contract 41 的字段与启动协议由运行时规范 2.7、2.8、9.2 定义。RootEntry 的物理大小为 128 bytes，旧版 ABI 不可混用。每个 `.slib` 的机器对象保存完整候选 registration，metadata 保存链接所需的 identity 与物理归属；最终 image 表只包含选中的 producer records。
 
 image、root entry、main body、root gateway、initializer、ensure、startup gateway 和 release hook 使用各自身份。根、cell、storage 和失败状态完整关联，不以可空函数指针或命名约定推断 unit kind。
 

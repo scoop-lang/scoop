@@ -302,21 +302,21 @@ mod tests {
         );
         assert_eq!(
             hex(&encode(&RuntimeAbiContract).unwrap()),
-            "a301182802010302"
+            "a301182902010302"
         );
         assert_eq!(
             RuntimeAbiContract.fingerprint().unwrap().to_string(),
-            "dc6a63aa1d3814b67e09f328252f904efed1843b3362b62851c452e2c9d3bc0e"
+            "125184e9049dcf016049704bdef1608f28f62464b7c8495cdcb3fbec0c78524b"
         );
 
         let descriptor = IdentityAbiDescriptor::current().unwrap();
         assert_eq!(
             hex(&encode(&descriptor).unwrap()),
-            "ad015820c946cc51f867b8d2fefcb1a1fb646164c5614dbf2c9281b97c6337ca642f3a1d025820dc6a63aa1d3814b67e09f328252f904efed1843b3362b62851c452e2c9d3bc0e0302040105010602076d70657273697374656e742d7631080109010a010b040c040d04"
+            "ad015820c946cc51f867b8d2fefcb1a1fb646164c5614dbf2c9281b97c6337ca642f3a1d025820125184e9049dcf016049704bdef1608f28f62464b7c8495cdcb3fbec0c78524b0302040105010602076d70657273697374656e742d7631080109010a010b040c040d04"
         );
         assert_eq!(
             descriptor.fingerprint().unwrap().to_string(),
-            "ea7775f369a0d0803877955bb01c96c73094337a9a5c85aedecd7012411a549b"
+            "776fb6be10d225544cf147245e6cbe67d5a56b2580553034d0b7034b60c1ef95"
         );
     }
 

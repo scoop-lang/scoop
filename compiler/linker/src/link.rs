@@ -194,6 +194,9 @@ fn link_inputs(
                 profile,
                 &candidate,
                 cache,
+                candidate_pdb.as_deref(),
+                options.keep_symbols,
+                &mut link_input_paths,
             )?;
         }
         ValidatedFinalLinkProfile::Darwin(_) => darwin::link(
@@ -246,6 +249,7 @@ fn link_inputs(
                 &candidate,
                 candidate_pdb.as_deref(),
                 options.keep_symbols,
+                None,
             )?;
         }
     }

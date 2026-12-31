@@ -3,7 +3,7 @@
 #include "producer.h"
 #include "consumer.h"
 #include <stdio.h>
-#include <pthread.h>
+#include "threading.h"
 
 #if defined(__aarch64__)
 #define EXPORT_CC __attribute__((aarch64_vector_pcs))
@@ -15,10 +15,10 @@ typedef int32_t (EXPORT_CC *Combine)(int32_t, int32_t, int32_t, int32_t, int32_t
 static uint64_t step, handle;
 static int32_t result;
 
-static void *run(void *unused) {
+static M13ThreadResult M13_THREAD_CALL run(void *unused) {
     (void)unused;
     result = use_packet(step, handle);
-    return NULL;
+    return 0;
 }
 
 int main(void) {
@@ -29,8 +29,8 @@ int main(void) {
     if (pair.x != 2 || pair.y != 1 || answer() != 42) return 2;
     handle = make_packet(&step);
     if (!handle || !step) return 3;
-    pthread_t t;
-    if (pthread_create(&t, NULL, run, NULL) || pthread_join(t, NULL)) return 4;
+    M13Thread t;
+    if (m13_thread_create(&t, run, NULL) || m13_thread_join(t)) return 4;
     printf("C host result=%d\n", result);
     return result == 42 ? 0 : 5;
 }

@@ -249,8 +249,9 @@ impl ValidatedRuntimeBuildProfile {
                 | TargetOs::Ios
                 | TargetOs::Linux
                 | TargetOs::Hmos
-                | TargetOs::Android => sources::MODULES,
-                TargetOs::Windows | TargetOs::Wasi => &[],
+                | TargetOs::Android
+                | TargetOs::Windows => sources::MODULES,
+                TargetOs::Wasi => &[],
             },
             arch,
             frame,

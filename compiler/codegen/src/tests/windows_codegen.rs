@@ -25,6 +25,35 @@ pub(super) fn native_command(target: TargetProfileId, triple: &str) -> std::proc
 }
 
 #[test]
+fn windows_runtime_uses_thread_accessors_across_images() {
+    use scoop_lir::{
+        CompilerNativeContractV1, CompilerNativeValueV1, RuntimeAbiSymbolV1 as Symbol,
+    };
+    for target in [
+        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_ID,
+        scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT_ID,
+        scoop_target_data::WINDOWS_X86_64_MINGW_UCRT_ID,
+    ] {
+        let target = scoop_target_data::layout(target).unwrap();
+        for (symbol, name) in [
+            (Symbol::AllocationContext, "scoop_rt_get_allocation_context"),
+            (Symbol::ContextSlot, "scoop_rt_get_context_slot"),
+            (Symbol::PollState, "scoop_rt_get_poll_state"),
+        ] {
+            assert_eq!(symbol.logical_symbol_for_target(target), name);
+            assert_eq!(
+                symbol.machine_contract(target),
+                CompilerNativeContractV1::Function {
+                    parameters: &[],
+                    result: CompilerNativeValueV1::Pointer,
+                    effect: scoop_identity::GcEffect::NoGc,
+                }
+            );
+        }
+    }
+}
+
+#[test]
 fn windows_members_preserve_seh_stackmaps_tls_and_definition_boundaries() {
     for target in [
         scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_ID,

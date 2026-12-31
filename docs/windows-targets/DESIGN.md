@@ -95,7 +95,7 @@ sdk_version = '10.0.26100.0'
 
 先选完整 target，再解析对应工具。沿用 C compiler／native-sysroot 显式覆盖入口，补充实际 C++ compiler 和 final linker 的选择；覆盖只能提供该 target 相容的实现，不能把 MSVC target 的编译器换成 MinGW 后保持原 target 标记。generated-C bridge 默认使用随包 Clang 的相应模式，不能因用户 C++ compiler 是 `cl.exe` 就把其中 Clang builtin 原样交给 cl 编译。全部调用使用参数数组，并正确处理 MSVC 风格参数、依赖输出和路径。
 
-MinGW 环境使用 GNU triple、compiler-rt、LLVM libunwind 和 `-stdlib=libc++`；Unicode startup 使用 `-municode`。Microsoft 环境使用 MSVC triple、MSVC headers／libraries，native C++ 默认 `/EHsc`、`/MD`，正常对象用 `lld-link` 或 `link.exe`；Unicode `wmain` 经对应 CRT startup 进入 runtime。不能把 MinGW driver 参数或启动库顺序移植到 MSVC 命令。Scoop 自身的 SEH 辅助库按对应环境构建，其选择不覆盖 native C++ EH runtime。
+MinGW 环境使用 GNU triple、compiler-rt、LLVM libunwind 和 `-stdlib=libc++`；Unicode startup 使用 `-municode`。Microsoft 环境使用 MSVC triple、MSVC headers／libraries，native C++ 默认 `/EHsc`、`/MD`，正常对象用 `lld-link` 或 `link.exe`；Unicode `wmain` 经对应 CRT startup 进入 runtime。不能把 MinGW driver 参数或启动库顺序移植到 MSVC 命令。使用 [Scoop 共享模块](../dynamic-library/USAGE.md#windows) 时，MSVC 目标选用配套 lld-link 的数据自动导入和重定位表。独立静态闭包依旧可显式选择 link.exe。Scoop 自身的 SEH 辅助库按对应环境构建，其选择不覆盖 native C++ EH runtime。
 
 所选工具首次需要时，沿用现有工具探测：编译小型 header/object probe，检查机器、指针／`long` 宽度、实际 CRT／C++ headers 及符号引用；最终链接首次需要时才准备 startup／运行库。MSVC 开发环境可由显式 SDK／toolset 根或标准 Build Tools 环境定位。不能只凭可执行文件名、`libmsvcrt.a`／`msvcrt.lib` 文件名或 Clang triple 判断 CRT；不同环境中的同名库含义可能不同。
 

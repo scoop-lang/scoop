@@ -1,5 +1,6 @@
 //! Link each module with its own private dependency instances and imports.
 use super::*;
+mod windows;
 use crate::namespace::NativeNamespace;
 use crate::native_input::NativeInputId;
 use crate::program::{InputObject, ObjectOrigin};
@@ -45,7 +46,12 @@ fn components<'a>(
             let name = artifacts[&owner].manifest().cone().coordinate().name();
             candidate.with_file_name(format!("lib{name}.{suffix}"))
         };
-        if !paths.insert(path.clone()) {
+        let key = if suffix == "dll" {
+            path.as_os_str().to_ascii_lowercase()
+        } else {
+            path.as_os_str().to_owned()
+        };
+        if !paths.insert(key) {
             return Err(error(
                 Code::E2412,
                 format!("conflicting shared library file {}", path.display()),
@@ -184,11 +190,17 @@ pub(super) fn link(
     profile: &ValidatedFinalLinkProfile,
     candidate: &Path,
     cache: &Path,
+    pdb: Option<&Path>,
+    keep_symbols: bool,
+    input_paths: &mut Vec<PathBuf>,
 ) -> Result<Vec<PathBuf>, LinkError> {
     let directory = candidate.parent().expect("link directory");
     let mut files = match profile {
-        ValidatedFinalLinkProfile::Linux(linux) => {
-            if linux.mode() == scoop_toolchain::LinkMode::Static {
+        ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::MobileElf(_) => {
+            if profile
+                .elf_inputs()
+                .is_some_and(|elf| elf.mode == scoop_toolchain::LinkMode::Static)
+            {
                 return Err(error(
                     Code::E2001,
                     "dynamic-library requires --link-mode dynamic",
@@ -200,11 +212,16 @@ pub(super) fn link(
                 let root = i + 1 == plan.len();
                 let module = !root || closure.root_kind() == ConeKind::DynamicLibrary;
                 let name = component.path.file_name().unwrap().to_string_lossy();
-                let mut cmd = linux.module_command(
-                    &scratch,
-                    &component.path,
-                    module.then_some(name.as_ref()),
-                )?;
+                let soname = module.then_some(name.as_ref());
+                let mut cmd = match profile {
+                    ValidatedFinalLinkProfile::Linux(linux) => {
+                        linux.module_command(&scratch, &component.path, soname)?
+                    }
+                    ValidatedFinalLinkProfile::MobileElf(mobile) => {
+                        mobile.module_command(&scratch, &component.path, soname)?
+                    }
+                    _ => unreachable!("ELF profiles"),
+                };
                 if module {
                     component.hide(&mut cmd, &directory.join(format!("private-{i}.map")), false)?;
                 }
@@ -240,7 +257,15 @@ pub(super) fn link(
                 // The driver also supplies default libraries (including C++
                 // libraries) for modules which may not use any of them.
                 cmd.arg("-Wl,--as-needed");
-                linux.append_system_libraries(&mut cmd);
+                match profile {
+                    ValidatedFinalLinkProfile::Linux(linux) => {
+                        linux.append_system_libraries(&mut cmd)
+                    }
+                    ValidatedFinalLinkProfile::MobileElf(mobile) => {
+                        mobile.append_module_libraries(&mut cmd, module)
+                    }
+                    _ => unreachable!("ELF profiles"),
+                }
                 elf::run(&mut cmd)?;
             }
             plan.into_iter()
@@ -263,15 +288,35 @@ pub(super) fn link(
             for (i, component) in plan.iter().enumerate() {
                 let root = i + 1 == plan.len();
                 let path = &component.path;
-                let name = format!("@rpath/{}", path.file_name().unwrap().to_string_lossy());
+                let ios = darwin.platform() != scoop_target_data::ApplePlatform::MacOs;
+                let file = path.file_name().unwrap().to_string_lossy();
+                let name = if ios {
+                    let stem = file.strip_suffix(".dylib").unwrap_or(&file);
+                    format!("@rpath/{stem}.framework/{stem}")
+                } else {
+                    format!("@rpath/{file}")
+                };
                 let module = !root || closure.root_kind() == ConeKind::DynamicLibrary;
                 let mut cmd =
                     darwin.module_command(&sdk, directory, path, module.then_some(&name))?;
                 cmd.args(["-headerpad_max_install_names", "-ignore_auto_link"]);
                 // Use the host's deployed runtime and contracts for plugins
                 // loaded from separate build directories.
-                cmd.args(["-rpath", "@executable_path", "-rpath", "@loader_path"]);
-                component.hide(&mut cmd, &directory.join(format!("private-{i}.txt")), true)?;
+                if ios {
+                    cmd.args([
+                        "-rpath",
+                        "@executable_path/Frameworks",
+                        "-rpath",
+                        "@loader_path/..",
+                    ]);
+                } else {
+                    cmd.args(["-rpath", "@executable_path", "-rpath", "@loader_path"]);
+                }
+                // Native apps already have a one-entry export allowlist.
+                // ld64 forbids combining it with an unexported-symbols list.
+                if module {
+                    component.hide(&mut cmd, &directory.join(format!("private-{i}.txt")), true)?;
+                }
                 cmd.arg(modules.compile(i, profile, directory)?);
                 if i == 0 {
                     cmd.arg("-force_load").arg(runtime.archive_path());
@@ -311,10 +356,28 @@ pub(super) fn link(
             }
             files
         }
-        _ => {
+        ValidatedFinalLinkProfile::Windows(windows) => {
+            let plan = components(closure, inputs, runtime, candidate, "dll", modules)?;
+            windows::link(
+                closure,
+                &plan,
+                inputs,
+                runtime,
+                startup,
+                modules,
+                profile,
+                windows,
+                directory,
+                cache,
+                pdb,
+                keep_symbols,
+                input_paths,
+            )?
+        }
+        ValidatedFinalLinkProfile::Wasi(_) => {
             return Err(error(
                 Code::E2001,
-                "shared Scoop modules require a Darwin or Linux native target",
+                "shared Scoop modules are unavailable on WASI",
             ));
         }
     };

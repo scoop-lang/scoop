@@ -1,6 +1,13 @@
 use super::*;
 use scoop_toolchain::WindowsFinalLinkProfile;
 
+pub(super) struct Component<'a> {
+    pub exports: Option<&'a str>,
+    pub images: &'a Path,
+    pub imports: Vec<PathBuf>,
+    pub runtime: bool,
+}
+
 pub(super) fn link(
     profile: &WindowsFinalLinkProfile,
     inputs: &ProgramInputs<'_>,
@@ -8,6 +15,7 @@ pub(super) fn link(
     candidate: &Path,
     pdb: Option<&Path>,
     keep_symbols: bool,
+    component: Option<Component<'_>>,
 ) -> Result<Vec<PathBuf>, LinkError> {
     let crate::namespace::NativeNamespace::Coff(namespace) = &inputs.namespace else {
         return Err(error(
@@ -27,6 +35,12 @@ pub(super) fn link(
         .iter()
         .flat_map(|archive| profile.whole_archive_arguments(archive))
         .collect();
+    if let Some(module) = &component {
+        arguments.push(module.images.as_os_str().to_owned());
+        paths.push(module.images.to_owned());
+        arguments.extend(module.imports.iter().map(|p| p.as_os_str().to_owned()));
+        paths.extend(module.imports.iter().cloned());
+    }
     let selected = namespace.selected();
     for file in inputs
         .native
@@ -45,12 +59,18 @@ pub(super) fn link(
         arguments.iter().map(|argument| argument.as_os_str()),
         cfg!(windows) || profile.microsoft(),
     )?;
-    let mut command = if profile.import_library_path(candidate).is_some() {
+    let module_exports = component.as_ref().and_then(|m| m.exports);
+    let mut command = if let Some(exports) = module_exports {
+        profile.module_command(directory, candidate, exports)
+    } else if profile.import_library_path(candidate).is_some() {
         profile.command(directory, candidate)
     } else {
         profile.command_with_subsystem(directory, candidate, inputs.windows_subsystem)
     }
     .map_err(|cause| error(cause.code(), cause))?;
+    if component.as_ref().is_some_and(|module| !module.runtime) {
+        profile.configure_shared_imports(&mut command)?;
+    }
     profile.append_system_libraries(&mut command);
     profile.configure_outputs(&mut command, pdb, keep_symbols);
     if profile.microsoft() {
@@ -60,7 +80,7 @@ pub(super) fn link(
         // @ argument is expanded earlier by Clang's GNU response parser.
         command.arg(format!("-Wl,@{}", response::FILE_NAME));
     }
-    {
+    if component.as_ref().is_none_or(|module| module.runtime) {
         let argument = format!(
             "/alternatename:{}={}",
             inputs.symbol("scoop_td_String"),
@@ -92,7 +112,7 @@ pub(super) fn link(
             ),
         ));
     }
-    if profile.import_library_path(candidate).is_some() {
+    if module_exports.is_none() && profile.import_library_path(candidate).is_some() {
         use object::Object;
         let bytes = std::fs::read(candidate)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;

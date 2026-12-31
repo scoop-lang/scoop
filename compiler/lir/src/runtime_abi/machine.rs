@@ -87,6 +87,14 @@ impl RuntimeAbiSymbolV1 {
                 thread_local: false,
                 mutable: false,
             },
+            Self::AllocationContext | Self::PollState | Self::ContextSlot
+                if matches!(
+                    target.native_object_format(),
+                    crate::NativeObjectFormat::Coff64
+                ) =>
+            {
+                leaf(&[], P)
+            }
             Self::AllocationContext
             | Self::PollState
             | Self::ContextSlot

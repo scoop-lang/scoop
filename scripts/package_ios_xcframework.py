@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package a linked iOS native-app Mach-O for Swift and Objective-C hosts."""
+"""Package a linked iOS app, plugin, or shared runtime Mach-O for Swift and Objective-C hosts."""
 
 import argparse
 import plistlib
@@ -28,17 +28,21 @@ def binary_version(binary, name, platform):
 def assemble_framework(directory, binary, name, bundle_id, headers, supported_platform, platform):
     minimum = binary_version(binary, name, platform)
     framework = directory / f"{name}.framework"
-    public = framework / "Headers"
-    public.mkdir(parents=True)
-    modules = framework / "Modules"
-    modules.mkdir()
+    framework.mkdir(parents=True)
     shutil.copy2(binary, framework / name)
-    for header in headers:
-        shutil.copy2(header, public / header.name)
-    module_headers = "\n".join(f'  header "{header.name}"' for header in headers)
-    (modules / "module.modulemap").write_text(
-        f"framework module {name} {{\n{module_headers}\n  export *\n}}\n", encoding="utf-8"
-    )
+    if headers:
+        public = framework / "Headers"
+        public.mkdir()
+        for header in headers:
+            shutil.copy2(header, public / header.name)
+        modules = framework / "Modules"
+        modules.mkdir()
+        module_headers = "\n".join(f'  header "{header.name}"' for header in headers)
+        module_name = re.sub(r"[.-]", "_", name)
+        (modules / "module.modulemap").write_text(
+            f"framework module {module_name} {{\n{module_headers}\n  export *\n}}\n",
+            encoding="utf-8",
+        )
     with (framework / "Info.plist").open("wb") as file:
         plistlib.dump(
             {
@@ -60,6 +64,12 @@ def assemble_framework(directory, binary, name, bundle_id, headers, supported_pl
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True)
+    parser.add_argument(
+        "--kind",
+        choices=("native-app", "dynamic-library"),
+        default="native-app",
+        help="use dynamic-library for a plugin, dependency, or libscoop_runtime",
+    )
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--simulator", type=Path, help="linked simulator Mach-O")
     parser.add_argument("--device", type=Path, help="linked device Mach-O")
@@ -68,11 +78,16 @@ def main():
     args = parser.parse_args()
     if args.simulator is None and args.device is None:
         parser.error("provide --simulator, --device, or both")
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", args.name):
-        parser.error("--name must be a C module identifier")
+    if args.kind == "native-app":
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", args.name):
+            parser.error("--name must be a C module identifier")
+    elif not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", args.name):
+        parser.error("--name must be a framework basename")
     if not re.fullmatch(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+", args.bundle_id):
         parser.error("--bundle-id must be a reverse-DNS identifier")
-    headers = [ROOT / "runtime/include/scoop_app.h", *args.header]
+    headers = list(args.header)
+    if args.kind == "native-app":
+        headers.insert(0, ROOT / "runtime/include/scoop_app.h")
     names = [header.name for header in headers]
     if len(set(names)) != len(names) or any(
         not re.fullmatch(r"[\w.-]+\.h", name) for name in names

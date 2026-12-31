@@ -39,6 +39,8 @@ MinGW companion 的 `${cc_link_args}` 在链接时选择配套 LLD 和 compiler-
 Microsoft companion 使用动态 CRT；GNU driver 的额外静态 CRT 默认参数被省略，链接沿用对象中的正常默认库指令。
 `--ar` 可覆盖 companion archiver；只为当前适用且实际使用 native 工具的用例准备这些参数。
 共有 fixture 使用 `{each = "${compile_args}"}` 给 `scoopc build` 传目标参数，
+Android 和鸿蒙的纯 Scoop 交叉链接用例由目标 SDK 提供 CRT 与系统库。用 `--target <triple> --compile-only --filter mobile-shared-modules` 验证多模块产物，按需传 `--native-sysroot`。设备运行另行验证。
+
 使用 `{each = "${link_args}"}` 给 `scoop build/run/link` 或 `scoop-link` 传目标及最终链接参数。
 普通功能 fixture 和内置 Cone 测试显式使用 release：Scoop 命令传 `--release`，
 低层 `scoopc build` 传 `--profile release`。不公开 profile 参数的 `scoop doc` 按原文档/HIR 合同覆盖。不把普通用例分别在 debug/release 跑两遍。

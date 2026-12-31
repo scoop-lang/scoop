@@ -3208,7 +3208,7 @@ fun swiftDigits(value: Int): Int
 依赖图必须在最终链接前完整确定。M63的PM按每个root/purpose/target独立求解和锁定；workspace的多个独立程序可以使用不同版本，同一程序内仍受下列单版本约束。构建、运行与产物链接命令的输入、输出和兼容性要求见编译器与产物规范 2.7～2.8。
 
 - 依赖边必须无环；同一图中同一 `group:name` 只能出现一个 version，同一 ConeIdentity 只能对应一致的产物与语义指纹。环、多个版本、同 identity 的内容冲突或 dependency coordinate 不匹配均为构建错误。
-- executable 与 native-app 不能作为另一个 Cone 的依赖。一次原生最终构建有一个 executable、native-app 或 dynamic-library 根，其余节点可为 library 或 dynamic-library。library 单独构建不需要最终 root。没有动态依赖的 native-app 将完整静态 Cone 闭包与一份私有 runtime 链入一个供非 Scoop host 加载的动态库，不可作为另一个 Cone 的语言依赖。
+- executable 与 native-app 不能作为另一个 Cone 的依赖。一次原生最终构建有一个 executable、native-app 或 dynamic-library 根，其余节点可为 library 或 dynamic-library。library 单独构建不需要最终 root。没有动态依赖且不使用模块装载入口的 native-app 将完整静态 Cone 闭包与一份私有 runtime 链入一个供非 Scoop host 加载的动态库，不可作为另一个 Cone 的语言依赖。
 - 除 core 自身外，每个未显式声明 core 的 Cone 都具有 12.6 的 core direct dependency；除此之外没有隐式依赖。core 可从普通 manifest 目录作为构建根，使用普通 library 规则，不加载另一份 core 或产生 self edge。sysroot 只提供默认定位位置。
 - single-file 的图包含唯一 synthetic executable root、始终直接可见的 core、头部显式依赖与它们的传递闭包；传递支持产物不自动获得 direct import 可见性。`@Extern` 的逻辑 native library 需求不属于 Cone dependency。
 - dependency path、manifest 枚举与输入顺序不影响初始化顺序。按 dependency-first 拓扑顺序处理 Cone；每一步从全部依赖已完成的 Cone 中，按 `(group UTF-8 bytes, name UTF-8 bytes, canonical version bytes)` 取最小者。
@@ -3296,7 +3296,7 @@ import 指向原声明；经不同依赖路径或 re-export 到达同一声明�
 
 生产 `native-app` 根必须恰有一个当前 Cone 的 top-level、具名、ordinary、non-generic、non-suspend、无 receiver 的 `appInit` 候选，并具有普通 Scoop 函数体。签名固定为 `fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>): Unit`；参数名不作要求，两个普通参数必须是透明 alias 展开后的实际 core `Ptr<Unit>`，返回实际 core `Unit`。入口可以 internal 或 public，可以 `@Unsafe`，不能 `@Extern`、vararg 或带 receiver。缺失、多个同名 top-level 候选、签名不合法均在 HIR 入口选择时给出源码诊断；依赖中的同名声明不参与竞争。入口通过独立的 typed native-app entry 调用，不借用 main 的身份或退出码。
 
-没有动态依赖时，native-app 最终动态库只导出 `scoop_app_init(const void *host_api, void *out_app_api, ScoopAppError *out_error)`。两张表均为非 null 的应用自定义 GC-free C-layout 存储；host 表在协议上只读，输出表由 host 提供且只能在首次初始化成功后读取。eager initializer 按 12.3 的顺序先执行，host 配置只在 appInit 的参数中可见。`appInit` 须通过 8.3.4 的空行检查，运行时仍将意外逃逸的普通异常转为可返回的初始化失败，runtime 和已建立的 GC 状态保留；状态、错误文本和 host 边界见运行时规范 2.8。native-app 原始参数集合为空，argc 为 0，任意 argv 查询返回 null。单文件模式仍只合成 executable，不合成 native-app。
+无论是否使用共享 runtime，native-app 最终动态库只导出 `scoop_app_init(const void *host_api, void *out_app_api, ScoopAppError *out_error)`。两张表均为非 null 的应用自定义 GC-free C-layout 存储；host 表在协议上只读，输出表由 host 提供且只能在首次初始化成功后读取。eager initializer 按 12.3 的顺序先执行，host 配置只在 appInit 的参数中可见。`appInit` 须通过 8.3.4 的空行检查，运行时仍将意外逃逸的普通异常转为可返回的初始化失败，runtime 和已建立的 GC 状态保留；状态、错误文本和 host 边界见运行时规范 2.8。native-app 原始参数集合为空，argc 为 0，任意 argv 查询返回 null。单文件模式仍只合成 executable，不合成 native-app。
 
 测试用途为当前 Cone 合成独立的 executable entry，生产 manifest 的 library／dynamic-library／executable／native-app kind 均可作为被测对象。合成入口使用 generated callable 身份，参数与返回值遵守上述入口 ABI；已有源码 main／appInit 保持普通声明，不参与测试入口选择，也不由测试启动自动调用。测试入口沿用既有 eager 初始化、root gateway、异常和 shutdown 语义。
 
@@ -3405,7 +3405,9 @@ argv 已完成 shell 分词。支持 --name=value／--name value、-pvalue／-p=
 
 逐项检查导出签名中的基类、接口、接收者、参数、结果、访问器、字段、变体载荷和嵌套指针与回调类型。展开别名后，每个具名类型须由其定义方导出。core 的整数、浮点数、Boolean、Char、Unit、String 和固定表示的内建指针、句柄免标，仍检查实参。暂不开放共享泛型、挂起和托管函数值。C 入口另须满足 §13.8。托管模块直接按普通 Scoop ABI 调用，可跨库抛出和捕获异常。外部宿主按运行时规范 §2.8 启动后再调用 C 入口，不得让异常展开穿过原生调用方。
 
-使用同一共享 runtime 和精确契约产物的独立动态库可按[运行时规范 §2.8](SCOOP-RUNTIME-SPEC.md)在启动时组合或运行中加入。按名称查找的 C 入口遵守 §13.8，调用方必须使用声明的原型和调用约定。工厂可将 `GcHandle<T>` 交给持有同一导出类型或接口 T 的宿主，消费句柄后照常调用 T。运行时装载不改变源码导入和重载解析。macOS 和 Linux 的 core 提供 `DynamicLibrary.start(paths)` 批量登记和 `DynamicLibrary.load(path)`。`@Unsafe` 下 `library.function<FunPtr<F>>(name)` 要求调用方给出匹配 C 导出的 cdecl 函数指针类型，`library.create<T>(name)` 调用无参且移交 `GcHandle<T>` 的 cdecl 工厂。加载失败抛出 IllegalStateException，查无导出抛出 IllegalArgumentException。工厂返回的句柄在转成 T 前消费一次，实际对象不满足 T 时抛出 ClassCastException。
+使用同一共享 runtime 和精确契约产物的独立动态库可按[运行时规范 §2.8](SCOOP-RUNTIME-SPEC.md)在启动时组合或运行中加入。按名称查找的 C 入口遵守 §13.8，调用方必须使用声明的原型和调用约定。工厂可将 `GcHandle<T>` 交给持有同一导出类型或接口 T 的宿主，消费句柄后照常调用 T。运行时装载不改变源码导入和重载解析。macOS、Linux、Windows、iOS、Android 和 HarmonyOS 的 core 提供 `DynamicLibrary.start(paths)` 批量登记和 `DynamicLibrary.load(path)`。`@Unsafe` 下 `library.function<FunPtr<F>>(name)` 要求调用方给出匹配 C 导出的 cdecl 函数指针类型，`library.create<T>(name)` 调用无参且移交 `GcHandle<T>` 的 cdecl 工厂。加载失败抛出 IllegalStateException，查无导出抛出 IllegalArgumentException。工厂返回的句柄在转成 T 前消费一次，实际对象不满足 T 时抛出 ClassCastException。
+
+路径由当前平台的原生加载器解释。移动应用将插件、公共契约和共享 runtime 随应用交付，在宿主完成启动后按需加载。iOS 加载已嵌入并签名的 framework 二进制，Android 和 HarmonyOS 加载应用可访问的原生库。装载入口不负责下载、安装或更新代码。
 
 **插件的普通依赖。** 在共享 runtime 下，宿主和每个 `dynamic-library` 各自拥有经普通 `library` 边可达的静态依赖。遇到 core 或动态库时只引用其提供方。同一模块经多条路径引用同一个普通库只形成一个实例。不同模块可以从同一份预编译库得到不同实例，各自拥有具体类型、`object`、companion、顶层存储与初始化状态。重复加载同一模块复用原状态。需在插件间共享的状态由宿主或共同依赖的动态库提供。
 

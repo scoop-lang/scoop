@@ -1,6 +1,6 @@
 use super::elf::{GNU_ELF_LINKER_SYMBOLS, GnuElfLinkPlan};
 use super::*;
-use crate::mobile_sdk::SdkLibraries;
+use crate::mobile_sdk::{CrtObjects, SdkLibraries};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MobileElfFinalLinkProfile {
@@ -48,7 +48,13 @@ impl MobileElfFinalLinkProfile {
         libraries.push(sdk.system.join("libc.so"));
         let linker = crate::clang_sdk::llvm_tool("ld.lld", options.linker.as_deref())?;
         let mut inputs = libraries.clone();
-        inputs.extend(sdk.start.iter().chain(&sdk.end).cloned());
+        for crt in sdk.program.iter().chain([&sdk.library]) {
+            for obj in crt.start.iter().chain(&crt.end) {
+                if !inputs.contains(obj) {
+                    inputs.push(obj.clone());
+                }
+            }
+        }
         for path in &inputs {
             if !path.is_file() {
                 return Err(error(
@@ -112,28 +118,54 @@ impl MobileElfFinalLinkProfile {
     }
 
     pub fn command(&self, scratch: &Path, output: &Path) -> Result<Command, ToolchainError> {
+        let mut command = self.module_command(scratch, output, None)?;
+        // Shared module links already set this on every ELF image.
+        if self.startup.target_os() == scoop_target_data::TargetOs::Hmos {
+            command.arg("-Wl,-rpath,$ORIGIN");
+        }
+        Ok(command)
+    }
+
+    pub fn module_command(
+        &self,
+        scratch: &Path,
+        output: &Path,
+        module: Option<&str>,
+    ) -> Result<Command, ToolchainError> {
         let mut command = self.startup.driver_command();
         command
             .arg(crate::mobile_sdk::linker_argument(&self.data.linker))
             .args(self.data.sdk.options)
             .env("TMPDIR", scratch);
-        if self.data.output.kind() == FinalOutputKind::Executable {
+        if module.is_none() && self.data.output.kind() == FinalOutputKind::Executable {
             command
                 .arg("-Xlinker")
                 .arg(format!("--dynamic-linker={}", self.data.sdk.interpreter));
         }
         self.elf_plan()
-            .configure_command(&mut command, scratch, output)?;
-        command.args(&self.data.sdk.start);
+            .configure_module(&mut command, scratch, output, module)?;
+        command.args(&self.crt_for(module.is_some()).start);
         Ok(command)
     }
 
     pub fn append_system_libraries(&self, command: &mut Command) {
+        self.append_module_libraries(command, false);
+    }
+
+    fn crt_for(&self, module: bool) -> &CrtObjects {
+        let sdk = &self.data.sdk;
+        if !module && let Some(program) = &sdk.program {
+            return program;
+        }
+        &sdk.library
+    }
+
+    pub fn append_module_libraries(&self, command: &mut Command, module: bool) {
         command
             .arg("-Wl,--start-group")
             .args(&self.data.libraries)
             .arg("-Wl,--end-group")
-            .args(&self.data.sdk.end);
+            .args(&self.crt_for(module).end);
     }
 
     fn elf_plan(&self) -> GnuElfLinkPlan<'_> {

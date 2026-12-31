@@ -3,6 +3,42 @@
 use super::*;
 
 impl<'ctx> FnEmitter<'_, 'ctx> {
+    pub(super) fn runtime_thread_pointer(
+        &self,
+        builder: &inkwell::builder::Builder<'ctx>,
+        symbol: scoop_lir::RuntimeAbiSymbolV1,
+        name: &str,
+    ) -> Result<PointerValue<'ctx>, CodegenError> {
+        let target = self.profile.lir_target_profile();
+        let ptr = ptr_ty(self.context);
+        if matches!(
+            symbol.machine_contract(target),
+            scoop_lir::CompilerNativeContractV1::Function { .. }
+        ) {
+            let getter = self.native_boundary_fn(
+                symbol.logical_symbol_for_target(target),
+                ptr.fn_type(&[], false),
+            );
+            return Ok(builder
+                .build_call(getter, &[], name)
+                .map_err(context_error)?
+                .try_as_basic_value()
+                .basic()
+                .expect("thread accessor returns a pointer")
+                .into_pointer_value());
+        }
+        let symbol = symbol.logical_symbol();
+        let global = self.llvm.get_global(symbol).unwrap_or_else(|| {
+            let global = self.llvm.add_global(ptr, None, symbol);
+            global.set_thread_local(self.gc.thread.is_tls());
+            global
+        });
+        Ok(builder
+            .build_load(ptr, global.as_pointer_value(), name)
+            .map_err(context_error)?
+            .into_pointer_value())
+    }
+
     fn thread_address(
         &mut self,
         symbol: scoop_lir::RuntimeAbiSymbolV1,
@@ -12,29 +48,8 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let context = self.context;
         let builder = self.builder;
         let ptr = ptr_ty(context);
-        let symbol = symbol.logical_symbol();
-        let global = self.llvm.get_global(symbol).unwrap_or_else(|| {
-            let global = self.llvm.add_global(ptr, None, symbol);
-            global.set_thread_local(self.gc.thread.is_tls());
-            global
-        });
-        let load_context = |lazy: bool| {
-            let value = builder
-                .build_load(ptr, global.as_pointer_value(), name)
-                .map_err(context_error)?;
-            if lazy {
-                // Keep the costly TLS address resolution on the first-use edge.
-                // This does not provide synchronization or cache mutable fields.
-                value
-                    .as_instruction_value()
-                    .expect("a TLS load is an instruction")
-                    .set_volatile(true)
-                    .map_err(context_error)?;
-            }
-            Ok(value.into_pointer_value())
-        };
         if self.gc.thread != (crate::target::gc::ThreadAddress::Tls { cache: true }) {
-            return Ok((load_context(false)?, None));
+            return Ok((self.runtime_thread_pointer(builder, symbol, name)?, None));
         }
         let slot = match cache {
             Some(slot) => slot,
@@ -75,7 +90,14 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             .build_conditional_branch(ready, continuation, load)
             .map_err(context_error)?;
         builder.position_at_end(load);
-        let loaded = load_context(true)?;
+        let loaded = self.runtime_thread_pointer(builder, symbol, name)?;
+        // Keep TLS address resolution on the first-use edge. Runtime calls
+        // already stay there without requiring a volatile operation.
+        if let Some(load) = loaded.as_instruction_value()
+            && load.get_opcode() == inkwell::values::InstructionOpcode::Load
+        {
+            load.set_volatile(true).map_err(context_error)?;
+        }
         builder.build_store(slot, loaded).map_err(context_error)?;
         builder
             .build_unconditional_branch(continuation)

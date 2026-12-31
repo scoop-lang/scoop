@@ -79,9 +79,9 @@ fn semantic_layer_fingerprints_have_fixed_vectors() {
             fingerprints.lir().to_string()
         ],
         [
-            "4037cf33ebccbc17c897a8493a3f0f65c3a0a0e090949ad892f6cec3908132e0",
-            "94d70fca317a6f8a92c46ac2121dd98a28a81ecaf83591881291b8f451942f08",
-            "e2ed68293fdfe52869203387864e0a38b2c363f4ec479ef661862ebf78b48322",
+            "875e2d2a0119238c335da4b29ef4cd0c38ab5078a6432b261f96cb9402c63033",
+            "9fe7646de5ce9c127f5991b46792397c4cdedcfee38c44646e2ab5d803ae8ffa",
+            "94fa4e976ab56fabc6e2ac1b7defdd2433c88befb0ec05a4ebae24fb580d14f9",
         ]
     );
 }

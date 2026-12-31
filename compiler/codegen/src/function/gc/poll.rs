@@ -151,15 +151,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             Some(first) => builder.position_at(self.entry_block, &first),
             None => builder.position_at_end(self.entry_block),
         }
-        let ptr = ptr_ty(self.context);
-        let state = builder
-            .build_load(
-                ptr,
-                self.poll_global(Symbol::PollState, ptr.into()),
-                "poll_state",
-            )
-            .map_err(poll_error)?
-            .into_pointer_value();
+        let state = self.runtime_thread_pointer(&builder, Symbol::PollState, "poll_state")?;
         self.cached_poll_state = Some(state);
         Ok(state)
     }
@@ -167,13 +159,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
     fn poll_global(&self, symbol: Symbol, ty: BasicTypeEnum<'ctx>) -> PointerValue<'ctx> {
         self.llvm
             .get_global(symbol.logical_symbol())
-            .unwrap_or_else(|| {
-                let global = self.llvm.add_global(ty, None, symbol.logical_symbol());
-                if symbol == Symbol::PollState {
-                    global.set_thread_local(self.gc.thread.is_tls());
-                }
-                global
-            })
+            .unwrap_or_else(|| self.llvm.add_global(ty, None, symbol.logical_symbol()))
             .as_pointer_value()
     }
 

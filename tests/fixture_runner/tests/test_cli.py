@@ -126,6 +126,20 @@ class EnvironmentTests(unittest.TestCase):
         work.mkdir()
         return repo, work
 
+    def test_mobile_cross_links_use_the_scoop_sdk_without_a_host_companion(self):
+        fixtures = [SimpleNamespace(data={"tools": [], "requires_target_execution": False})]
+        with tempfile.TemporaryDirectory() as directory:
+            repo, work = self.prepare(directory)
+            for target in ("aarch64-linux-android", "aarch64-unknown-linux-ohos"):
+                args = arguments(
+                    ["--target", target, "--compile-only", "--native-sysroot", str(work)]
+                )
+                common = environment(repo, work, fixtures, args)
+                self.assertEqual(
+                    common["link_args"], ["--target", target, "--native-sysroot", str(work)]
+                )
+                self.assertNotIn("cc", common)
+
     @patch("fixture_runner.cli.platform.machine", return_value="x86_64")
     @patch("fixture_runner.cli.platform.system", return_value="Linux")
     def test_musl_companion_and_inapplicable_darwin_tools(self, *_):

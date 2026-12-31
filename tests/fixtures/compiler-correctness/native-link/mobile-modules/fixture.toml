@@ -1,0 +1,65 @@
+schema = 1
+name = "mobile-shared-modules"
+when = {os = ["ios", "android", "hmos"]}
+requires_target_execution = false
+inputs = ["../../plugin-isolation/src"]
+tools = ["scoop", "scoopc"]
+tags = ["dynamic-library", "native-link", "compiler-correctness"]
+
+[[steps]]
+name = "prepare"
+files = [{copy = {from = "${fixture}/../../plugin-isolation/src", to = "${work}/src"}}]
+
+[[steps]]
+name = "common"
+argv = ["${scoop}", "build", "--release", {each = "${link_args}"}, "${work}/src/common", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/src/common.slib", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "host"
+argv = ["${scoop}", "build", "--release", {each = "${link_args}"}, "${work}/src/host", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/host/program", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+  {glob = "${work}/host/libscoop_runtime.*", not_equals = []},
+  {glob = "${work}/host/libapi.*", not_equals = []},
+  {glob = "${work}/host/libbridge.*", not_equals = []},
+  {glob = "${work}/host/libcommon.*", equals = []},
+]
+
+[[steps]]
+name = "one"
+argv = ["${scoop}", "build", "--release", {each = "${link_args}"}, "${work}/src/one", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/plugin/Plugin", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+  {glob = "${work}/plugin/libscoop_runtime.*", not_equals = []},
+  {glob = "${work}/plugin/libapi.*", not_equals = []},
+  {file = "${work}/plugin/web.one.h", exists = true},
+  {glob = "${work}/plugin/libcommon.*", equals = []},
+]
+
+[[steps]]
+name = "native"
+argv = ["${scoop}", "build", "--release", {each = "${link_args}"}, "${work}/src/native", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "-o", "${work}/native/NativeApp", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+  {glob = "${work}/native/libscoop_runtime.*", not_equals = []},
+  {glob = "${work}/native/libapi.*", not_equals = []},
+  {glob = "${work}/native/libbridge.*", not_equals = []},
+  {glob = "${work}/native/libcommon.*", equals = []},
+]
